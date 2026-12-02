@@ -1,0 +1,37 @@
+name: Phase
+description: A phase of the rebuild, made up of smaller tasks
+title: "[Phase] "
+labels: ["type:phase"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: In a sentence or two, what will members be able to do when this phase is finished?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What is in this phase, taken from the design spec. Say what is left out, too.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: A checklist anyone can tick off.
+      placeholder: "- [ ] ..."
+    validations:
+      required: true
+  - type: dropdown
+    id: milestone
+    attributes:
+      label: Milestone
+      options:
+        - M1 Go-live (1 January 2027)
+        - M2 Budget season (1 March 2027)
+        - M3 Full system (1 May 2027)
+    validations:
+      required: true
