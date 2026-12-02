@@ -1,0 +1,480 @@
+{
+ "source": "Carsten's Python run, Oct 2026 (Bend Elec 2026-10 Invoicing.xlsx) \u2013 house keys only, no names",
+ "prev_date": "2026-06-28",
+ "read_date": "2026-10-01",
+ "origin": {
+  "from": "2026-07-01",
+  "to": "2026-09-30",
+  "usage_kwh": 23324.136,
+  "usage_rate": 0.334301,
+  "usage_aud": 7797.28,
+  "discount_aud": 0,
+  "supply_days": 92,
+  "supply_aud": 237.92,
+  "export_kwh": 3302.868,
+  "export_rate": 0.03,
+  "export_aud": 99.08,
+  "rebate_aud": 0,
+  "total_aud": 7936.12
+ },
+ "gp_cost": 371.25,
+ "battery_kwh_per_day": 4.2,
+ "batteries": 2,
+ "chl_share_count": 9,
+ "nh": {
+  "meter_prev": 0,
+  "meter_now": 418,
+  "inv_prev": 0,
+  "inv_now": 2200
+ },
+ "shed": {
+  "inv_prev": 0,
+  "inv_now": 0
+ },
+ "households": [
+  {
+   "key": "1",
+   "pv": true,
+   "chl": false,
+   "solax": false,
+   "meter_prev": 63906,
+   "meter_now": 65861.6,
+   "inv_prev": 18354,
+   "inv_now": 18479,
+   "expect": {
+    "used": 1956,
+    "produced": 125,
+    "bill": 677.36,
+    "credit": 32.16,
+    "net": 645.2
+   }
+  },
+  {
+   "key": "2A",
+   "pv": true,
+   "chl": true,
+   "solax": false,
+   "meter_prev": 36504.7,
+   "meter_now": 38073,
+   "inv_prev": 21598,
+   "inv_now": 22153,
+   "expect": {
+    "used": 1568,
+    "produced": 555,
+    "bill": 543,
+    "credit": 116.3,
+    "net": 426.7
+   }
+  },
+  {
+   "key": "2B",
+   "pv": true,
+   "chl": true,
+   "solax": false,
+   "meter_prev": 56911,
+   "meter_now": 58558.4,
+   "inv_prev": 24482,
+   "inv_now": 25036,
+   "expect": {
+    "used": 1647,
+    "produced": 554,
+    "bill": 570.36,
+    "credit": 116.3,
+    "net": 454.06
+   }
+  },
+  {
+   "key": "3A",
+   "pv": true,
+   "chl": true,
+   "solax": false,
+   "meter_prev": 41355,
+   "meter_now": 42315.1,
+   "inv_prev": 21238,
+   "inv_now": 21674,
+   "expect": {
+    "used": 960,
+    "produced": 436,
+    "bill": 332.45,
+    "credit": 116.3,
+    "net": 216.15
+   }
+  },
+  {
+   "key": "3B",
+   "pv": true,
+   "chl": true,
+   "solax": false,
+   "meter_prev": 34312.3,
+   "meter_now": 34855.4,
+   "inv_prev": 19199,
+   "inv_now": 19405,
+   "expect": {
+    "used": 543,
+    "produced": 206,
+    "bill": 188.04,
+    "credit": 116.3,
+    "net": 71.74
+   }
+  },
+  {
+   "key": "5A",
+   "pv": true,
+   "chl": true,
+   "solax": false,
+   "meter_prev": 34133.9,
+   "meter_now": 34986.6,
+   "inv_prev": 12504,
+   "inv_now": 12726,
+   "expect": {
+    "used": 853,
+    "produced": 222,
+    "bill": 295.39,
+    "credit": 116.3,
+    "net": 179.09
+   }
+  },
+  {
+   "key": "5B",
+   "pv": true,
+   "chl": true,
+   "solax": false,
+   "meter_prev": 48099.5,
+   "meter_now": 49610,
+   "inv_prev": 13962,
+   "inv_now": 14355,
+   "expect": {
+    "used": 1511,
+    "produced": 393,
+    "bill": 523.26,
+    "credit": 116.3,
+    "net": 406.96
+   }
+  },
+  {
+   "key": "6",
+   "pv": true,
+   "chl": false,
+   "solax": false,
+   "meter_prev": 33848.3,
+   "meter_now": 35611.4,
+   "inv_prev": 49865,
+   "inv_now": 51435,
+   "expect": {
+    "used": 1763,
+    "produced": 1570,
+    "bill": 610.53,
+    "credit": 403.96,
+    "net": 206.57
+   }
+  },
+  {
+   "key": "7",
+   "pv": true,
+   "chl": false,
+   "solax": false,
+   "meter_prev": 45074.9,
+   "meter_now": 45693.1,
+   "inv_prev": 14950,
+   "inv_now": 15469,
+   "expect": {
+    "used": 618,
+    "produced": 519,
+    "bill": 214.01,
+    "credit": 133.54,
+    "net": 80.47
+   }
+  },
+  {
+   "key": "8",
+   "pv": true,
+   "chl": false,
+   "solax": true,
+   "meter_prev": 31788.93,
+   "meter_now": 33047.01,
+   "inv_prev": 23929.42,
+   "inv_now": 24631.3,
+   "expect": {
+    "used": 1258,
+    "produced": 702,
+    "bill": 435.65,
+    "credit": 180.62,
+    "net": 255.03
+   }
+  },
+  {
+   "key": "10A",
+   "pv": false,
+   "chl": false,
+   "solax": false,
+   "meter_prev": 25718,
+   "meter_now": 26331.9,
+   "inv_prev": null,
+   "inv_now": null,
+   "expect": {
+    "used": 614,
+    "produced": null,
+    "bill": 212.63,
+    "credit": 0,
+    "net": 212.63
+   }
+  },
+  {
+   "key": "10B",
+   "pv": false,
+   "chl": false,
+   "solax": false,
+   "meter_prev": 37468.1,
+   "meter_now": 38543,
+   "inv_prev": null,
+   "inv_now": null,
+   "expect": {
+    "used": 1075,
+    "produced": null,
+    "bill": 372.27,
+    "credit": 0,
+    "net": 372.27
+   }
+  },
+  {
+   "key": "11",
+   "pv": false,
+   "chl": false,
+   "solax": false,
+   "meter_prev": 25545.5,
+   "meter_now": 26023.5,
+   "inv_prev": null,
+   "inv_now": null,
+   "expect": {
+    "used": 478,
+    "produced": null,
+    "bill": 165.53,
+    "credit": 0,
+    "net": 165.53
+   }
+  },
+  {
+   "key": "13",
+   "pv": true,
+   "chl": false,
+   "solax": false,
+   "meter_prev": 30432.8,
+   "meter_now": 31550,
+   "inv_prev": 20546,
+   "inv_now": 20868,
+   "expect": {
+    "used": 1117,
+    "produced": 322,
+    "bill": 386.82,
+    "credit": 82.85,
+    "net": 303.97
+   }
+  },
+  {
+   "key": "14A",
+   "pv": true,
+   "chl": true,
+   "solax": false,
+   "meter_prev": 32325,
+   "meter_now": 33635.1,
+   "inv_prev": 16036,
+   "inv_now": 16330,
+   "expect": {
+    "used": 1310,
+    "produced": 294,
+    "bill": 453.65,
+    "credit": 116.3,
+    "net": 337.35
+   }
+  },
+  {
+   "key": "14B",
+   "pv": true,
+   "chl": true,
+   "solax": false,
+   "meter_prev": 54156,
+   "meter_now": 54897.6,
+   "inv_prev": 19195,
+   "inv_now": 19422,
+   "expect": {
+    "used": 742,
+    "produced": 227,
+    "bill": 256.95,
+    "credit": 116.3,
+    "net": 140.65
+   }
+  },
+  {
+   "key": "15A",
+   "pv": true,
+   "chl": false,
+   "solax": false,
+   "meter_prev": 28161.5,
+   "meter_now": 29362.1,
+   "inv_prev": 18112,
+   "inv_now": 18571,
+   "expect": {
+    "used": 1201,
+    "produced": 459,
+    "bill": 415.91,
+    "credit": 118.1,
+    "net": 297.81
+   }
+  },
+  {
+   "key": "15B",
+   "pv": true,
+   "chl": true,
+   "solax": false,
+   "meter_prev": 58646.4,
+   "meter_now": 59810.3,
+   "inv_prev": 15525,
+   "inv_now": 15908,
+   "expect": {
+    "used": 1164,
+    "produced": 383,
+    "bill": 403.09,
+    "credit": 116.3,
+    "net": 286.79
+   }
+  },
+  {
+   "key": "16",
+   "pv": false,
+   "chl": false,
+   "solax": false,
+   "meter_prev": 3864.4,
+   "meter_now": 4663.7,
+   "inv_prev": null,
+   "inv_now": null,
+   "expect": {
+    "used": 799,
+    "produced": null,
+    "bill": 276.69,
+    "credit": 0,
+    "net": 276.69
+   }
+  },
+  {
+   "key": "17",
+   "pv": false,
+   "chl": false,
+   "solax": false,
+   "meter_prev": 11894.6,
+   "meter_now": 12625.8,
+   "inv_prev": null,
+   "inv_now": null,
+   "expect": {
+    "used": 731,
+    "produced": null,
+    "bill": 253.15,
+    "credit": 0,
+    "net": 253.15
+   }
+  },
+  {
+   "key": "18A",
+   "pv": false,
+   "chl": false,
+   "solax": false,
+   "meter_prev": 60598.2,
+   "meter_now": 61064.5,
+   "inv_prev": null,
+   "inv_now": null,
+   "expect": {
+    "used": 466,
+    "produced": null,
+    "bill": 161.38,
+    "credit": 0,
+    "net": 161.38
+   }
+  },
+  {
+   "key": "18B",
+   "pv": false,
+   "chl": false,
+   "solax": false,
+   "meter_prev": 15851.7,
+   "meter_now": 16574.1,
+   "inv_prev": null,
+   "inv_now": null,
+   "expect": {
+    "used": 722,
+    "produced": null,
+    "bill": 250.03,
+    "credit": 0,
+    "net": 250.03
+   }
+  },
+  {
+   "key": "20",
+   "pv": false,
+   "chl": false,
+   "solax": false,
+   "meter_prev": 29259.7,
+   "meter_now": 29955.7,
+   "inv_prev": null,
+   "inv_now": null,
+   "expect": {
+    "used": 696,
+    "produced": null,
+    "bill": 241.02,
+    "credit": 0,
+    "net": 241.02
+   }
+  },
+  {
+   "key": "21",
+   "pv": false,
+   "chl": false,
+   "solax": false,
+   "meter_prev": 24061.6,
+   "meter_now": 25270.1,
+   "inv_prev": null,
+   "inv_now": null,
+   "expect": {
+    "used": 1209,
+    "produced": null,
+    "bill": 418.68,
+    "credit": 0,
+    "net": 418.68
+   }
+  },
+  {
+   "key": "22",
+   "pv": true,
+   "chl": false,
+   "solax": false,
+   "meter_prev": 27371.9,
+   "meter_now": 28662.7,
+   "inv_prev": 18663,
+   "inv_now": 18927,
+   "expect": {
+    "used": 1291,
+    "produced": 264,
+    "bill": 447.07,
+    "credit": 67.93,
+    "net": 379.14
+   }
+  }
+ ],
+ "expect": {
+  "price": 0.3463,
+  "fit_base": 0.2067,
+  "factor": 1.2447,
+  "chl_share": 116.3,
+  "elecg_qty": 26292,
+  "elecg_value": 9104.92,
+  "elecpb_value": 1046.7,
+  "elecp_qty": 3961,
+  "elecp_value": 1019.16,
+  "net_rebilled": 7039.06,
+  "shortfall": 1268.31,
+  "calc_na_cost": 1268.65,
+  "battery_kwh": 798,
+  "unmetered": 4193,
+  "import_adj": 24085,
+  "export_adj": 3411,
+  "origin_rate": 0.334301
+ }
+}

@@ -1,0 +1,16 @@
+# macOS
+.DS_Store
+
+# Local config (copy config.sample.php to config.php; never commit it)
+config.php
+
+# Runtime storage: uploads, backups, logs
+**/storage/*
+!**/storage/.htaccess
+
+# Dependencies / tooling
+vendor/
+node_modules/
+.idea/
+.vscode/
+*.log
