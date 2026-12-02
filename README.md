@@ -37,14 +37,14 @@ You need Docker, Git and a terminal. You do not need PHP, Composer or Node on yo
    ./vendor/bin/sail up -d
    ```
 
-5. Set up the application and its database, with made-up data.
+5. Set up the application and its database, with made-up data. If the database says it is not ready, wait a few seconds after step 4 and try again.
 
    ```sh
    ./vendor/bin/sail artisan key:generate
    ./vendor/bin/sail artisan migrate --seed
    ```
 
-6. Install and build the front end. Run `build` once, and `dev` while you work.
+6. Install and build the front end. Run `build` once. `dev` keeps running, so give it its own terminal tab while you work.
 
    ```sh
    ./vendor/bin/sail npm install
