@@ -1,58 +1,85 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# BMS: Bend Management System
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+The BMS is the web application the residents of the Bend eco neighbourhood use to run their organisation: who lives where, work hours, electricity, budgets, finance and reporting. We are rebuilding it from scratch (Project Phoenix) in Laravel, so that a small team, each working with their own Claude, can maintain it.
 
-## About Laravel
+Releases: M1 Go-live on 1 January 2027 (resident roll, work hours, electricity), M2 Budget season on 1 March 2027, M3 Full system on 1 May 2027.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Production: https://bms.bend.org.au (from `main`)
+- Staging: https://phoenix.bend.org.au (from `develop`, made-up data only)
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Run it locally
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+You need Docker, Git and a terminal. You do not need PHP, Composer or Node on your machine. This takes under 10 minutes the first time.
 
-## Learning Laravel
+1. Clone and enter the repository.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+   ```sh
+   git clone git@github.com:BendOrg/bms.git
+   cd bms
+   ```
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+2. Create your `.env` and tell Sail who you are, so files made in the containers belong to you.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+   ```sh
+   cp .env.example .env
+   printf '\nWWWUSER=%s\nWWWGROUP=%s\n' "$(id -u)" "$(id -g)" >> .env
+   ```
 
-## Agentic Development
+3. Install the PHP dependencies. Sail itself comes from `vendor/`, so the first install runs in a throwaway Composer container.
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+   ```sh
+   docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app -w /app composer:2 install
+   ```
 
-```bash
-composer require laravel/boost --dev
+4. Start the stack (the first run builds the image, which takes a few minutes).
 
-php artisan boost:install
-```
+   ```sh
+   ./vendor/bin/sail up -d
+   ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+5. Set up the application and its database, with made-up data.
 
-## Contributing
+   ```sh
+   ./vendor/bin/sail artisan key:generate
+   ./vendor/bin/sail artisan migrate --seed
+   ```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+6. Install and build the front end. Run `build` once, and `dev` while you work.
 
-## Code of Conduct
+   ```sh
+   ./vendor/bin/sail npm install
+   ./vendor/bin/sail npm run build
+   ./vendor/bin/sail npm run dev
+   ```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Open http://localhost. If port 80 or 3306 is already taken, set `APP_PORT` or `FORWARD_DB_PORT` in `.env` and run `sail up -d` again (then use `http://localhost:<APP_PORT>`).
 
-## Security Vulnerabilities
+Tip: add `alias sail='./vendor/bin/sail'` to your shell profile.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### Everyday commands
 
-## License
+| What | Command |
+| --- | --- |
+| Start / stop | `sail up -d` / `sail down` |
+| Run the tests | `sail pest` |
+| Type-check the TypeScript | `sail npm run typecheck` |
+| Rebuild the database with made-up data | `sail artisan migrate:fresh --seed` |
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Feature tests that render the page layout need a built front end, so run `sail npm run build` before `sail pest`. Tests use the separate MariaDB `testing` database, never your development data.
+
+## How we work
+
+- `main` is production, `develop` is staging. Never push to either directly.
+- Work is tracked as GitHub issues on the "BMS" project board. Each phase has a parent issue with sub-issues.
+- Branch from `develop` as `feature/<issue>-<short-name>` and name the sub-issue in each commit (`#123`).
+- Open one pull request per phase into `develop`. The other developer reviews it. A release is a pull request from `develop` into `main`.
+- Never commit `.env` or credentials. Deployment secrets live only in GitHub environment secrets.
+
+`scripts/github-setup.sh` creates the labels, milestones and board. It is safe to run again.
+
+## Where to find things
+
+- `CLAUDE.md`: the rules every team member and their Claude follow.
+- `docs/superpowers/specs/2026-12-03-bms-rebuild-design.md`: what we are building and why.
+- `docs/hosting.md`: the hosting facts (PHP and MariaDB versions, sites, document roots).
+- `For Carsten/prototype/`: the earlier prototype. We read it as the M1 specification and never copy its code.

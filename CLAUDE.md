@@ -1,0 +1,67 @@
+# BMS: Bend Management System
+
+BMS is the web application the residents of the Bend eco neighbourhood use to run their organisation: the resident roll, work hours, electricity, budgets and finance. This is a rebuild (Project Phoenix) of a rough prototype. Read the design before large work: `docs/superpowers/specs/2026-12-03-bms-rebuild-design.md`. Hosting facts are in `docs/hosting.md`.
+
+`For Carsten/prototype/` is reference only. Its README and behaviour are the specification for M1. Never copy its code and never edit anything under `For Carsten/`.
+
+## Stack
+
+- PHP 8.3 (host runs 8.3.37), Laravel 13, MariaDB 11.4 (host runs 11.4.14).
+- Pest for tests. Tests run against the MariaDB `testing` database (see `phpunit.xml`).
+- Vite, Tailwind 4, TypeScript (strict) in `resources/ts/`, htmx 2.
+- Base layout: `resources/views/layouts/app.blade.php`; pages use `@yield('content')`. `resources/ts/app.ts` adds the CSRF header to htmx requests.
+- Local environment is Laravel Sail (Docker). Composer and Node are not needed on the host.
+
+## Commands
+
+Run everything through Sail.
+
+- `./vendor/bin/sail up -d` starts the stack; `sail down` stops it.
+- `sail pest` runs the tests. Feature tests that render `@vite` need `sail npm run build` first (they need the manifest).
+- `sail npm run dev` runs Vite; `sail npm run build` builds assets.
+- `sail npm run typecheck` runs the TypeScript check. It must pass before you commit.
+- `sail artisan migrate:fresh --seed` rebuilds the local database with made-up data.
+
+## Workflow
+
+- Work comes from GitHub issues on `BendOrg/bms` (board: Project "BMS"). Pick a phase issue and its sub-issues. Milestones: M1 Go-live 2027-01-01, M2 Budget season 2027-03-01, M3 Full system 2027-05-01.
+- `main` is production (bms.bend.org.au). `develop` is staging (phoenix.bend.org.au). Never push to `main`. Never push directly to `develop`.
+- Branch from `develop`: `feature/<issue>-<short-name>`, for example `feature/1-foundation`.
+- Every commit message names the sub-issue it works on (`#123`).
+- One pull request per phase into `develop`, using `.github/pull_request_template.md`. It closes the parent issue and its sub-issues. The other developer reviews it.
+- A release is a pull request from `develop` into `main`.
+- Labels: `module:*`, `type:*`, `needs-spec`, `stretch`. Issues marked `needs-spec` wait for a specification: do not guess, ask.
+- `scripts/github-setup.sh` creates labels, milestones and the board. It is idempotent.
+- Run the tests and the typecheck before every commit. Do not commit with failing tests.
+
+## Rules every module follows
+
+1. **No rule values in code.** Hours owed, rates, pay-by days, approval limits and the like are dated policy settings, each with a start date and the decision that set it. A missing setting stops with a clear message; never fall back to a default.
+2. **Every change writes an audit entry.** The audit trail is append-only. Each entry carries a SHA-256 fingerprint of itself and the previous entry. Updating or deleting an entry throws.
+3. **Never delete.** Withdraw a record with a reason instead.
+4. **No database triggers**, anywhere. Shared hosting may not allow them. The application keeps the trail unchangeable.
+5. **Staging holds made-up data only.** Seeders generate it. Never put real personal data on a test site or in a commit.
+6. **Secrets.** Never commit `.env` or credentials. FTP and SSH secrets live only in GitHub environment secrets.
+7. **Residents never see accounting detail** such as Xero account codes.
+8. **Access levels.** Nobody can change their own level. The auditor reads and never changes.
+
+## Code layout
+
+Each module keeps its models, controllers, views, migrations and tests together, so people on different modules rarely touch the same files. Shared parts (log-ins and access levels, policy settings, audit trail) sit in their own area that every module uses. The Core phase sets the exact folder layout; follow it once it exists, and do not invent a second one.
+
+## Front end
+
+- Blade plus htmx first. Add TypeScript only for what htmx cannot do (for example the meter reading form with its plausibility check).
+- TypeScript only, in `resources/ts/`. No plain JavaScript files.
+- Tailwind only for styling. No custom CSS files beyond the Tailwind entry point.
+- The server never runs Node: GitHub Actions builds the assets.
+
+## Accounting
+
+BMS keeps the detailed budget. Xero (from 1 May 2027) has about 35 top-level accounts; each budget line maps to exactly one Xero account, and many lines share one. Until then Bend uses MYOB, and BMS produces CSV files only. There is no Xero connection before M3.
+
+## Working style
+
+- Keep tickets small: finish a sub-issue in a sitting or two, and check its acceptance criteria.
+- Write tests first for rules and calculations. The prototype's checks become our tests.
+- If the spec and the prototype disagree, the spec wins; if you cannot tell, ask.
