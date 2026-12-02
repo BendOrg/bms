@@ -10,7 +10,7 @@ README="https://github.com/$REPO/blob/develop/For%20Carsten/prototype/README.md"
 say() { echo "$*" >&2; }
 
 ensure_label() { # name colour description
-  local have; have=$(gh label list --repo "$REPO" --limit 200 --json name --jq '.[].name')
+  local have; have=$(gh api "repos/$REPO/labels?per_page=100" --paginate --jq '.[].name')
   if grep -Fxq "$1" <<<"$have"; then
     say "label $1: exists, skipped"
   else
@@ -128,8 +128,8 @@ add_to_board() { # issue number
 }
 
 # --- issues ---------------------------------------------------------------
-ISSUE_CACHE=$(gh issue list --repo "$REPO" --state all --limit 500 --json number,title \
-  --jq '.[] | "\(.number)\t\(.title)"')$'\n'
+ISSUE_CACHE=$(gh api "repos/$REPO/issues?state=all&per_page=100" --paginate \
+  --jq '.[] | select(.pull_request | not) | "\(.number)\t\(.title)"')$'\n'
 # (gh project item-list trips GitHub's query-cost limit with many items, so ask for just the numbers)
 BOARD_CACHE=$(gh api graphql --paginate -f query='query($o:String!,$n:Int!,$endCursor:String){organization(login:$o){projectV2(number:$n){items(first:100,after:$endCursor){pageInfo{hasNextPage endCursor}nodes{content{... on Issue{number}}}}}}}' \
   -f o="$OWNER" -F n="$PNUM" --jq '.data.organization.projectV2.items.nodes[].content.number')$'\n'
