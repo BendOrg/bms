@@ -75,7 +75,8 @@ jobs:
           port: ${{ secrets.SSH_PORT }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
-          script: cd "${{ secrets.APP_PATH }}" && php artisan down --retry=60 || true
+          script_stop: true
+          script: cd "${{ secrets.APP_PATH }}" && if [ -f artisan ]; then php artisan down --retry=60; fi
 
       - name: Upload changed files
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5

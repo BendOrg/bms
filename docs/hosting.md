@@ -32,7 +32,9 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
    - `APP_URL=https://phoenix.bend.org.au` (staging) or `https://bms.bend.org.au` (production)
    - `APP_DEBUG=false`
    - `DB_CONNECTION=mariadb`, plus `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` for that environment's database.
-   - Leave `APP_KEY` empty for now.
+   - `APP_KEY`: generate it on your own machine with `./vendor/bin/sail artisan key:generate --show` and paste the output. Use a different key for staging and production.
+
+   **Warning:** never regenerate `APP_KEY` once an environment is live. It breaks every session and anything encrypted with it.
 4. Set the secrets in the GitHub environment (repository Settings, Environments, `staging` or `production`):
 
    | Secret | Value |
@@ -48,5 +50,6 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
    | `APP_PATH` | Absolute app root on the server, for example `/home/<user>/bms-staging` |
    | `APP_URL` | `https://phoenix.bend.org.au` or `https://bms.bend.org.au` |
 
-5. Let the first deploy upload the code. The migrate step will fail on the missing `APP_KEY`; that is expected.
-6. Over SSH run `cd "$APP_PATH" && php artisan key:generate`, then re-run the failed deploy from the Actions tab. The site comes out of maintenance mode when migrate succeeds.
+5. Check the CLI PHP version over SSH: `php -v` must report 8.3. On cPanel hosts the CLI PHP can differ from the PHP set for the domain; fix that before deploying.
+6. Protect the GitHub environments (Settings, Environments). `production`: deployment branches limited to `main`, and a required reviewer (the second developer) if wanted. `staging`: deployment branches limited to `develop`.
+7. Let the first deploy run. With the secrets, `.env` and `APP_KEY` in place it should go green.

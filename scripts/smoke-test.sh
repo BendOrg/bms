@@ -38,6 +38,9 @@ rm -f /tmp/smoke-env.$$
 code=$(status "$base/composer.json")
 rc=0; [ "$code" != "200" ] || rc=1; check "$base/composer.json is not served (got $code)" $rc
 
+code=$(status "$base/")
+rc=0; [ "$code" = "200" ] || rc=1; check "$base/ answers 200 (got $code)" $rc
+
 home=$(curl -s --max-time 15 "$base/" || true)
 css=$(grep -oE '(https?:)?//[^"'"'"' ]*/build/assets/[^"'"'"' ]+\.css|/build/assets/[^"'"'"' ]+\.css' <<<"$home" | head -n 1 || true)
 if [ -z "$css" ]; then
