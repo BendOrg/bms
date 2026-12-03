@@ -107,15 +107,65 @@ If `artisan down` failed and the site was not in maintenance mode, nothing chang
 
 If the cron job stopped part way (the host killed it, for example), the request is still there and the next minute's run starts that deploy again. A `releases/.tmp-<token>` folder left behind is deleted by the next deploy.
 
+## Backups
+
+The app saves a gzipped dump of the whole database every night at 03:30 (`php artisan bms:backup`, run by Laravel's scheduler). Each backup is `<app root>/storage/backups/bms-YYYYMMDD-HHMMSS.sql.gz`, readable only by the cPanel user. Backups older than 30 days (`backup_keep_days`) are deleted by the same command. Each run, and each failure, writes an audit entry.
+
+### The scheduler cron job
+
+The scheduler needs one more cron job per environment, every minute, in cPanel's Cron Jobs. Use the same PHP binary as the deploy cron job (step 7 of "Setting up a new environment"). Staging:
+
+```
+* * * * * cd ~/bms-staging.bend.org.au/current && /usr/local/bin/ea-php83 artisan schedule:run >> /dev/null 2>&1
+```
+
+Production:
+
+```
+* * * * * cd ~/bms-production.bend.org.au/current && /usr/local/bin/ea-php83 artisan schedule:run >> /dev/null 2>&1
+```
+
+The database user needs no special privileges beyond reading its own database (the dump runs with `--no-tablespaces`, because shared hosting users lack the PROCESS privilege). If `mysqldump` is not on the cron job's path, set `BACKUP_MYSQLDUMP` in the environment's `.env` to its full path. To check it works, run `php artisan bms:backup` over SSH once and look at `storage/backups/`.
+
+### Copy backups off the server
+
+A backup on the same server does not help if the server is lost. Copy `storage/backups/` somewhere else regularly: for example, download the folder over FTP or SFTP once a month, and keep the copies somewhere only the committee can reach. Backups hold real personal data on production, so treat them like the database itself.
+
+### Restoring a backup
+
+Put the database in a known state first (an empty database, or the one you mean to overwrite), then, over SSH:
+
+```bash
+gunzip -c bms-YYYYMMDD-HHMMSS.sql.gz | mysql --defaults-extra-file=/path/to/my.cnf <database name>
+```
+
+`my.cnf` is a private file (chmod 600) with a `[client]` section holding `user=`, `password=` and `host=`, so the password stays out of the shell history and the process list. Delete it afterwards. Check the audit trail with `php artisan bms:audit-check` after a restore.
+
 ## Resetting staging data
 
-Staging holds made-up data only. To wipe it and start again from the seeders: in GitHub, open Actions, choose "reset staging data", then "Run workflow" on `develop`. The workflow only runs from `develop`, uses the `staging` environment, and shares the staging deploy's concurrency group, so a reset never overlaps a deploy.
+Staging holds made-up data only. The staging `.env` needs its own `SEED_PASSWORD` (at least 12 characters, not the production or any real password) before you use the button: the seeder refuses to make log-ins without it. To wipe it and start again from the seeders: in GitHub, open Actions, choose "reset staging data", then "Run workflow" on `develop`. The workflow only runs from `develop`, uses the `staging` environment, and shares the staging deploy's concurrency group, so a reset never overlaps a deploy.
 
 It uploads `deploy-queue/request-seed` with the run's token and waits for the answer in `deploy-queue/state`, as a deploy does. The cron job runs `php artisan down`, `migrate:fresh --seed --force` and `php artisan up` on the current release and answers `done <token>` or `failed <token> <reason>`. `up` runs even if the seeding failed, so staging is not left in maintenance mode. A queued deploy always goes first; the reset waits for a later minute.
 
 This deletes everything in the staging database. Production refuses: the cron job does nothing unless `APP_ENV` in the environment's `.env` is exactly `staging` (it answers `failed <token> seeding refused: APP_ENV is '<value>', not staging`), and the seeder itself throws when `APP_ENV` is `production`. A request more than 15 minutes old is refused too, like a deploy.
 
 The cron script on the server updates itself from the release at every deploy (step 10 above), so no hand copy is needed: the first deploy that contains the reset code installs it, and the reset works from the next minute.
+
+## Deploying the Core phase
+
+The Core phase adds log-ins, invitations by email and the scheduler. Staging needs three things in place before the deploy that carries it, and three checks after.
+
+Before the deploy:
+
+1. Add `SEED_PASSWORD` to the staging `.env` (at least 12 characters, made up, not a real password; see "Resetting staging data").
+2. Add the mail settings to the staging `.env`. The shape is `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT=465`, `MAIL_SCHEME=smtps`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`; the values come from the mailbox as step 4 of "Setting up a new environment" describes.
+3. Add the staging scheduler cron line from "The scheduler cron job".
+
+After the deploy:
+
+1. Run *Reset staging data* (see "Resetting staging data").
+2. Log in once as each access level, using `<level>@example.test` (for example `treasurer@example.test`) and `SEED_PASSWORD`.
+3. Check once that the log-in throttle sees each visitor's real IP address. The app has no trusted-proxy setting, so if the host puts a proxy in front of PHP, everyone shares the limit of 30 log-in attempts per minute. A pause after failed attempts still hits only one email address. To check: make one failed log-in, open the Audit trail as an administrator, and compare the IP in that entry with your own public IP (search "what is my IP"). If they differ, stop and tell the other developer; the app needs a trusted-proxy setting before production.
 
 ## Setting up a new environment
 
@@ -138,7 +188,7 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
    - `LOG_LEVEL=error`
    - `DB_CONNECTION=mariadb` and `DB_HOST=localhost`
    - `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` for that environment's database (from step 2).
-   - `MAIL_FROM_ADDRESS` to the address the site sends mail from.
+   - Mail (invitations are sent by email). In cPanel, Email Accounts, create a mailbox such as `bms@bend.org.au` and set its password there; keep the password out of this file. Then set `MAIL_MAILER=smtp`, `MAIL_HOST` to the mail host cPanel shows for that mailbox (its "Configure Mail Client" settings), `MAIL_PORT=465`, `MAIL_SCHEME=smtps` (SSL, port 465), `MAIL_USERNAME` to the full mailbox address, `MAIL_PASSWORD` to the mailbox password, and `MAIL_FROM_ADDRESS` to the same mailbox address.
    - `SESSION_SECURE_COOKIE=true`
 
    **Warning:** never regenerate `APP_KEY` once an environment is live. It breaks every session and anything encrypted with it.

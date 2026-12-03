@@ -2,15 +2,12 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Modules\Core\Seeders\CoreSeeder;
 use RuntimeException;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
     /**
      * Seed the application's database.
      */
@@ -21,11 +18,6 @@ class DatabaseSeeder extends Seeder
             throw new RuntimeException('Refusing to seed: APP_ENV is production. Seeders generate made-up data and never run there.');
         }
 
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        $this->call(CoreSeeder::class);
     }
 }

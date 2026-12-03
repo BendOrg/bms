@@ -1,0 +1,11 @@
+<x-mail::message>
+Hello {{ $name }},
+
+{{ $inviter }} has invited you to the Bend Management System (BMS). Use the button to choose your password.
+
+<x-mail::button :url="$url">
+Choose your password
+</x-mail::button>
+
+The link works once and for {{ $days }} days. If it stops working, ask the secretary for a new one.
+</x-mail::message>

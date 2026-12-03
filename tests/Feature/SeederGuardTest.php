@@ -14,6 +14,7 @@ it('refuses to seed in production', function () {
 });
 
 it('seeds outside production', function () {
+    config(['bms.seed_password' => 'made-up-seed-pass']);
     app()->detectEnvironment(fn () => 'staging');
 
     (new DatabaseSeeder)->run();

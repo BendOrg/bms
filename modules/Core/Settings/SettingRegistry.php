@@ -1,0 +1,54 @@
+<?php
+
+namespace Modules\Core\Settings;
+
+use InvalidArgumentException;
+
+/**
+ * Every module registers the settings it owns here, from its service provider.
+ */
+class SettingRegistry
+{
+    /** @var array<string, SettingDefinition> */
+    private array $definitions = [];
+
+    public function define(SettingDefinition ...$definitions): void
+    {
+        foreach ($definitions as $definition) {
+            $this->definitions[$definition->key] = $definition;
+        }
+    }
+
+    public function has(string $key): bool
+    {
+        return isset($this->definitions[$key]);
+    }
+
+    public function find(string $key): SettingDefinition
+    {
+        return $this->definitions[$key]
+            ?? throw new InvalidArgumentException("'{$key}' is not a defined policy setting.");
+    }
+
+    /**
+     * @return array<string, SettingDefinition>
+     */
+    public function all(): array
+    {
+        return $this->definitions;
+    }
+
+    /**
+     * @return array<string, list<SettingDefinition>> by module, in definition order
+     */
+    public function byModule(): array
+    {
+        $grouped = [];
+        foreach ($this->definitions as $definition) {
+            $grouped[$definition->module][] = $definition;
+        }
+        ksort($grouped);
+
+        return $grouped;
+    }
+}
