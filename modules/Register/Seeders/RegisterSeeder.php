@@ -1,0 +1,279 @@
+<?php
+
+namespace Modules\Register\Seeders;
+
+use App\Models\User;
+use Illuminate\Database\Seeder;
+use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\PolicySetting;
+use Modules\Register\Models\ChangeRequest;
+use Modules\Register\Models\ElectricityAgreement;
+use Modules\Register\Models\FinalAccount;
+use Modules\Register\Models\Group;
+use Modules\Register\Models\GroupMembership;
+use Modules\Register\Models\Household;
+use Modules\Register\Models\Lot;
+use Modules\Register\Models\LotOwner;
+use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\Organisation;
+use Modules\Register\Models\Person;
+use RuntimeException;
+
+/**
+ * A made-up register: 12 lots, about 30 people, households, current and past
+ * occupancies, two groups, agreements, one open final account and one open
+ * correction. Core's seeded log-ins are linked to people so every access
+ * level can be tried. Run CoreSeeder first. Skips when lots already exist.
+ */
+class RegisterSeeder extends Seeder
+{
+    private int $phone = 0;
+
+    public function run(): void
+    {
+        if (app()->environment('production')) {
+            throw new RuntimeException('Refusing to seed: APP_ENV is production. Seeders generate made-up data and never run there.');
+        }
+
+        $this->policySetting();
+
+        if (Lot::query()->exists()) {
+            $this->command?->info('The register already has lots; leaving it as it is.');
+
+            return;
+        }
+
+        $users = User::query()->orderBy('id')->get()->keyBy('email');
+        foreach (['neighbour', 'house-sitter', 'secretary', 'treasurer'] as $name) {
+            if (! $users->has("{$name}@example.test")) {
+                throw new RuntimeException("Run CoreSeeder first: {$name}@example.test is missing.");
+            }
+        }
+
+        // Lots: house numbers 1 to 24, odd ones only. 19 has two households,
+        // 21 belongs to a housing co-op and 23 stands empty.
+        $lots = [];
+        foreach (['1', '3', '5', '7', '9', '11', '13', '15', '17', '19', '21', '23'] as $n) {
+            $lot = new Lot;
+            $lot->lot_no = $n;
+            $lot->street_no = $n;
+            $lot->unit_entitlement = 10 + ((int) $n % 5);
+            $lot->households_count = $n === '19' ? 2 : 1;
+            $lot->save();
+            $lots[$n] = $lot;
+        }
+
+        $households = [];
+        foreach ($lots as $n => $lot) {
+            $n = (string) $n; // numeric array keys come back as integers
+            $labels = $n === '19' ? ['Front', 'Back'] : ['Main'];
+            foreach ($labels as $label) {
+                $households["{$n}{$label}"] = $this->household($lot, $label === 'Main' ? "House {$n}" : "House {$n} {$label}");
+            }
+        }
+
+        // Residents with log-ins, spread over ten households (lots 1 to 19).
+        $homes = array_values(array_filter($households, fn (Household $h) => ! in_array($h->lot->lot_no, ['21', '23'], true)));
+        $linked = [];
+        $linked[] = $this->linkedPerson($users['treasurer@example.test'], true);
+        $linked[] = $this->linkedPerson($users['secretary@example.test'], true);
+        $linked[] = $this->linkedPerson($users['neighbour@example.test'], false);
+        foreach ($users as $email => $user) {
+            if ($user->access_level === AccessLevel::Neighbour && ! str_ends_with($email, 'neighbour@example.test')) {
+                $linked[] = $this->linkedPerson($user, true);
+            }
+        }
+
+        $first = [];
+        foreach ($linked as $k => $person) {
+            $household = $homes[$k % count($homes)];
+            $isFirst = ! isset($first[$household->id]);
+            $first[$household->id] = true;
+            $this->occupy($person, $household, $isFirst ? 'owner' : 'family', (2019 + $k % 6).'-0'.(1 + $k % 9).'-15');
+            if ($isFirst) {
+                $this->owns($lots[$household->lot->lot_no], $person, (2019 + $k % 6).'-0'.(1 + $k % 9).'-01');
+            }
+        }
+
+        // Made-up people with no log-in.
+        $child = $this->made('Child', 'Fiction', birth: '2018-04-09');
+        $child->carer_person_id = $linked[0]->id;
+        $child->details_confirmed_at = null;
+        $child->save();
+        $this->occupy($child, $homes[0], 'family', '2021-03-01');
+
+        $partner = $this->made('Partner', 'Placeholder');
+        $this->occupy($partner, $homes[3], 'family', '2022-02-01');
+
+        $tenant = $this->made('Tenant', 'Example');
+        $this->occupy($tenant, $homes[5], 'tenant', '2024-07-01');
+
+        $contact = $this->made('Contact', 'Example');
+        $org = new Organisation;
+        $org->name = 'Made-up Housing Co-op';
+        $org->contact_person_id = $contact->id;
+        $org->save();
+        $coopTenant = $this->made('Coop', 'Placeholder');
+        $this->occupy($coopTenant, $households['21Main'], 'tenant', '2025-01-10');
+        $this->owns($lots['21'], null, '2020-01-01', $org);
+
+        $visitor = $this->made('Visitor', 'Fiction');
+        $this->occupy($visitor, $homes[1], 'visitor', '2026-11-20', expectedUntil: '2026-12-20');
+
+        $sitter = $this->linkedPerson($users['house-sitter@example.test'], true);
+        $this->occupy($sitter, $homes[4], 'house_sitter', '2026-09-01', expectedUntil: '2027-03-01');
+
+        // Past residents. One moved out of the empty lot and still owes a final account.
+        $recent = $this->made('Former', 'Placeholder');
+        $recentStay = $this->occupy($recent, $households['23Main'], 'owner', '2021-05-01', '2026-11-15');
+        $this->owns($lots['23'], $recent, '2021-05-01');
+        $account = new FinalAccount;
+        $account->occupancy_id = $recentStay->id;
+        $account->raised_on = '2026-11-16';
+        $account->save();
+
+        $earlier = $this->made('Earlier', 'Fiction');
+        $earlierStay = $this->occupy($earlier, $homes[2], 'tenant', '2022-01-01', '2025-06-30');
+        $done = new FinalAccount;
+        $done->occupancy_id = $earlierStay->id;
+        $done->raised_on = '2025-07-01';
+        $done->done_on = '2025-07-20';
+        $done->notes = 'Made-up seed data.';
+        $done->save();
+
+        // Agreements on most households (not the co-op's, not the empty lot's).
+        foreach ($households as $key => $household) {
+            if (in_array($key, ['21Main', '23Main'], true)) {
+                continue;
+            }
+            $agreement = new ElectricityAgreement;
+            $agreement->household_id = $household->id;
+            $agreement->version = '1.0';
+            $agreement->signed_on = '2023-02-01';
+            $agreement->info_pack_given_on = '2023-02-01';
+            $agreement->save();
+        }
+
+        // Groups.
+        $garden = $this->group('focus_group', 'Made-up Gardening');
+        $finance = $this->group('committee', 'Made-up Finance Committee');
+        $this->join($linked[0], $finance, 'convenor');
+        $this->join($linked[1], $finance);
+        $this->join($linked[2], $garden);
+        foreach (array_slice($linked, 3, 5) as $i => $person) {
+            $this->join($person, $garden, $i === 0 ? 'convenor' : 'member');
+        }
+
+        // One open correction: the neighbour says where they live is wrong.
+        $change = new ChangeRequest;
+        $change->person_id = $linked[2]->id;
+        $change->field = 'where_i_live';
+        $change->current_value = 'Lot '.$homes[2]->lot->lot_no.', '.$homes[2]->label;
+        $change->requested_value = 'Lot '.$homes[3]->lot->lot_no.', '.$homes[3]->label;
+        $change->save();
+    }
+
+    /** The roles that owe work hours: only if no line exists, so a re-run adds nothing. */
+    private function policySetting(): void
+    {
+        if (PolicySetting::query()->where('setting_key', 'wh.roles_owing')->exists()) {
+            return;
+        }
+
+        $line = new PolicySetting;
+        $line->setting_key = 'wh.roles_owing';
+        $line->value = 'owner,tenant,family';
+        $line->effective_from = '2026-01-01';
+        $line->decision_ref = 'Made-up seed data';
+        $line->save();
+    }
+
+    private function household(Lot $lot, string $label): Household
+    {
+        $household = new Household;
+        $household->lot_id = $lot->id;
+        $household->label = $label;
+        $household->save();
+
+        return $household->setRelation('lot', $lot);
+    }
+
+    /** A person for a seeded log-in: same name, same email. Only the neighbour is left to confirm their details. */
+    private function linkedPerson(User $user, bool $confirmed): Person
+    {
+        $parts = explode(' ', trim($user->name), 2);
+
+        $person = new Person;
+        $person->first_name = $parts[0];
+        $person->last_name = $parts[1] ?? 'Placeholder';
+        $person->email = $user->email;
+        $person->phone = $this->nextPhone();
+        $person->user_id = $user->id;
+        $person->details_confirmed_at = $confirmed ? now() : null;
+        $person->save();
+
+        return $person;
+    }
+
+    private function made(string $first, string $last, ?string $birth = null): Person
+    {
+        $person = new Person;
+        $person->first_name = "Made-up {$first}";
+        $person->last_name = $last;
+        $person->email = strtolower("{$first}.{$last}").'@example.test';
+        $person->phone = $this->nextPhone();
+        $person->birth_date = $birth;
+        $person->details_confirmed_at = now();
+        $person->save();
+
+        return $person;
+    }
+
+    private function nextPhone(): string
+    {
+        return sprintf('0400 000 %03d', ++$this->phone);
+    }
+
+    private function occupy(Person $person, Household $household, string $role, string $in, ?string $out = null, ?string $expectedUntil = null): Occupancy
+    {
+        $occupancy = new Occupancy;
+        $occupancy->person_id = $person->id;
+        $occupancy->household_id = $household->id;
+        $occupancy->role = $role;
+        $occupancy->moved_in = $in;
+        $occupancy->moved_out = $out;
+        $occupancy->expected_until = $expectedUntil;
+        $occupancy->save();
+
+        return $occupancy;
+    }
+
+    private function owns(Lot $lot, ?Person $person, string $from, ?Organisation $org = null): void
+    {
+        $owner = new LotOwner;
+        $owner->lot_id = $lot->id;
+        $owner->person_id = $person?->id;
+        $owner->organisation_id = $org?->id;
+        $owner->owned_from = $from;
+        $owner->save();
+    }
+
+    private function group(string $kind, string $name): Group
+    {
+        $group = new Group;
+        $group->kind = $kind;
+        $group->name = $name;
+        $group->save();
+
+        return $group;
+    }
+
+    private function join(Person $person, Group $group, string $role = 'member'): void
+    {
+        $membership = new GroupMembership;
+        $membership->person_id = $person->id;
+        $membership->group_id = $group->id;
+        $membership->group_role = $role;
+        $membership->save();
+    }
+}
