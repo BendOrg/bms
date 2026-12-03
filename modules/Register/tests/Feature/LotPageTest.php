@@ -27,7 +27,7 @@ it('turns a neighbour away from a lot that is not theirs (403) and shows them th
     $mine = Lot::factory()->create();
     $theirs = Lot::factory()->create();
     $household = Household::factory()->create(['lot_id' => $mine->id]);
-    $person = Person::factory()->create(['user_id' => $user->id]);
+    $person = Person::factory()->create(['user_id' => $user->id, 'details_confirmed_at' => now()]);
     Occupancy::factory()->create(['person_id' => $person->id, 'household_id' => $household->id]);
 
     $this->get("/register/lots/{$mine->id}")->assertOk();
@@ -40,7 +40,7 @@ it('shows a neighbour the lot but no edit buttons', function () {
     $user = lotUser(AccessLevel::Neighbour);
     $lot = Lot::factory()->create();
     $household = Household::factory()->create(['lot_id' => $lot->id]);
-    $person = Person::factory()->create(['user_id' => $user->id]);
+    $person = Person::factory()->create(['user_id' => $user->id, 'details_confirmed_at' => now()]);
     Occupancy::factory()->create(['person_id' => $person->id, 'household_id' => $household->id]);
 
     $this->get("/register/lots/{$lot->id}")->assertOk()

@@ -144,6 +144,7 @@ it('sends a neighbour to their own lot, or to My details when they have none', f
 
     [$lot, $household, $person] = overviewLot('8');
     $person->user_id = $user->id;
+    $person->details_confirmed_at = now();
     $person->save();
     $user->unsetRelation('person');
 

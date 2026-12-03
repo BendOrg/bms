@@ -1,9 +1,11 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Register\Http\Controllers\CorrectionController;
 use Modules\Register\Http\Controllers\FinalAccountController;
 use Modules\Register\Http\Controllers\HouseholdController;
 use Modules\Register\Http\Controllers\LotController;
+use Modules\Register\Http\Controllers\MyDetailsController;
 use Modules\Register\Http\Controllers\OccupancyController;
 use Modules\Register\Http\Controllers\OverviewController;
 use Modules\Register\Http\Controllers\OwnershipController;
@@ -11,6 +13,14 @@ use Modules\Register\Http\Controllers\PersonController;
 use Modules\Register\Http\Controllers\ResidentsCsvController;
 
 Route::middleware('auth')->group(function () {
+    Route::get('/me', [MyDetailsController::class, 'show']);
+    Route::patch('/me', [MyDetailsController::class, 'update']);
+    Route::post('/me/confirm', [MyDetailsController::class, 'confirm']);
+    Route::post('/me/correction', [MyDetailsController::class, 'correction']);
+
+    Route::get('/register/corrections', [CorrectionController::class, 'index']);
+    Route::patch('/register/corrections/{changeRequest}/done', [CorrectionController::class, 'done'])->whereNumber('changeRequest');
+
     Route::get('/register', [OverviewController::class, 'index']);
     Route::get('/register/search', [OverviewController::class, 'search']);
 

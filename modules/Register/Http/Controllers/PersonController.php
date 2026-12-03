@@ -101,7 +101,9 @@ class PersonController extends Controller
         // The log-in is by email. Only a resident's log-in follows the register: an officer's
         // log-in email is theirs to change, or an editor could take over the account.
         $login = null;
-        if ($person->user_id !== null && array_key_exists('email', $data)) {
+        $asked = array_key_exists('email', $data)
+            && ($data['email'] === null ? $person->email !== null : Str::lower($data['email']) !== Str::lower((string) $person->email));
+        if ($person->user_id !== null && $asked) {
             $login = $person->user;
             $changed = $data['email'] === null || Str::lower($data['email']) !== Str::lower($login->email);
             if ($changed && ! in_array($login->access_level, [AccessLevel::Neighbour, AccessLevel::HouseSitter], true)) {

@@ -4,6 +4,7 @@ namespace Modules\Register\Register;
 
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
+use Modules\Register\Models\ChangeRequest;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
@@ -69,8 +70,7 @@ class LotOverview
             'residents' => $now->count(),
             'empty_households' => $households->filter(fn ($id) => $residents->get($id, collect())->isEmpty())->count(),
             'final_accounts' => FinalAccount::current()->whereNull('done_on')->count(),
-            // The corrections arrive with the ChangeRequest model (Task 7); count them here then.
-            'corrections' => 0,
+            'corrections' => ChangeRequest::current()->whereNull('done_on')->count(),
             // People looked after by someone are not asked to confirm their own details.
             'unconfirmed' => $now->filter(fn ($p) => $p->withdrawn_at === null && $p->details_confirmed_at === null && $p->carer_person_id === null)->count(),
         ];

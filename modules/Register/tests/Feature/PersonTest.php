@@ -49,7 +49,7 @@ it('links a person to a log-in and a carer', function () {
     $user = User::factory()->create();
     $carer = Person::factory()->create();
     $child = Person::factory()->create(['carer_person_id' => $carer->id]);
-    $person = Person::factory()->create(['user_id' => $user->id]);
+    $person = Person::factory()->create(['user_id' => $user->id, 'details_confirmed_at' => now()]);
 
     expect($user->person->is($person))->toBeTrue()
         ->and($person->user->is($user))->toBeTrue()

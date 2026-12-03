@@ -27,7 +27,7 @@ function personUser(AccessLevel $level): User
 
 it('turns a neighbour away from a person who is not theirs (403) and shows them themselves', function () {
     $user = personUser(AccessLevel::Neighbour);
-    $me = Person::factory()->create(['user_id' => $user->id]);
+    $me = Person::factory()->create(['user_id' => $user->id, 'details_confirmed_at' => now()]);
     $other = Person::factory()->create();
 
     $this->get("/register/people/{$me->id}")->assertOk();
@@ -41,7 +41,7 @@ it('turns a neighbour away from a person who is not theirs (403) and shows them 
 
 it('shows a person to whoever looks after them', function () {
     $user = personUser(AccessLevel::Neighbour);
-    $me = Person::factory()->create(['user_id' => $user->id, 'phone' => '0400 000 111']);
+    $me = Person::factory()->create(['user_id' => $user->id, 'details_confirmed_at' => now(), 'phone' => '0400 000 111']);
     $child = Person::factory()->create(['carer_person_id' => $me->id, 'first_name' => 'Little', 'last_name' => 'One', 'phone' => '0400 999 999']);
 
     $this->get("/register/people/{$child->id}")->assertOk()->assertSee('0400 999 999');
@@ -77,6 +77,7 @@ it('keeps phone and email from the convenor, and shows them to the bookkeeper an
 
     $own = User::factory()->level(AccessLevel::Neighbour)->create();
     $person->user_id = $own->id;
+    $person->details_confirmed_at = now();
     $person->save();
     $this->actingAs($own);
     $this->get("/register/people/{$person->id}")->assertOk()->assertSee('0400 123 456');
@@ -93,6 +94,7 @@ it('shows a birth date only to the person and to those who may see birth dates',
 
     $own = User::factory()->level(AccessLevel::Neighbour)->create();
     $person->user_id = $own->id;
+    $person->details_confirmed_at = now();
     $person->save();
     $this->actingAs($own);
     $this->get("/register/people/{$person->id}")->assertSee('5 Apr 1980');
@@ -309,4 +311,20 @@ it('refuses to withdraw a person whose log-in is still active', function () {
     $login->save();
     $this->post("/register/people/{$person->id}/withdraw", ['reason' => 'Mistake'])->assertSessionHasNoErrors();
     expect($person->fresh()->withdrawn_at)->not->toBeNull();
+});
+
+it('does not refuse an officer-linked save whose email equals the person own stored email', function () {
+    Mail::fake();
+    personUser(AccessLevel::Secretary);
+    $login = User::factory()->level(AccessLevel::Treasurer)->create(['email' => 'login@example.test']);
+    $person = Person::factory()->create(['user_id' => $login->id, 'email' => 'stored@example.test']);
+
+    $this->patch("/register/people/{$person->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => 'stored@example.test'])
+        ->assertSessionHasNoErrors();
+
+    expect($person->fresh()->first_name)->toBe('A')->and($login->fresh()->email)->toBe('login@example.test');
+    Mail::assertNothingSent();
+
+    $this->patch("/register/people/{$person->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => 'other@example.test'])
+        ->assertSessionHasErrors('email');
 });

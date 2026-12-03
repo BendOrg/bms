@@ -29,7 +29,7 @@ it('gives each gate to exactly the levels the ruling names', function () use ($m
 
 it('lets anyone see their own person, and the roll viewers see everyone', function () {
     $neighbour = User::factory()->level(AccessLevel::Neighbour)->create();
-    $own = Person::factory()->create(['user_id' => $neighbour->id]);
+    $own = Person::factory()->create(['user_id' => $neighbour->id, 'details_confirmed_at' => now()]);
     $other = Person::factory()->create();
     $secretary = User::factory()->level(AccessLevel::Secretary)->create();
     $sitter = User::factory()->level(AccessLevel::HouseSitter)->create();
@@ -42,7 +42,7 @@ it('lets anyone see their own person, and the roll viewers see everyone', functi
 
 it('does not let a withdrawn carer or a withdrawn cared-for person grant see-person', function () {
     $user = User::factory()->level(AccessLevel::Neighbour)->create();
-    $carer = Person::factory()->create(['user_id' => $user->id]);
+    $carer = Person::factory()->create(['user_id' => $user->id, 'details_confirmed_at' => now()]);
     $child = Person::factory()->create(['carer_person_id' => $carer->id]);
 
     expect(Gate::forUser($user)->allows('see-person', $child))->toBeTrue();
