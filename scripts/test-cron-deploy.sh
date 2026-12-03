@@ -9,8 +9,13 @@ trap 'rm -rf "$tmp"' EXIT
 stub="$tmp/php"
 cat >"$stub" <<'STUB'
 #!/usr/bin/env bash
-# records "<command>" (the artisan arguments); fails migrate when FAIL_MIGRATE=1
+# records "<command>" (the artisan arguments); fails migrate when FAIL_MIGRATE=1.
+# BOOT_NEEDS_NO_CACHE=1 plays an app whose cached config no longer boots: every
+# command fails while bootstrap/cache/config.php exists (paths relative to $1).
 echo "${*:2}" >>"$CALLS"
+if [ "${BOOT_NEEDS_NO_CACHE:-0}" = 1 ] && [ -e "$(dirname "$1")/bootstrap/cache/config.php" ]; then
+  echo "boot error: bad cached config"; exit 1
+fi
 if [ "${FAIL_MIGRATE:-0}" = 1 ] && [ "$2" = migrate ]; then echo "migration error"; exit 1; fi
 if [ "${FAIL_DOWN:-0}" = 1 ] && [ "$2" = down ]; then echo "down error"; exit 1; fi
 STUB
@@ -32,8 +37,12 @@ new_app() {
 run() { PHP_BIN="$stub" bash "$here/cron-deploy.sh" "$app"; }
 calls() { tr '\n' ';' <"$CALLS"; }
 
-A=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-B=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+SHA_A=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+SHA_B=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+# Deploy tokens: <sha>-<run id>-<run attempt>. A2 is a re-run of A (same commit).
+A=$SHA_A-100-1
+A2=$SHA_A-100-2
+B=$SHA_B-200-1
 q() { echo "$app/deploy-queue/$1"; }
 gone() { [ ! -e "$(q "$2")" ] && ok "$1" || bad "$1 (file remains)"; }
 
@@ -104,9 +113,62 @@ gone "down fails: request deleted" request-down
 
 new_app 9 artisan
 echo "abc" >"$(q request-down)"; run
-expect "bad sha: nothing run" "$(calls)" ""
-[ -e "$(q request-down)" ] && ok "bad sha: request left for next run" || bad "bad sha: request removed"
-[ ! -e "$(q state)" ] && ok "bad sha: state untouched" || bad "bad sha: state written"
+expect "bad token: nothing run" "$(calls)" ""
+[ -e "$(q request-down)" ] && ok "bad token: request left for next run" || bad "bad token: request removed"
+[ ! -e "$(q state)" ] && ok "bad token: state untouched" || bad "bad token: state written"
+
+new_app 9b artisan
+echo "$SHA_A" >"$(q request-down)"; run
+expect "bare sha (no run id): nothing run" "$(calls)" ""
+[ -e "$(q request-down)" ] && ok "bare sha: request left for next run" || bad "bare sha: request removed"
+
+# Re-runs reuse the commit SHA; the run attempt in the token keeps them apart.
+new_app 11 artisan
+printf 'failed %s\nold log\n' "$A" >"$(q state)"
+echo "$A2" >"$(q request-down)"; run
+expect "re-run after failed: down called" "$(calls)" "down --retry=60;"
+expect "re-run after failed: state is the re-run's down" "$(cat "$(q state)")" "down $A2"
+[ "$(head -n1 "$(q state)")" != "failed $A2" ] && ok "re-run after failed: stale failed does not match re-run" \
+  || bad "re-run after failed: state matches re-run as failed"
+
+new_app 12 artisan
+echo "down $A" >"$(q state)"
+expect "re-run after down: stale state does not match the re-run" \
+  "$([ "$(head -n1 "$(q state)")" = "down $A2" ] && echo match || echo no-match)" "no-match"
+echo "$A2" >"$(q request-down)"; run
+expect "re-run after down: down called again" "$(calls)" "down --retry=60;"
+expect "re-run after down: state is the re-run's down" "$(cat "$(q state)")" "down $A2"
+echo "$A" >"$(q request-finish)"; : >"$CALLS"; run
+expect "re-run after down: old run's finish runs nothing" "$(calls)" ""
+expect "re-run after down: old run's finish leaves state" "$(cat "$(q state)")" "down $A2"
+echo "$A2" >"$(q request-finish)"; : >"$CALLS"; run
+expect "re-run after down: re-run's finish runs" "$(calls)" "migrate --force;optimize;up;"
+expect "re-run after down: state done" "$(cat "$(q state)")" "done $A2"
+
+# A deploy that broke booting: artisan down fails, but the site is already down.
+new_app 13 artisan
+mkdir -p "$app/storage/framework"; touch "$app/storage/framework/down"
+echo "$B" >"$(q request-down)"; FAIL_DOWN=1 run
+expect "down fails, already down: state" "$(cat "$(q state)")" "down $B"
+grep -q "already in maintenance mode" "$app/storage/logs/deploy.log" \
+  && ok "down fails, already down: logged" || bad "down fails, already down: not logged"
+gone "down fails, already down: request deleted" request-down
+
+# The finish step drops the old deploy's caches before migrate, so a cached
+# config that no longer boots cannot block the deploy that fixes it.
+new_app 14 artisan
+mkdir -p "$app/bootstrap/cache"
+for f in config.php events.php routes-v7.php services.php packages.php; do touch "$app/bootstrap/cache/$f"; done
+echo "down $A" >"$(q state)"; echo "$A" >"$(q request-finish)"
+BOOT_NEEDS_NO_CACHE=1 run
+expect "stale caches: finish runs" "$(calls)" "migrate --force;optimize;up;"
+expect "stale caches: state done" "$(cat "$(q state)")" "done $A"
+for f in config.php events.php routes-v7.php; do
+  [ ! -e "$app/bootstrap/cache/$f" ] && ok "stale caches: $f removed" || bad "stale caches: $f remains"
+done
+for f in services.php packages.php; do
+  [ -e "$app/bootstrap/cache/$f" ] && ok "stale caches: $f kept" || bad "stale caches: $f removed"
+done
 
 
 # Self-overwrite: FTP may replace cron-deploy.sh while it runs. The stub plays
