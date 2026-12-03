@@ -8,12 +8,18 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Modules\Core\Access\Abilities;
+use Modules\Core\Settings\SettingRegistry;
 
 /**
  * Template for every module's service provider: copy it, change the name.
  */
 class CoreServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->singleton(SettingRegistry::class);
+    }
+
     public function boot(): void
     {
         Abilities::register();

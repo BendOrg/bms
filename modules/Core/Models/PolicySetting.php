@@ -1,0 +1,44 @@
+<?php
+
+namespace Modules\Core\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+use Modules\Core\Models\Concerns\RecordsAudit;
+
+/**
+ * One dated line of a policy setting. Lines are never edited or deleted: a
+ * change is a new line, a wrong line is withdrawn with a reason.
+ *
+ * @property int $id
+ * @property string $setting_key
+ * @property string $value
+ * @property Carbon $effective_from
+ * @property string $decision_ref
+ * @property int|null $created_by
+ * @property Carbon|null $withdrawn_at
+ * @property int|null $withdrawn_by
+ * @property string|null $withdrawal_reason
+ */
+class PolicySetting extends Model
+{
+    use RecordsAudit;
+
+    protected string $auditModule = 'core';
+
+    protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return [
+            'effective_from' => 'date:Y-m-d',
+            'withdrawn_at' => 'datetime',
+        ];
+    }
+
+    public function auditSummary(string $action): string
+    {
+        return Str::limit("Policy setting {$this->setting_key} = '{$this->value}' from {$this->effective_from->toDateString()} ({$action}).", 255, '');
+    }
+}

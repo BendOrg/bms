@@ -1,0 +1,106 @@
+<?php
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Core\Models\PolicySetting;
+use Modules\Core\Settings\MissingPolicySetting;
+use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Settings\SettingDefinition;
+use Modules\Core\Settings\SettingRegistry;
+use Tests\TestCase;
+
+uses(TestCase::class, RefreshDatabase::class);
+
+function addLine(string $key, string $value, string $from, string $ref = 'Test decision'): PolicySetting
+{
+    $line = new PolicySetting;
+    $line->setting_key = $key;
+    $line->value = $value;
+    $line->effective_from = $from;
+    $line->decision_ref = $ref;
+    $line->save();
+
+    return $line;
+}
+
+beforeEach(function () {
+    app(SettingRegistry::class)->define(
+        new SettingDefinition('wh.rate_dollars', 'wh', 'Rate in dollars', 'money'),
+        new SettingDefinition('wh.start_months', 'wh', 'Start months', 'months'),
+        new SettingDefinition('wh.sharing', 'wh', 'Share hours', 'yesno'),
+        new SettingDefinition('wh.age_max', 'wh', 'Upper age', 'number'),
+    );
+    $this->settings = app(PolicySettings::class);
+});
+
+it('returns the line in force on a date', function () {
+    addLine('wh.rate_dollars', '20', '2016-11-19');
+    addLine('wh.rate_dollars', '25', '2022-07-01');
+
+    expect($this->settings->get('wh.rate_dollars', '2022-06-30'))->toBe('20')
+        ->and($this->settings->get('wh.rate_dollars', '2022-07-01'))->toBe('25')
+        ->and($this->settings->get('wh.rate_dollars', Carbon\Carbon::parse('2030-01-01')))->toBe('25')
+        ->and(setting('wh.rate_dollars', '2017-01-01'))->toBe('20');
+});
+
+it('honours a line added later with an earlier date', function () {
+    addLine('wh.rate_dollars', '20', '2016-11-19');
+    addLine('wh.rate_dollars', '25', '2022-07-01');
+    addLine('wh.rate_dollars', '22', '2020-01-01');
+
+    expect($this->settings->get('wh.rate_dollars', '2021-01-01'))->toBe('22')
+        ->and($this->settings->get('wh.rate_dollars', '2022-07-01'))->toBe('25');
+});
+
+it('ignores a withdrawn line', function () {
+    addLine('wh.rate_dollars', '20', '2016-11-19');
+    $wrong = addLine('wh.rate_dollars', '99', '2022-07-01');
+    $wrong->withdraw('Typing mistake');
+
+    expect($this->settings->get('wh.rate_dollars', '2023-01-01'))->toBe('20');
+});
+
+it('uses today when no date is given', function () {
+    addLine('wh.rate_dollars', '20', '2016-11-19');
+    addLine('wh.rate_dollars', '30', now()->addDays(10)->toDateString());
+
+    expect($this->settings->get('wh.rate_dollars'))->toBe('20');
+});
+
+it('throws with the key and date when nothing is in force', function () {
+    addLine('wh.rate_dollars', '20', '2016-11-19');
+
+    expect(fn () => $this->settings->get('wh.rate_dollars', '2016-11-18'))
+        ->toThrow(MissingPolicySetting::class, "No policy setting 'wh.rate_dollars' in force on 2016-11-18. Add it under Policy settings.");
+    expect(fn () => $this->settings->get('wh.sharing', '2027-01-01'))
+        ->toThrow(MissingPolicySetting::class, "No policy setting 'wh.sharing' in force on 2027-01-01.");
+});
+
+it('refuses a key that is not defined, even when lines exist', function () {
+    addLine('wh.mystery', '1', '2016-11-19');
+
+    expect(fn () => $this->settings->get('wh.mystery', '2027-01-01'))->toThrow(InvalidArgumentException::class);
+});
+
+it('parses months, numbers and yes/no', function () {
+    addLine('wh.start_months', '1,7', '2016-11-19');
+    addLine('wh.rate_dollars', '25.5', '2016-11-19');
+    addLine('wh.sharing', 'no', '2016-11-19');
+    addLine('wh.age_max', '', '2016-11-19');
+
+    expect($this->settings->months('wh.start_months', '2020-01-01'))->toBe([1, 7])
+        ->and($this->settings->number('wh.rate_dollars', '2020-01-01'))->toBe(25.5)
+        ->and($this->settings->yes('wh.sharing', '2020-01-01'))->toBeFalse()
+        ->and($this->settings->get('wh.age_max', '2020-01-01'))->toBe('');
+});
+
+it('does not turn an empty number into zero', function () {
+    addLine('wh.age_max', '', '2016-11-19');
+
+    expect(fn () => $this->settings->number('wh.age_max', '2020-01-01'))->toThrow(UnexpectedValueException::class);
+});
+
+it('never deletes a line', function () {
+    $line = addLine('wh.rate_dollars', '20', '2016-11-19');
+
+    expect(fn () => $line->delete())->toThrow(LogicException::class);
+});

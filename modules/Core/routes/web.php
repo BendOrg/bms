@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Core\Http\Controllers\LoginController;
 use Modules\Core\Http\Controllers\LoginsController;
+use Modules\Core\Http\Controllers\PolicySettingsController;
 use Modules\Core\Http\Controllers\SetPasswordController;
 
 Route::get('/login', [LoginController::class, 'show'])->name('login');
@@ -17,3 +18,9 @@ Route::patch('/logins/{user}/level', [LoginsController::class, 'level']);
 Route::patch('/logins/{user}/switch-off', [LoginsController::class, 'switchOff']);
 Route::patch('/logins/{user}/switch-on', [LoginsController::class, 'switchOn']);
 Route::post('/logins/{user}/resend', [LoginsController::class, 'resend']);
+
+Route::middleware('auth')->group(function () {
+    Route::get('/settings', [PolicySettingsController::class, 'index']);
+    Route::post('/settings', [PolicySettingsController::class, 'store']);
+    Route::patch('/settings/{setting}/withdraw', [PolicySettingsController::class, 'withdraw']);
+});

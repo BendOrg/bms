@@ -1,0 +1,36 @@
+<?php
+
+namespace Modules\Core\Settings;
+
+use InvalidArgumentException;
+
+/**
+ * Describes a policy setting. It holds no value: values are dated lines in
+ * the policy_settings table.
+ */
+final class SettingDefinition
+{
+    public const KINDS = ['number', 'money', 'yesno', 'choice', 'text', 'months'];
+
+    /**
+     * @param  list<string>  $choices
+     */
+    public function __construct(
+        public readonly string $key,
+        public readonly string $module,
+        public readonly string $label,
+        public readonly string $kind,
+        public readonly array $choices = [],
+        public readonly string $help = '',
+    ) {
+        if (! in_array($kind, self::KINDS, true)) {
+            throw new InvalidArgumentException("Setting '{$key}' has unknown kind '{$kind}'.");
+        }
+        if ($kind === 'choice' && $choices === []) {
+            throw new InvalidArgumentException("Setting '{$key}' is a choice and needs its choices.");
+        }
+        if (strlen($key) > 60) {
+            throw new InvalidArgumentException("Setting key '{$key}' is longer than 60 characters.");
+        }
+    }
+}
