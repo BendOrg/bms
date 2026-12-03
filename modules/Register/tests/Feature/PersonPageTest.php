@@ -228,3 +228,48 @@ it('refuses to invite without an email, with an email another log-in uses, or tw
     $this->post("/register/people/{$ok->id}/invite")->assertSessionHasErrors('email');
     Mail::assertSent(Invitation::class, 1);
 });
+
+it('refuses to withdraw someone who lives here or owns a lot, until that has ended', function () {
+    personUser(AccessLevel::Secretary);
+    $person = Person::factory()->create();
+    $occupancy = Occupancy::factory()->create(['person_id' => $person->id, 'moved_out' => null]);
+
+    $this->post("/register/people/{$person->id}/withdraw", ['reason' => 'Mistake'])
+        ->assertSessionHasErrors(['reason' => 'Move them out or end the ownership first.']);
+    expect($person->fresh()->withdrawn_at)->toBeNull();
+
+    $occupancy->moved_out = '2021-01-01';
+    $occupancy->save();
+    $owner = LotOwner::factory()->create(['person_id' => $person->id, 'owned_to' => null]);
+    $this->post("/register/people/{$person->id}/withdraw", ['reason' => 'Mistake'])->assertSessionHasErrors('reason');
+
+    $owner->owned_to = '2022-01-01';
+    $owner->save();
+    $this->post("/register/people/{$person->id}/withdraw", ['reason' => 'Mistake'])->assertSessionHasNoErrors();
+    expect($person->fresh()->withdrawn_at)->not->toBeNull();
+});
+
+it('withdraws current group memberships with the person', function () {
+    personUser(AccessLevel::Secretary);
+    $person = Person::factory()->create();
+    $m = GroupMembership::create(['person_id' => $person->id, 'group_id' => Group::factory()->create()->id]);
+
+    $this->post("/register/people/{$person->id}/withdraw", ['reason' => 'Typed twice']);
+
+    expect($m->fresh()->withdrawn_at)->not->toBeNull()->and($m->fresh()->withdrawal_reason)->toBe('Person withdrawn: Typed twice');
+});
+
+it('changes the linked log-in email with the person email, and refuses one in use', function () {
+    personUser(AccessLevel::Secretary);
+    $login = User::factory()->create(['email' => 'old@example.test']);
+    User::factory()->create(['email' => 'used@example.test']);
+    $person = Person::factory()->create(['user_id' => $login->id, 'email' => 'old@example.test']);
+    $form = ['first_name' => $person->first_name, 'last_name' => $person->last_name];
+
+    $this->patch("/register/people/{$person->id}/edit", $form + ['email' => 'Used@Example.test'])->assertSessionHasErrors('email');
+    expect($person->fresh()->email)->toBe('old@example.test')->and($login->fresh()->email)->toBe('old@example.test');
+
+    $this->patch("/register/people/{$person->id}/edit", $form + ['email' => 'New@Example.test'])->assertSessionHasNoErrors();
+    expect($person->fresh()->email)->toBe('new@example.test')->and($login->fresh()->email)->toBe('new@example.test');
+    expect(AuditEntry::where('action', 'email_change')->count())->toBe(1);
+});

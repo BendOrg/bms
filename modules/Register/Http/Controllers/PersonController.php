@@ -12,6 +12,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Logins\InviteUser;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\LotOwner;
@@ -96,10 +97,31 @@ class PersonController extends Controller
             'groups.*' => ['integer', Rule::exists('groups', 'id')->whereNull('withdrawn_at')],
         ]);
 
-        DB::transaction(function () use ($person, $data, $groups) {
+        // The log-in is by email, so a linked person's email is the log-in's email.
+        $login = null;
+        if ($person->user_id !== null && array_key_exists('email', $data)) {
+            $login = $person->user;
+            $new = $data['email'] === null ? null : Str::lower($data['email']);
+            if ($new === null) {
+                throw ValidationException::withMessages(['email' => 'This person has a log-in, which is by email, so the email cannot be blank.']);
+            }
+            if (Str::lower($login->email) !== $new
+                && User::query()->whereRaw('LOWER(email) = ?', [$new])->where('id', '!=', $login->id)->exists()) {
+                throw ValidationException::withMessages(['email' => "Another log-in already uses {$new}."]);
+            }
+            $data['email'] = $new;
+        }
+
+        DB::transaction(function () use ($person, $data, $groups, $login, $request) {
             // An instance save, so the audit entry keeps the before and after.
             $person->fill($data);
             $person->save();
+            if ($login !== null && $login->email !== $data['email']) {
+                $old = $login->email;
+                $login->email = $data['email'];
+                $login->save();
+                AuditTrail::record('core', 'email_change', "{$request->user()->name} changed {$login->name}'s log-in email.", $login, ['email' => $old], ['email' => $login->email]);
+            }
             $person->syncGroups(array_map('intval', array_unique($groups['groups'] ?? [])));
         });
 
@@ -146,7 +168,21 @@ class PersonController extends Controller
             throw ValidationException::withMessages(['reason' => 'Give a reason for withdrawing this person.']);
         }
 
-        $person->withdraw($reason);
+        // Withdrawing is for mistakes (typed twice), not for people who have lived or owned here.
+        $today = now()->timezone('Australia/Sydney')->toDateString();
+        $notEnded = fn ($column) => fn ($q) => $q->whereNull($column)->orWhere($column, '>', $today);
+        $lives = Occupancy::current()->where('person_id', $person->id)->where($notEnded('moved_out'))->exists();
+        $owns = LotOwner::current()->where('person_id', $person->id)->where($notEnded('owned_to'))->exists();
+        if ($lives || $owns) {
+            throw ValidationException::withMessages(['reason' => 'Move them out or end the ownership first.']);
+        }
+
+        DB::transaction(function () use ($person, $reason) {
+            foreach ($person->memberships()->get() as $membership) {
+                $membership->withdraw("Person withdrawn: {$reason}");
+            }
+            $person->withdraw($reason);
+        });
 
         return redirect('/register')->with('status', "{$person->name()} is withdrawn.");
     }
