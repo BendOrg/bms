@@ -10,7 +10,10 @@
 <body class="flex min-h-screen flex-col bg-bend-ground font-sans text-base leading-normal text-bend-ink antialiased">
     <header class="relative bg-bend-orange pb-[17px] text-white">
         <div class="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 pt-3 sm:px-6">
-            <a href="/" class="text-lg font-bold text-white no-underline">Bend BMS</a>
+            <a href="/" class="flex items-center gap-2.5 text-lg font-bold text-white no-underline">
+                <img src="/images/bend-logo-small.jpg" alt="" width="40" height="40" class="size-10 rounded-md bg-white p-0.5">
+                Bend BMS
+            </a>
             @auth
                 <nav class="flex flex-1 flex-wrap gap-1" aria-label="Pages">
                     @can('view-register')<x-nav-link href="/register">Register</x-nav-link>@endcan
