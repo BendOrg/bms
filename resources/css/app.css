@@ -1,9 +1,25 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/inter';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
+/* The Bend palette (Tina, 2 Dec 2026). Burnt orange, teal and butter yellow/leaf green together on off-white. */
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --color-bend-orange: #B4530A;
+    --color-bend-orange-bright: #DE7428;
+    --color-bend-orange-light: #FFF1E6;
+    --color-bend-teal: #1D6F78;
+    --color-bend-teal-dark: #165A62;
+    --color-bend-teal-light: #E8F7F8;
+    --color-bend-amber: #FBB040;
+    --color-bend-butter: #FBE5A1;
+    --color-bend-leaf: #4E8F45;
+    --color-bend-leaf-light: #E5F2DF;
+    --color-bend-ground: #FFFEFB;
+    --color-bend-ink: #1E2230;
+    --color-bend-soft: #444A5A;
+    --color-bend-line: #DDE3EA;
+
+    --font-sans: "Inter Variable", "Segoe UI", Arial, sans-serif;
 }

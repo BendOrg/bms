@@ -7,24 +7,40 @@
     <title>@yield('title', 'Bend BMS')</title>
     @vite(['resources/css/app.css', 'resources/ts/app.ts'])
 </head>
-<body class="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">
-    <header class="border-b border-slate-200 bg-white">
-        <div class="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
-            <a href="/" class="text-lg font-semibold tracking-tight">Bend BMS</a>
+<body class="flex min-h-screen flex-col bg-bend-ground font-sans text-base leading-normal text-bend-ink antialiased">
+    <header class="relative bg-bend-orange pb-[17px] text-white">
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 pt-3 sm:px-6">
+            <a href="/" class="text-lg font-bold text-white no-underline">Bend BMS</a>
             @auth
+                <nav class="flex flex-1 flex-wrap gap-1" aria-label="Pages">
+                    @can('manage-logins')<x-nav-link href="/logins">Log-ins</x-nav-link>@endcan
+                    @can('view-settings')<x-nav-link href="/settings">Policy settings</x-nav-link>@endcan
+                    <x-nav-link href="/holidays">Public holidays</x-nav-link>
+                    @can('view-audit')<x-nav-link href="/audit">Audit trail</x-nav-link>@endcan
+                </nav>
                 <div class="flex items-center gap-3 text-sm">
-                    <span>{{ auth()->user()->name }} <span class="text-slate-500">({{ auth()->user()->access_level->label() }})</span></span>
+                    <span>{{ auth()->user()->name }} <span class="opacity-80">({{ auth()->user()->access_level->label() }})</span></span>
                     <form method="POST" action="/logout">
                         @csrf
-                        <button type="submit" class="rounded border border-slate-300 px-2 py-1">Log out</button>
+                        <button type="submit" class="cursor-pointer rounded-lg border border-white/70 px-2.5 py-1 text-white hover:bg-white/15">Log out</button>
                     </form>
                 </div>
             @endauth
         </div>
+        <div class="absolute inset-x-0 bottom-0 h-1.5 bg-[linear-gradient(90deg,var(--color-bend-amber)_0_25%,var(--color-bend-teal)_25%_55%,var(--color-bend-leaf)_55%_75%,var(--color-bend-butter)_75%_100%)]" aria-hidden="true"></div>
     </header>
 
-    <main class="mx-auto max-w-5xl px-4 py-8">
+    <main class="mx-auto w-full max-w-[1180px] flex-1 px-4 py-6 sm:px-6">
         @yield('content')
     </main>
+
+    <footer class="mt-8 border-t-[6px] border-bend-amber bg-bend-teal text-white">
+        <div class="mx-auto max-w-[1180px] px-4 py-4 text-sm sm:px-6">
+            <p>Every change is kept in the audit trail</p>
+            @if (app()->environment('staging'))
+                <p class="mt-1 font-semibold text-bend-butter">Test site with made-up data</p>
+            @endif
+        </div>
+    </footer>
 </body>
 </html>
