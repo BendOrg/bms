@@ -7,7 +7,7 @@
 - Staging (testing) site: `phoenix.bend.org.au`, deployed from `develop`, permanent.
 - Production site: `bms.bend.org.au`, deployed from `main`, live from 1 January 2027.
 - Document roots: `~/bms-staging/public` (staging) and `~/bms-production/public` (production).
-- Databases: names to be added.
+- Databases: staging `eckelman_bms_staging`, production `eckelman_bms_prod`. Each has a database user of the same name.
 
 ## Deploys
 
@@ -32,7 +32,9 @@ The FTP action keeps a state file (`.ftp-deploy-sync-state.json`) in the app roo
 
 ## Recovering a stuck deploy
 
-If a run times out or is cancelled after the site went down, the site may stay in maintenance mode. Re-run the workflow from the Actions tab; that is the normal fix. If that is not possible, run `php artisan up` in the app root over SSH from an allow-listed machine. Check `storage/logs/deploy.log` on the server to see what the cron job did.
+If a run times out or is cancelled after the site went down, the site may stay in maintenance mode. Re-run the workflow from the Actions tab; that is the normal fix.
+
+One case to watch for: if the workflow timed out waiting for the server to go down (the cron job did not run in time), the `request-down` file stays queued. The cron job may then take the site down later, with no workflow left to send the finish request, so the site stays in maintenance mode. Re-run the workflow, or run `php artisan up` as below. If that is not possible, run `php artisan up` in the app root over SSH from an allow-listed machine. Check `storage/logs/deploy.log` on the server to see what the cron job did.
 
 ## Setting up a new environment
 
@@ -45,7 +47,7 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
    mkdir -p "$APP_ROOT"/deploy-queue "$APP_ROOT"/scripts "$APP_ROOT"/storage/{app,framework/{cache,sessions,views},logs}
    ```
 
-2. Create the environment's database and user in cPanel. Record the database names in the "Hosting facts" list above.
+2. Create the environment's database and a user of the same name in cPanel, and give the user all privileges on it: staging `eckelman_bms_staging`, production `eckelman_bms_prod`. Keep the passwords out of this file.
 3. Generate the app key on your own machine with `./vendor/bin/sail artisan key:generate --show`. Use a different key for staging and production.
 4. Write `$APP_ROOT/.env`. Copy `.env.example` and set:
    - `APP_ENV=production` (staging may use `staging`)

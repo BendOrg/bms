@@ -78,9 +78,23 @@ gone "stale finish: down deleted" request-down
 
 new_app 7 artisan
 echo "down $B" >"$(q state)"; echo $A >"$(q request-finish)"; run
-expect "unexpected finish: nothing run" "$(calls)" ""
-expect "unexpected finish: state" "$(head -n1 "$(q state)")" "failed $A"
-gone "unexpected finish: request deleted" request-finish
+expect "finish for other deploy: nothing run" "$(calls)" ""
+expect "finish for other deploy: state untouched" "$(cat "$(q state)")" "down $B"
+grep -q "discarding stale finish for $A (state belongs to $B)" "$app/storage/logs/deploy.log" \
+  && ok "finish for other deploy: logged" || bad "finish for other deploy: not logged"
+gone "finish for other deploy: request deleted" request-finish
+
+new_app 7b artisan
+echo $A >"$(q request-finish)"; run
+expect "finish with no state: nothing run" "$(calls)" ""
+expect "finish with no state: state" "$(head -n1 "$(q state)")" "failed $A"
+gone "finish with no state: request deleted" request-finish
+
+new_app 7c artisan
+echo "done $B" >"$(q state)"; echo $A >"$(q request-finish)"; run
+expect "finish after done: nothing run" "$(calls)" ""
+expect "finish after done: state" "$(head -n1 "$(q state)")" "failed $A"
+gone "finish after done: request deleted" request-finish
 
 new_app 8 artisan
 echo $A >"$(q request-down)"; FAIL_DOWN=1 run
@@ -94,6 +108,30 @@ expect "bad sha: nothing run" "$(calls)" ""
 [ -e "$(q request-down)" ] && ok "bad sha: request left for next run" || bad "bad sha: request removed"
 [ ! -e "$(q state)" ] && ok "bad sha: state untouched" || bad "bad sha: state written"
 
+
+# Self-overwrite: FTP may replace cron-deploy.sh while it runs. The stub plays
+# the upload: during `artisan down` it rewrites the running copy so that a new
+# line follows `main "$@"`. Bash must not execute anything from the new file.
+new_app 10 artisan
+copy="$tmp/cron-deploy-copy.sh"; cp "$here/cron-deploy.sh" "$copy"
+overwrite="$tmp/php-overwrite"
+cat >"$overwrite" <<'STUB'
+if [ "$2" = down ]; then
+  at=$(grep -b '^main "\$@"' "$SELF_COPY" | cut -d: -f1)
+  { head -c "$at" "$SELF_COPY"; printf 'main "$@"\necho INJECTED\necho INJECTED\n'; } >"$SELF_COPY.new"
+  cat "$SELF_COPY.new" >"$SELF_COPY"   # in place, same inode, like an FTP upload
+fi
+STUB
+chmod +x "$overwrite"
+echo $A >"$(q request-down)"
+out=$(SELF_COPY="$copy" PHP_BIN="$overwrite" bash "$copy" "$app" 2>&1 || true)
+grep -q INJECTED "$copy" && ok "self-overwrite: copy was rewritten" || bad "self-overwrite: copy not rewritten"
+case "$out" in
+  *INJECTED*) bad "self-overwrite: new content executed" ;;
+  *) ok "self-overwrite: new content not executed" ;;
+esac
+expect "self-overwrite: state" "$(cat "$(q state)")" "down $A"
+expect "self-overwrite: last line" "$(tail -n1 "$here/cron-deploy.sh")" 'main "$@"; exit'
 
 [ "$failures" -eq 0 ] || { echo "$failures check(s) failed" >&2; exit 1; }
 echo "All cron-deploy checks passed"

@@ -4,8 +4,9 @@
 # Usage: PHP_BIN=/path/to/php scripts/cron-deploy.sh <app-path>
 set -euo pipefail
 
-# Everything lives in main, and the script exits after calling it, so an FTP
-# overwrite of this file mid-run cannot make bash execute a truncated script.
+# Everything lives in main, and `main "$@"; exit` is one line at the very end:
+# bash has read that whole line before main runs, so if FTP overwrites this file
+# mid-run, bash exits without reading anything new from it. Keep it that way.
 main() {
   local app="${1:?usage: cron-deploy.sh <app-path>}"
   local php_bin="${PHP_BIN:-php}"
@@ -62,7 +63,11 @@ $(tail -n 40 "$log")"
   if [ -f "$queue/request-finish" ] && read_sha "$queue/request-finish"; then
     say "finish requested for $sha"
     state_first=$(head -n1 "$queue/state" 2>/dev/null || true)
-    if [ "$state_first" != "down $sha" ]; then
+    if [[ "$state_first" == down\ * && "$state_first" != "down $sha" ]]; then
+      # Another deploy owns the site now; leave its state alone so its own
+      # finish still works.
+      say "discarding stale finish for $sha (state belongs to ${state_first#down })"
+    elif [ "$state_first" != "down $sha" ]; then
       write_failed "$sha" "stale or unexpected finish request (state was '${state_first:-none}')"
     else
       cd "$app"
@@ -79,5 +84,4 @@ $(tail -n 40 "$log")"
   fi
 }
 
-main "$@"
-exit
+main "$@"; exit
