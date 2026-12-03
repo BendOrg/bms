@@ -1,0 +1,158 @@
+<?php
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Password;
+use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\AuditEntry;
+
+uses(RefreshDatabase::class);
+
+function auditActions(): array
+{
+    return AuditEntry::query()->where('module', 'core')->orderBy('seq')->pluck('action')->all();
+}
+
+function goodPassword(): string
+{
+    return 'a-long-enough-pass';
+}
+
+function newUser(array $state = []): User
+{
+    return User::factory()->create(['password' => goodPassword()] + $state)->fresh();
+}
+
+it('sends a visitor who is not logged in to the log-in page', function () {
+    $this->get('/')->assertRedirect('/login');
+});
+
+it('shows the log-in page', function () {
+    $this->get('/login')->assertOk()->assertSee('Log in');
+});
+
+it('logs in with the right password and writes login', function () {
+    $user = newUser();
+
+    $this->post('/login', ['email' => $user->email, 'password' => goodPassword()])->assertRedirect('/');
+
+    $this->assertAuthenticatedAs($user);
+    expect(auditActions())->toContain('login');
+    $this->get('/')->assertOk()->assertSee($user->name);
+});
+
+it('writes login_failed for a wrong password, with the email and never the password', function () {
+    $user = newUser();
+
+    $this->from('/login')->post('/login', ['email' => $user->email, 'password' => 'wrong-wrong-wrong'])
+        ->assertRedirect('/login')->assertSessionHasErrors('email');
+
+    $this->assertGuest();
+    $entry = AuditEntry::query()->where('action', 'login_failed')->first();
+    expect($entry->summary)->toContain($user->email)->not->toContain('wrong-wrong-wrong');
+});
+
+it('refuses the 6th try within 15 minutes even with the right password, and recovers later', function () {
+    $user = newUser();
+
+    foreach (range(1, 5) as $i) {
+        $this->post('/login', ['email' => $user->email, 'password' => 'wrong-wrong-wrong']);
+    }
+    $this->post('/login', ['email' => $user->email, 'password' => goodPassword()])->assertSessionHasErrors('email');
+    $this->assertGuest();
+    expect(auditActions())->toContain('login_paused');
+
+    $this->travel(16)->minutes();
+
+    $this->post('/login', ['email' => $user->email, 'password' => goodPassword()])->assertRedirect('/');
+    $this->assertAuthenticatedAs($user);
+});
+
+it('does not let a switched-off user log in', function () {
+    $user = newUser();
+    $user->active = false;
+    $user->save();
+
+    $this->post('/login', ['email' => $user->email, 'password' => goodPassword()])->assertSessionHasErrors('email');
+
+    $this->assertGuest();
+    expect(auditActions())->toContain('login_failed');
+});
+
+it('logs out a user who is switched off while logged in, on the next request', function () {
+    $user = newUser();
+    $this->actingAs($user)->get('/')->assertOk();
+
+    $user->active = false;
+    $user->save();
+
+    $this->get('/')->assertRedirect('/login');
+    $this->assertGuest();
+});
+
+it('logs out and writes logout', function () {
+    $user = newUser();
+
+    $this->actingAs($user)->post('/logout')->assertRedirect('/login');
+
+    $this->assertGuest();
+    expect(auditActions())->toContain('logout');
+});
+
+it('lets an auditor log out but still refuses their other writes', function () {
+    $auditor = newUser(['access_level' => AccessLevel::Auditor->value]);
+
+    $this->actingAs($auditor)->post('/logout')->assertRedirect('/login');
+    $this->assertGuest();
+
+    $this->actingAs($auditor)->post('/password/set', [])->assertForbidden();
+});
+
+it('refuses a password shorter than 12 characters on the set-password form', function () {
+    $user = newUser();
+    $token = Password::createToken($user);
+
+    $this->from("/password/set/{$token}")
+        ->post('/password/set', ['token' => $token, 'email' => $user->email, 'password' => 'elevenchars', 'password_confirmation' => 'elevenchars'])
+        ->assertSessionHasErrors('password');
+
+    // The link was not used up by the refusal.
+    $this->post('/password/set', ['token' => $token, 'email' => $user->email, 'password' => goodPassword().'x', 'password_confirmation' => goodPassword().'x'])
+        ->assertRedirect('/login');
+});
+
+it('sets the password from a link once, and refuses the second use', function () {
+    $user = newUser();
+    $token = Password::createToken($user);
+    $new = 'brand-new-password-1';
+
+    $this->get("/password/set/{$token}?email=".urlencode($user->email))->assertOk()->assertSee($user->email);
+
+    $this->post('/password/set', ['token' => $token, 'email' => $user->email, 'password' => $new, 'password_confirmation' => $new])
+        ->assertRedirect('/login');
+    expect(Auth::validate(['email' => $user->email, 'password' => $new]))->toBeTrue()
+        ->and(auditActions())->toContain('password_set');
+
+    $this->post('/password/set', ['token' => $token, 'email' => $user->email, 'password' => 'another-password-22', 'password_confirmation' => 'another-password-22'])
+        ->assertSessionHasErrors('email');
+    expect(auditActions())->toContain('password_link_refused')
+        ->and(Auth::validate(['email' => $user->email, 'password' => $new]))->toBeTrue();
+});
+
+it('refuses a link older than 7 days', function () {
+    $user = newUser();
+    $token = Password::createToken($user);
+
+    $this->travel(7)->days();
+    $this->travel(1)->minutes();
+
+    $this->post('/password/set', ['token' => $token, 'email' => $user->email, 'password' => 'brand-new-password-1', 'password_confirmation' => 'brand-new-password-1'])
+        ->assertSessionHasErrors('email');
+    expect(auditActions())->toContain('password_link_refused');
+    expect(Auth::validate(['email' => $user->email, 'password' => goodPassword()]))->toBeTrue();
+});
+
+it('keeps the link expiry equal to bms.password_link_days in minutes', function () {
+    expect(config('auth.passwords.users.expire'))->toBe(config('bms.password_link_days') * 1440);
+});
