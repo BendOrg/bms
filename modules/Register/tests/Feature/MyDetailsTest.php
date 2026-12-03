@@ -242,7 +242,7 @@ it('records a house-sitting stay at another house, which the house-sitter can th
 it('ends a stay with today and raises no final account', function () {
     [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
     $away = stayHousehold();
-    $stay = Occupancy::factory()->create(['person_id' => $me->id, 'household_id' => $away->id, 'role' => 'house_sitter', 'moved_in' => '2026-11-01']);
+    $stay = Occupancy::factory()->create(['person_id' => $me->id, 'household_id' => $away->id, 'role' => 'house_sitter', 'moved_in' => '2026-11-01', 'expected_until' => '2027-01-31']);
 
     $this->actingAs($user)->post("/me/stays/{$stay->id}/leave")->assertRedirect('/me');
 
@@ -260,9 +260,9 @@ it('refuses a stay as owner or tenant, at your own house, or ending before it st
     $this->actingAs($user);
 
     foreach (['owner', 'tenant', 'family'] as $role) {
-        $this->postJson('/me/stays', ['household_id' => $away->id, 'role' => $role])->assertUnprocessable()->assertJsonValidationErrors('role');
+        $this->postJson('/me/stays', ['household_id' => $away->id, 'role' => $role, 'expected_until' => '2099-01-01'])->assertUnprocessable()->assertJsonValidationErrors('role');
     }
-    $this->postJson('/me/stays', ['household_id' => $own->id, 'role' => 'visitor'])->assertUnprocessable()->assertJsonValidationErrors('household_id');
+    $this->postJson('/me/stays', ['household_id' => $own->id, 'role' => 'visitor', 'expected_until' => '2099-01-01'])->assertUnprocessable()->assertJsonValidationErrors('household_id');
     $this->postJson('/me/stays', ['household_id' => $away->id, 'role' => 'visitor', 'expected_until' => '2020-01-01'])->assertUnprocessable()->assertJsonValidationErrors('expected_until');
     expect(Occupancy::count())->toBe(1);
 });
@@ -316,4 +316,15 @@ it('shows Where I live to a neighbour, linked to the one lot or to /register, an
 
     Occupancy::factory()->create(['person_id' => $me->id, 'household_id' => stayHousehold('L8', '8a')->id, 'role' => 'visitor', 'moved_in' => '2020-01-01']);
     $this->get('/')->assertSee('href="/register"', false)->assertSee('Where I live');
+});
+
+it('refuses a stay without until-about, and offers no leaving for an other-role home with no expected end', function () {
+    [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
+    $away = stayHousehold();
+    $home = Occupancy::factory()->create(['person_id' => $me->id, 'household_id' => stayHousehold('L8', '8a')->id, 'role' => 'other', 'moved_in' => '2020-01-01']);
+
+    $this->actingAs($user)->postJson('/me/stays', ['household_id' => $away->id, 'role' => 'visitor'])->assertUnprocessable()->assertJsonValidationErrors('expected_until');
+    $this->get('/me')->assertDontSee("I've left", false);
+    $this->post("/me/stays/{$home->id}/leave")->assertForbidden();
+    expect($home->fresh()->moved_out)->toBeNull();
 });

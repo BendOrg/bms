@@ -96,7 +96,7 @@
                                 <option value="{{ $role }}" @selected(old('role', 'house_sitter') === $role)>{{ \Modules\Register\Models\Occupancy::ROLES[$role] }}</option>
                             @endforeach
                         </x-input>
-                        <x-input type="date" label="Until about (optional)" name="expected_until" full :value="old('expected_until')" :error="$errors->first('expected_until')" />
+                        <x-input type="date" label="Until about" name="expected_until" required full :value="old('expected_until')" :error="$errors->first('expected_until')" />
                         <div><x-button>Record my stay</x-button></div>
                     </form>
                 </details>

@@ -57,7 +57,7 @@ class MyDetailsController extends Controller
             'emailEditable' => $isSelf || $person->user_id === null,
             // The log-in is the source of truth for the email of someone's own person.
             'email' => $isSelf ? $viewer->email : $person->email,
-            'stays' => $isSelf ? $homes->filter(fn ($h) => in_array($h['occupancy']->role, StayController::ROLES, true))->pluck('occupancy') : collect(),
+            'stays' => $isSelf ? $homes->filter(fn ($h) => in_array($h['occupancy']->role, StayController::ROLES, true) && $h['occupancy']->expected_until !== null)->pluck('occupancy') : collect(),
             'stayHouseholds' => $isSelf ? $this->stayHouseholds($person, $today) : collect(),
             'homes' => $homes,
             'homeText' => $this->homeText($person),

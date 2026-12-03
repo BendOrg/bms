@@ -27,11 +27,12 @@ class StayController extends Controller
         $data = $request->validate([
             'household_id' => ['required', 'integer', Rule::exists('households', 'id')->whereNull('withdrawn_at')],
             'role' => ['required', Rule::in(self::ROLES)],
-            'expected_until' => ['nullable', 'date_format:Y-m-d', "after_or_equal:{$today}"],
+            'expected_until' => ['required', 'date_format:Y-m-d', "after_or_equal:{$today}"],
         ], [
             'household_id.required' => 'Choose the house you are staying at.',
             'role.required' => 'Say how you are staying: visitor, house-sitter or other.',
             'role.in' => 'A stay is as a visitor, house-sitter or other. Changing how you live in your own home goes to the Secretary.',
+            'expected_until.required' => 'Say roughly when you expect to leave.',
             'expected_until.date_format' => 'Give the date as year-month-day.',
             'expected_until.after_or_equal' => 'The date you expect to leave cannot be before today.',
         ]);
@@ -50,7 +51,7 @@ class StayController extends Controller
             $stay->household_id = $household->id;
             $stay->role = $data['role'];
             $stay->moved_in = $today;
-            $stay->expected_until = ($data['expected_until'] ?? '') === '' ? null : $data['expected_until'];
+            $stay->expected_until = $data['expected_until'];
             $stay->save();
         }, 3);
 
@@ -64,7 +65,7 @@ class StayController extends Controller
 
         DB::transaction(function () use ($person, $occupancy, $today) {
             $stay = Occupancy::current()->lockForUpdate()->findOrFail($occupancy);
-            abort_unless($stay->person_id === $person->id && in_array($stay->role, self::ROLES, true), 403);
+            abort_unless($stay->person_id === $person->id && in_array($stay->role, self::ROLES, true) && $stay->expected_until !== null, 403);
             abort_if($stay->moved_out !== null && $stay->moved_out->toDateString() <= $today, 404);
 
             // Temporary roles raise no final account, so this is just the end date.
