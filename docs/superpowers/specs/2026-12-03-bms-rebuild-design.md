@@ -84,7 +84,7 @@ A GitHub Actions workflow runs on every push to either branch:
 
 We first uploaded changed files one by one, but the first deploy has to send about ten thousand files in `vendor/`, and the FTP server closed the connection after 39 minutes. One archive goes up in a minute or so. It also makes each deploy atomic: residents see either the old release or the new one, never a mixture, and the site is only in maintenance for the few seconds the switch and the migrations take.
 
-The document root, `public/`, is a link to `current/public`, and the last three releases stay on the server, so going back to the previous release means switching one link (as long as no migration needs undoing). If the archive is damaged or doesn't unpack, nothing has changed on the live site. If a migration fails, the site stays in maintenance and the workflow turns red. The workflow waits up to three minutes for the cron job's answer and then fails. Nothing new is reachable from the web, since the archive, the requests and the answers travel only over FTPS.
+The document root, `public/`, is a link to `current/public`, and the last three releases stay on the server, so going back to the previous release means switching one link (as long as no migration needs undoing). If the archive is damaged or doesn't unpack, nothing has changed on the live site. If a migration fails, the site stays in maintenance and the workflow turns red. The workflow waits up to five minutes for the cron job's answer and then fails. Nothing new is reachable from the web, since the archive, the requests and the answers travel only over FTPS.
 
 Pull requests also run the tests, so a reviewer sees whether a change passes before reading it.
 
