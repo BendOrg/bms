@@ -5,6 +5,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Mail\Invitation;
+use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Models\AuditEntry;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
@@ -261,7 +262,8 @@ it('withdraws current group memberships with the person', function () {
 
 it('changes the linked log-in email with the person email, and refuses one in use', function () {
     personUser(AccessLevel::Secretary);
-    $login = User::factory()->create(['email' => 'old@example.test']);
+    $login = User::factory()->level(AccessLevel::Neighbour)->create(['email' => 'old@example.test']);
+    Mail::fake();
     User::factory()->create(['email' => 'used@example.test']);
     $person = Person::factory()->create(['user_id' => $login->id, 'email' => 'old@example.test']);
     $form = ['first_name' => $person->first_name, 'last_name' => $person->last_name];
@@ -272,4 +274,39 @@ it('changes the linked log-in email with the person email, and refuses one in us
     $this->patch("/register/people/{$person->id}/edit", $form + ['email' => 'New@Example.test'])->assertSessionHasNoErrors();
     expect($person->fresh()->email)->toBe('new@example.test')->and($login->fresh()->email)->toBe('new@example.test');
     expect(AuditEntry::where('action', 'email_change')->count())->toBe(1);
+    Mail::assertSent(LoginEmailChanged::class, fn ($m) => $m->hasTo('old@example.test') && $m->newEmail === 'new@example.test');
+    Mail::assertSent(LoginEmailChanged::class, 1);
+});
+
+it('does not let the register form change an officer log-in email', function () {
+    Mail::fake();
+    personUser(AccessLevel::Secretary);
+    foreach ([AccessLevel::Treasurer, AccessLevel::Secretary, AccessLevel::Auditor] as $level) {
+        $login = User::factory()->level($level)->create(['email' => "officer-{$level->value}@example.test"]);
+        $person = Person::factory()->create(['user_id' => $login->id, 'email' => $login->email]);
+
+        $this->patch("/register/people/{$person->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => 'taken-over@example.test'])
+            ->assertSessionHasErrors(['email' => "This person has an officer's log-in; they change their email on My details."]);
+        expect($login->fresh()->email)->toBe("officer-{$level->value}@example.test")->and($person->fresh()->email)->toBe($login->email);
+
+        // Other details still save when the email is unchanged.
+        $this->patch("/register/people/{$person->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => $login->email])->assertSessionHasNoErrors();
+        expect($person->fresh()->first_name)->toBe('A');
+    }
+    Mail::assertNothingSent();
+});
+
+it('refuses to withdraw a person whose log-in is still active', function () {
+    personUser(AccessLevel::Secretary);
+    $login = User::factory()->create(['active' => true]);
+    $person = Person::factory()->create(['user_id' => $login->id]);
+
+    $this->post("/register/people/{$person->id}/withdraw", ['reason' => 'Mistake'])
+        ->assertSessionHasErrors(['reason' => 'Switch off their log-in on the Log-ins page first.']);
+    expect($person->fresh()->withdrawn_at)->toBeNull();
+
+    $login->active = false;
+    $login->save();
+    $this->post("/register/people/{$person->id}/withdraw", ['reason' => 'Mistake'])->assertSessionHasNoErrors();
+    expect($person->fresh()->withdrawn_at)->not->toBeNull();
 });

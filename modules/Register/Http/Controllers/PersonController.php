@@ -13,6 +13,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Logins\InviteUser;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\LotOwner;
@@ -86,7 +87,7 @@ class PersonController extends Controller
         ]);
     }
 
-    public function update(Request $request, int $person): RedirectResponse
+    public function update(Request $request, int $person, ChangeLoginEmail $changeEmail): RedirectResponse
     {
         Gate::authorize('edit-register');
         $person = Person::current()->findOrFail($person);
@@ -97,30 +98,27 @@ class PersonController extends Controller
             'groups.*' => ['integer', Rule::exists('groups', 'id')->whereNull('withdrawn_at')],
         ]);
 
-        // The log-in is by email, so a linked person's email is the log-in's email.
+        // The log-in is by email. Only a resident's log-in follows the register: an officer's
+        // log-in email is theirs to change, or an editor could take over the account.
         $login = null;
         if ($person->user_id !== null && array_key_exists('email', $data)) {
             $login = $person->user;
-            $new = $data['email'] === null ? null : Str::lower($data['email']);
-            if ($new === null) {
+            $changed = $data['email'] === null || Str::lower($data['email']) !== Str::lower($login->email);
+            if ($changed && ! in_array($login->access_level, [AccessLevel::Neighbour, AccessLevel::HouseSitter], true)) {
+                throw ValidationException::withMessages(['email' => "This person has an officer's log-in; they change their email on My details."]);
+            }
+            if ($data['email'] === null) {
                 throw ValidationException::withMessages(['email' => 'This person has a log-in, which is by email, so the email cannot be blank.']);
             }
-            if (Str::lower($login->email) !== $new
-                && User::query()->whereRaw('LOWER(email) = ?', [$new])->where('id', '!=', $login->id)->exists()) {
-                throw ValidationException::withMessages(['email' => "Another log-in already uses {$new}."]);
-            }
-            $data['email'] = $new;
+            $data['email'] = Str::lower($data['email']);
         }
 
-        DB::transaction(function () use ($person, $data, $groups, $login, $request) {
+        DB::transaction(function () use ($person, $data, $groups, $login, $request, $changeEmail) {
             // An instance save, so the audit entry keeps the before and after.
             $person->fill($data);
             $person->save();
-            if ($login !== null && $login->email !== $data['email']) {
-                $old = $login->email;
-                $login->email = $data['email'];
-                $login->save();
-                AuditTrail::record('core', 'email_change', "{$request->user()->name} changed {$login->name}'s log-in email.", $login, ['email' => $old], ['email' => $login->email]);
+            if ($login !== null) {
+                $changeEmail($login, $data['email'], $request->user());
             }
             $person->syncGroups(array_map('intval', array_unique($groups['groups'] ?? [])));
         });
@@ -175,6 +173,10 @@ class PersonController extends Controller
         $owns = LotOwner::current()->where('person_id', $person->id)->where($notEnded('owned_to'))->exists();
         if ($lives || $owns) {
             throw ValidationException::withMessages(['reason' => 'Move them out or end the ownership first.']);
+        }
+
+        if ($person->user_id !== null && $person->user?->active) {
+            throw ValidationException::withMessages(['reason' => 'Switch off their log-in on the Log-ins page first.']);
         }
 
         DB::transaction(function () use ($person, $reason) {
