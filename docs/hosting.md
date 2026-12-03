@@ -6,7 +6,7 @@
 - Host database: MariaDB 11.4.14
 - Staging (testing) site: `phoenix.bend.org.au`, deployed from `develop`, permanent.
 - Production site: `bms.bend.org.au`, deployed from `main`, live from 1 January 2027.
-- Document roots: `~/bms-staging/public` (staging) and `~/bms-production/public` (production).
+- Document roots: `~/bms-staging.bend.org.au/public` (staging) and `~/bms-production.bend.org.au/public` (production).
 - Databases: staging `eckelman_bms_staging`, production `eckelman_bms_prod`. Each has a database user of the same name.
 
 ## Deploys
@@ -40,12 +40,12 @@ One case to watch for: if the workflow timed out waiting for the server to go do
 
 ## Setting up a new environment
 
-Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/bms-staging/public`) and production (`bms.bend.org.au`, document root `~/bms-production/public`). Until the secrets are set, the deploy fails at its first step and names the missing ones. `APP_ROOT` below means `~/bms-staging` or `~/bms-production`.
+Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/bms-staging.bend.org.au/public`) and production (`bms.bend.org.au`, document root `~/bms-production.bend.org.au/public`). Until the secrets are set, the deploy fails at its first step and names the missing ones. `APP_ROOT` below means `~/bms-staging.bend.org.au` or `~/bms-production.bend.org.au`.
 
 1. Create the directories (over SSH from your own machine, or in the cPanel file manager):
 
    ```bash
-   APP_ROOT=~/bms-staging
+   APP_ROOT=~/bms-staging.bend.org.au
    mkdir -p "$APP_ROOT"/deploy-queue "$APP_ROOT"/scripts "$APP_ROOT"/storage/{app,framework/{cache,sessions,views},logs}
    ```
 
@@ -68,13 +68,13 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
 7. Add the cron job in cPanel, Cron Jobs, every minute (`* * * * *`). Use the PHP path from step 6 as `PHP_BIN` (it defaults to `php`). Staging:
 
    ```
-   * * * * * PHP_BIN=/usr/local/bin/ea-php83 bash /home/<user>/bms-staging/scripts/cron-deploy.sh /home/<user>/bms-staging
+   * * * * * PHP_BIN=/usr/local/bin/ea-php83 bash /home/<user>/bms-staging.bend.org.au/scripts/cron-deploy.sh /home/<user>/bms-staging.bend.org.au
    ```
 
    Production:
 
    ```
-   * * * * * PHP_BIN=/usr/local/bin/ea-php83 bash /home/<user>/bms-production/scripts/cron-deploy.sh /home/<user>/bms-production
+   * * * * * PHP_BIN=/usr/local/bin/ea-php83 bash /home/<user>/bms-production.bend.org.au/scripts/cron-deploy.sh /home/<user>/bms-production.bend.org.au
    ```
 
    Replace `<user>` with the cPanel account name and use absolute paths.
