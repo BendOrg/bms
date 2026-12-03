@@ -13,30 +13,99 @@
 
 Every push to `develop` deploys to staging; every push to `main` deploys to production. The host accepts SSH only from allow-listed IP addresses, so GitHub Actions cannot log in. The workflow talks to the server over FTPS (FTP with explicit TLS) only, and a cron job on the server does the work that needs a shell. You can still SSH from your own machine for manual work.
 
-The protocol, using the `deploy-queue/` folder in the app root:
+We first uploaded changed files one at a time, but the first deploy has to send about ten thousand files in `vendor/`, and the FTP server closed the connection after 39 minutes. So the workflow now packs the whole release into one archive of about 5 MB, which goes up in a minute or so, and the server unpacks it next to the live release and switches over.
 
-1. The workflow runs the tests and builds (`composer install --no-dev`, `npm run build`).
-2. It uploads `deploy-queue/request-down` containing the deploy token, `<commit sha>-<run id>-<run attempt>`. The run id and attempt make the token unique to this run: a re-run of the same commit gets a new token, so it never mistakes the previous run's `state` for its own answer.
-3. The cron job (every minute, `scripts/cron-deploy.sh`) sees it, runs `php artisan down --retry=60` (skipped if `artisan` does not exist yet, on the first deploy), writes `deploy-queue/state` as `down <token>` and deletes the request. If `artisan down` fails but the site is already in maintenance mode (`storage/framework/down` exists, for example because the previous deploy left the app unable to boot), it writes `down <token>` anyway, so the deploy that fixes it can go ahead.
-4. The workflow polls `state` over FTPS every 10 seconds, for up to 3 minutes, until it reads `down <token>` (or `failed <token>`, which stops the deploy). On timeout it fails with "server cron did not answer: check the cron job in cPanel".
-5. Only then does it upload the changed files (the site is already in maintenance mode).
-6. It uploads `deploy-queue/request-finish` with the same token.
-7. The cron job deletes the previous deploy's cached config, events and routes (`bootstrap/cache/config.php`, `events.php`, `routes-*.php`; plain file deletes, which work even if the app cannot boot), then runs `php artisan migrate --force && php artisan optimize && php artisan up` and writes `state` as `done <token>`. On failure it writes `failed <token>` plus the last 40 log lines and leaves the site in maintenance mode, so a half-migrated database is never served. The request is deleted either way. The cron job runs `finish` only if `state` still reads `down <same token>`; a leftover request from an older deploy is discarded, so it cannot bring the site up while a new deploy is uploading. If `artisan down` itself fails (other than on the first deploy, when `artisan` does not exist) and the site is not already in maintenance mode, the state becomes `failed <token>` and the workflow stops before uploading anything.
-8. The workflow polls for `done` or `failed`. `failed` prints the log lines and fails the run. After `done` it runs `scripts/smoke-test.sh`.
+### Folder layout
 
-Two deploys to the same environment never run at once. The cron script uses `flock` on `deploy-queue/.lock`, so cron runs never overlap, and logs to `storage/logs/deploy.log`.
+Each app root (`~/bms-staging.bend.org.au`, `~/bms-production.bend.org.au`) looks like this once the first archive deploy has run:
 
-The FTP action keeps a state file (`.ftp-deploy-sync-state.json`) in the app root on the server, outside `public/`. It records what was uploaded, so later deploys send only changed files. Do not delete it; if it is lost, the next deploy uploads everything. The sync excludes `.env`, `storage/` and `deploy-queue/`.
+```
+.env                       shared, chmod 600, written by hand
+storage/                   shared: logs, sessions, cache, compiled views, the maintenance flag, the deploy lock
+deploy-queue/              requests and answers between the workflow and the cron job
+scripts/cron-deploy.sh     the cron job; each deploy replaces it with the release's copy
+releases/<token>/          one unpacked release per deploy (releases/ is chmod 711); the newest three are kept
+current -> releases/<token>
+public -> current/public   the cPanel document root
+```
 
-`scripts/cron-deploy.sh` is uploaded by the deploy like any other file, but the very first deploy needs it already on the server (see step 5 of "Setting up a new environment" below).
+All links are relative. Each release has its own `storage` link to `../../storage` and `.env` link to `../../.env`, so everything that must survive a deploy lives outside the releases. `<token>` is the deploy token, `<commit sha>-<run id>-<run attempt>`; the run id and attempt make it unique to each run, so a re-run of the same commit never mistakes the previous run's answer for its own.
 
-The first deploy uploads everything, all of `vendor/` included, over FTPS one file at a time. It is slow; the job allows 90 minutes. If the first upload still times out, the deploy has not happened: re-run the workflow from the Actions tab. The FTP action writes its sync state only when an upload completes, so the re-run may start the upload over. Later deploys send only changed files.
+The document root stays `<app root>/public`, as cPanel created it, but it becomes a link. Apache on cPanel normally allows links only with `SymLinksIfOwnerMatch`, which follows a link when the link and its target have the same owner. The cron job runs as the cPanel user and creates every link and release itself, so they all belong to that user and Apache follows them.
 
-## Recovering a stuck deploy
+The FTP account can write anywhere in the app root, `scripts/` included, and whatever it puts there the cron job runs or deploys as the cPanel user. So the FTP password is, in effect, the right to deploy and to run code on the server, and it deserves the same care as an SSH key. The checksum next to each archive only catches a damaged upload; anyone with the FTP password could upload a matching checksum for an archive of their own.
 
-If a run times out or is cancelled after the site went down, the site may stay in maintenance mode. Re-run the workflow from the Actions tab; that is the normal fix.
+### The PHP version and the document root's `.htaccess`
 
-One case to watch for: if the workflow timed out waiting for the server to go down (the cron job did not run in time), the `request-down` file stays queued. The cron job may then take the site down later, with no workflow left to send the finish request, so the site stays in maintenance mode. Re-run the workflow, or run `php artisan up` as below. If that is not possible, run `php artisan up` in the app root over SSH from an allow-listed machine. Check `storage/logs/deploy.log` on the server to see what the cron job did.
+cPanel's MultiPHP Manager sets the PHP version of a domain by writing a block into the document root's `.htaccess`, between `# php -- BEGIN cPanel-generated handler, do not edit` and `# php -- END cPanel-generated handler, do not edit`, and its MultiPHP INI Editor writes PHP settings to a `.user.ini` in the same folder. Once `public` is a link to `current/public`, both files come from the release, so whatever cPanel wrote into the old `public/` folder stops applying. On the first deploy the cron job moves the old folder aside and, if it finds a handler block or a `.user.ini` there, writes a `WARNING` line into its log and into the answer, which the workflow prints.
+
+If the subdomain gets PHP 8.3 without a handler block (because 8.3 is the account's default, or because the PHP-FPM pool is set up outside `.htaccess`), nothing needs doing. If the block is needed, it has to go into the repository's `public/.htaccess`, so that every release carries it; the same goes for any settings from `.user.ini`. Changing the version in MultiPHP Manager later writes into the live release's `.htaccess`, and the next deploy replaces it, so make such changes in the repository too.
+
+### What a deploy does
+
+1. The workflow runs the tests, then builds: `composer install --no-dev`, `npm ci`, `npm run build`.
+2. It packs `release.tar.gz` with `tar` from the checked-out tree. It leaves out `.git*`, `node_modules`, `.env*`, `storage/`, `tests/`, `docs/`, `For Carsten/`, `deploy-queue/` and the scripts that only run on GitHub or your own machine; `scripts/cron-deploy.sh` goes in. `vendor/`, `public/build/` and the package lists Composer wrote to `bootstrap/cache/` (`packages.php`, `services.php`) go in. The step stops if `artisan`, `vendor/autoload.php`, `public/build/manifest.json` or the cron script is missing, or if anything that must not be deployed got in. It writes the archive's SHA-256 to `release.sha256`.
+3. It uploads both as `deploy-queue/release-<token>.tar.gz` and `deploy-queue/release-<token>.sha256` (`scripts/deploy-marker.sh upload`). Each file goes up under the name `<name>.part` and is renamed when it is complete, so the cron job never sees half a file.
+4. It uploads `deploy-queue/request-deploy` containing the token, and polls `deploy-queue/state` every 10 seconds, for up to 5 minutes, until its first line reads `done <token>` or `failed <token>` (a failure carries its reason on the same line).
+5. The cron job (every minute) finds the request. A request more than 15 minutes old means the cron job was not running while the workflow waited, and nobody is watching any more, so it answers `failed <token> request too old (cron was not running?)` and does nothing else; migrations never run unwatched hours later. Otherwise it checks the archive against its checksum. If either file is missing or they do not match, the upload may not be finished, so it leaves the request and tries again the next minute. After 10 minutes (counted from when the request arrived) it gives up and writes `failed <token>`.
+6. It lists the archive first and refuses it if any member is a symbolic or hard link, has an absolute name or a `..` in its name: such a member could write or point outside the release. Then it unpacks the archive (without the owners and permissions recorded in it) into `releases/.tmp-<token>`, replaces the release's `storage/` with the link to the shared one, links `.env`, makes sure `bootstrap/cache/` is writable, and deletes any cached config, events and routes (`config.php`, `events.php`, `routes-*.php`, never `packages.php` or `services.php`). Only then does it rename the folder to `releases/<token>`. If the archive is refused, does not unpack, or has no `artisan`, `public/` or `vendor/autoload.php`, it writes `failed` and nothing on the live site has changed.
+7. It puts the site into maintenance mode with the live release's `php artisan down --retry=60`. The flag is in the shared `storage/framework/`, so it stays across the switch. On the first deploy there is no live release yet, and this step is skipped. If `artisan down` fails but the site is already in maintenance mode (for example because the previous deploy left the app unable to boot), it goes on, so the deploy that fixes it can run. If `down` fails otherwise, it writes `failed`, deletes the new release, and the live site is unchanged.
+8. It switches `current` to `releases/<token>` atomically: it makes a new link and renames it over the old one. If that fails, it writes `failed` and deletes the new release; the old release stays live, in maintenance mode.
+9. On the first deploy only, `public/` is still the real folder cPanel created. The cron job moves it aside to `public.pre-release-<timestamp>` and puts the link to `current/public` in its place, with the warning described above if the old folder had a cPanel PHP handler block or a `.user.ini`.
+10. It installs the release's `scripts/cron-deploy.sh` over the running one (by copy and rename, after `bash -n` checks that it parses), so the cron script always matches the live code.
+11. It runs `php artisan migrate --force && php artisan optimize && php artisan up` with the new release and writes `done <token>`. The cached config that `optimize` writes, `bootstrap/cache/config.php`, holds `APP_KEY` and the database password, so the cron job makes it chmod 600. On failure it writes `failed <token>` plus the last 40 log lines, and `current` points at the new release. On a later deploy the site stays in maintenance mode, so a half-migrated database is never served. On the first deploy nothing put the site into maintenance mode (there was no earlier release to do it with), so the site may now show errors; the failure message says which case it was.
+12. It deletes all but the newest three releases, never the one `current` points to or the one that was live before this deploy, then the request, the archive and the checksum. The workflow sees the answer: `failed` prints the log lines and fails the run, `done` goes on to `scripts/smoke-test.sh`.
+
+For up to about two minutes after `up`, PHP may still run some requests from the previous release, because PHP keeps a cache of resolved paths (`realpath_cache_ttl`, 120 seconds by default) and `public` is a link. The previous release is still on disk, so this is harmless as long as its code works with the new database schema, which is the case for migrations that only add tables or columns.
+
+Two deploys to the same environment never run at once. The cron script uses `flock` on `storage/framework/deploy.lock`, outside the `deploy-queue/` folder that uploads go to, so cron runs never overlap. It logs to `storage/logs/deploy.log` (chmod 600) and writes `deploy-queue/state` chmod 600 too. It also deletes uploads in `deploy-queue/` that are more than an hour old and belong to no waiting request (runs that were cancelled after uploading), and any `request-down` or `request-finish` left from the old protocol.
+
+### Rolling back
+
+The previous releases stay in `releases/`, so going back is a link switch over SSH. Before you do it, check whether the release you are leaving ran migrations: the older code does not know about the new tables or columns. Adding a table or a column is usually harmless to older code. If a migration changed or removed something the older code uses, roll it back while the newer release is still `current`, because only its `artisan` has the migration files. `N` is the number of migrations the newer release added; check it with `$PHP current/artisan migrate:status` (the last batch) before you run the rollback, because a wrong `N` undoes migrations the older release needs, and a rollback that drops a table drops its data.
+
+```bash
+cd ~/bms-staging.bend.org.au || exit
+PHP=/usr/local/bin/ea-php83
+ls -lt releases/                          # newest first; current is the top one
+$PHP current/artisan down --retry=60
+$PHP current/artisan migrate:status       # count the migrations to undo: N
+$PHP current/artisan migrate:rollback --step=N   # only if needed; check N first
+ln -s releases/<previous token> current.tmp && mv -T current.tmp current
+$PHP current/artisan optimize
+chmod 600 current/bootstrap/cache/config.php
+$PHP current/artisan up
+```
+
+The next push deploys again as usual. To keep a rollback in place, revert the change in git rather than leaving the server behind the branch.
+
+### Cleaning up after the failed first FTP upload
+
+The first deploy on staging used the old file-by-file upload and stopped part way, which left a partial copy of the app in the app root. The new layout does not use any of it, and the first archive deploy moves `public/` aside by itself. After that deploy is green, delete the leftovers by hand over SSH or in the cPanel file manager. Keep `.env`, `storage/`, `deploy-queue/`, `scripts/`, `releases/`, `current` and the `public` link. Delete these if they are there:
+
+Each command runs only if the `cd` worked, so a typo in the folder name cannot delete anything in your home folder.
+
+```bash
+cd ~/bms-staging.bend.org.au && ls -la    # check what is there first
+cd ~/bms-staging.bend.org.au && rm -rf app bootstrap config database resources routes vendor
+cd ~/bms-staging.bend.org.au && rm -f artisan composer.json composer.lock package.json package-lock.json \
+      phpunit.xml vite.config.ts tsconfig.json compose.yaml README.md CLAUDE.md \
+      .editorconfig .npmrc .ftp-deploy-sync-state.json
+```
+
+Once the site has worked for a while, also delete `public.pre-release-<timestamp>`. Look inside it first: if cPanel put anything of its own there (for example `.well-known/` or `cgi-bin/`), decide whether you still need it.
+
+### Recovering a stuck deploy
+
+Start with `storage/logs/deploy.log` and `deploy-queue/state` on the server; they say what the cron job did and why.
+
+If the workflow failed with "server cron did not answer", the cron job did not run in time. The request stays queued. If the cron job runs within 15 minutes of the request it still deploys the release, without a workflow waiting for it; after that it answers `request too old` and deploys nothing. Check the cron job in cPanel and `storage/logs/deploy.log`, then re-run the workflow from the Actions tab, which deploys again under a new token.
+
+If a migration failed on a later deploy, the site stays in maintenance mode on the new release. (On the first deploy there was no maintenance mode to stay in; the message says so.) Fix the migration and push; the next deploy goes ahead even if the broken release cannot boot, because the site is already in maintenance mode. To get the site back up before that, roll back as above, or, if the new release works apart from the migration, run `php current/artisan up`.
+
+If `artisan down` failed and the site was not in maintenance mode, nothing changed; the live release is still serving. The log tail in the workflow output says why `down` failed.
+
+If the cron job stopped part way (the host killed it, for example), the request is still there and the next minute's run starts that deploy again. A `releases/.tmp-<token>` folder left behind is deleted by the next deploy.
 
 ## Setting up a new environment
 
@@ -64,8 +133,11 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
 
    **Warning:** never regenerate `APP_KEY` once an environment is live. It breaks every session and anything encrypted with it.
 5. Put `scripts/cron-deploy.sh` from the repository into `$APP_ROOT/scripts/` by hand (cPanel file manager or `scp` from your machine). Later deploys keep it up to date.
-6. Check the CLI PHP version: `php -v` must report 8.3. On cPanel hosts the CLI PHP can differ from the PHP set for the domain. Find the right binary, for example `/usr/local/bin/ea-php83` or `/opt/cpanel/ea-php83/root/usr/bin/php`.
-7. Add the cron job in cPanel, Cron Jobs, every minute (`* * * * *`). Use the PHP path from step 6 as `PHP_BIN` (it defaults to `php`). Staging:
+
+   Staging still has the older cron script from before the archive deploy, which does not know the `request-deploy` file and would never answer. Copy the new script from the `feature/51-archive-deploy` branch to `~/bms-staging.bend.org.au/scripts/cron-deploy.sh` by hand **before** that pull request is merged: the merge into `develop` itself starts the deploy, and the server must already run the new script when it does. The new script ignores everything the old protocol left behind, so it is safe to put in place early.
+6. In cPanel's MultiPHP Manager, check that the subdomain runs PHP 8.3, preferably with PHP-FPM enabled. Then look at `$APP_ROOT/public/.htaccess` and `$APP_ROOT/public/.user.ini`, if they exist: if `.htaccess` has a `# php -- BEGIN cPanel-generated handler` block or `.user.ini` has settings the site needs, they must go into the repository's `public/` before the first deploy, because that deploy replaces the folder (see "The PHP version and the document root's `.htaccess`" above).
+7. Check the CLI PHP version: `php -v` must report 8.3. On cPanel hosts the CLI PHP can differ from the PHP set for the domain. Find the right binary, for example `/usr/local/bin/ea-php83` or `/opt/cpanel/ea-php83/root/usr/bin/php`.
+8. Add the cron job in cPanel, Cron Jobs, every minute (`* * * * *`). Use the PHP path from step 7 as `PHP_BIN` (it defaults to `php`). Staging:
 
    ```
    * * * * * PHP_BIN=/usr/local/bin/ea-php83 bash /home/<user>/bms-staging.bend.org.au/scripts/cron-deploy.sh /home/<user>/bms-staging.bend.org.au
@@ -78,7 +150,7 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
    ```
 
    Replace `<user>` with the cPanel account name and use absolute paths.
-8. Set the secrets in the GitHub environment (repository Settings, Environments, `staging` or `production`):
+9. Set the secrets in the GitHub environment (repository Settings, Environments, `staging` or `production`):
 
    | Secret | Value |
    | --- | --- |
@@ -99,5 +171,5 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
    ```
 
    It asks for the password and should list the app root, `deploy-queue/` among it. A certificate error means `FTP_SERVER` does not match the certificate.
-9. Protect the GitHub environments (Settings, Environments). `production`: deployment branches limited to `main`, and a required reviewer (the second developer) if wanted. `staging`: deployment branches limited to `develop`.
-10. Let the first deploy run. With the secrets, `.env`, `APP_KEY`, the cron script and the cron job in place it should go green. If it fails at "wait for the server", check the cron job and `storage/logs/deploy.log`.
+10. Protect the GitHub environments (Settings, Environments). `production`: deployment branches limited to `main`, and a required reviewer (the second developer) if wanted. `staging`: deployment branches limited to `develop`.
+11. Let the first deploy run. With the secrets, `.env`, `APP_KEY`, the cron script and the cron job in place it should go green. It moves cPanel's `public/` folder aside and links `public` to `current/public` (see "Folder layout" above). If it fails at "Wait for the server to deploy", check the cron job and `storage/logs/deploy.log`. On staging, then clean up the leftovers of the failed FTP upload (see "Cleaning up after the failed first FTP upload").
