@@ -40,6 +40,9 @@ trait NeverDeleted
         if ($this->getAttribute('withdrawn_at') !== null) {
             throw new LogicException(class_basename($this).' #'.$this->getKey().' is already withdrawn.');
         }
+        if ($this->isDirty()) {
+            throw new LogicException(class_basename($this).' #'.$this->getKey().' has unsaved changes; save them before withdrawing it.');
+        }
 
         DB::transaction(function () use ($reason) {
             $this->forceFill([
@@ -56,7 +59,7 @@ trait NeverDeleted
             }
 
             AuditTrail::record(
-                $this->auditModule,
+                $this->auditModuleName(),
                 'withdraw',
                 Str::limit(class_basename($this).' #'.$this->getKey().' withdrawn: '.$reason, 255, ''),
                 $this,
@@ -78,6 +81,18 @@ trait NeverDeleted
     public function scopeCurrent(Builder $query): void
     {
         $query->whereNull($this->qualifyColumn('withdrawn_at'));
+    }
+
+    /**
+     * The module named in the trail; a model that does not declare one stops.
+     */
+    protected function auditModuleName(): string
+    {
+        if (! property_exists($this, 'auditModule') || ! isset($this->auditModule) || $this->auditModule === '') {
+            throw new LogicException(static::class.' must declare protected string $auditModule for the audit trail.');
+        }
+
+        return $this->auditModule;
     }
 
     private function neverDeletedException(): LogicException

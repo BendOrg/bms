@@ -12,10 +12,18 @@ class ChainCheck
 {
     public static function run(?int $fromSeq = null): ChainResult
     {
+        // One transaction, so every read sees the same snapshot (REPEATABLE
+        // READ) and a writer committing meanwhile cannot look like a break.
+        return DB::transaction(fn () => self::walk($fromSeq));
+    }
+
+    private static function walk(?int $fromSeq): ChainResult
+    {
         $fromSeq = max(1, $fromSeq ?? 1);
         $expectedSeq = $fromSeq;
         $prevHash = AuditTrail::GENESIS_HASH;
         $latestHash = null;
+        $lastSeq = 0;
         $checked = 0;
 
         if ($fromSeq > 1) {
@@ -25,6 +33,7 @@ class ChainCheck
                 return new ChainResult(false, $fromSeq, 'gap', 0, null);
             }
             $latestHash = $prevHash;
+            $lastSeq = $fromSeq - 1;
         }
 
         $rows = DB::table('audit_entries')
@@ -37,7 +46,7 @@ class ChainCheck
             $reason = match (true) {
                 $seq !== $expectedSeq => 'gap',
                 $row->prev_hash !== $prevHash => 'prev_hash',
-                ! hash_equals(self::expectedHash($row), (string) $row->row_hash) => 'row_hash',
+                ! hash_equals(self::expectedHash($row) ?? '', (string) $row->row_hash) => 'row_hash',
                 default => null,
             };
 
@@ -46,8 +55,20 @@ class ChainCheck
             }
 
             $prevHash = $latestHash = $row->row_hash;
+            $lastSeq = $seq;
             $expectedSeq++;
             $checked++;
+        }
+
+        // The head must point at the last entry. If the last entries were
+        // removed, the head still names the higher seq.
+        $head = DB::table('audit_head')->where('id', 1)->first();
+        if ($head === null) {
+            return new ChainResult(false, null, 'head', $checked, $latestHash);
+        }
+        $headSeq = (int) $head->last_seq;
+        if ($headSeq !== $lastSeq || $head->last_hash !== ($latestHash ?? AuditTrail::GENESIS_HASH)) {
+            return new ChainResult(false, max($headSeq, $lastSeq), 'head', $checked, $latestHash);
         }
 
         return new ChainResult(true, null, null, $checked, $latestHash);
@@ -64,8 +85,17 @@ class ChainCheck
             ->exists();
     }
 
-    private static function expectedHash(object $row): string
+    /**
+     * Null when a stored value cannot be what record() wrote.
+     */
+    private static function expectedHash(object $row): ?string
     {
+        $before = self::decode($row->before_values);
+        $after = self::decode($row->after_values);
+        if ($before === false || $after === false) {
+            return null;
+        }
+
         return AuditTrail::fingerprint(
             (string) $row->prev_hash,
             (int) $row->seq,
@@ -77,15 +107,17 @@ class ChainCheck
             $row->subject_type,
             $row->subject_id === null ? null : (int) $row->subject_id,
             (string) $row->summary,
-            self::decode($row->before_values),
-            self::decode($row->after_values),
+            $before,
+            $after,
         );
     }
 
     /**
-     * @return array<array-key, mixed>|null
+     * SQL NULL is null; anything that is not a JSON array or object is false.
+     *
+     * @return array<array-key, mixed>|false|null
      */
-    private static function decode(?string $json): ?array
+    private static function decode(?string $json): array|false|null
     {
         if ($json === null) {
             return null;
@@ -93,6 +125,6 @@ class ChainCheck
 
         $decoded = json_decode($json, true);
 
-        return is_array($decoded) ? $decoded : null;
+        return is_array($decoded) ? $decoded : false;
     }
 }

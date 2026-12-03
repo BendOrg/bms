@@ -56,4 +56,20 @@ class AuditEntry extends Model
     {
         throw AuditTrailIsAppendOnly::make();
     }
+
+    /**
+     * Covers increment(), decrement() and their Quietly variants.
+     */
+    protected function incrementOrDecrement($column, $amount, $extra, $method)
+    {
+        throw AuditTrailIsAppendOnly::make();
+    }
+
+    /**
+     * Covers incrementEach(), decrementEach() and their Quietly variants.
+     */
+    protected function incrementOrDecrementEach(array $columns, array $extra, string $method)
+    {
+        throw AuditTrailIsAppendOnly::make();
+    }
 }

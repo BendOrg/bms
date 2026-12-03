@@ -24,7 +24,7 @@ trait RecordsAudit
     {
         static::created(function (self $model) {
             AuditTrail::record(
-                $model->auditModule,
+                $model->auditModuleName(),
                 'create',
                 $model->auditSummary('create'),
                 $model,
@@ -52,7 +52,7 @@ trait RecordsAudit
             }
 
             AuditTrail::record(
-                $model->auditModule,
+                $model->auditModuleName(),
                 'update',
                 $model->auditSummary('update'),
                 $model,

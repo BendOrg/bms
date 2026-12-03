@@ -2,11 +2,15 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
  * The audit trail. Rows are only ever inserted (see AuditEntry); each row's
  * fingerprint covers its content and the fingerprint of the row before it.
+ *
+ * audit_head is one row (id 1) holding the last seq and fingerprint. Writers
+ * lock it by primary key, so they queue on that row without gap locks.
  */
 return new class extends Migration
 {
@@ -31,10 +35,19 @@ return new class extends Migration
             $table->index(['subject_type', 'subject_id']);
             $table->index(['module', 'happened_at']);
         });
+
+        Schema::create('audit_head', function (Blueprint $table) {
+            $table->unsignedTinyInteger('id')->primary();
+            $table->unsignedBigInteger('last_seq');
+            $table->char('last_hash', 64);
+        });
+
+        DB::table('audit_head')->insert(['id' => 1, 'last_seq' => 0, 'last_hash' => str_repeat('0', 64)]);
     }
 
     public function down(): void
     {
+        Schema::dropIfExists('audit_head');
         Schema::dropIfExists('audit_entries');
     }
 };

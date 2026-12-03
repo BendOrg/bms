@@ -3,10 +3,10 @@
 namespace Modules\Core\Audit;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use LogicException;
 use Modules\Core\Models\AuditEntry;
 
 /**
@@ -15,6 +15,9 @@ use Modules\Core\Models\AuditEntry;
  * row_hash = sha256(prev_hash . "\n" . json_encode([seq, happened_at, user_id,
  * ip, module, action, subject_type, subject_id, summary, before, after])),
  * with before/after keys sorted recursively. The first entry follows 64 zeros.
+ *
+ * Writers queue on the single audit_head row (locked by primary key), which
+ * holds the last seq and fingerprint. The unique key on seq is a safety net.
  */
 class AuditTrail
 {
@@ -49,13 +52,7 @@ class AuditTrail
             'after_values' => self::normalise($after),
         ];
 
-        try {
-            return self::append($fields);
-        } catch (UniqueConstraintViolationException) {
-            // Two writers both found an empty trail and both claimed seq 1.
-            // The other one has committed by now; try once more.
-            return self::append($fields);
-        }
+        return self::append($fields);
     }
 
     /**
@@ -93,13 +90,13 @@ class AuditTrail
     private static function append(array $fields): AuditEntry
     {
         return DB::transaction(function () use ($fields) {
-            $last = AuditEntry::query()
-                ->orderByDesc('seq')
-                ->lockForUpdate()
-                ->first(['seq', 'row_hash']);
+            $head = DB::table('audit_head')->where('id', 1)->lockForUpdate()->first();
+            if ($head === null) {
+                throw new LogicException('The audit trail has no head row (audit_head id 1). Run the migrations.');
+            }
 
-            $seq = $last === null ? 1 : $last->seq + 1;
-            $prevHash = $last === null ? self::GENESIS_HASH : $last->row_hash;
+            $seq = (int) $head->last_seq + 1;
+            $prevHash = (string) $head->last_hash;
 
             $entry = new AuditEntry([
                 ...$fields,
@@ -112,6 +109,8 @@ class AuditTrail
                 ),
             ]);
             $entry->save();
+
+            DB::table('audit_head')->where('id', 1)->update(['last_seq' => $seq, 'last_hash' => $entry->row_hash]);
 
             return $entry;
         });
@@ -144,7 +143,10 @@ class AuditTrail
             return null;
         }
 
-        ksort($values, SORT_STRING);
+        // Objects get their keys sorted; lists keep their order.
+        if (! array_is_list($values)) {
+            ksort($values, SORT_STRING);
+        }
         foreach ($values as $key => $value) {
             if (is_array($value)) {
                 $values[$key] = self::sortKeys($value);

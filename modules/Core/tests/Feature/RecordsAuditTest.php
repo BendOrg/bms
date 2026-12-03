@@ -24,8 +24,19 @@ class AuditedWidget extends Model
     protected array $auditHidden = ['secret'];
 }
 
+class UnlabelledWidget extends Model
+{
+    use RecordsAudit;
+
+    protected $table = 'audited_widgets';
+
+    protected $guarded = [];
+}
+
 beforeEach(function () {
+    // A temporary table: plain CREATE TABLE commits the test's transaction.
     Schema::create('audited_widgets', function ($table) {
+        $table->temporary();
         $table->id();
         $table->string('name');
         $table->string('colour')->nullable();
@@ -35,6 +46,8 @@ beforeEach(function () {
         $table->string('withdrawal_reason')->nullable();
         $table->timestamps();
     });
+
+    expect(DB::selectOne('select @@in_transaction as t')->t)->toBe(1);
 });
 
 it('writes one create entry when a model is created', function () {
@@ -74,6 +87,26 @@ it('never writes an audit-hidden field to the trail', function () {
         ->and($raw)->not->toContain('hunter2')
         ->and($raw)->not->toContain('secret');
 });
+
+it('writes an update entry with empty values when only a hidden field changes', function () {
+    $widget = AuditedWidget::create(['name' => 'Gate', 'secret' => 'one']);
+    $widget->update(['secret' => 'two']);
+
+    $entry = AuditEntry::where('action', 'update')->sole();
+    expect($entry->before_values)->toBe([])
+        ->and($entry->after_values)->toBe([]);
+});
+
+it('names the model that forgot its audit module', function () {
+    UnlabelledWidget::create(['name' => 'Gate']);
+})->throws(LogicException::class, 'UnlabelledWidget');
+
+it('refuses to withdraw a record with unsaved changes', function () {
+    $widget = AuditedWidget::create(['name' => 'Gate']);
+    $widget->name = 'Changed';
+
+    $widget->withdraw('typo');
+})->throws(LogicException::class, 'unsaved');
 
 it('refuses to delete an audited model', function () {
     AuditedWidget::create(['name' => 'Gate'])->delete();
