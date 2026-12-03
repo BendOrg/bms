@@ -14,7 +14,7 @@ jobs:
   deploy:
     needs: test
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 30
     environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
     concurrency:
       group: deploy-${{ github.ref_name == 'main' && 'production' || 'staging' }}
@@ -66,60 +66,64 @@ jobs:
       - name: Build front end
         run: npm run build
 
-      - name: Ask the server to go into maintenance mode
+      - name: Pack the release
+        # Same exclusions as the old FTP upload. Patterns starting with ./ match
+        # only at the top; .git* and node_modules match at any depth. Keeps
+        # vendor/ (no dev), public/build and the package caches in bootstrap/cache.
+        run: |
+          tar --create --gzip --file "$RUNNER_TEMP/release.tar.gz" \
+            --exclude='.git*' \
+            --exclude='node_modules' \
+            --exclude='./.env' \
+            --exclude='./.env.*' \
+            --exclude='./storage' \
+            --exclude='./deploy-queue' \
+            --exclude='./tests' \
+            --exclude='./docs' \
+            --exclude='./For Carsten' \
+            --exclude='./public/hot' \
+            --exclude='./scripts/smoke-test.sh' \
+            --exclude='./scripts/deploy-marker.sh' \
+            --exclude='./scripts/test-cron-deploy.sh' \
+            --exclude='./scripts/github-setup.sh' \
+            .
+          (cd "$RUNNER_TEMP" && sha256sum release.tar.gz | cut -d' ' -f1 >release.sha256)
+          tar --list --gzip --file "$RUNNER_TEMP/release.tar.gz" >"$RUNNER_TEMP/release.list"
+          for f in ./artisan ./vendor/autoload.php ./public/index.php ./public/build/manifest.json ./scripts/cron-deploy.sh; do
+            grep -qxF "$f" "$RUNNER_TEMP/release.list" || { echo "::error::$f is missing from the release archive"; exit 1; }
+          done
+          if grep -qE '^\./(\.env|storage/|tests/|docs/|For Carsten/)' "$RUNNER_TEMP/release.list"; then
+            echo "::error::the release archive contains files that must not be deployed"
+            exit 1
+          fi
+          echo "release.tar.gz: $(wc -c <"$RUNNER_TEMP/release.tar.gz") bytes, $(grep -vc '/$' "$RUNNER_TEMP/release.list") entries (files and links), sha256 $(cat "$RUNNER_TEMP/release.sha256")"
+
+      - name: Upload the release archive and its checksum
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
-        run: bash scripts/deploy-marker.sh put request-down "$DEPLOY_TOKEN"
+        run: |
+          bash scripts/deploy-marker.sh upload "$RUNNER_TEMP/release.tar.gz" "release-$DEPLOY_TOKEN.tar.gz"
+          bash scripts/deploy-marker.sh upload "$RUNNER_TEMP/release.sha256" "release-$DEPLOY_TOKEN.sha256"
 
-      - name: Wait for the server to confirm maintenance mode
+      - name: Ask the server to deploy
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
-        run: bash scripts/deploy-marker.sh wait down,failed "$DEPLOY_TOKEN"
+        run: bash scripts/deploy-marker.sh put request-deploy "$DEPLOY_TOKEN"
 
-      - name: Upload changed files
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          protocol: ftps
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: ${{ secrets.FTP_SERVER_DIR }}
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/node_modules/**
-            .env
-            .env.*
-            storage/**
-            deploy-queue/**
-            tests/**
-            docs/**
-            For Carsten/**
-            scripts/smoke-test.sh
-            scripts/deploy-marker.sh
-            scripts/test-cron-deploy.sh
-            scripts/github-setup.sh
-
-      - name: Ask the server to migrate and come back up
+      - name: Wait for the server to deploy
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
-        run: bash scripts/deploy-marker.sh put request-finish "$DEPLOY_TOKEN"
-
-      - name: Wait for the server to finish
-        env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+          # Unpacking and migrating take longer than answering a request did.
+          POLL_TIMEOUT: 300
         run: bash scripts/deploy-marker.sh wait done,failed "$DEPLOY_TOKEN"
 
       - name: Smoke test
