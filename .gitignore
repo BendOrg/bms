@@ -44,3 +44,6 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Database backups (real data on production; never commit)
+/storage/backups/

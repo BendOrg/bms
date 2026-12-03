@@ -107,6 +107,40 @@ If `artisan down` failed and the site was not in maintenance mode, nothing chang
 
 If the cron job stopped part way (the host killed it, for example), the request is still there and the next minute's run starts that deploy again. A `releases/.tmp-<token>` folder left behind is deleted by the next deploy.
 
+## Backups
+
+The app saves a gzipped dump of the whole database every night at 02:00 (`php artisan bms:backup`, run by Laravel's scheduler). Each backup is `<app root>/storage/backups/bms-YYYYMMDD-HHMMSS.sql.gz`, readable only by the cPanel user. Backups older than 30 days (`backup_keep_days`) are deleted by the same command. Each run, and each failure, writes an audit entry.
+
+### The scheduler cron job
+
+The scheduler needs one more cron job per environment, every minute, in cPanel's Cron Jobs. Use the same PHP binary as the deploy cron job (step 7 of "Setting up a new environment"). Staging:
+
+```
+* * * * * cd ~/bms-staging.bend.org.au/current && /usr/local/bin/ea-php83 artisan schedule:run >> /dev/null 2>&1
+```
+
+Production:
+
+```
+* * * * * cd ~/bms-production.bend.org.au/current && /usr/local/bin/ea-php83 artisan schedule:run >> /dev/null 2>&1
+```
+
+The database user needs no special privileges beyond reading its own database (the dump runs with `--no-tablespaces`, because shared hosting users lack the PROCESS privilege). If `mysqldump` is not on the cron job's path, set `BACKUP_MYSQLDUMP` in the environment's `.env` to its full path. To check it works, run `php artisan bms:backup` over SSH once and look at `storage/backups/`.
+
+### Copy backups off the server
+
+A backup on the same server does not help if the server is lost. Copy `storage/backups/` somewhere else regularly: for example, download the folder over FTP or SFTP once a month, and keep the copies somewhere only the committee can reach. Backups hold real personal data on production, so treat them like the database itself.
+
+### Restoring a backup
+
+Put the database in a known state first (an empty database, or the one you mean to overwrite), then, over SSH:
+
+```bash
+gunzip -c bms-YYYYMMDD-HHMMSS.sql.gz | mysql --defaults-extra-file=/path/to/my.cnf <database name>
+```
+
+`my.cnf` is a private file (chmod 600) with a `[client]` section holding `user=`, `password=` and `host=`, so the password stays out of the shell history and the process list. Delete it afterwards. Check the audit trail with `php artisan bms:audit-check` after a restore.
+
 ## Resetting staging data
 
 Staging holds made-up data only. To wipe it and start again from the seeders: in GitHub, open Actions, choose "reset staging data", then "Run workflow" on `develop`. The workflow only runs from `develop`, uses the `staging` environment, and shares the staging deploy's concurrency group, so a reset never overlaps a deploy.

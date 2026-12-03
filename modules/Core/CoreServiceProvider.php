@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Modules\Core\Access\Abilities;
+use Modules\Core\Console\Backup;
 use Modules\Core\Console\CheckAuditTrail;
 use Modules\Core\Settings\SettingRegistry;
 
@@ -26,7 +27,7 @@ class CoreServiceProvider extends ServiceProvider
         Abilities::register();
 
         if ($this->app->runningInConsole()) {
-            $this->commands([CheckAuditTrail::class]);
+            $this->commands([CheckAuditTrail::class, Backup::class]);
         }
 
         // Coarse per-IP cap on log-in posts, so rotating emails cannot grow the audit trail without bound.
