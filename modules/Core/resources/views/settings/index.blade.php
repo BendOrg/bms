@@ -3,6 +3,7 @@
 @section('content')
     <h2 class="mb-2 text-xl font-semibold">Policy settings</h2>
     <p class="mb-6 text-sm text-slate-600">Each rule is a dated line with the decision that set it. A change is a new line; a wrong line is withdrawn with a reason, never edited. Earlier periods keep the value in force at their start.</p>
+    <p class="mb-6 text-sm"><a href="/holidays" class="underline">Public holidays</a></p>
     @if (session('status'))
         <p class="mb-4 rounded bg-green-50 px-3 py-2 text-sm text-green-800">{{ session('status') }}</p>
     @endif
