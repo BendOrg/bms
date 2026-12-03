@@ -1,9 +1,29 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Register\Http\Controllers\HouseholdController;
+use Modules\Register\Http\Controllers\LotController;
 use Modules\Register\Http\Controllers\OccupancyController;
+use Modules\Register\Http\Controllers\OverviewController;
+use Modules\Register\Http\Controllers\OwnershipController;
 
 Route::middleware('auth')->group(function () {
+    Route::get('/register', [OverviewController::class, 'index']);
+    Route::get('/register/search', [OverviewController::class, 'search']);
+
+    // /register/lots/create is declared before {lot}, and {lot} takes numbers only.
+    Route::get('/register/lots/create', [LotController::class, 'create']);
+    Route::post('/register/lots/create', [LotController::class, 'store']);
+    Route::get('/register/lots/{lot}', [LotController::class, 'show'])->whereNumber('lot');
+    Route::get('/register/lots/{lot}/edit', [LotController::class, 'edit'])->whereNumber('lot');
+    Route::patch('/register/lots/{lot}/edit', [LotController::class, 'update'])->whereNumber('lot');
+    Route::post('/register/lots/{lot}/households', [HouseholdController::class, 'store'])->whereNumber('lot');
+    Route::get('/register/lots/{lot}/owners', [OwnershipController::class, 'create'])->whereNumber('lot');
+    Route::post('/register/lots/{lot}/owners', [OwnershipController::class, 'store'])->whereNumber('lot');
+    Route::get('/register/households/{household}/edit', [HouseholdController::class, 'edit'])->whereNumber('household');
+    Route::patch('/register/households/{household}/edit', [HouseholdController::class, 'update'])->whereNumber('household');
+    Route::post('/register/households/{household}/agreements', [HouseholdController::class, 'agreement'])->whereNumber('household');
+
     Route::get('/register/households/{household}/move-in', [OccupancyController::class, 'moveInForm'])->whereNumber('household');
     Route::post('/register/households/{household}/move-in', [OccupancyController::class, 'moveIn'])->whereNumber('household');
     Route::get('/register/occupancies/{occupancy}/move-out', [OccupancyController::class, 'moveOutForm'])->whereNumber('occupancy');

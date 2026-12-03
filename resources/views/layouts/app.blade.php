@@ -13,6 +13,8 @@
             <a href="/" class="text-lg font-bold text-white no-underline">Bend BMS</a>
             @auth
                 <nav class="flex flex-1 flex-wrap gap-1" aria-label="Pages">
+                    @can('view-register')<x-nav-link href="/register">Register</x-nav-link>@endcan
+                    @if (auth()->user()->person)<x-nav-link href="/me">My details</x-nav-link>@endif
                     @can('manage-logins')<x-nav-link href="/logins">Log-ins</x-nav-link>@endcan
                     @can('view-settings')<x-nav-link href="/settings">Policy settings</x-nav-link>@endcan
                     <x-nav-link href="/holidays">Public holidays</x-nav-link>

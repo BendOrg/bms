@@ -175,6 +175,9 @@ it('raises no final account when a visitor or house-sitter moves out', function 
 })->with(['visitor', 'house_sitter']);
 
 it('refuses a move-out before the move-in or after today, saving nothing', function (string $date) {
+    if ($date === 'tomorrow') {
+        $date = now()->timezone('Australia/Sydney')->addDay()->toDateString();
+    }
     movingUser(AccessLevel::Secretary);
     $occupancy = Occupancy::factory()->create(['role' => 'tenant', 'moved_in' => '2026-01-10']);
 
@@ -184,7 +187,7 @@ it('refuses a move-out before the move-in or after today, saving nothing', funct
         ->assertSessionHasErrors('moved_out');
 
     expect($occupancy->fresh()->moved_out)->toBeNull()->and(FinalAccount::query()->count())->toBe(0);
-})->with(['2026-01-09', 'future']);
+})->with(['2026-01-09', 'tomorrow']);
 
 it('shows the refusal message on the move-out form', function () {
     movingUser(AccessLevel::Secretary);
@@ -236,4 +239,52 @@ it('turns away an unknown role in the role help', function () {
     movingRolesOwing();
 
     $this->get('/register/role-help?role=nonsense')->assertStatus(422);
+});
+
+it('builds the role help from the move-in date, not today', function () {
+    movingUser(AccessLevel::Neighbour);
+    movingRolesOwing('owner,tenant', '2027-06-01');
+
+    $this->get('/register/role-help?role=tenant&moved_in='.bendToday())->assertOk()->assertSee("No policy setting 'wh.roles_owing'");
+    $this->get('/register/role-help?role=tenant&moved_in=2027-06-01')->assertOk()->assertSee('is responsible for work hours');
+    $this->get('/register/role-help?role=tenant&moved_in=2028-01-01')->assertOk()->assertSee('is responsible for work hours');
+    // No date yet: today is used.
+    $this->get('/register/role-help?role=tenant&moved_in=')->assertOk()->assertSee("No policy setting 'wh.roles_owing'");
+    $this->get('/register/role-help?role=tenant&moved_in=not-a-date')->assertStatus(422);
+});
+
+it('checks the move-in setting on the move-in date', function () {
+    movingUser(AccessLevel::Secretary);
+    movingRolesOwing('owner,tenant', '2027-06-01');
+    $household = Household::factory()->create();
+
+    $this->from("/register/households/{$household->id}/move-in")
+        ->post("/register/households/{$household->id}/move-in", newPersonForm(['moved_in' => bendToday()]))
+        ->assertSessionHasErrors('setting');
+    expect(Occupancy::query()->count())->toBe(0);
+
+    $this->post("/register/households/{$household->id}/move-in", newPersonForm(['moved_in' => '2027-06-01']))
+        ->assertSessionHasNoErrors();
+    expect(Occupancy::query()->count())->toBe(1);
+});
+
+it('pre-renders the role help for the role that was submitted, after an error', function () {
+    movingUser(AccessLevel::Secretary);
+    movingRolesOwing('owner,tenant');
+    $household = Household::factory()->create();
+
+    $this->followingRedirects()->from("/register/households/{$household->id}/move-in")
+        ->post("/register/households/{$household->id}/move-in", newPersonForm(['role' => 'family', 'first_name' => '']))
+        ->assertSee('Family member or partner of someone living here; this role is not responsible for work hours.')
+        ->assertDontSee('Rents a home here');
+});
+
+it('asks for the role help with the chosen move-in date', function () {
+    movingUser(AccessLevel::Secretary);
+    movingRolesOwing();
+    $household = Household::factory()->create();
+
+    $this->get("/register/households/{$household->id}/move-in")
+        ->assertOk()
+        ->assertSee('hx-include', false);
 });

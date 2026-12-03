@@ -1,0 +1,256 @@
+<?php
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\AuditEntry;
+use Modules\Register\Models\ElectricityAgreement;
+use Modules\Register\Models\Household;
+use Modules\Register\Models\Lot;
+use Modules\Register\Models\LotOwner;
+use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\Organisation;
+use Modules\Register\Models\Person;
+
+uses(RefreshDatabase::class);
+
+function lotUser(AccessLevel $level): User
+{
+    $user = User::factory()->level($level)->create();
+    test()->actingAs($user);
+
+    return $user;
+}
+
+it('turns a neighbour away from a lot that is not theirs (403) and shows them their own', function () {
+    $user = lotUser(AccessLevel::Neighbour);
+    $mine = Lot::factory()->create();
+    $theirs = Lot::factory()->create();
+    $household = Household::factory()->create(['lot_id' => $mine->id]);
+    $person = Person::factory()->create(['user_id' => $user->id]);
+    Occupancy::factory()->create(['person_id' => $person->id, 'household_id' => $household->id]);
+
+    $this->get("/register/lots/{$mine->id}")->assertOk();
+    $this->get("/register/lots/{$theirs->id}")->assertForbidden();
+    $this->get("/register/lots/{$theirs->id}/edit")->assertForbidden();
+    $this->get('/register/lots/create')->assertForbidden();
+});
+
+it('shows a neighbour the lot but no edit buttons', function () {
+    $user = lotUser(AccessLevel::Neighbour);
+    $lot = Lot::factory()->create();
+    $household = Household::factory()->create(['lot_id' => $lot->id]);
+    $person = Person::factory()->create(['user_id' => $user->id]);
+    Occupancy::factory()->create(['person_id' => $person->id, 'household_id' => $household->id]);
+
+    $this->get("/register/lots/{$lot->id}")->assertOk()
+        ->assertDontSee('Someone is moving in')->assertDontSee('Moving out')->assertDontSee('Change the owner');
+});
+
+it('shows owners over time, with an organisation and its contact person', function () {
+    lotUser(AccessLevel::Secretary);
+    $lot = Lot::factory()->create(['lot_no' => 'L11', 'street_no' => '11', 'unit_entitlement' => '154.00']);
+    $old = Person::factory()->create(['first_name' => 'Old', 'last_name' => 'Owner']);
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'person_id' => $old->id, 'owned_from' => '2009-03-01', 'owned_to' => '2021-07-01']);
+    $contact = Person::factory()->create(['first_name' => 'Contact', 'last_name' => 'Person']);
+    $org = Organisation::factory()->create(['name' => 'Made-up Housing Co', 'contact_person_id' => $contact->id]);
+    LotOwner::factory()->forOrganisation($org)->create(['lot_id' => $lot->id, 'owned_from' => '2021-07-01']);
+    $bare = Organisation::factory()->create(['name' => 'Bare Co']);
+    LotOwner::factory()->forOrganisation($bare)->create(['lot_id' => $lot->id, 'owned_from' => '2022-01-01', 'owned_to' => '2022-02-01']);
+
+    $this->get("/register/lots/{$lot->id}")->assertOk()
+        ->assertSee('Lot L11')->assertSee('154.00')
+        ->assertSeeInOrder(['Made-up Housing Co', 'Contact Person'])
+        ->assertSee('Old Owner')->assertSee('1 Mar 2009')->assertSee('1 Jul 2021')
+        ->assertSee('Bare Co')->assertSee('no contact person');
+});
+
+it('greys past residents and offers moving out only for current ones', function () {
+    lotUser(AccessLevel::Treasurer);
+    $lot = Lot::factory()->create();
+    $household = Household::factory()->create(['lot_id' => $lot->id, 'label' => '11']);
+    $now = Person::factory()->create(['first_name' => 'Current', 'last_name' => 'Resident']);
+    $past = Person::factory()->create(['first_name' => 'Former', 'last_name' => 'Resident']);
+    $current = Occupancy::factory()->create(['person_id' => $now->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2021-06-10']);
+    $gone = Occupancy::factory()->create(['person_id' => $past->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2015-01-01', 'moved_out' => '2020-02-02']);
+
+    $this->get("/register/lots/{$lot->id}")->assertOk()
+        ->assertSee('Current Resident')->assertSee('10 Jun 2021')->assertSee('living here')
+        ->assertSee('Former Resident')->assertSee('2 Feb 2020')
+        ->assertSee('Someone is moving in')
+        ->assertSee("/register/occupancies/{$current->id}/move-out", false)
+        ->assertDontSee("/register/occupancies/{$gone->id}/move-out", false)
+        ->assertSee('data-past="true"', false);
+});
+
+it('shows a withdrawn household, owner or resident nowhere', function () {
+    lotUser(AccessLevel::Treasurer);
+    $lot = Lot::factory()->create();
+    $household = Household::factory()->create(['lot_id' => $lot->id, 'label' => 'Wrongly entered']);
+    $household->withdraw('Entered by mistake');
+
+    $this->get("/register/lots/{$lot->id}")->assertOk()->assertDontSee('Wrongly entered');
+});
+
+it('warns about a household with no Electricity Agreement and shows one that has it', function () {
+    lotUser(AccessLevel::Secretary);
+    $lot = Lot::factory()->create();
+    $household = Household::factory()->create(['lot_id' => $lot->id]);
+
+    $this->get("/register/lots/{$lot->id}")->assertSee('no Electricity Agreement on file');
+
+    ElectricityAgreement::factory()->create(['household_id' => $household->id, 'version' => '2024.1', 'signed_on' => '2024-03-03']);
+    $this->get("/register/lots/{$lot->id}")->assertDontSee('no Electricity Agreement on file')
+        ->assertSee('Electricity Agreement v2024.1, signed 3 Mar 2024');
+});
+
+it('records an Electricity Agreement with an audit entry', function () {
+    lotUser(AccessLevel::Secretary);
+    $household = Household::factory()->create();
+
+    $this->post("/register/households/{$household->id}/agreements", ['version' => '2024.1', 'signed_on' => '2024-03-03', 'info_pack_given_on' => ''])
+        ->assertRedirect("/register/lots/{$household->lot_id}")->assertSessionHasNoErrors();
+
+    $agreement = ElectricityAgreement::sole();
+    expect($agreement->household_id)->toBe($household->id)->and($agreement->info_pack_given_on)->toBeNull();
+    expect(AuditEntry::where('subject_type', ElectricityAgreement::class)->count())->toBe(1);
+});
+
+it('refuses an agreement with no version or a bad date', function () {
+    lotUser(AccessLevel::Secretary);
+    $household = Household::factory()->create();
+
+    $this->post("/register/households/{$household->id}/agreements", ['version' => '', 'signed_on' => 'yesterday'])
+        ->assertSessionHasErrors(['version', 'signed_on']);
+    expect(ElectricityAgreement::count())->toBe(0);
+});
+
+it('changes the owner: the old ownership ends on the new start date and both show', function () {
+    lotUser(AccessLevel::Secretary);
+    $lot = Lot::factory()->create();
+    $old = Person::factory()->create(['first_name' => 'Seller', 'last_name' => 'Person']);
+    $new = Person::factory()->create(['first_name' => 'Buyer', 'last_name' => 'Person']);
+    $ownership = LotOwner::factory()->create(['lot_id' => $lot->id, 'person_id' => $old->id, 'owned_from' => '2020-01-01']);
+
+    $this->get("/register/lots/{$lot->id}/owners")->assertOk()->assertSee('Seller Person');
+    $this->post("/register/lots/{$lot->id}/owners", ['owner_kind' => 'person', 'person_id' => $new->id, 'owned_from' => '2026-05-01'])
+        ->assertRedirect("/register/lots/{$lot->id}")->assertSessionHasNoErrors();
+
+    expect($ownership->fresh()->owned_to->toDateString())->toBe('2026-05-01');
+    $created = LotOwner::where('person_id', $new->id)->sole();
+    expect($created->owned_from->toDateString())->toBe('2026-05-01')->and($created->owned_to)->toBeNull();
+
+    $this->get("/register/lots/{$lot->id}")->assertSee('Seller Person')->assertSee('Buyer Person')->assertSee('1 May 2026');
+    expect(AuditEntry::where('action', 'update')->where('subject_type', LotOwner::class)->count())->toBe(1);
+});
+
+it('refuses a new owner dated before the current ownership began, changing nothing', function () {
+    lotUser(AccessLevel::Secretary);
+    $lot = Lot::factory()->create();
+    $ownership = LotOwner::factory()->create(['lot_id' => $lot->id, 'owned_from' => '2020-01-01']);
+    $new = Person::factory()->create();
+
+    $this->from("/register/lots/{$lot->id}/owners")
+        ->post("/register/lots/{$lot->id}/owners", ['owner_kind' => 'person', 'person_id' => $new->id, 'owned_from' => '2019-12-31'])
+        ->assertRedirect("/register/lots/{$lot->id}/owners")->assertSessionHasErrors('owned_from');
+
+    expect($ownership->fresh()->owned_to)->toBeNull()->and(LotOwner::count())->toBe(1);
+});
+
+it('makes an organisation the new owner, with a contact person', function () {
+    lotUser(AccessLevel::Treasurer);
+    $lot = Lot::factory()->create();
+    $contact = Person::factory()->create();
+
+    $this->post("/register/lots/{$lot->id}/owners", [
+        'owner_kind' => 'organisation', 'organisation_name' => 'Made-up Trust', 'contact_person_id' => $contact->id, 'owned_from' => '2026-05-01',
+    ])->assertSessionHasNoErrors();
+
+    $org = Organisation::sole();
+    expect($org->name)->toBe('Made-up Trust')->and($org->contact_person_id)->toBe($contact->id)
+        ->and(LotOwner::sole()->organisation_id)->toBe($org->id);
+});
+
+it('edits a lot in place and audits the before and after', function () {
+    lotUser(AccessLevel::Secretary);
+    $lot = Lot::factory()->create(['unit_entitlement' => '160.00']);
+    $this->travel(1)->minutes();
+
+    $this->patch("/register/lots/{$lot->id}/edit", [
+        'lot_no' => $lot->lot_no, 'street_no' => $lot->street_no, 'unit_entitlement' => '170', 'households_count' => 1, 'notes' => '',
+    ])->assertRedirect("/register/lots/{$lot->id}")->assertSessionHasNoErrors();
+
+    $entry = AuditEntry::where('action', 'update')->where('subject_type', Lot::class)->sole();
+    expect($entry->before_values)->toBe(['unit_entitlement' => '160.00'])
+        ->and($entry->after_values)->toHaveKey('unit_entitlement');
+    expect((float) $lot->fresh()->unit_entitlement)->toBe(170.0);
+});
+
+it('writes no audit entry when a lot is saved unchanged', function () {
+    lotUser(AccessLevel::Secretary);
+    $lot = Lot::factory()->create(['unit_entitlement' => '160.00']);
+
+    $this->patch("/register/lots/{$lot->id}/edit", [
+        'lot_no' => $lot->lot_no, 'street_no' => $lot->street_no, 'unit_entitlement' => '160', 'households_count' => 1, 'notes' => '',
+    ])->assertSessionHasNoErrors();
+
+    expect(AuditEntry::where('action', 'update')->count())->toBe(0);
+});
+
+it('adds a lot, and refuses a lot number that is already used', function () {
+    lotUser(AccessLevel::Treasurer);
+    Lot::factory()->create(['lot_no' => 'L01']);
+
+    $this->get('/register/lots/create')->assertOk();
+    $this->post('/register/lots/create', ['lot_no' => 'L01', 'street_no' => '1', 'unit_entitlement' => '100', 'households_count' => 1])
+        ->assertSessionHasErrors('lot_no');
+
+    $this->post('/register/lots/create', ['lot_no' => 'L02', 'street_no' => '2', 'unit_entitlement' => '100', 'households_count' => 1])
+        ->assertSessionHasNoErrors();
+    $lot = Lot::where('lot_no', 'L02')->sole();
+    $this->get("/register/lots/{$lot->id}")->assertOk();
+});
+
+it('adds and edits a household', function () {
+    lotUser(AccessLevel::Secretary);
+    $lot = Lot::factory()->create();
+
+    $this->post("/register/lots/{$lot->id}/households", ['label' => '4a', 'pays_electricity' => '1', 'does_work_hours' => '0'])
+        ->assertRedirect("/register/lots/{$lot->id}")->assertSessionHasNoErrors();
+    $household = Household::sole();
+    expect($household->label)->toBe('4a')->and($household->pays_electricity)->toBeTrue()->and($household->does_work_hours)->toBeFalse();
+
+    $this->get("/register/households/{$household->id}/edit")->assertOk()->assertSee('4a');
+    $this->patch("/register/households/{$household->id}/edit", ['label' => '4b', 'pays_electricity' => '0', 'does_work_hours' => '1'])
+        ->assertRedirect("/register/lots/{$lot->id}");
+    expect($household->fresh()->label)->toBe('4b');
+    $entry = AuditEntry::where('action', 'update')->where('subject_type', Household::class)->sole();
+    expect($entry->before_values['label'])->toBe('4a');
+});
+
+it('keeps every write to those who edit the register', function (AccessLevel $level) {
+    lotUser($level);
+    $lot = Lot::factory()->create();
+    $household = Household::factory()->create(['lot_id' => $lot->id]);
+    $person = Person::factory()->create();
+
+    $this->get('/register/lots/create')->assertForbidden();
+    $this->post('/register/lots/create', ['lot_no' => 'X'])->assertForbidden();
+    $this->get("/register/lots/{$lot->id}/edit")->assertForbidden();
+    $this->patch("/register/lots/{$lot->id}/edit", [])->assertForbidden();
+    $this->post("/register/lots/{$lot->id}/households", ['label' => 'x'])->assertForbidden();
+    $this->get("/register/households/{$household->id}/edit")->assertForbidden();
+    $this->patch("/register/households/{$household->id}/edit", [])->assertForbidden();
+    $this->get("/register/lots/{$lot->id}/owners")->assertForbidden();
+    $this->post("/register/lots/{$lot->id}/owners", ['owner_kind' => 'person', 'person_id' => $person->id, 'owned_from' => '2026-01-01'])->assertForbidden();
+    $this->post("/register/households/{$household->id}/agreements", ['version' => '1', 'signed_on' => '2026-01-01'])->assertForbidden();
+
+    expect(LotOwner::count())->toBe(0)->and(ElectricityAgreement::count())->toBe(0);
+})->with([AccessLevel::Auditor, AccessLevel::Convenor, AccessLevel::Bookkeeper, AccessLevel::Neighbour]);
+
+it('does not mistake /register/lots/create for a lot', function () {
+    lotUser(AccessLevel::Secretary);
+
+    $this->get('/register/lots/create')->assertOk()->assertSee('Add a lot');
+    $this->get('/register/lots/9999')->assertNotFound();
+});

@@ -1,0 +1,119 @@
+<?php
+
+namespace Modules\Register\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Modules\Core\Settings\MissingPolicySetting;
+use Modules\Register\Models\Household;
+use Modules\Register\Models\Lot;
+use Modules\Register\Models\LotOwner;
+use Modules\Register\Models\Occupancy;
+use Modules\Register\Register\RoleHelp;
+
+class LotController extends Controller
+{
+    public function show(int $lot)
+    {
+        $lot = Lot::current()->findOrFail($lot);
+        Gate::authorize('see-lot', $lot);
+
+        $on = now()->timezone('Australia/Sydney');
+
+        $households = Household::current()
+            ->where('lot_id', $lot->id)
+            ->with(['occupancies.person', 'electricityAgreements'])
+            ->get()
+            ->sortBy('label', SORT_NATURAL)
+            ->values();
+
+        // The (i) help and the "no work hours" note follow the policy setting; without one they are left out.
+        try {
+            $owing = RoleHelp::owing($on);
+            $roleHelp = collect(array_keys(Occupancy::ROLES))->mapWithKeys(fn (string $role) => [$role => RoleHelp::for($role, $on)])->all();
+        } catch (MissingPolicySetting) {
+            $owing = null;
+            $roleHelp = [];
+        }
+
+        return view('register::lots.show', [
+            'lot' => $lot,
+            'owners' => LotOwner::current()->where('lot_id', $lot->id)->with(['person', 'organisation.contact'])
+                ->orderByDesc('owned_from')->orderByDesc('id')->get(),
+            'households' => $households,
+            'today' => $on->toDateString(),
+            'owing' => $owing,
+            'roleHelp' => $roleHelp,
+        ]);
+    }
+
+    public function create()
+    {
+        Gate::authorize('edit-register');
+
+        return view('register::lots.create');
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        Gate::authorize('edit-register');
+        $data = $this->validated($request, null);
+
+        $lot = new Lot;
+        $lot->fill($data);
+        $lot->save();
+
+        return redirect("/register/lots/{$lot->id}")->with('status', "Lot {$lot->lot_no} is added. Add its household next.");
+    }
+
+    public function edit(int $lot)
+    {
+        Gate::authorize('edit-register');
+
+        return view('register::lots.edit', ['lot' => Lot::current()->findOrFail($lot)]);
+    }
+
+    public function update(Request $request, int $lot): RedirectResponse
+    {
+        Gate::authorize('edit-register');
+        $lot = Lot::current()->findOrFail($lot);
+
+        // An instance save, so the audit entry keeps the before and after.
+        $lot->fill($this->validated($request, $lot));
+        $lot->save();
+
+        return redirect("/register/lots/{$lot->id}")->with('status', "Lot {$lot->lot_no} is saved.");
+    }
+
+    /** @return array<string, mixed> */
+    private function validated(Request $request, ?Lot $lot): array
+    {
+        $data = $request->validate([
+            'lot_no' => ['required', 'string', 'max:20', Rule::unique('lots', 'lot_no')->ignore($lot?->id)],
+            'street_no' => ['required', 'string', 'max:20'],
+            'unit_entitlement' => ['required', 'numeric', 'min:0', 'max:999999.99'],
+            'households_count' => ['required', 'integer', 'min:0', 'max:20'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'lot_no.required' => 'Give the lot number.',
+            'lot_no.unique' => 'Another lot already has that number.',
+            'street_no.required' => 'Give the house number.',
+            'unit_entitlement.required' => 'Give the unit entitlement as a number.',
+            'unit_entitlement.numeric' => 'Give the unit entitlement as a number.',
+            'households_count.required' => 'Give how many households are registered (0 for a vacant lot).',
+        ]);
+
+        $data['lot_no'] = trim($data['lot_no']);
+        $data['street_no'] = trim($data['street_no']);
+        // Written as the database holds it, so an unchanged value is not seen as a change.
+        $data['unit_entitlement'] = number_format((float) $data['unit_entitlement'], 2, '.', '');
+        $data['households_count'] = (int) $data['households_count'];
+        $notes = trim((string) ($data['notes'] ?? ''));
+        $data['notes'] = $notes === '' ? null : $notes;
+
+        return $data;
+    }
+}

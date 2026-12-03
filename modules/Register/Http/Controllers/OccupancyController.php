@@ -3,6 +3,8 @@
 namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,13 +20,16 @@ use Modules\Register\Register\RoleHelp;
 
 class OccupancyController extends Controller
 {
-    public function moveInForm(int $household)
+    public function moveInForm(Request $request, int $household)
     {
         Gate::authorize('edit-register');
         $household = Household::current()->with('lot')->findOrFail($household);
         $today = $this->today();
 
-        $settingError = $this->settingError(now()->timezone('Australia/Sydney'));
+        // After a refused save the form comes back with what was sent: show the help for that role and date.
+        $on = $this->day(old('moved_in'));
+        $role = array_key_exists((string) old('role'), Occupancy::ROLES) ? old('role') : 'tenant';
+        $settingError = $this->settingError($on);
 
         return view('register::occupancies.move-in', [
             'household' => $household,
@@ -32,7 +37,8 @@ class OccupancyController extends Controller
             'roles' => Occupancy::ROLES,
             'hasAgreement' => $household->electricityAgreements()->exists(),
             'settingError' => $settingError,
-            'roleHelp' => $settingError === null ? RoleHelp::for('tenant', now()->timezone('Australia/Sydney')) : null,
+            'roleHelp' => $settingError === null ? RoleHelp::for($role, $on) : null,
+            'selectedRole' => $role,
             'today' => $today,
         ]);
     }
@@ -63,7 +69,7 @@ class OccupancyController extends Controller
         ]);
 
         // Moving in is stopped, never defaulted, when the setting behind the role help is missing.
-        if (($error = $this->settingError(now()->timezone('Australia/Sydney'))) !== null) {
+        if (($error = $this->settingError($this->day($data['moved_in']))) !== null) {
             throw ValidationException::withMessages(['setting' => $error]);
         }
 
@@ -162,8 +168,12 @@ class OccupancyController extends Controller
         $role = (string) $request->query('role');
         abort_unless(array_key_exists($role, Occupancy::ROLES), 422, 'Unknown role.');
 
+        // The help follows the move-in date being typed; with no date yet it is today's.
+        $movedIn = trim((string) $request->query('moved_in'));
+        abort_unless($movedIn === '' || $this->isDate($movedIn), 422, 'Give the moving-in date as year-month-day.');
+
         try {
-            $text = RoleHelp::for($role, now()->timezone('Australia/Sydney'));
+            $text = RoleHelp::for($role, $this->day($movedIn));
             $missing = false;
         } catch (MissingPolicySetting $e) {
             $text = $e->getMessage();
@@ -183,7 +193,7 @@ class OccupancyController extends Controller
         return ! in_array($occupancy->role, Occupancy::TEMPORARY, true);
     }
 
-    private function settingError(\Carbon\CarbonInterface $on): ?string
+    private function settingError(CarbonInterface $on): ?string
     {
         try {
             setting('wh.roles_owing', $on);
@@ -192,6 +202,23 @@ class OccupancyController extends Controller
         } catch (MissingPolicySetting $e) {
             return $e->getMessage();
         }
+    }
+
+    /** The Bend local date as a moment, today when none is given. */
+    private function day(?string $date): CarbonInterface
+    {
+        $date = trim((string) $date);
+
+        return $this->isDate($date)
+            ? Carbon::createFromFormat('Y-m-d', $date, 'Australia/Sydney')->startOfDay()
+            : now()->timezone('Australia/Sydney');
+    }
+
+    private function isDate(string $value): bool
+    {
+        $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+
+        return $parsed !== false && $parsed->format('Y-m-d') === $value;
     }
 
     private function today(): string

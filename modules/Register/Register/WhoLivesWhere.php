@@ -62,6 +62,42 @@ class WhoLivesWhere
     }
 
     /**
+     * Everyone living in any household on the day, grouped by household id.
+     *
+     * @return Collection<int, Collection<int, Occupancy>>
+     */
+    public function residentsByHousehold(CarbonInterface $on): Collection
+    {
+        $day = $this->day($on);
+
+        return Occupancy::current()
+            ->with('person')
+            ->where('moved_in', '<=', $day)
+            ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $day))
+            ->orderBy('id')
+            ->get()
+            ->groupBy('household_id');
+    }
+
+    /**
+     * Every owner of any lot on the day, grouped by lot id.
+     *
+     * @return Collection<int, Collection<int, LotOwner>>
+     */
+    public function ownersByLot(CarbonInterface $on): Collection
+    {
+        $day = $this->day($on);
+
+        return LotOwner::current()
+            ->with(['person', 'organisation.contact'])
+            ->where('owned_from', '<=', $day)
+            ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $day))
+            ->orderBy('id')
+            ->get()
+            ->groupBy('lot_id');
+    }
+
+    /**
      * Lots the user's person lives on, sits for or owns today.
      *
      * @return list<int>
