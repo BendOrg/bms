@@ -25,6 +25,7 @@ for a in "$@"; do
 done
 echo "-- args: $*"
 echo "CREATE TABLE fake (id int);"
+echo "-- Dump completed on 2026-12-03"
 SH;
 
 afterEach(function () {
@@ -112,4 +113,55 @@ it('is scheduled daily at 02:00', function () {
         ->first(fn ($e) => str_contains($e->command, 'bms:backup'));
 
     expect($event)->not->toBeNull()->and($event->expression)->toBe('0 2 * * *');
+});
+
+it('treats a dump without the completed line as a failure', function () {
+    [, $backups] = backupSandbox("echo 'CREATE TABLE fake (id int);'\n");
+
+    $this->artisan('bms:backup')->assertExitCode(1);
+
+    expect(glob($backups.'/*'))->toBe([]);
+    expect(AuditEntry::query()->where('action', 'backup_failed')->firstOrFail()->summary)->toContain('incomplete');
+});
+
+it('treats a short write as a failure and leaves no file', function () {
+    [, $backups] = backupSandbox(OK_DUMP);
+    app()->bind('core.backup.gzwrite', fn () => fn ($gz, $buffer) => 0);
+
+    $this->artisan('bms:backup')->assertExitCode(1);
+
+    expect(glob($backups.'/*'))->toBe([]);
+    expect(AuditEntry::query()->where('action', 'backup_failed')->firstOrFail()->summary)->toContain('Short write');
+});
+
+it('refuses backup_keep_days below 1 before dumping', function () {
+    [$dir, $backups] = backupSandbox(OK_DUMP);
+    config(['bms.backup_keep_days' => 0]);
+
+    $this->artisan('bms:backup')->assertExitCode(1);
+
+    expect(file_exists($dir.'/defaults-path'))->toBeFalse()->and(glob($backups.'/*.gz'))->toBe([]);
+    expect(AuditEntry::query()->where('action', 'backup_failed')->firstOrFail()->summary)->toContain('backup_keep_days');
+});
+
+it('writes a password with hash, semicolon and backslash correctly', function () {
+    [$dir] = backupSandbox(OK_DUMP);
+    config(['database.connections.'.config('database.default').'.password' => 'a#b;c\\d']);
+
+    $this->artisan('bms:backup')->assertExitCode(0);
+
+    expect(file_get_contents($dir.'/defaults-copy'))->toContain('password="a#b;c\\\\d"');
+});
+
+it('removes stale .part files and tightens the folder mode', function () {
+    [, $backups] = backupSandbox(OK_DUMP);
+    mkdir($backups, 0755);
+    file_put_contents($backups.'/bms-old.sql.gz.part', 'x');
+    touch($backups.'/bms-old.sql.gz.part', time() - 2 * 86400);
+
+    $this->artisan('bms:backup')->assertExitCode(0);
+
+    clearstatcache();
+    expect(file_exists($backups.'/bms-old.sql.gz.part'))->toBeFalse()
+        ->and(decoct(fileperms($backups) & 0777))->toBe('700');
 });

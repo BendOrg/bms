@@ -8,5 +8,6 @@ return [
     'password_link_days' => 7,
     'backup_keep_days' => 30,
     'backup_dir' => storage_path('backups'),
+    'backup_timeout_seconds' => 1800,
     'backup_mysqldump' => env('BACKUP_MYSQLDUMP', 'mysqldump'),
 ];

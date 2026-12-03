@@ -24,9 +24,13 @@ class Backup extends Command
         $gz = null;
 
         try {
+            if ((int) config('bms.backup_keep_days') < 1) {
+                throw new \RuntimeException('bms.backup_keep_days must be at least 1; backups were not run');
+            }
             if (! is_dir($dir) && ! mkdir($dir, 0700, true) && ! is_dir($dir)) {
                 throw new \RuntimeException("Cannot create the backup folder {$dir}");
             }
+            chmod($dir, 0700);
 
             $connection = config('database.connections.'.config('database.default'));
             $defaults = $this->writeDefaultsFile($connection);
@@ -51,18 +55,36 @@ class Backup extends Command
                 '--skip-routines',
                 (string) $connection['database'],
             ]);
-            $process->setTimeout(1800);
-            $process->run(function (string $type, string $buffer) use ($gz): void {
+            $process->setTimeout((float) config('bms.backup_timeout_seconds'));
+            // A test can bind 'core.backup.gzwrite' to simulate a full disk.
+            $write = app()->bound('core.backup.gzwrite') ? app('core.backup.gzwrite') : 'gzwrite';
+            $tail = '';
+            $stderr = '';
+            $process->run(function (string $type, string $buffer) use ($gz, $write, $process, &$tail, &$stderr): void {
                 if ($type === Process::OUT) {
-                    gzwrite($gz, $buffer);
+                    $written = $write($gz, $buffer);
+                    if ($written === false || $written < strlen($buffer)) {
+                        throw new \RuntimeException('Short write to the backup file (disk full?)');
+                    }
+                    $tail = substr($tail.$buffer, -512);
                 }
+                if ($type === Process::ERR && strlen($stderr) < 1000) {
+                    $stderr .= $buffer;
+                }
+                $process->clearOutput();
+                $process->clearErrorOutput();
             });
-            gzclose($gz);
+            $closed = gzclose($gz);
             $gz = null;
+            if (! $closed) {
+                throw new \RuntimeException('Could not finish writing the backup file (disk full?)');
+            }
 
             if (! $process->isSuccessful()) {
-                $error = trim($process->getErrorOutput()) ?: 'mysqldump exited with code '.$process->getExitCode();
-                throw new \RuntimeException($error);
+                throw new \RuntimeException(trim($stderr) ?: 'mysqldump exited with code '.$process->getExitCode());
+            }
+            if (! str_contains($tail, '-- Dump completed')) {
+                throw new \RuntimeException('The dump is incomplete: mysqldump did not print its "Dump completed" line');
             }
 
             if (! rename($part, $final)) {
@@ -76,7 +98,7 @@ class Backup extends Command
                 @unlink($part);
             }
             $message = $e instanceof ProcessStartFailedException ? 'Could not start mysqldump: '.$e->getMessage() : $e->getMessage();
-            AuditTrail::record('core', 'backup_failed', 'Database backup failed: '.$message);
+            AuditTrail::record('core', 'backup_failed', 'Database backup failed: '.mb_substr($message, 0, 1000));
             $this->error('Backup failed: '.$message);
 
             return self::FAILURE;
@@ -87,8 +109,8 @@ class Backup extends Command
         }
 
         $size = filesize($final);
-        $this->removeOld($dir);
         AuditTrail::record('core', 'backup', "Database backup {$name} written ({$size} bytes)");
+        $this->removeOld($dir, $final);
         $this->info("Backup written: {$final} ({$size} bytes)");
 
         return self::SUCCESS;
@@ -115,13 +137,18 @@ class Backup extends Command
         return $path;
     }
 
-    /** Delete backup copies older than the keep period; only files named bms-*.sql.gz in the backup folder. */
-    private function removeOld(string $dir): void
+    /** Delete backup copies older than the keep period, and stale .part files older than a day; never the file just written. */
+    private function removeOld(string $dir, string $keep): void
     {
         $limit = time() - (int) config('bms.backup_keep_days') * 86400;
         foreach (glob($dir.'/bms-*.sql.gz') ?: [] as $file) {
-            if (is_file($file) && filemtime($file) < $limit) {
-                unlink($file);
+            if ($file !== $keep && is_file($file) && filemtime($file) < $limit) {
+                @unlink($file);
+            }
+        }
+        foreach (glob($dir.'/bms-*.part') ?: [] as $file) {
+            if (is_file($file) && filemtime($file) < time() - 86400) {
+                @unlink($file);
             }
         }
     }
