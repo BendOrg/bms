@@ -30,7 +30,7 @@
                 </div>
                 <div class="flex flex-wrap gap-2">
                     @if ($emailEditable)
-                        <x-input label="Email" type="email" name="email" maxlength="255" :value="old('email', $person->email)" />
+                        <x-input label="Email" type="email" name="email" maxlength="255" :value="old('email', $email)" />
                     @endif
                     <x-input label="Phone" name="phone" maxlength="50" :value="old('phone', $person->phone)" />
                 </div>
@@ -52,8 +52,18 @@
                     <li>
                         <b>Lot {{ $home['occupancy']->household->lot->lot_no }}, {{ $home['occupancy']->household->label }}</b>:
                         {{ \Modules\Register\Models\Occupancy::ROLES[$home['occupancy']->role] }}
-                        @if ($home['help'])<span class="block rounded-lg bg-bend-teal-light px-2 py-1 text-sm text-bend-teal-dark">{{ $home['help'] }}</span>@endif
+                        @if ($home['help'])
+                            <span class="block rounded-lg bg-bend-teal-light px-2 py-1 text-sm text-bend-teal-dark">{{ $home['help'] }}</span>
+                        @else
+                            <span class="block rounded-lg bg-bend-butter px-2 py-1 text-sm text-bend-ink">Work-hours roles are not set yet; ask the treasurer.</span>
+                        @endif
                         @if ($home['occupancy']->expected_until)<span class="block text-sm text-bend-soft">Staying until about {{ $home['occupancy']->expected_until->format('j M Y') }}</span>@endif
+                        @if ($isSelf && $stays->contains('id', $home['occupancy']->id))
+                            <form method="POST" action="/me/stays/{{ $home['occupancy']->id }}/leave" class="mt-1">
+                                @csrf
+                                <x-button variant="secondary" size="sm">I've left</x-button>
+                            </form>
+                        @endif
                     </li>
                 @empty
                     <li class="text-bend-soft">Not linked to a house yet. If that is wrong, tell the Secretary below.</li>
@@ -68,6 +78,29 @@
                     <div><x-button variant="secondary">Send to the Secretary</x-button></div>
                 </form>
             </details>
+
+            @if ($isSelf)
+                <details class="mt-4" @open($errors->has('household_id') || $errors->has('role') || $errors->has('expected_until'))>
+                    <summary class="w-fit cursor-pointer rounded-lg border border-bend-teal px-2 py-1 text-sm text-bend-teal">Staying at another house for a while?</summary>
+                    <form method="POST" action="/me/stays" class="mt-2 flex flex-col gap-2">
+                        @csrf
+                        <p class="text-sm text-bend-soft">As a visitor, a house-sitter or something else. Your own home is not changed here.</p>
+                        <x-input type="select" label="Which house?" name="household_id" required full :error="$errors->first('household_id')">
+                            <option value="">Choose a house</option>
+                            @foreach ($stayHouseholds as $household)
+                                <option value="{{ $household->id }}" @selected((int) old('household_id') === $household->id)>Lot {{ $household->lot->lot_no }}, {{ $household->label }}</option>
+                            @endforeach
+                        </x-input>
+                        <x-input type="select" label="How are you staying?" name="role" required full :error="$errors->first('role')">
+                            @foreach (\Modules\Register\Http\Controllers\StayController::ROLES as $role)
+                                <option value="{{ $role }}" @selected(old('role', 'house_sitter') === $role)>{{ \Modules\Register\Models\Occupancy::ROLES[$role] }}</option>
+                            @endforeach
+                        </x-input>
+                        <x-input type="date" label="Until about (optional)" name="expected_until" full :value="old('expected_until')" :error="$errors->first('expected_until')" />
+                        <div><x-button>Record my stay</x-button></div>
+                    </form>
+                </details>
+            @endif
         </x-card>
     </div>
 

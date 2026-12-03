@@ -11,11 +11,14 @@ use Modules\Register\Http\Controllers\OverviewController;
 use Modules\Register\Http\Controllers\OwnershipController;
 use Modules\Register\Http\Controllers\PersonController;
 use Modules\Register\Http\Controllers\ResidentsCsvController;
+use Modules\Register\Http\Controllers\StayController;
 
 Route::middleware('auth')->group(function () {
     Route::get('/me', [MyDetailsController::class, 'show']);
     Route::patch('/me', [MyDetailsController::class, 'update']);
     Route::post('/me/confirm', [MyDetailsController::class, 'confirm']);
+    Route::post('/me/stays', [StayController::class, 'store']);
+    Route::post('/me/stays/{occupancy}/leave', [StayController::class, 'leave'])->whereNumber('occupancy');
     Route::post('/me/correction', [MyDetailsController::class, 'correction']);
 
     Route::get('/register/corrections', [CorrectionController::class, 'index']);

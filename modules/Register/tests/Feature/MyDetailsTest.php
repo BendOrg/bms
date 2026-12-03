@@ -212,3 +212,108 @@ it('lets a carer open and save the details of someone they look after, and no on
 it('shows no My details to a log-in with no person', function () {
     $this->actingAs(User::factory()->level(AccessLevel::Neighbour)->create())->get('/me')->assertNotFound();
 });
+
+function stayHousehold(string $lotNo = 'L7', string $label = '7a'): Household
+{
+    return Household::factory()->create(['lot_id' => Lot::factory()->create(['lot_no' => $lotNo])->id, 'label' => $label]);
+}
+
+function stayToday(): string
+{
+    return now()->timezone('Australia/Sydney')->toDateString();
+}
+
+it('records a house-sitting stay at another house, which the house-sitter can then see', function () {
+    [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
+    $away = stayHousehold();
+    $until = now()->timezone('Australia/Sydney')->addDays(20)->toDateString();
+
+    $this->actingAs($user)->get('/me')->assertOk()->assertSee('Staying at another house for a while?')->assertSee('Lot L7, 7a');
+    $this->post('/me/stays', ['household_id' => $away->id, 'role' => 'house_sitter', 'expected_until' => $until])->assertRedirect('/me')->assertSessionHasNoErrors();
+
+    $stay = Occupancy::sole();
+    expect($stay->role)->toBe('house_sitter')->and($stay->person_id)->toBe($me->id)->and($stay->household_id)->toBe($away->id)
+        ->and($stay->moved_in->toDateString())->toBe(stayToday())->and($stay->expected_until->toDateString())->toBe($until);
+    expect(app(Modules\Register\Register\WhoLivesWhere::class)->visibleLotIds($user))->toBe([$away->lot_id]);
+    $this->get('/me')->assertSee('House-sitter')->assertSee('Staying until about')->assertSee("I've left", false);
+    expect(AuditEntry::where('subject_type', Occupancy::class)->where('action', 'create')->count())->toBe(1);
+});
+
+it('ends a stay with today and raises no final account', function () {
+    [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
+    $away = stayHousehold();
+    $stay = Occupancy::factory()->create(['person_id' => $me->id, 'household_id' => $away->id, 'role' => 'house_sitter', 'moved_in' => '2026-11-01']);
+
+    $this->actingAs($user)->post("/me/stays/{$stay->id}/leave")->assertRedirect('/me');
+
+    expect($stay->fresh()->moved_out->toDateString())->toBe(stayToday())
+        ->and(Modules\Register\Models\FinalAccount::count())->toBe(0)
+        ->and(app(Modules\Register\Register\WhoLivesWhere::class)->visibleLotIds($user))->toBe([]);
+    $this->get('/me')->assertDontSee("I've left", false);
+});
+
+it('refuses a stay as owner or tenant, at your own house, or ending before it starts (422)', function () {
+    [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
+    $away = stayHousehold();
+    $own = stayHousehold('L8', '8a');
+    Occupancy::factory()->create(['person_id' => $me->id, 'household_id' => $own->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    $this->actingAs($user);
+
+    foreach (['owner', 'tenant', 'family'] as $role) {
+        $this->postJson('/me/stays', ['household_id' => $away->id, 'role' => $role])->assertUnprocessable()->assertJsonValidationErrors('role');
+    }
+    $this->postJson('/me/stays', ['household_id' => $own->id, 'role' => 'visitor'])->assertUnprocessable()->assertJsonValidationErrors('household_id');
+    $this->postJson('/me/stays', ['household_id' => $away->id, 'role' => 'visitor', 'expected_until' => '2020-01-01'])->assertUnprocessable()->assertJsonValidationErrors('expected_until');
+    expect(Occupancy::count())->toBe(1);
+});
+
+it("refuses ending someone else's stay or a home that is not a stay", function () {
+    [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
+    $other = Person::factory()->create();
+    $theirs = Occupancy::factory()->create(['person_id' => $other->id, 'household_id' => stayHousehold()->id, 'role' => 'visitor']);
+    $home = Occupancy::factory()->create(['person_id' => $me->id, 'household_id' => stayHousehold('L8', '8a')->id, 'role' => 'tenant']);
+
+    $this->actingAs($user)->post("/me/stays/{$theirs->id}/leave")->assertForbidden();
+    $this->post("/me/stays/{$home->id}/leave")->assertForbidden();
+    expect($theirs->fresh()->moved_out)->toBeNull()->and($home->fresh()->moved_out)->toBeNull();
+});
+
+it('shows and compares the log-in email when the person email differs', function () {
+    Mail::fake();
+    [$user, $me] = myResident(person: ['details_confirmed_at' => now(), 'email' => 'person@example.test'], login: ['email' => 'login@example.test']);
+
+    $this->actingAs($user)->get('/me')->assertSee('value="login@example.test"', false)->assertDontSee('person@example.test');
+    $this->patch('/me', ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => 'login@example.test', 'groups_sent' => 1])->assertSessionHasNoErrors();
+
+    expect($user->fresh()->email)->toBe('login@example.test')->and($me->fresh()->email)->toBe('login@example.test');
+    Mail::assertNothingSent();
+});
+
+it('says so when the roles owing work hours are not set, and never guesses', function () {
+    [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
+    Occupancy::factory()->create(['person_id' => $me->id, 'household_id' => stayHousehold()->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+
+    $this->actingAs($user)->get('/me')->assertOk()->assertSee('Work-hours roles are not set yet; ask the treasurer.')->assertDontSee('responsible for work hours');
+});
+
+it('answers an htmx request from someone who must welcome with HX-Redirect, not a page', function () {
+    [$user] = myResident();
+
+    $this->actingAs($user)->get('/register/search', ['HX-Request' => 'true'])->assertNoContent()->assertHeader('HX-Redirect', '/me');
+});
+
+it('sends a neighbour with no person from /register to the home page', function () {
+    $this->actingAs(User::factory()->level(AccessLevel::Neighbour)->create())->get('/register')->assertRedirect('/');
+});
+
+it('shows Where I live to a neighbour, linked to the one lot or to /register, and hides it with none', function () {
+    [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
+    $this->actingAs($user)->get('/')->assertDontSee('Where I live');
+
+    $first = stayHousehold();
+    Occupancy::factory()->create(['person_id' => $me->id, 'household_id' => $first->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    $this->get('/')->assertSee('Where I live')->assertSee("href=\"/register/lots/{$first->lot_id}\"", false);
+
+    Occupancy::factory()->create(['person_id' => $me->id, 'household_id' => stayHousehold('L8', '8a')->id, 'role' => 'visitor', 'moved_in' => '2020-01-01']);
+    $this->get('/')->assertSee('href="/register"', false)->assertSee('Where I live');
+});

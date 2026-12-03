@@ -4,7 +4,9 @@ namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -14,6 +16,7 @@ use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Models\ChangeRequest;
 use Modules\Register\Models\Group;
+use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\Person;
 use Modules\Register\Register\RoleHelp;
@@ -52,6 +55,10 @@ class MyDetailsController extends Controller
             'person' => $person,
             'isSelf' => $isSelf,
             'emailEditable' => $isSelf || $person->user_id === null,
+            // The log-in is the source of truth for the email of someone's own person.
+            'email' => $isSelf ? $viewer->email : $person->email,
+            'stays' => $isSelf ? $homes->filter(fn ($h) => in_array($h['occupancy']->role, StayController::ROLES, true))->pluck('occupancy') : collect(),
+            'stayHouseholds' => $isSelf ? $this->stayHouseholds($person, $today) : collect(),
             'homes' => $homes,
             'homeText' => $this->homeText($person),
             'groups' => Group::current()->with('parent')->get()->sortBy(fn (Group $g) => $g->label())->values(),
@@ -102,6 +109,18 @@ class MyDetailsController extends Controller
     }
 
     /** The person whose details are shown: their own, or one they look after (`?person=`). */
+    /** Current households the person could stay at: not one they already live in or are staying at. */
+    private function stayHouseholds(Person $person, CarbonInterface $today): Collection
+    {
+        $own = Occupancy::current()->where('person_id', $person->id)
+            ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today->toDateString()))
+            ->pluck('household_id');
+
+        return Household::current()->whereNotIn('id', $own)->with('lot')->get()
+            ->filter(fn (Household $h) => $h->lot !== null && $h->lot->withdrawn_at === null)
+            ->sortBy(fn (Household $h) => $h->lot->lot_no.' '.$h->label, SORT_NATURAL)->values();
+    }
+
     private function target(Request $request): Person
     {
         $own = $request->user()->person;
