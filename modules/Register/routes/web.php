@@ -12,6 +12,7 @@ use Modules\Register\Http\Controllers\OwnershipController;
 use Modules\Register\Http\Controllers\PersonController;
 use Modules\Register\Http\Controllers\ResidentsCsvController;
 use Modules\Register\Http\Controllers\StayController;
+use Modules\Register\Http\Controllers\WithdrawController;
 
 Route::middleware('auth')->group(function () {
     Route::get('/me', [MyDetailsController::class, 'show']);
@@ -37,6 +38,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/register/lots/{lot}/owners', [OwnershipController::class, 'create'])->whereNumber('lot');
     Route::post('/register/lots/{lot}/owners', [OwnershipController::class, 'store'])->whereNumber('lot');
     Route::post('/register/lot-owners/{owner}/end', [OwnershipController::class, 'end'])->whereNumber('owner');
+    Route::post('/register/lot-owners/{owner}/withdraw', [WithdrawController::class, 'owner'])->whereNumber('owner');
+    Route::post('/register/agreements/{agreement}/withdraw', [WithdrawController::class, 'agreement'])->whereNumber('agreement');
     Route::get('/register/households/{household}/edit', [HouseholdController::class, 'edit'])->whereNumber('household');
     Route::patch('/register/households/{household}/edit', [HouseholdController::class, 'update'])->whereNumber('household');
     Route::post('/register/households/{household}/agreements', [HouseholdController::class, 'agreement'])->whereNumber('household');
@@ -45,6 +48,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/register/households/{household}/move-in', [OccupancyController::class, 'moveIn'])->whereNumber('household');
     Route::get('/register/occupancies/{occupancy}/move-out', [OccupancyController::class, 'moveOutForm'])->whereNumber('occupancy');
     Route::post('/register/occupancies/{occupancy}/move-out', [OccupancyController::class, 'moveOut'])->whereNumber('occupancy');
+    Route::post('/register/occupancies/{occupancy}/withdraw', [WithdrawController::class, 'occupancy'])->whereNumber('occupancy');
     // /register/people/create is declared before {person}, and {person} takes numbers only.
     Route::get('/register/people/create', [PersonController::class, 'create']);
     Route::post('/register/people/create', [PersonController::class, 'store']);

@@ -58,15 +58,16 @@
                     <td>{{ $owner->owned_from->format('j M Y') }}</td>
                     <td>{{ $owner->owned_to ? $owner->owned_to->format('j M Y') : 'now' }}</td>
                     <td>
-                        @if ($owner->owned_to === null)
-                            @can('edit-register')
+                        @can('edit-register')
+                            @if ($owner->owned_to === null)
                                 <form method="POST" action="/register/lot-owners/{{ $owner->id }}/end" class="flex flex-wrap items-center gap-1">
                                     @csrf
                                     <input type="date" name="owned_to" value="{{ $today }}" min="{{ $owner->owned_from->toDateString() }}" max="{{ $today }}" required aria-label="Ownership ended on" class="rounded-lg border border-bend-line bg-white px-2 py-1 text-sm">
                                     <x-button variant="secondary" size="sm">Ownership ended</x-button>
                                 </form>
-                            @endcan
-                        @endif
+                            @endif
+                            @include('register::partials.withdraw', ['action' => "/register/lot-owners/{$owner->id}/withdraw", 'what' => 'this ownership'])
+                        @endcan
                     </td>
                 </tr>
             @empty
@@ -135,11 +136,12 @@
                             @endif
                         </td>
                         <td class="text-right">
-                            @if (! $past && $occupancy->moved_out === null)
-                                @can('edit-register')
+                            @can('edit-register')
+                                @if (! $past && $occupancy->moved_out === null)
                                     <a href="/register/occupancies/{{ $occupancy->id }}/move-out" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Moving out</a>
-                                @endcan
-                            @endif
+                                @endif
+                                @include('register::partials.withdraw', ['action' => "/register/occupancies/{$occupancy->id}/withdraw", 'what' => 'this entry for '.$occupancy->person->name()])
+                            @endcan
                         </td>
                     </tr>
                 @empty
@@ -149,6 +151,16 @@
         </x-table>
 
         @can('edit-register')
+            @if ($household->electricityAgreements->isNotEmpty())
+                <ul class="mt-3 flex flex-col gap-1 text-sm">
+                    @foreach ($household->electricityAgreements->sortByDesc('signed_on') as $recorded)
+                        <li class="flex flex-wrap items-center gap-2">
+                            <span>Electricity Agreement v{{ $recorded->version }}, signed {{ $recorded->signed_on->format('j M Y') }}@if ($recorded->info_pack_given_on), info pack given {{ $recorded->info_pack_given_on->format('j M Y') }}@endif</span>
+                            @include('register::partials.withdraw', ['action' => "/register/agreements/{$recorded->id}/withdraw", 'what' => 'Electricity Agreement v'.$recorded->version])
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
             <div class="mt-3 flex flex-wrap items-start gap-3">
                 <a href="/register/households/{{ $household->id }}/move-in" class="inline-flex items-center rounded-lg border border-transparent bg-bend-orange px-3 py-1.5 text-sm font-semibold text-white hover:bg-bend-orange-bright">Someone is moving in</a>
                 <details class="rounded-lg border border-bend-line bg-white px-3 py-1.5 text-sm">
