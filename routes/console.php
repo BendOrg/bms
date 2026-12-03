@@ -8,4 +8,4 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command('bms:backup')->dailyAt('02:00');
+Schedule::command('bms:backup')->dailyAt('03:30');

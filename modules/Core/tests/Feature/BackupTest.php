@@ -108,11 +108,11 @@ it('fails clearly when the mysqldump program cannot be started', function () {
     expect(AuditEntry::query()->where('action', 'backup_failed')->exists())->toBeTrue();
 });
 
-it('is scheduled daily at 02:00', function () {
+it('is scheduled daily at 03:30', function () {
     $event = collect(app(Schedule::class)->events())
         ->first(fn ($e) => str_contains($e->command, 'bms:backup'));
 
-    expect($event)->not->toBeNull()->and($event->expression)->toBe('0 2 * * *');
+    expect($event)->not->toBeNull()->and($event->expression)->toBe('30 3 * * *');
 });
 
 it('treats a dump without the completed line as a failure', function () {
