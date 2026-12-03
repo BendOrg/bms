@@ -8,23 +8,27 @@ use InvalidArgumentException;
 use Modules\Core\Models\PublicHoliday;
 
 /**
- * Business-day arithmetic over the public holidays held as data. Days are
- * compared by calendar date only, as given (the app timezone is Bend local time).
+ * Business-day arithmetic over the public holidays held as data. Every input is
+ * converted to the app timezone (Bend local time) and compared by calendar date
+ * only; inputs are never modified.
  */
 class PublicHolidays
 {
     public function isHoliday(CarbonInterface $day): bool
     {
-        return PublicHoliday::query()->current()->whereDate('holiday_date', $day->toDateString())->exists();
+        return PublicHoliday::query()->current()->where('holiday_date', $this->local($day)->toDateString())->exists();
     }
 
     public function isBusinessDay(CarbonInterface $day): bool
     {
-        return ! $day->isWeekend() && ! $this->isHoliday($day);
+        $local = $this->local($day);
+
+        return ! $local->isWeekend() && ! $this->isHoliday($local);
     }
 
     /**
-     * The date $days business days after $from. Zero returns $from unchanged.
+     * The date $days business days after $from, in the app timezone. Zero
+     * returns $from (converted to the app timezone) unchanged otherwise.
      */
     public function addBusinessDays(CarbonInterface $from, int $days): CarbonImmutable
     {
@@ -32,7 +36,7 @@ class PublicHolidays
             throw new InvalidArgumentException('Business days to add cannot be negative.');
         }
 
-        $date = CarbonImmutable::parse($from->toDateTimeString(), $from->getTimezone());
+        $date = $this->local($from);
         if ($days === 0) {
             return $date;
         }
@@ -48,5 +52,10 @@ class PublicHolidays
         }
 
         return $date;
+    }
+
+    private function local(CarbonInterface $day): CarbonImmutable
+    {
+        return CarbonImmutable::instance($day)->setTimezone(config('app.timezone'));
     }
 }

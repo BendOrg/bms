@@ -5,6 +5,7 @@ namespace Modules\Core\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\PublicHoliday;
@@ -32,18 +33,22 @@ class PublicHolidaysController extends Controller
             'name.required' => 'Give the holiday a name.',
         ]);
 
-        if (PublicHoliday::query()->current()->whereDate('holiday_date', $data['holiday_date'])->exists()) {
-            throw ValidationException::withMessages([
-                'holiday_date' => "A holiday on {$data['holiday_date']} already exists; withdraw it first.",
-            ]);
-        }
-
         $note = trim((string) ($data['note'] ?? ''));
-        $line = new PublicHoliday;
-        $line->holiday_date = $data['holiday_date'];
-        $line->name = trim($data['name']);
-        $line->note = $note === '' ? null : $note;
-        $line->save();
+        $line = DB::transaction(function () use ($data, $note) {
+            if (PublicHoliday::query()->current()->where('holiday_date', $data['holiday_date'])->lockForUpdate()->exists()) {
+                throw ValidationException::withMessages([
+                    'holiday_date' => "A holiday on {$data['holiday_date']} already exists; withdraw it first.",
+                ]);
+            }
+
+            $line = new PublicHoliday;
+            $line->holiday_date = $data['holiday_date'];
+            $line->name = trim($data['name']);
+            $line->note = $note === '' ? null : $note;
+            $line->save();
+
+            return $line;
+        });
 
         return redirect('/holidays')->with('status', "{$line->name} added on {$data['holiday_date']}.");
     }
@@ -56,7 +61,11 @@ class PublicHolidaysController extends Controller
         $data = $request->validate(['reason' => ['required', 'string', 'max:200', fn ($a, $v, $fail) => trim((string) $v) === '' ? $fail('Give a reason for withdrawing this holiday.') : null]],
             ['reason.required' => 'Give a reason for withdrawing this holiday.']);
 
-        $holiday->withdraw(trim($data['reason']));
+        DB::transaction(function () use ($holiday, $data) {
+            $fresh = PublicHoliday::query()->lockForUpdate()->findOrFail($holiday->id);
+            abort_if($fresh->withdrawn_at !== null, 422, 'This holiday is already withdrawn.');
+            $fresh->withdraw(trim($data['reason']));
+        });
 
         return redirect('/holidays')->with('status', 'The holiday was withdrawn.');
     }

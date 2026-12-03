@@ -152,3 +152,44 @@ it('starts counting from a weekend or a holiday', function () {
     expect($holidays->addBusinessDays(CarbonImmutable::parse('2027-01-23'), 1)->toDateString())->toBe('2027-01-25')
         ->and($holidays->addBusinessDays(CarbonImmutable::parse('2027-01-26'), 1)->toDateString())->toBe('2027-01-27');
 });
+
+it('compares in Sydney time: a UTC instant is read as its Sydney date', function () {
+    PublicHoliday::query()->create(australiaDay());
+    $holidays = app(PublicHolidays::class);
+
+    expect($holidays->isHoliday(CarbonImmutable::parse('2027-01-25 22:00', 'UTC')))->toBeTrue()   // 26 Jan 09:00 Sydney
+        ->and($holidays->isHoliday(CarbonImmutable::parse('2027-01-26 15:00', 'UTC')))->toBeFalse() // 27 Jan 02:00 Sydney
+        ->and($holidays->isBusinessDay(CarbonImmutable::parse('2027-01-22 14:00', 'UTC')))->toBeFalse(); // Saturday in Sydney
+});
+
+it('adds business days from a UTC input, returning Sydney time, without touching a mutable input', function () {
+    PublicHoliday::query()->create(australiaDay());
+    $holidays = app(PublicHolidays::class);
+    $input = Carbon\Carbon::parse('2027-01-21 20:00', 'UTC'); // Friday 22 Jan 07:00 Sydney
+
+    $result = $holidays->addBusinessDays($input, 1);
+    expect($result->toDateString())->toBe('2027-01-25')->and($result->timezoneName)->toBe('Australia/Sydney');
+    $holidays->isHoliday($input);
+    $holidays->isBusinessDay($input);
+    expect($input->toDateTimeString())->toBe('2027-01-21 20:00:00')->and($input->timezoneName)->toBe('UTC');
+
+    $zero = $holidays->addBusinessDays($input, 0);
+    expect($zero->toDateString())->toBe('2027-01-22')->and($zero->timezoneName)->toBe('Australia/Sydney');
+});
+
+it('skips a Friday holiday followed by a Monday holiday', function () {
+    PublicHoliday::query()->create(['holiday_date' => '2026-12-25', 'name' => 'Christmas Day']);
+    PublicHoliday::query()->create(['holiday_date' => '2026-12-28', 'name' => 'Boxing Day (observed)']);
+
+    expect(app(PublicHolidays::class)->addBusinessDays(CarbonImmutable::parse('2026-12-24'), 1)->toDateString())->toBe('2026-12-29');
+});
+
+it('records who withdrew a line and why', function () {
+    $treasurer = holidayUser(AccessLevel::Treasurer);
+    $line = PublicHoliday::query()->create(australiaDay());
+
+    $this->patch("/holidays/{$line->id}/withdraw", ['reason' => '  Entered twice  ']);
+
+    $line->refresh();
+    expect($line->withdrawal_reason)->toBe('Entered twice')->and($line->withdrawn_by)->toBe($treasurer->id);
+});
