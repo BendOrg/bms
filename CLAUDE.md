@@ -47,7 +47,7 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 
 ## Code layout
 
-Each module keeps its models, controllers, views, migrations and tests together, so people on different modules rarely touch the same files. Shared parts (log-ins and access levels, policy settings, audit trail) sit in their own area that every module uses. The Core phase sets the exact folder layout; follow it once it exists, and do not invent a second one.
+Each module keeps its models, controllers, views, migrations and tests together, so people on different modules rarely touch the same files. Shared parts (log-ins and access levels, policy settings, audit trail) sit in their own area that every module uses. Each module lives in `modules/<Name>/` with these folders: `Models`, `Http/Controllers`, `Http/Middleware`, `Console`, `Mail`, `Policies`, `Settings`, `database/migrations`, `database/factories`, `resources/views`, `routes/web.php` and `tests/{Unit,Feature}`. The namespace is `Modules\<Name>\` and views are used as `<name>::view`. Each module has one service provider, registered in `bootstrap/providers.php`; copy it from `modules/Core/CoreServiceProvider.php`. Do not invent a second layout.
 
 ## Front end
 
