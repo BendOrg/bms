@@ -9,7 +9,10 @@
 </head>
 <body class="min-h-screen bg-bend-ground font-sans text-bend-ink antialiased">
     <main class="mx-auto max-w-sm px-4 py-16">
-        <x-page-heading class="mb-6">Bend BMS</x-page-heading>
+        <div class="mb-6 text-center">
+            <img src="/images/bend-logo-small.jpg" alt="Bend" width="96" height="96" class="mx-auto mb-4 size-24">
+            <x-page-heading>Bend BMS</x-page-heading>
+        </div>
         <x-card tone="teal">
             @yield('content')
         </x-card>
