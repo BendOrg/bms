@@ -32,6 +32,7 @@ class SetPasswordController extends Controller
             ['email' => $data['email'], 'token' => $data['token'], 'password' => $data['password']],
             function (User $user, string $password): void {
                 $user->password = $password;
+                $user->password_set_at = now();
                 $user->setRememberToken(Str::random(60));
                 $user->save();
                 $this->audit->record('core', 'password_set', "{$user->name} set a password from a one-time link.", $user);

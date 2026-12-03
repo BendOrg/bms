@@ -2,7 +2,9 @@
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Mail\Events\MessageSending;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Mail\Invitation;
 use Modules\Core\Models\AuditEntry;
@@ -26,10 +28,10 @@ it('creates three users and sends three invitations whose links work', function 
 
     expect(User::query()->where('email', 'bob@example.org')->first()->access_level)->toBe(AccessLevel::Convenor);
     expect(User::query()->where('email', 'cy@example.org')->first()->access_level)->toBe(AccessLevel::HouseSitter);
-    Mail::assertQueued(Invitation::class, 3);
+    Mail::assertSent(Invitation::class, 3);
     expect(AuditEntry::query()->where('action', 'invite')->count())->toBe(3);
 
-    $sent = Mail::queued(Invitation::class)->first(fn ($m) => $m->hasTo('ann@example.org'));
+    $sent = Mail::sent(Invitation::class)->first(fn ($m) => $m->hasTo('ann@example.org'));
     expect($sent->url)->toContain('/password/set/');
     $this->post('/logout');
     $this->get($sent->url)->assertOk();
@@ -51,7 +53,7 @@ it('creates nothing when one line is bad and names the line', function () {
 
     expect(session('errors')->first('batch'))->toContain('Line 2');
     expect(User::query()->count())->toBe($before);
-    Mail::assertNothingQueued();
+    Mail::assertNothingSent();
 });
 
 it('refuses bad emails, duplicates in the batch and existing log-ins, ignoring case', function () {
@@ -66,7 +68,7 @@ it('refuses bad emails, duplicates in the batch and existing log-ins, ignoring c
     $messages = implode(' ', session('errors')->get('batch'));
     expect($messages)->toContain('Line 1')->toContain('Line 3')->toContain('Line 4')->not->toContain('Line 2');
     expect(User::query()->count())->toBe($before);
-    Mail::assertNothingQueued();
+    Mail::assertNothingSent();
 });
 
 it('lets the treasurer and the secretary each invite, switch off and change another level', function (AccessLevel $level) {
@@ -143,4 +145,84 @@ it('logs out a switched-off or withdrawn user on their next request', function (
     $this->actingAs($other)->get('/')->assertOk();
     $other->withdraw('Left the neighbourhood');
     $this->get('/')->assertRedirect('/login');
+});
+
+it('renders the invitation with the link, a button and the 7-day text', function () {
+    $html = (new Invitation('Ann Lee', 'Sam Secretary', 'https://bms.example.org/password/set/abc?email=ann%40example.org', 7))->render();
+
+    expect($html)->toContain('https://bms.example.org/password/set/abc')->toContain('7 days')->toContain('Sam Secretary')->toContain('class="button');
+});
+
+it('keeps the log-ins and the other mails when one mail fails, and names the address', function () {
+    config(['mail.default' => 'array']);
+    $count = 0;
+    Event::listen(MessageSending::class, function () use (&$count) {
+        if (++$count === 2) {
+            throw new RuntimeException('smtp down');
+        }
+    });
+    actingAsLevel(AccessLevel::Secretary);
+    $before = User::query()->count();
+
+    $this->post('/logins/invite', ['batch' => "A One, a@example.org, neighbour\nB Two, b@example.org, neighbour\nC Three, c@example.org, neighbour"])
+        ->assertRedirect('/logins');
+
+    expect(User::query()->count())->toBe($before + 3);
+    expect(app('mailer')->getSymfonyTransport()->messages())->toHaveCount(2);
+    $failed = AuditEntry::query()->where('action', 'invite_mail_failed')->get();
+    expect($failed)->toHaveCount(1);
+    expect($failed->first()->summary)->toContain('b@example.org')->toContain('RuntimeException')->not->toContain('smtp down');
+    expect(session('warning'))->toContain('b@example.org')->toContain('Resend invitation')->not->toContain('a@example.org');
+});
+
+it('resends a working fresh link, only while the password is not set', function () {
+    Mail::fake();
+    actingAsLevel(AccessLevel::Treasurer);
+    $this->post('/logins/invite', ['batch' => 'Ann Lee, ann@example.org, neighbour']);
+    $ann = User::query()->where('email', 'ann@example.org')->first();
+    $this->get('/logins')->assertSee('Resend invitation');
+
+    $this->post("/logins/{$ann->id}/resend")->assertRedirect('/logins');
+
+    Mail::assertSent(Invitation::class, 2);
+    expect(AuditEntry::query()->where('action', 'invite_resent')->count())->toBe(1);
+    $mail = Mail::sent(Invitation::class)->last();
+    $token = basename(parse_url($mail->url, PHP_URL_PATH));
+    $this->post('/logout');
+    $this->post('/password/set', ['token' => $token, 'email' => 'ann@example.org', 'password' => 'a-long-enough-pass', 'password_confirmation' => 'a-long-enough-pass'])
+        ->assertRedirect('/login');
+    expect($ann->fresh()->password_set_at)->not->toBeNull();
+
+    actingAsLevel(AccessLevel::Treasurer);
+    $this->get('/logins')->assertDontSee('Resend invitation');
+    $this->post("/logins/{$ann->id}/resend")->assertStatus(422);
+});
+
+it('forbids resend to a bookkeeper', function () {
+    Mail::fake();
+    $target = User::factory()->create(['invited_at' => now()]);
+    actingAsLevel(AccessLevel::Bookkeeper);
+
+    $this->post("/logins/{$target->id}/resend")->assertForbidden();
+    Mail::assertNothingSent();
+});
+
+it('forbids the htmx row routes to a neighbour', function () {
+    $this->actingAs(User::factory()->level(AccessLevel::Neighbour)->create());
+    $target = User::factory()->create();
+    $hx = ['HX-Request' => 'true'];
+
+    $this->patch("/logins/{$target->id}/level", ['access_level' => 'auditor'], $hx)->assertForbidden();
+    $this->patch("/logins/{$target->id}/switch-off", ['reason' => 'x'], $hx)->assertForbidden();
+    $this->patch("/logins/{$target->id}/switch-on", [], $hx)->assertForbidden();
+    $this->post("/logins/{$target->id}/resend", [], $hx)->assertForbidden();
+});
+
+it('returns the row with the error for an htmx switch-off without a reason', function () {
+    actingAsLevel(AccessLevel::Secretary);
+    $target = User::factory()->create(['name' => 'Row Person']);
+
+    $this->patch("/logins/{$target->id}/switch-off", ['reason' => ''], ['HX-Request' => 'true'])
+        ->assertOk()->assertSee('Row Person')->assertSee('Give a reason')->assertDontSee('<html', false);
+    expect($target->fresh()->active)->toBeTrue();
 });

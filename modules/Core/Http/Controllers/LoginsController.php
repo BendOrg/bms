@@ -45,7 +45,6 @@ class LoginsController extends Controller
         }
 
         $inviter = $request->user();
-        $days = (int) config('bms.password_link_days');
 
         $created = DB::transaction(function () use ($rows, $inviter) {
             $made = [];
@@ -56,6 +55,7 @@ class LoginsController extends Controller
                 $user->password = Str::random(64);
                 $user->access_level = $row['level'];
                 $user->active = true;
+                $user->invited_at = now();
                 $user->save();
 
                 AuditTrail::record('core', 'invite', "{$inviter->name} invited {$user->name} ({$user->email}) as {$row['level']->label()}.", $user, null, [
@@ -63,18 +63,63 @@ class LoginsController extends Controller
                     'access_level' => $row['level']->value,
                 ]);
 
-                $made[] = [$user, Password::createToken($user)];
+                $made[] = $user;
             }
 
             return $made;
         });
 
-        foreach ($created as [$user, $token]) {
-            $url = route('password.set', ['token' => $token, 'email' => $user->email]);
-            Mail::to($user->email)->queue(new Invitation($user->name, $inviter->name, $url, $days));
+        $failed = [];
+        foreach ($created as $user) {
+            if (! $this->sendInvitation($user, $inviter)) {
+                $failed[] = $user->email;
+            }
+        }
+
+        if ($failed !== []) {
+            return redirect('/logins')->with('warning', count($created).' log-ins created, but the invitation could not be sent to: '
+                .implode(', ', $failed).'. Use Resend invitation on their row.');
         }
 
         return redirect('/logins')->with('status', count($created).' invitation(s) sent.');
+    }
+
+    public function resend(Request $request, User $user)
+    {
+        Gate::authorize('manage-logins');
+        abort_if($user->invited_at === null || $user->password_set_at !== null || $user->withdrawn_at !== null, 422, 'This person has no invitation waiting.');
+
+        $ok = $this->sendInvitation($user, $request->user());
+        if ($ok) {
+            $user->invited_at = now();
+            $user->save();
+            AuditTrail::record('core', 'invite_resent', "{$request->user()->name} sent {$user->name} ({$user->email}) a new invitation.", $user);
+        }
+
+        if ($request->hasHeader('HX-Request')) {
+            return view('core::logins._row', ['user' => $user->refresh(), 'levels' => AccessLevel::cases(),
+                'error' => $ok ? null : 'The invitation could not be sent. Try again later.']);
+        }
+
+        return $ok
+            ? redirect('/logins')->with('status', "A new invitation was sent to {$user->email}.")
+            : redirect('/logins')->with('warning', "The invitation could not be sent to {$user->email}. Try again later.");
+    }
+
+    /** Sends the one-time link now. A failure is audited and reported, never thrown. */
+    private function sendInvitation(User $user, User $inviter): bool
+    {
+        try {
+            $token = Password::createToken($user);
+            $url = route('password.set', ['token' => $token, 'email' => $user->email]);
+            Mail::to($user->email)->send(new Invitation($user->name, $inviter->name, $url, (int) config('bms.password_link_days')));
+
+            return true;
+        } catch (\Throwable $e) {
+            AuditTrail::record('core', 'invite_mail_failed', "Invitation mail to {$user->email} failed (".$e::class.").", $user);
+
+            return false;
+        }
     }
 
     public function level(Request $request, User $user)
@@ -102,7 +147,7 @@ class LoginsController extends Controller
         Gate::authorize('manage-logins');
         abort_if($user->is($request->user()), 403, 'You cannot switch off your own log-in.');
 
-        $validator = Validator::make($request->all(), ['reason' => ['required', 'string', 'max:200']]);
+        $validator = Validator::make($request->all(), ['reason' => ['required', 'string', 'max:200']], ['reason.required' => 'Give a reason for switching this log-in off.']);
         $validator->after(function ($v) use ($request) {
             if (trim((string) $request->input('reason')) === '') {
                 $v->errors()->add('reason', 'Give a reason for switching this log-in off.');

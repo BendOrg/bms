@@ -16,3 +16,4 @@ Route::post('/logins/invite', [LoginsController::class, 'invite']);
 Route::patch('/logins/{user}/level', [LoginsController::class, 'level']);
 Route::patch('/logins/{user}/switch-off', [LoginsController::class, 'switchOff']);
 Route::patch('/logins/{user}/switch-on', [LoginsController::class, 'switchOn']);
+Route::post('/logins/{user}/resend', [LoginsController::class, 'resend']);

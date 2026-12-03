@@ -31,6 +31,11 @@
                 <button type="submit" class="rounded border border-slate-300 px-2 py-1">Switch on</button>
             </form>
         @endif
+        @if ($user->invited_at !== null && $user->password_set_at === null && $user->withdrawn_at === null)
+            <form class="mt-1" hx-post="/logins/{{ $user->id }}/resend" hx-target="#login-{{ $user->id }}" hx-swap="outerHTML">
+                <button type="submit" class="rounded border border-slate-300 px-2 py-1">Resend invitation</button>
+            </form>
+        @endif
         @if (! empty($error))<p class="mt-1 text-sm text-red-700">{{ $error }}</p>@endif
     </td>
 </tr>
