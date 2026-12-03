@@ -1,6 +1,6 @@
 # Foundation and Repo Setup Implementation Plan
 
-> **Note:** the SSH deploy steps in Tasks 1 and 5 were replaced by the FTPS and cron protocol; see `docs/hosting.md` and the spec section "How code gets to the server".
+> **Note:** the SSH deploy steps in Tasks 1 and 5 were replaced by the FTPS and cron protocol, and the file-by-file FTP upload (`SamKirkland/FTP-Deploy-Action`) by a single release archive that the server unpacks into `releases/` and switches to (#51). See `docs/hosting.md` and the spec section "How code gets to the server".
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
