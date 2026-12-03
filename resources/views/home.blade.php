@@ -1,30 +1,17 @@
 @extends('layouts.app')
 
 @section('content')
-    <h1 class="text-2xl font-semibold">Welcome to Bend BMS</h1>
+    <x-page-heading>Welcome to Bend BMS</x-page-heading>
 
-    <nav class="mt-6" aria-label="Pages">
-        <ul class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-            @can('manage-logins')
-                <li><a href="/logins" class="text-slate-900 underline">Log-ins</a></li>
+    <x-card tone="amber" class="mt-4 max-w-xl">
+        <p class="text-bend-soft">The place where the residents of Bend run the neighbourhood together.</p>
+        <div class="mt-4 flex flex-wrap items-center gap-3">
+            @if (auth()->user()->person)
+                <a href="/me"><x-button type="button">My details</x-button></a>
+            @endif
+            @can('view-register')
+                <a href="/register"><x-button type="button" variant="secondary">Who lives where</x-button></a>
             @endcan
-            @can('view-settings')
-                <li><a href="/settings" class="text-slate-900 underline">Policy settings</a></li>
-            @endcan
-            <li><a href="/holidays" class="text-slate-900 underline">Public holidays</a></li>
-            @can('view-audit')
-                <li><a href="/audit" class="text-slate-900 underline">Audit trail</a></li>
-            @endcan
-        </ul>
-    </nav>
-
-    <div class="mt-6 flex items-center gap-4">
-        <button type="button"
-                hx-get="/partials/server-time"
-                hx-target="#time"
-                class="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
-            Show server time
-        </button>
-        <span id="time" class="text-sm text-slate-600"></span>
-    </div>
+        </div>
+    </x-card>
 @endsection

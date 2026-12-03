@@ -1,0 +1,231 @@
+<?php
+
+namespace Modules\Register\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Modules\Core\Settings\MissingPolicySetting;
+use Modules\Register\Models\Household;
+use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\Person;
+use Modules\Register\Register\RoleHelp;
+
+class OccupancyController extends Controller
+{
+    public function moveInForm(Request $request, int $household)
+    {
+        Gate::authorize('edit-register');
+        $household = Household::current()->with('lot')->findOrFail($household);
+        $today = $this->today();
+
+        // After a refused save the form comes back with what was sent: show the help for that role and date.
+        $on = $this->day(old('moved_in'));
+        $role = array_key_exists((string) old('role'), Occupancy::ROLES) ? old('role') : 'tenant';
+        $settingError = $this->settingError($on);
+
+        return view('register::occupancies.move-in', [
+            'household' => $household,
+            'people' => Person::current()->orderBy('last_name')->orderBy('first_name')->get(),
+            'roles' => Occupancy::ROLES,
+            'hasAgreement' => $household->electricityAgreements()->exists(),
+            'settingError' => $settingError,
+            'roleHelp' => $settingError === null ? RoleHelp::for($role, $on) : null,
+            'selectedRole' => $role,
+            'today' => $today,
+            'latest' => $this->latestMoveIn(),
+        ]);
+    }
+
+    public function moveIn(Request $request, int $household): RedirectResponse
+    {
+        Gate::authorize('edit-register');
+        $household = Household::current()->findOrFail($household);
+        $latest = $this->latestMoveIn();
+
+        $data = $request->validate([
+            'person_id' => ['nullable', Rule::exists('people', 'id')->whereNull('withdrawn_at')],
+            'first_name' => ['nullable', 'required_without:person_id', 'string', 'max:100'],
+            'last_name' => ['nullable', 'required_without:person_id', 'string', 'max:100'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:50'],
+            'role' => ['required', Rule::in(array_keys(Occupancy::ROLES))],
+            'moved_in' => ['required', 'date_format:Y-m-d', "before_or_equal:{$latest}"],
+            'expected_until' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:moved_in'],
+        ], [
+            'first_name.required_without' => 'Choose someone from the list, or type a first name.',
+            'last_name.required_without' => 'Choose someone from the list, or type a last name.',
+            'role.required' => 'Choose how they live here.',
+            'role.in' => 'Choose how they live here.',
+            'moved_in.required' => 'Give the moving-in date as year-month-day.',
+            'moved_in.date_format' => 'Give the moving-in date as year-month-day.',
+            'moved_in.before_or_equal' => 'The moving-in date can be at most a year from today ('.$latest.').',
+            'expected_until.date_format' => 'Give the date as year-month-day.',
+            'expected_until.after_or_equal' => 'The expected end cannot be before the moving-in date.',
+        ]);
+
+        // Moving in is stopped, never defaulted, when the setting behind the role help is missing.
+        if (($error = $this->settingError($this->day($data['moved_in']))) !== null) {
+            throw ValidationException::withMessages(['setting' => $error]);
+        }
+
+        $occupancy = DB::transaction(function () use ($data, $household) {
+            if (! empty($data['person_id'])) {
+                $person = Person::current()->findOrFail($data['person_id']);
+                $alreadyHere = Occupancy::current()
+                    ->where('person_id', $person->id)
+                    ->where('household_id', $household->id)
+                    ->whereNull('moved_out')
+                    ->lockForUpdate()
+                    ->exists();
+                if ($alreadyHere) {
+                    throw ValidationException::withMessages(['person_id' => $person->name().' already lives here.']);
+                }
+            } else {
+                $person = new Person;
+                $person->first_name = trim($data['first_name']);
+                $person->last_name = trim($data['last_name']);
+                $person->email = $this->blankToNull($data['email'] ?? null);
+                $person->phone = $this->blankToNull($data['phone'] ?? null);
+                $person->save();
+            }
+
+            $occupancy = new Occupancy;
+            $occupancy->person_id = $person->id;
+            $occupancy->household_id = $household->id;
+            $occupancy->role = $data['role'];
+            $occupancy->moved_in = $data['moved_in'];
+            $occupancy->expected_until = $this->blankToNull($data['expected_until'] ?? null);
+            $occupancy->save();
+
+            return $occupancy->setRelation('person', $person);
+        }, 3);
+
+        return redirect("/register/lots/{$household->lot_id}")
+            ->with('status', "{$occupancy->person->name()} now lives in {$household->label}.");
+    }
+
+    public function moveOutForm(int $occupancy)
+    {
+        Gate::authorize('edit-register');
+        $occupancy = $this->openOccupancy($occupancy);
+
+        return view('register::occupancies.move-out', [
+            'occupancy' => $occupancy,
+            'today' => $this->today(),
+            'needsFinalAccount' => $this->needsFinalAccount($occupancy),
+        ]);
+    }
+
+    public function moveOut(Request $request, int $occupancy): RedirectResponse
+    {
+        Gate::authorize('edit-register');
+        $occupancy = $this->openOccupancy($occupancy);
+        $today = $this->today();
+        $movedIn = $occupancy->moved_in->toDateString();
+
+        $data = $request->validate([
+            'moved_out' => ['required', 'date_format:Y-m-d', "after_or_equal:{$movedIn}", "before_or_equal:{$today}"],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'moved_out.required' => 'Give the moving-out date as year-month-day.',
+            'moved_out.date_format' => 'Give the moving-out date as year-month-day.',
+            'moved_out.after_or_equal' => 'The moving-out date is before the day they moved in ('.$movedIn.').',
+            'moved_out.before_or_equal' => 'The moving-out date cannot be after today ('.$today.').',
+        ]);
+
+        $raised = DB::transaction(function () use ($occupancy, $data, $today) {
+            $fresh = Occupancy::current()->lockForUpdate()->whereNull('moved_out')->findOrFail($occupancy->id);
+
+            return $fresh->endOn($data['moved_out'], $today, $this->blankToNull($data['notes'] ?? null));
+        }, 3);
+
+        $name = $occupancy->person->name();
+
+        return redirect("/register/lots/{$occupancy->household->lot_id}")->with('status', $raised
+            ? "{$name} has moved out. A final account is now on the finance team's list."
+            : "{$name} has moved out.");
+    }
+
+    public function roleHelp(Request $request)
+    {
+        $role = (string) $request->query('role');
+        abort_unless(array_key_exists($role, Occupancy::ROLES), 422, 'Unknown role.');
+
+        // The help follows the move-in date being typed; with no date yet it is today's.
+        $movedIn = trim((string) $request->query('moved_in'));
+        abort_unless($movedIn === '' || $this->isDate($movedIn), 422, 'Give the moving-in date as year-month-day.');
+
+        try {
+            $text = RoleHelp::for($role, $this->day($movedIn));
+            $missing = false;
+        } catch (MissingPolicySetting $e) {
+            $text = $e->getMessage();
+            $missing = true;
+        }
+
+        return view('register::partials.role-help', ['text' => $text, 'missing' => $missing]);
+    }
+
+    private function openOccupancy(int $id): Occupancy
+    {
+        return Occupancy::current()->with(['person', 'household.lot'])->whereNull('moved_out')->findOrFail($id);
+    }
+
+    private function needsFinalAccount(Occupancy $occupancy): bool
+    {
+        return ! $occupancy->isStay();
+    }
+
+    private function settingError(CarbonInterface $on): ?string
+    {
+        try {
+            setting('wh.roles_owing', $on);
+
+            return null;
+        } catch (MissingPolicySetting $e) {
+            return $e->getMessage();
+        }
+    }
+
+    /** The Bend local date as a moment, today when none is given. */
+    private function day(?string $date): CarbonInterface
+    {
+        $date = trim((string) $date);
+
+        return $this->isDate($date)
+            ? Carbon::createFromFormat('Y-m-d', $date, 'Australia/Sydney')->startOfDay()
+            : now()->timezone('Australia/Sydney');
+    }
+
+    private function isDate(string $value): bool
+    {
+        $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+
+        return $parsed !== false && $parsed->format('Y-m-d') === $value;
+    }
+
+    /** A move-in may be typed ahead, but at most a year ahead: further than that is a typo in the year. */
+    private function latestMoveIn(): string
+    {
+        return now()->timezone('Australia/Sydney')->addYearNoOverflow()->toDateString();
+    }
+
+    private function today(): string
+    {
+        return now()->timezone('Australia/Sydney')->toDateString();
+    }
+
+    private function blankToNull(?string $value): ?string
+    {
+        $value = trim((string) $value);
+
+        return $value === '' ? null : $value;
+    }
+}

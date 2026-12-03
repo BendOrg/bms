@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use Modules\Core\Seeders\CoreSeeder;
+use Modules\Register\Seeders\RegisterSeeder;
 use RuntimeException;
 
 class DatabaseSeeder extends Seeder
@@ -19,5 +20,6 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->call(CoreSeeder::class);
+        $this->call(RegisterSeeder::class);
     }
 }

@@ -1,0 +1,45 @@
+<?php
+
+namespace Modules\Register\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Register\Database\Factories\GroupMembershipFactory;
+
+class GroupMembership extends Model
+{
+    /** @use HasFactory<GroupMembershipFactory> */
+    use HasFactory, RecordsAudit;
+
+    protected $table = 'group_memberships';
+
+    protected $guarded = [];
+
+    protected $attributes = ['group_role' => 'member'];
+
+    protected string $auditModule = 'register';
+
+    protected static function newFactory(): GroupMembershipFactory
+    {
+        return GroupMembershipFactory::new();
+    }
+
+    protected function casts(): array
+    {
+        return ['withdrawn_at' => 'datetime'];
+    }
+
+    /** @return BelongsTo<Person, $this> */
+    public function person(): BelongsTo
+    {
+        return $this->belongsTo(Person::class);
+    }
+
+    /** @return BelongsTo<Group, $this> */
+    public function group(): BelongsTo
+    {
+        return $this->belongsTo(Group::class);
+    }
+}

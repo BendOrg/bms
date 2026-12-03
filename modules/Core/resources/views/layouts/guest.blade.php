@@ -7,10 +7,12 @@
     <title>@yield('title', 'Bend BMS')</title>
     @vite(['resources/css/app.css', 'resources/ts/app.ts'])
 </head>
-<body class="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">
+<body class="min-h-screen bg-bend-ground font-sans text-bend-ink antialiased">
     <main class="mx-auto max-w-sm px-4 py-16">
-        <h1 class="mb-6 text-2xl font-semibold tracking-tight">Bend BMS</h1>
-        @yield('content')
+        <x-page-heading class="mb-6">Bend BMS</x-page-heading>
+        <x-card tone="teal">
+            @yield('content')
+        </x-card>
     </main>
 </body>
 </html>

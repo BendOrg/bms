@@ -26,6 +26,9 @@
         "files": [
             "app/helpers.php"
         ],
+        "classmap": [
+            "modules/*/database/factories/"
+        ],
         "psr-4": {
             "App\\": "app/",
             "Modules\\": "modules/",

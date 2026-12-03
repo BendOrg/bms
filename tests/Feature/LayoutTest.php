@@ -1,0 +1,105 @@
+<?php
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Blade;
+use Modules\Core\Access\AccessLevel;
+
+uses(RefreshDatabase::class);
+
+it('shows the Log-ins menu link only to treasurer and secretary', function (AccessLevel $level, bool $sees) {
+    $response = $this->actingAs(User::factory()->level($level)->create())->get('/')->assertOk();
+
+    $sees ? $response->assertSee('href="/logins"', false) : $response->assertDontSee('href="/logins"', false);
+})->with([
+    'treasurer' => [AccessLevel::Treasurer, true],
+    'secretary' => [AccessLevel::Secretary, true],
+    'auditor' => [AccessLevel::Auditor, false],
+    'bookkeeper' => [AccessLevel::Bookkeeper, false],
+]);
+
+it('marks the current page link in the menu', function () {
+    $user = User::factory()->level(AccessLevel::Treasurer)->create();
+
+    $html = $this->actingAs($user)->get('/logins')->assertOk()->getContent();
+
+    expect($html)->toMatch('/<a href="\/logins"[^>]*data-current="true"/')
+        ->and($html)->not->toMatch('/<a href="\/audit"[^>]*data-current="true"/');
+});
+
+it('shows the audit trail line in the footer', function () {
+    $this->actingAs(User::factory()->create())->get('/')->assertSee('Every change is kept in the audit trail');
+});
+
+it('shows the test-site line only on staging', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->get('/')->assertDontSee('Test site with made-up data');
+
+    $this->app['env'] = 'staging';
+    $this->actingAs($user)->get('/')->assertSee('Test site with made-up data');
+});
+
+it('renders the button, tile and table components', function () {
+    $html = Blade::render(<<<'BLADE'
+        <x-button variant="secondary">Save it</x-button>
+        <x-tile tone="teal" href="/x" label="Residents">12</x-tile>
+        <x-table><thead><tr><th>A</th></tr></thead><tbody><tr><td>b</td></tr></tbody></x-table>
+        <x-card tone="amber">Card body</x-card>
+        <x-badge kind="signed">Signed</x-badge>
+        <x-flash>Saved</x-flash>
+        <x-page-heading>Title</x-page-heading>
+        <x-section-heading tone="leaf">Part</x-section-heading>
+    BLADE);
+
+    expect($html)->toContain('Save it')->toContain('Residents')->toContain('>12<')
+        ->toContain('<table')->toContain('Card body')->toContain('Signed')->toContain('Saved')->toContain('Title')->toContain('Part');
+});
+
+it('gives the button a compact size without a conflicting base padding', function () {
+    $sm = Blade::render('<x-button size="sm">Go</x-button>');
+    $md = Blade::render('<x-button>Go</x-button>');
+
+    expect($sm)->toContain('px-2 py-1')->not->toContain('px-3')->not->toContain('py-1.5')
+        ->and($md)->toContain('px-3 py-1.5')->not->toContain('px-2 py-1');
+});
+
+it('rejects an unknown button size', function () {
+    Blade::render('<x-button size="huge">Go</x-button>');
+})->throws(Illuminate\View\ViewException::class, "Unknown button size 'huge'");
+
+it('gives the card a padding option without a conflicting base padding', function () {
+    $sm = Blade::render('<x-card padding="sm">A</x-card>');
+    $md = Blade::render('<x-card>A</x-card>');
+
+    expect($sm)->toContain('p-3')->not->toContain('p-4')
+        ->and($md)->toContain('p-4')->not->toContain('p-3');
+});
+
+it('rejects an unknown card padding', function () {
+    Blade::render('<x-card padding="huge">A</x-card>');
+})->throws(Illuminate\View\ViewException::class, "Unknown card padding 'huge'");
+
+it('renders a warn flash distinct from the status flash', function () {
+    $status = Blade::render('<x-flash>Saved</x-flash>');
+    $warn = Blade::render('<x-flash warn>Careful</x-flash>');
+
+    expect($status)->toContain('bg-bend-butter')->not->toContain('bg-bend-peach')
+        ->and($warn)->toContain('bg-bend-peach')->toContain('border-bend-orange-bright')->not->toContain('bg-bend-butter');
+});
+
+it('renders the input with label, field classes and error', function () {
+    $html = Blade::render('<x-input label="Name" name="name" value="Ann" error="Too short" />');
+
+    expect($html)->toContain('Name')->toContain('name="name"')->toContain('value="Ann"')
+        ->toContain('rounded-lg border border-bend-line bg-white px-2 py-1')->toContain('Too short');
+
+    expect(Blade::render('<x-input type="select" name="x"><option>a</option></x-input>'))->toContain('<select')->toContain('<option>a</option>');
+    expect(Blade::render('<x-input type="textarea" name="x">hi</x-input>'))->toContain('<textarea')->toContain('hi</textarea>');
+});
+
+it('puts the table caller classes on the wrapper', function () {
+    $html = Blade::render('<x-table class="mt-3"><tbody></tbody></x-table>');
+
+    expect($html)->toMatch('/^\s*<div class="[^"]*mt-3[^"]*">\s*<table class="(?![^"]*mt-3)/s');
+});

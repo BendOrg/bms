@@ -24,6 +24,19 @@ class AuditedWidget extends Model
     protected array $auditHidden = ['secret'];
 }
 
+class MaskedWidget extends Model
+{
+    use RecordsAudit;
+
+    protected $table = 'audited_widgets';
+
+    protected $guarded = [];
+
+    protected string $auditModule = 'testing';
+
+    protected array $auditMasked = ['colour'];
+}
+
 class UnlabelledWidget extends Model
 {
     use RecordsAudit;
@@ -141,4 +154,21 @@ it('gives consecutive seq numbers inside nested transactions', function () {
 
     expect(AuditEntry::orderBy('seq')->pluck('seq')->all())->toBe([1, 2, 3])
         ->and(ChainCheck::run()->intact)->toBeTrue();
+});
+
+it('records a masked field as set or null, never its value', function () {
+    $widget = MaskedWidget::create(['name' => 'Gate', 'colour' => 'secret-green']);
+    $widget->update(['colour' => 'secret-blue']);
+    $widget->update(['colour' => null]);
+
+    $create = AuditEntry::where('action', 'create')->sole();
+    $updates = AuditEntry::where('action', 'update')->orderBy('seq')->get();
+    $raw = DB::table('audit_entries')->get()->map(fn ($r) => json_encode($r))->implode("\n");
+
+    expect($create->after_values)->toMatchArray(['name' => 'Gate', 'colour' => 'set'])
+        ->and($updates[0]->before_values)->toBe(['colour' => 'set'])
+        ->and($updates[0]->after_values)->toBe(['colour' => 'set'])
+        ->and($updates[1]->before_values)->toBe(['colour' => 'set'])
+        ->and($updates[1]->after_values)->toBe(['colour' => null])
+        ->and($raw)->not->toContain('secret-');
 });

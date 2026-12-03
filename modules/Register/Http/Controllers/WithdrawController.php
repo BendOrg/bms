@@ -1,0 +1,85 @@
+<?php
+
+namespace Modules\Register\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+use Modules\Register\Models\ElectricityAgreement;
+use Modules\Register\Models\FinalAccount;
+use Modules\Register\Models\LotOwner;
+use Modules\Register\Models\Occupancy;
+
+/**
+ * Wrong entries are withdrawn with a reason (ruling 1), never deleted. An occupancy, an ownership or an
+ * Electricity Agreement that ended is ended with a date instead; withdrawing is for entries that should
+ * never have been made.
+ */
+class WithdrawController extends Controller
+{
+    /** The occupancy, and its final account if one is still open, go together. */
+    public function occupancy(Request $request, int $occupancy): RedirectResponse
+    {
+        Gate::authorize('edit-register');
+        $reason = $this->reason($request);
+
+        $withdrawn = DB::transaction(function () use ($occupancy, $reason) {
+            $fresh = Occupancy::current()->with(['person', 'household'])->lockForUpdate()->findOrFail($occupancy);
+            $open = FinalAccount::current()->where('occupancy_id', $fresh->id)->whereNull('done_on')->lockForUpdate()->get();
+            foreach ($open as $final) {
+                $final->withdraw($reason);
+            }
+            $fresh->withdraw($reason);
+
+            return $fresh;
+        }, 3);
+
+        return redirect("/register/lots/{$withdrawn->household->lot_id}")
+            ->with('status', "{$withdrawn->person->name()} in {$withdrawn->household->label} is withdrawn.");
+    }
+
+    public function owner(Request $request, int $owner): RedirectResponse
+    {
+        Gate::authorize('edit-register');
+        $reason = $this->reason($request);
+
+        $withdrawn = DB::transaction(function () use ($owner, $reason) {
+            $fresh = LotOwner::current()->lockForUpdate()->findOrFail($owner);
+            $fresh->withdraw($reason);
+
+            return $fresh;
+        }, 3);
+
+        return redirect("/register/lots/{$withdrawn->lot_id}")->with('status', 'The ownership is withdrawn.');
+    }
+
+    public function agreement(Request $request, int $agreement): RedirectResponse
+    {
+        Gate::authorize('edit-register');
+        $reason = $this->reason($request);
+
+        $withdrawn = DB::transaction(function () use ($agreement, $reason) {
+            $fresh = ElectricityAgreement::current()->with('household')->lockForUpdate()->findOrFail($agreement);
+            $fresh->withdraw($reason);
+
+            return $fresh;
+        }, 3);
+
+        return redirect("/register/lots/{$withdrawn->household->lot_id}")->with('status', 'The Electricity Agreement is withdrawn.');
+    }
+
+    private function reason(Request $request): string
+    {
+        $message = 'Give a reason for withdrawing it.';
+        $data = $request->validate(['reason' => ['required', 'string', 'max:200']], ['reason.required' => $message]);
+        $reason = trim($data['reason']);
+        if ($reason === '') {
+            throw ValidationException::withMessages(['reason' => $message]);
+        }
+
+        return $reason;
+    }
+}

@@ -243,8 +243,9 @@ it('does not let a withdrawn user log in', function () {
 
 it('never sends someone to a partial after log-in', function () {
     $user = newUser();
+    Route::middleware(['web', 'auth'])->get('/partials/test-fragment', fn () => 'fragment');
 
-    $this->get('/partials/server-time')->assertRedirect('/login');
+    $this->get('/partials/test-fragment')->assertRedirect('/login');
     $this->post('/login', ['email' => $user->email, 'password' => goodPassword()])->assertRedirect('/');
 });
 

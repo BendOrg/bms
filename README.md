@@ -66,6 +66,8 @@ The seeders make one made-up log-in for each access level (for example `treasure
 
 Log in as `treasurer@example.test` with the password you set. The seeder refuses to run when `SEED_PASSWORD` is empty or too short.
 
+The same command fills the register with made-up residents: 12 lots (one with two households, one empty, one owned by a made-up housing co-op), about 30 people, past and present occupancies, two groups, electricity agreements, one open final account and one open correction. Every resident log-in has a person on the roll: the treasurer and secretary live on lots like any resident, `house-sitter@example.test` is house-sitting, and `neighbour@example.test` has not confirmed their details yet, so logging in as the neighbour shows the welcome first.
+
 ### Everyday commands
 
 | What | Command |

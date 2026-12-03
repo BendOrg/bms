@@ -1,0 +1,52 @@
+<?php
+
+namespace Modules\Core\Logins;
+
+use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Mail\LoginEmailChanged;
+
+/**
+ * Changes a log-in's email, audits it, and tells the old address once the change has committed. Refuses an email
+ * another log-in uses. A failed notice is audited, never thrown.
+ */
+class ChangeLoginEmail
+{
+    public function __invoke(User $user, string $newEmail, User $actor): void
+    {
+        $new = Str::lower(trim($newEmail));
+        $old = $user->email;
+        if (Str::lower($old) === $new) {
+            return;
+        }
+        if (User::query()->whereRaw('LOWER(email) = ?', [$new])->where('id', '!=', $user->id)->exists()) {
+            throw ValidationException::withMessages(['email' => "Another log-in already uses {$new}."]);
+        }
+
+        try {
+            DB::transaction(function () use ($user, $new, $old, $actor) {
+                $user->email = $new;
+                $user->save();
+                AuditTrail::record('core', 'email_change', "{$actor->name} changed {$user->name}'s log-in email.", $user, ['email' => $old], ['email' => $new]);
+            });
+        } catch (UniqueConstraintViolationException) {
+            // Another log-in took the address between the check and the save.
+            $user->email = $old;
+            throw ValidationException::withMessages(['email' => "Another log-in already uses {$new}."]);
+        }
+
+        // After commit, so a change that rolls back tells nobody.
+        DB::afterCommit(function () use ($user, $old, $new) {
+            try {
+                Mail::to($old)->send(new LoginEmailChanged($user->name, $new));
+            } catch (\Throwable $e) {
+                AuditTrail::record('core', 'email_notice_failed', "Email-change notice to {$old} failed (".$e::class.').', $user);
+            }
+        });
+    }
+}
