@@ -78,12 +78,13 @@ The host only accepts SSH connections from known IP addresses, so GitHub's serve
 A GitHub Actions workflow runs on every push to either branch:
 
 1. Install PHP dependencies without development packages, build the front-end assets with Vite, and run the tests. A failing test stops the deploy.
-2. Upload a "go down" request over FTP. On its next run the cron job puts the site into maintenance mode and writes back that it has done so; the workflow waits for that answer.
-3. Upload the changed files over FTP to the matching environment, taking host, user and password from GitHub secrets (separate secrets for staging and production).
-4. Upload a "finish" request. The cron job runs `php artisan migrate --force`, rebuilds Laravel's caches and takes the site out of maintenance, then writes back "done" or "failed" with the tail of its log. A failure leaves the site in maintenance and turns the workflow red.
-5. Check the live site with a smoke test.
+2. Pack the whole release (the app, its `vendor/` folder and the built assets) into one compressed archive with a SHA-256 checksum, and upload both to `deploy-queue/` over FTPS, taking host, user and password from GitHub secrets (separate secrets for staging and production).
+3. Upload a "deploy" request. On its next run the cron job checks the archive against its checksum, unpacks it into its own folder under `releases/`, and links in the shared `.env` and `storage/`. Only then does it put the site into maintenance mode, switch the `current` link to the new release, run `php artisan migrate --force`, rebuild Laravel's caches and take the site out of maintenance. It writes back "done", or "failed" with the tail of its log.
+4. Check the live site with a smoke test.
 
-Each deploy waits up to about a minute at steps 2 and 4 (the workflow gives up after three minutes and fails). Nothing new is reachable from the web, since the requests and answers travel only over FTP.
+We first uploaded changed files one by one, but the first deploy has to send about ten thousand files in `vendor/`, and the FTP server closed the connection after 39 minutes. One archive goes up in a minute or so. It also makes each deploy atomic: residents see either the old release or the new one, never a mixture, and the site is only in maintenance for the few seconds the switch and the migrations take.
+
+The document root, `public/`, is a link to `current/public`, and the last three releases stay on the server, so going back to the previous release means switching one link (as long as no migration needs undoing). If the archive is damaged or doesn't unpack, nothing has changed on the live site. If a migration fails, the site stays in maintenance and the workflow turns red. The workflow waits up to three minutes for the cron job's answer and then fails. Nothing new is reachable from the web, since the archive, the requests and the answers travel only over FTPS.
 
 Pull requests also run the tests, so a reviewer sees whether a change passes before reading it.
 
