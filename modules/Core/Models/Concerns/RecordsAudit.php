@@ -12,7 +12,9 @@ use Modules\Core\Audit\AuditTrail;
  *
  * The model declares `protected string $auditModule` and may declare
  * `protected array $auditHidden` with attributes (passwords, tokens) that are
- * never written to the trail.
+ * never written to the trail, and `protected array $auditMasked` with
+ * attributes (birth dates) whose value is never written but whose presence is:
+ * the trail records the string `set` when there is a value, `null` when not.
  *
  * @mixin Model
  */
@@ -55,6 +57,7 @@ trait RecordsAudit
             foreach (array_keys($after) as $key) {
                 $before[$key] = $model->getRawOriginal($key);
             }
+            $before = $model->auditable($before);
 
             AuditTrail::record(
                 $model->auditModuleName(),
@@ -99,6 +102,15 @@ trait RecordsAudit
     {
         $hidden = property_exists($this, 'auditHidden') ? $this->auditHidden : [];
 
-        return Arr::except($values, $hidden);
+        $masked = property_exists($this, 'auditMasked') ? $this->auditMasked : [];
+
+        $values = Arr::except($values, $hidden);
+        foreach ($masked as $key) {
+            if (array_key_exists($key, $values)) {
+                $values[$key] = $values[$key] === null ? null : 'set';
+            }
+        }
+
+        return $values;
     }
 }

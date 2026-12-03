@@ -7,10 +7,12 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Register\Models\Person;
 
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
@@ -38,5 +40,11 @@ class User extends Authenticatable
             'access_level' => AccessLevel::class,
             'active' => 'boolean',
         ];
+    }
+
+    /** @return HasOne<Person, $this> */
+    public function person(): HasOne
+    {
+        return $this->hasOne(Person::class);
     }
 }
