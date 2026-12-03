@@ -16,10 +16,16 @@
         <tbody>
             @forelse ($open as $account)
                 <tr>
-                    <td><a href="/register/people/{{ $account->occupancy->person_id }}" class="text-bend-teal underline">{{ $account->occupancy->person->name() }}</a></td>
+                    <td>
+                        @if ($account->occupancy->person->withdrawn_at === null)
+                            <a href="/register/people/{{ $account->occupancy->person_id }}" class="text-bend-teal underline">{{ $account->occupancy->person->name() }}</a>
+                        @else
+                            {{ $account->occupancy->person->name() }}
+                        @endif
+                    </td>
                     <td>Lot {{ $account->occupancy->household->lot->lot_no }}, {{ $account->occupancy->household->label }}</td>
                     <td>{{ $account->occupancy->moved_out?->format('j M Y') }}</td>
-                    <td>{{ $account->raised_on->format('j M Y') }}@if ($account->notes)<br><span class="text-bend-soft">{{ $account->notes }}</span>@endif</td>
+                    <td>{{ $account->raised_on->format('j M Y') }}@if ($account->notes)<br><span class="whitespace-pre-line text-bend-soft">{{ $account->notes }}</span>@endif</td>
                     <td>
                         @if ($canMark)
                             <form method="POST" action="/register/final-accounts/{{ $account->id }}/done" class="flex flex-wrap items-center gap-2">
@@ -43,11 +49,17 @@
         <tbody>
             @forelse ($done as $account)
                 <tr>
-                    <td><a href="/register/people/{{ $account->occupancy->person_id }}" class="text-bend-teal underline">{{ $account->occupancy->person->name() }}</a></td>
+                    <td>
+                        @if ($account->occupancy->person->withdrawn_at === null)
+                            <a href="/register/people/{{ $account->occupancy->person_id }}" class="text-bend-teal underline">{{ $account->occupancy->person->name() }}</a>
+                        @else
+                            {{ $account->occupancy->person->name() }}
+                        @endif
+                    </td>
                     <td>Lot {{ $account->occupancy->household->lot->lot_no }}, {{ $account->occupancy->household->label }}</td>
                     <td>{{ $account->occupancy->moved_out?->format('j M Y') }}</td>
                     <td>{{ $account->done_on->format('j M Y') }}@if ($account->done_by && isset($doers[$account->done_by])) by {{ $doers[$account->done_by]->name }}@endif</td>
-                    <td>{{ $account->notes }}</td>
+                    <td class="whitespace-pre-line">{{ $account->notes }}</td>
                 </tr>
             @empty
                 <tr><td colspan="5" class="text-bend-soft">None yet.</td></tr>

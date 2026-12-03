@@ -45,10 +45,13 @@ class FinalAccountController extends Controller
                 return false;
             }
 
-            $fresh->done_on = now()->timezone('Australia/Sydney')->toDateString();
+            $today = now()->timezone('Australia/Sydney')->toDateString();
+            $fresh->done_on = $today;
             $fresh->done_by = $request->user()->id;
+            // The note from moving out stays; the done note goes under it, with the date.
             if ($note !== '') {
-                $fresh->notes = $note;
+                $before = trim((string) $fresh->notes);
+                $fresh->notes = $before === '' ? $note : $before."\n".$today.': '.$note;
             }
             $fresh->save();
 

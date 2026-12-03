@@ -39,6 +39,8 @@ class ResidentsCsvController extends Controller
 
         return response()->streamDownload(function () use ($rows) {
             $out = fopen('php://output', 'w');
+            // A byte-order mark, so a spreadsheet reads the names as UTF-8.
+            fwrite($out, "\u{FEFF}");
             fputcsv($out, self::HEADER, ',', '"', '');
             foreach ($rows as $row) {
                 fputcsv($out, array_map(self::safe(...), $row), ',', '"', '');
@@ -47,11 +49,11 @@ class ResidentsCsvController extends Controller
         }, 'residents-'.$on->toDateString().'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    /** A cell a spreadsheet would read as a formula is prefixed with a single quote. */
+    /** A cell a spreadsheet would read as a formula (or a tab or return in front of one) is prefixed with a single quote. */
     private static function safe(?string $value): string
     {
         $value = (string) $value;
 
-        return $value !== '' && str_contains('=+-@', $value[0]) ? "'".$value : $value;
+        return $value !== '' && str_contains("=+-@\t\r", $value[0]) ? "'".$value : $value;
     }
 }

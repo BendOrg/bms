@@ -88,3 +88,39 @@ it('counts open accounts as the overview tile does', function () {
 
     $this->actingAs($user)->get('/register/final-accounts')->assertOk()->assertViewHas('open', fn ($open) => $open->count() === 1);
 });
+
+it('keeps the moving-out note and adds the done note under it, with the date', function () {
+    $user = User::factory()->level(AccessLevel::Bookkeeper)->create();
+    $account = finalAccountFor('Noted');
+    $account->notes = 'Meter read 1234';
+    $account->save();
+    $today = now()->timezone('Australia/Sydney')->toDateString();
+
+    $this->actingAs($user)->patch("/register/final-accounts/{$account->id}/done", ['notes' => 'Levies paid'])->assertRedirect('/register/final-accounts');
+
+    expect($account->refresh()->notes)->toBe("Meter read 1234\n{$today}: Levies paid");
+
+    // Done with no note leaves the moving-out note alone.
+    $other = finalAccountFor('Quiet');
+    $other->notes = 'Keys returned';
+    $other->save();
+    $this->actingAs($user)->patch("/register/final-accounts/{$other->id}/done", ['notes' => ''])->assertRedirect();
+    expect($other->refresh()->notes)->toBe('Keys returned');
+});
+
+it('names a withdrawn person without a link that would not open', function () {
+    $user = User::factory()->level(AccessLevel::Treasurer)->create();
+    $open = finalAccountFor('Gonelink');
+    $done = finalAccountFor('Gonedone', '2026-11-01', '2026-11-03');
+    foreach ([$open, $done] as $account) {
+        $account->occupancy->person->withdraw('Typed twice');
+    }
+    $kept = finalAccountFor('Keptlink');
+
+    $response = $this->actingAs($user)->get('/register/final-accounts')->assertOk()
+        ->assertSee('Gonelink')->assertSee('Gonedone')
+        ->assertDontSee('/register/people/'.$open->occupancy->person_id.'"', false)
+        ->assertDontSee('/register/people/'.$done->occupancy->person_id.'"', false)
+        ->assertSee('/register/people/'.$kept->occupancy->person_id.'"', false);
+    $this->get('/register/people/'.$open->occupancy->person_id)->assertNotFound();
+});

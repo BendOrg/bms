@@ -12,6 +12,8 @@ uses(RefreshDatabase::class);
 
 function csvRows(string $content): array
 {
+    expect(str_starts_with($content, "\u{FEFF}"))->toBeTrue();
+    $content = substr($content, strlen("\u{FEFF}"));
     $lines = array_filter(preg_split('/\r?\n/', $content));
 
     return array_map('str_getcsv', array_values($lines));
@@ -60,7 +62,7 @@ it('writes one export audit entry with the row count', function () {
 it('guards against spreadsheet formulas', function () {
     $user = User::factory()->level(AccessLevel::Treasurer)->create();
     $household = Household::factory()->create();
-    resident($household, '=cmd()', ['first_name' => '+1', 'email' => '@x', 'phone' => '-5', 'postal_address' => "Plain, with \"quotes\""]);
+    resident($household, '=cmd()', ['first_name' => '+1', 'email' => '@x', 'phone' => '-5', 'postal_address' => 'Plain, with "quotes"']);
 
     $rows = csvRows($this->actingAs($user)->get('/register/residents.csv')->streamedContent());
 
@@ -74,4 +76,26 @@ it('lets the auditor download and keeps neighbours and the convenor out', functi
         $this->actingAs(User::factory()->level($level)->create())->get('/register/residents.csv')->assertForbidden();
     }
     expect(AuditEntry::query()->where('action', 'export')->count())->toBe(1);
+});
+
+it('starts the file with a UTF-8 byte-order mark, once', function () {
+    $user = User::factory()->level(AccessLevel::Secretary)->create();
+    resident(Household::factory()->create(), 'Zoë');
+
+    $content = $this->actingAs($user)->get('/register/residents.csv')->streamedContent();
+
+    expect(substr($content, 0, 3))->toBe("\xEF\xBB\xBF")
+        ->and(substr_count($content, "\u{FEFF}"))->toBe(1)
+        ->and($content)->toContain('Zoë');
+});
+
+it('also guards cells that start with a tab or a carriage return', function () {
+    $user = User::factory()->level(AccessLevel::Treasurer)->create();
+    resident(Household::factory()->create(), "\t=1+1", ['first_name' => "\r=2+2", 'phone' => "\t0400"]);
+
+    $content = $this->actingAs($user)->get('/register/residents.csv')->streamedContent();
+
+    expect($content)->toContain("\"'\t=1+1\"")
+        ->and($content)->toContain("\"'\r=2+2\"")
+        ->and($content)->toContain("\"'\t0400\"");
 });
