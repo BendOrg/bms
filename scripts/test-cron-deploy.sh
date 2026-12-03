@@ -26,6 +26,12 @@ case "$2" in
     cat "$rel_dir/.env" >"$CALLS.env-at-migrate"
     if [ "${FAIL_MIGRATE:-0}" = 1 ]; then echo "migration error"; exit 1; fi
     ;;
+  optimize)
+    # Like Laravel, write the config cache with the default mode; the deploy
+    # must make it private.
+    mkdir -p "$rel_dir/bootstrap/cache"
+    (umask 022; echo "<?php return ['key' => 'secret'];" >"$rel_dir/bootstrap/cache/config.php")
+    ;;
   up) rm -f "$rel_dir/storage/framework/down" ;;
 esac
 if [ -n "${SELF_COPY:-}" ] && [ "$2" = down ]; then
@@ -63,7 +69,7 @@ C=$SHA_C-300-1
 # deploy-queue/, scripts/ and a real public/ folder.
 new_app() {
   app="$tmp/app-$1"
-  mkdir -p "$app/deploy-queue" "$app/storage/logs" "$app/scripts" "$app/public"
+  mkdir -p "$app/deploy-queue" "$app/storage/logs" "$app/storage/framework" "$app/scripts" "$app/public"
   echo "APP_KEY=test-$1" >"$app/.env"
   chmod 600 "$app/.env"
   echo "cpanel placeholder" >"$app/public/index.html"
@@ -75,6 +81,7 @@ run() { PHP_BIN="$stub" bash "$here/cron-deploy.sh" "$app"; }
 calls() { tr '\n' ';' <"$CALLS"; }
 q() { echo "$app/deploy-queue/$1"; }
 state1() { head -n1 "$(q state)" 2>/dev/null || echo none; }
+state_head() { state1 | cut -d' ' -f1-2; }   # "failed <token>" without the reason
 gone() { if [ ! -e "$(q "$2")" ]; then ok "$1"; else bad "$1 ($2 remains)"; fi; }
 there() { if [ -e "$(q "$2")" ]; then ok "$1"; else bad "$1 ($2 missing)"; fi; }
 current() { readlink "$app/current" 2>/dev/null || echo none; }
@@ -82,7 +89,8 @@ logged() { grep -qF -- "$1" "$app/storage/logs/deploy.log"; }
 
 # Builds a small release like the workflow's archive (members ./app, ./vendor,
 # ...) and puts it with its checksum into the queue. Kinds: good, corrupt
-# (not a tar.gz, but the checksum matches), noartisan.
+# (not a tar.gz, but the checksum matches), noartisan, and the unsafe kinds
+# symlink, hardlink, dotdot (a ../ member) and absolute (a /... member).
 # CRON_SRC replaces the release's scripts/cron-deploy.sh.
 release() { # token [kind]
   local t="$1" kind="${2:-good}" src
@@ -98,12 +106,18 @@ release() { # token [kind]
   echo "from the archive" >"$src/storage/logs/archive.log"
   cp "${CRON_SRC:-$here/cron-deploy.sh}" "$src/scripts/cron-deploy.sh"
   echo "$t" >"$src/VERSION"
-  [ "$kind" = noartisan ] && rm "$src/artisan"
-  if [ "$kind" = corrupt ]; then
-    head -c 4096 /dev/urandom >"$(q "release-$t.tar.gz")"
-  else
-    tar -czf "$(q "release-$t.tar.gz")" -C "$src" .
-  fi
+  local out
+  out="$(q "release-$t.tar.gz")"
+  case "$kind" in
+    good) tar -czf "$out" -C "$src" . ;;
+    noartisan) rm "$src/artisan"; tar -czf "$out" -C "$src" . ;;
+    corrupt) head -c 4096 /dev/urandom >"$out" ;;
+    symlink) ln -s /etc/passwd "$src/public/passwd"; tar -czf "$out" -C "$src" . ;;
+    hardlink) ln "$src/artisan" "$src/public/artisan-copy"; tar -czf "$out" -C "$src" . ;;
+    # -P keeps names that GNU tar would otherwise clean up when creating.
+    dotdot) echo outside >"$src/../outside-$t"; tar -czPf "$out" -C "$src" . "../outside-$t" ;;
+    absolute) echo outside >"$tmp/absolute-$t"; tar -czPf "$out" -C "$src" . "$tmp/absolute-$t" ;;
+  esac
   sha256sum "$(q "release-$t.tar.gz")" | cut -d' ' -f1 >"$(q "release-$t.sha256")"
 }
 request() { echo "$1" >"$(q request-deploy)"; }
@@ -153,7 +167,7 @@ there "mismatch, fresh request: request stays" request-deploy
 check "mismatch, fresh request: state untouched" test ! -e "$(q state)"
 touch -d '11 minutes ago' "$(q request-deploy)"
 run
-expect "mismatch after 10 min: state" "$(state1)" "failed $A"
+expect "mismatch after 10 min: state" "$(state_head)" "failed $A"
 check "mismatch after 10 min: reason in state" grep -q "archive missing or checksum mismatch" "$(q state)"
 gone "mismatch after 10 min: request deleted" request-deploy
 gone "mismatch after 10 min: archive deleted" "release-$A.tar.gz"
@@ -163,13 +177,30 @@ expect "mismatch after 10 min: no php calls" "$(calls)" ""
 
 new_app 3b
 request "$A"; touch -d '11 minutes ago' "$(q request-deploy)"; run
-expect "archive never arrived: state" "$(state1)" "failed $A"
+expect "archive never arrived: state" "$(state_head)" "failed $A"
 gone "archive never arrived: request deleted" request-deploy
 
 echo "--- 4. first deploy"
 new_app 4
+cat >"$app/public/.htaccess" <<'HT'
+# php -- BEGIN cPanel-generated handler, do not edit
+<IfModule mime_module>
+  AddHandler application/x-httpd-ea-php83 .php .php8 .phtml
+</IfModule>
+# php -- END cPanel-generated handler, do not edit
+HT
+echo "memory_limit = 256M" >"$app/public/.user.ini"
 deploy_ok "$A"
-expect "first: state" "$(cat "$(q state)")" "done $A"
+expect "first: state" "$(state1)" "done $A"
+check "first: handler warning in the state" grep -q "WARNING: public.pre-release-.*cPanel PHP handler" "$(q state)"
+check "first: handler warning in the log" logged "has a cPanel PHP handler block"
+check "first: .user.ini warning in the log" logged ".user.ini is no longer in use"
+expect "first: releases/ is 711" "$(stat -c %a "$app/releases")" "711"
+expect "first: deploy.log is 600" "$(stat -c %a "$app/storage/logs/deploy.log")" "600"
+expect "first: state is 600" "$(stat -c %a "$(q state)")" "600"
+expect "first: cached config is 600" "$(stat -c %a "$app/releases/$A/bootstrap/cache/config.php")" "600"
+check "first: lock file in storage/framework" test -e "$app/storage/framework/deploy.lock"
+check "first: no lock file in deploy-queue" test ! -e "$(q .lock)"
 expect "first: down skipped, then migrate, optimize, up on the new release" "$(calls)" \
   "$A migrate --force;$A optimize;$A up;"
 check "first: down skip logged" logged "no current release yet, skipping down"
@@ -189,7 +220,7 @@ expect "first: .env readable through current" "$(cat "$app/current/.env")" "APP_
 expect "first: .env seen by migrate" "$(cat "$CALLS.env-at-migrate")" "APP_KEY=test-4"
 expect "first: .env stays private" "$(stat -c %a "$app/.env")" "600"
 check "first: bootstrap/cache writable" test -w "$app/releases/$A/bootstrap/cache"
-check "first: stale config cache removed" test ! -e "$app/releases/$A/bootstrap/cache/config.php"
+check "first: stale config cache replaced" bash -c '! grep -q "stale config" "$1"' _ "$app/releases/$A/bootstrap/cache/config.php"
 check "first: stale routes cache removed" test ! -e "$app/releases/$A/bootstrap/cache/routes-v7.php"
 check "first: packages.php kept" test -e "$app/releases/$A/bootstrap/cache/packages.php"
 check "first: services.php kept" test -e "$app/releases/$A/bootstrap/cache/services.php"
@@ -218,7 +249,7 @@ echo "--- 6. down fails"
 new_app 6a
 deploy_ok "$A"; : >"$CALLS"
 release "$B"; request "$B"; FAIL_DOWN=1 run
-expect "down fails: state" "$(state1)" "failed $B"
+expect "down fails: state" "$(state_head)" "failed $B"
 check "down fails: log tail in state" grep -q "down error" "$(q state)"
 expect "down fails: only down was called" "$(calls)" "$A down --retry=60;"
 expect "down fails: current unchanged" "$(current)" "releases/$A"
@@ -242,7 +273,7 @@ new_app 7
 deploy_ok "$A"; : >"$CALLS"
 release "$B"; request "$B"; FAIL_MIGRATE=1 run
 expect "migrate fails: up not called" "$(calls)" "$A down --retry=60;$B migrate --force;"
-expect "migrate fails: state" "$(state1)" "failed $B"
+expect "migrate fails: state" "$(state_head)" "failed $B"
 check "migrate fails: log tail in state" grep -q "migration error" "$(q state)"
 check "migrate fails: site stays down" test -e "$app/storage/framework/down"
 expect "migrate fails: current is the new release" "$(current)" "releases/$B"
@@ -258,8 +289,8 @@ echo "--- 8. unpack fails"
 new_app 8
 deploy_ok "$A"; : >"$CALLS"
 release "$B" corrupt; request "$B"; run
-expect "corrupt archive: state" "$(state1)" "failed $B"
-check "corrupt archive: reason in state" grep -q "could not unpack" "$(q state)"
+expect "corrupt archive: state" "$(state_head)" "failed $B"
+check "corrupt archive: reason in state" grep -q "could not read the archive" "$(q state)"
 expect "corrupt archive: current unchanged" "$(current)" "releases/$A"
 expect "corrupt archive: no php calls" "$(calls)" ""
 check "corrupt archive: no release folder" test ! -e "$app/releases/$B"
@@ -268,7 +299,7 @@ gone "corrupt archive: request deleted" request-deploy
 gone "corrupt archive: archive deleted" "release-$B.tar.gz"
 
 release "$C" noartisan; request "$C"; run
-expect "archive without artisan: state" "$(state1)" "failed $C"
+expect "archive without artisan: state" "$(state_head)" "failed $C"
 expect "archive without artisan: current unchanged" "$(current)" "releases/$A"
 check "archive without artisan: no release folder" test ! -e "$app/releases/$C"
 
@@ -288,13 +319,16 @@ for i in 0 1; do check "retention: release $((i + 1)) deleted" test ! -e "$app/r
 for i in 2 3 4; do check "retention: release $((i + 1)) kept" test -d "$app/releases/${tokens[$i]}"; done
 expect "retention: current is the newest" "$(current)" "releases/${tokens[4]}"
 # After a rollback by hand, current points at an older release. The next deploy
-# takes the site down on that release, switches, and keeps the newest three.
+# takes the site down on that release, switches, and keeps the newest three
+# plus the one that was live before it.
 ln -sfn "releases/${tokens[2]}" "$app/current"
 touch -d '20 minutes ago' "$app/releases/${tokens[2]}"
 deploy_ok "$B"
 expect "retention after rollback: current is the new release" "$(current)" "releases/$B"
-expect "retention after rollback: three releases left" "$(find "$app/releases" -mindepth 1 -maxdepth 1 | wc -l)" "3"
-check "retention after rollback: the oldest one went" test ! -e "$app/releases/${tokens[2]}"
+# The newest three are B, 5 and 4; 3 was live before this deploy, so it stays too.
+expect "retention after rollback: four releases left" "$(find "$app/releases" -mindepth 1 -maxdepth 1 | wc -l)" "4"
+check "retention after rollback: the release live before the deploy is kept" test -d "$app/releases/${tokens[2]}"
+for i in 3 4; do check "retention after rollback: release $((i + 1)) kept" test -d "$app/releases/${tokens[$i]}"; done
 
 echo "--- 10. stale and old protocol files"
 new_app 10
@@ -366,6 +400,205 @@ PHP_BIN="$stub" bash "$app/scripts/cron-deploy.sh" "$app"
 expect "self-update, broken script: deploy still done" "$(cat "$(q state)")" "done $B"
 check "self-update, broken script: not installed" cmp -s "$newer" "$app/scripts/cron-deploy.sh"
 check "self-update, broken script: logged" logged "does not parse; keeping the old one"
+
+
+echo "--- 13. one run at a time"
+new_app 13
+release "$A"; request "$A"
+lock="$app/storage/framework/deploy.lock"
+# The subshell becomes the sleep, so killing it releases the lock.
+( exec 8>"$lock"; flock 8; exec sleep 30 ) &
+holder=$!
+for _ in $(seq 50); do flock -n "$lock" true || break; sleep 0.1; done
+run
+expect "locked: no php calls" "$(calls)" ""
+check "locked: no state" test ! -e "$(q state)"
+there "locked: request stays" request-deploy
+check "locked: nothing unpacked" test ! -e "$app/releases"
+kill "$holder"; wait "$holder" 2>/dev/null || true
+run
+expect "lock released: deploy runs" "$(state1)" "done $A"
+
+echo "--- 14. crash after the switch"
+new_app 14
+deploy_ok "$A"; : >"$CALLS"
+# A run that died right after switching current to B: the release is in place
+# and live, the request and the upload are still queued.
+release "$B"; request "$B"
+mkdir -p "$app/releases/$B"
+tar -xzf "$(q "release-$B.tar.gz")" -C "$app/releases/$B"
+rm -rf "$app/releases/$B/storage"
+ln -s ../../storage "$app/releases/$B/storage"; ln -s ../../.env "$app/releases/$B/.env"
+ln -sfn "releases/$B" "$app/current"
+mkdir -p "$app/storage/framework"; echo '{}' >"$app/storage/framework/down"
+echo kept >"$app/releases/$B/marker"
+run
+check "crash recovery: live release not unpacked again" test -e "$app/releases/$B/marker"
+expect "crash recovery: migrate, optimize, up and no down" "$(calls)" "$B migrate --force;$B optimize;$B up;"
+expect "crash recovery: state" "$(state1)" "done $B"
+expect "crash recovery: current" "$(current)" "releases/$B"
+check "crash recovery: site is up" test ! -e "$app/storage/framework/down"
+gone "crash recovery: request deleted" request-deploy
+
+echo "--- 15. retention never deletes current"
+new_app 15
+tokens=()
+for i in 1 2 3 4; do
+  t=$SHA_C-95$i-1; tokens+=("$t")
+  deploy_ok "$t"
+  touch -d "$((10 - i)) minutes ago" "$app/releases/$t"
+done
+# The fourth deploy already removed release 1; put it back as the oldest.
+cp -a "$app/releases/${tokens[1]}" "$app/releases/${tokens[0]}"
+touch -d '30 minutes ago' "$app/releases/${tokens[0]}"
+# current points at it, older than the newest three, and its request comes
+# round again (a run that died after switching back to it).
+ln -sfn "releases/${tokens[0]}" "$app/current"
+release "${tokens[0]}"; request "${tokens[0]}"
+run
+expect "current guard: state" "$(state1)" "done ${tokens[0]}"
+check "current guard: current's release survives" test -d "$app/releases/${tokens[0]}"
+for i in 1 2 3; do check "current guard: release $((i + 1)) kept" test -d "$app/releases/${tokens[$i]}"; done
+
+echo "--- 16. switch fails"
+new_app 16
+deploy_ok "$A"; : >"$CALLS"
+fakemv="$tmp/fakebin-mv"; mkdir -p "$fakemv"
+realmv=$(command -v mv)
+cat >"$fakemv/mv" <<FAKE
+#!/usr/bin/env bash
+for a in "\$@"; do
+  case "\$a" in */current.tmp) echo "mv: simulated failure" >&2; exit 1 ;; esac
+done
+exec "$realmv" "\$@"
+FAKE
+chmod +x "$fakemv/mv"
+release "$B"; request "$B"
+PATH="$fakemv:$PATH" PHP_BIN="$stub" bash "$here/cron-deploy.sh" "$app"
+expect "switch fails: state" "$(state_head)" "failed $B"
+check "switch fails: reason in state" grep -q "could not switch current" "$(q state)"
+expect "switch fails: old release still live" "$(current)" "releases/$A"
+check "switch fails: site is in maintenance" test -e "$app/storage/framework/down"
+expect "switch fails: no migrate" "$(calls)" "$A down --retry=60;"
+check "switch fails: new release removed" test ! -e "$app/releases/$B"
+check "switch fails: temporary link removed" test ! -L "$app/current.tmp"
+gone "switch fails: request deleted" request-deploy
+
+new_app 16b
+mkdir -p "$app/current/old-stuff"
+release "$A"; request "$A"; run
+expect "current is a real folder: state" "$(state_head)" "failed $A"
+check "current is a real folder: left alone" test -d "$app/current/old-stuff"
+expect "current is a real folder: no php calls" "$(calls)" ""
+
+echo "--- 17. unsafe archives"
+for kind in symlink hardlink dotdot absolute; do
+  new_app "17-$kind"
+  deploy_ok "$A"; : >"$CALLS"
+  release "$B" "$kind"; request "$B"; run
+  expect "$kind member: state" "$(state_head)" "failed $B"
+  check "$kind member: reason in state" grep -q "unsafe archive" "$(q state)"
+  expect "$kind member: current unchanged" "$(current)" "releases/$A"
+  expect "$kind member: no php calls" "$(calls)" ""
+  check "$kind member: nothing extracted" test -z "$(find "$app/releases" -mindepth 1 -maxdepth 1 ! -name "$A")"
+  check "$kind member: nothing written outside" test ! -e "$app/outside-$B" -a ! -e "$app/releases/outside-$B"
+  gone "$kind member: request deleted" request-deploy
+done
+
+echo "--- 18. request too old"
+new_app 18
+deploy_ok "$A"; : >"$CALLS"
+release "$B"; request "$B"
+touch -d '16 minutes ago' "$(q request-deploy)"
+run
+expect "too old: state" "$(state1)" "failed $B request too old (cron was not running?)"
+expect "too old: no php calls" "$(calls)" ""
+expect "too old: current unchanged" "$(current)" "releases/$A"
+check "too old: nothing unpacked" test ! -e "$app/releases/$B"
+gone "too old: request deleted" request-deploy
+gone "too old: archive deleted" "release-$B.tar.gz"
+
+echo "--- 19. migrate fails on the first deploy"
+new_app 19
+release "$A"; request "$A"; FAIL_MIGRATE=1 run
+expect "first deploy, migrate fails: state" "$(state_head)" "failed $A"
+check "first deploy, migrate fails: says the site was never in maintenance" grep -q "never in maintenance mode" "$(q state)"
+check "first deploy, migrate fails: does not claim maintenance" \
+  bash -c '! head -n1 "$1" | grep -q "site left in maintenance"' _ "$(q state)"
+new_app 19b
+deploy_ok "$A"; release "$B"; request "$B"; FAIL_MIGRATE=1 run
+check "later deploy, migrate fails: says the site is left in maintenance" \
+  bash -c 'head -n1 "$1" | grep -q "site left in maintenance on releases/"' _ "$(q state)"
+
+echo "--- 20. deploy-marker.sh"
+# A fake curl on PATH plays the FTP server: a folder, uploads with -T, the
+# post-transfer quote commands (-Q "-RNFR ...", -Q "-RNTO ..."), and downloads.
+fakecurl="$tmp/fakebin-curl"; server="$tmp/ftp-server"
+mkdir -p "$fakecurl" "$server"
+cat >"$fakecurl/curl" <<'FAKE'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$CURL_LOG"
+url="" upload="" quotes=() prev=""
+for a in "$@"; do
+  case "$prev" in
+    -T) upload=$a ;;
+    -Q) quotes+=("${a#-}") ;;
+  esac
+  case "$a" in ftp://*) url=$a ;; esac
+  prev=$a
+done
+name=${url##*/}
+if [ -n "$upload" ]; then
+  cp "$upload" "$FAKE_SERVER/$name"
+  from=""
+  for qc in "${quotes[@]}"; do
+    case "$qc" in
+      "RNFR "*) from=${qc#RNFR } ;;
+      "RNTO "*)
+        if [ "${FAKE_RNTO_FAIL:-0}" = 1 ]; then echo "curl: (21) Quote command returned error" >&2; exit 21; fi
+        mv "$FAKE_SERVER/$from" "$FAKE_SERVER/${qc#RNTO }" ;;
+    esac
+  done
+  exit 0
+fi
+cat "$FAKE_SERVER/$name" 2>/dev/null || { echo "curl: (78) RETR failed" >&2; exit 78; }
+FAKE
+chmod +x "$fakecurl/curl"
+marker() {
+  PATH="$fakecurl:$PATH" CURL_LOG="$tmp/curl.log" FAKE_SERVER="$server" \
+    FTP_SERVER=ftp.example.test FTP_USERNAME=deployer FTP_PASSWORD='pw-not-on-the-command-line' FTP_SERVER_DIR=/ \
+    POLL_INTERVAL=0 POLL_TIMEOUT=0 bash "$here/deploy-marker.sh" "$@"
+}
+: >"$tmp/curl.log"
+head -c 5000 /dev/urandom >"$tmp/payload"
+marker upload "$tmp/payload" "release-$A.tar.gz" >/dev/null
+check "upload: arrives under the final name" cmp -s "$tmp/payload" "$server/release-$A.tar.gz"
+check "upload: no .part left" test ! -e "$server/release-$A.tar.gz.part"
+check "upload: sent to the .part name" grep -qF "ftp://ftp.example.test/deploy-queue/release-$A.tar.gz.part" "$tmp/curl.log"
+check "upload: renames .part to the final name" grep -qF -- "-Q -RNFR release-$A.tar.gz.part -Q -RNTO release-$A.tar.gz" "$tmp/curl.log"
+check "upload: password not on the command line" bash -c '! grep -q pw-not-on-the-command-line "$1"' _ "$tmp/curl.log"
+rc=0; FAKE_RNTO_FAIL=1 marker upload "$tmp/payload" "release-$B.tar.gz" >/dev/null 2>&1 || rc=$?
+check "upload, rename fails: exits non-zero" test "$rc" -ne 0
+check "upload, rename fails: no file under the final name" test ! -e "$server/release-$B.tar.gz"
+rc=0; marker upload "$tmp/payload" "bad name" >/dev/null 2>&1 || rc=$?
+check "upload: bad remote name refused" test "$rc" -eq 2
+
+wait_rc() { # state contents, token -> exit code of wait
+  printf '%s\n' "$1" >"$server/state"
+  local r=0; marker wait done,failed "$2" >"$tmp/wait.out" 2>&1 || r=$?; echo "$r"
+}
+expect "wait: own done" "$(wait_rc "done $A" "$A")" 0
+expect "wait: done of a re-run does not match" "$(wait_rc "done $A2" "$A")" 1
+check "wait: no match is a timeout" grep -q "did not answer" "$tmp/wait.out"
+expect "wait: own failed with a reason" "$(wait_rc "failed $A request too old (cron was not running?)
+log line" "$A")" 1
+check "wait: failed prints the log tail" grep -q "log line" "$tmp/wait.out"
+check "wait: failed is not a timeout" bash -c '! grep -q "did not answer" "$1"' _ "$tmp/wait.out"
+expect "wait: token -1 does not match an answer for -10" "$(wait_rc "failed ${SHA_A}-100-10 reason" "$A")" 1
+check "wait: -10 answer is a timeout for -1" grep -q "did not answer" "$tmp/wait.out"
+expect "wait: done with warnings" "$(wait_rc "done $A
+WARNING: something" "$A")" 0
+check "wait: done prints warnings" grep -q "WARNING: something" "$tmp/wait.out"
 
 [ "$failures" -eq 0 ] || { echo "$failures check(s) failed" >&2; exit 1; }
 echo "All cron-deploy checks passed"

@@ -8,7 +8,8 @@
 #   deploy-queue/release-<token>.sha256   its SHA-256, hex
 #   deploy-queue/request-deploy           the token
 # <token> is <commit sha>-<run id>-<run attempt>. The answer goes to
-# deploy-queue/state: "done <token>", or "failed <token>" plus the log tail.
+# deploy-queue/state: "done <token>", or "failed <token> <reason>" plus the
+# log tail on the following lines.
 #
 # Layout under <app-root>, all links relative:
 #   releases/<token>/      one unpacked release each; newest 3 are kept
@@ -27,29 +28,39 @@ main() {
   local token_re='^[0-9a-f]{40}-[0-9]+-[0-9]+$'
   local keep_releases=3
   local give_up_minutes=10
+  # A request this old means cron was not running while the workflow waited;
+  # nobody is watching any more, so it must not migrate now.
+  local too_old_minutes=15
 
   # Absolute and physical, so the links we compare and create are unambiguous.
   app=$(cd "$app_arg" && pwd -P)
   queue="$app/deploy-queue"
   log="$app/storage/logs/deploy.log"
 
-  mkdir -p "$queue" "$app/storage/logs"
+  mkdir -p "$queue" "$app/storage/logs" "$app/storage/framework"
 
-  # One run at a time: a slow migration must not be overlapped by the next minute.
-  exec 9>"$queue/.lock"
+  # One run at a time: a slow migration must not be overlapped by the next
+  # minute. The lock lives in storage/, not in the deploy-queue/ uploads go to.
+  exec 9>"$app/storage/framework/deploy.lock"
   flock -n 9 || return 0
+
+  # The log and the state carry log lines that may show paths and errors.
+  touch "$log"
+  chmod 600 "$log"
 
   say() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$log"; }
 
   write_state() { # contents (may be multi-line)
     printf '%s\n' "$1" >"$queue/state.tmp"
+    chmod 600 "$queue/state.tmp"
     mv "$queue/state.tmp" "$queue/state"
   }
 
-  # The first line stays exactly "failed <token>"; the workflow matches on it.
+  # The first line is "failed <token> <reason>"; the workflow matches on
+  # "failed <token>" followed by a space or the end of the line.
   write_failed() { # token, reason
     say "deploy $1 FAILED: $2"
-    write_state "failed $1
+    write_state "failed $1 $2
 $(tail -n 40 "$log")"
   }
 
@@ -108,7 +119,8 @@ deploy() {
   local releases="$app/releases"
   local rel="$releases/$token"
   local tmp="$releases/.tmp-$token"
-  local expected actual old="" stamp
+  local expected actual old="" stamp moved bad_types bad_names
+  local warnings=""
 
   # Removes the request (only if it is still ours) and this token's upload.
   finish_request() {
@@ -117,6 +129,12 @@ deploy() {
     fi
     rm -f "$archive" "$sumfile"
   }
+
+  if older_than_minutes "$queue/request-deploy" "$too_old_minutes"; then
+    write_failed "$token" "request too old (cron was not running?)"
+    finish_request
+    return 0
+  fi
 
   # 1. The archive must be complete. If not, the upload may still be running:
   # leave the request for the next minute, up to $give_up_minutes.
@@ -140,6 +158,8 @@ deploy() {
 
   say "deploy $token: archive checked, unpacking"
   mkdir -p "$releases"
+  # Apache must reach releases/<token>/public, but nobody else needs to list them.
+  chmod 711 "$releases"
 
   if [ -L "$app/current" ]; then
     old=$(readlink -f "$app/current" || true)
@@ -147,13 +167,30 @@ deploy() {
 
   # 2. Unpack into a temporary folder and rename it into place, so a half
   # unpacked release never exists under its real name.
-  if [ -n "$old" ] && [ "$old" = "$rel" ]; then
+  if [ -n "$old" ] && [ "$old" = "$rel" ] && [ -f "$rel/artisan" ]; then
     # A run that died after the switch: the release is already live, so finish it.
     say "deploy $token: release is already current, continuing"
   else
+    # Only plain files and folders, all inside the release. Links could point
+    # anywhere on the server, and so could "../" or absolute names.
+    local listing="$releases/.tmp-$token.list"
+    if ! tar -tvzf "$archive" >"$listing" 2>>"$log" || ! tar -tzf "$archive" >"$listing.names" 2>>"$log"; then
+      rm -f "$listing" "$listing.names"
+      write_failed "$token" "could not read the archive; the live site is unchanged"
+      finish_request
+      return 0
+    fi
+    bad_types=$(cut -c1 "$listing" | { grep -v '^[-d]$' || true; } | sort -u | tr -d '\n')
+    bad_names=$(grep -E '^/|(^|/)\.\.(/|$)' "$listing.names" | head -n 3 | tr '\n' ' ' || true)
+    rm -f "$listing" "$listing.names"
+    if [ -n "$bad_types" ] || [ -n "$bad_names" ]; then
+      write_failed "$token" "unsafe archive (member types '${bad_types}', names '${bad_names% }'); the live site is unchanged"
+      finish_request
+      return 0
+    fi
     rm -rf "$tmp" "$rel"
     mkdir -p "$tmp"
-    if ! tar -xzf "$archive" -C "$tmp" >>"$log" 2>&1; then
+    if ! tar -xzf "$archive" -C "$tmp" --no-same-owner --no-same-permissions >>"$log" 2>&1; then
       rm -rf "$tmp"
       write_failed "$token" "could not unpack the archive; the live site is unchanged"
       finish_request
@@ -213,9 +250,14 @@ deploy() {
   # 5. Switch current atomically: a new link renamed over the old one.
   rm -f "$app/current.tmp"
   ln -s "releases/$token" "$app/current.tmp"
-  if ! mv -T "$app/current.tmp" "$app/current"; then
+  if ! mv -T "$app/current.tmp" "$app/current" 2>>"$log"; then
     rm -f "$app/current.tmp"
-    write_failed "$token" "could not switch current to releases/$token; the site is in maintenance on the old release"
+    if [ "$old" != "$rel" ]; then rm -rf "$rel"; fi
+    if [ -n "$old" ]; then
+      write_failed "$token" "could not switch current to releases/$token; the site is in maintenance on the old release"
+    else
+      write_failed "$token" "could not switch current to releases/$token"
+    fi
     finish_request
     return 0
   fi
@@ -226,9 +268,20 @@ deploy() {
     :
   elif [ -d "$app/public" ]; then
     stamp=$(date '+%Y%m%d%H%M%S')
-    mv "$app/public" "$app/public.pre-release-$stamp"
+    moved="$app/public.pre-release-$stamp"
+    mv "$app/public" "$moved"
     ln -s current/public "$app/public"
     say "moved the old public/ folder to public.pre-release-$stamp and linked public to current/public"
+    # cPanel's MultiPHP Manager writes the PHP version handler into the
+    # document root's .htaccess; the release's own .htaccess replaces it.
+    if [ -f "$moved/.htaccess" ] && grep -q '# php -- BEGIN cPanel-generated handler' "$moved/.htaccess"; then
+      warnings="$warnings
+WARNING: public.pre-release-$stamp/.htaccess has a cPanel PHP handler block that is no longer in use. Check the PHP version in MultiPHP Manager; if the block is needed, add it to public/.htaccess in the repository (see docs/hosting.md)."
+    fi
+    if [ -f "$moved/.user.ini" ]; then
+      warnings="$warnings
+WARNING: public.pre-release-$stamp/.user.ini is no longer in use. If its PHP settings are needed, add them to the repository's public/ (see docs/hosting.md)."
+    fi
   elif [ ! -e "$app/public" ]; then
     ln -s current/public "$app/public"
     say "linked public to current/public"
@@ -249,25 +302,41 @@ deploy() {
     fi
   fi
 
+  if [ -n "$warnings" ]; then
+    say "${warnings#?}"
+  fi
+
   # 7. Migrate, rebuild the caches, come back up, all with the new release.
+  # The cached config holds APP_KEY and the database password, so only we may
+  # read it.
+  local ok=0
   rm -f "$rel"/bootstrap/cache/config.php "$rel"/bootstrap/cache/events.php "$rel"/bootstrap/cache/routes-*.php
   if "$php_bin" "$rel/artisan" migrate --force >>"$log" 2>&1 \
-    && "$php_bin" "$rel/artisan" optimize >>"$log" 2>&1 \
-    && "$php_bin" "$rel/artisan" up >>"$log" 2>&1; then
+    && "$php_bin" "$rel/artisan" optimize >>"$log" 2>&1; then
+    if [ -f "$rel/bootstrap/cache/config.php" ]; then chmod 600 "$rel/bootstrap/cache/config.php"; fi
+    if "$php_bin" "$rel/artisan" up >>"$log" 2>&1; then ok=1; fi
+  fi
+  if [ -f "$rel/bootstrap/cache/config.php" ]; then chmod 600 "$rel/bootstrap/cache/config.php"; fi
+  if [ "$ok" = 1 ]; then
     say "deploy $token done"
-    write_state "done $token"
+    write_state "done $token$warnings"
+  elif [ -z "$old" ]; then
+    # First deploy: there was no earlier release, so nothing put the site
+    # into maintenance, and it may now be serving errors.
+    write_failed "$token" "migrate, optimize or up failed on releases/$token; first deploy, so the site was never in maintenance mode"
   else
-    write_failed "$token" "site left in maintenance on releases/$token"
+    write_failed "$token" "migrate, optimize or up failed; site left in maintenance on releases/$token"
   fi
 
   # 9. Retention: the newest $keep_releases, plus whatever current points to
-  # (after a rollback by hand that may be an older one). Never current.
+  # (after a rollback by hand that may be an older one) and the release that
+  # was live before this deploy, to go back to.
   local cur n=0 name
   cur=$(readlink -f "$app/current" || true)
   while IFS= read -r name; do
     [[ "$name" =~ $token_re ]] || continue
     n=$((n + 1))
-    if [ "$n" -gt "$keep_releases" ] && [ "$releases/$name" != "$cur" ]; then
+    if [ "$n" -gt "$keep_releases" ] && [ "$releases/$name" != "$cur" ] && [ "$releases/$name" != "$old" ]; then
       say "deleting old release $name"
       rm -rf "${releases:?}/$name"
     fi
