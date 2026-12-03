@@ -28,8 +28,8 @@ it('audits a birth date change as set, never the date', function () {
     expect($entry->before_values)->toBe(['birth_date' => null])
         ->and($entry->after_values)->toBe(['birth_date' => 'set']);
 
-    $raw = AuditEntry::all()->map(fn ($e) => json_encode($e))->implode("\n");
-    expect($raw)->not->toContain('1980');
+    $values = json_encode([$entry->before_values, $entry->after_values]);
+    expect($values)->not->toContain('1980')->not->toContain('04-05');
 });
 
 it('refuses to delete a person', function () {

@@ -5,7 +5,9 @@ namespace Modules\Register\Access;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Access\AccessLevel;
+use Modules\Register\Models\Lot;
 use Modules\Register\Models\Person;
+use Modules\Register\Register\WhoLivesWhere;
 
 class RegisterAbilities
 {
@@ -22,9 +24,23 @@ class RegisterAbilities
 
         Gate::define('view-birthdates', fn (User $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Secretary, AccessLevel::Auditor));
 
-        // Whoever sees the roll, or the person themselves. Extended with household access in a later task.
-        Gate::define('see-person', fn (User $user, Person $person) => Gate::forUser($user)->allows('view-register')
-            || ($person->user_id !== null && $person->user_id === $user->id));
+        // Whoever sees the roll, the person themselves, or the person they look after.
+        Gate::define('see-person', function (User $user, Person $person) {
+            if (Gate::forUser($user)->allows('view-register')) {
+                return true;
+            }
+            if ($person->user_id !== null && $person->user_id === $user->id) {
+                return true;
+            }
+
+            return $person->carer_person_id !== null
+                && $user->person !== null
+                && $person->carer_person_id === $user->person->id;
+        });
+
+        // Whoever sees the roll, or a lot the user lives on, sits for or owns.
+        Gate::define('see-lot', fn (User $user, Lot $lot) => Gate::forUser($user)->allows('view-register')
+            || in_array($lot->id, (new WhoLivesWhere)->visibleLotIds($user), true));
     }
 
     private static function is(User $user, AccessLevel ...$levels): bool

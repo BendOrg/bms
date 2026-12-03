@@ -2,13 +2,16 @@
 
 namespace Modules\Register\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Register\Database\Factories\GroupMembershipFactory;
 
 class GroupMembership extends Model
 {
-    use RecordsAudit;
+    /** @use HasFactory<GroupMembershipFactory> */
+    use HasFactory, RecordsAudit;
 
     protected $table = 'group_memberships';
 
@@ -17,6 +20,11 @@ class GroupMembership extends Model
     protected $attributes = ['group_role' => 'member'];
 
     protected string $auditModule = 'register';
+
+    protected static function newFactory(): GroupMembershipFactory
+    {
+        return GroupMembershipFactory::new();
+    }
 
     protected function casts(): array
     {
