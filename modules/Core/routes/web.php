@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\Core\Http\Controllers\LoginController;
+use Modules\Core\Http\Controllers\LoginsController;
 use Modules\Core\Http\Controllers\SetPasswordController;
 
 Route::get('/login', [LoginController::class, 'show'])->name('login');
@@ -9,3 +10,9 @@ Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:l
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 Route::get('/password/set/{token}', [SetPasswordController::class, 'show'])->name('password.set');
 Route::post('/password/set', [SetPasswordController::class, 'store']);
+
+Route::get('/logins', [LoginsController::class, 'index']);
+Route::post('/logins/invite', [LoginsController::class, 'invite']);
+Route::patch('/logins/{user}/level', [LoginsController::class, 'level']);
+Route::patch('/logins/{user}/switch-off', [LoginsController::class, 'switchOff']);
+Route::patch('/logins/{user}/switch-on', [LoginsController::class, 'switchOn']);
