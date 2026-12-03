@@ -107,6 +107,16 @@ If `artisan down` failed and the site was not in maintenance mode, nothing chang
 
 If the cron job stopped part way (the host killed it, for example), the request is still there and the next minute's run starts that deploy again. A `releases/.tmp-<token>` folder left behind is deleted by the next deploy.
 
+## Resetting staging data
+
+Staging holds made-up data only. To wipe it and start again from the seeders: in GitHub, open Actions, choose "reset staging data", then "Run workflow" on `develop`. The workflow only runs from `develop`, uses the `staging` environment, and shares the staging deploy's concurrency group, so a reset never overlaps a deploy.
+
+It uploads `deploy-queue/request-seed` with the run's token and waits for the answer in `deploy-queue/state`, as a deploy does. The cron job runs `php artisan down`, `migrate:fresh --seed --force` and `php artisan up` on the current release and answers `done <token>` or `failed <token> <reason>`. `up` runs even if the seeding failed, so staging is not left in maintenance mode. A queued deploy always goes first; the reset waits for a later minute.
+
+This deletes everything in the staging database. Production refuses: the cron job does nothing unless `APP_ENV` in the environment's `.env` is exactly `staging` (it answers `failed <token> seeding refused: APP_ENV is '<value>', not staging`), and the seeder itself throws when `APP_ENV` is `production`. A request more than 15 minutes old is refused too, like a deploy.
+
+The cron script on the server updates itself from the release at every deploy (step 10 above), so no hand copy is needed: the first deploy that contains the reset code installs it, and the reset works from the next minute.
+
 ## Setting up a new environment
 
 Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/bms-staging.bend.org.au/public`) and production (`bms.bend.org.au`, document root `~/bms-production.bend.org.au/public`). Until the secrets are set, the deploy fails at its first step and names the missing ones. `APP_ROOT` below means `~/bms-staging.bend.org.au` or `~/bms-production.bend.org.au`.
@@ -121,7 +131,7 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
 2. Create the environment's database and a user of the same name in cPanel, and give the user all privileges on it: staging `eckelman_bms_staging`, production `eckelman_bms_prod`. Keep the passwords out of this file.
 3. Generate the app key on your own machine with `./vendor/bin/sail artisan key:generate --show`. Use a different key for staging and production.
 4. Write `$APP_ROOT/.env`. Copy `.env.example` and override these values:
-   - `APP_ENV=production` (staging may use `staging`)
+   - `APP_ENV=production` on production, and `APP_ENV=staging` on staging. The staging value is required: resetting staging data (below) refuses unless `.env` says exactly `staging`.
    - `APP_DEBUG=false`
    - `APP_URL=https://phoenix.bend.org.au` (staging) or `https://bms.bend.org.au` (production)
    - `APP_KEY` to the key from step 3.

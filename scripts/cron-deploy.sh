@@ -11,6 +11,14 @@
 # deploy-queue/state: "done <token>", or "failed <token> <reason>" plus the
 # log tail on the following lines.
 #
+# The reset-staging workflow instead uploads only deploy-queue/request-seed (the
+# token). The script then runs `migrate:fresh --seed --force` on the current
+# release, between `down` and `up`, and answers the same way. A queued
+# request-deploy always goes first; the seed request waits for a later minute.
+# It is refused unless APP_ENV in <app-root>/.env is exactly "staging" (an
+# allowlist, so a missing or odd value never wipes anything), with the same
+# token check and 15-minute age limit as a deploy.
+#
 # Layout under <app-root>, all links relative:
 #   releases/<token>/      one unpacked release each; newest 3 are kept
 #   current -> releases/<token>
@@ -95,7 +103,21 @@ $(tail -n 40 "$log")"
     fi
   done
 
-  [ -f "$queue/request-deploy" ] || return 0
+  if [ ! -f "$queue/request-deploy" ]; then
+    # A deploy always goes first; a seed request is looked at only when none is queued.
+    if [ -f "$queue/request-seed" ]; then
+      token=$(tr -d ' \t\r\n' <"$queue/request-seed")
+      if [[ "$token" =~ $token_re ]]; then
+        seed_staging "$token"
+      elif older_than_minutes "$queue/request-seed" "$give_up_minutes"; then
+        say "deleting request-seed: no deploy token (<sha>-<run id>-<attempt>) in it after $give_up_minutes minutes"
+        rm -f "$queue/request-seed"
+      else
+        say "ignoring request-seed: content is not a deploy token (<sha>-<run id>-<attempt>) yet"
+      fi
+    fi
+    return 0
+  fi
 
   token=$waiting
   if [[ ! "$token" =~ $token_re ]]; then
@@ -347,6 +369,74 @@ WARNING: public.pre-release-$stamp/.user.ini is no longer in use. If its PHP set
 
   # 10. The request and this token's upload are done with.
   finish_request
+}
+
+# Resets the data: migrate:fresh --seed on the current release. Runs inside
+# main, so it sees main's locals and helpers. Refuses unless APP_ENV is staging.
+seed_staging() {
+  local token="$1"
+  local cur env_value="" env_line ok=0 seed_ok=0
+
+  finish_seed() { # only if the request is still ours
+    if [ "$(tr -d ' \t\r\n' 2>/dev/null <"$queue/request-seed")" = "$token" ]; then
+      rm -f "$queue/request-seed"
+    fi
+  }
+
+  if older_than_minutes "$queue/request-seed" "$too_old_minutes"; then
+    write_failed "$token" "request too old (cron was not running?)"
+    finish_seed
+    return 0
+  fi
+
+  # The last APP_ENV= line wins, as when the file is read; quotes are optional.
+  if [ -f "$app/.env" ]; then
+    env_line=$(grep -E '^[[:space:]]*APP_ENV[[:space:]]*=' "$app/.env" | tail -n 1 || true)
+    env_value=${env_line#*=}
+    env_value=$(printf '%s' "$env_value" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+    case "$env_value" in
+      \"*\") env_value=${env_value#\"}; env_value=${env_value%\"} ;;
+      \'*\') env_value=${env_value#\'}; env_value=${env_value%\'} ;;
+    esac
+  fi
+  if [ "$env_value" != "staging" ]; then
+    write_failed "$token" "seeding refused: APP_ENV is '$env_value', not staging"
+    finish_seed
+    return 0
+  fi
+
+  cur=""
+  if [ -L "$app/current" ]; then
+    cur=$(readlink -f "$app/current" || true)
+  fi
+  if [ -z "$cur" ] || [ ! -f "$cur/artisan" ]; then
+    write_failed "$token" "seeding needs a deployed release, and current is not one; deploy first"
+    finish_seed
+    return 0
+  fi
+
+  say "seed $token: resetting the data of $cur"
+  if ! "$php_bin" "$cur/artisan" down --retry=60 >>"$log" 2>&1; then
+    write_failed "$token" "artisan down failed; the data is unchanged"
+    finish_seed
+    return 0
+  fi
+
+  if "$php_bin" "$cur/artisan" migrate:fresh --seed --force >>"$log" 2>&1; then seed_ok=1; fi
+  # Whatever happened, do not leave staging in maintenance mode.
+  if "$php_bin" "$cur/artisan" up >>"$log" 2>&1; then ok=1; fi
+
+  if [ "$seed_ok" = 1 ] && [ "$ok" = 1 ]; then
+    say "seed $token done"
+    write_state "done $token"
+  elif [ "$seed_ok" = 1 ]; then
+    write_failed "$token" "the data was reset, but artisan up failed; site left in maintenance"
+  elif [ "$ok" = 1 ]; then
+    write_failed "$token" "migrate:fresh --seed failed; the database may be half built, the site is back up"
+  else
+    write_failed "$token" "migrate:fresh --seed failed and artisan up failed; site left in maintenance"
+  fi
+  finish_seed
 }
 
 main "$@"; exit
