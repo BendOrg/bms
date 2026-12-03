@@ -28,7 +28,7 @@ it('has the eight levels with labels', function () {
 });
 
 it('defaults a new user to neighbour and active', function () {
-    $user = User::factory()->create()->fresh();
+    $user = User::factory()->create();
 
     expect($user->access_level)->toBe(AccessLevel::Neighbour)
         ->and($user->active)->toBeTrue();

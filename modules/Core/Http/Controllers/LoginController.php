@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -31,32 +32,49 @@ class LoginController extends Controller
         $key = $email.'|'.$request->ip();
         $max = config('bms.login_max_attempts');
 
-        if (RateLimiter::tooManyAttempts($key, $max)) {
-            $this->audit->record('core', 'login_paused', "Log-in paused for {$email}: too many wrong tries.");
+        $lock = 'lock|'.$key;
+        $minutes = config('bms.login_lockout_minutes');
+
+        // The pause runs 15 minutes from the 5th wrong try: that try sets a separate lock.
+        if (RateLimiter::tooManyAttempts($lock, 1)) {
+            if (Cache::add('paused-audited|'.$key, true, RateLimiter::availableIn($lock))) {
+                $this->audit->record('core', 'login_paused', "Log-in paused for {$email}: too many wrong tries.");
+            }
 
             throw ValidationException::withMessages([
-                'email' => 'Too many wrong tries. Please wait '.config('bms.login_lockout_minutes').' minutes and try again.',
+                'email' => "Too many wrong tries. Please wait {$minutes} minutes and try again.",
             ]);
         }
 
-        $ok = Auth::attempt(
-            ['email' => $credentials['email'], 'password' => $credentials['password'], 'active' => true],
-            $request->boolean('remember'),
-        );
+        $ok = Auth::attempt([
+            'email' => $credentials['email'],
+            'password' => $credentials['password'],
+            'active' => true,
+            fn ($query) => $query->whereNull('withdrawn_at'),
+        ], false);
 
         if (! $ok) {
-            RateLimiter::hit($key, config('bms.login_lockout_minutes') * 60);
+            RateLimiter::hit($key, $minutes * 60);
+            if (RateLimiter::attempts($key) >= $max) {
+                RateLimiter::hit($lock, $minutes * 60);
+                RateLimiter::clear($key);
+            }
             $this->audit->record('core', 'login_failed', "Failed log-in for {$email}.");
 
             throw ValidationException::withMessages(['email' => 'The email or password is wrong, or this log-in is switched off.']);
         }
 
         RateLimiter::clear($key);
+        RateLimiter::clear($lock);
         $request->session()->regenerate();
         $user = Auth::user();
         $this->audit->record('core', 'login', "{$user->name} logged in.", $user);
 
-        return redirect()->intended('/');
+        $intended = $request->session()->pull('url.intended', '/');
+        $path = parse_url($intended, PHP_URL_PATH) ?: '/';
+
+        // A partial is a fragment for htmx, never a page to land on.
+        return redirect(str_starts_with($path, '/partials/') ? '/' : $intended);
     }
 
     public function logout(Request $request): RedirectResponse

@@ -2,6 +2,9 @@
 
 namespace Modules\Core;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Modules\Core\Access\Abilities;
@@ -14,6 +17,9 @@ class CoreServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Abilities::register();
+
+        // Coarse per-IP cap on log-in posts, so rotating emails cannot grow the audit trail without bound.
+        RateLimiter::for('login', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
 
         $this->loadMigrationsFrom(__DIR__.'/database/migrations');
         $this->loadViewsFrom(__DIR__.'/resources/views', 'core');

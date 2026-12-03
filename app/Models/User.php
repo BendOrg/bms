@@ -19,6 +19,8 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, RecordsAudit;
 
+    protected $attributes = ['active' => true, 'access_level' => 'neighbour'];
+
     protected string $auditModule = 'core';
 
     protected array $auditHidden = ['password', 'remember_token'];

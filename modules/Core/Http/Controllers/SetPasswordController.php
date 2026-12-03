@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Audit\AuditTrail;
 
@@ -24,13 +25,14 @@ class SetPasswordController extends Controller
         $data = $request->validate([
             'token' => ['required', 'string'],
             'email' => ['required', 'string', 'email'],
-            'password' => ['required', 'string', 'min:'.config('bms.password_min_length'), 'confirmed'],
+            'password' => ['required', 'string', 'min:'.config('bms.password_min_length'), 'max:72', 'confirmed'],
         ]);
 
         $status = Password::reset(
             ['email' => $data['email'], 'token' => $data['token'], 'password' => $data['password']],
             function (User $user, string $password): void {
                 $user->password = $password;
+                $user->setRememberToken(Str::random(60));
                 $user->save();
                 $this->audit->record('core', 'password_set', "{$user->name} set a password from a one-time link.", $user);
             },
