@@ -6,7 +6,9 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Mail\Events\MessageSending;
 use Modules\Core\Access\AccessLevel;
+use Illuminate\Support\Facades\Password;
 use Modules\Core\Mail\Invitation;
+use Modules\Core\Mail\PasswordLink;
 use Modules\Core\Models\AuditEntry;
 
 uses(RefreshDatabase::class);
@@ -147,6 +149,17 @@ it('logs out a switched-off or withdrawn user on their next request', function (
     $this->get('/')->assertRedirect('/login');
 });
 
+it('writes logout_forced when a switched-off user is logged out', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user)->get('/')->assertOk();
+    $user->forceFill(['active' => false])->save();
+
+    $this->get('/')->assertRedirect('/login');
+
+    $entry = AuditEntry::query()->where('action', 'logout_forced')->firstOrFail();
+    expect($entry->summary)->toContain('switched off');
+});
+
 it('renders the invitation with the link, a button and the 7-day text', function () {
     $html = (new Invitation('Ann Lee', 'Sam Secretary', 'https://bms.example.org/password/set/abc?email=ann%40example.org', 7))->render();
 
@@ -172,17 +185,17 @@ it('keeps the log-ins and the other mails when one mail fails, and names the add
     $failed = AuditEntry::query()->where('action', 'invite_mail_failed')->get();
     expect($failed)->toHaveCount(1);
     expect($failed->first()->summary)->toContain('b@example.org')->toContain('RuntimeException')->not->toContain('smtp down');
-    expect(session('warning'))->toContain('b@example.org')->toContain('Resend invitation')->not->toContain('a@example.org');
+    expect(session('warning'))->toContain('b@example.org')->toContain('Send a new password link')->not->toContain('a@example.org');
 });
 
-it('resends a working fresh link, only while the password is not set', function () {
+it('resends an invitation while the password is not set', function () {
     Mail::fake();
     actingAsLevel(AccessLevel::Treasurer);
     $this->post('/logins/invite', ['batch' => 'Ann Lee, ann@example.org, neighbour']);
     $ann = User::query()->where('email', 'ann@example.org')->first();
-    $this->get('/logins')->assertSee('Resend invitation');
+    $this->get('/logins')->assertSee('Send a new password link');
 
-    $this->post("/logins/{$ann->id}/resend")->assertRedirect('/logins');
+    $this->post("/logins/{$ann->id}/password-link")->assertRedirect('/logins');
 
     Mail::assertSent(Invitation::class, 2);
     expect(AuditEntry::query()->where('action', 'invite_resent')->count())->toBe(1);
@@ -194,8 +207,7 @@ it('resends a working fresh link, only while the password is not set', function 
     expect($ann->fresh()->password_set_at)->not->toBeNull();
 
     actingAsLevel(AccessLevel::Treasurer);
-    $this->get('/logins')->assertDontSee('Resend invitation');
-    $this->post("/logins/{$ann->id}/resend")->assertStatus(422);
+    $this->get('/logins')->assertSee('Send a new password link');
 });
 
 it('forbids resend to a bookkeeper', function () {
@@ -203,7 +215,7 @@ it('forbids resend to a bookkeeper', function () {
     $target = User::factory()->create(['invited_at' => now()]);
     actingAsLevel(AccessLevel::Bookkeeper);
 
-    $this->post("/logins/{$target->id}/resend")->assertForbidden();
+    $this->post("/logins/{$target->id}/password-link")->assertForbidden();
     Mail::assertNothingSent();
 });
 
@@ -215,7 +227,7 @@ it('forbids the htmx row routes to a neighbour', function () {
     $this->patch("/logins/{$target->id}/level", ['access_level' => 'auditor'], $hx)->assertForbidden();
     $this->patch("/logins/{$target->id}/switch-off", ['reason' => 'x'], $hx)->assertForbidden();
     $this->patch("/logins/{$target->id}/switch-on", [], $hx)->assertForbidden();
-    $this->post("/logins/{$target->id}/resend", [], $hx)->assertForbidden();
+    $this->post("/logins/{$target->id}/password-link", [], $hx)->assertForbidden();
 });
 
 it('returns the row with the error for an htmx switch-off without a reason', function () {
@@ -225,4 +237,66 @@ it('returns the row with the error for an htmx switch-off without a reason', fun
     $this->patch("/logins/{$target->id}/switch-off", ['reason' => ''], ['HX-Request' => 'true'])
         ->assertOk()->assertSee('Row Person')->assertSee('Give a reason')->assertDontSee('<html', false);
     expect($target->fresh()->active)->toBeTrue();
+});
+
+it('sends a working new password link after a password was set, and the old link stops working', function () {
+    Mail::fake();
+    $user = User::factory()->create(['email' => 'bo@example.org', 'password_set_at' => now()]);
+    $oldToken = Password::createToken($user);
+    actingAsLevel(AccessLevel::Secretary);
+
+    $this->post("/logins/{$user->id}/password-link")->assertRedirect('/logins');
+
+    Mail::assertSent(PasswordLink::class, 1);
+    Mail::assertNotSent(Invitation::class);
+    $mail = Mail::sent(PasswordLink::class)->first();
+    expect($mail->days)->toBe(7)->and($mail->render())->toContain('class="button');
+    expect(AuditEntry::query()->where('action', 'password_link_sent')->count())->toBe(1);
+    $new = basename(parse_url($mail->url, PHP_URL_PATH));
+    $this->post('/logout');
+
+    $this->post('/password/set', ['token' => $oldToken, 'email' => 'bo@example.org', 'password' => 'a-long-enough-pass', 'password_confirmation' => 'a-long-enough-pass'])
+        ->assertSessionHasErrors('email');
+    $this->post('/password/set', ['token' => $new, 'email' => 'bo@example.org', 'password' => 'a-long-enough-pass', 'password_confirmation' => 'a-long-enough-pass'])
+        ->assertRedirect('/login');
+    $this->post('/password/set', ['token' => $new, 'email' => 'bo@example.org', 'password' => 'another-long-pass-1', 'password_confirmation' => 'another-long-pass-1'])
+        ->assertSessionHasErrors('email');
+});
+
+it('refuses a password link for a switched-off or withdrawn log-in', function () {
+    Mail::fake();
+    $off = User::factory()->create(['active' => false, 'password_set_at' => now()]);
+    $gone = User::factory()->create(['password_set_at' => now()]);
+    $gone->withdraw('Left');
+    actingAsLevel(AccessLevel::Secretary);
+
+    $this->post("/logins/{$off->id}/password-link")->assertStatus(422);
+    $this->post("/logins/{$gone->id}/password-link")->assertStatus(422);
+    Mail::assertNothingSent();
+});
+
+it('forbids a password link to a bookkeeper', function () {
+    Mail::fake();
+    $target = User::factory()->create(['password_set_at' => now()]);
+    actingAsLevel(AccessLevel::Bookkeeper);
+
+    $this->post("/logins/{$target->id}/password-link")->assertForbidden();
+    Mail::assertNothingSent();
+});
+
+it('audits a failed password link mail with the exception class only', function () {
+    config(['mail.default' => 'array']);
+    Event::listen(MessageSending::class, fn () => throw new RuntimeException('smtp down'));
+    $target = User::factory()->create(['password_set_at' => now()]);
+    actingAsLevel(AccessLevel::Secretary);
+
+    $this->post("/logins/{$target->id}/password-link")->assertRedirect('/logins');
+
+    $entry = AuditEntry::query()->where('action', 'password_link_failed')->firstOrFail();
+    expect($entry->summary)->toContain('RuntimeException')->not->toContain('smtp down');
+    expect(AuditEntry::query()->where('action', 'password_link_sent')->exists())->toBeFalse();
+});
+
+it('redirects a guest from the log-ins page to the log-in page', function () {
+    $this->get('/logins')->assertRedirect('/login');
 });

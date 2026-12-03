@@ -17,6 +17,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Mail\Invitation;
+use Modules\Core\Mail\PasswordLink;
 
 class LoginsController extends Controller
 {
@@ -78,32 +79,54 @@ class LoginsController extends Controller
 
         if ($failed !== []) {
             return redirect('/logins')->with('warning', count($created).' log-ins created, but the invitation could not be sent to: '
-                .implode(', ', $failed).'. Use Resend invitation on their row.');
+                .implode(', ', $failed).'. Use Send a new password link on their row.');
         }
 
         return redirect('/logins')->with('status', count($created).' invitation(s) sent.');
     }
 
-    public function resend(Request $request, User $user)
+    public function passwordLink(Request $request, User $user)
     {
         Gate::authorize('manage-logins');
-        abort_if($user->invited_at === null || $user->password_set_at !== null || $user->withdrawn_at !== null, 422, 'This person has no invitation waiting.');
+        abort_if($user->withdrawn_at !== null || ! $user->active, 422, 'This log-in is switched off or withdrawn, so it gets no link.');
 
-        $ok = $this->sendInvitation($user, $request->user());
+        $neverUsed = $user->password_set_at === null;
+        $actor = $request->user();
+        $ok = $neverUsed ? $this->sendInvitation($user, $actor) : $this->sendNewLink($user);
         if ($ok) {
-            $user->invited_at = now();
-            $user->save();
-            AuditTrail::record('core', 'invite_resent', "{$request->user()->name} sent {$user->name} ({$user->email}) a new invitation.", $user);
+            if ($neverUsed) {
+                $user->invited_at = now();
+                $user->save();
+                AuditTrail::record('core', 'invite_resent', "{$actor->name} sent {$user->name} ({$user->email}) a new invitation.", $user);
+            } else {
+                AuditTrail::record('core', 'password_link_sent', "{$actor->name} sent {$user->name} ({$user->email}) a new password link.", $user);
+            }
         }
 
         if ($request->hasHeader('HX-Request')) {
             return view('core::logins._row', ['user' => $user->refresh(), 'levels' => AccessLevel::cases(),
-                'error' => $ok ? null : 'The invitation could not be sent. Try again later.']);
+                'error' => $ok ? null : 'The link could not be sent. Try again later.']);
         }
 
         return $ok
-            ? redirect('/logins')->with('status', "A new invitation was sent to {$user->email}.")
-            : redirect('/logins')->with('warning', "The invitation could not be sent to {$user->email}. Try again later.");
+            ? redirect('/logins')->with('status', "A new password link was sent to {$user->email}.")
+            : redirect('/logins')->with('warning', "The link could not be sent to {$user->email}. Try again later.");
+    }
+
+    /** Sends a new password link to someone who already has a password. A failure is audited, never thrown. */
+    private function sendNewLink(User $user): bool
+    {
+        try {
+            $token = Password::createToken($user);
+            $url = route('password.set', ['token' => $token, 'email' => $user->email]);
+            Mail::to($user->email)->send(new PasswordLink($user->name, $url, (int) config('bms.password_link_days')));
+
+            return true;
+        } catch (\Throwable $e) {
+            AuditTrail::record('core', 'password_link_failed', "Password link mail to {$user->email} failed (".$e::class.').', $user);
+
+            return false;
+        }
     }
 
     /** Sends the one-time link now. A failure is audited and reported, never thrown. */

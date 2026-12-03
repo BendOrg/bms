@@ -36,6 +36,8 @@ class CoreServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom(__DIR__.'/database/migrations');
         $this->loadViewsFrom(__DIR__.'/resources/views', 'core');
 
-        Route::middleware('web')->group(__DIR__.'/routes/web.php');
+        if (! $this->app->routesAreCached()) {
+            Route::middleware('web')->group(__DIR__.'/routes/web.php');
+        }
     }
 }
