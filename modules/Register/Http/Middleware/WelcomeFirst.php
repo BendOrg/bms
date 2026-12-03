@@ -20,6 +20,11 @@ class WelcomeFirst
             && $user->access_level !== AccessLevel::Auditor
             && ! $request->is('me', 'me/*', 'logout', 'password', 'password/*')
             && self::mustWelcome($user->id)) {
+            // An htmx request must not swap a whole page into a fragment: tell the browser to go instead.
+            if ($request->header('HX-Request') === 'true') {
+                return response()->noContent()->header('HX-Redirect', '/me');
+            }
+
             return redirect('/me');
         }
 

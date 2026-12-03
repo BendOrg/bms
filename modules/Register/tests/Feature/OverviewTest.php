@@ -138,9 +138,16 @@ it('lets the auditor and the convenor look, with no edit buttons', function (Acc
     $this->get('/register')->assertOk()->assertSee('Visible')->assertDontSee('Add a lot');
 })->with([AccessLevel::Auditor, AccessLevel::Convenor]);
 
-it('sends a neighbour to their own lot, or to My details when they have none', function () {
+it('sends a neighbour to their own lot, to My details when they have no house, or home when they have no person', function () {
     $user = overviewUser(AccessLevel::Neighbour);
+    $this->get('/register')->assertRedirect('/');
+
+    $own = Person::factory()->create(['user_id' => $user->id, 'details_confirmed_at' => now()]);
+    $user->unsetRelation('person');
     $this->get('/register')->assertRedirect('/me');
+    $own->user_id = null;
+    $own->save();
+    $user->unsetRelation('person');
 
     [$lot, $household, $person] = overviewLot('8');
     $person->user_id = $user->id;

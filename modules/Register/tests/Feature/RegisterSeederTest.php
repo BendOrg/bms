@@ -49,17 +49,20 @@ it('links the neighbour log-in to an unconfirmed person who lives somewhere', fu
         ->and(Occupancy::where('person_id', $person->id)->whereNull('moved_out')->count())->toBe(1);
 });
 
-it('gives every log-in a person, and confirms all but the neighbour', function () {
+it('gives the named log-ins and every neighbour a person, and confirms all but the neighbour', function () {
     $this->seed(RegisterSeeder::class);
 
+    $checked = 0;
     foreach (User::all() as $user) {
         $person = Person::where('user_id', $user->id)->first();
         if (in_array($user->email, ['neighbour@example.test', 'house-sitter@example.test', 'secretary@example.test', 'treasurer@example.test'], true) || $user->access_level === AccessLevel::Neighbour) {
+            $checked++;
             expect($person)->not->toBeNull("{$user->email} has a person")
                 ->and($person->email)->toBe($user->email);
             expect($person->details_confirmed_at === null)->toBe($user->email === 'neighbour@example.test');
         }
     }
+    expect($checked)->toBeGreaterThanOrEqual(4);
 });
 
 it('puts the house-sitter in as a house-sitter', function () {

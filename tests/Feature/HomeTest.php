@@ -2,17 +2,22 @@
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Core\Access\AccessLevel;
+use Modules\Register\Models\Person;
 
 uses(RefreshDatabase::class);
 
-it('renders the home page with htmx wired up', function () {
+it('renders a plain landing page with the htmx and CSRF wiring in the layout', function () {
     $this->actingAs(User::factory()->create())->get('/')->assertOk()
-        ->assertSee('hx-get="/partials/server-time"', false)
+        ->assertSee('Welcome to Bend BMS')
+        ->assertDontSee('server time')
         ->assertSee('name="csrf-token"', false);
 });
 
-it('returns only the fragment for an htmx request', function () {
-    $this->actingAs(User::factory()->create())->get('/partials/server-time', ['HX-Request' => 'true'])
-        ->assertOk()
-        ->assertDontSee('<html', false);
+it('offers My details to a resident and Who lives where to an officer', function () {
+    $neighbour = User::factory()->level(AccessLevel::Neighbour)->create();
+    Person::factory()->create(['user_id' => $neighbour->id, 'details_confirmed_at' => now()]);
+    $this->actingAs($neighbour)->get('/')->assertSee('href="/me"', false)->assertDontSee('Who lives where');
+
+    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create())->get('/')->assertSee('Who lives where');
 });
