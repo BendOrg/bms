@@ -151,6 +151,22 @@ This deletes everything in the staging database. Production refuses: the cron jo
 
 The cron script on the server updates itself from the release at every deploy (step 10 above), so no hand copy is needed: the first deploy that contains the reset code installs it, and the reset works from the next minute.
 
+## Deploying the Core phase
+
+The Core phase adds log-ins, invitations by email and the scheduler. Staging needs three things in place before the deploy that carries it, and three checks after.
+
+Before the deploy:
+
+1. Add `SEED_PASSWORD` to the staging `.env` (at least 12 characters, made up, not a real password; see "Resetting staging data").
+2. Add the mail settings to the staging `.env`. The shape is `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT=465`, `MAIL_SCHEME=smtps`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`; the values come from the mailbox as step 4 of "Setting up a new environment" describes.
+3. Add the staging scheduler cron line from "The scheduler cron job".
+
+After the deploy:
+
+1. Run *Reset staging data* (see "Resetting staging data").
+2. Log in once as each access level, using `<level>@example.test` (for example `treasurer@example.test`) and `SEED_PASSWORD`.
+3. Check once that the log-in throttle sees each visitor's real IP address. The app has no trusted-proxy setting, so if the host puts a proxy in front of PHP, every resident shares one throttle and a few failed log-ins lock everybody out. To check: make one failed log-in, open the Audit trail as an administrator, and compare the IP in that entry with your own public IP (search "what is my IP"). If they differ, stop and tell the other developer; the app needs a trusted-proxy setting before production.
+
 ## Setting up a new environment
 
 Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/bms-staging.bend.org.au/public`) and production (`bms.bend.org.au`, document root `~/bms-production.bend.org.au/public`). Until the secrets are set, the deploy fails at its first step and names the missing ones. `APP_ROOT` below means `~/bms-staging.bend.org.au` or `~/bms-production.bend.org.au`.

@@ -44,6 +44,11 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 6. **Secrets.** Never commit `.env` or credentials. Deployment (FTP) secrets live only in GitHub environment secrets.
 7. **Residents never see accounting detail** such as Xero account codes.
 8. **Access levels.** Nobody can change their own level. The auditor reads and never changes.
+9. **Save audited models through model instances.** A bulk `query()->update()` skips the audit trail.
+10. **Every record a module adds uses `RecordsAudit` and is withdrawn**, never edited or deleted, unless a ruling says otherwise.
+11. **Seeders live in `modules/<Name>/Seeders/`** (namespace `Modules\<Name>\Seeders`), and every seeder refuses production.
+12. **Never call `env()` outside `config/` files.** The server caches config, and `env()` then returns nothing.
+13. **Never run DDL in a test** (`Schema::create` and the like). MariaDB commits the test's transaction when it does.
 
 ## Code layout
 
