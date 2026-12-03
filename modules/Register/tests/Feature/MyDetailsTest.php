@@ -9,12 +9,14 @@ use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Models\AuditEntry;
 use Modules\Register\Models\ChangeRequest;
+use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\Person;
+use Modules\Register\Register\WhoLivesWhere;
 
 uses(RefreshDatabase::class);
 
@@ -234,7 +236,7 @@ it('records a house-sitting stay at another house, which the house-sitter can th
     $stay = Occupancy::sole();
     expect($stay->role)->toBe('house_sitter')->and($stay->person_id)->toBe($me->id)->and($stay->household_id)->toBe($away->id)
         ->and($stay->moved_in->toDateString())->toBe(stayToday())->and($stay->expected_until->toDateString())->toBe($until);
-    expect(app(Modules\Register\Register\WhoLivesWhere::class)->visibleLotIds($user))->toBe([$away->lot_id]);
+    expect(app(WhoLivesWhere::class)->visibleLotIds($user))->toBe([$away->lot_id]);
     $this->get('/me')->assertSee('House-sitter')->assertSee('Staying until about')->assertSee("I've left", false);
     expect(AuditEntry::where('subject_type', Occupancy::class)->where('action', 'create')->count())->toBe(1);
 });
@@ -247,8 +249,8 @@ it('ends a stay with today and raises no final account', function () {
     $this->actingAs($user)->post("/me/stays/{$stay->id}/leave")->assertRedirect('/me');
 
     expect($stay->fresh()->moved_out->toDateString())->toBe(stayToday())
-        ->and(Modules\Register\Models\FinalAccount::count())->toBe(0)
-        ->and(app(Modules\Register\Register\WhoLivesWhere::class)->visibleLotIds($user))->toBe([]);
+        ->and(FinalAccount::count())->toBe(0)
+        ->and(app(WhoLivesWhere::class)->visibleLotIds($user))->toBe([]);
     $this->get('/me')->assertDontSee("I've left", false);
 });
 
@@ -327,4 +329,14 @@ it('refuses a stay without until-about, and offers no leaving for an other-role 
     $this->get('/me')->assertDontSee("I've left", false);
     $this->post("/me/stays/{$home->id}/leave")->assertForbidden();
     expect($home->fresh()->moved_out)->toBeNull();
+});
+
+it('ends an "other" stay with no final account, as moving out does (ruling K)', function () {
+    [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
+    $stay = Occupancy::factory()->create(['person_id' => $me->id, 'household_id' => stayHousehold()->id, 'role' => 'other', 'moved_in' => '2026-11-01', 'expected_until' => '2027-01-31']);
+
+    $this->actingAs($user)->post("/me/stays/{$stay->id}/leave")->assertRedirect('/me');
+
+    expect($stay->fresh()->moved_out->toDateString())->toBe(stayToday())
+        ->and(FinalAccount::count())->toBe(0);
 });

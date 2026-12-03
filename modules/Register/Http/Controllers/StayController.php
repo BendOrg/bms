@@ -68,9 +68,8 @@ class StayController extends Controller
             abort_unless($stay->person_id === $person->id && in_array($stay->role, self::ROLES, true) && $stay->expected_until !== null, 403);
             abort_if($stay->moved_out !== null && $stay->moved_out->toDateString() <= $today, 404);
 
-            // Temporary roles raise no final account, so this is just the end date.
-            $stay->moved_out = max($today, $stay->moved_in->toDateString());
-            $stay->save();
+            // A stay raises no final account; the rule (ruling K) is the occupancy's own.
+            $stay->endOn(max($today, $stay->moved_in->toDateString()), $today);
         }, 3);
 
         return redirect('/me')->with('status', 'Thank you. Your stay has ended.');

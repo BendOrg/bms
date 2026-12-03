@@ -53,7 +53,7 @@
             </div>
 
             <div class="flex flex-wrap gap-2">
-                <x-input label="Moving-in date" type="date" name="moved_in" required :value="old('moved_in', $today)"
+                <x-input label="Moving-in date" type="date" name="moved_in" required :value="old('moved_in', $today)" :max="$latest"
                     hx-get="/register/role-help" hx-trigger="change" hx-include="[name='role']" hx-target="#role-help" hx-swap="outerHTML" />
                 <x-input label="Until about (visitors and house-sitters, optional)" type="date" name="expected_until" :value="old('expected_until')" />
             </div>

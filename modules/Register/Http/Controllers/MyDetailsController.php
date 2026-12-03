@@ -6,8 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Collection;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -108,7 +108,6 @@ class MyDetailsController extends Controller
         return redirect('/me'.$query)->with('status', 'Thank you. The Secretary will check where you live.');
     }
 
-    /** The person whose details are shown: their own, or one they look after (`?person=`). */
     /** Current households the person could stay at: not one they already live in or are staying at. */
     private function stayHouseholds(Person $person, CarbonInterface $today): Collection
     {
@@ -121,6 +120,7 @@ class MyDetailsController extends Controller
             ->sortBy(fn (Household $h) => $h->lot->lot_no.' '.$h->label, SORT_NATURAL)->values();
     }
 
+    /** The person whose details are shown: their own, or one they look after (`?person=`). */
     private function target(Request $request): Person
     {
         $own = $request->user()->person;

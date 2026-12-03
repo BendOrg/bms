@@ -174,6 +174,50 @@ it('raises no final account when a visitor or house-sitter moves out', function 
     expect($occupancy->fresh()->moved_out)->not->toBeNull()->and(FinalAccount::query()->count())->toBe(0);
 })->with(['visitor', 'house_sitter']);
 
+it('raises no final account for an "other" stay, and one for an "other" home (ruling K)', function () {
+    movingUser(AccessLevel::Secretary);
+    $stay = Occupancy::factory()->create(['role' => 'other', 'moved_in' => '2026-01-01', 'expected_until' => '2027-01-01']);
+    $home = Occupancy::factory()->create(['role' => 'other', 'moved_in' => '2026-01-01', 'expected_until' => null]);
+
+    $this->get("/register/occupancies/{$stay->id}/move-out")->assertOk()->assertViewHas('needsFinalAccount', false);
+    $this->get("/register/occupancies/{$home->id}/move-out")->assertOk()->assertViewHas('needsFinalAccount', true);
+
+    $this->post("/register/occupancies/{$stay->id}/move-out", ['moved_out' => bendToday()])->assertSessionHasNoErrors();
+    expect(FinalAccount::query()->count())->toBe(0);
+
+    $this->post("/register/occupancies/{$home->id}/move-out", ['moved_out' => bendToday()])->assertSessionHasNoErrors();
+    expect(FinalAccount::query()->sole()->occupancy_id)->toBe($home->id);
+});
+
+it('knows a stay from a home by role and expected end', function (string $role, ?string $until, bool $stay) {
+    $occupancy = new Occupancy(['role' => $role, 'expected_until' => $until]);
+
+    expect($occupancy->isStay())->toBe($stay);
+})->with([
+    ['visitor', null, true],
+    ['house_sitter', null, true],
+    ['other', '2027-01-01', true],
+    ['other', null, false],
+    ['tenant', '2027-01-01', false],
+    ['owner', null, false],
+    ['family', null, false],
+]);
+
+it('takes a move-in up to a year ahead and refuses one further, saving nothing', function () {
+    movingRolesOwing();
+    movingUser(AccessLevel::Secretary);
+    $household = Household::factory()->create();
+    $yearAhead = now()->timezone('Australia/Sydney')->addYearNoOverflow()->toDateString();
+    $tooFar = now()->timezone('Australia/Sydney')->addYearNoOverflow()->addDay()->toDateString();
+
+    $this->post("/register/households/{$household->id}/move-in", newPersonForm(['moved_in' => $tooFar]))
+        ->assertSessionHasErrors(['moved_in' => "The moving-in date can be at most a year from today ({$yearAhead})."]);
+    expect(Occupancy::query()->count())->toBe(0)->and(Person::query()->count())->toBe(0);
+
+    $this->post("/register/households/{$household->id}/move-in", newPersonForm(['moved_in' => $yearAhead]))->assertSessionHasNoErrors();
+    expect(Occupancy::query()->sole()->moved_in->toDateString())->toBe($yearAhead);
+});
+
 it('refuses a move-out before the move-in or after today, saving nothing', function (string $date) {
     if ($date === 'tomorrow') {
         $date = now()->timezone('Australia/Sydney')->addDay()->toDateString();
