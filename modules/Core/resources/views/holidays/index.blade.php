@@ -11,15 +11,9 @@
         <x-card tone="teal" class="mb-8"><form method="POST" action="/holidays" class="flex flex-wrap items-end gap-2 text-sm">
             @csrf
             <span class="w-full font-semibold text-bend-teal-dark">Add a holiday</span>
-            <label class="block">Date
-                <input type="date" name="holiday_date" required value="{{ old('holiday_date') }}" class="block rounded-lg border border-bend-line px-2 py-1">
-            </label>
-            <label class="block">Name
-                <input name="name" required maxlength="80" value="{{ old('name') }}" class="block rounded-lg border border-bend-line px-2 py-1">
-            </label>
-            <label class="block grow">Note
-                <input name="note" maxlength="160" value="{{ old('note') }}" class="block w-full rounded-lg border border-bend-line px-2 py-1">
-            </label>
+            <x-input label="Date" type="date" name="holiday_date" required :value="old('holiday_date')" />
+            <x-input label="Name" name="name" required maxlength="80" :value="old('name')" />
+            <x-input label="Note" name="note" maxlength="160" :value="old('note')" full wrapper="grow" />
             <x-button>Add holiday</x-button>
             @if ($errors->any())
                 <ul class="w-full list-disc pl-5 text-red-700">@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul>
@@ -45,8 +39,8 @@
                                 @can('manage-holidays')
                                     <form method="POST" action="/holidays/{{ $line->id }}/withdraw" class="flex gap-1">
                                         @csrf @method('PATCH')
-                                        <input name="reason" required maxlength="200" placeholder="Reason" aria-label="Reason for withdrawing this holiday" class="rounded-lg border border-bend-line px-2 py-1">
-                                        <x-button variant="secondary" class="px-2 py-1">Withdraw</x-button>
+                                        <x-input name="reason" required maxlength="200" placeholder="Reason" aria-label="Reason for withdrawing this holiday" />
+                                        <x-button variant="secondary" size="sm">Withdraw</x-button>
                                     </form>
                                 @endcan
                             @endif

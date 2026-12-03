@@ -21,5 +21,13 @@
     --color-bend-soft: #444A5A;
     --color-bend-line: #DDE3EA;
 
+    /* Shades the prototype uses for text on tinted backgrounds and for tile and zebra tints. */
+    --color-bend-leaf-dark: #2F6B28;
+    --color-bend-amber-ink: #8A5A00;
+    --color-bend-butter-ink: #6B4500;
+    --color-bend-amber-light: #FFF6D6;
+    --color-bend-zebra: #FFFBEC;
+    --color-bend-peach: #F9D2B8;
+
     --font-sans: "Inter Variable", "Segoe UI", Arial, sans-serif;
 }

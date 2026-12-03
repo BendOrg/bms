@@ -6,7 +6,7 @@
         <x-flash>{{ session('status') }}</x-flash>
     @endif
     @if (session('warning'))
-        <x-flash>{{ session('warning') }}</x-flash>
+        <x-flash warn>{{ session('warning') }}</x-flash>
     @endif
     <div class="mb-8">@include('core::logins.invite')</div>
     <x-table>

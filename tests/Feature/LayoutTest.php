@@ -55,3 +55,51 @@ it('renders the button, tile and table components', function () {
     expect($html)->toContain('Save it')->toContain('Residents')->toContain('>12<')
         ->toContain('<table')->toContain('Card body')->toContain('Signed')->toContain('Saved')->toContain('Title')->toContain('Part');
 });
+
+it('gives the button a compact size without a conflicting base padding', function () {
+    $sm = Blade::render('<x-button size="sm">Go</x-button>');
+    $md = Blade::render('<x-button>Go</x-button>');
+
+    expect($sm)->toContain('px-2 py-1')->not->toContain('px-3')->not->toContain('py-1.5')
+        ->and($md)->toContain('px-3 py-1.5')->not->toContain('px-2 py-1');
+});
+
+it('rejects an unknown button size', function () {
+    Blade::render('<x-button size="huge">Go</x-button>');
+})->throws(Illuminate\View\ViewException::class, "Unknown button size 'huge'");
+
+it('gives the card a padding option without a conflicting base padding', function () {
+    $sm = Blade::render('<x-card padding="sm">A</x-card>');
+    $md = Blade::render('<x-card>A</x-card>');
+
+    expect($sm)->toContain('p-3')->not->toContain('p-4')
+        ->and($md)->toContain('p-4')->not->toContain('p-3');
+});
+
+it('rejects an unknown card padding', function () {
+    Blade::render('<x-card padding="huge">A</x-card>');
+})->throws(Illuminate\View\ViewException::class, "Unknown card padding 'huge'");
+
+it('renders a warn flash distinct from the status flash', function () {
+    $status = Blade::render('<x-flash>Saved</x-flash>');
+    $warn = Blade::render('<x-flash warn>Careful</x-flash>');
+
+    expect($status)->toContain('bg-bend-butter')->not->toContain('bg-bend-peach')
+        ->and($warn)->toContain('bg-bend-peach')->toContain('border-bend-orange-bright')->not->toContain('bg-bend-butter');
+});
+
+it('renders the input with label, field classes and error', function () {
+    $html = Blade::render('<x-input label="Name" name="name" value="Ann" error="Too short" />');
+
+    expect($html)->toContain('Name')->toContain('name="name"')->toContain('value="Ann"')
+        ->toContain('rounded-lg border border-bend-line bg-white px-2 py-1')->toContain('Too short');
+
+    expect(Blade::render('<x-input type="select" name="x"><option>a</option></x-input>'))->toContain('<select')->toContain('<option>a</option>');
+    expect(Blade::render('<x-input type="textarea" name="x">hi</x-input>'))->toContain('<textarea')->toContain('hi</textarea>');
+});
+
+it('puts the table caller classes on the wrapper', function () {
+    $html = Blade::render('<x-table class="mt-3"><tbody></tbody></x-table>');
+
+    expect($html)->toMatch('/^\s*<div class="[^"]*mt-3[^"]*">\s*<table class="(?![^"]*mt-3)/s');
+});

@@ -3,25 +3,19 @@
     @csrf
     <input type="hidden" name="setting_key" value="{{ $def->key }}">
     <span class="w-full font-semibold text-bend-teal-dark">Add a line</span>
-    <label class="block">Value
-        @if ($def->kind === 'yesno')
-            <select name="value" class="block rounded-lg border border-bend-line px-2 py-1">
+            @if ($def->kind === 'yesno')
+            <x-input label="Value" type="select" name="value">
                 @foreach (['yes', 'no'] as $opt)<option value="{{ $opt }}" @selected($mine && old('value') === $opt)>{{ $opt }}</option>@endforeach
-            </select>
+            </x-input>
         @elseif ($def->kind === 'choice')
-            <select name="value" class="block rounded-lg border border-bend-line px-2 py-1">
+            <x-input label="Value" type="select" name="value">
                 @foreach ($def->choices as $opt)<option value="{{ $opt }}" @selected($mine && old('value') === $opt)>{{ $opt }}</option>@endforeach
-            </select>
+            </x-input>
         @else
-            <input name="value" maxlength="255" value="{{ $mine ? old('value') : '' }}" @if ($def->kind === 'months') placeholder="1,7" @endif class="block rounded-lg border border-bend-line px-2 py-1">
+            <x-input label="Value" name="value" maxlength="255" :value="$mine ? old('value') : ''" :placeholder="$def->kind === 'months' ? '1,7' : null" />
         @endif
-    </label>
-    <label class="block">Starts on
-        <input type="date" name="effective_from" required value="{{ $mine ? old('effective_from') : '' }}" class="block rounded-lg border border-bend-line px-2 py-1">
-    </label>
-    <label class="block grow">Decision it came from
-        <input name="decision_ref" required maxlength="255" value="{{ $mine ? old('decision_ref') : '' }}" class="block w-full rounded-lg border border-bend-line px-2 py-1">
-    </label>
+    <x-input label="Starts on" type="date" name="effective_from" required :value="$mine ? old('effective_from') : ''" />
+    <x-input label="Decision it came from" name="decision_ref" required maxlength="255" :value="$mine ? old('decision_ref') : ''" full wrapper="grow" />
     <x-button>Add line</x-button>
     @if ($mine && $errors->any())
         <ul class="w-full list-disc pl-5 text-red-700">@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul>

@@ -39,8 +39,8 @@
                                                 @can('manage-settings')
                                                     <form method="POST" action="/settings/{{ $line->id }}/withdraw" class="flex gap-1">
                                                         @csrf @method('PATCH')
-                                                        <input name="reason" required maxlength="200" placeholder="Reason" aria-label="Reason for withdrawing this line" class="rounded-lg border border-bend-line px-2 py-1">
-                                                        <x-button variant="secondary" class="px-2 py-1">Withdraw</x-button>
+                                                        <x-input name="reason" required maxlength="200" placeholder="Reason" aria-label="Reason for withdrawing this line" />
+                                                        <x-button variant="secondary" size="sm">Withdraw</x-button>
                                                     </form>
                                                 @endcan
                                             @endif
