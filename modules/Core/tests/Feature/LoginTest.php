@@ -101,6 +101,16 @@ it('logs out and writes logout', function () {
     expect(auditActions())->toContain('logout');
 });
 
+it('writes exactly one logout entry and no empty update when logging out', function () {
+    $user = newUser();
+    $before = AuditEntry::query()->count();
+
+    $this->actingAs($user)->post('/logout')->assertRedirect('/login');
+
+    $new = AuditEntry::query()->where('seq', '>', AuditEntry::query()->orderBy('seq')->skip($before - 1)->value('seq'))->pluck('action')->all();
+    expect($new)->toBe(['logout']);
+});
+
 it('lets an auditor log out but still refuses their other writes', function () {
     $auditor = newUser(['access_level' => AccessLevel::Auditor->value]);
 

@@ -83,18 +83,16 @@ it('never writes an audit-hidden field to the trail', function () {
 
     $raw = DB::table('audit_entries')->get()->map(fn ($r) => json_encode($r))->implode("\n");
 
-    expect(AuditEntry::count())->toBe(3)
+    expect(AuditEntry::count())->toBe(2)
         ->and($raw)->not->toContain('hunter2')
         ->and($raw)->not->toContain('secret');
 });
 
-it('writes an update entry with empty values when only a hidden field changes', function () {
+it('writes no update entry when only a hidden field changes', function () {
     $widget = AuditedWidget::create(['name' => 'Gate', 'secret' => 'one']);
     $widget->update(['secret' => 'two']);
 
-    $entry = AuditEntry::where('action', 'update')->sole();
-    expect($entry->before_values)->toBe([])
-        ->and($entry->after_values)->toBe([]);
+    expect(AuditEntry::where('action', 'update')->count())->toBe(0);
 });
 
 it('names the model that forgot its audit module', function () {

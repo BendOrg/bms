@@ -39,8 +39,20 @@ it('audits user creation without the password', function () {
     $entry = AuditEntry::query()->latest('seq')->first();
 
     expect($entry->module)->toBe('core')
-        ->and(json_encode($entry->after))->not->toContain('password')
-        ->and(json_encode($entry->after))->not->toContain('remember_token');
+        ->and(json_encode($entry->after_values))->not->toContain('password')
+        ->and(json_encode($entry->after_values))->not->toContain('remember_token');
+});
+
+it('never writes a password hash into the audit trail', function () {
+    $user = User::factory()->create();
+    $user->password = 'a-long-enough-pass';
+    $user->save();
+    $hash = $user->fresh()->password;
+
+    expect($hash)->not->toBe('');
+    foreach (AuditEntry::query()->get() as $entry) {
+        expect(json_encode($entry->toArray()))->not->toContain($hash);
+    }
 });
 
 foreach ($matrix as $gate => $allowed) {

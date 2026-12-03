@@ -46,8 +46,13 @@ trait RecordsAudit
                 return;
             }
 
+            $after = $model->auditable($changes);
+            if ($after === []) {
+                return;
+            }
+
             $before = [];
-            foreach (array_keys($changes) as $key) {
+            foreach (array_keys($after) as $key) {
                 $before[$key] = $model->getRawOriginal($key);
             }
 
@@ -56,8 +61,8 @@ trait RecordsAudit
                 'update',
                 $model->auditSummary('update'),
                 $model,
-                $model->auditable($before),
-                $model->auditable($changes),
+                $before,
+                $after,
             );
         });
     }
