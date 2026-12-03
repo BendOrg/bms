@@ -66,5 +66,8 @@ jobs:
           cp .env.example .env
           php artisan key:generate
 
+      - name: Test the server-side deploy script
+        run: bash scripts/test-cron-deploy.sh
+
       - name: Run tests
         run: vendor/bin/pest

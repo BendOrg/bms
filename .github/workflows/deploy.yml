@@ -27,15 +27,10 @@ jobs:
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_PORT: ${{ secrets.SSH_PORT }}
-          SSH_USER: ${{ secrets.SSH_USER }}
-          SSH_KEY: ${{ secrets.SSH_KEY }}
-          APP_PATH: ${{ secrets.APP_PATH }}
           APP_URL: ${{ secrets.APP_URL }}
         run: |
           missing=()
-          for name in FTP_SERVER FTP_USERNAME FTP_PASSWORD FTP_SERVER_DIR SSH_HOST SSH_PORT SSH_USER SSH_KEY APP_PATH APP_URL; do
+          for name in FTP_SERVER FTP_USERNAME FTP_PASSWORD FTP_SERVER_DIR APP_URL; do
             if [ -z "${!name}" ]; then
               missing+=("$name")
             fi
@@ -68,20 +63,27 @@ jobs:
       - name: Build front end
         run: npm run build
 
-      - name: Put the site in maintenance mode
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.SSH_HOST }}
-          port: ${{ secrets.SSH_PORT }}
-          username: ${{ secrets.SSH_USER }}
-          key: ${{ secrets.SSH_KEY }}
-          script_stop: true
-          script: cd "${{ secrets.APP_PATH }}" && if [ -f artisan ]; then php artisan down --retry=60; fi
+      - name: Ask the server to go into maintenance mode
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+        run: bash scripts/deploy-marker.sh put request-down "$GITHUB_SHA"
+
+      - name: Wait for the server to confirm maintenance mode
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+        run: bash scripts/deploy-marker.sh wait down "$GITHUB_SHA"
 
       - name: Upload changed files
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
+          protocol: ftps
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           server-dir: ${{ secrets.FTP_SERVER_DIR }}
@@ -92,20 +94,30 @@ jobs:
             .env
             .env.*
             storage/**
+            deploy-queue/**
             tests/**
             docs/**
             For Carsten/**
-            scripts/**
+            scripts/smoke-test.sh
+            scripts/deploy-marker.sh
+            scripts/test-cron-deploy.sh
+            scripts/github-setup.sh
 
-      - name: Migrate, optimise and bring the site up
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.SSH_HOST }}
-          port: ${{ secrets.SSH_PORT }}
-          username: ${{ secrets.SSH_USER }}
-          key: ${{ secrets.SSH_KEY }}
-          script_stop: true
-          script: cd "${{ secrets.APP_PATH }}" && php artisan migrate --force && php artisan optimize && php artisan up
+      - name: Ask the server to migrate and come back up
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+        run: bash scripts/deploy-marker.sh put request-finish "$GITHUB_SHA"
+
+      - name: Wait for the server to finish
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+        run: bash scripts/deploy-marker.sh wait done,failed "$GITHUB_SHA"
 
       - name: Smoke test
         env:
