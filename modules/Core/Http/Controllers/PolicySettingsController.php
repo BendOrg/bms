@@ -5,6 +5,7 @@ namespace Modules\Core\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -61,23 +62,26 @@ class PolicySettingsController extends Controller
             'effective_from.date_format' => 'Give the start date as year-month-day.',
         ]);
 
-        $clash = PolicySetting::query()->current()
-            ->where('setting_key', $definition->key)
-            ->whereDate('effective_from', $data['effective_from'])
-            ->exists();
-        if ($clash) {
-            throw ValidationException::withMessages([
-                'effective_from' => "A line for {$definition->key} starting {$data['effective_from']} already exists; withdraw it first.",
-            ]);
-        }
+        DB::transaction(function () use ($definition, $data, $request) {
+            $clash = PolicySetting::query()->current()
+                ->where('setting_key', $definition->key)
+                ->whereDate('effective_from', $data['effective_from'])
+                ->lockForUpdate()
+                ->exists();
+            if ($clash) {
+                throw ValidationException::withMessages([
+                    'effective_from' => "A line for {$definition->key} starting {$data['effective_from']} already exists; withdraw it first.",
+                ]);
+            }
 
-        $line = new PolicySetting;
-        $line->setting_key = $definition->key;
-        $line->value = $this->normalise($definition, (string) ($data['value'] ?? ''));
-        $line->effective_from = $data['effective_from'];
-        $line->decision_ref = trim($data['decision_ref']);
-        $line->created_by = $request->user()->id;
-        $line->save();
+            $line = new PolicySetting;
+            $line->setting_key = $definition->key;
+            $line->value = $this->normalise($definition, (string) ($data['value'] ?? ''));
+            $line->effective_from = $data['effective_from'];
+            $line->decision_ref = trim($data['decision_ref']);
+            $line->created_by = $request->user()->id;
+            $line->save();
+        }, 3);
 
         return redirect('/settings')->with('status', "{$definition->label}: new line added from {$data['effective_from']}.");
     }
@@ -90,7 +94,11 @@ class PolicySettingsController extends Controller
         $data = $request->validate(['reason' => ['required', 'string', 'max:200', fn ($a, $v, $fail) => trim((string) $v) === '' ? $fail('Give a reason for withdrawing this line.') : null]],
             ['reason.required' => 'Give a reason for withdrawing this line.']);
 
-        $setting->withdraw(trim($data['reason']));
+        DB::transaction(function () use ($setting, $data) {
+            $fresh = PolicySetting::query()->lockForUpdate()->findOrFail($setting->id);
+            abort_if($fresh->withdrawn_at !== null, 422, 'This line is already withdrawn.');
+            $fresh->withdraw(trim($data['reason']));
+        }, 3);
 
         return redirect('/settings')->with('status', 'The line was withdrawn.');
     }

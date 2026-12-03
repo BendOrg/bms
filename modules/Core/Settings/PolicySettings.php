@@ -81,6 +81,14 @@ class PolicySettings
 
     private function dateOf(CarbonInterface|string|null $on): string
     {
-        return ($on === null ? Carbon::today() : Carbon::parse($on))->toDateString();
+        $tz = config('app.timezone');
+        if ($on === null) {
+            return Carbon::today($tz)->toDateString();
+        }
+        if ($on instanceof CarbonInterface) {
+            return Carbon::instance($on)->setTimezone($tz)->toDateString();
+        }
+
+        return Carbon::parse($on, $tz)->toDateString();
     }
 }

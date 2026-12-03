@@ -1,5 +1,6 @@
 <?php
 
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\PolicySetting;
 use Modules\Core\Settings\MissingPolicySetting;
@@ -115,4 +116,15 @@ it('refuses to edit a line, but allows withdrawing it', function () {
 
     $line->withdraw('Wrong');
     expect($line->refresh()->withdrawn_at)->not->toBeNull();
+});
+
+it('reads the date of a UTC instant in the app timezone', function () {
+    config(['app.timezone' => 'Australia/Sydney']);
+    addLine('wh.rate_dollars', '10.00', '2027-01-01');
+    addLine('wh.rate_dollars', '12.00', '2027-01-02');
+
+    // 31 Dec 2026 14:00 UTC is 1 Jan 2027 01:00 in Sydney; 1 Jan 23:30 UTC is already 2 Jan.
+    expect($this->settings->get('wh.rate_dollars', CarbonImmutable::parse('2026-12-31 14:00', 'UTC')))->toBe('10.00')
+        ->and($this->settings->get('wh.rate_dollars', CarbonImmutable::parse('2027-01-01 23:30', 'UTC')))->toBe('12.00')
+        ->and($this->settings->get('wh.rate_dollars', '2027-01-01'))->toBe('10.00');
 });

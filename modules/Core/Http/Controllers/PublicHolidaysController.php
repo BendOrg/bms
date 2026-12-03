@@ -48,7 +48,7 @@ class PublicHolidaysController extends Controller
             $line->save();
 
             return $line;
-        });
+        }, 3);
 
         return redirect('/holidays')->with('status', "{$line->name} added on {$data['holiday_date']}.");
     }
@@ -65,7 +65,7 @@ class PublicHolidaysController extends Controller
             $fresh = PublicHoliday::query()->lockForUpdate()->findOrFail($holiday->id);
             abort_if($fresh->withdrawn_at !== null, 422, 'This holiday is already withdrawn.');
             $fresh->withdraw(trim($data['reason']));
-        });
+        }, 3);
 
         return redirect('/holidays')->with('status', 'The holiday was withdrawn.');
     }
