@@ -29,6 +29,16 @@ class PolicySetting extends Model
 
     protected $guarded = [];
 
+    protected static function booted(): void
+    {
+        static::updating(function (self $line) {
+            $allowed = ['withdrawn_at', 'withdrawn_by', 'withdrawal_reason', 'updated_at'];
+            if (! $line->withdrawing || array_diff(array_keys($line->getDirty()), $allowed) !== []) {
+                throw new \LogicException('Policy setting lines are never edited; withdraw and add a new line');
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [

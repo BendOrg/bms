@@ -104,3 +104,15 @@ it('never deletes a line', function () {
 
     expect(fn () => $line->delete())->toThrow(LogicException::class);
 });
+
+it('refuses to edit a line, but allows withdrawing it', function () {
+    $line = addLine('wh.rate_dollars', '20', '2016-11-19');
+
+    $line->value = '21';
+    expect(fn () => $line->save())->toThrow(LogicException::class, 'Policy setting lines are never edited; withdraw and add a new line');
+    expect(fn () => $line->refresh()->update(['decision_ref' => 'other']))->toThrow(LogicException::class);
+    expect($line->refresh()->value)->toBe('20');
+
+    $line->withdraw('Wrong');
+    expect($line->refresh()->withdrawn_at)->not->toBeNull();
+});

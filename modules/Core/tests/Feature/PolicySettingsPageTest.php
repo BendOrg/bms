@@ -68,6 +68,7 @@ it('refuses bad lines', function (array $over, string $field) {
     expect(PolicySetting::query()->count())->toBe(0);
 })->with([
     'month 13' => [['setting_key' => 'wh.start_months', 'value' => '1,13'], 'value'],
+    'duplicate month' => [['setting_key' => 'wh.start_months', 'value' => '7,7'], 'value'],
     'month 0' => [['setting_key' => 'wh.start_months', 'value' => '0,7'], 'value'],
     'text for number' => [['setting_key' => 'wh.hours', 'value' => 'four'], 'value'],
     'unknown choice' => [['setting_key' => 'wh.billing', 'value' => 'everyone'], 'value'],
@@ -83,8 +84,8 @@ it('refuses bad lines', function (array $over, string $field) {
 it('accepts good values of every kind, and an empty number', function () {
     settingsUser(AccessLevel::Treasurer);
 
-    foreach ([['wh.start_months', '1,7'], ['wh.billing', 'owner'], ['wh.hours', '4'], ['wh.hours', ''], ['wh.sharing', 'no'], ['wh.rate_dollars', '25.50']] as [$key, $value]) {
-        $this->post('/settings', validLine(['setting_key' => $key, 'value' => $value]))->assertSessionHasNoErrors();
+    foreach ([['wh.start_months', '1,7', '2022-07-01'], ['wh.billing', 'owner', '2022-07-01'], ['wh.hours', '4', '2022-07-01'], ['wh.hours', '', '2023-07-01'], ['wh.sharing', 'no', '2022-07-01'], ['wh.rate_dollars', '25.50', '2022-07-01']] as [$key, $value, $from]) {
+        $this->post('/settings', validLine(['setting_key' => $key, 'value' => $value, 'effective_from' => $from]))->assertSessionHasNoErrors();
     }
     expect(PolicySetting::query()->count())->toBe(6)->and(PolicySetting::query()->where('setting_key', 'wh.rate_dollars')->value('value'))->toBe('25.50');
 });
@@ -107,4 +108,17 @@ it('withdraws a wrong line with a reason and audits it', function () {
 
 it('sends a guest to the log-in page', function () {
     $this->get('/settings')->assertRedirect('/login');
+});
+
+it('refuses a second current line with the same key and start date, until the first is withdrawn', function () {
+    settingsUser(AccessLevel::Treasurer);
+    $this->post('/settings', validLine())->assertSessionHasNoErrors();
+
+    $this->post('/settings', validLine(['value' => '30']))->assertSessionHasErrors('effective_from');
+    expect(session('errors')->first('effective_from'))->toBe('A line for wh.rate_dollars starting 2022-07-01 already exists; withdraw it first.');
+    expect(PolicySetting::query()->count())->toBe(1);
+
+    PolicySetting::query()->firstOrFail()->withdraw('Wrong');
+    $this->post('/settings', validLine(['value' => '30']))->assertSessionHasNoErrors();
+    expect(PolicySetting::query()->count())->toBe(2);
 });
