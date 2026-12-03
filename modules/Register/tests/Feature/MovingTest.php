@@ -1,0 +1,239 @@
+<?php
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\PolicySetting;
+use Modules\Register\Models\ElectricityAgreement;
+use Modules\Register\Models\FinalAccount;
+use Modules\Register\Models\Household;
+use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\Person;
+use Modules\Register\Register\WhoLivesWhere;
+
+uses(RefreshDatabase::class);
+
+function movingUser(AccessLevel $level): User
+{
+    $user = User::factory()->level($level)->create();
+    test()->actingAs($user);
+
+    return $user;
+}
+
+function movingRolesOwing(string $value = 'owner,tenant,family', string $from = '2026-01-01'): PolicySetting
+{
+    $line = new PolicySetting(['setting_key' => 'wh.roles_owing', 'value' => $value, 'effective_from' => $from, 'decision_ref' => 'Test decision']);
+    $line->save();
+
+    return $line;
+}
+
+function bendToday(): string
+{
+    return now()->timezone('Australia/Sydney')->toDateString();
+}
+
+function newPersonForm(array $over = []): array
+{
+    return array_merge([
+        'person_id' => '',
+        'first_name' => 'Made-up',
+        'last_name' => 'Neighbour',
+        'email' => 'made-up@example.test',
+        'phone' => '0400 000 000',
+        'role' => 'tenant',
+        'moved_in' => '2026-02-01',
+    ], $over);
+}
+
+it('lets the secretary and the treasurer move a new person in, with two audit entries', function (AccessLevel $level) {
+    movingRolesOwing();
+    movingUser($level);
+    $household = Household::factory()->create();
+
+    $this->post("/register/households/{$household->id}/move-in", newPersonForm())
+        ->assertRedirect("/register/lots/{$household->lot_id}")->assertSessionHasNoErrors();
+
+    $person = Person::query()->where('last_name', 'Neighbour')->sole();
+    $occupancy = Occupancy::query()->sole();
+    expect($person->email)->toBe('made-up@example.test')
+        ->and($occupancy->person_id)->toBe($person->id)
+        ->and($occupancy->household_id)->toBe($household->id)
+        ->and($occupancy->role)->toBe('tenant')
+        ->and($occupancy->moved_in->toDateString())->toBe('2026-02-01')
+        ->and($occupancy->moved_out)->toBeNull();
+    expect(AuditEntry::query()->where('action', 'create')->whereIn('subject_type', [$person->getMorphClass(), $occupancy->getMorphClass()])->count())->toBe(2);
+})->with([AccessLevel::Secretary, AccessLevel::Treasurer]);
+
+it('moves an existing person in without making a second person', function () {
+    movingRolesOwing();
+    movingUser(AccessLevel::Secretary);
+    $household = Household::factory()->create();
+    $person = Person::factory()->create();
+
+    $this->post("/register/households/{$household->id}/move-in", ['person_id' => $person->id, 'role' => 'owner', 'moved_in' => '2026-02-01', 'expected_until' => '2026-03-01'])
+        ->assertSessionHasNoErrors();
+
+    expect(Person::query()->count())->toBe(1)
+        ->and(Occupancy::query()->sole()->person_id)->toBe($person->id)
+        ->and(Occupancy::query()->sole()->expected_until->toDateString())->toBe('2026-03-01');
+});
+
+it('keeps the convenor and the auditor out of moving in', function (AccessLevel $level) {
+    movingRolesOwing();
+    movingUser($level);
+    $household = Household::factory()->create();
+
+    $this->get("/register/households/{$household->id}/move-in")->assertForbidden();
+    $this->post("/register/households/{$household->id}/move-in", newPersonForm())->assertForbidden();
+    expect(Occupancy::query()->count())->toBe(0)->and(Person::query()->count())->toBe(0);
+})->with([AccessLevel::Convenor, AccessLevel::Auditor]);
+
+it('keeps the move-out form from a convenor and an auditor', function (AccessLevel $level) {
+    movingUser($level);
+    $occupancy = Occupancy::factory()->create(['role' => 'tenant']);
+
+    $this->get("/register/occupancies/{$occupancy->id}/move-out")->assertForbidden();
+    $this->post("/register/occupancies/{$occupancy->id}/move-out", ['moved_out' => bendToday()])->assertForbidden();
+    expect($occupancy->fresh()->moved_out)->toBeNull()->and(FinalAccount::query()->count())->toBe(0);
+})->with([AccessLevel::Convenor, AccessLevel::Auditor]);
+
+it('warns when the household has no Electricity Agreement, and not when it has one', function () {
+    movingRolesOwing();
+    movingUser(AccessLevel::Secretary);
+    $household = Household::factory()->create();
+
+    $this->get("/register/households/{$household->id}/move-in")->assertOk()->assertSee('no current Electricity Agreement');
+
+    ElectricityAgreement::factory()->create(['household_id' => $household->id]);
+    $this->get("/register/households/{$household->id}/move-in")->assertOk()->assertDontSee('no current Electricity Agreement');
+});
+
+it('shows the missing-setting message on the move-in form and saves nothing', function () {
+    movingUser(AccessLevel::Secretary);
+    $household = Household::factory()->create();
+
+    $this->get("/register/households/{$household->id}/move-in")->assertOk()
+        ->assertSee("No policy setting 'wh.roles_owing' in force on");
+
+    $this->post("/register/households/{$household->id}/move-in", newPersonForm())->assertSessionHasErrors('setting');
+    expect(Occupancy::query()->count())->toBe(0)->and(Person::query()->count())->toBe(0);
+});
+
+it('refuses a second open occupancy of the same person in the same household', function () {
+    movingRolesOwing();
+    movingUser(AccessLevel::Secretary);
+    $household = Household::factory()->create();
+    $person = Person::factory()->create();
+    Occupancy::factory()->create(['person_id' => $person->id, 'household_id' => $household->id, 'moved_in' => '2026-01-01']);
+
+    $this->post("/register/households/{$household->id}/move-in", ['person_id' => $person->id, 'role' => 'tenant', 'moved_in' => '2026-02-01'])
+        ->assertSessionHasErrors('person_id');
+    expect(Occupancy::query()->count())->toBe(1);
+});
+
+it('needs a person or a new name, a known role and a date', function () {
+    movingRolesOwing();
+    movingUser(AccessLevel::Secretary);
+    $household = Household::factory()->create();
+
+    $this->post("/register/households/{$household->id}/move-in", ['role' => 'nonsense', 'moved_in' => 'tomorrow'])
+        ->assertSessionHasErrors(['first_name', 'last_name', 'role', 'moved_in']);
+    expect(Occupancy::query()->count())->toBe(0);
+});
+
+it('raises exactly one final account when a tenant moves out', function () {
+    movingUser(AccessLevel::Secretary);
+    $occupancy = Occupancy::factory()->create(['role' => 'tenant', 'moved_in' => '2026-01-01']);
+
+    $this->post("/register/occupancies/{$occupancy->id}/move-out", ['moved_out' => bendToday(), 'notes' => 'Meter read'])
+        ->assertRedirect("/register/lots/{$occupancy->household->lot_id}")->assertSessionHasNoErrors();
+
+    $final = FinalAccount::query()->sole();
+    expect($occupancy->fresh()->moved_out->toDateString())->toBe(bendToday())
+        ->and($final->occupancy_id)->toBe($occupancy->id)
+        ->and($final->raised_on->toDateString())->toBe(bendToday())
+        ->and($final->done_on)->toBeNull()
+        ->and($final->done_by)->toBeNull()
+        ->and($final->notes)->toBe('Meter read');
+    expect(AuditEntry::query()->where('subject_type', $final->getMorphClass())->where('action', 'create')->count())->toBe(1);
+
+    // Moving out twice is refused and raises nothing more.
+    $this->post("/register/occupancies/{$occupancy->id}/move-out", ['moved_out' => bendToday()])->assertStatus(404);
+    expect(FinalAccount::query()->count())->toBe(1);
+});
+
+it('raises no final account when a visitor or house-sitter moves out', function (string $role) {
+    movingUser(AccessLevel::Treasurer);
+    $occupancy = Occupancy::factory()->create(['role' => $role, 'moved_in' => '2026-01-01']);
+
+    $this->post("/register/occupancies/{$occupancy->id}/move-out", ['moved_out' => bendToday()])->assertSessionHasNoErrors();
+
+    expect($occupancy->fresh()->moved_out)->not->toBeNull()->and(FinalAccount::query()->count())->toBe(0);
+})->with(['visitor', 'house_sitter']);
+
+it('refuses a move-out before the move-in or after today, saving nothing', function (string $date) {
+    movingUser(AccessLevel::Secretary);
+    $occupancy = Occupancy::factory()->create(['role' => 'tenant', 'moved_in' => '2026-01-10']);
+
+    $this->from("/register/occupancies/{$occupancy->id}/move-out")
+        ->post("/register/occupancies/{$occupancy->id}/move-out", ['moved_out' => $date])
+        ->assertRedirect("/register/occupancies/{$occupancy->id}/move-out")
+        ->assertSessionHasErrors('moved_out');
+
+    expect($occupancy->fresh()->moved_out)->toBeNull()->and(FinalAccount::query()->count())->toBe(0);
+})->with(['2026-01-09', 'future']);
+
+it('shows the refusal message on the move-out form', function () {
+    movingUser(AccessLevel::Secretary);
+    $occupancy = Occupancy::factory()->create(['role' => 'tenant', 'moved_in' => '2026-01-10']);
+
+    $this->followingRedirects()->from("/register/occupancies/{$occupancy->id}/move-out")
+        ->post("/register/occupancies/{$occupancy->id}/move-out", ['moved_out' => '2026-01-09'])
+        ->assertSee('before the day they moved in');
+});
+
+it('lets someone move out of one household and into another on the same day', function () {
+    movingRolesOwing();
+    movingUser(AccessLevel::Secretary);
+    $person = Person::factory()->create();
+    $old = Household::factory()->create();
+    $new = Household::factory()->create();
+    $occupancy = Occupancy::factory()->create(['person_id' => $person->id, 'household_id' => $old->id, 'role' => 'tenant', 'moved_in' => '2026-01-01']);
+    $today = bendToday();
+
+    $this->post("/register/occupancies/{$occupancy->id}/move-out", ['moved_out' => $today])->assertSessionHasNoErrors();
+    $this->post("/register/households/{$new->id}/move-in", ['person_id' => $person->id, 'role' => 'tenant', 'moved_in' => $today])->assertSessionHasNoErrors();
+
+    expect(Occupancy::query()->count())->toBe(2);
+    $where = new WhoLivesWhere;
+    expect($where->householdsOf($person, now())->pluck('id')->all())->toBe([$new->id]);
+});
+
+it('builds the role help from the setting in force, and follows a change of the setting', function () {
+    movingUser(AccessLevel::Neighbour);
+    movingRolesOwing('owner,tenant');
+
+    $this->get('/register/role-help?role=family')->assertOk()->assertSee('is not responsible for work hours');
+    $this->get('/register/role-help?role=tenant')->assertOk()->assertSee('is responsible for work hours');
+    $this->get('/register/role-help?role=other')->assertOk()->assertSee('the Secretary will check what applies');
+
+    movingRolesOwing('owner,tenant,family', '2026-06-01');
+    $this->travelTo(now()->timezone('Australia/Sydney')->setDate(2026, 12, 3));
+    $this->get('/register/role-help?role=family')->assertOk()->assertSee('is responsible for work hours')->assertDontSee('is not responsible');
+});
+
+it('says what is missing in the role help when no setting is in force', function () {
+    movingUser(AccessLevel::Neighbour);
+
+    $this->get('/register/role-help?role=tenant')->assertOk()->assertSee("No policy setting 'wh.roles_owing'");
+});
+
+it('turns away an unknown role in the role help', function () {
+    movingUser(AccessLevel::Neighbour);
+    movingRolesOwing();
+
+    $this->get('/register/role-help?role=nonsense')->assertStatus(422);
+});

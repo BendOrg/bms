@@ -1,0 +1,66 @@
+@extends('layouts.app')
+@section('title', 'Moving into '.$household->label)
+@section('content')
+    <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $household->lot_id }}" class="text-bend-teal underline">Lot {{ $household->lot->lot_no }}</a> › Moving in</p>
+    <x-page-heading>Moving into {{ $household->label }}</x-page-heading>
+
+    @if ($settingError)
+        <x-flash warn>{{ $settingError }}</x-flash>
+    @endif
+    @unless ($hasAgreement)
+        <x-flash warn>This household has no current Electricity Agreement on file. New residents get the information pack.</x-flash>
+    @endunless
+    @if ($errors->any())
+        <x-flash warn>
+            <ul class="list-disc pl-5">@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul>
+        </x-flash>
+    @endif
+
+    <x-card tone="teal" class="max-w-2xl">
+        <form method="POST" action="/register/households/{{ $household->id }}/move-in" class="flex flex-col gap-4">
+            @csrf
+            <x-input label="Who" type="select" name="person_id" full>
+                <option value="">New person (type below)</option>
+                @foreach ($people as $person)
+                    <option value="{{ $person->id }}" @selected((string) old('person_id') === (string) $person->id)>{{ $person->last_name }}, {{ $person->first_name }}</option>
+                @endforeach
+            </x-input>
+
+            <fieldset class="flex flex-col gap-2 rounded-lg border border-bend-line p-3">
+                <legend class="px-1 text-sm font-semibold text-bend-teal-dark">Or a new person</legend>
+                <div class="flex flex-wrap gap-2">
+                    <x-input label="First name" name="first_name" maxlength="100" :value="old('first_name')" />
+                    <x-input label="Last name" name="last_name" maxlength="100" :value="old('last_name')" />
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <x-input label="Email" type="email" name="email" maxlength="255" :value="old('email')" />
+                    <x-input label="Phone" name="phone" maxlength="50" :value="old('phone')" />
+                </div>
+            </fieldset>
+
+            <div class="flex flex-col gap-1">
+                <x-input label="Living here as" type="select" name="role" full
+                    hx-get="/register/role-help" hx-trigger="change" hx-target="#role-help" hx-swap="outerHTML">
+                    @foreach ($roles as $key => $label)
+                        <option value="{{ $key }}" @selected(old('role', 'tenant') === $key)>{{ $label }}</option>
+                    @endforeach
+                </x-input>
+                @if ($roleHelp !== null)
+                    @include('register::partials.role-help', ['text' => $roleHelp, 'missing' => false])
+                @else
+                    <span id="role-help"></span>
+                @endif
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+                <x-input label="Moving-in date" type="date" name="moved_in" required :value="old('moved_in', $today)" />
+                <x-input label="Until about (visitors and house-sitters, optional)" type="date" name="expected_until" :value="old('expected_until')" />
+            </div>
+
+            <div class="flex gap-2">
+                <x-button>Save</x-button>
+                <a href="/register/lots/{{ $household->lot_id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Cancel</a>
+            </div>
+        </form>
+    </x-card>
+@endsection

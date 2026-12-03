@@ -39,3 +39,21 @@ it('lets anyone see their own person, and the roll viewers see everyone', functi
         ->and(Gate::forUser($sitter)->allows('see-person', $other))->toBeFalse()
         ->and(Gate::forUser($secretary)->allows('see-person', $other))->toBeTrue();
 });
+
+it('does not let a withdrawn carer or a withdrawn cared-for person grant see-person', function () {
+    $user = User::factory()->level(AccessLevel::Neighbour)->create();
+    $carer = Person::factory()->create(['user_id' => $user->id]);
+    $child = Person::factory()->create(['carer_person_id' => $carer->id]);
+
+    expect(Gate::forUser($user)->allows('see-person', $child))->toBeTrue();
+
+    $child->withdraw('Entered by mistake');
+    expect(Gate::forUser($user->fresh())->allows('see-person', $child->fresh()))->toBeFalse();
+
+    $user2 = User::factory()->level(AccessLevel::Neighbour)->create();
+    $carer2 = Person::factory()->create(['user_id' => $user2->id]);
+    $child2 = Person::factory()->create(['carer_person_id' => $carer2->id]);
+    $carer2->withdraw('Entered by mistake');
+
+    expect(Gate::forUser($user2->fresh())->allows('see-person', $child2->fresh()))->toBeFalse();
+});

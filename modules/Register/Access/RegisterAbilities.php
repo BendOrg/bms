@@ -33,8 +33,11 @@ class RegisterAbilities
                 return true;
             }
 
-            return $person->carer_person_id !== null
+            // A withdrawn person, on either side, grants nothing.
+            return $person->withdrawn_at === null
+                && $person->carer_person_id !== null
                 && $user->person !== null
+                && $user->person->withdrawn_at === null
                 && $person->carer_person_id === $user->person->id;
         });
 

@@ -94,3 +94,35 @@ it('gives a log-in with no person no lots', function () {
 
     expect((new WhoLivesWhere)->visibleLotIds($user))->toBe([]);
 });
+
+it('leaves out lots that have been withdrawn', function () {
+    $user = User::factory()->level(AccessLevel::Neighbour)->create();
+    $person = Person::factory()->create(['user_id' => $user->id]);
+    $kept = Lot::factory()->create();
+    $gone = Lot::factory()->create();
+    $ownedGone = Lot::factory()->create();
+    Occupancy::factory()->create(['person_id' => $person->id, 'household_id' => Household::factory()->create(['lot_id' => $kept->id])->id, 'moved_in' => '2020-01-01']);
+    Occupancy::factory()->create(['person_id' => $person->id, 'household_id' => Household::factory()->create(['lot_id' => $gone->id])->id, 'moved_in' => '2020-01-01']);
+    LotOwner::factory()->create(['lot_id' => $ownedGone->id, 'person_id' => $person->id, 'owned_from' => '2019-01-01']);
+    $gone->withdraw('Entered by mistake');
+    $ownedGone->withdraw('Entered by mistake');
+
+    expect((new WhoLivesWhere)->visibleLotIds($user))->toBe([$kept->id]);
+});
+
+it('reads the day as a Bend local date whatever zone the caller gives', function () {
+    $person = Person::factory()->create();
+    $household = Household::factory()->create();
+    $lot = $household->lot;
+    $occupancy = Occupancy::factory()->create(['person_id' => $person->id, 'household_id' => $household->id, 'moved_in' => '2026-06-11']);
+    $owner = LotOwner::factory()->create(['lot_id' => $lot->id, 'person_id' => $person->id, 'owned_from' => '2026-06-11']);
+
+    // 20:00 UTC on the 10th is 06:00 on the 11th in Sydney.
+    $on = Carbon::parse('2026-06-10 20:00', 'UTC');
+    $where = new WhoLivesWhere;
+
+    expect($where->householdsOf($person, $on)->pluck('id')->all())->toBe([$household->id])
+        ->and($where->residentsOf($household, $on)->pluck('id')->all())->toBe([$occupancy->id])
+        ->and($where->ownersOf($lot, $on)->pluck('id')->all())->toBe([$owner->id])
+        ->and($on->toDateTimeString())->toBe('2026-06-10 20:00:00');
+});

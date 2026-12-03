@@ -3,6 +3,7 @@
 namespace Modules\Register\Register;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Modules\Register\Models\Household;
@@ -21,10 +22,12 @@ class WhoLivesWhere
     /** @return Collection<int, Household> */
     public function householdsOf(Person $person, CarbonInterface $on): Collection
     {
+        $day = $this->day($on);
+
         $ids = Occupancy::current()
             ->where('person_id', $person->id)
-            ->where('moved_in', '<=', $on->toDateString())
-            ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $on->toDateString()))
+            ->where('moved_in', '<=', $day)
+            ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $day))
             ->pluck('household_id');
 
         return Household::current()->whereIn('id', $ids)->orderBy('id')->get();
@@ -33,11 +36,13 @@ class WhoLivesWhere
     /** @return Collection<int, Occupancy> */
     public function residentsOf(Household $household, CarbonInterface $on): Collection
     {
+        $day = $this->day($on);
+
         return Occupancy::current()
             ->with('person')
             ->where('household_id', $household->id)
-            ->where('moved_in', '<=', $on->toDateString())
-            ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $on->toDateString()))
+            ->where('moved_in', '<=', $day)
+            ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $day))
             ->orderBy('id')
             ->get();
     }
@@ -45,11 +50,13 @@ class WhoLivesWhere
     /** @return Collection<int, LotOwner> */
     public function ownersOf(Lot $lot, CarbonInterface $on): Collection
     {
+        $day = $this->day($on);
+
         return LotOwner::current()
             ->with(['person', 'organisation.contact'])
             ->where('lot_id', $lot->id)
-            ->where('owned_from', '<=', $on->toDateString())
-            ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $on->toDateString()))
+            ->where('owned_from', '<=', $day)
+            ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $day))
             ->orderBy('id')
             ->get();
     }
@@ -82,6 +89,17 @@ class WhoLivesWhere
             ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $today))
             ->pluck('lot_id');
 
-        return $livedLots->merge($ownedLots)->unique()->sort()->values()->map(fn ($id) => (int) $id)->all();
+        return Lot::current()
+            ->whereIn('id', $livedLots->merge($ownedLots)->unique())
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    /** The Bend local date of a moment, without touching the caller's object. */
+    private function day(CarbonInterface $on): string
+    {
+        return CarbonImmutable::instance($on)->timezone('Australia/Sydney')->toDateString();
     }
 }
