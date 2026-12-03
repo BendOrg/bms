@@ -4,57 +4,80 @@
 # Usage: PHP_BIN=/path/to/php scripts/cron-deploy.sh <app-path>
 set -euo pipefail
 
-app="${1:?usage: cron-deploy.sh <app-path>}"
-php_bin="${PHP_BIN:-php}"
-queue="$app/deploy-queue"
-log="$app/storage/logs/deploy.log"
+# Everything lives in main, and the script exits after calling it, so an FTP
+# overwrite of this file mid-run cannot make bash execute a truncated script.
+main() {
+  local app="${1:?usage: cron-deploy.sh <app-path>}"
+  local php_bin="${PHP_BIN:-php}"
+  local queue="$app/deploy-queue"
+  local log="$app/storage/logs/deploy.log"
+  local sha state_first
 
-mkdir -p "$queue" "$app/storage/logs"
+  mkdir -p "$queue" "$app/storage/logs"
 
-# One run at a time: a slow migration must not be overlapped by the next minute.
-exec 9>"$queue/.lock"
-flock -n 9 || exit 0
+  # One run at a time: a slow migration must not be overlapped by the next minute.
+  exec 9>"$queue/.lock"
+  flock -n 9 || return 0
 
-say() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$log"; }
+  say() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$log"; }
 
-write_state() { # contents (may be multi-line)
-  printf '%s\n' "$1" >"$queue/state.tmp"
-  mv "$queue/state.tmp" "$queue/state"
-}
+  write_state() { # contents (may be multi-line)
+    printf '%s\n' "$1" >"$queue/state.tmp"
+    mv "$queue/state.tmp" "$queue/state"
+  }
 
-read_sha() { # request file -> sha, empty if the upload is not complete yet
-  tr -dc 'A-Za-z0-9' <"$1"
-}
+  write_failed() { # sha, reason
+    say "deploy $1 FAILED: $2"
+    write_state "failed $1
+$(tail -n 40 "$log")"
+  }
 
-if [ -f "$queue/request-down" ]; then
-  sha=$(read_sha "$queue/request-down")
-  if [ -n "$sha" ]; then
-    say "down requested for $sha"
-    if [ -f "$app/artisan" ]; then
-      "$php_bin" "$app/artisan" down --retry=60 >>"$log" 2>&1 || say "artisan down failed (continuing)"
-    else
-      say "no artisan yet, first deploy: skipping down"
+  # Sets $sha to the request's commit SHA. Returns 1 (leaving the file for the
+  # next run, it may still be uploading) unless it is exactly 40 hex digits.
+  read_sha() { # request file
+    sha=$(tr -d ' \t\r\n' <"$1")
+    if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+      say "ignoring $(basename "$1"): content is not a 40-digit commit SHA yet"
+      return 1
     fi
-    write_state "down $sha"
+  }
+
+  if [ -f "$queue/request-down" ] && read_sha "$queue/request-down"; then
+    say "down requested for $sha"
+    if [ -f "$queue/request-finish" ]; then
+      say "discarding stale finish for $(tr -d ' \t\r\n' <"$queue/request-finish")"
+      rm -f "$queue/request-finish"
+    fi
+    if [ ! -f "$app/artisan" ]; then
+      say "no artisan yet, first deploy: skipping down"
+      write_state "down $sha"
+    elif "$php_bin" "$app/artisan" down --retry=60 >>"$log" 2>&1; then
+      write_state "down $sha"
+    else
+      write_failed "$sha" "artisan down failed"
+    fi
     rm -f "$queue/request-down"
   fi
-fi
 
-if [ -f "$queue/request-finish" ]; then
-  sha=$(read_sha "$queue/request-finish")
-  if [ -n "$sha" ]; then
+  if [ -f "$queue/request-finish" ] && read_sha "$queue/request-finish"; then
     say "finish requested for $sha"
-    cd "$app"
-    if "$php_bin" artisan migrate --force >>"$log" 2>&1 \
-      && "$php_bin" artisan optimize >>"$log" 2>&1 \
-      && "$php_bin" artisan up >>"$log" 2>&1; then
-      say "deploy $sha done"
-      write_state "done $sha"
+    state_first=$(head -n1 "$queue/state" 2>/dev/null || true)
+    if [ "$state_first" != "down $sha" ]; then
+      write_failed "$sha" "stale or unexpected finish request (state was '${state_first:-none}')"
     else
-      say "deploy $sha FAILED; site left in maintenance"
-      write_state "failed $sha
-$(tail -n 40 "$log")"
+      cd "$app"
+      if "$php_bin" artisan migrate --force >>"$log" 2>&1 \
+        && "$php_bin" artisan optimize >>"$log" 2>&1 \
+        && "$php_bin" artisan up >>"$log" 2>&1; then
+        say "deploy $sha done"
+        write_state "done $sha"
+      else
+        write_failed "$sha" "site left in maintenance"
+      fi
     fi
     rm -f "$queue/request-finish"
   fi
-fi
+}
+
+main "$@"
+exit

@@ -35,8 +35,14 @@ case "$cmd" in
     interval="${POLL_INTERVAL:-10}"
     timeout="${POLL_TIMEOUT:-180}"
     waited=0
+    last_err=""
     while :; do
-      state=$(curl_ftp "$url_base/state" 2>/dev/null || true)
+      if state=$(curl_ftp "$url_base/state" 2>"$work/err"); then
+        last_err=""
+      else
+        state=""
+        last_err=$(tr '\n' ' ' <"$work/err")
+      fi
       first=${state%%$'\n'*}
       IFS=, read -ra want <<<"$prefixes"
       for p in "${want[@]}"; do
@@ -50,7 +56,7 @@ case "$cmd" in
         fi
       done
       if [ "$waited" -ge "$timeout" ]; then
-        echo "server cron did not answer: check the cron job in cPanel (waited ${timeout}s for '$prefixes $sha', last state: '${first:-none}')" >&2
+        echo "server cron did not answer: check the cron job in cPanel (waited ${timeout}s for '$prefixes $sha', last state: '${first:-none}', last FTP error: '${last_err:-none}')" >&2
         exit 1
       fi
       sleep "$interval"

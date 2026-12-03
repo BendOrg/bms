@@ -77,7 +77,7 @@ jobs:
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
-        run: bash scripts/deploy-marker.sh wait down "$GITHUB_SHA"
+        run: bash scripts/deploy-marker.sh wait down,failed "$GITHUB_SHA"
 
       - name: Upload changed files
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5

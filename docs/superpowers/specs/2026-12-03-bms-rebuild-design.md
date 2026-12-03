@@ -83,7 +83,7 @@ A GitHub Actions workflow runs on every push to either branch:
 4. Upload a "finish" request. The cron job runs `php artisan migrate --force`, rebuilds Laravel's caches and takes the site out of maintenance, then writes back "done" or "failed" with the tail of its log. A failure leaves the site in maintenance and turns the workflow red.
 5. Check the live site with a smoke test.
 
-Each deploy waits up to about a minute at steps 2 and 4. Nothing new is reachable from the web, since the requests and answers travel only over FTP.
+Each deploy waits up to about a minute at steps 2 and 4 (the workflow gives up after three minutes and fails). Nothing new is reachable from the web, since the requests and answers travel only over FTP.
 
 Pull requests also run the tests, so a reviewer sees whether a change passes before reading it.
 

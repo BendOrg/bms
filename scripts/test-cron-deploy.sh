@@ -12,6 +12,7 @@ cat >"$stub" <<'STUB'
 # records "<command>" (the artisan arguments); fails migrate when FAIL_MIGRATE=1
 echo "${*:2}" >>"$CALLS"
 if [ "${FAIL_MIGRATE:-0}" = 1 ] && [ "$2" = migrate ]; then echo "migration error"; exit 1; fi
+if [ "${FAIL_DOWN:-0}" = 1 ] && [ "$2" = down ]; then echo "down error"; exit 1; fi
 STUB
 chmod +x "$stub"
 
@@ -31,33 +32,68 @@ new_app() {
 run() { PHP_BIN="$stub" bash "$here/cron-deploy.sh" "$app"; }
 calls() { tr '\n' ';' <"$CALLS"; }
 
+A=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+B=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+q() { echo "$app/deploy-queue/$1"; }
+gone() { [ ! -e "$(q "$2")" ] && ok "$1" || bad "$1 (file remains)"; }
+
 new_app 1 artisan
 run
 expect "no request: no php calls" "$(calls)" ""
-[ ! -e "$app/deploy-queue/state" ] && ok "no request: state untouched" || bad "no request: state created"
+[ ! -e "$(q state)" ] && ok "no request: state untouched" || bad "no request: state created"
 
 new_app 2
-echo abc123 >"$app/deploy-queue/request-down"; run
+echo $A >"$(q request-down)"; run
 expect "down without artisan: no down call" "$(calls)" ""
-expect "down without artisan: state" "$(cat "$app/deploy-queue/state")" "down abc123"
-[ ! -e "$app/deploy-queue/request-down" ] && ok "down request deleted" || bad "down request remains"
+expect "down without artisan: state" "$(cat "$(q state)")" "down $A"
+gone "down without artisan: request deleted" request-down
 
 new_app 3 artisan
-echo abc123 >"$app/deploy-queue/request-down"; run
+echo $A >"$(q request-down)"; run
 expect "down with artisan: down called" "$(calls)" "down --retry=60;"
+expect "down with artisan: state" "$(cat "$(q state)")" "down $A"
+gone "down with artisan: request deleted" request-down
 
 new_app 4 artisan
-echo def456 >"$app/deploy-queue/request-finish"; run
+echo $A >"$(q state)" ; echo "down $A" >"$(q state)"
+echo $A >"$(q request-finish)"; run
 expect "finish ok: order" "$(calls)" "migrate --force;optimize;up;"
-expect "finish ok: state" "$(cat "$app/deploy-queue/state")" "done def456"
-[ ! -e "$app/deploy-queue/request-finish" ] && ok "finish request deleted" || bad "finish request remains"
+expect "finish ok: state" "$(cat "$(q state)")" "done $A"
+gone "finish ok: request deleted" request-finish
 
 new_app 5 artisan
-echo def456 >"$app/deploy-queue/request-finish"; FAIL_MIGRATE=1 run
-expect "finish failed: up not called" "$(calls)" "migrate --force;"
-expect "finish failed: state first line" "$(head -n1 "$app/deploy-queue/state")" "failed def456"
-grep -q "migration error" "$app/deploy-queue/state" && ok "finish failed: log tail in state" || bad "finish failed: no log tail"
-[ ! -e "$app/deploy-queue/request-finish" ] && ok "failed request deleted" || bad "failed request remains"
+echo "down $A" >"$(q state)"
+echo $A >"$(q request-finish)"; FAIL_MIGRATE=1 run
+expect "migrate fails: up not called" "$(calls)" "migrate --force;"
+expect "migrate fails: state first line" "$(head -n1 "$(q state)")" "failed $A"
+grep -q "migration error" "$(q state)" && ok "migrate fails: log tail in state" || bad "migrate fails: no log tail"
+gone "migrate fails: request deleted" request-finish
+
+new_app 6 artisan
+echo $B >"$(q request-down)"; echo $A >"$(q request-finish)"; run
+expect "stale finish: no migrate/up, only down" "$(calls)" "down --retry=60;"
+expect "stale finish: state is the new down" "$(cat "$(q state)")" "down $B"
+gone "stale finish: finish deleted" request-finish
+gone "stale finish: down deleted" request-down
+
+new_app 7 artisan
+echo "down $B" >"$(q state)"; echo $A >"$(q request-finish)"; run
+expect "unexpected finish: nothing run" "$(calls)" ""
+expect "unexpected finish: state" "$(head -n1 "$(q state)")" "failed $A"
+gone "unexpected finish: request deleted" request-finish
+
+new_app 8 artisan
+echo $A >"$(q request-down)"; FAIL_DOWN=1 run
+expect "down fails: state" "$(head -n1 "$(q state)")" "failed $A"
+grep -q "down error" "$(q state)" && ok "down fails: log tail in state" || bad "down fails: no log tail"
+gone "down fails: request deleted" request-down
+
+new_app 9 artisan
+echo "abc" >"$(q request-down)"; run
+expect "bad sha: nothing run" "$(calls)" ""
+[ -e "$(q request-down)" ] && ok "bad sha: request left for next run" || bad "bad sha: request removed"
+[ ! -e "$(q state)" ] && ok "bad sha: state untouched" || bad "bad sha: state written"
+
 
 [ "$failures" -eq 0 ] || { echo "$failures check(s) failed" >&2; exit 1; }
 echo "All cron-deploy checks passed"
