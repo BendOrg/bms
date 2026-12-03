@@ -4,15 +4,16 @@ namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\AccessLevel;
-use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Logins\InviteUser;
 use Modules\Register\Models\Group;
@@ -42,6 +43,7 @@ class PersonController extends Controller
             'children' => Person::current()->where('carer_person_id', $person->id)->orderBy('first_name')->get(),
             'showContacts' => $isSelf || $isCarer || Gate::allows('view-contacts'),
             'showBirthDate' => $isSelf || Gate::allows('view-birthdates'),
+            'linkable' => $person->user_id === null && Gate::allows('edit-register') ? $this->linkableLogins() : collect(),
         ]);
     }
 
@@ -98,16 +100,16 @@ class PersonController extends Controller
             'groups.*' => ['integer', Rule::exists('groups', 'id')->whereNull('withdrawn_at')],
         ]);
 
-        // The log-in is by email. Only a resident's log-in follows the register: an officer's
-        // log-in email is theirs to change, or an editor could take over the account.
+        // The log-in is by email (ruling G3). The register may move it only while the invitation is unused:
+        // once someone has set a password the address is theirs, or an editor could take the account over.
         $login = null;
         $asked = array_key_exists('email', $data)
             && ($data['email'] === null ? $person->email !== null : Str::lower($data['email']) !== Str::lower((string) $person->email));
         if ($person->user_id !== null && $asked) {
             $login = $person->user;
             $changed = $data['email'] === null || Str::lower($data['email']) !== Str::lower($login->email);
-            if ($changed && ! in_array($login->access_level, [AccessLevel::Neighbour, AccessLevel::HouseSitter], true)) {
-                throw ValidationException::withMessages(['email' => "This person has an officer's log-in; they change their email on My details."]);
+            if ($changed && $login->password_set_at !== null) {
+                throw ValidationException::withMessages(['email' => 'They have already set a password; they change their email on My details.']);
             }
             if ($data['email'] === null) {
                 throw ValidationException::withMessages(['email' => 'This person has a log-in, which is by email, so the email cannot be blank.']);
@@ -144,10 +146,21 @@ class PersonController extends Controller
             throw ValidationException::withMessages(['email' => "Another log-in already uses {$email}."]);
         }
 
-        [$user, $sent] = $inviteUser($person->name(), $email, AccessLevel::Neighbour, $request->user());
+        // The log-in and the link to it are saved together; the invitation goes out once both have committed.
+        $inviter = $request->user();
+        $user = DB::transaction(function () use ($person, $email, $inviteUser, $inviter) {
+            $fresh = Person::current()->lockForUpdate()->findOrFail($person->id);
+            if ($fresh->user_id !== null) {
+                throw ValidationException::withMessages(['email' => "{$fresh->name()} already has a log-in."]);
+            }
 
-        $person->user_id = $user->id;
-        $person->save();
+            $user = $inviteUser->create($fresh->name(), $email, AccessLevel::Neighbour, $inviter);
+            $fresh->user_id = $user->id;
+            $fresh->save();
+
+            return $user;
+        }, 3);
+        $sent = $inviteUser->send($user, $inviter);
 
         return redirect("/register/people/{$person->id}")->with(
             $sent ? 'status' : 'warning',
@@ -155,6 +168,45 @@ class PersonController extends Controller
                 ? "A log-in was created and an invitation sent to {$email}."
                 : "A log-in was created, but the invitation could not be sent to {$email}. Use Send a new password link on the Log-ins page."
         );
+    }
+
+    /** Links a log-in that already exists (an officer's, say) to this person (ruling 3). */
+    public function linkLogin(Request $request, int $person): RedirectResponse
+    {
+        Gate::authorize('edit-register');
+        $person = Person::current()->findOrFail($person);
+
+        $data = $request->validate(['user_id' => ['required', 'integer']], [
+            'user_id.required' => 'Choose the log-in to link.',
+            'user_id.integer' => 'Choose the log-in to link.',
+        ]);
+        $taken = 'That log-in already belongs to someone in the register.';
+
+        try {
+            $login = DB::transaction(function () use ($person, $data, $taken) {
+                $fresh = Person::current()->lockForUpdate()->findOrFail($person->id);
+                if ($fresh->user_id !== null) {
+                    throw ValidationException::withMessages(['user_id' => "{$fresh->name()} already has a log-in."]);
+                }
+                $login = User::query()->whereKey($data['user_id'])->where('active', true)->whereNull('withdrawn_at')->first();
+                if ($login === null) {
+                    throw ValidationException::withMessages(['user_id' => 'Choose a log-in that is switched on.']);
+                }
+                // Withdrawn people keep their link too: people.user_id is unique.
+                if (Person::query()->where('user_id', $login->id)->exists()) {
+                    throw ValidationException::withMessages(['user_id' => $taken]);
+                }
+
+                $fresh->user_id = $login->id;
+                $fresh->save();
+
+                return $login;
+            }, 3);
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['user_id' => $taken]);
+        }
+
+        return redirect("/register/people/{$person->id}")->with('status', "{$person->name()} is now linked to the log-in {$login->email}.");
     }
 
     public function withdraw(Request $request, int $person): RedirectResponse
@@ -192,7 +244,19 @@ class PersonController extends Controller
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, Person>
+     * Log-ins that are switched on and that no person (current or withdrawn) links to.
+     *
+     * @return Collection<int, User>
+     */
+    private function linkableLogins()
+    {
+        return User::query()->where('active', true)->whereNull('withdrawn_at')
+            ->whereNotIn('id', Person::query()->whereNotNull('user_id')->select('user_id'))
+            ->orderBy('name')->get();
+    }
+
+    /**
+     * @return Collection<int, Person>
      */
     private function carers(?Person $except)
     {

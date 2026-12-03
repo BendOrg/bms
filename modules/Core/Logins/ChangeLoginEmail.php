@@ -3,6 +3,7 @@
 namespace Modules\Core\Logins;
 
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -27,11 +28,17 @@ class ChangeLoginEmail
             throw ValidationException::withMessages(['email' => "Another log-in already uses {$new}."]);
         }
 
-        DB::transaction(function () use ($user, $new, $old, $actor) {
-            $user->email = $new;
-            $user->save();
-            AuditTrail::record('core', 'email_change', "{$actor->name} changed {$user->name}'s log-in email.", $user, ['email' => $old], ['email' => $new]);
-        });
+        try {
+            DB::transaction(function () use ($user, $new, $old, $actor) {
+                $user->email = $new;
+                $user->save();
+                AuditTrail::record('core', 'email_change', "{$actor->name} changed {$user->name}'s log-in email.", $user, ['email' => $old], ['email' => $new]);
+            });
+        } catch (UniqueConstraintViolationException) {
+            // Another log-in took the address between the check and the save.
+            $user->email = $old;
+            throw ValidationException::withMessages(['email' => "Another log-in already uses {$new}."]);
+        }
 
         // After commit, so a change that rolls back tells nobody.
         DB::afterCommit(function () use ($user, $old, $new) {

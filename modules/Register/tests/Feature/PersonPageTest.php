@@ -280,21 +280,48 @@ it('changes the linked log-in email with the person email, and refuses one in us
     Mail::assertSent(LoginEmailChanged::class, 1);
 });
 
-it('does not let the register form change an officer log-in email', function () {
+it('refuses to move a log-in email once its password is set, whatever the level (ruling G3)', function (AccessLevel $level) {
     Mail::fake();
     personUser(AccessLevel::Secretary);
-    foreach ([AccessLevel::Treasurer, AccessLevel::Secretary, AccessLevel::Auditor] as $level) {
-        $login = User::factory()->level($level)->create(['email' => "officer-{$level->value}@example.test"]);
-        $person = Person::factory()->create(['user_id' => $login->id, 'email' => $login->email]);
+    $login = User::factory()->level($level)->create(['email' => 'theirs@example.test', 'password_set_at' => now()]);
+    $person = Person::factory()->create(['user_id' => $login->id, 'email' => $login->email]);
 
-        $this->patch("/register/people/{$person->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => 'taken-over@example.test'])
-            ->assertSessionHasErrors(['email' => "This person has an officer's log-in; they change their email on My details."]);
-        expect($login->fresh()->email)->toBe("officer-{$level->value}@example.test")->and($person->fresh()->email)->toBe($login->email);
+    $this->patch("/register/people/{$person->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => 'taken-over@example.test'])
+        ->assertSessionHasErrors(['email' => 'They have already set a password; they change their email on My details.']);
+    expect($login->fresh()->email)->toBe('theirs@example.test')->and($person->fresh()->email)->toBe('theirs@example.test');
 
-        // Other details still save when the email is unchanged.
-        $this->patch("/register/people/{$person->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => $login->email])->assertSessionHasNoErrors();
-        expect($person->fresh()->first_name)->toBe('A');
-    }
+    // Other details still save when the email is unchanged.
+    $this->patch("/register/people/{$person->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => 'theirs@example.test'])->assertSessionHasNoErrors();
+    expect($person->fresh()->first_name)->toBe('A');
+    Mail::assertNothingSent();
+})->with([AccessLevel::Treasurer, AccessLevel::Secretary, AccessLevel::Auditor, AccessLevel::Neighbour, AccessLevel::HouseSitter]);
+
+it('moves an unused invitation with the register email, at any level, and tells the old address', function (AccessLevel $level) {
+    Mail::fake();
+    personUser(AccessLevel::Secretary);
+    $login = User::factory()->level($level)->create(['email' => 'typo@example.test', 'password_set_at' => null]);
+    $person = Person::factory()->create(['user_id' => $login->id, 'email' => $login->email]);
+
+    $this->patch("/register/people/{$person->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => 'Right@Example.test'])
+        ->assertSessionHasNoErrors();
+
+    expect($login->fresh()->email)->toBe('right@example.test')->and($person->fresh()->email)->toBe('right@example.test');
+    Mail::assertSent(LoginEmailChanged::class, fn ($m) => $m->hasTo('typo@example.test') && $m->newEmail === 'right@example.test');
+})->with([AccessLevel::Treasurer, AccessLevel::Secretary, AccessLevel::Neighbour]);
+
+it('does not let a demoted officer log-in be taken over by changing the register email', function () {
+    Mail::fake();
+    personUser(AccessLevel::Secretary);
+    $login = User::factory()->level(AccessLevel::Treasurer)->create(['email' => 'treasurer@example.test', 'password_set_at' => now()]);
+    $person = Person::factory()->create(['user_id' => $login->id, 'email' => $login->email]);
+
+    // The level drops to neighbour (by whoever may change levels); the address still is not the register's to move.
+    $login->access_level = AccessLevel::Neighbour;
+    $login->save();
+
+    $this->patch("/register/people/{$person->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => 'attacker@example.test'])
+        ->assertSessionHasErrors('email');
+    expect($login->fresh()->email)->toBe('treasurer@example.test');
     Mail::assertNothingSent();
 });
 
@@ -316,7 +343,7 @@ it('refuses to withdraw a person whose log-in is still active', function () {
 it('does not refuse an officer-linked save whose email equals the person own stored email', function () {
     Mail::fake();
     personUser(AccessLevel::Secretary);
-    $login = User::factory()->level(AccessLevel::Treasurer)->create(['email' => 'login@example.test']);
+    $login = User::factory()->level(AccessLevel::Treasurer)->create(['email' => 'login@example.test', 'password_set_at' => now()]);
     $person = Person::factory()->create(['user_id' => $login->id, 'email' => 'stored@example.test']);
 
     $this->patch("/register/people/{$person->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => 'stored@example.test'])
@@ -328,3 +355,82 @@ it('does not refuse an officer-linked save whose email equals the person own sto
     $this->patch("/register/people/{$person->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => 'other@example.test'])
         ->assertSessionHasErrors('email');
 });
+
+it('creates the log-in and the link together, and sends nothing when the link fails', function () {
+    Mail::fake();
+    $secretary = personUser(AccessLevel::Secretary);
+    $person = Person::factory()->create(['email' => 'atomic@example.test']);
+    Person::saving(function (Person $p) {
+        if ($p->isDirty('user_id')) {
+            throw new RuntimeException('Link failed');
+        }
+    });
+
+    $this->post("/register/people/{$person->id}/invite")->assertServerError();
+
+    expect(User::where('email', 'atomic@example.test')->exists())->toBeFalse()
+        ->and($person->fresh()->user_id)->toBeNull()
+        ->and(AuditEntry::where('action', 'invite')->count())->toBe(0);
+    Mail::assertNothingSent();
+});
+
+it('lists switched-on log-ins no person links to, officers included, for a person without one', function () {
+    personUser(AccessLevel::Secretary);
+    $treasurer = User::factory()->level(AccessLevel::Treasurer)->create(['name' => 'Made-up Treasurer']);
+    $linked = User::factory()->create(['name' => 'Made-up Linked']);
+    Person::factory()->create(['user_id' => $linked->id]);
+    User::factory()->create(['name' => 'Made-up Off', 'active' => false]);
+    $person = Person::factory()->create();
+
+    $this->get("/register/people/{$person->id}")->assertOk()
+        ->assertSee('Or link a log-in they already have')
+        ->assertSee('Made-up Treasurer')
+        ->assertDontSee('Made-up Linked')
+        ->assertDontSee('Made-up Off');
+
+    $person->user_id = $treasurer->id;
+    $person->save();
+    $this->get("/register/people/{$person->id}")->assertDontSee('Or link a log-in they already have');
+});
+
+it("links an officer's existing log-in to a person, audited", function (AccessLevel $level) {
+    personUser(AccessLevel::Secretary);
+    $officer = User::factory()->level($level)->create(['email' => 'officer@example.test', 'password_set_at' => now()]);
+    $person = Person::factory()->create();
+
+    $this->post("/register/people/{$person->id}/link-login", ['user_id' => $officer->id])
+        ->assertRedirect("/register/people/{$person->id}")->assertSessionHasNoErrors();
+
+    expect($person->fresh()->user_id)->toBe($officer->id)
+        ->and($officer->fresh()->email)->toBe('officer@example.test');
+    $entry = AuditEntry::where('subject_type', $person->getMorphClass())->where('subject_id', $person->id)->where('action', 'update')->sole();
+    expect($entry->after_values)->toBe(['user_id' => $officer->id]);
+})->with([AccessLevel::Treasurer, AccessLevel::Secretary]);
+
+it('refuses to link a log-in that is already linked, switched off, or to a person who has one', function () {
+    personUser(AccessLevel::Secretary);
+    $taken = User::factory()->create();
+    $gone = Person::factory()->create(['user_id' => $taken->id]);
+    $gone->withdraw('Typed twice');
+    $off = User::factory()->create(['active' => false]);
+    $free = User::factory()->create();
+    $person = Person::factory()->create();
+    $hasOne = Person::factory()->create(['user_id' => User::factory()->create()->id]);
+
+    $this->post("/register/people/{$person->id}/link-login", ['user_id' => $taken->id])
+        ->assertSessionHasErrors(['user_id' => 'That log-in already belongs to someone in the register.']);
+    $this->post("/register/people/{$person->id}/link-login", ['user_id' => $off->id])->assertSessionHasErrors('user_id');
+    $this->post("/register/people/{$person->id}/link-login", [])->assertSessionHasErrors('user_id');
+    $this->post("/register/people/{$hasOne->id}/link-login", ['user_id' => $free->id])->assertSessionHasErrors('user_id');
+
+    expect($person->fresh()->user_id)->toBeNull()->and($hasOne->fresh()->user_id)->not->toBe($free->id);
+});
+
+it('keeps those who do not edit the register from linking a log-in', function (AccessLevel $level) {
+    personUser($level);
+    $login = User::factory()->create();
+    $person = Person::factory()->create();
+
+    $this->post("/register/people/{$person->id}/link-login", ['user_id' => $login->id])->assertForbidden();
+    expect($person->fresh()->user_id)->toBeNull();
+})->with([AccessLevel::Neighbour, AccessLevel::Convenor, AccessLevel::Bookkeeper, AccessLevel::Auditor]);

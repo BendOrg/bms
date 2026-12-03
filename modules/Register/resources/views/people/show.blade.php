@@ -127,6 +127,18 @@
                 @csrf
                 <x-button variant="secondary">Invite to log in</x-button>
             </form>
+            @if ($linkable->isNotEmpty())
+                <form method="POST" action="/register/people/{{ $person->id }}/link-login" class="mt-3 flex flex-wrap items-end gap-2">
+                    @csrf
+                    <x-input label="Or link a log-in they already have" type="select" name="user_id" required>
+                        <option value="">Choose a log-in</option>
+                        @foreach ($linkable as $login)
+                            <option value="{{ $login->id }}">{{ $login->name }} ({{ $login->email }}, {{ $login->access_level->label() }})</option>
+                        @endforeach
+                    </x-input>
+                    <x-button variant="secondary">Link</x-button>
+                </form>
+            @endif
         @endif
 
         <x-section-heading tone="amber">Withdraw</x-section-heading>
