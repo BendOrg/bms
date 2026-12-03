@@ -1,12 +1,14 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Register\Http\Controllers\FinalAccountController;
 use Modules\Register\Http\Controllers\HouseholdController;
 use Modules\Register\Http\Controllers\LotController;
 use Modules\Register\Http\Controllers\OccupancyController;
 use Modules\Register\Http\Controllers\OverviewController;
 use Modules\Register\Http\Controllers\OwnershipController;
 use Modules\Register\Http\Controllers\PersonController;
+use Modules\Register\Http\Controllers\ResidentsCsvController;
 
 Route::middleware('auth')->group(function () {
     Route::get('/register', [OverviewController::class, 'index']);
@@ -38,6 +40,10 @@ Route::middleware('auth')->group(function () {
     Route::patch('/register/people/{person}/edit', [PersonController::class, 'update'])->whereNumber('person');
     Route::post('/register/people/{person}/invite', [PersonController::class, 'invite'])->whereNumber('person');
     Route::post('/register/people/{person}/withdraw', [PersonController::class, 'withdraw'])->whereNumber('person');
+
+    Route::get('/register/final-accounts', [FinalAccountController::class, 'index']);
+    Route::patch('/register/final-accounts/{finalAccount}/done', [FinalAccountController::class, 'done'])->whereNumber('finalAccount');
+    Route::get('/register/residents.csv', ResidentsCsvController::class);
 
     Route::get('/register/role-help', [OccupancyController::class, 'roleHelp']);
 });

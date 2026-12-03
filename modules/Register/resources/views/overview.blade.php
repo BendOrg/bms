@@ -28,6 +28,9 @@
             class="min-w-60 flex-1 rounded-lg border border-bend-line bg-white px-3 py-1.5"
             hx-get="/register/search" hx-trigger="input changed delay:250ms, search" hx-target="#lot-rows" hx-swap="innerHTML">
         <x-button>Search</x-button>
+        @can('view-contacts')
+            <a href="/register/residents.csv" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Download (CSV)</a>
+        @endcan
         @can('edit-register')
             <a href="/register/lots/create" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Add a lot</a>
         @endcan
