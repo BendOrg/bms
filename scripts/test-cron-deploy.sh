@@ -32,6 +32,9 @@ case "$2" in
     mkdir -p "$rel_dir/bootstrap/cache"
     (umask 022; echo "<?php return ['key' => 'secret'];" >"$rel_dir/bootstrap/cache/config.php")
     ;;
+  migrate:fresh)
+    if [ "${FAIL_SEED:-0}" = 1 ]; then echo "seed error"; exit 1; fi
+    ;;
   up) rm -f "$rel_dir/storage/framework/down" ;;
 esac
 if [ -n "${SELF_COPY:-}" ] && [ "$2" = down ]; then
@@ -530,7 +533,98 @@ deploy_ok "$A"; release "$B"; request "$B"; FAIL_MIGRATE=1 run
 check "later deploy, migrate fails: says the site is left in maintenance" \
   bash -c 'head -n1 "$1" | grep -q "site left in maintenance on releases/"' _ "$(q state)"
 
-echo "--- 20. deploy-marker.sh"
+echo "--- 20. reset staging data (request-seed)"
+seed_request() { echo "$1" >"$(q request-seed)"; }
+set_env() { printf '%s\n' "$@" >"$app/.env"; }
+deployed_app() { # name, .env lines...
+  local n="$1"; shift
+  new_app "$n"
+  deploy_ok "$A"
+  : >"$CALLS"; rm -f "$(q state)"
+  set_env "$@"
+}
+SEED_CALLS="$A down --retry=60;$A migrate:fresh --seed --force;$A up;"
+
+deployed_app 20a "APP_KEY=x" "APP_ENV=staging"
+seed_request "$B"; run
+expect "seed on staging: state" "$(state1)" "done $B"
+expect "seed on staging: down, migrate:fresh --seed, up on the current release" "$(calls)" "$SEED_CALLS"
+gone "seed on staging: request removed" request-seed
+expect "seed on staging: current unchanged" "$(current)" "releases/$A"
+check "seed on staging: logged" logged "seed $B done"
+
+for form in 'APP_ENV="staging"' "APP_ENV='staging'" ' APP_ENV = staging ' $'APP_ENV=staging\r'; do
+  deployed_app 20b "APP_ENV=production" "$form"
+  seed_request "$B"; run
+  expect "seed with .env line [$form]: state" "$(state1)" "done $B"
+done
+
+for envlines in "APP_ENV=production" "APP_ENV=local" "APP_ENV=staging2" "APP_ENV=" "APP_KEY=x" "#APP_ENV=staging" "APP_ENV=staging
+APP_ENV=production"; do
+  deployed_app 20c $envlines
+  seed_request "$B"; run
+  expect "seed refused for [$(echo $envlines | tr '\n' ' ')]: state" "$(state_head)" "failed $B"
+  expect "seed refused for [$(echo $envlines | tr '\n' ' ')]: no artisan calls" "$(calls)" ""
+  gone "seed refused: request removed" request-seed
+done
+deployed_app 20d "APP_ENV=production"
+seed_request "$B"; run
+expect "seed refused on production: reason" "$(state1)" "failed $B seeding refused: APP_ENV is 'production', not staging"
+new_app 20e
+rm -f "$app/.env"
+deploy_ok "$A"; : >"$CALLS"; rm -f "$(q state)"; rm -f "$app/.env"
+seed_request "$B"; run
+expect "seed refused without .env: reason" "$(state1)" "failed $B seeding refused: APP_ENV is '', not staging"
+expect "seed refused without .env: no artisan calls" "$(calls)" ""
+
+deployed_app 20f "APP_ENV=staging"
+release "$C"; request "$C"; seed_request "$B"
+touch -d '1 minute ago' "$(q request-seed)"
+# Deploy C goes first; the seed request is not touched in that minute.
+run
+expect "seed waits for a queued deploy: deploy ran" "$(state1)" "done $C"
+there "seed waits for a queued deploy: request-seed stays" request-seed
+check "seed waits for a queued deploy: no seed call" bash -c '! grep -q migrate:fresh "$1"' _ "$CALLS"
+: >"$CALLS"; run
+expect "seed runs the next minute: state" "$(state1)" "done $B"
+expect "seed runs the next minute: on the new current" "$(calls)" "$C down --retry=60;$C migrate:fresh --seed --force;$C up;"
+
+deployed_app 20g "APP_ENV=staging"
+seed_request "not-a-token"; run
+expect "seed, bad token, fresh: no calls" "$(calls)" ""
+there "seed, bad token, fresh: request stays" request-seed
+check "seed, bad token: state untouched" test ! -e "$(q state)"
+touch -d '11 minutes ago' "$(q request-seed)"; run
+gone "seed, bad token after 10 min: request deleted" request-seed
+expect "seed, bad token: still no calls" "$(calls)" ""
+
+deployed_app 20h "APP_ENV=staging"
+seed_request "$B"; touch -d '16 minutes ago' "$(q request-seed)"; run
+expect "seed too old: state" "$(state1)" "failed $B request too old (cron was not running?)"
+expect "seed too old: no artisan calls" "$(calls)" ""
+gone "seed too old: request removed" request-seed
+
+deployed_app 20i "APP_ENV=staging"
+seed_request "$B"; FAIL_SEED=1 run
+expect "seed fails: state" "$(state_head)" "failed $B"
+check "seed fails: reason" grep -q "migrate:fresh --seed failed" "$(q state)"
+check "seed fails: log tail in the state" grep -q "seed error" "$(q state)"
+expect "seed fails: up still runs" "$(calls)" "$SEED_CALLS"
+check "seed fails: site not left in maintenance" test ! -e "$app/storage/framework/down"
+gone "seed fails: request removed" request-seed
+
+deployed_app 20j "APP_ENV=staging"
+seed_request "$B"; FAIL_DOWN=1 run
+expect "seed, down fails: state" "$(state_head)" "failed $B"
+expect "seed, down fails: nothing else runs" "$(calls)" "$A down --retry=60;"
+
+new_app 20k
+echo "APP_ENV=staging" >"$app/.env"
+seed_request "$B"; run
+expect "seed with no release: state" "$(state1)" "failed $B seeding needs a deployed release, and current is not one; deploy first"
+expect "seed with no release: no artisan calls" "$(calls)" ""
+
+echo "--- 21. deploy-marker.sh"
 # A fake curl on PATH plays the FTP server: a folder, uploads with -T, the
 # post-transfer quote commands (-Q "-RNFR ...", -Q "-RNTO ..."), and downloads.
 fakecurl="$tmp/fakebin-curl"; server="$tmp/ftp-server"
