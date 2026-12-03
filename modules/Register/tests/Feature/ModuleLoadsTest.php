@@ -1,10 +1,7 @@
 <?php
 
 it('registers the register view namespace', function () {
-    $hints = app('view')->getFinder()->getHints();
-
-    expect($hints)->toHaveKey('register')
-        ->and($hints['register'])->toContain(base_path('modules/Register/resources/views'));
+    expect(view()->exists('register::people.show'))->toBeTrue();
 });
 
 it('registers the Register migrations path', function () {

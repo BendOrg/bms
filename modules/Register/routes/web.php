@@ -6,6 +6,7 @@ use Modules\Register\Http\Controllers\LotController;
 use Modules\Register\Http\Controllers\OccupancyController;
 use Modules\Register\Http\Controllers\OverviewController;
 use Modules\Register\Http\Controllers\OwnershipController;
+use Modules\Register\Http\Controllers\PersonController;
 
 Route::middleware('auth')->group(function () {
     Route::get('/register', [OverviewController::class, 'index']);
@@ -29,5 +30,14 @@ Route::middleware('auth')->group(function () {
     Route::post('/register/households/{household}/move-in', [OccupancyController::class, 'moveIn'])->whereNumber('household');
     Route::get('/register/occupancies/{occupancy}/move-out', [OccupancyController::class, 'moveOutForm'])->whereNumber('occupancy');
     Route::post('/register/occupancies/{occupancy}/move-out', [OccupancyController::class, 'moveOut'])->whereNumber('occupancy');
+    // /register/people/create is declared before {person}, and {person} takes numbers only.
+    Route::get('/register/people/create', [PersonController::class, 'create']);
+    Route::post('/register/people/create', [PersonController::class, 'store']);
+    Route::get('/register/people/{person}', [PersonController::class, 'show'])->whereNumber('person');
+    Route::get('/register/people/{person}/edit', [PersonController::class, 'edit'])->whereNumber('person');
+    Route::patch('/register/people/{person}/edit', [PersonController::class, 'update'])->whereNumber('person');
+    Route::post('/register/people/{person}/invite', [PersonController::class, 'invite'])->whereNumber('person');
+    Route::post('/register/people/{person}/withdraw', [PersonController::class, 'withdraw'])->whereNumber('person');
+
     Route::get('/register/role-help', [OccupancyController::class, 'roleHelp']);
 });

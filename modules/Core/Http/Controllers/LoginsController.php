@@ -16,7 +16,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Audit\AuditTrail;
-use Modules\Core\Mail\Invitation;
+use Modules\Core\Logins\InviteUser;
 use Modules\Core\Mail\PasswordLink;
 
 class LoginsController extends Controller
@@ -47,32 +47,13 @@ class LoginsController extends Controller
 
         $inviter = $request->user();
 
-        $created = DB::transaction(function () use ($rows, $inviter) {
-            $made = [];
-            foreach ($rows as $row) {
-                $user = new User;
-                $user->name = $row['name'];
-                $user->email = $row['email'];
-                $user->password = Str::random(64);
-                $user->access_level = $row['level'];
-                $user->active = true;
-                $user->invited_at = now();
-                $user->save();
-
-                AuditTrail::record('core', 'invite', "{$inviter->name} invited {$user->name} ({$user->email}) as {$row['level']->label()}.", $user, null, [
-                    'email' => $user->email,
-                    'access_level' => $row['level']->value,
-                ]);
-
-                $made[] = $user;
-            }
-
-            return $made;
-        });
-
+        $invite = app(InviteUser::class);
+        $created = [];
         $failed = [];
-        foreach ($created as $user) {
-            if (! $this->sendInvitation($user, $inviter)) {
+        foreach ($rows as $row) {
+            [$user, $sent] = $invite($row['name'], $row['email'], $row['level'], $inviter);
+            $created[] = $user;
+            if (! $sent) {
                 $failed[] = $user->email;
             }
         }
@@ -129,20 +110,9 @@ class LoginsController extends Controller
         }
     }
 
-    /** Sends the one-time link now. A failure is audited and reported, never thrown. */
     private function sendInvitation(User $user, User $inviter): bool
     {
-        try {
-            $token = Password::createToken($user);
-            $url = route('password.set', ['token' => $token, 'email' => $user->email]);
-            Mail::to($user->email)->send(new Invitation($user->name, $inviter->name, $url, (int) config('bms.password_link_days')));
-
-            return true;
-        } catch (\Throwable $e) {
-            AuditTrail::record('core', 'invite_mail_failed', "Invitation mail to {$user->email} failed (".$e::class.").", $user);
-
-            return false;
-        }
+        return app(InviteUser::class)->send($user, $inviter);
     }
 
     public function level(Request $request, User $user)
