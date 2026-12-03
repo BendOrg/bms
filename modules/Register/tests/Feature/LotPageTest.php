@@ -133,7 +133,7 @@ it('changes the owner: the old ownership ends on the new start date and both sho
     $ownership = LotOwner::factory()->create(['lot_id' => $lot->id, 'person_id' => $old->id, 'owned_from' => '2020-01-01']);
 
     $this->get("/register/lots/{$lot->id}/owners")->assertOk()->assertSee('Seller Person');
-    $this->post("/register/lots/{$lot->id}/owners", ['owner_kind' => 'person', 'person_id' => $new->id, 'owned_from' => '2026-05-01'])
+    $this->post("/register/lots/{$lot->id}/owners", ['mode' => 'replace', 'owner_kind' => 'person', 'person_id' => $new->id, 'owned_from' => '2026-05-01'])
         ->assertRedirect("/register/lots/{$lot->id}")->assertSessionHasNoErrors();
 
     expect($ownership->fresh()->owned_to->toDateString())->toBe('2026-05-01');
@@ -151,7 +151,7 @@ it('refuses a new owner dated before the current ownership began, changing nothi
     $new = Person::factory()->create();
 
     $this->from("/register/lots/{$lot->id}/owners")
-        ->post("/register/lots/{$lot->id}/owners", ['owner_kind' => 'person', 'person_id' => $new->id, 'owned_from' => '2019-12-31'])
+        ->post("/register/lots/{$lot->id}/owners", ['mode' => 'replace', 'owner_kind' => 'person', 'person_id' => $new->id, 'owned_from' => '2019-12-31'])
         ->assertRedirect("/register/lots/{$lot->id}/owners")->assertSessionHasErrors('owned_from');
 
     expect($ownership->fresh()->owned_to)->toBeNull()->and(LotOwner::count())->toBe(1);
@@ -163,7 +163,7 @@ it('makes an organisation the new owner, with a contact person', function () {
     $contact = Person::factory()->create();
 
     $this->post("/register/lots/{$lot->id}/owners", [
-        'owner_kind' => 'organisation', 'organisation_name' => 'Made-up Trust', 'contact_person_id' => $contact->id, 'owned_from' => '2026-05-01',
+        'mode' => 'replace', 'owner_kind' => 'organisation', 'organisation_name' => 'Made-up Trust', 'contact_person_id' => $contact->id, 'owned_from' => '2026-05-01',
     ])->assertSessionHasNoErrors();
 
     $org = Organisation::sole();
@@ -242,7 +242,7 @@ it('keeps every write to those who edit the register', function (AccessLevel $le
     $this->get("/register/households/{$household->id}/edit")->assertForbidden();
     $this->patch("/register/households/{$household->id}/edit", [])->assertForbidden();
     $this->get("/register/lots/{$lot->id}/owners")->assertForbidden();
-    $this->post("/register/lots/{$lot->id}/owners", ['owner_kind' => 'person', 'person_id' => $person->id, 'owned_from' => '2026-01-01'])->assertForbidden();
+    $this->post("/register/lots/{$lot->id}/owners", ['mode' => 'replace', 'owner_kind' => 'person', 'person_id' => $person->id, 'owned_from' => '2026-01-01'])->assertForbidden();
     $this->post("/register/households/{$household->id}/agreements", ['version' => '1', 'signed_on' => '2026-01-01'])->assertForbidden();
 
     expect(LotOwner::count())->toBe(0)->and(ElectricityAgreement::count())->toBe(0);
@@ -254,3 +254,71 @@ it('does not mistake /register/lots/create for a lot', function () {
     $this->get('/register/lots/create')->assertOk()->assertSee('Add a lot');
     $this->get('/register/lots/9999')->assertNotFound();
 });
+
+it('adds a co-owner, keeping the current owners, and shows both', function () {
+    lotUser(AccessLevel::Secretary);
+    $lot = Lot::factory()->create();
+    $first = Person::factory()->create(['first_name' => 'First', 'last_name' => 'Owner']);
+    $second = Person::factory()->create(['first_name' => 'Second', 'last_name' => 'Owner']);
+    $one = LotOwner::factory()->create(['lot_id' => $lot->id, 'person_id' => $first->id, 'owned_from' => '2020-01-01']);
+
+    $this->post("/register/lots/{$lot->id}/owners", ['mode' => 'add', 'owner_kind' => 'person', 'person_id' => $second->id, 'owned_from' => '2026-05-01'])
+        ->assertSessionHasNoErrors();
+
+    expect($one->fresh()->owned_to)->toBeNull()
+        ->and(LotOwner::where('person_id', $second->id)->sole()->owned_to)->toBeNull();
+    $this->get("/register/lots/{$lot->id}")->assertSee('First Owner')->assertSee('Second Owner');
+});
+
+it('ends one ownership and leaves the other current', function () {
+    lotUser(AccessLevel::Secretary);
+    $lot = Lot::factory()->create();
+    $a = LotOwner::factory()->create(['lot_id' => $lot->id, 'owned_from' => '2020-01-01']);
+    $b = LotOwner::factory()->create(['lot_id' => $lot->id, 'owned_from' => '2020-01-01']);
+    $today = now()->timezone('Australia/Sydney')->toDateString();
+
+    $this->post("/register/lot-owners/{$a->id}/end", ['owned_to' => $today])
+        ->assertRedirect("/register/lots/{$lot->id}")->assertSessionHasNoErrors();
+
+    expect($a->fresh()->owned_to->toDateString())->toBe($today)->and($b->fresh()->owned_to)->toBeNull();
+});
+
+it('refuses ending an ownership before it began or after today', function (string $date) {
+    lotUser(AccessLevel::Secretary);
+    $a = LotOwner::factory()->create(['owned_from' => '2020-01-01']);
+    if ($date === 'tomorrow') {
+        $date = now()->timezone('Australia/Sydney')->addDay()->toDateString();
+    }
+
+    $this->post("/register/lot-owners/{$a->id}/end", ['owned_to' => $date])->assertSessionHasErrors('owned_to');
+    expect($a->fresh()->owned_to)->toBeNull();
+})->with(['2019-12-31', 'tomorrow']);
+
+it('refuses making someone an owner who already owns the lot', function (string $mode) {
+    lotUser(AccessLevel::Secretary);
+    $lot = Lot::factory()->create();
+    $person = Person::factory()->create();
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'person_id' => $person->id, 'owned_from' => '2020-01-01']);
+
+    $this->post("/register/lots/{$lot->id}/owners", ['mode' => $mode, 'owner_kind' => 'person', 'person_id' => $person->id, 'owned_from' => '2026-05-01'])
+        ->assertSessionHasErrors('owner_kind');
+    expect(LotOwner::count())->toBe(1)->and(LotOwner::sole()->owned_to)->toBeNull();
+})->with(['add', 'replace']);
+
+it('refuses the same organisation twice', function () {
+    lotUser(AccessLevel::Secretary);
+    $lot = Lot::factory()->create();
+    $org = Organisation::factory()->create();
+    LotOwner::factory()->forOrganisation($org)->create(['lot_id' => $lot->id]);
+
+    $this->post("/register/lots/{$lot->id}/owners", ['mode' => 'add', 'owner_kind' => 'organisation', 'organisation_id' => $org->id, 'owned_from' => '2026-05-01'])
+        ->assertSessionHasErrors('owner_kind');
+});
+
+it('keeps ending an ownership to those who edit the register', function (AccessLevel $level) {
+    lotUser($level);
+    $a = LotOwner::factory()->create(['owned_from' => '2020-01-01']);
+
+    $this->post("/register/lot-owners/{$a->id}/end", ['owned_to' => now()->timezone('Australia/Sydney')->toDateString()])->assertForbidden();
+    expect($a->fresh()->owned_to)->toBeNull();
+})->with([AccessLevel::Auditor, AccessLevel::Convenor, AccessLevel::Bookkeeper, AccessLevel::Neighbour]);

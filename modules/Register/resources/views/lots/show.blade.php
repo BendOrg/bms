@@ -32,7 +32,7 @@
 
     <x-section-heading>Owners</x-section-heading>
     <x-table>
-        <thead><tr><th>Owner</th><th>From</th><th>To</th></tr></thead>
+        <thead><tr><th>Owner</th><th>From</th><th>To</th><th></th></tr></thead>
         <tbody>
             @forelse ($owners as $owner)
                 @php
@@ -57,9 +57,20 @@
                     </td>
                     <td>{{ $owner->owned_from->format('j M Y') }}</td>
                     <td>{{ $owner->owned_to ? $owner->owned_to->format('j M Y') : 'now' }}</td>
+                    <td>
+                        @if ($owner->owned_to === null)
+                            @can('edit-register')
+                                <form method="POST" action="/register/lot-owners/{{ $owner->id }}/end" class="flex flex-wrap items-center gap-1">
+                                    @csrf
+                                    <input type="date" name="owned_to" value="{{ $today }}" min="{{ $owner->owned_from->toDateString() }}" max="{{ $today }}" required aria-label="Ownership ended on" class="rounded-lg border border-bend-line bg-white px-2 py-1 text-sm">
+                                    <x-button variant="secondary" size="sm">Ownership ended</x-button>
+                                </form>
+                            @endcan
+                        @endif
+                    </td>
                 </tr>
             @empty
-                <tr><td colspan="3" class="text-bend-soft">No owner on record.</td></tr>
+                <tr><td colspan="4" class="text-bend-soft">No owner on record.</td></tr>
             @endforelse
         </tbody>
     </x-table>

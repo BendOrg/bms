@@ -286,5 +286,6 @@ it('asks for the role help with the chosen move-in date', function () {
 
     $this->get("/register/households/{$household->id}/move-in")
         ->assertOk()
-        ->assertSee('hx-include', false);
+        ->assertSee("hx-include=\"[name='moved_in']\"", false)
+        ->assertSee("hx-include=\"[name='role']\"", false);
 });
