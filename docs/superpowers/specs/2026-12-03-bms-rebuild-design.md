@@ -149,4 +149,4 @@ These are decisions a builder can make without changing what we build:
 2. The Docker setup (Laravel Sail or a compose file of our own).
 3. The test framework (Pest or PHPUnit) and how the prototype's checks are turned into tests.
 4. The folder layout that keeps each module together.
-5. Which GitHub Action does the FTP upload, and how it avoids uploading files that haven't changed.
+5. How the release archive is packed and uploaded over FTPS, and how the cron job checks, unpacks and switches to it.
