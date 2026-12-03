@@ -109,7 +109,7 @@ If the cron job stopped part way (the host killed it, for example), the request 
 
 ## Backups
 
-The app saves a gzipped dump of the whole database every night at 02:00 (`php artisan bms:backup`, run by Laravel's scheduler). Each backup is `<app root>/storage/backups/bms-YYYYMMDD-HHMMSS.sql.gz`, readable only by the cPanel user. Backups older than 30 days (`backup_keep_days`) are deleted by the same command. Each run, and each failure, writes an audit entry.
+The app saves a gzipped dump of the whole database every night at 03:30 (`php artisan bms:backup`, run by Laravel's scheduler). Each backup is `<app root>/storage/backups/bms-YYYYMMDD-HHMMSS.sql.gz`, readable only by the cPanel user. Backups older than 30 days (`backup_keep_days`) are deleted by the same command. Each run, and each failure, writes an audit entry.
 
 ### The scheduler cron job
 
@@ -165,7 +165,7 @@ After the deploy:
 
 1. Run *Reset staging data* (see "Resetting staging data").
 2. Log in once as each access level, using `<level>@example.test` (for example `treasurer@example.test`) and `SEED_PASSWORD`.
-3. Check once that the log-in throttle sees each visitor's real IP address. The app has no trusted-proxy setting, so if the host puts a proxy in front of PHP, every resident shares one throttle and a few failed log-ins lock everybody out. To check: make one failed log-in, open the Audit trail as an administrator, and compare the IP in that entry with your own public IP (search "what is my IP"). If they differ, stop and tell the other developer; the app needs a trusted-proxy setting before production.
+3. Check once that the log-in throttle sees each visitor's real IP address. The app has no trusted-proxy setting, so if the host puts a proxy in front of PHP, everyone shares the limit of 30 log-in attempts per minute. A pause after failed attempts still hits only one email address. To check: make one failed log-in, open the Audit trail as an administrator, and compare the IP in that entry with your own public IP (search "what is my IP"). If they differ, stop and tell the other developer; the app needs a trusted-proxy setting before production.
 
 ## Setting up a new environment
 
