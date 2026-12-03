@@ -14,7 +14,7 @@ BMS is the web application the residents of the Bend eco neighbourhood use to ru
 
 ## Commands
 
-Run everything through Sail.
+Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell alias for it, as the README tip says).
 
 - `./vendor/bin/sail up -d` starts the stack; `sail down` stops it.
 - `sail pest` runs the tests. Feature tests that render `@vite` need `sail npm run build` first (they need the manifest).
@@ -41,7 +41,7 @@ Run everything through Sail.
 3. **Never delete.** Withdraw a record with a reason instead.
 4. **No database triggers**, anywhere. Shared hosting may not allow them. The application keeps the trail unchangeable.
 5. **Staging holds made-up data only.** Seeders generate it. Never put real personal data on a test site or in a commit.
-6. **Secrets.** Never commit `.env` or credentials. FTP and SSH secrets live only in GitHub environment secrets.
+6. **Secrets.** Never commit `.env` or credentials. Deployment (FTP) secrets live only in GitHub environment secrets.
 7. **Residents never see accounting detail** such as Xero account codes.
 8. **Access levels.** Nobody can change their own level. The auditor reads and never changes.
 
