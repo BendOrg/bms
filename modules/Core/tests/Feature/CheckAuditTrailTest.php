@@ -12,7 +12,7 @@ it('prints the result and latest fingerprint and exits 0 when intact', function 
     $latest = AuditEntry::query()->orderByDesc('seq')->value('row_hash');
 
     $this->artisan('bms:audit-check')
-        ->expectsOutputToContain('Chain intact (1 entries')
+        ->expectsOutputToContain('Chain intact (1 entry')
         ->expectsOutputToContain("Latest fingerprint: {$latest}")
         ->assertExitCode(0);
 });

@@ -41,7 +41,7 @@ class AuditTrailController extends Controller
         Gate::authorize('view-audit');
         $filters = $this->filters($request);
         $chain = ChainCheck::run();
-        $maxSeq = (int) DB::table('audit_entries')->max('seq');
+        $maxSeq = $chain->intact ? $chain->checked : null;
 
         $used = collect($filters)->filter(fn ($v) => $v !== '')->map(fn ($v, $k) => "{$k}={$v}")->implode(', ');
         AuditTrail::record('core', 'download', 'Downloaded the audit trail as CSV'.($used === '' ? ' (no filters)' : " ({$used})"));
@@ -54,7 +54,7 @@ class AuditTrailController extends Controller
             fputcsv($out, ['Latest fingerprint: '.($chain->latestHash ?? 'none')], ',', '"', '');
             fputcsv($out, self::CSV_HEAD, ',', '"', '');
 
-            $this->query($filters)->where('audit_entries.seq', '<=', $maxSeq)->orderBy('audit_entries.seq')->lazyById(500, 'audit_entries.seq', 'seq')->each(function (AuditEntry $e) use ($out) {
+            $this->query($filters)->when($maxSeq !== null, fn ($q) => $q->where('audit_entries.seq', '<=', $maxSeq))->orderBy('audit_entries.seq')->lazyById(500, 'audit_entries.seq', 'seq')->each(function (AuditEntry $e) use ($out) {
                 $who = $e->user_name === null ? '' : "{$e->user_name} <{$e->user_email}>";
                 fputcsv($out, array_map(self::guard(...), [
                     $e->seq,
@@ -79,7 +79,7 @@ class AuditTrailController extends Controller
     public static function chainLine(ChainResult $chain): string
     {
         if ($chain->intact) {
-            return "Chain intact ({$chain->checked} entries, latest fingerprint ".($chain->latestHash ?? 'none').')';
+            return "Chain intact ({$chain->checked} ".($chain->checked === 1 ? 'entry' : 'entries').', latest fingerprint '.($chain->latestHash ?? 'none').')';
         }
         $reason = match ($chain->reason) {
             'gap' => 'an entry is missing or out of order',
@@ -89,12 +89,12 @@ class AuditTrailController extends Controller
             default => 'unknown reason',
         };
 
-        return 'Chain broken at entry '.($chain->brokenAtSeq ?? '?').": {$reason}";
+        return ($chain->brokenAtSeq === null ? 'Chain broken at the end of the trail' : "Chain broken at entry {$chain->brokenAtSeq}").": {$reason}";
     }
 
     private static function guard(mixed $value): mixed
     {
-        if (is_string($value) && $value !== '' && in_array($value[0], ['=', '+', '-', '@'], true)) {
+        if (is_string($value) && $value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
             return "'".$value;
         }
 

@@ -5,6 +5,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Audit\ChainCheck;
+use Modules\Core\Audit\ChainResult;
+use Modules\Core\Http\Controllers\AuditTrailController;
 use Modules\Core\Models\AuditEntry;
 
 uses(RefreshDatabase::class);
@@ -96,4 +99,40 @@ it('downloads a CSV with the chain line, the fingerprint line and both hashes, a
 
     $download = AuditEntry::query()->where('action', 'download')->sole();
     expect($download->module)->toBe('core')->and($download->summary)->toContain('module=core');
+});
+
+it('guards CSV values that start with a tab or carriage return', function () {
+    auditViewer();
+    AuditTrail::record('core', 'test', "\t=cmd");
+    AuditTrail::record('core', 'test', "\r=cmd2");
+
+    $body = $this->get('/audit.csv?q=cmd')->streamedContent();
+
+    expect($body)->toContain("'\t=cmd")->toContain("'\r=cmd2");
+});
+
+it('says "1 entry" for a single entry and names the end of the trail for a head break', function () {
+    $chain = new ChainResult(true, null, null, 1, str_repeat('a', 64));
+    expect(AuditTrailController::chainLine($chain))->toStartWith('Chain intact (1 entry, latest');
+
+    $broken = new ChainResult(false, null, 'head', 3, null);
+    expect(AuditTrailController::chainLine($broken))->toStartWith('Chain broken at the end of the trail: ')->not->toContain('?');
+});
+
+it('keeps the CSV rows within the chain the stated fingerprint covers', function () {
+    auditViewer();
+    $body = $this->get('/audit.csv')->streamedContent();
+    $lines = array_map(fn ($l) => str_getcsv($l)[0], preg_split('/\r?\n/', trim($body)));
+    $stated = trim(substr($lines[1], strlen('Latest fingerprint: ')));
+    $rows = array_slice($lines, 3);
+
+    expect(end($rows))->toBeString()->and($body)->toContain($stated);
+    expect(ChainCheck::contains($stated))->toBeTrue();
+});
+
+it('escapes markup in a summary on the page', function () {
+    auditViewer();
+    AuditTrail::record('core', 'test', '<script>alert(1)</script>');
+
+    $this->get('/audit')->assertDontSee('<script>alert(1)</script>', false)->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false);
 });
