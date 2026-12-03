@@ -10,4 +10,6 @@ return [
     'backup_dir' => storage_path('backups'),
     'backup_timeout_seconds' => 1800,
     'backup_mysqldump' => env('BACKUP_MYSQLDUMP', 'mysqldump'),
+    // Shared password for the made-up log-ins. Set in .env; the seeder refuses when empty.
+    'seed_password' => env('SEED_PASSWORD'),
 ];

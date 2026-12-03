@@ -56,6 +56,16 @@ Open http://localhost. If port 80 or 3306 is already taken, set `APP_PORT` or `F
 
 Tip: add `alias sail='./vendor/bin/sail'` to your shell profile.
 
+### Logging in locally
+
+The seeders make one made-up log-in for each access level (for example `treasurer@example.test`, `secretary@example.test`, `neighbour@example.test`) and 20 more neighbours, all `@example.test`. They share one password that you choose: set `SEED_PASSWORD` in your `.env` (at least 12 characters), then rebuild the database.
+
+```sh
+./vendor/bin/sail artisan migrate:fresh --seed
+```
+
+Log in as `treasurer@example.test` with the password you set. The seeder refuses to run when `SEED_PASSWORD` is empty or too short.
+
 ### Everyday commands
 
 | What | Command |
