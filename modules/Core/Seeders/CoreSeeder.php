@@ -15,6 +15,10 @@ class CoreSeeder extends Seeder
 {
     public function run(): void
     {
+        if (app()->environment('production')) {
+            throw new RuntimeException('Refusing to seed: APP_ENV is production. Seeders generate made-up data and never run there.');
+        }
+
         $password = (string) config('bms.seed_password');
         $min = (int) config('bms.password_min_length');
 

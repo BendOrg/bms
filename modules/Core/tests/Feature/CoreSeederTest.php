@@ -52,6 +52,14 @@ it('throws in production', function () {
     app(DatabaseSeeder::class)->run();
 })->throws(RuntimeException::class, 'production');
 
+it('refuses production when run on its own, and writes nothing', function () {
+    app()->detectEnvironment(fn () => 'production');
+
+    expect(fn () => (new CoreSeeder)->run())->toThrow(RuntimeException::class, 'APP_ENV is production');
+    expect(User::count())->toBe(0);
+    expect(AuditEntry::count())->toBe(0);
+});
+
 it('lets every seeded log-in log in', function () {
     $this->seed(DatabaseSeeder::class);
 
