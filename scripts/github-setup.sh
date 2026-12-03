@@ -10,7 +10,7 @@ README="https://github.com/$REPO/blob/develop/For%20Carsten/prototype/README.md"
 say() { echo "$*" >&2; }
 
 ensure_label() { # name colour description
-  local have; have=$(gh label list --repo "$REPO" --limit 200 --json name --jq '.[].name')
+  local have; have=$(gh api "repos/$REPO/labels?per_page=100" --paginate --jq '.[].name')
   if grep -Fxq "$1" <<<"$have"; then
     say "label $1: exists, skipped"
   else
@@ -128,14 +128,14 @@ add_to_board() { # issue number
 }
 
 # --- issues ---------------------------------------------------------------
-ISSUE_CACHE=$(gh issue list --repo "$REPO" --state all --limit 500 --json number,title \
-  --jq '.[] | "\(.number)\t\(.title)"')$'\n'
+ISSUE_CACHE=$(gh api "repos/$REPO/issues?state=all&per_page=100" --paginate \
+  --jq '.[] | select(.pull_request | not) | "\(.number)\t\(.title)"')$'\n'
 # (gh project item-list trips GitHub's query-cost limit with many items, so ask for just the numbers)
 BOARD_CACHE=$(gh api graphql --paginate -f query='query($o:String!,$n:Int!,$endCursor:String){organization(login:$o){projectV2(number:$n){items(first:100,after:$endCursor){pageInfo{hasNextPage endCursor}nodes{content{... on Issue{number}}}}}}}' \
   -f o="$OWNER" -F n="$PNUM" --jq '.data.organization.projectV2.items.nodes[].content.number')$'\n'
 
 # phase "Title" milestone "module labels (comma)" extra-labels "summary"
-# then task lines on stdin: title|anchor|stretch|summary
+# then task lines on stdin: title|anchor|stretch|summary[|module label overriding the parent list]
 phase() {
   local title="$1" ms="$2" mods="$3" extra="$4" summary="$5" labels parent n body line
   labels="type:phase,$mods"; [ -n "$extra" ] && labels="$labels,$extra"
@@ -143,9 +143,9 @@ phase() {
 
 Milestone: $ms. The tasks are linked below as sub-issues." "$labels" "$ms")
   add_to_board "$parent"
-  while IFS='|' read -r t anchor stretch desc; do
+  while IFS='|' read -r t anchor stretch desc own; do
     [ -z "$t" ] && continue
-    labels="type:feature,$mods"; [ -n "$extra" ] && labels="$labels,$extra"
+    labels="type:feature,${own:-$mods}"; [ -n "$extra" ] && labels="$labels,$extra"
     [ "$stretch" = "stretch" ] && labels="$labels,stretch"
     if [ -n "$anchor" ]; then
       body="$desc
@@ -238,8 +238,8 @@ T
 
 phase "Sapphs, money owed, tax, GM reports" "$M3" "module:sapphs,module:debtors,module:tax,module:reporting" "needs-spec" \
 "Sapphs, money owed, tax and the reports for the general meeting. Waiting for documents." <<'T'
-Sapphs (needs-spec placeholder)|||Placeholder until the documents arrive.
-Money owed (needs-spec placeholder)|||Placeholder until the documents arrive.
-Tax (needs-spec placeholder)|||Placeholder until the documents arrive.
-GM reports (needs-spec placeholder)|||Placeholder until the documents arrive.
+Sapphs (needs-spec placeholder)|||Placeholder until the documents arrive.|module:sapphs
+Money owed (needs-spec placeholder)|||Placeholder until the documents arrive.|module:debtors
+Tax (needs-spec placeholder)|||Placeholder until the documents arrive.|module:tax
+GM reports (needs-spec placeholder)|||Placeholder until the documents arrive.|module:reporting
 T

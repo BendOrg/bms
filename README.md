@@ -1,0 +1,85 @@
+# BMS: Bend Management System
+
+The BMS is the web application the residents of the Bend eco neighbourhood use to run their organisation: who lives where, work hours, electricity, budgets, finance and reporting. We are rebuilding it from scratch (Project Phoenix) in Laravel, so that a small team, each working with their own Claude, can maintain it.
+
+Releases: M1 Go-live on 1 January 2027 (resident roll, work hours, electricity), M2 Budget season on 1 March 2027, M3 Full system on 1 May 2027.
+
+- Production: https://bms.bend.org.au (from `main`)
+- Staging: https://phoenix.bend.org.au (from `develop`, made-up data only)
+
+## Run it locally
+
+You need Docker, Git and a terminal. You do not need PHP, Composer or Node on your machine. This takes under 10 minutes the first time.
+
+1. Clone and enter the repository.
+
+   ```sh
+   git clone git@github.com:BendOrg/bms.git
+   cd bms
+   ```
+
+2. Create your `.env` and tell Sail who you are, so files made in the containers belong to you.
+
+   ```sh
+   cp .env.example .env
+   printf '\nWWWUSER=%s\nWWWGROUP=%s\n' "$(id -u)" "$(id -g)" >> .env
+   ```
+
+3. Install the PHP dependencies. Sail itself comes from `vendor/`, so the first install runs in a throwaway Composer container.
+
+   ```sh
+   docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app -w /app composer:2 install
+   ```
+
+4. Start the stack (the first run builds the image, which takes a few minutes).
+
+   ```sh
+   ./vendor/bin/sail up -d
+   ```
+
+5. Set up the application and its database, with made-up data. If the database says it is not ready, wait a few seconds after step 4 and try again.
+
+   ```sh
+   ./vendor/bin/sail artisan key:generate
+   ./vendor/bin/sail artisan migrate --seed
+   ```
+
+6. Install and build the front end. Run `build` once. `dev` keeps running, so give it its own terminal tab while you work.
+
+   ```sh
+   ./vendor/bin/sail npm install
+   ./vendor/bin/sail npm run build
+   ./vendor/bin/sail npm run dev
+   ```
+
+Open http://localhost. If port 80 or 3306 is already taken, set `APP_PORT` or `FORWARD_DB_PORT` in `.env` and run `sail up -d` again (then use `http://localhost:<APP_PORT>`).
+
+Tip: add `alias sail='./vendor/bin/sail'` to your shell profile.
+
+### Everyday commands
+
+| What | Command |
+| --- | --- |
+| Start / stop | `sail up -d` / `sail down` |
+| Run the tests | `sail pest` |
+| Type-check the TypeScript | `sail npm run typecheck` |
+| Rebuild the database with made-up data | `sail artisan migrate:fresh --seed` |
+
+Feature tests that render the page layout need a built front end, so run `sail npm run build` before `sail pest`. Tests use the separate MariaDB `testing` database, never your development data.
+
+## How we work
+
+- `main` is production, `develop` is staging. Never push to either directly.
+- Work is tracked as GitHub issues on the "BMS" project board. Each phase has a parent issue with sub-issues.
+- Branch from `develop` as `feature/<issue>-<short-name>` and name the sub-issue in each commit (`#123`).
+- Open one pull request per phase into `develop`. The other developer reviews it. A release is a pull request from `develop` into `main`.
+- Never commit `.env` or credentials. Deployment secrets live only in GitHub environment secrets.
+
+`scripts/github-setup.sh` creates the labels, milestones and board. It is safe to run again.
+
+## Where to find things
+
+- `CLAUDE.md`: the rules every team member and their Claude follow.
+- `docs/superpowers/specs/2026-12-03-bms-rebuild-design.md`: what we are building and why.
+- `docs/hosting.md`: the hosting facts (PHP and MariaDB versions, sites, document roots).
+- `For Carsten/prototype/`: the earlier prototype. We read it as the M1 specification and never copy its code.
