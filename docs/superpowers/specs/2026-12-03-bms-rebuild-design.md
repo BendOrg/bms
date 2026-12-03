@@ -29,7 +29,7 @@ Some things would make the project fail even if the software technically worked:
 
 ## Constraints
 
-The BMS runs on Bend's shared cPanel hosting with MySQL. We have shell (SSH) access to the cPanel account, so we can run commands on the server after a deploy. Files go up by FTP. The FTP host and credentials, and the SSH details, live in GitHub secrets and nowhere else.
+The BMS runs on Bend's shared cPanel hosting with MariaDB 11.4 and PHP 8.3. We have shell (SSH) access to the cPanel account, but only from known IP addresses, so the deploy workflow can't use it. Files go up by FTP, and a cron job on the server runs the commands a deploy needs. The FTP host and credentials live in GitHub secrets and nowhere else.
 
 The web server's document root has to point at Laravel's `public/` folder. If it points at the project root, the `.env` file and the `vendor/` folder can be read from the web. On cPanel this is a setting on the domain or subdomain.
 
@@ -73,11 +73,17 @@ The third uses fixed two-week sprints. That suits a team that meets regularly, b
 
 We use two long-lived branches. `main` is what runs in production. `develop` is where finished work is collected, and it deploys to a staging subdomain so the finance team and others can try things before they go live.
 
+The host only accepts SSH connections from known IP addresses, so GitHub's servers can't log in to run commands. FTP works from anywhere, so the workflow talks to the server through FTP alone, and a cron job on the server does the work that needs a shell. The cron job runs every minute and only acts when it finds a request file in a `deploy-queue/` folder next to the app.
+
 A GitHub Actions workflow runs on every push to either branch:
 
 1. Install PHP dependencies without development packages, build the front-end assets with Vite, and run the tests. A failing test stops the deploy.
-2. Upload the result over FTP to the matching environment, taking host, user and password from GitHub secrets (separate secrets for staging and production).
-3. Connect over SSH and run `php artisan migrate --force`, then rebuild Laravel's caches.
+2. Upload a "go down" request over FTP. On its next run the cron job puts the site into maintenance mode and writes back that it has done so; the workflow waits for that answer.
+3. Upload the changed files over FTP to the matching environment, taking host, user and password from GitHub secrets (separate secrets for staging and production).
+4. Upload a "finish" request. The cron job runs `php artisan migrate --force`, rebuilds Laravel's caches and takes the site out of maintenance, then writes back "done" or "failed" with the tail of its log. A failure leaves the site in maintenance and turns the workflow red.
+5. Check the live site with a smoke test.
+
+Each deploy waits up to about a minute at steps 2 and 4. Nothing new is reachable from the web, since the requests and answers travel only over FTP.
 
 Pull requests also run the tests, so a reviewer sees whether a change passes before reading it.
 
