@@ -1,0 +1,278 @@
+<?php
+
+namespace Modules\WorkHours\Seeders;
+
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Seeder;
+use Modules\Core\Models\PolicySetting;
+use Modules\Core\Settings\PolicySettings;
+use Modules\Register\Models\Group;
+use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\Person;
+use Modules\WorkHours\Models\BoardJob;
+use Modules\WorkHours\Models\Entry;
+use Modules\WorkHours\Models\Exemption;
+use Modules\WorkHours\Models\PaperSheet;
+use Modules\WorkHours\Models\Project;
+use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Obligations\PeriodCalendar;
+use RuntimeException;
+
+class WorkHoursSeeder extends Seeder
+{
+    private const FROM = '2016-11-19';
+
+    private User $treasurer;
+
+    private User $secretary;
+
+    public function run(): void
+    {
+        if (app()->environment('production')) {
+            throw new RuntimeException('Refusing to seed: APP_ENV is production. Seeders generate made-up data and never run there.');
+        }
+
+        if (Project::query()->exists()) {
+            $this->command?->info('Work hours already has projects; leaving it as it is.');
+
+            return;
+        }
+
+        $users = User::query()->whereIn('email', ['treasurer@example.test', 'secretary@example.test'])->get()->keyBy('email');
+        foreach (['treasurer', 'secretary'] as $name) {
+            if (! $users->has("{$name}@example.test")) {
+                throw new RuntimeException("Run CoreSeeder first: {$name}@example.test is missing.");
+            }
+        }
+        $this->treasurer = $users['treasurer@example.test'];
+        $this->secretary = $users['secretary@example.test'];
+
+        $groups = Group::query()->whereNull('withdrawn_at')->orderBy('id')->get();
+        $adults = $this->adults();
+        if ($groups->isEmpty() || $adults->count() < 6) {
+            throw new RuntimeException('Run RegisterSeeder first: the register has no groups or too few adults.');
+        }
+
+        $this->settings();
+
+        $today = CarbonImmutable::now()->startOfDay();
+        $calendar = new PeriodCalendar(app(PolicySettings::class));
+        $current = $calendar->containing($today);
+        $previous = $calendar->previous($current);
+
+        [$approved, $unapproved] = $this->projectsAndTasks($groups);
+
+        // About half the adults record hours; the other half leave room for the exemption,
+        // the paper sheet and the board job taker, and show a shortfall.
+        $workers = $adults->values()->filter(fn (Person $p, int $i) => $i % 2 === 0)->values();
+        $others = $adults->values()->filter(fn (Person $p, int $i) => $i % 2 === 1)->values();
+
+        $this->entries($workers, $approved, $unapproved, $previous->start, $previous->end, 0);
+        $this->entries($workers, $approved, $unapproved, $current->start, $today, 1);
+
+        $this->exemption($others[0], $previous->start);
+        $this->paperSheet($others[1], $approved[0], $today, $current->start);
+        $this->boardJobs($groups, $others[2], $today, $current->start);
+    }
+
+    private function settings(): void
+    {
+        $lines = [
+            'wh.period_months' => '6', 'wh.period_starts' => '1,7',
+            'wh.hours_per_period' => '24', 'wh.hours_per_vacant_lot_period' => '24', 'wh.rate_per_hour' => '25',
+            'wh.adult_age' => '18', 'wh.exempt_from_age' => '', 'wh.roles_owing' => 'owner,tenant,family,other',
+            'wh.cutoff_days' => '', 'wh.max_hours_per_day' => '16', 'wh.carry_over' => 'vacant_nonresident',
+            'wh.household_offset' => 'no', 'wh.bill_to' => 'lot_owner', 'wh.org_billing' => 'all_hours',
+            'wh.org_rate' => '', 'wh.org_passon' => 'worked', 'wh.org_passon_to' => 'BENCH',
+            'wh.billing_on' => 'yes', 'wh.board_nudge' => 'yes', 'wh.board_flag_over_percent' => '50',
+        ];
+
+        foreach ($lines as $key => $value) {
+            // The register seeder may already have set the roles owing; keep its line.
+            if ($key === 'wh.roles_owing' && PolicySetting::query()->where('setting_key', $key)->exists()) {
+                continue;
+            }
+            $setting = new PolicySetting;
+            $setting->setting_key = $key;
+            $setting->value = $value;
+            $setting->effective_from = self::FROM;
+            $setting->decision_ref = 'Made-up seed data';
+            $setting->save();
+        }
+    }
+
+    /** People on the register who are adults and live somewhere now. */
+    private function adults()
+    {
+        $cutoff = CarbonImmutable::now()->subYears(18)->toDateString();
+
+        return Person::query()
+            ->whereNull('withdrawn_at')
+            ->where(fn ($q) => $q->whereNull('birth_date')->orWhere('birth_date', '<=', $cutoff))
+            ->whereIn('id', Occupancy::query()->whereNull('moved_out')->whereNull('withdrawn_at')->select('person_id'))
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * @return array{0: list<Task>, 1: list<Task>} approved tasks (Bend meetings first) and unapproved ones
+     */
+    private function projectsAndTasks($groups): array
+    {
+        $approved = [];
+        $unapproved = [];
+
+        foreach ($groups as $g => $group) {
+            $names = $g === 0 ? ['Meetings and governance', 'Upkeep'] : ['Upkeep', 'Improvements'];
+            foreach ($names as $p => $name) {
+                $project = new Project;
+                $project->group_id = $group->id;
+                $project->name = $name;
+                $project->save();
+
+                if ($g === 0 && $p === 0) {
+                    $approved[] = $this->task($project, 'Bend meetings', 'Attending and running Bend meetings.', true);
+                }
+                $approved[] = $this->task($project, "{$name}: regular jobs", 'The usual round of jobs.', true);
+                if ($p === 1) {
+                    $unapproved[] = $this->task($project, "{$name}: new idea", 'Added by a neighbour; waiting for the group to look at it.', false);
+                }
+            }
+        }
+
+        return [$approved, $unapproved];
+    }
+
+    private function task(Project $project, string $name, ?string $scope, bool $approved, bool $board = false): Task
+    {
+        $task = new Task;
+        $task->project_id = $project->id;
+        $task->name = $name;
+        $task->scope = $scope;
+        $task->status = 'listed';
+        $task->is_board = $board;
+        $task->added_by = $this->secretary->id;
+        if ($approved) {
+            $task->approved_by = $this->treasurer->id;
+            $task->approved_at = now();
+        }
+        $task->save();
+
+        return $task;
+    }
+
+    /**
+     * Two lines each for the given people between the dates, on different tasks and, where the
+     * span allows, different days, so no day goes near the maximum and nothing looks like a double.
+     * Every third person has one line credited to a housemate; the first few put hours on the unapproved tasks.
+     */
+    private function entries($workers, array $approved, array $unapproved, CarbonImmutable $from, CarbonImmutable $to, int $shift): void
+    {
+        $span = max(0, (int) $from->diffInDays($to));
+
+        foreach ($workers as $i => $person) {
+            for ($k = 0; $k < 2; $k++) {
+                $offset = (($i * 5) + ($k * 11) + ($shift * 3)) % ($span + 1);
+                $task = $approved[($i + $k + $shift) % count($approved)];
+                if ($k === 1 && $shift === 1 && $i < 3) {
+                    $task = $unapproved[$i % count($unapproved)];
+                }
+                $credit = $person;
+                if ($k === 0 && $i % 3 === 0) {
+                    $credit = $this->housemate($person) ?? $person;
+                }
+
+                $this->entry($person, $credit, $task, $from->addDays($offset), 1.5 + (($i + $k) % 4) * 1.5);
+            }
+        }
+    }
+
+    private function entry(Person $worker, Person $credit, Task $task, CarbonImmutable $date, float $hours, ?PaperSheet $sheet = null): Entry
+    {
+        $entry = new Entry;
+        $entry->worker_person_id = $worker->id;
+        $entry->credit_person_id = $credit->id;
+        $entry->task_id = $task->id;
+        $entry->work_date = $date->toDateString();
+        $entry->hours = $hours;
+        $entry->entered_by = $this->treasurer->id;
+        $entry->paper_sheet_id = $sheet?->id;
+        $entry->save();
+
+        return $entry;
+    }
+
+    /** Another adult who lives in one of the person's current households. */
+    private function housemate(Person $person): ?Person
+    {
+        $households = Occupancy::query()->where('person_id', $person->id)->whereNull('moved_out')->select('household_id');
+        $cutoff = CarbonImmutable::now()->subYears(18)->toDateString();
+
+        return Person::query()
+            ->whereNull('withdrawn_at')
+            ->where('id', '!=', $person->id)
+            ->where(fn ($q) => $q->whereNull('birth_date')->orWhere('birth_date', '<=', $cutoff))
+            ->whereIn('id', Occupancy::query()->whereIn('household_id', $households)->whereNull('moved_out')->select('person_id'))
+            ->orderBy('id')
+            ->first();
+    }
+
+    private function exemption(Person $person, CarbonImmutable $from): void
+    {
+        $exemption = new Exemption;
+        $exemption->person_id = $person->id;
+        $exemption->from_date = $from->toDateString();
+        $exemption->share = 1;
+        $exemption->decision_ref = 'CC 3 Mar 2026';
+        $exemption->save();
+    }
+
+    private function paperSheet(Person $person, Task $task, CarbonImmutable $today, CarbonImmutable $periodStart): void
+    {
+        $sheet = new PaperSheet;
+        $sheet->ref = 'P-'.$today->year.'-001';
+        $sheet->person_id = $person->id;
+        $sheet->received_date = $today->toDateString();
+        $sheet->received_by = $this->treasurer->id;
+        $sheet->hours_on_sheet = 5;
+        $sheet->save();
+
+        $this->entry($person, $person, $task, max($periodStart, $today->subDays(3)), 2, $sheet);
+        $this->entry($person, $person, $task, max($periodStart, $today->subDays(1)), 3, $sheet);
+    }
+
+    private function boardJobs($groups, Person $taker, CarbonImmutable $today, CarbonImmutable $periodStart): void
+    {
+        $project = Project::query()->where('group_id', $groups->last()->id)->orderBy('id')->firstOrFail();
+
+        $open = $this->task($project, 'Clear the leaves from the hall gutters', null, true, true);
+        $this->job($open, 'open', 'Ladder is in the shed. Two people would be safest.', 3, $today->addDays(30));
+
+        $task = $this->task($project, 'Repaint the noticeboard', null, true, true);
+        $job = $this->job($task, 'taken', 'Paint is in the hall cupboard.', 2, null);
+        $job->taken_by_person_id = $taker->id;
+        $job->taken_at = now()->subDays(2);
+        $job->save();
+
+        $entry = $this->entry($taker, $taker, $task, max($periodStart, $today->subDays(1)), 2.5);
+        $job->state = 'claimed';
+        $job->claimed_at = now();
+        $job->claim_entry_id = $entry->id;
+        $job->save();
+    }
+
+    private function job(Task $task, string $state, string $details, float $estimate, ?CarbonImmutable $neededBy): BoardJob
+    {
+        $job = new BoardJob;
+        $job->task_id = $task->id;
+        $job->state = $state;
+        $job->details = $details;
+        $job->est_hours = $estimate;
+        $job->needed_by = $neededBy?->toDateString();
+        $job->posted_by = $this->secretary->id;
+        $job->save();
+
+        return $job;
+    }
+}
