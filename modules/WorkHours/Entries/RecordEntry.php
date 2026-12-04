@@ -31,11 +31,13 @@ class RecordEntry
         private readonly RecordingWindow $window,
         private readonly PolicySettings $settings,
         private readonly AddTask $addTask,
+        private readonly DoubleCheck $doubles,
     ) {}
 
     /**
      * @param  array<string, mixed>  $input  task_id, or project_id with new_task_name and new_task_scope;
-     *                                       work_date, hours, note, credit_person_id, worker_person_id
+     *                                       work_date, hours, note, credit_person_id, worker_person_id,
+     *                                       not_a_double (ticked when the person says the warnings are not doubles)
      * @param  bool  $allowBoard  accept a job-board task (the job board only; the form never does)
      */
     public function handle(User $by, array $input, bool $allowBoard = false): Entry
@@ -55,7 +57,9 @@ class RecordEntry
             $newTask = $this->newTask($input);
         }
 
-        return DB::transaction(function () use ($by, $worker, $credit, $date, $hours, $note, $task, $newTask) {
+        $confirmed = $this->checkDoubles($worker, $credit, $date, $task, $hours, $input['not_a_double'] ?? null);
+
+        return DB::transaction(function () use ($by, $worker, $credit, $date, $hours, $note, $task, $newTask, $confirmed) {
             if ($task === null) {
                 [$project, $name, $scope] = $newTask;
                 $task = $this->addTask->handle($by, $project, $name, $scope);
@@ -69,6 +73,7 @@ class RecordEntry
             $entry->hours = $hours;
             $entry->note = $note;
             $entry->entered_by = $by->id;
+            $entry->double_confirmed_by = $confirmed ? $by->id : null;
             $entry->save();
 
             return $entry;
@@ -193,6 +198,31 @@ class RecordEntry
         }
 
         return $hours;
+    }
+
+    /**
+     * Refuses a line that looks like a double unless the person ticked "These are not doubles",
+     * and a day above the maximum whatever was ticked. A new task cannot have a double yet,
+     * but the day total still counts. Returns whether the tick was needed and given.
+     */
+    private function checkDoubles(Person $worker, Person $credit, CarbonImmutable $date, ?Task $task, float $hours, mixed $tick): bool
+    {
+        $overTheDay = $this->doubles->overTheDay($worker->id, $date, $hours);
+        $reasons = $task !== null
+            ? $this->doubles->reasons($worker->id, $credit->id, $date, $task->id, $hours)
+            : ($overTheDay !== null ? [$overTheDay] : []);
+        if ($reasons === []) {
+            return false;
+        }
+
+        if ($overTheDay !== null) {
+            throw ValidationException::withMessages(['hours' => $overTheDay, 'doubles' => $reasons]);
+        }
+        if (! filter_var($tick, FILTER_VALIDATE_BOOLEAN)) {
+            throw ValidationException::withMessages(['doubles' => $reasons]);
+        }
+
+        return true;
     }
 
     private function note(mixed $raw): ?string

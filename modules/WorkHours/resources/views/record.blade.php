@@ -5,7 +5,21 @@
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
     @endif
-    @if ($errors->any())
+    @if ($errors->has('doubles'))
+        <div class="mb-4 rounded-lg border-l-4 border-bend-orange-bright bg-bend-peach px-3.5 py-2.5 text-sm text-bend-ink">
+            <p class="font-semibold">This line may already be recorded:</p>
+            <ul class="ml-5 list-disc">
+                @foreach ($errors->get('doubles') as $reason)
+                    <li>{{ $reason }}</li>
+                @endforeach
+            </ul>
+            @if ($errors->has('hours'))
+                <p class="mt-1">The day would have more hours than allowed, so change the hours, or withdraw a wrong line first.</p>
+            @else
+                <p class="mt-1">If these are not doubles, tick "These are not doubles" below and record the hours again.</p>
+            @endif
+        </div>
+    @elseif ($errors->any())
         <x-flash warn>{{ $errors->first() }}</x-flash>
     @endif
 
@@ -73,6 +87,10 @@
                     </x-input>
                 @endif
             </div>
+
+            @if ($errors->has('doubles') && ! $errors->has('hours'))
+                <label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="not_a_double" value="1"> These are not doubles</label>
+            @endif
 
             <div><x-button>Record the hours</x-button></div>
         </form>

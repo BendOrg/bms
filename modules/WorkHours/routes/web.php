@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\WorkHours\Http\Controllers\DoublesController;
 use Modules\WorkHours\Http\Controllers\EntryWithdrawController;
 use Modules\WorkHours\Http\Controllers\ExemptionController;
 use Modules\WorkHours\Http\Controllers\MyHoursController;
@@ -28,6 +29,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/work-hours/periods', [PeriodController::class, 'current']);
     Route::get('/work-hours/periods/{start}', [PeriodController::class, 'overview']);
     Route::get('/work-hours/periods/{start}/shortfall', [PeriodController::class, 'shortfall']);
+    Route::get('/work-hours/periods/{start}/doubles', [DoublesController::class, 'index']);
+    Route::post('/work-hours/doubles/keep', [DoublesController::class, 'keep']);
     Route::get('/work-hours/periods/{start}/unapproved', [ReportController::class, 'unapproved']);
     Route::get('/work-hours/periods/{start}/summary', [ReportController::class, 'summary']);
 });

@@ -75,7 +75,7 @@ class RecordController extends Controller
 
     public function store(Request $request, RecordEntry $record)
     {
-        $input = $request->only(['task_id', 'project_id', 'new_task_name', 'new_task_scope', 'work_date', 'hours', 'note', 'credit_person_id', 'worker_person_id']);
+        $input = $request->only(['task_id', 'project_id', 'new_task_name', 'new_task_scope', 'work_date', 'hours', 'note', 'credit_person_id', 'worker_person_id', 'not_a_double']);
         if (($input['task_id'] ?? null) === 'new') {
             unset($input['task_id']);
         } else {

@@ -35,6 +35,9 @@ class WorkHoursAbilities
 
         Gate::define('view-wh-periods', fn (User $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Auditor));
 
+        // Marking possible doubles as looked at and kept; the Auditor reads only.
+        Gate::define('keep-doubles', fn (User $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper));
+
         Gate::define('view-wh-reports', fn (User $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Secretary, AccessLevel::Auditor));
 
         Gate::define('manage-exemptions', fn (User $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Secretary));

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Settings\PolicySettings;
+use Modules\WorkHours\Entries\DoubleCheck;
 use Modules\WorkHours\Obligations\ObligationCalculator;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodFactsReader;
@@ -24,7 +25,7 @@ class PeriodController extends Controller
         return redirect('/work-hours/periods/'.$calendar->containing(CarbonImmutable::now()->startOfDay())->key());
     }
 
-    public function overview(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings)
+    public function overview(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, DoubleCheck $doubles)
     {
         Gate::authorize('view-wh-periods');
         [$period, $rules, $overview, $calculator] = $this->load($start, $calendar, $reader, $settings);
@@ -36,6 +37,7 @@ class PeriodController extends Controller
             'billingOn' => $rules->billingOn,
             'overview' => $overview,
             'totals' => $overview->totals(),
+            'doublesWaiting' => count($doubles->waiting($period)),
             'unapprovedTotal' => Gate::allows('view-wh-reports') ? UnapprovedTasks::for($period)['total'] : 0.0,
         ]);
     }

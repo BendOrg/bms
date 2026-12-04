@@ -16,7 +16,7 @@
             <a href="/work-hours/periods/{{ $period->key() }}/unapproved">Hours on unapproved tasks: <span class="font-semibold tabular-nums">{{ $number($unapprovedTotal) }}</span></a>
             <a href="/work-hours/periods/{{ $period->key() }}/summary">GM summary</a>
         @endcan
-        {{-- The link to possible doubles goes here once that page exists. --}}
+        <a href="/work-hours/periods/{{ $period->key() }}/doubles">Possible doubles: <span class="font-semibold tabular-nums">{{ $doublesWaiting }}</span></a>
         <button type="button" data-print class="cursor-pointer rounded-lg border border-bend-teal px-2.5 py-1 text-bend-teal-dark hover:bg-white print:hidden">Print</button>
     </p>
 
