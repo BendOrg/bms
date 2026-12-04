@@ -19,6 +19,7 @@
             <span class="flex gap-3">
                 <a href="/work-hours/record">Record time</a>
                 <a href="/work-hours/tasks">Task lists</a>
+                <a href="/work-hours/board">Job board</a>
                 <a href="/work-hours/paper/print?person={{ $person->id }}">Print a paper sheet</a>
             </span>
         </p>
@@ -45,7 +46,7 @@
         </x-card>
 
         @if ($jobs !== null)
-            <x-flash>{{ $jobs['count'] }} {{ $jobs['count'] === 1 ? 'job' : 'jobs' }} on the job board{{ $jobs['hours'] > 0 ? ', about '.$plural($jobs['hours'], 'hour') : '' }}. Have a look if any suit you.</x-flash>
+            <x-flash>{{ $jobs['count'] }} {{ $jobs['count'] === 1 ? 'job' : 'jobs' }} on the job board{{ $jobs['hours'] > 0 ? ', about '.$plural($jobs['hours'], 'hour') : '' }}. Have a look if any suit you. <a href="/work-hours/board">Open the job board</a></x-flash>
         @endif
 
         <x-section-heading>Entries this period</x-section-heading>

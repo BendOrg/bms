@@ -5,6 +5,7 @@ namespace Modules\WorkHours\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\PaperSheet;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -27,6 +28,7 @@ class UploadController extends Controller
     {
         $path = match ($kind) {
             'paper-sheet' => $this->paperSheetScan($id),
+            'board-photo' => $this->boardPhoto($id),
             default => abort(404),
         };
 
@@ -53,6 +55,18 @@ class UploadController extends Controller
         Gate::authorize('manage-paper-sheets');
 
         $path = PaperSheet::query()->find($id)?->scan_path;
+        abort_if($path === null, 404);
+
+        return $path;
+    }
+
+    /** A missing job is refused like one the user may not see, so the id tells nothing. */
+    private function boardPhoto(int $id): string
+    {
+        $job = BoardJob::query()->find($id);
+        abort_unless($job !== null && Gate::allows('view-board-photo', $job), 403);
+
+        $path = $job->claim_photo_path;
         abort_if($path === null, 404);
 
         return $path;

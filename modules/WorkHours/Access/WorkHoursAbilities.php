@@ -9,6 +9,7 @@ use Modules\Core\Access\AccessLevel;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
 use Modules\WorkHours\Entries\RecordingWindow;
+use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 
 class WorkHoursAbilities
@@ -66,6 +67,38 @@ class WorkHoursAbilities
 
             return $own && app(RecordingWindow::class)->allows(CarbonImmutable::parse($entry->work_date), CarbonImmutable::now());
         });
+        // Checking a claimed board job (done or not finished): the group's managers, never the person
+        // who did the job. When a convenor of the group did it, the Bookkeeper may check it too.
+        Gate::define('check-board-job', function (User $user, BoardJob $job) {
+            if ($user->access_level === AccessLevel::Auditor || self::didJob($user, $job)) {
+                return false;
+            }
+            $job->loadMissing('task.project.group');
+            $group = $job->task->project->group;
+            if (Gate::forUser($user)->allows('manage-group-tasks', $group)) {
+                return true;
+            }
+
+            return $user->access_level === AccessLevel::Bookkeeper
+                && $group->withdrawn_at === null
+                && $job->taken_by_person_id !== null
+                && GroupMembership::query()
+                    ->where('person_id', $job->taken_by_person_id)
+                    ->where('group_id', $group->id)
+                    ->where('group_role', 'convenor')
+                    ->whereNull('withdrawn_at')
+                    ->exists();
+        });
+
+        // A board job's claim photo: the group's managers, the Treasurer, the Bookkeeper and the claimer.
+        Gate::define('view-board-photo', function (User $user, BoardJob $job) {
+            if (self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper) || self::didJob($user, $job)) {
+                return true;
+            }
+            $job->loadMissing('task.project.group');
+
+            return Gate::forUser($user)->allows('manage-group-tasks', $job->task->project->group);
+        });
     }
 
     private static function convenes(User $user, Group $group): bool
@@ -81,6 +114,14 @@ class WorkHoursAbilities
             ->where('group_role', 'convenor')
             ->whereNull('withdrawn_at')
             ->exists();
+    }
+
+    /** Whether the user is the person who took (and so did) the board job. */
+    private static function didJob(User $user, BoardJob $job): bool
+    {
+        $person = $user->person;
+
+        return $person !== null && $job->taken_by_person_id !== null && (int) $job->taken_by_person_id === $person->id;
     }
 
     private static function is(User $user, AccessLevel ...$levels): bool

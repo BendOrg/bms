@@ -1,0 +1,344 @@
+<?php
+
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\AuditEntry;
+use Modules\Register\Models\Group;
+use Modules\Register\Models\GroupMembership;
+use Modules\Register\Models\Household;
+use Modules\Register\Models\Lot;
+use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\Person;
+use Modules\WorkHours\Mail\BoardJobClaimed;
+use Modules\WorkHours\Mail\TaskAdded;
+use Modules\WorkHours\Models\BoardJob;
+use Modules\WorkHours\Models\Entry;
+use Modules\WorkHours\Models\Project;
+use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\tests\Feature\RulesFixture;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    Mail::fake();
+    Storage::fake('local');
+    RulesFixture::save(['wh.board_flag_over_percent' => '50']);
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
+    $this->group = Group::factory()->create(['name' => 'Made-up gardeners']);
+});
+
+/** @return array{0: User, 1: Person} */
+function jbResident(AccessLevel $level = AccessLevel::Neighbour, string $name = 'Made-up Neighbour'): array
+{
+    $user = User::factory()->level($level)->create(['name' => $name]);
+    $person = Person::factory()->create(['user_id' => $user->id, 'email' => $user->email, 'details_confirmed_at' => now(), 'birth_date' => '1980-01-01']);
+    $household = Household::factory()->create(['lot_id' => Lot::factory()->create()->id]);
+    Occupancy::factory()->create(['person_id' => $person->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+
+    return [$user, $person];
+}
+
+function jbConvenor(Group $group, string $name = 'Made-up Convenor'): User
+{
+    [$user, $person] = jbResident(name: $name);
+    GroupMembership::factory()->create(['person_id' => $person->id, 'group_id' => $group->id, 'group_role' => 'convenor']);
+
+    return $user;
+}
+
+function jbPost(User $by, Group $group, array $over = []): BoardJob
+{
+    test()->actingAs($by)->post('/work-hours/board', $over + [
+        'where' => 'group:'.$group->id, 'what' => 'Made-up gutter clearing', 'details' => 'The hall gutters',
+        'est_hours' => '2', 'needed_by' => '2027-02-15',
+    ])->assertSessionHasNoErrors();
+
+    return BoardJob::query()->latest('id')->firstOrFail();
+}
+
+function jbTaken(User $taker, Group $group): BoardJob
+{
+    [$poster] = jbResident(name: 'Made-up Poster');
+    $job = jbPost($poster, $group);
+    test()->actingAs($taker)->post("/work-hours/board/{$job->id}/take")->assertSessionHasNoErrors();
+
+    return $job->refresh();
+}
+
+function jbClaimed(User $taker, Group $group, string $hours = '3'): BoardJob
+{
+    $job = jbTaken($taker, $group);
+    test()->actingAs($taker)->post("/work-hours/board/{$job->id}/claim", ['work_date' => '2027-01-18', 'hours' => $hours, 'note' => 'All clear'])
+        ->assertSessionHasNoErrors();
+
+    return $job->refresh();
+}
+
+function jbAudited(BoardJob $job): int
+{
+    return AuditEntry::query()->where('subject_type', BoardJob::class)->where('subject_id', $job->id)->count();
+}
+
+it('lets a neighbour post a job: open on the board under the group\'s General jobs, convenors emailed', function () {
+    $convenor = jbConvenor($this->group);
+    [$poster] = jbResident(name: 'Made-up Poster');
+
+    $job = jbPost($poster, $this->group);
+
+    $task = $job->task;
+    expect($job->state)->toBe('open')
+        ->and($job->est_hours)->toBe(2.0)
+        ->and($job->needed_by->toDateString())->toBe('2027-02-15')
+        ->and($job->details)->toBe('The hall gutters')
+        ->and($job->posted_by)->toBe($poster->id)
+        ->and($task->is_board)->toBeTrue()
+        ->and($task->name)->toBe('Made-up gutter clearing')
+        ->and($task->approved_at)->toBeNull()
+        ->and($task->project->name)->toBe('General jobs')
+        ->and($task->project->group_id)->toBe($this->group->id)
+        ->and(jbAudited($job))->toBeGreaterThan(0);
+
+    Mail::assertSent(TaskAdded::class, 1);
+    Mail::assertSent(TaskAdded::class, fn (TaskAdded $m) => $m->hasTo($convenor->email));
+    expect((new TaskAdded($task))->render())->toContain('/work-hours/board');
+
+    $this->actingAs($poster)->get('/work-hours/board')->assertOk()->assertSee('Made-up gutter clearing')->assertSee('Made-up gardeners');
+
+    // A second job reuses the General jobs project.
+    jbPost($poster, $this->group, ['what' => 'Made-up second job']);
+    expect(Project::query()->where('group_id', $this->group->id)->where('name', 'General jobs')->count())->toBe(1);
+});
+
+it('approves a convenor\'s job at once, under a chosen project, and emails nobody', function () {
+    $convenor = jbConvenor($this->group);
+    $project = Project::factory()->create(['group_id' => $this->group->id, 'name' => 'Made-up orchard']);
+
+    $job = jbPost($convenor, $this->group, ['where' => 'project:'.$project->id]);
+
+    expect($job->task->project_id)->toBe($project->id)
+        ->and($job->task->approved_by)->toBe($convenor->id);
+    Mail::assertNothingSent();
+});
+
+it('refuses a completed project, and the auditor', function () {
+    [$poster] = jbResident();
+    $other = Project::factory()->create(['group_id' => $this->group->id, 'completed_at' => now()]);
+
+    $this->actingAs($poster)->post('/work-hours/board', ['where' => 'project:'.$other->id, 'what' => 'Made-up job'])->assertSessionHasErrors('where');
+    $this->actingAs(User::factory()->level(AccessLevel::Auditor)->create())
+        ->post('/work-hours/board', ['where' => 'group:'.$this->group->id, 'what' => 'Made-up job'])->assertForbidden();
+    expect(BoardJob::query()->count())->toBe(0);
+});
+
+it('takes a job off the open list and shows it under My jobs; giving it back opens it again', function () {
+    [$taker, $person] = jbResident(name: 'Made-up Taker');
+
+    $job = jbTaken($taker, $this->group);
+
+    expect($job->state)->toBe('taken')->and($job->taken_by_person_id)->toBe($person->id)->and($job->taken_at)->not->toBeNull();
+    $this->actingAs($taker)->get('/work-hours/board')->assertOk()->assertDontSee('Made-up gutter clearing');
+    $this->actingAs($taker)->get('/work-hours/board/mine')->assertOk()->assertSee('Made-up gutter clearing');
+
+    [$other] = jbResident();
+    $this->actingAs($other)->post("/work-hours/board/{$job->id}/take")->assertSessionHasErrors('job');
+    $this->actingAs($other)->post("/work-hours/board/{$job->id}/give-back")->assertForbidden();
+
+    $this->actingAs($taker)->post("/work-hours/board/{$job->id}/give-back")->assertSessionHasNoErrors();
+    expect($job->refresh()->state)->toBe('open')->and($job->taken_by_person_id)->toBeNull();
+    $this->actingAs($taker)->get('/work-hours/board')->assertSee('Made-up gutter clearing');
+});
+
+it('counts a claim in My hours at once and emails the convenors, unflagged within the estimate', function () {
+    $convenor = jbConvenor($this->group);
+    [$taker, $person] = jbResident(name: 'Made-up Taker');
+
+    $job = jbClaimed($taker, $this->group, '3');
+
+    $entry = Entry::query()->sole();
+    expect($job->state)->toBe('claimed')
+        ->and($job->claim_entry_id)->toBe($entry->id)
+        ->and($job->claimed_at)->not->toBeNull()
+        ->and($entry->task_id)->toBe($job->task_id)
+        ->and($entry->worker_person_id)->toBe($person->id)
+        ->and($entry->hours)->toBe(3.0)
+        ->and($entry->work_date->toDateString())->toBe('2027-01-18')
+        ->and($entry->note)->toBe('All clear');
+
+    $this->actingAs($taker)->get('/work-hours')->assertOk()->assertSee('3 of 20');
+
+    Mail::assertSent(BoardJobClaimed::class, fn (BoardJobClaimed $m) => $m->hasTo($convenor->email) && ! $m->flagged);
+    Mail::assertNotSent(BoardJobClaimed::class, fn (BoardJobClaimed $m) => $m->hasTo($taker->email));
+    $html = (new BoardJobClaimed($job, false))->render();
+    expect($html)->toContain('Made-up gutter clearing')->toContain(e($person->name()))->toContain('/work-hours/board')->not->toContain('over its estimate');
+});
+
+it('flags a claim of 4 hours against an estimate of 2 with 50 percent', function () {
+    $convenor = jbConvenor($this->group);
+    [$taker] = jbResident();
+
+    $job = jbClaimed($taker, $this->group, '4');
+
+    Mail::assertSent(BoardJobClaimed::class, fn (BoardJobClaimed $m) => $m->hasTo($convenor->email) && $m->flagged);
+    expect((new BoardJobClaimed($job, true))->render())->toContain('over its estimate');
+});
+
+it('refuses a claim from anyone but the taker, and applies the recording rules', function () {
+    [$taker] = jbResident();
+    [$other] = jbResident();
+    $job = jbTaken($taker, $this->group);
+
+    $this->actingAs($other)->post("/work-hours/board/{$job->id}/claim", ['work_date' => '2027-01-18', 'hours' => '2'])->assertForbidden();
+    $this->actingAs($taker)->post("/work-hours/board/{$job->id}/claim", ['work_date' => '2027-01-18', 'hours' => '17'])->assertSessionHasErrors('hours');
+    $this->actingAs($taker)->post("/work-hours/board/{$job->id}/claim", ['work_date' => '2027-01-21', 'hours' => '2'])->assertSessionHasErrors('work_date');
+
+    expect(Entry::query()->count())->toBe(0)->and($job->refresh()->state)->toBe('taken');
+});
+
+it('keeps a claim photo on the private disk for the checkers and the claimer only', function () {
+    $convenor = jbConvenor($this->group);
+    [$taker] = jbResident();
+    $job = jbTaken($taker, $this->group);
+
+    $this->actingAs($taker)->post("/work-hours/board/{$job->id}/claim", [
+        'work_date' => '2027-01-18', 'hours' => '2', 'photo' => UploadedFile::fake()->image('Jane gutters.png', 300, 300),
+    ])->assertSessionHasNoErrors();
+    $path = $job->refresh()->claim_photo_path;
+
+    expect($path)->not->toBeNull()->and($path)->not->toContain('Jane')->and(Storage::disk('local')->exists($path))->toBeTrue();
+
+    foreach ([$convenor, $taker, User::factory()->level(AccessLevel::Treasurer)->create(), User::factory()->level(AccessLevel::Bookkeeper)->create()] as $viewer) {
+        $this->actingAs($viewer)->get('/work-hours/files/board-photo/'.$job->id)->assertOk()->assertHeader('Content-Type', 'image/png');
+    }
+    [$other] = jbResident();
+    $this->actingAs($other)->get('/work-hours/files/board-photo/'.$job->id)->assertForbidden();
+    $this->actingAs($other)->get('/work-hours/files/board-photo/999999')->assertForbidden();
+});
+
+it('refuses a claim photo that is not an image of up to 5 MB', function (UploadedFile $file) {
+    [$taker] = jbResident();
+    $job = jbTaken($taker, $this->group);
+
+    $this->actingAs($taker)->post("/work-hours/board/{$job->id}/claim", ['work_date' => '2027-01-18', 'hours' => '2', 'photo' => $file])
+        ->assertSessionHasErrors('photo');
+    expect(Entry::query()->count())->toBe(0)->and(Storage::disk('local')->allFiles())->toBe([]);
+})->with([
+    'too big' => fn () => UploadedFile::fake()->create('job.png', 5121, 'image/png'),
+    'svg' => fn () => UploadedFile::fake()->create('job.svg', 10, 'image/svg+xml'),
+]);
+
+it('withdraws the claim\'s entry with the note when not finished, and gives the job back to the taker', function () {
+    $convenor = jbConvenor($this->group);
+    [$taker, $person] = jbResident();
+    $job = jbClaimed($taker, $this->group);
+
+    $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/not-finished", ['note' => ''])->assertSessionHasErrors('note');
+    $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/not-finished", ['note' => 'The back gutter is still full'])->assertSessionHasNoErrors();
+
+    $entry = Entry::query()->sole();
+    $job->refresh();
+    expect($entry->withdrawn_at)->not->toBeNull()
+        ->and($entry->withdrawal_reason)->toBe('The back gutter is still full')
+        ->and($job->state)->toBe('taken')
+        ->and($job->taken_by_person_id)->toBe($person->id)
+        ->and($job->claim_entry_id)->toBeNull()
+        ->and($job->check_note)->toBe('The back gutter is still full');
+    $this->actingAs($taker)->get('/work-hours')->assertSee('0 of 20');
+    $this->actingAs($taker)->get('/work-hours/board/mine')->assertSee('The back gutter is still full');
+});
+
+it('marks a claimed job done, and approves its task', function () {
+    $convenor = jbConvenor($this->group);
+    [$taker] = jbResident();
+    $job = jbClaimed($taker, $this->group);
+
+    $this->actingAs($convenor)->get('/work-hours/board')->assertSee('To check')->assertSee('Made-up gutter clearing');
+    $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/done")->assertSessionHasNoErrors();
+
+    $job->refresh();
+    expect($job->state)->toBe('done')
+        ->and($job->checked_by)->toBe($convenor->id)
+        ->and($job->checked_at)->not->toBeNull()
+        ->and($job->task->approved_by)->toBe($convenor->id)
+        ->and(Entry::query()->sole()->withdrawn_at)->toBeNull();
+    $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/done")->assertSessionHasErrors('job');
+});
+
+it('does not let the claimer check their own job, nor a neighbour, nor the auditor', function () {
+    $convenor = jbConvenor($this->group);
+    [$neighbour] = jbResident();
+    $job = jbClaimed($convenor, $this->group);
+
+    $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/done")->assertForbidden();
+    $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/not-finished", ['note' => 'Mine'])->assertForbidden();
+    $this->actingAs($neighbour)->post("/work-hours/board/{$job->id}/done")->assertForbidden();
+    $this->actingAs(User::factory()->level(AccessLevel::Auditor)->create())->post("/work-hours/board/{$job->id}/done")->assertForbidden();
+    expect($job->refresh()->state)->toBe('claimed');
+
+    // The convenor did the job, so the Bookkeeper may check it.
+    $this->actingAs(User::factory()->level(AccessLevel::Bookkeeper)->create())->post("/work-hours/board/{$job->id}/done")->assertSessionHasNoErrors();
+    expect($job->refresh()->state)->toBe('done');
+});
+
+it('keeps the Bookkeeper out of a job a neighbour did', function () {
+    jbConvenor($this->group);
+    [$taker] = jbResident();
+    $job = jbClaimed($taker, $this->group);
+
+    $this->actingAs(User::factory()->level(AccessLevel::Bookkeeper)->create())->post("/work-hours/board/{$job->id}/done")->assertForbidden();
+    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create())->post("/work-hours/board/{$job->id}/done")->assertSessionHasNoErrors();
+});
+
+it('writes an audit entry for every step', function () {
+    $convenor = jbConvenor($this->group);
+    [$taker] = jbResident();
+
+    [$poster] = jbResident();
+    $job = jbPost($poster, $this->group);
+    $counts = [jbAudited($job)];
+    $this->actingAs($taker)->post("/work-hours/board/{$job->id}/take");
+    $counts[] = jbAudited($job);
+    $this->actingAs($taker)->post("/work-hours/board/{$job->id}/give-back");
+    $counts[] = jbAudited($job);
+    $this->actingAs($taker)->post("/work-hours/board/{$job->id}/take");
+    $counts[] = jbAudited($job);
+    $this->actingAs($taker)->post("/work-hours/board/{$job->id}/claim", ['work_date' => '2027-01-18', 'hours' => '2']);
+    $counts[] = jbAudited($job);
+    $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/not-finished", ['note' => 'Not yet']);
+    $counts[] = jbAudited($job);
+    $this->actingAs($taker)->post("/work-hours/board/{$job->id}/claim", ['work_date' => '2027-01-19', 'hours' => '2']);
+    $counts[] = jbAudited($job);
+    $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/done");
+    $counts[] = jbAudited($job);
+
+    expect($job->refresh()->state)->toBe('done');
+    for ($i = 1; $i < count($counts); $i++) {
+        expect($counts[$i])->toBeGreaterThan($counts[$i - 1]);
+    }
+});
+
+it('never offers board tasks in the record form, and the task review refuses them', function () {
+    $convenor = jbConvenor($this->group);
+    [$taker] = jbResident();
+    $job = jbClaimed($taker, $this->group);
+    Task::factory()->approved()->create(['name' => 'Made-up ordinary task', 'project_id' => $job->task->project_id]);
+
+    // The claim shows in the taker's own entries, so look at the form as someone else.
+    $this->actingAs($convenor)->get('/work-hours/record')->assertOk()->assertSee('Made-up ordinary task')->assertDontSee('Made-up gutter clearing');
+
+    foreach (['approve' => [], 'decline' => ['note' => 'No'], 'close' => []] as $step => $body) {
+        $this->actingAs($convenor)->post("/work-hours/tasks/{$job->task_id}/{$step}", $body)->assertSessionHasErrors('task');
+    }
+    $task = $job->task->refresh();
+    expect($task->status)->toBe('listed')->and($task->approved_at)->toBeNull();
+});
+
+it('links to the job board from My hours', function () {
+    [$user] = jbResident();
+
+    $this->actingAs($user)->get('/work-hours')->assertOk()->assertSee('href="/work-hours/board"', false);
+});

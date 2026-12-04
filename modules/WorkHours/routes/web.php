@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\WorkHours\Http\Controllers\BoardController;
 use Modules\WorkHours\Http\Controllers\DoublesController;
 use Modules\WorkHours\Http\Controllers\EntryWithdrawController;
 use Modules\WorkHours\Http\Controllers\ExemptionController;
@@ -41,5 +42,13 @@ Route::middleware('auth')->group(function () {
     Route::get('/work-hours/paper/{sheet}', [PaperSheetController::class, 'show'])->whereNumber('sheet');
     Route::post('/work-hours/paper/{sheet}/lines', [PaperSheetController::class, 'storeLine'])->whereNumber('sheet');
     Route::post('/work-hours/paper/{sheet}/check', [PaperSheetController::class, 'check'])->whereNumber('sheet');
+    Route::get('/work-hours/board', [BoardController::class, 'index']);
+    Route::get('/work-hours/board/mine', [BoardController::class, 'mine']);
+    Route::post('/work-hours/board', [BoardController::class, 'store']);
+    Route::post('/work-hours/board/{job}/take', [BoardController::class, 'take'])->whereNumber('job');
+    Route::post('/work-hours/board/{job}/give-back', [BoardController::class, 'giveBack'])->whereNumber('job');
+    Route::post('/work-hours/board/{job}/claim', [BoardController::class, 'claim'])->whereNumber('job');
+    Route::post('/work-hours/board/{job}/done', [BoardController::class, 'done'])->whereNumber('job');
+    Route::post('/work-hours/board/{job}/not-finished', [BoardController::class, 'notFinished'])->whereNumber('job');
     Route::get('/work-hours/files/{kind}/{id}', UploadController::class)->whereNumber('id');
 });

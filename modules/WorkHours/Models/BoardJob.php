@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Register\Models\Person;
 use Modules\WorkHours\Database\Factories\BoardJobFactory;
 
 class BoardJob extends Model
@@ -39,5 +40,15 @@ class BoardJob extends Model
     public function task(): BelongsTo
     {
         return $this->belongsTo(Task::class);
+    }
+
+    public function taker(): BelongsTo
+    {
+        return $this->belongsTo(Person::class, 'taken_by_person_id');
+    }
+
+    public function claimEntry(): BelongsTo
+    {
+        return $this->belongsTo(Entry::class, 'claim_entry_id');
     }
 }

@@ -84,6 +84,10 @@ class ReviewTask
         if (Gate::forUser($by)->denies('manage-group-tasks', $task->project->group)) {
             throw new AuthorizationException('Only the group\'s convenors, the Treasurer and the Secretary can do this.');
         }
+        // A board job is checked on the job board (done or not finished), never approved, declined or closed here.
+        if ($task->is_board) {
+            throw ValidationException::withMessages(['task' => 'This is a job-board job; check it on the job board.']);
+        }
     }
 
     private function notOwn(User $by, Task $task, string $step): void
