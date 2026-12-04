@@ -112,6 +112,7 @@ class BoardJobs
             $locked->state = 'taken';
             $locked->taken_by_person_id = $person->id;
             $locked->taken_at = now();
+            $this->clearCheck($locked);
             $locked->save();
         });
     }
@@ -120,13 +121,15 @@ class BoardJobs
     {
         $this->taker($by, $job, 'Only the person who took the job can give it back.');
 
-        DB::transaction(function () use ($job) {
+        DB::transaction(function () use ($by, $job) {
             $locked = $this->locked($job);
+            $this->taker($by, $locked, 'Only the person who took the job can give it back.');
             $this->inState($locked, 'taken', 'Only a job that is taken and not yet claimed can be given back.');
 
             $locked->state = 'open';
             $locked->taken_by_person_id = null;
             $locked->taken_at = null;
+            $this->clearCheck($locked);
             $locked->save();
         });
     }
@@ -145,6 +148,7 @@ class BoardJobs
         try {
             [$locked, $entry] = DB::transaction(function () use ($by, $job, $finishedOn, $hours, $note, $path) {
                 $locked = $this->locked($job);
+                $this->taker($by, $locked, 'Only the person who took the job can claim it.');
                 $this->inState($locked, 'taken', 'Only a job you have taken can be claimed.');
 
                 $entry = $this->record->handle($by, [
@@ -181,6 +185,10 @@ class BoardJobs
         DB::transaction(function () use ($by, $job) {
             $locked = $this->locked($job);
             $this->inState($locked, 'claimed', 'Only a claimed job can be checked.');
+            $entry = $locked->claim_entry_id === null ? null : Entry::query()->find($locked->claim_entry_id);
+            if ($entry === null || $entry->withdrawn_at !== null) {
+                throw ValidationException::withMessages(['job' => 'The hours claimed for this job were withdrawn, so it cannot be marked done. Say it is not finished yet instead.']);
+            }
 
             $locked->state = 'done';
             $locked->checked_by = $by->id;
@@ -188,9 +196,10 @@ class BoardJobs
             $locked->check_note = null;
             $locked->save();
 
-            // Checking the work is the group's look at the job, so a job nobody approved is approved now.
+            // Checking the work is the group's look at the job, so a job nobody approved is approved now,
+            // unless the checker posted it: nobody approves their own task.
             $task = $locked->task;
-            if ($task->approved_at === null) {
+            if ($task->approved_at === null && (int) $task->added_by !== $by->id) {
                 $task->approved_by = $by->id;
                 $task->approved_at = now();
                 $task->save();
@@ -229,6 +238,14 @@ class BoardJobs
             $locked->check_note = $note;
             $locked->save();
         });
+    }
+
+    /** A new taker starts clean: the last check's note was for someone else. */
+    private function clearCheck(BoardJob $job): void
+    {
+        $job->checked_by = null;
+        $job->checked_at = null;
+        $job->check_note = null;
     }
 
     /** Whether a claim of these hours is far enough over the job's estimate to be flagged. */

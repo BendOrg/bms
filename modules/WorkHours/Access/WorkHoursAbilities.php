@@ -61,6 +61,10 @@ class WorkHoursAbilities
             if ($user->access_level === AccessLevel::Auditor || $entry->paper_sheet_id !== null) {
                 return false;
             }
+            // A board claim is taken back only through the board ("not finished"), never withdrawn by its claimer.
+            if ($entry->task?->is_board || BoardJob::query()->where('claim_entry_id', $entry->id)->exists()) {
+                return false;
+            }
             $person = $user->person;
             $own = (int) $entry->entered_by === $user->id
                 || ($person !== null && $person->withdrawn_at === null && (int) $entry->worker_person_id === $person->id);

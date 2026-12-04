@@ -342,3 +342,49 @@ it('links to the job board from My hours', function () {
 
     $this->actingAs($user)->get('/work-hours')->assertOk()->assertSee('href="/work-hours/board"', false);
 });
+
+it('does not let the claimer withdraw their claim outside the board, but the Treasurer can', function () {
+    $convenor = jbConvenor($this->group);
+    [$taker] = jbResident();
+    $job = jbClaimed($taker, $this->group);
+    $entry = Entry::query()->sole();
+
+    $this->actingAs($taker)->get('/work-hours/record')->assertOk()->assertDontSee('/work-hours/entries/'.$entry->id.'/withdraw');
+    $this->actingAs($taker)->post('/work-hours/entries/'.$entry->id.'/withdraw', ['reason' => 'Changed my mind'])->assertForbidden();
+    expect($entry->refresh()->withdrawn_at)->toBeNull();
+
+    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create())
+        ->post('/work-hours/entries/'.$entry->id.'/withdraw', ['reason' => 'Made-up correction']);
+    expect($entry->refresh()->withdrawn_at)->not->toBeNull();
+
+    // With the claimed hours withdrawn the job cannot be marked done.
+    $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/done")->assertSessionHasErrors('job');
+    expect($job->refresh()->state)->toBe('claimed');
+});
+
+it('clears the last check note when the job is given back and taken again', function () {
+    $convenor = jbConvenor($this->group);
+    [$taker] = jbResident();
+    [$next] = jbResident();
+    $job = jbClaimed($taker, $this->group);
+    $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/not-finished", ['note' => 'Made-up note for the first taker']);
+
+    $this->actingAs($taker)->post("/work-hours/board/{$job->id}/give-back")->assertSessionHasNoErrors();
+    $this->actingAs($next)->post("/work-hours/board/{$job->id}/take")->assertSessionHasNoErrors();
+
+    expect($job->refresh()->check_note)->toBeNull()->and($job->checked_by)->toBeNull();
+    $this->actingAs($next)->get('/work-hours/board/mine')->assertDontSee('Made-up note for the first taker');
+});
+
+it('marks a job done but leaves it unapproved when the checker posted it', function () {
+    $bookkeeper = User::factory()->level(AccessLevel::Bookkeeper)->create();
+    Person::factory()->create(['user_id' => $bookkeeper->id, 'email' => $bookkeeper->email, 'details_confirmed_at' => now()]);
+    $convenor = jbConvenor($this->group);
+    $job = jbPost($bookkeeper, $this->group);
+    $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/take");
+    $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/claim", ['work_date' => '2027-01-18', 'hours' => '2'])->assertSessionHasNoErrors();
+
+    $this->actingAs($bookkeeper)->post("/work-hours/board/{$job->id}/done")->assertSessionHasNoErrors();
+
+    expect($job->refresh()->state)->toBe('done')->and($job->task->refresh()->approved_at)->toBeNull();
+});
