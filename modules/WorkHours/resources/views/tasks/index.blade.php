@@ -20,7 +20,7 @@
             </thead>
             <tbody>
                 @foreach ($unapproved as $task)
-                    @include('workhours::tasks._row', ['task' => $task, 'row' => 'review', 'error' => null])
+                    @include('workhours::tasks._row', ['task' => $task, 'row' => 'review', 'error' => null, 'canManage' => true])
                 @endforeach
             </tbody>
         </x-table>
@@ -43,7 +43,10 @@
 
     @forelse ($groups as $group)
         <x-section-heading>{{ $group->label() }}</x-section-heading>
-        @php $groupProjects = $projects->get($group->id, collect()); @endphp
+        @php
+            $groupProjects = $projects->get($group->id, collect());
+            $managesGroup = $managedIds->contains($group->id);
+        @endphp
         @if ($groupProjects->isEmpty())
             <p class="text-sm text-bend-soft">No projects yet.</p>
         @endif
@@ -51,23 +54,23 @@
             <x-card class="mb-4" padding="sm">
                 <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <h3 class="text-lg font-semibold text-bend-teal-dark">{{ $project->name }}</h3>
-                    @can('manage-group-tasks', $group)
+                    @if ($managesGroup)
                         <form method="POST" action="/work-hours/projects/{{ $project->id }}/complete">
                             @csrf
                             <x-button variant="secondary" size="sm">Complete the project</x-button>
                         </form>
-                    @endcan
+                    @endif
                 </div>
                 @if ($project->tasks->isEmpty())
                     <p class="text-sm text-bend-soft">No open tasks.</p>
                 @else
                     <x-table>
                         <thead>
-                            <tr><th>Task</th><th>Status</th>@can('manage-group-tasks', $group)<th>Review</th>@endcan</tr>
+                            <tr><th>Task</th><th>Status</th>@if ($managesGroup)<th>Review</th>@endif</tr>
                         </thead>
                         <tbody>
                             @foreach ($project->tasks as $task)
-                                @include('workhours::tasks._row', ['task' => $task->setRelation('project', $project->setRelation('group', $group)), 'row' => 'task', 'error' => null])
+                                @include('workhours::tasks._row', ['task' => $task->setRelation('project', $project->setRelation('group', $group)), 'row' => 'task', 'error' => null, 'canManage' => $managesGroup])
                             @endforeach
                         </tbody>
                     </x-table>

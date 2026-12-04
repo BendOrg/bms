@@ -34,6 +34,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/work-hours/periods/{start}/shortfall', [PeriodController::class, 'shortfall']);
     Route::get('/work-hours/periods/{start}/doubles', [DoublesController::class, 'index']);
     Route::post('/work-hours/doubles/keep', [DoublesController::class, 'keep']);
+    Route::get('/work-hours/reports', [ReportController::class, 'current']);
     Route::get('/work-hours/periods/{start}/unapproved', [ReportController::class, 'unapproved']);
     Route::get('/work-hours/periods/{start}/summary', [ReportController::class, 'summary']);
     Route::get('/work-hours/paper/print', [PaperSheetController::class, 'print']);

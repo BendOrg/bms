@@ -1,7 +1,8 @@
-{{-- One task. $row is 'task' (in its project's list) or 'review' (in "Not yet approved"); htmx swaps the row in place. --}}
+{{-- One task. $row is 'task' (in its project's list) or 'review' (in "Not yet approved"); htmx swaps the row in place.
+     The list passes $canManage, worked out once per group; the htmx single-row response asks the gate. --}}
 @php
     $group = $task->project->group;
-    $manage = auth()->user()->can('manage-group-tasks', $group) && $task->status === 'listed' && $task->withdrawn_at === null;
+    $manage = ($canManage ?? auth()->user()->can('manage-group-tasks', $group)) && $task->status === 'listed' && $task->withdrawn_at === null;
     $own = $task->added_by === auth()->id();
 @endphp
 <tr id="{{ $row }}-{{ $task->id }}">

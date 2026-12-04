@@ -44,28 +44,32 @@
                             @endif
                         @endforeach
                     @endforeach
-                    <option value="new" @selected(old('task_id') === 'new')>Something not on the list</option>
+                    @if ($person !== null)
+                        <option value="new" @selected(old('task_id') === 'new')>Something not on the list</option>
+                    @endif
                 </x-input>
             </div>
 
-            <fieldset class="rounded-lg border border-bend-line p-3">
-                <legend class="px-1 text-sm font-semibold">Something not on the list</legend>
-                <p class="mb-2 text-sm text-bend-soft">Only when you picked "Something not on the list": choose the group's project and name the task. It is listed at once and the group's convenors are told.</p>
-                <div class="flex flex-wrap items-end gap-3">
-                    <x-input type="select" name="project_id" label="Project" :error="$errors->first('project_id')">
-                        <option value="">Pick a project</option>
-                        @foreach ($groups as $group)
-                            <optgroup label="{{ $group->label() }}">
-                                @foreach ($projects->get($group->id) as $project)
-                                    <option value="{{ $project->id }}" @selected((string) old('project_id') === (string) $project->id)>{{ $project->name }}</option>
-                                @endforeach
-                            </optgroup>
-                        @endforeach
-                    </x-input>
-                    <x-input name="new_task_name" label="New task" maxlength="160" :value="old('new_task_name')" :error="$errors->first('new_task_name')" />
-                    <x-input name="new_task_scope" label="Scope (optional)" maxlength="400" wrapper="flex-1" full :value="old('new_task_scope')" :error="$errors->first('new_task_scope')" />
-                </div>
-            </fieldset>
+            @if ($person !== null)
+                <fieldset class="rounded-lg border border-bend-line p-3">
+                    <legend class="px-1 text-sm font-semibold">Something not on the list</legend>
+                    <p class="mb-2 text-sm text-bend-soft">Only when you picked "Something not on the list": choose the group's project and name the task. It is listed at once and the group's convenors are told.</p>
+                    <div class="flex flex-wrap items-end gap-3">
+                        <x-input type="select" name="project_id" label="Project" :error="$errors->first('project_id')">
+                            <option value="">Pick a project</option>
+                            @foreach ($groups as $group)
+                                <optgroup label="{{ $group->label() }}">
+                                    @foreach ($projects->get($group->id) as $project)
+                                        <option value="{{ $project->id }}" @selected((string) old('project_id') === (string) $project->id)>{{ $project->name }}</option>
+                                    @endforeach
+                                </optgroup>
+                            @endforeach
+                        </x-input>
+                        <x-input name="new_task_name" label="New task" maxlength="160" :value="old('new_task_name')" :error="$errors->first('new_task_name')" />
+                        <x-input name="new_task_scope" label="Scope (optional)" maxlength="400" wrapper="flex-1" full :value="old('new_task_scope')" :error="$errors->first('new_task_scope')" />
+                    </div>
+                </fieldset>
+            @endif
 
             <x-input name="note" label="Note (optional)" maxlength="255" full :value="old('note')" :error="$errors->first('note')" />
 

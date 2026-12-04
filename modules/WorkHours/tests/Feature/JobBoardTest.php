@@ -388,3 +388,20 @@ it('marks a job done but leaves it unapproved when the checker posted it', funct
 
     expect($job->refresh()->state)->toBe('done')->and($job->task->refresh()->approved_at)->toBeNull();
 });
+
+it('lets the Treasurer check a claimed job under a withdrawn group, and refuses new jobs there', function () {
+    $convenor = jbConvenor($this->group);
+    [$taker] = jbResident();
+    $job = jbClaimed($taker, $this->group);
+    $this->group->withdraw('Made-up: group wound up');
+    $treasurer = User::factory()->level(AccessLevel::Treasurer)->create();
+
+    $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/done")->assertForbidden();
+    $this->actingAs($treasurer)->get('/work-hours/board')->assertSee('To check')->assertSee('Made-up gutter clearing');
+    $this->actingAs($treasurer)->post("/work-hours/board/{$job->id}/done")->assertSessionHasNoErrors();
+    expect($job->refresh()->state)->toBe('done');
+
+    [$poster] = jbResident(AccessLevel::Treasurer, 'Made-up Treasurer');
+    $this->actingAs($poster)->post('/work-hours/board', ['where' => 'group:'.$this->group->id, 'what' => 'Made-up new job'])->assertSessionHasErrors('where');
+    expect(BoardJob::query()->count())->toBe(1);
+});

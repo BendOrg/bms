@@ -23,7 +23,9 @@
                     @endcannot
                     @if (auth()->user()->person)<x-nav-link href="/me">My details</x-nav-link>@endif
                     @if (auth()->user()->person)<x-nav-link href="/work-hours" pattern="work-hours*">Work hours</x-nav-link>@endif
+                    @if (! auth()->user()->person && auth()->user()->can('record-for-others'))<x-nav-link href="/work-hours/record">Record time</x-nav-link>@endif
                     @can('view-wh-periods')<x-nav-link href="/work-hours/periods">Hours periods</x-nav-link>@endcan
+                    @can('view-wh-reports')<x-nav-link href="/work-hours/reports" pattern="work-hours/periods/*/summary">GM reports</x-nav-link>@endcan
                     @can('view-exemptions')<x-nav-link href="/work-hours/exemptions">Exemptions</x-nav-link>@endcan
                     @can('manage-paper-sheets')<x-nav-link href="/work-hours/paper">Paper sheets</x-nav-link>@endcan
                     @can('manage-logins')<x-nav-link href="/logins">Log-ins</x-nav-link>@endcan

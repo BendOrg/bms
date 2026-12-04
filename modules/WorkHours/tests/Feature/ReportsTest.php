@@ -170,3 +170,12 @@ it('puts the unapproved link and total on the overview for those who may see rep
 
     $this->actingAs(rpUser(AccessLevel::Auditor))->get('/work-hours/periods/2027-01-01')->assertOk()->assertSee('/unapproved', false);
 });
+
+it('gives the Secretary a GM reports link that opens the current period\'s summary', function () {
+    $secretary = rpUser(AccessLevel::Secretary);
+
+    $this->actingAs($secretary)->get('/holidays')->assertSee('href="/work-hours/reports"', false);
+    $this->actingAs($secretary)->get('/work-hours/reports')->assertRedirect('/work-hours/periods/2027-01-01/summary');
+    $this->actingAs(rpUser(AccessLevel::Neighbour))->get('/work-hours/reports')->assertForbidden();
+    $this->actingAs(rpUser(AccessLevel::Neighbour))->get('/holidays')->assertDontSee('href="/work-hours/reports"', false);
+});

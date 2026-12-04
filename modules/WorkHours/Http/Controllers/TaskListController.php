@@ -33,18 +33,25 @@ class TaskListController extends Controller
             ->get()
             ->groupBy('group_id');
 
+        // Under a withdrawn group only the Treasurer and Secretary are left to settle the tasks (the gate says who).
         $unapproved = Task::query()->open()
             ->whereNull('approved_at')
-            ->whereHas('project', fn ($query) => $query->whereIn('group_id', $managed->pluck('id')))
+            ->whereHas('project', fn ($query) => $query->where(fn ($where) => $where
+                ->whereIn('group_id', $managed->pluck('id'))
+                ->orWhereHas('group', fn ($group) => $group->whereNotNull('withdrawn_at'))))
             ->with(['project.group.parent', 'addedBy'])
             ->orderBy('created_at')
             ->orderBy('id')
-            ->get();
+            ->get()
+            ->filter(fn (Task $task) => $task->project->group->withdrawn_at === null
+                || Gate::forUser($user)->allows('manage-group-tasks', $task->project->group))
+            ->values();
 
         return view('workhours::tasks.index', [
             'groups' => $groups->filter(fn (Group $group) => $projects->has($group->id) || $managed->contains('id', $group->id))->values(),
             'projects' => $projects,
             'managed' => $managed,
+            'managedIds' => $managed->pluck('id'),
             'unapproved' => $unapproved,
             'canAdd' => $user->access_level !== AccessLevel::Auditor && $user->person !== null && $user->person->withdrawn_at === null,
         ]);

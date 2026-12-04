@@ -3,6 +3,7 @@
 namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Settings\PolicySettings;
 use Modules\WorkHours\Obligations\ObligationCalculator;
@@ -18,6 +19,14 @@ use Modules\WorkHours\Reports\UnapprovedTasks;
  */
 class ReportController extends Controller
 {
+    /** The GM reports for the period today is in, for those who may read the reports but not the period pages. */
+    public function current(PeriodCalendar $calendar)
+    {
+        Gate::authorize('view-wh-reports');
+
+        return redirect('/work-hours/periods/'.$calendar->containing(CarbonImmutable::now()->startOfDay())->key().'/summary');
+    }
+
     public function unapproved(string $start, PeriodCalendar $calendar, PolicySettings $settings)
     {
         Gate::authorize('view-wh-reports');

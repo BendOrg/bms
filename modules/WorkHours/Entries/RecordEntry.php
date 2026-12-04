@@ -61,7 +61,7 @@ class RecordEntry
             $newTask = null;
         } else {
             $task = null;
-            $newTask = $this->newTask($input);
+            $newTask = $this->newTask($by, $input);
         }
 
         $confirmed = $this->checkDoubles($worker, $credit, $date, $task, $hours, $input['not_a_double'] ?? null);
@@ -339,8 +339,12 @@ class RecordEntry
      * @param  array<string, mixed>  $input
      * @return array{0: Project, 1: string, 2: ?string}
      */
-    private function newTask(array $input): array
+    private function newTask(User $by, array $input): array
     {
+        // Staff recording for others without a person record of their own cannot add a task (AddTask refuses them).
+        if ($by->person === null || $by->person->withdrawn_at !== null) {
+            throw ValidationException::withMessages(['task_id' => 'Only people on the register can add a task; pick one from the list.']);
+        }
         $projectId = $input['project_id'] ?? null;
         $project = is_numeric($projectId) ? Project::query()->with('group')->find((int) $projectId) : null;
         if ($project === null || $project->completed_at !== null || $project->withdrawn_at !== null || $project->group->withdrawn_at !== null) {

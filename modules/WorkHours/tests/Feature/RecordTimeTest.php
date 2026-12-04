@@ -270,3 +270,24 @@ it('puts 31 December and 1 January entries in their own periods', function () {
     $periods = Entry::query()->orderBy('work_date')->get()->map(fn (Entry $entry) => $calendar->containing(CarbonImmutable::parse($entry->work_date))->key())->all();
     expect($periods)->toBe(['2026-07-01', '2027-01-01']);
 });
+
+it('gives the Bookkeeper without a person record a validation error, not a 403, for a new task', function () {
+    $bookkeeper = User::factory()->level(AccessLevel::Bookkeeper)->create();
+    $worker = Person::factory()->create();
+    $project = Project::factory()->create();
+
+    $this->actingAs($bookkeeper)->get('/work-hours/record')->assertOk()->assertDontSee('Something not on the list');
+    $this->actingAs($bookkeeper)->post('/work-hours/record', [
+        'task_id' => 'new', 'project_id' => $project->id, 'new_task_name' => 'Made-up new task',
+        'work_date' => '2027-01-15', 'hours' => '2', 'worker_person_id' => $worker->id,
+    ])->assertSessionHasErrors(['task_id' => 'Only people on the register can add a task; pick one from the list.']);
+
+    expect(Task::query()->count())->toBe(0)->and(Entry::query()->count())->toBe(0);
+});
+
+it('shows a Record time link to staff who record for others without a person record', function () {
+    $this->actingAs(User::factory()->level(AccessLevel::Bookkeeper)->create())->get('/holidays')
+        ->assertOk()->assertSee('href="/work-hours/record"', false);
+    [$neighbour] = rtResident();
+    $this->actingAs($neighbour)->get('/holidays')->assertDontSee('href="/work-hours/record"', false);
+});
