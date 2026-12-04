@@ -1,0 +1,48 @@
+<?php
+
+namespace Modules\WorkHours\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+use Modules\Register\Models\Group;
+use Modules\WorkHours\Models\Project;
+
+class ProjectController extends Controller
+{
+    public function store(Request $request)
+    {
+        $group = Group::query()->find($request->integer('group_id'));
+        if ($group === null || $group->withdrawn_at !== null) {
+            throw ValidationException::withMessages(['group_id' => 'Pick one of the groups.']);
+        }
+        Gate::authorize('manage-group-tasks', $group);
+
+        $data = $request->validate(['name' => ['required', 'string', 'max:120']], ['name.required' => 'Give the project a name.']);
+
+        $project = new Project;
+        $project->group_id = $group->id;
+        $project->name = trim($data['name']);
+        $project->save();
+
+        return redirect('/work-hours/tasks')->with('status', "The project \"{$project->name}\" is on the {$group->label()} list.");
+    }
+
+    public function complete(Request $request, Project $project)
+    {
+        Gate::authorize('manage-group-tasks', $project->group);
+
+        if ($project->withdrawn_at !== null) {
+            throw ValidationException::withMessages(['project' => 'This project is withdrawn.']);
+        }
+
+        if ($project->completed_at === null) {
+            $project->completed_at = now();
+            $project->completed_by = $request->user()->id;
+            $project->save();
+        }
+
+        return redirect('/work-hours/tasks')->with('status', 'The project is completed and leaves the lists. Its hours still count.');
+    }
+}

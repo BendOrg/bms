@@ -1,0 +1,58 @@
+<?php
+
+namespace Modules\WorkHours\Entries;
+
+use Carbon\CarbonImmutable;
+use Closure;
+use Modules\Core\Settings\PolicySettings;
+use Modules\WorkHours\Obligations\Period;
+use Modules\WorkHours\Obligations\PeriodCalendar;
+use Modules\WorkHours\Obligations\WorkHoursRules;
+
+/**
+ * The dates hours can be recorded for: from the start of the previous period while
+ * today is within its cut-off (an empty cut-off keeps it open), otherwise from the
+ * start of the current period, and never after today.
+ */
+final class RecordingWindow
+{
+    /**
+     * @param  Closure(CarbonImmutable): Period  $periodOf  the period a day falls in
+     * @param  Closure(Period): WorkHoursRules  $rulesFor  the rules in force for a period
+     */
+    public function __construct(
+        private readonly Closure $periodOf,
+        private readonly Closure $rulesFor,
+    ) {}
+
+    public static function fromSettings(PolicySettings $settings): self
+    {
+        $calendar = new PeriodCalendar($settings);
+
+        return new self(
+            fn (CarbonImmutable $day): Period => $calendar->containing($day),
+            fn (Period $period): WorkHoursRules => WorkHoursRules::forPeriod($period, $settings),
+        );
+    }
+
+    public function earliest(CarbonImmutable $today): CarbonImmutable
+    {
+        $today = $today->startOfDay();
+        $current = ($this->periodOf)($today);
+        $previous = ($this->periodOf)($current->start->subDay());
+        $cutoffDays = ($this->rulesFor)($previous)->cutoffDays;
+
+        if ($cutoffDays === null || $today <= $previous->end->addDays($cutoffDays)) {
+            return $previous->start;
+        }
+
+        return $current->start;
+    }
+
+    public function allows(CarbonImmutable $date, CarbonImmutable $today): bool
+    {
+        $day = $date->startOfDay();
+
+        return $day >= $this->earliest($today) && $day <= $today->startOfDay();
+    }
+}

@@ -1,0 +1,61 @@
+<?php
+
+namespace Modules\WorkHours\Access;
+
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
+use Modules\Core\Access\AccessLevel;
+use Modules\Register\Models\Group;
+use Modules\Register\Models\GroupMembership;
+
+class WorkHoursAbilities
+{
+    public static function register(): void
+    {
+        Gate::define('record-for-others', fn (User $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Secretary));
+
+        // A group's current convenors (the membership role, not the access level), and the Treasurer and Secretary for any group.
+        Gate::define('manage-group-tasks', function (User $user, Group $group) {
+            if (self::is($user, AccessLevel::Treasurer, AccessLevel::Secretary)) {
+                return true;
+            }
+            if ($user->access_level === AccessLevel::Auditor) {
+                return false;
+            }
+
+            return self::convenes($user, $group);
+        });
+
+        Gate::define('view-wh-periods', fn (User $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Auditor));
+
+        Gate::define('view-wh-reports', fn (User $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Secretary, AccessLevel::Auditor));
+
+        Gate::define('manage-exemptions', fn (User $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Secretary));
+
+        Gate::define('view-exemptions', fn (User $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Secretary, AccessLevel::Auditor));
+
+        Gate::define('manage-paper-sheets', fn (User $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Secretary));
+
+        Gate::define('withdraw-any-entry', fn (User $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Secretary));
+    }
+
+    private static function convenes(User $user, Group $group): bool
+    {
+        $person = $user->person;
+        if ($person === null || $person->withdrawn_at !== null) {
+            return false;
+        }
+
+        return GroupMembership::query()
+            ->where('person_id', $person->id)
+            ->where('group_id', $group->id)
+            ->where('group_role', 'convenor')
+            ->whereNull('withdrawn_at')
+            ->exists();
+    }
+
+    private static function is(User $user, AccessLevel ...$levels): bool
+    {
+        return in_array($user->access_level, $levels, true);
+    }
+}
