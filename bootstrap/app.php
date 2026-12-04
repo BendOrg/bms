@@ -6,6 +6,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Modules\Core\Http\Middleware\AuditorReadsOnly;
 use Modules\Core\Http\Middleware\EnsureActive;
+use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Http\Middleware\WelcomeFirst;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -24,4 +25,5 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+        $exceptions->render(fn (MissingPolicySetting $e) => response()->view('core::errors.missing-setting', ['message' => $e->getMessage()], 503));
     })->create();

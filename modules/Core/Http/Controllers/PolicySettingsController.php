@@ -62,6 +62,13 @@ class PolicySettingsController extends Controller
             'effective_from.date_format' => 'Give the start date as year-month-day.',
         ]);
 
+        if ($definition->check !== null) {
+            $problem = ($definition->check)($this->normalise($definition, (string) ($data['value'] ?? '')), $data['effective_from']);
+            if ($problem !== null) {
+                throw ValidationException::withMessages(['value' => $problem]);
+            }
+        }
+
         DB::transaction(function () use ($definition, $data, $request) {
             $clash = PolicySetting::query()->current()
                 ->where('setting_key', $definition->key)

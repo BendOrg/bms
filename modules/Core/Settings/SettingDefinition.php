@@ -2,6 +2,7 @@
 
 namespace Modules\Core\Settings;
 
+use Closure;
 use InvalidArgumentException;
 
 /**
@@ -14,6 +15,7 @@ final class SettingDefinition
 
     /**
      * @param  list<string>  $choices
+     * @param  (Closure(string, string): ?string)|null  $check  given the value and the start date; returns an error message, or null when fine
      */
     public function __construct(
         public readonly string $key,
@@ -22,6 +24,7 @@ final class SettingDefinition
         public readonly string $kind,
         public readonly array $choices = [],
         public readonly string $help = '',
+        public readonly ?Closure $check = null,
     ) {
         if (! in_array($kind, self::KINDS, true)) {
             throw new InvalidArgumentException("Setting '{$key}' has unknown kind '{$kind}'.");
