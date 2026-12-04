@@ -1,0 +1,58 @@
+<?php
+
+namespace Modules\WorkHours\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Support\Facades\Gate;
+use Modules\Core\Settings\PolicySettings;
+use Modules\WorkHours\Obligations\ObligationCalculator;
+use Modules\WorkHours\Obligations\PeriodCalendar;
+use Modules\WorkHours\Obligations\PeriodFactsReader;
+use Modules\WorkHours\Obligations\WorkHoursRules;
+use Modules\WorkHours\Reports\HoursByGroup;
+use Modules\WorkHours\Reports\SettingsInForce;
+use Modules\WorkHours\Reports\UnapprovedTasks;
+
+/**
+ * The General Meeting dashboards for one period. They show on a projector and print, and name nobody.
+ */
+class ReportController extends Controller
+{
+    public function unapproved(string $start, PeriodCalendar $calendar, PolicySettings $settings)
+    {
+        Gate::authorize('view-wh-reports');
+        $period = $calendar->fromKey($start);
+        $rules = WorkHoursRules::forPeriod($period, $settings);
+        $report = UnapprovedTasks::for($period);
+
+        $groups = [];
+        foreach ($report['tasks'] as $line) {
+            $groups[$line['group']][] = $line;
+        }
+
+        return view('workhours::reports.unapproved', [
+            'period' => $period,
+            'settingsInForce' => SettingsInForce::for($rules),
+            'total' => $report['total'],
+            'taskCount' => count($report['tasks']),
+            'groups' => $groups,
+        ]);
+    }
+
+    public function summary(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings)
+    {
+        Gate::authorize('view-wh-reports');
+        $period = $calendar->fromKey($start);
+        $rules = WorkHoursRules::forPeriod($period, $settings);
+        $overview = (new ObligationCalculator($rules))->overview($reader->read($period, $calendar));
+
+        return view('workhours::reports.summary', [
+            'period' => $period,
+            'settingsInForce' => SettingsInForce::for($rules),
+            'billingOn' => $rules->billingOn,
+            'totals' => $overview->totals(),
+            'lotsShort' => count(array_filter($overview->lots, fn ($line) => $line->short > 0)),
+            'groups' => HoursByGroup::for($period),
+        ]);
+    }
+}

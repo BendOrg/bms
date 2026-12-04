@@ -10,6 +10,7 @@
 
     <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
         <a href="/work-hours/periods/{{ $period->key() }}">&larr; Overview</a>
+        <button type="button" data-print class="cursor-pointer rounded-lg border border-bend-teal px-2.5 py-1 text-bend-teal-dark hover:bg-white print:hidden">Print</button>
     </p>
 
     @if (! $billingOn)

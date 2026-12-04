@@ -12,7 +12,12 @@
         <a href="/work-hours/periods/{{ $previous->key() }}">&larr; {{ $previous->label() }}</a>
         <a href="/work-hours/periods/{{ $next->key() }}">{{ $next->label() }} &rarr;</a>
         @if ($billingOn)<a href="/work-hours/periods/{{ $period->key() }}/shortfall" class="font-semibold">Shortfall list</a>@endif
-        {{-- Links to possible doubles and unapproved tasks go here once those pages exist. --}}
+        @can('view-wh-reports')
+            <a href="/work-hours/periods/{{ $period->key() }}/unapproved">Hours on unapproved tasks: <span class="font-semibold tabular-nums">{{ $number($unapprovedTotal) }}</span></a>
+            <a href="/work-hours/periods/{{ $period->key() }}/summary">GM summary</a>
+        @endcan
+        {{-- The link to possible doubles goes here once that page exists. --}}
+        <button type="button" data-print class="cursor-pointer rounded-lg border border-bend-teal px-2.5 py-1 text-bend-teal-dark hover:bg-white print:hidden">Print</button>
     </p>
 
     @unless ($billingOn)

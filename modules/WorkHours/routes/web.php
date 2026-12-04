@@ -5,6 +5,7 @@ use Modules\WorkHours\Http\Controllers\EntryWithdrawController;
 use Modules\WorkHours\Http\Controllers\MyHoursController;
 use Modules\WorkHours\Http\Controllers\PeriodController;
 use Modules\WorkHours\Http\Controllers\ProjectController;
+use Modules\WorkHours\Http\Controllers\ReportController;
 use Modules\WorkHours\Http\Controllers\RecordController;
 use Modules\WorkHours\Http\Controllers\TaskListController;
 
@@ -23,4 +24,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/work-hours/periods', [PeriodController::class, 'current']);
     Route::get('/work-hours/periods/{start}', [PeriodController::class, 'overview']);
     Route::get('/work-hours/periods/{start}/shortfall', [PeriodController::class, 'shortfall']);
+    Route::get('/work-hours/periods/{start}/unapproved', [ReportController::class, 'unapproved']);
+    Route::get('/work-hours/periods/{start}/summary', [ReportController::class, 'summary']);
 });

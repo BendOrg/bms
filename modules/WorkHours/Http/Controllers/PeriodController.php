@@ -10,6 +10,7 @@ use Modules\WorkHours\Obligations\ObligationCalculator;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodFactsReader;
 use Modules\WorkHours\Obligations\WorkHoursRules;
+use Modules\WorkHours\Reports\UnapprovedTasks;
 
 /**
  * The Treasurer's and Bookkeeper's pages for one period: the overview per lot and the shortfall list.
@@ -35,6 +36,7 @@ class PeriodController extends Controller
             'billingOn' => $rules->billingOn,
             'overview' => $overview,
             'totals' => $overview->totals(),
+            'unapprovedTotal' => Gate::allows('view-wh-reports') ? UnapprovedTasks::for($period)['total'] : 0.0,
         ]);
     }
 
