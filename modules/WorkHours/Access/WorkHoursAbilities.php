@@ -3,10 +3,13 @@
 namespace Modules\WorkHours\Access;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Access\AccessLevel;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
+use Modules\WorkHours\Entries\RecordingWindow;
+use Modules\WorkHours\Models\Entry;
 
 class WorkHoursAbilities
 {
@@ -41,6 +44,25 @@ class WorkHoursAbilities
         Gate::define('manage-paper-sheets', fn (User $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Secretary));
 
         Gate::define('withdraw-any-entry', fn (User $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Secretary));
+
+        // The Treasurer and Secretary may withdraw any entry; anyone else only their own online
+        // entries (they did the work or entered it) while the work date can still be recorded.
+        Gate::define('withdraw-entry', function (User $user, Entry $entry) {
+            if ($entry->withdrawn_at !== null) {
+                return false;
+            }
+            if (Gate::forUser($user)->allows('withdraw-any-entry')) {
+                return true;
+            }
+            if ($user->access_level === AccessLevel::Auditor || $entry->paper_sheet_id !== null) {
+                return false;
+            }
+            $person = $user->person;
+            $own = (int) $entry->entered_by === $user->id
+                || ($person !== null && $person->withdrawn_at === null && (int) $entry->worker_person_id === $person->id);
+
+            return $own && app(RecordingWindow::class)->allows(CarbonImmutable::parse($entry->work_date), CarbonImmutable::now());
+        });
     }
 
     private static function convenes(User $user, Group $group): bool

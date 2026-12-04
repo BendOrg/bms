@@ -1,0 +1,258 @@
+<?php
+
+namespace Modules\WorkHours\Entries;
+
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+use Modules\Core\Access\AccessLevel;
+use Modules\Core\Settings\PolicySettings;
+use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\Person;
+use Modules\WorkHours\Models\Entry;
+use Modules\WorkHours\Models\Project;
+use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Obligations\PeriodCalendar;
+use Modules\WorkHours\Obligations\WorkHoursRules;
+use Modules\WorkHours\Tasks\AddTask;
+use Throwable;
+
+/**
+ * Saves one line of hours worked. Everything is checked before anything is saved,
+ * so a refused entry leaves no new task behind.
+ */
+class RecordEntry
+{
+    public function __construct(
+        private readonly RecordingWindow $window,
+        private readonly PolicySettings $settings,
+        private readonly AddTask $addTask,
+    ) {}
+
+    /**
+     * @param  array<string, mixed>  $input  task_id, or project_id with new_task_name and new_task_scope;
+     *                                       work_date, hours, note, credit_person_id, worker_person_id
+     * @param  bool  $allowBoard  accept a job-board task (the job board only; the form never does)
+     */
+    public function handle(User $by, array $input, bool $allowBoard = false): Entry
+    {
+        $worker = $this->worker($by, $input['worker_person_id'] ?? null);
+        $credit = $this->credit($by, $worker, $input['credit_person_id'] ?? null);
+        $date = $this->workDate($input['work_date'] ?? null);
+        $hours = $this->hours($input['hours'] ?? null, $date);
+        $note = $this->note($input['note'] ?? null);
+
+        $taskId = $input['task_id'] ?? null;
+        if ($taskId !== null && $taskId !== '') {
+            $task = $this->task($taskId, $allowBoard);
+            $newTask = null;
+        } else {
+            $task = null;
+            $newTask = $this->newTask($input);
+        }
+
+        return DB::transaction(function () use ($by, $worker, $credit, $date, $hours, $note, $task, $newTask) {
+            if ($task === null) {
+                [$project, $name, $scope] = $newTask;
+                $task = $this->addTask->handle($by, $project, $name, $scope);
+            }
+
+            $entry = new Entry;
+            $entry->worker_person_id = $worker->id;
+            $entry->credit_person_id = $credit->id;
+            $entry->task_id = $task->id;
+            $entry->work_date = $date->toDateString();
+            $entry->hours = $hours;
+            $entry->note = $note;
+            $entry->entered_by = $by->id;
+            $entry->save();
+
+            return $entry;
+        });
+    }
+
+    /**
+     * The people a resident may count their own hours for, other than themselves:
+     * the people of their current households and the people they care for.
+     *
+     * @return Collection<int, Person>
+     */
+    public static function countsFor(Person $person): Collection
+    {
+        $today = CarbonImmutable::now()->toDateString();
+        $current = fn ($query) => $query->whereNull('withdrawn_at')
+            ->where('moved_in', '<=', $today)
+            ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today));
+
+        $households = Occupancy::query()->where('person_id', $person->id)->where($current)->select('household_id');
+        $housemates = Occupancy::query()->whereIn('household_id', $households)->where($current)->select('person_id');
+
+        return Person::query()
+            ->whereNull('withdrawn_at')
+            ->where('id', '!=', $person->id)
+            ->where(fn ($q) => $q->whereIn('id', $housemates)->orWhere('carer_person_id', $person->id))
+            ->orderBy('first_name')->orderBy('last_name')
+            ->get();
+    }
+
+    private function worker(User $by, mixed $workerId): Person
+    {
+        if ($by->access_level === AccessLevel::Auditor) {
+            throw new AuthorizationException('The auditor reads and does not record hours.');
+        }
+
+        if ($workerId !== null && $workerId !== '') {
+            if (! Gate::forUser($by)->allows('record-for-others')) {
+                throw new AuthorizationException('Only the Treasurer, Bookkeeper and Secretary record hours for someone else.');
+            }
+            $worker = Person::query()->whereNull('withdrawn_at')->find((int) $workerId);
+            if ($worker === null) {
+                throw ValidationException::withMessages(['worker_person_id' => 'Pick the person who did the work.']);
+            }
+
+            return $worker;
+        }
+
+        $person = $by->person;
+        if (($person === null || $person->withdrawn_at !== null) && Gate::forUser($by)->allows('record-for-others')) {
+            throw ValidationException::withMessages(['worker_person_id' => 'Pick the person who did the work.']);
+        }
+        if ($person === null || $person->withdrawn_at !== null) {
+            throw new AuthorizationException('Only people on the register can record hours.');
+        }
+
+        return $person;
+    }
+
+    private function credit(User $by, Person $worker, mixed $creditId): Person
+    {
+        if ($creditId === null || $creditId === '' || (int) $creditId === $worker->id) {
+            return $worker;
+        }
+
+        $credit = Gate::forUser($by)->allows('record-for-others')
+            ? Person::query()->whereNull('withdrawn_at')->find((int) $creditId)
+            : self::countsFor($worker)->firstWhere('id', (int) $creditId);
+
+        if ($credit === null) {
+            throw ValidationException::withMessages(['credit_person_id' => 'These hours can count only for someone in your household or someone you care for.']);
+        }
+
+        return $credit;
+    }
+
+    private function workDate(mixed $raw): CarbonImmutable
+    {
+        $date = null;
+        if (is_string($raw) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw)) {
+            try {
+                $parsed = CarbonImmutable::createFromFormat('!Y-m-d', $raw);
+                $date = $parsed !== false && $parsed->toDateString() === $raw ? $parsed : null;
+            } catch (Throwable) {
+                $date = null;
+            }
+        }
+        if ($date === null) {
+            throw ValidationException::withMessages(['work_date' => 'Give the date the work was done.']);
+        }
+
+        $today = CarbonImmutable::now()->startOfDay();
+        if ($date > $today) {
+            throw ValidationException::withMessages(['work_date' => 'Hours can be recorded only for today or earlier.']);
+        }
+        if (! $this->window->allows($date, $today)) {
+            throw ValidationException::withMessages(['work_date' => 'Hours can be recorded from '.$this->window->earliest($today)->format('j F Y').' onwards.']);
+        }
+
+        return $date;
+    }
+
+    private function hours(mixed $raw, CarbonImmutable $date): float
+    {
+        $text = is_string($raw) ? trim($raw) : (is_int($raw) || is_float($raw) ? (string) $raw : '');
+        if (! is_numeric($text)) {
+            throw ValidationException::withMessages(['hours' => 'Give the hours as a number, for example 2.5.']);
+        }
+
+        $hours = (float) $text;
+        if ($hours <= 0) {
+            throw ValidationException::withMessages(['hours' => 'The hours must be more than 0.']);
+        }
+        if (! preg_match('/^(\d+(\.\d{0,2})?|\.\d{1,2})$/', $text)) {
+            throw ValidationException::withMessages(['hours' => 'Give the hours with at most two decimals.']);
+        }
+
+        $period = (new PeriodCalendar($this->settings))->containing($date);
+        $max = WorkHoursRules::forPeriod($period, $this->settings)->maxHoursPerDay;
+        if ($hours > $max) {
+            throw ValidationException::withMessages(['hours' => 'At most '.self::number($max).' hours can be recorded for one day.']);
+        }
+
+        return $hours;
+    }
+
+    private function note(mixed $raw): ?string
+    {
+        $note = is_string($raw) ? trim($raw) : '';
+        if (mb_strlen($note) > 255) {
+            throw ValidationException::withMessages(['note' => 'Keep the note to 255 characters.']);
+        }
+
+        return $note === '' ? null : $note;
+    }
+
+    private function task(mixed $taskId, bool $allowBoard): Task
+    {
+        $task = is_numeric($taskId) ? Task::query()->with('project.group')->find((int) $taskId) : null;
+
+        $problem = match (true) {
+            $task === null => 'Pick a task from the list.',
+            $task->is_board && ! $allowBoard => 'This task is a job-board job; record it from the job board.',
+            $task->withdrawn_at !== null => 'This task is withdrawn, so it takes no hours.',
+            $task->status === 'declined' => 'This task was declined, so it takes no hours.',
+            $task->status === 'closed' => 'This task is closed, so it takes no new hours.',
+            ! $task->counts() => 'This task takes no hours.',
+            $task->project->completed_at !== null || $task->project->withdrawn_at !== null || $task->project->group->withdrawn_at !== null => 'This task\'s project is finished, so it takes no new hours.',
+            default => null,
+        };
+        if ($problem !== null) {
+            throw ValidationException::withMessages(['task_id' => $problem]);
+        }
+
+        return $task;
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array{0: Project, 1: string, 2: ?string}
+     */
+    private function newTask(array $input): array
+    {
+        $projectId = $input['project_id'] ?? null;
+        $project = is_numeric($projectId) ? Project::query()->with('group')->find((int) $projectId) : null;
+        if ($project === null || $project->completed_at !== null || $project->withdrawn_at !== null || $project->group->withdrawn_at !== null) {
+            throw ValidationException::withMessages(['task_id' => 'Pick a task from the list, or a group\'s project for something not on the list.']);
+        }
+
+        $name = is_string($input['new_task_name'] ?? null) ? trim($input['new_task_name']) : '';
+        if ($name === '' || mb_strlen($name) > 160) {
+            throw ValidationException::withMessages(['new_task_name' => 'Give the new task a name of up to 160 characters.']);
+        }
+
+        $scope = is_string($input['new_task_scope'] ?? null) ? trim($input['new_task_scope']) : '';
+        if (mb_strlen($scope) > 400) {
+            throw ValidationException::withMessages(['new_task_scope' => 'Keep the scope to 400 characters.']);
+        }
+
+        return [$project, $name, $scope === '' ? null : $scope];
+    }
+
+    public static function number(float $value): string
+    {
+        return rtrim(rtrim(number_format($value, 2, '.', ''), '0'), '.');
+    }
+}

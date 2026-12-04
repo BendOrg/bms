@@ -1,0 +1,272 @@
+<?php
+
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\AuditEntry;
+use Modules\Register\Models\GroupMembership;
+use Modules\Register\Models\Household;
+use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\Person;
+use Modules\WorkHours\Entries\RecordEntry;
+use Modules\WorkHours\Mail\TaskAdded;
+use Modules\WorkHours\Models\Entry;
+use Modules\WorkHours\Models\PaperSheet;
+use Modules\WorkHours\Models\Project;
+use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Obligations\PeriodCalendar;
+use Modules\WorkHours\tests\Feature\RulesFixture;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    Mail::fake();
+    RulesFixture::save();
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
+});
+
+/** @return array{0: User, 1: Person} */
+function rtResident(AccessLevel $level = AccessLevel::Neighbour, array $person = []): array
+{
+    $user = User::factory()->level($level)->create();
+    $record = Person::factory()->create(['user_id' => $user->id, 'email' => $user->email, 'details_confirmed_at' => now()] + $person);
+
+    return [$user, $record];
+}
+
+function rtTask(array $attributes = []): Task
+{
+    return Task::factory()->approved()->create($attributes);
+}
+
+/** @return array<string, mixed> */
+function rtInput(Task $task, array $overrides = []): array
+{
+    return array_merge(['task_id' => $task->id, 'work_date' => '2027-01-15', 'hours' => '2.5', 'note' => 'Made-up weeding'], $overrides);
+}
+
+it('records a neighbour\'s hours on a listed task, credited to themselves', function () {
+    [$user, $person] = rtResident();
+    $task = rtTask(['name' => 'Made-up weeding task']);
+
+    $this->actingAs($user)->get('/work-hours/record')->assertOk()->assertSee('Record time')->assertSee('Made-up weeding task');
+
+    $this->actingAs($user)->post('/work-hours/record', rtInput($task))->assertRedirect('/work-hours/record');
+
+    $entry = Entry::query()->sole();
+    expect($entry->entered_by)->toBe($user->id)
+        ->and($entry->worker_person_id)->toBe($person->id)
+        ->and($entry->credit_person_id)->toBe($person->id)
+        ->and($entry->task_id)->toBe($task->id)
+        ->and($entry->work_date->toDateString())->toBe('2027-01-15')
+        ->and($entry->hours)->toBe(2.5)
+        ->and($entry->note)->toBe('Made-up weeding')
+        ->and(AuditEntry::query()->where('subject_type', Entry::class)->where('subject_id', $entry->id)->where('action', 'create')->exists())->toBeTrue();
+
+    $this->get('/work-hours/record')->assertSee('Made-up weeding');
+});
+
+it('refuses a future date and a date before the recording window', function () {
+    [$user] = rtResident();
+    $task = rtTask();
+
+    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['work_date' => '2027-01-21']))->assertSessionHasErrors('work_date');
+    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['work_date' => '2026-06-30']))->assertSessionHasErrors('work_date');
+    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['work_date' => 'not a date']))->assertSessionHasErrors('work_date');
+
+    expect(Entry::query()->count())->toBe(0);
+});
+
+it('closes the previous period once the cut-off has passed', function () {
+    [$user] = rtResident();
+    $task = rtTask();
+    $this->travelTo(CarbonImmutable::parse('2027-02-05 10:00'));
+
+    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['work_date' => '2026-12-31']))->assertSessionHasErrors('work_date');
+    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['work_date' => '2027-01-01']))->assertSessionHasNoErrors();
+
+    expect(Entry::query()->count())->toBe(1);
+});
+
+it('refuses hours of 0 or less, with more than two decimals, or above the day\'s maximum', function () {
+    [$user] = rtResident();
+    $task = rtTask();
+
+    foreach (['0', '-1', '2.555', '17', 'lots', ''] as $hours) {
+        $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['hours' => $hours]))->assertSessionHasErrors('hours');
+    }
+    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['hours' => '16']))->assertSessionHasNoErrors();
+
+    expect(Entry::query()->pluck('hours')->all())->toBe([16.0]);
+});
+
+it('reads the day\'s maximum from the setting', function () {
+    RulesFixture::save(['wh.max_hours_per_day' => '8'], '2027-01-01');
+    [$user] = rtResident();
+    $task = rtTask();
+
+    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['hours' => '9']))->assertSessionHasErrors('hours');
+    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['hours' => '9', 'work_date' => '2026-12-30']))->assertSessionHasNoErrors();
+});
+
+it('refuses a declined, closed, withdrawn or board task, and a task in a completed project', function () {
+    [$user] = rtResident();
+    $declined = Task::factory()->declined()->create();
+    $closed = Task::factory()->closed()->create();
+    $withdrawn = rtTask();
+    $withdrawn->withdraw('Made-up: listed twice');
+    $board = Task::factory()->approved()->board()->create();
+    $finished = rtTask(['project_id' => Project::factory()->create(['completed_at' => now()])->id]);
+
+    foreach ([$declined, $closed, $withdrawn, $board, $finished] as $task) {
+        $this->actingAs($user)->post('/work-hours/record', rtInput($task))->assertSessionHasErrors('task_id');
+    }
+    $this->actingAs($user)->post('/work-hours/record', rtInput($declined, ['task_id' => 999999]))->assertSessionHasErrors('task_id');
+
+    expect(Entry::query()->count())->toBe(0);
+});
+
+it('takes a board task only when the caller asks for board tasks', function () {
+    [$user] = rtResident();
+    $board = Task::factory()->approved()->board()->create();
+
+    $entry = app(RecordEntry::class)->handle($user, rtInput($board), allowBoard: true);
+
+    expect($entry->task_id)->toBe($board->id);
+});
+
+it('adds a new task while recording, not yet approved, and tells the convenors', function () {
+    [$user] = rtResident();
+    $project = Project::factory()->create();
+    [$convenor, $convenorPerson] = rtResident();
+    GroupMembership::factory()->create(['person_id' => $convenorPerson->id, 'group_id' => $project->group_id, 'group_role' => 'convenor']);
+
+    $this->actingAs($user)->post('/work-hours/record', [
+        'task_id' => 'new', 'project_id' => $project->id, 'new_task_name' => 'Made-up new job', 'new_task_scope' => 'Made-up scope',
+        'work_date' => '2027-01-15', 'hours' => '3',
+    ])->assertSessionHasNoErrors();
+
+    $task = Task::query()->where('name', 'Made-up new job')->sole();
+    expect($task->approved_at)->toBeNull()
+        ->and($task->scope)->toBe('Made-up scope')
+        ->and($task->project_id)->toBe($project->id)
+        ->and(Entry::query()->sole()->task_id)->toBe($task->id);
+    Mail::assertSent(TaskAdded::class, fn (TaskAdded $m) => $m->hasTo($convenor->email));
+});
+
+it('adds no task when the entry is refused', function () {
+    [$user] = rtResident();
+    $project = Project::factory()->create();
+
+    $this->actingAs($user)->post('/work-hours/record', [
+        'task_id' => 'new', 'project_id' => $project->id, 'new_task_name' => 'Made-up new job',
+        'work_date' => '2027-01-15', 'hours' => '0',
+    ])->assertSessionHasErrors('hours');
+
+    expect(Task::query()->count())->toBe(0);
+    Mail::assertNothingSent();
+});
+
+it('counts hours for a household member or someone they care for, and nobody else', function () {
+    [$user, $person] = rtResident();
+    $household = Household::factory()->create();
+    Occupancy::factory()->create(['person_id' => $person->id, 'household_id' => $household->id]);
+    $partner = Person::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Partner']);
+    Occupancy::factory()->create(['person_id' => $partner->id, 'household_id' => $household->id, 'role' => 'family']);
+    $cared = Person::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Cared', 'carer_person_id' => $person->id]);
+    $stranger = Person::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Stranger']);
+    $task = rtTask();
+
+    $this->actingAs($user)->get('/work-hours/record')->assertSee('Madeup Partner')->assertSee('Madeup Cared')->assertDontSee('Madeup Stranger');
+
+    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['credit_person_id' => $partner->id]))->assertSessionHasNoErrors();
+    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['credit_person_id' => $cared->id]))->assertSessionHasNoErrors();
+    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['credit_person_id' => $stranger->id]))->assertSessionHasErrors('credit_person_id');
+
+    $entries = Entry::query()->orderBy('id')->get();
+    expect($entries)->toHaveCount(2)
+        ->and($entries[0]->worker_person_id)->toBe($person->id)
+        ->and($entries[0]->credit_person_id)->toBe($partner->id)
+        ->and($entries[1]->credit_person_id)->toBe($cared->id);
+});
+
+it('lets the Secretary record for another person', function () {
+    $secretary = User::factory()->level(AccessLevel::Secretary)->create();
+    $worker = Person::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Worker']);
+    $task = rtTask();
+
+    $this->actingAs($secretary)->get('/work-hours/record')->assertOk()->assertSee('Madeup Worker');
+    $this->actingAs($secretary)->post('/work-hours/record', rtInput($task, ['worker_person_id' => $worker->id]))->assertSessionHasNoErrors();
+
+    $entry = Entry::query()->sole();
+    expect($entry->worker_person_id)->toBe($worker->id)
+        ->and($entry->credit_person_id)->toBe($worker->id)
+        ->and($entry->entered_by)->toBe($secretary->id);
+});
+
+it('does not let a neighbour record for another worker, or the auditor record at all', function () {
+    [$user] = rtResident();
+    [$auditor] = rtResident(AccessLevel::Auditor);
+    $other = Person::factory()->create();
+    $task = rtTask();
+
+    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['worker_person_id' => $other->id]))->assertForbidden();
+    $this->actingAs($auditor)->get('/work-hours/record')->assertForbidden();
+    $this->actingAs($auditor)->post('/work-hours/record', rtInput($task))->assertForbidden();
+    $this->actingAs(User::factory()->level(AccessLevel::Neighbour)->create())->get('/work-hours/record')->assertForbidden();
+
+    expect(Entry::query()->count())->toBe(0);
+});
+
+it('lets a neighbour withdraw their own entry with a reason, and keeps it shown as withdrawn', function () {
+    [$user, $person] = rtResident();
+    $entry = Entry::factory()->create(['worker_person_id' => $person->id, 'entered_by' => $user->id, 'work_date' => '2027-01-15', 'note' => 'Made-up wrong line']);
+
+    $this->actingAs($user)->post("/work-hours/entries/{$entry->id}/withdraw", ['reason' => ' '])->assertSessionHasErrors('reason');
+    expect($entry->fresh()->withdrawn_at)->toBeNull();
+
+    $this->actingAs($user)->post("/work-hours/entries/{$entry->id}/withdraw", ['reason' => 'Made-up: wrong day'])->assertRedirect('/work-hours/record');
+
+    $entry->refresh();
+    expect($entry->withdrawn_at)->not->toBeNull()
+        ->and($entry->withdrawn_by)->toBe($user->id)
+        ->and($entry->withdrawal_reason)->toBe('Made-up: wrong day')
+        ->and(Entry::query()->count())->toBe(1);
+
+    $this->get('/work-hours/record')->assertSee('Made-up wrong line')->assertSee('Withdrawn')->assertSee('Made-up: wrong day');
+});
+
+it('does not let a neighbour withdraw another\'s entry, a paper-sheet entry or one outside the window', function () {
+    [$user, $person] = rtResident();
+    $others = Entry::factory()->create(['work_date' => '2027-01-15']);
+    $paper = Entry::factory()->create(['worker_person_id' => $person->id, 'work_date' => '2027-01-15', 'paper_sheet_id' => PaperSheet::factory()->create()->id]);
+    $old = Entry::factory()->create(['worker_person_id' => $person->id, 'entered_by' => $user->id, 'work_date' => '2026-06-20']);
+
+    foreach ([$others, $paper, $old] as $entry) {
+        $this->actingAs($user)->post("/work-hours/entries/{$entry->id}/withdraw", ['reason' => 'Made-up reason'])->assertForbidden();
+        expect($entry->fresh()->withdrawn_at)->toBeNull();
+    }
+});
+
+it('lets the Treasurer withdraw any entry at any time', function () {
+    $treasurer = User::factory()->level(AccessLevel::Treasurer)->create();
+    $old = Entry::factory()->create(['work_date' => '2026-03-10', 'paper_sheet_id' => PaperSheet::factory()->create()->id]);
+
+    $this->actingAs($treasurer)->post("/work-hours/entries/{$old->id}/withdraw", ['reason' => 'Made-up: entered twice'])->assertRedirect();
+
+    expect($old->fresh()->withdrawn_at)->not->toBeNull();
+});
+
+it('puts 31 December and 1 January entries in their own periods', function () {
+    [$user] = rtResident();
+    $task = rtTask();
+
+    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['work_date' => '2026-12-31']))->assertSessionHasNoErrors();
+    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['work_date' => '2027-01-01']))->assertSessionHasNoErrors();
+
+    $calendar = app(PeriodCalendar::class);
+    $periods = Entry::query()->orderBy('work_date')->get()->map(fn (Entry $entry) => $calendar->containing(CarbonImmutable::parse($entry->work_date))->key())->all();
+    expect($periods)->toBe(['2026-07-01', '2027-01-01']);
+});
