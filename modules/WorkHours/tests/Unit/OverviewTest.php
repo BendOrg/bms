@@ -253,3 +253,59 @@ it('notes part of the period for someone who turns 18 but moves in later', funct
     expect($owed->days)->toBe(31)
         ->and($owed->notes)->toBe(['turns 18 on 20 Oct 2026', 'part of the period (31 days)']);
 });
+
+it('counts each person\'s hours once in the totals', function () {
+    $f = FactsBuilder::halfYear()->person(5)
+        ->lot(10)->owner(10, 5, '2015-01-01')
+        ->stay(5, 20, 'owner', '2015-01-01')->owner(20, 5, '2015-01-01')
+        ->done(5, 30)->build();
+
+    $o = ovCalculator()->overview($f);
+    $home = ovLot($o, 20);
+    $vacant = ovLot($o, 10);
+
+    expect([$home->owed, $home->done, $home->short, $home->amount])->toBe([24.0, 30.0, 0.0, 0.0])
+        ->and([$vacant->owed, $vacant->done, $vacant->short, $vacant->amount])->toBe([24.0, 6.0, 18.0, 450.0])
+        ->and($o->totals())->toBe(['owed' => 48.0, 'done' => 30.0, 'short' => 18.0, 'amount' => 450.0]);
+});
+
+it('bills each person their share of the household\'s shortfall when hours are shared', function () {
+    $f = FactsBuilder::halfYear()->person(1, '1980-01-01', 'Ada Lane')->person(2, '1980-01-01', 'Bo Reed')
+        ->stay(1, 10, 'owner', '2020-01-01')
+        ->stay(2, 10, 'owner', '2020-01-01')
+        ->owner(10, 1, '2020-01-01')
+        ->done(1, 30)->done(2, 10)->build();
+    $calc = ovCalculator(['billTo' => 'person', 'householdOffset' => true]);
+
+    $o = $calc->overview($f);
+    $lines = $calc->shortfall($o);
+
+    expect(ovLot($o, 10)->short)->toBe(8.0)
+        ->and(ovLot($o, 10)->amount)->toBe(200.0)
+        ->and(array_map(fn ($l) => [$l->payer, $l->hours, $l->amount], $lines))->toBe([['Bo Reed', 8.0, 200.0]]);
+});
+
+it('shares a household\'s shortfall among those short in proportion to their own', function () {
+    $f = FactsBuilder::halfYear()->person(1, '1980-01-01', 'Ada Lane')->person(2, '1980-01-01', 'Bo Reed')->person(3, '1980-01-01', 'Cy Moss')
+        ->stay(1, 10, 'owner', '2020-01-01')
+        ->stay(2, 10, 'owner', '2020-01-01')
+        ->stay(3, 10, 'owner', '2020-01-01')
+        ->stay(4, 10, 'tenant', '2020-01-01', null, 99)
+        ->person(4, '1980-01-01', 'Di Fry')
+        ->owner(10, 1, '2020-01-01')
+        ->done(1, 30)->done(2, 10)->done(3, 20)->done(4, 4)->build();
+    $calc = ovCalculator(['billTo' => 'person', 'householdOffset' => true]);
+
+    $o = $calc->overview($f);
+    $lines = $calc->shortfall($o);
+    $hours = array_sum(array_map(fn ($l) => $l->hours, $lines));
+
+    expect(array_map(fn ($l) => [$l->payer, $l->hours, $l->amount], $lines))->toBe([
+        ['Bo Reed', 9.33, 233.25],
+        ['Cy Moss', 2.67, 66.75],
+        ['Di Fry', 20.0, 500.0],
+    ])
+        ->and(ovLot($o, 10)->short)->toBe(32.0)
+        ->and(round($hours, 2))->toBe(32.0)
+        ->and(ovLot($o, 10)->amount)->toBe(800.0);
+});

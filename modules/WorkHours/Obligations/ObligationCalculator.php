@@ -151,7 +151,7 @@ final class ObligationCalculator
             $lines[] = $this->lotLine($f, $lot, $spare);
         }
 
-        return new PeriodOverview($f->period, $lines);
+        return new PeriodOverview($f->period, $lines, $f->hoursDone);
     }
 
     /**
@@ -204,9 +204,9 @@ final class ObligationCalculator
 
             if ($line->billTo === 'each person') {
                 foreach ($line->people as $person) {
-                    if ($person->short > 0) {
-                        $lines[] = new ShortfallLine($person->name, $line->lot->lotNo, $person->short,
-                            round($person->short * $rate, 2), "work hours short, {$label}");
+                    if ($person->billed > 0) {
+                        $lines[] = new ShortfallLine($person->name, $line->lot->lotNo, $person->billed,
+                            round($person->billed * $rate, 2), "work hours short, {$label}");
                     }
                 }
 
@@ -233,61 +233,19 @@ final class ObligationCalculator
      */
     private function lotLine(PeriodFacts $f, LotFact $lot, array &$spare): LotLine
     {
-        $r = $this->rules;
         $payer = $this->payer($f, $lot->id);
         $organisation = $payer !== null && $payer->organisationId !== null;
         $orgBilling = $organisation ? $this->orgBilling() : null;
-        $orgPays = $orgBilling === 'all_hours';
         $notBilled = $orgBilling === 'none';
         $perPerson = $organisation ? $orgBilling === 'residents' : $this->billsEachPerson();
-        $rate = $organisation ? $this->orgRate() : $r->ratePerHour;
 
-        $people = [];
-        $households = [];
-        foreach ($this->residents($f, $lot->id) as $personId => $householdId) {
-            $onLot = $this->owed($f, $personId, $lot->id);
-            $notes = $onLot->notes;
-            $done = 0.0;
-            if ($onLot->hours > 0) {
-                $overall = $this->owed($f, $personId)->hours;
-                $share = 1.0;
-                if ($overall > $onLot->hours) {
-                    $share = $onLot->hours / $overall;
-                    $notes[] = 'also owed hours in another lot this period';
-                }
-                $done = round(($f->hoursDone[$personId] ?? 0.0) * $share, 2);
-            }
-            $short = $orgPays || $notBilled ? 0.0 : round(max(0.0, $onLot->hours - $done), 2);
-            $people[] = new PersonLine($personId, $this->name($f, $personId), $onLot->hours, $done, $short, $notes);
-            $households[$householdId] = [
-                ($households[$householdId][0] ?? 0.0) + $onLot->hours,
-                ($households[$householdId][1] ?? 0.0) + $done,
-            ];
-        }
-
-        if ($r->householdOffset && ! $orgPays && ! $notBilled) {
-            $short = 0.0;
-            foreach ($households as [$owed, $done]) {
-                $short += max(0.0, $owed - $done);
-            }
-        } else {
-            $short = array_sum(array_map(fn (PersonLine $p): float => $p->short, $people));
-        }
+        $people = $this->residentLines($f, $lot, $orgBilling === 'all_hours' || $notBilled);
 
         $kind = $organisation ? 'organisation' : 'residents';
-        if (! $organisation && $payer !== null && $payer->personId !== null) {
+        if (! $organisation && $payer?->personId !== null) {
             $vacant = $this->vacantDays($f, $lot->id);
             if ($vacant > 0) {
-                $ownerId = $payer->personId;
-                $owed = $this->vacantHours($f, $vacant);
-                $spare[$ownerId] ??= max(0.0, ($f->hoursDone[$ownerId] ?? 0.0) - $this->owed($f, $ownerId)->hours);
-                $done = round(min($spare[$ownerId], $owed), 2);
-                $spare[$ownerId] -= $done;
-                $ownerShort = round(max(0.0, $owed - $done), 2);
-                $people[] = new PersonLine($ownerId, $f->people[$ownerId]->name ?? $payer->ownerName, $owed, $done, $ownerShort, [
-                    $vacant === $f->period->days() ? 'owner of a vacant lot' : 'owner – lot without residents for '.$vacant.' days',
-                ]);
-                $short += $ownerShort;
+                $people[] = $this->vacantOwnerLine($f, $payer, $vacant, $spare);
                 if ($vacant === $f->period->days()) {
                     $kind = 'vacant';
                 }
@@ -296,39 +254,16 @@ final class ObligationCalculator
 
         $owed = round(array_sum(array_map(fn (PersonLine $p): float => $p->owed, $people)), 2);
         $done = round(array_sum(array_map(fn (PersonLine $p): float => $p->done, $people)), 2);
-        $short = round($short, 2);
+        $short = round(array_sum(array_map(fn (PersonLine $p): float => $p->billed, $people)), 2);
 
-        $notes = [];
-        $amount = round($short * $rate, 2);
-        $passOn = 0.0;
-        if ($organisation) {
-            $notes[] = match ($orgBilling) {
-                'all_hours' => 'the organisation pays for all hours owed',
-                'shortfall' => 'the organisation pays for hours not worked',
-                'residents' => 'each resident is billed for their own shortfall',
-                'none' => 'not billed',
-            }.' (policy setting)';
-            $passOnHours = min($done, $owed);
-            if ($orgPays) {
-                $orgHours = $this->orgHours($lot);
-                $notes[] = $lot->workHourHouseholds.' households × '.$this->hours($r->hoursPerPeriod).' h = '
-                    .$this->hours($orgHours).' h at $'.$this->hours($rate);
-                $amount = round($orgHours * $rate, 2);
-                $passOnHours = min($done, $orgHours);
-            } elseif ($notBilled) {
-                $amount = 0.0;
-            }
-            $passOn = match ($this->orgPassOn()) {
-                'worked' => $notBilled ? 0.0 : round($passOnHours * $rate, 2),
-                'received' => $amount,
-                'none' => 0.0,
-            };
-        }
-        if (! $r->billingOn) {
+        [$amount, $passOn, $notes] = $organisation
+            ? $this->organisationCharge($lot, $orgBilling, $owed, $done, $short)
+            : [round($short * $this->rules->ratePerHour, 2), 0.0, []];
+        if (! $this->rules->billingOn) {
             $amount = 0.0;
             $passOn = 0.0;
         }
-        $passOnTo = $passOn > 0 ? $r->orgPassOnTo : '';
+        $passOnTo = $passOn > 0 ? $this->rules->orgPassOnTo : '';
         if ($passOn > 0) {
             $notes[] = 'pass on $'.number_format($passOn, 2).' to '.$passOnTo;
         }
@@ -342,6 +277,114 @@ final class ObligationCalculator
         $payerPersonId = $notBilled || $perPerson ? null : $payer?->personId;
 
         return new LotLine($lot, $kind, $billTo, $payerPersonId, $people, $owed, $done, $short, $amount, $passOn, $passOnTo, $notes);
+    }
+
+    /**
+     * A line for each person who lived on the lot in the period. With the household offset,
+     * each household's short is shared among its members who are short themselves, in
+     * proportion to their own short, the rounding remainder going to the last.
+     *
+     * @return list<PersonLine>
+     */
+    private function residentLines(PeriodFacts $f, LotFact $lot, bool $nobodyShort): array
+    {
+        $rows = [];
+        foreach ($this->residents($f, $lot->id) as $personId => $householdId) {
+            $onLot = $this->owed($f, $personId, $lot->id);
+            $notes = $onLot->notes;
+            $done = 0.0;
+            if ($onLot->hours > 0) {
+                $overall = $this->owed($f, $personId)->hours;
+                $share = 1.0;
+                if ($overall > $onLot->hours) {
+                    $share = $onLot->hours / $overall;
+                    $notes[] = 'also owed hours in another lot this period';
+                }
+                $done = round(($f->hoursDone[$personId] ?? 0.0) * $share, 2);
+            }
+            $short = $nobodyShort ? 0.0 : round(max(0.0, $onLot->hours - $done), 2);
+            $rows[] = ['id' => $personId, 'household' => $householdId, 'owed' => $onLot->hours, 'done' => $done, 'short' => $short, 'notes' => $notes, 'billed' => $short];
+        }
+
+        if ($this->rules->householdOffset && ! $nobodyShort) {
+            $households = [];
+            foreach ($rows as $i => $row) {
+                $households[$row['household']][] = $i;
+            }
+            foreach ($households as $members) {
+                $owed = array_sum(array_map(fn (int $i): float => $rows[$i]['owed'], $members));
+                $done = array_sum(array_map(fn (int $i): float => $rows[$i]['done'], $members));
+                $householdShort = round(max(0.0, $owed - $done), 2);
+                $short = array_values(array_filter($members, fn (int $i): bool => $rows[$i]['short'] > 0));
+                $ownShort = array_sum(array_map(fn (int $i): float => $rows[$i]['short'], $short));
+                $left = $householdShort;
+                foreach ($members as $i) {
+                    $rows[$i]['billed'] = 0.0;
+                }
+                foreach ($short as $n => $i) {
+                    $part = $n === count($short) - 1 ? round($left, 2) : round($householdShort * $rows[$i]['short'] / $ownShort, 2);
+                    $rows[$i]['billed'] = $part;
+                    $left -= $part;
+                }
+            }
+        }
+
+        return array_map(fn (array $row): PersonLine => new PersonLine(
+            $row['id'], $this->name($f, $row['id']), $row['owed'], $row['done'], $row['short'], $row['notes'], $row['billed'],
+        ), $rows);
+    }
+
+    /**
+     * The personal owner's line for the days the lot is without residents. Their done hours
+     * count here only as far as they are not needed on their home lots.
+     *
+     * @param  array<int, float>  $spare
+     */
+    private function vacantOwnerLine(PeriodFacts $f, OwnershipFact $owner, int $vacant, array &$spare): PersonLine
+    {
+        $ownerId = (int) $owner->personId;
+        $owed = $this->vacantHours($f, $vacant);
+        $spare[$ownerId] ??= max(0.0, ($f->hoursDone[$ownerId] ?? 0.0) - $this->owed($f, $ownerId)->hours);
+        $done = round(min($spare[$ownerId], $owed), 2);
+        $spare[$ownerId] -= $done;
+        $short = round(max(0.0, $owed - $done), 2);
+
+        return new PersonLine($ownerId, $f->people[$ownerId]->name ?? $owner->ownerName, $owed, $done, $short, [
+            $vacant === $f->period->days() ? 'owner of a vacant lot' : 'owner – lot without residents for '.$vacant.' days',
+        ], $short);
+    }
+
+    /**
+     * The amount, pass-on and notes for a lot owned by an organisation.
+     *
+     * @return array{float, float, list<string>}
+     */
+    private function organisationCharge(LotFact $lot, string $orgBilling, float $owed, float $done, float $short): array
+    {
+        $rate = $this->orgRate();
+        $notes = [match ($orgBilling) {
+            'all_hours' => 'the organisation pays for all hours owed',
+            'shortfall' => 'the organisation pays for hours not worked',
+            'residents' => 'each resident is billed for their own shortfall',
+            'none' => 'not billed',
+        }.' (policy setting)'];
+
+        $amount = $orgBilling === 'none' ? 0.0 : round($short * $rate, 2);
+        $passOnHours = min($done, $owed);
+        if ($orgBilling === 'all_hours') {
+            $orgHours = $this->orgHours($lot);
+            $notes[] = $lot->workHourHouseholds.' households × '.$this->hours($this->rules->hoursPerPeriod).' h = '
+                .$this->hours($orgHours).' h at $'.$this->hours($rate);
+            $amount = round($orgHours * $rate, 2);
+            $passOnHours = min($done, $orgHours);
+        }
+        $passOn = match ($this->orgPassOn()) {
+            'worked' => $orgBilling === 'none' ? 0.0 : round($passOnHours * $rate, 2),
+            'received' => $amount,
+            'none' => 0.0,
+        };
+
+        return [$amount, $passOn, $notes];
     }
 
     /**
