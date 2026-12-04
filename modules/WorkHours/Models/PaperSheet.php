@@ -4,8 +4,11 @@ namespace Modules\WorkHours\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Register\Models\Person;
 use Modules\WorkHours\Database\Factories\PaperSheetFactory;
 
 class PaperSheet extends Model
@@ -31,5 +34,15 @@ class PaperSheet extends Model
             'checked_at' => 'datetime',
             'withdrawn_at' => 'datetime',
         ];
+    }
+
+    public function person(): BelongsTo
+    {
+        return $this->belongsTo(Person::class);
+    }
+
+    public function entries(): HasMany
+    {
+        return $this->hasMany(Entry::class);
     }
 }

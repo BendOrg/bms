@@ -1,0 +1,248 @@
+<?php
+
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\AuditEntry;
+use Modules\Register\Models\Household;
+use Modules\Register\Models\Lot;
+use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\Person;
+use Modules\WorkHours\Entries\DoubleCheck;
+use Modules\WorkHours\Models\Entry;
+use Modules\WorkHours\Models\PaperSheet;
+use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\tests\Feature\RulesFixture;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    Mail::fake();
+    Storage::fake('local');
+    Storage::fake('public');
+    RulesFixture::save();
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
+});
+
+/** @return array{0: User, 1: Person} */
+function psNeighbour(): array
+{
+    $user = User::factory()->level(AccessLevel::Neighbour)->create();
+    $record = Person::factory()->create(['user_id' => $user->id, 'email' => $user->email, 'details_confirmed_at' => now(), 'birth_date' => '1980-01-01']);
+    $household = Household::factory()->create(['lot_id' => Lot::factory()->create()->id]);
+    Occupancy::factory()->create(['person_id' => $record->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+
+    return [$user, $record];
+}
+
+function psStaff(AccessLevel $level = AccessLevel::Treasurer): User
+{
+    return User::factory()->level($level)->create();
+}
+
+/** @return array<string, mixed> */
+function psSheet(Person $person, array $over = []): array
+{
+    return $over + ['person_id' => $person->id, 'received_date' => '2027-01-10', 'hours_on_sheet' => '5'];
+}
+
+function psLogged(User $by, Person $person, array $over = []): PaperSheet
+{
+    test()->actingAs($by)->post('/work-hours/paper', psSheet($person, $over))->assertSessionHasNoErrors();
+
+    return PaperSheet::query()->latest('id')->firstOrFail();
+}
+
+it('numbers sheets by the year they were handed in, starting again each year', function () {
+    [, $person] = psNeighbour();
+    $treasurer = psStaff();
+    $this->travelTo(CarbonImmutable::parse('2028-02-01 10:00'));
+
+    expect(psLogged($treasurer, $person, ['received_date' => '2027-03-01'])->ref)->toBe('P-2027-001')
+        ->and(psLogged($treasurer, $person, ['received_date' => '2027-04-01'])->ref)->toBe('P-2027-002')
+        ->and(psLogged($treasurer, $person, ['received_date' => '2028-01-05'])->ref)->toBe('P-2028-001')
+        ->and(psLogged($treasurer, $person, ['received_date' => '2027-12-31'])->ref)->toBe('P-2027-003');
+
+    $sheet = PaperSheet::query()->where('ref', 'P-2027-001')->sole();
+    expect($sheet->person_id)->toBe($person->id)
+        ->and($sheet->received_by)->toBe($treasurer->id)
+        ->and($sheet->hours_on_sheet)->toBe(5.0)
+        ->and($sheet->status)->toBe('to_enter')
+        ->and(AuditEntry::query()->where('subject_type', PaperSheet::class)->where('subject_id', $sheet->id)->where('action', 'create')->exists())->toBeTrue();
+});
+
+it('refuses a sheet without a person, with a future date or without the total', function (array $over, string $field) {
+    [, $person] = psNeighbour();
+
+    $this->actingAs(psStaff())->post('/work-hours/paper', psSheet($person, $over))->assertSessionHasErrors($field);
+    expect(PaperSheet::query()->count())->toBe(0);
+})->with([
+    'no person' => [['person_id' => ''], 'person_id'],
+    'future date' => [['received_date' => '2027-01-21'], 'received_date'],
+    'no total' => [['hours_on_sheet' => ''], 'hours_on_sheet'],
+    'negative total' => [['hours_on_sheet' => '-1'], 'hours_on_sheet'],
+]);
+
+it('lets the Treasurer, Bookkeeper and Secretary log sheets, and nobody else', function () {
+    [$neighbour, $person] = psNeighbour();
+
+    foreach ([AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Secretary] as $level) {
+        $this->actingAs(psStaff($level))->get('/work-hours/paper')->assertOk()->assertSee('Paper sheets');
+    }
+    $this->actingAs($neighbour)->get('/work-hours/paper')->assertForbidden();
+    $this->actingAs($neighbour)->post('/work-hours/paper', psSheet($person))->assertForbidden();
+    $this->actingAs(psStaff(AccessLevel::Auditor))->get('/work-hours/paper')->assertForbidden();
+    $this->actingAs(psStaff(AccessLevel::Auditor))->post('/work-hours/paper', psSheet($person))->assertForbidden();
+
+    $sheet = PaperSheet::factory()->create(['person_id' => $person->id]);
+    $this->actingAs($neighbour)->get('/work-hours/paper/'.$sheet->id)->assertForbidden();
+    $this->actingAs($neighbour)->post('/work-hours/paper/'.$sheet->id.'/check', ['difference_reason' => 'x'])->assertForbidden();
+    expect(PaperSheet::query()->count())->toBe(1);
+});
+
+it('enters a line as the sheet\'s person, dated within the window of the day it was handed in', function () {
+    [, $person] = psNeighbour();
+    $treasurer = psStaff();
+    $task = Task::factory()->approved()->create(['name' => 'Made-up fence mending']);
+    $sheet = psLogged($treasurer, $person, ['received_date' => '2027-01-10']);
+
+    // Past the cut-off for the period ending 31 December 2026, which online entries can no longer reach.
+    $this->travelTo(CarbonImmutable::parse('2027-02-05 10:00'));
+
+    $this->actingAs($treasurer)->get('/work-hours/paper/'.$sheet->id)->assertOk()->assertSee('P-2027-001')->assertSee('Made-up fence mending');
+    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2026-12-20', 'hours' => '3', 'note' => 'Made-up line'])
+        ->assertRedirect('/work-hours/paper/'.$sheet->id)->assertSessionHasNoErrors();
+
+    $entry = Entry::query()->sole();
+    expect($entry->paper_sheet_id)->toBe($sheet->id)
+        ->and($entry->worker_person_id)->toBe($person->id)
+        ->and($entry->credit_person_id)->toBe($person->id)
+        ->and($entry->entered_by)->toBe($treasurer->id)
+        ->and($entry->work_date->toDateString())->toBe('2026-12-20')
+        ->and(DoubleCheck::source($entry))->toBe('paper sheet P-2027-001');
+
+    // Before the window of the day it was handed in, and after the day it was handed in.
+    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2026-06-30', 'hours' => '1'])->assertSessionHasErrors('work_date');
+    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-11', 'hours' => '1'])->assertSessionHasErrors('work_date');
+    // The sheet's person is the worker, whatever the form says.
+    [, $other] = psNeighbour();
+    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-05', 'hours' => '1', 'worker_person_id' => $other->id])->assertSessionHasNoErrors();
+    expect(Entry::query()->latest('id')->first()->worker_person_id)->toBe($person->id)
+        ->and(Entry::query()->count())->toBe(2);
+});
+
+it('does not let a neighbour withdraw a line entered from their paper sheet', function () {
+    [$neighbour, $person] = psNeighbour();
+    $treasurer = psStaff();
+    $task = Task::factory()->approved()->create();
+    $sheet = psLogged($treasurer, $person);
+    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-08', 'hours' => '2'])->assertSessionHasNoErrors();
+    $entry = Entry::query()->sole();
+
+    $this->actingAs($neighbour)->post('/work-hours/entries/'.$entry->id.'/withdraw', ['reason' => 'Made-up'])->assertForbidden();
+    $this->actingAs($treasurer)->post('/work-hours/entries/'.$entry->id.'/withdraw', ['reason' => 'Made-up typo', 'back' => '/work-hours/paper/'.$sheet->id])
+        ->assertRedirect('/work-hours/paper/'.$sheet->id);
+    expect($entry->fresh()->withdrawn_at)->not->toBeNull();
+});
+
+it('checks the total: the same total marks it entered, a different one needs a reason', function () {
+    [, $person] = psNeighbour();
+    $treasurer = psStaff();
+    $task = Task::factory()->approved()->create();
+    $sheet = psLogged($treasurer, $person, ['hours_on_sheet' => '5']);
+    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-08', 'hours' => '3'])->assertSessionHasNoErrors();
+
+    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/check', ['difference_reason' => ''])->assertSessionHasErrors('difference_reason');
+    expect($sheet->fresh()->status)->toBe('to_enter');
+
+    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/check', ['difference_reason' => 'Made-up: one line was added up twice on the sheet'])
+        ->assertRedirect('/work-hours/paper/'.$sheet->id);
+    $sheet->refresh();
+    expect($sheet->status)->toBe('entered')
+        ->and($sheet->checked_by)->toBe($treasurer->id)
+        ->and($sheet->checked_at)->not->toBeNull()
+        ->and($sheet->difference_reason)->toBe('Made-up: one line was added up twice on the sheet');
+
+    // A checked sheet takes no new lines and is not checked again.
+    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-09', 'hours' => '2'])->assertSessionHasErrors('paper_sheet_id');
+    expect(Entry::query()->count())->toBe(1);
+
+    $same = psLogged($treasurer, $person, ['hours_on_sheet' => '2.5']);
+    $this->actingAs($treasurer)->post('/work-hours/paper/'.$same->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-02', 'hours' => '2.5'])->assertSessionHasNoErrors();
+    $this->actingAs($treasurer)->post('/work-hours/paper/'.$same->id.'/check', [])->assertSessionHasNoErrors();
+    expect($same->fresh()->status)->toBe('entered')->and($same->fresh()->difference_reason)->toBeNull();
+});
+
+it('shows the neighbour which paper sheet a line came from', function () {
+    [$neighbour, $person] = psNeighbour();
+    $treasurer = psStaff();
+    $task = Task::factory()->approved()->create();
+    $sheet = psLogged($treasurer, $person);
+    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-08', 'hours' => '2'])->assertSessionHasNoErrors();
+
+    $this->actingAs($neighbour)->get('/work-hours')->assertOk()->assertSee('from paper sheet P-2027-001');
+});
+
+it('keeps the scan on the private disk and serves it only to those who manage sheets', function () {
+    [$neighbour, $person] = psNeighbour();
+    $treasurer = psStaff();
+
+    $sheet = psLogged($treasurer, $person, ['scan' => UploadedFile::fake()->image('Jane Citizen sheet.png', 400, 600)]);
+
+    expect($sheet->scan_path)->not->toBeNull()
+        ->and($sheet->scan_path)->not->toContain('Jane')
+        ->and(Storage::disk('local')->exists($sheet->scan_path))->toBeTrue()
+        ->and(Storage::disk('public')->allFiles())->toBe([])
+        ->and(file_exists(public_path($sheet->scan_path)))->toBeFalse();
+
+    $this->actingAs($neighbour)->get('/work-hours/files/paper-sheet/'.$sheet->id)->assertForbidden();
+    $this->actingAs(psStaff(AccessLevel::Auditor))->get('/work-hours/files/paper-sheet/'.$sheet->id)->assertForbidden();
+
+    $response = $this->actingAs($treasurer)->get('/work-hours/files/paper-sheet/'.$sheet->id);
+    $response->assertOk()->assertHeader('Content-Type', 'image/png')->assertHeader('X-Content-Type-Options', 'nosniff');
+    expect($response->headers->get('Content-Disposition'))->toBe('inline')
+        ->and($response->streamedContent())->toBe(Storage::disk('local')->get($sheet->scan_path));
+
+    $this->actingAs($treasurer)->get('/work-hours/files/something-else/'.$sheet->id)->assertNotFound();
+    $this->actingAs($treasurer)->get('/work-hours/files/paper-sheet/999999')->assertNotFound();
+    $without = psLogged($treasurer, $person);
+    $this->actingAs($treasurer)->get('/work-hours/files/paper-sheet/'.$without->id)->assertNotFound();
+});
+
+it('takes images up to 5 MB only as scans', function (UploadedFile $file) {
+    [, $person] = psNeighbour();
+
+    $this->actingAs(psStaff())->post('/work-hours/paper', psSheet($person, ['scan' => $file]))->assertSessionHasErrors('scan');
+    expect(PaperSheet::query()->count())->toBe(0)->and(Storage::disk('local')->allFiles())->toBe([]);
+})->with([
+    'too big' => fn () => UploadedFile::fake()->create('sheet.png', 5121, 'image/png'),
+    'svg' => fn () => UploadedFile::fake()->create('sheet.svg', 10, 'image/svg+xml'),
+    'html' => fn () => UploadedFile::fake()->create('sheet.html', 10, 'text/html'),
+]);
+
+it('prints a sheet with the person, the period, 14 lines and the open task codes', function () {
+    [$neighbour, $person] = psNeighbour();
+    $open = Task::factory()->approved()->create(['name' => 'Made-up compost turning']);
+    $closed = Task::factory()->closed()->create(['name' => 'Made-up closed job']);
+
+    $response = $this->actingAs($neighbour)->get('/work-hours/paper/print?person='.$person->id)->assertOk()
+        ->assertSee($person->name())
+        ->assertSee('Jan 2027 – Jun 2027')
+        ->assertSee('T'.$open->id)
+        ->assertSee('Made-up compost turning')
+        ->assertDontSee('Made-up closed job')
+        ->assertSee('data-print', false);
+    expect(substr_count($response->getContent(), 'data-line'))->toBe(14);
+
+    // Blank, for anyone to fill in by hand.
+    $this->actingAs($neighbour)->get('/work-hours/paper/print')->assertOk()->assertSee('T'.$open->id)->assertDontSee($person->name());
+
+    // Someone else's sheet: only for those who manage sheets.
+    [, $other] = psNeighbour();
+    $this->actingAs($neighbour)->get('/work-hours/paper/print?person='.$other->id)->assertForbidden();
+    $this->actingAs(psStaff(AccessLevel::Secretary))->get('/work-hours/paper/print?person='.$other->id)->assertOk()->assertSee($other->name());
+});

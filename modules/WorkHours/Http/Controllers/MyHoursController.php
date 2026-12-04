@@ -40,7 +40,7 @@ class MyHoursController extends Controller
             ->where(fn ($query) => $query->where('credit_person_id', $person->id)->orWhere('worker_person_id', $person->id))
             ->where(fn ($query) => $query->where('count_in_period', $start)
                 ->orWhere(fn ($query) => $query->whereNull('count_in_period')->whereBetween('work_date', [$start, $period->end->toDateString()])))
-            ->with(['task.project.group.parent', 'worker', 'creditTo'])
+            ->with(['task.project.group.parent', 'worker', 'creditTo', 'paperSheet'])
             ->orderByDesc('work_date')
             ->orderByDesc('id')
             ->get();

@@ -25,6 +25,7 @@
                     @if (auth()->user()->person)<x-nav-link href="/work-hours" pattern="work-hours*">Work hours</x-nav-link>@endif
                     @can('view-wh-periods')<x-nav-link href="/work-hours/periods">Hours periods</x-nav-link>@endcan
                     @can('view-exemptions')<x-nav-link href="/work-hours/exemptions">Exemptions</x-nav-link>@endcan
+                    @can('manage-paper-sheets')<x-nav-link href="/work-hours/paper">Paper sheets</x-nav-link>@endcan
                     @can('manage-logins')<x-nav-link href="/logins">Log-ins</x-nav-link>@endcan
                     @can('view-settings')<x-nav-link href="/settings">Policy settings</x-nav-link>@endcan
                     <x-nav-link href="/holidays">Public holidays</x-nav-link>

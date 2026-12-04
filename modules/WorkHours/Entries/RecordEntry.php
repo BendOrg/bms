@@ -14,6 +14,7 @@ use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\Person;
 use Modules\WorkHours\Models\Entry;
+use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\PeriodCalendar;
@@ -39,14 +40,17 @@ class RecordEntry
      * @param  array<string, mixed>  $input  task_id, or project_id with new_task_name and new_task_scope;
      *                                       work_date, hours, note, credit_person_id, worker_person_id,
      *                                       not_a_double (ticked when the person says the warnings are not doubles),
-     *                                       count_in_period (start date of the previous or next period, when carry-over allows)
+     *                                       count_in_period (start date of the previous or next period, when carry-over allows),
+     *                                       paper_sheet_id (a line from a handed-in sheet: the sheet's person did the work,
+     *                                       and the dates open on the day it was handed in apply)
      * @param  bool  $allowBoard  accept a job-board task (the job board only; the form never does)
      */
     public function handle(User $by, array $input, bool $allowBoard = false): Entry
     {
-        $worker = $this->worker($by, $input['worker_person_id'] ?? null);
+        $sheet = $this->paperSheet($by, $input['paper_sheet_id'] ?? null);
+        $worker = $sheet !== null ? $this->sheetPerson($sheet) : $this->worker($by, $input['worker_person_id'] ?? null);
         $credit = $this->credit($by, $worker, $input['credit_person_id'] ?? null);
-        $date = $this->workDate($input['work_date'] ?? null);
+        $date = $this->workDate($input['work_date'] ?? null, $sheet);
         $hours = $this->hours($input['hours'] ?? null, $date);
         $note = $this->note($input['note'] ?? null);
         $countIn = $this->countInPeriod($credit, $date, $input['count_in_period'] ?? null);
@@ -62,7 +66,7 @@ class RecordEntry
 
         $confirmed = $this->checkDoubles($worker, $credit, $date, $task, $hours, $input['not_a_double'] ?? null);
 
-        return DB::transaction(function () use ($by, $worker, $credit, $date, $hours, $note, $task, $newTask, $confirmed, $countIn) {
+        return DB::transaction(function () use ($by, $worker, $credit, $date, $hours, $note, $task, $newTask, $confirmed, $countIn, $sheet) {
             if ($task === null) {
                 [$project, $name, $scope] = $newTask;
                 $task = $this->addTask->handle($by, $project, $name, $scope);
@@ -77,6 +81,7 @@ class RecordEntry
             $entry->count_in_period = $countIn?->toDateString();
             $entry->note = $note;
             $entry->entered_by = $by->id;
+            $entry->paper_sheet_id = $sheet?->id;
             $entry->double_confirmed_by = $confirmed ? $by->id : null;
             $entry->save();
 
@@ -154,7 +159,42 @@ class RecordEntry
         return $credit;
     }
 
-    private function workDate(mixed $raw): CarbonImmutable
+    /** The handed-in sheet the line comes from, or null for a line recorded online. */
+    private function paperSheet(User $by, mixed $sheetId): ?PaperSheet
+    {
+        if ($sheetId === null || $sheetId === '') {
+            return null;
+        }
+        if (! Gate::forUser($by)->allows('manage-paper-sheets')) {
+            throw new AuthorizationException('Only the Treasurer, Bookkeeper and Secretary enter paper sheets.');
+        }
+
+        $sheet = is_numeric($sheetId) ? PaperSheet::query()->whereNull('withdrawn_at')->find((int) $sheetId) : null;
+        if ($sheet === null) {
+            throw ValidationException::withMessages(['paper_sheet_id' => 'Pick the paper sheet the line is on.']);
+        }
+        if ($sheet->status !== 'to_enter') {
+            throw ValidationException::withMessages(['paper_sheet_id' => 'This sheet is checked, so it takes no new lines.']);
+        }
+
+        return $sheet;
+    }
+
+    private function sheetPerson(PaperSheet $sheet): Person
+    {
+        $person = $sheet->person_id === null ? null : Person::query()->whereNull('withdrawn_at')->find($sheet->person_id);
+        if ($person === null) {
+            throw ValidationException::withMessages(['paper_sheet_id' => 'The person this sheet belongs to is not on the register.']);
+        }
+
+        return $person;
+    }
+
+    /**
+     * The date worked. Online, the dates open today apply; on a paper sheet, the dates
+     * that were open on the day it was handed in, and no later than that day.
+     */
+    private function workDate(mixed $raw, ?PaperSheet $sheet): CarbonImmutable
     {
         $date = null;
         if (is_string($raw) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw)) {
@@ -173,7 +213,12 @@ class RecordEntry
         if ($date > $today) {
             throw ValidationException::withMessages(['work_date' => 'Hours can be recorded only for today or earlier.']);
         }
-        if (! $this->window->allows($date, $today)) {
+        if ($sheet !== null) {
+            $received = CarbonImmutable::parse($sheet->received_date->toDateString());
+            if (! $this->window->allows($date, $received)) {
+                throw ValidationException::withMessages(['work_date' => 'Lines on this sheet can be dated from '.$this->window->earliest($received)->format('j F Y').' to '.$received->format('j F Y').', the day it was handed in.']);
+            }
+        } elseif (! $this->window->allows($date, $today)) {
             throw ValidationException::withMessages(['work_date' => 'Hours can be recorded from '.$this->window->earliest($today)->format('j F Y').' onwards.']);
         }
 

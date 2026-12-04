@@ -19,6 +19,7 @@
             <span class="flex gap-3">
                 <a href="/work-hours/record">Record time</a>
                 <a href="/work-hours/tasks">Task lists</a>
+                <a href="/work-hours/paper/print?person={{ $person->id }}">Print a paper sheet</a>
             </span>
         </p>
 
@@ -71,6 +72,9 @@
                                 @endif
                                 @if ($entry->credit_person_id !== $person->id)
                                     <span class="block">for {{ $entry->creditTo->name() }}</span>
+                                @endif
+                                @if ($entry->paper_sheet_id !== null)
+                                    <span class="block">from paper sheet {{ $entry->paperSheet->ref }}</span>
                                 @endif
                                 @if ($entry->entered_by !== $myUserId)
                                     <span class="block">recorded by {{ $enteredBy[$entry->entered_by] ?? 'someone' }}</span>
