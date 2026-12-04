@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\WorkHours\Http\Controllers\EntryWithdrawController;
+use Modules\WorkHours\Http\Controllers\ExemptionController;
 use Modules\WorkHours\Http\Controllers\MyHoursController;
 use Modules\WorkHours\Http\Controllers\PeriodController;
 use Modules\WorkHours\Http\Controllers\ProjectController;
@@ -21,6 +22,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/work-hours/tasks/{task}/approve', [TaskListController::class, 'approve']);
     Route::post('/work-hours/tasks/{task}/decline', [TaskListController::class, 'decline']);
     Route::post('/work-hours/tasks/{task}/close', [TaskListController::class, 'close']);
+    Route::get('/work-hours/exemptions', [ExemptionController::class, 'index']);
+    Route::post('/work-hours/exemptions', [ExemptionController::class, 'store']);
+    Route::post('/work-hours/exemptions/{exemption}/withdraw', [ExemptionController::class, 'withdraw']);
     Route::get('/work-hours/periods', [PeriodController::class, 'current']);
     Route::get('/work-hours/periods/{start}', [PeriodController::class, 'overview']);
     Route::get('/work-hours/periods/{start}/shortfall', [PeriodController::class, 'shortfall']);

@@ -4,8 +4,10 @@ namespace Modules\WorkHours\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Register\Models\Person;
 use Modules\WorkHours\Database\Factories\ExemptionFactory;
 
 class Exemption extends Model
@@ -21,6 +23,11 @@ class Exemption extends Model
     protected static function newFactory(): ExemptionFactory
     {
         return ExemptionFactory::new();
+    }
+
+    public function person(): BelongsTo
+    {
+        return $this->belongsTo(Person::class);
     }
 
     protected function casts(): array
