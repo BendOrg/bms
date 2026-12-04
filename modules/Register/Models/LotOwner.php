@@ -5,6 +5,7 @@ namespace Modules\Register\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Register\Database\Factories\LotOwnerFactory;
@@ -34,6 +35,65 @@ class LotOwner extends Model
             if ($owner->owned_to !== null && $owner->owned_to->lt($owner->owned_from)) {
                 throw new InvalidArgumentException('Ownership cannot end before it starts.');
             }
+
+            // The first current owner entered for a lot gets the invoices.
+            if (! $owner->exists && $owner->isCurrentOwnership() && ! $owner->receives_invoice
+                && ! self::currentOwnersOf($owner->lot_id)->where('receives_invoice', true)->exists()) {
+                $owner->receives_invoice = true;
+            }
+        });
+
+        // When the ticked owner stops being a current owner and others remain, the tick passes on.
+        static::saved(function (self $owner) {
+            if (! $owner->receives_invoice || $owner->isCurrentOwnership()
+                || ! ($owner->wasChanged('owned_to') || $owner->wasChanged('withdrawn_at'))) {
+                return;
+            }
+
+            $next = self::currentOwnersOf($owner->lot_id)->where('id', '!=', $owner->id)
+                ->orderBy('owned_from')->orderBy('id')->first();
+            if ($next === null) {
+                return;
+            }
+
+            DB::transaction(function () use ($owner, $next) {
+                // A separate instance, so the withdrawal's own save does not hide this change from the trail.
+                $previous = self::findOrFail($owner->id);
+                $previous->receives_invoice = false;
+                $previous->save();
+
+                self::moveInvoiceTickTo($next);
+            });
+            $owner->setAttribute('receives_invoice', false);
+            $owner->syncOriginalAttribute('receives_invoice');
+        });
+    }
+
+    /** Owners of the lot now: not withdrawn, not ended. @return \Illuminate\Database\Eloquent\Builder<self> */
+    public static function currentOwnersOf(int $lotId)
+    {
+        return self::current()->where('lot_id', $lotId)->whereNull('owned_to');
+    }
+
+    public function isCurrentOwnership(): bool
+    {
+        return $this->withdrawn_at === null && $this->owned_to === null;
+    }
+
+    /** Invoices for the lot go to this owner: the tick is cleared on the lot's other current owners, each change audited. */
+    public static function moveInvoiceTickTo(self $owner): void
+    {
+        DB::transaction(function () use ($owner) {
+            $others = self::currentOwnersOf($owner->lot_id)->where('id', '!=', $owner->id)
+                ->where('receives_invoice', true)->lockForUpdate()->get();
+            foreach ($others as $other) {
+                $other->receives_invoice = false;
+                $other->save();
+            }
+            if (! $owner->receives_invoice) {
+                $owner->receives_invoice = true;
+                $owner->save();
+            }
         });
     }
 
@@ -42,6 +102,7 @@ class LotOwner extends Model
         return [
             'owned_from' => 'date',
             'owned_to' => 'date',
+            'receives_invoice' => 'boolean',
             'withdrawn_at' => 'datetime',
         ];
     }
