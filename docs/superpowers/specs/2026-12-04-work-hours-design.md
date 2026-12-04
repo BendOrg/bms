@@ -68,8 +68,9 @@ We follow two of Carsten's decisions where the prototype differs. Hours are set 
 | `wh.org_passon_to` | text | BENCH |
 | `wh.billing_on` | yes/no | yes |
 | `wh.board_nudge` | yes/no | yes |
+| `wh.board_flag_over_percent` | number | 50 |
 
-`wh.max_hours_per_day` is new: the prototype had 16 in the code. The prototype's `wh.task_approver` is gone, because tasks no longer wait for a yes. The values in the right-hand column go into the made-up seed data only; the real values and their decisions are typed in on production.
+`wh.max_hours_per_day` and `wh.board_flag_over_percent` (how far over its estimate a board claim may go before the convenor's email flags it) are new: the prototype had both in the code. The prototype's `wh.task_approver` is gone, because tasks no longer wait for a yes. The values in the right-hand column go into the made-up seed data only; the real values and their decisions are typed in on production.
 
 The period settings (`wh.period_months`, `wh.period_starts`) are checked when saved: the starts must be evenly spaced and, with the length, cover the year without gaps or overlaps, and a new value may only start on the first day of a period (builder's call, to keep periods well defined).
 
