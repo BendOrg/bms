@@ -90,7 +90,7 @@ it('lets the group\'s current convenors, the Treasurer and the Secretary manage 
 it('shows the Work hours menu link to people with a person record only', function () {
     [$neighbour] = tlResident();
     $this->actingAs($neighbour)->get('/work-hours/tasks')->assertOk()->assertSee('Work hours');
-    expect($this->get('/work-hours/tasks')->getContent())->toMatch('/<a href="\/work-hours\/tasks"[^>]*data-current="true"/');
+    expect($this->get('/work-hours/tasks')->getContent())->toMatch('/<a href="\/work-hours"[^>]*data-current="true"/');
 
     $this->actingAs(User::factory()->level(AccessLevel::Bookkeeper)->create())->get('/')->assertDontSee('href="/work-hours/tasks"', false);
 });

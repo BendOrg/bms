@@ -2,11 +2,13 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\WorkHours\Http\Controllers\EntryWithdrawController;
+use Modules\WorkHours\Http\Controllers\MyHoursController;
 use Modules\WorkHours\Http\Controllers\ProjectController;
 use Modules\WorkHours\Http\Controllers\RecordController;
 use Modules\WorkHours\Http\Controllers\TaskListController;
 
 Route::middleware('auth')->group(function () {
+    Route::get('/work-hours', MyHoursController::class);
     Route::get('/work-hours/record', [RecordController::class, 'create']);
     Route::post('/work-hours/record', [RecordController::class, 'store']);
     Route::post('/work-hours/entries/{entry}/withdraw', EntryWithdrawController::class);

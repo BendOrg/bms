@@ -22,7 +22,7 @@
                         @if ($myLots !== [])<x-nav-link :href="count($myLots) === 1 ? '/register/lots/'.$myLots[0] : '/register'">Where I live</x-nav-link>@endif
                     @endcannot
                     @if (auth()->user()->person)<x-nav-link href="/me">My details</x-nav-link>@endif
-                    @if (auth()->user()->person)<x-nav-link href="/work-hours/tasks" pattern="work-hours*">Work hours</x-nav-link>@endif
+                    @if (auth()->user()->person)<x-nav-link href="/work-hours" pattern="work-hours*">Work hours</x-nav-link>@endif
                     @can('manage-logins')<x-nav-link href="/logins">Log-ins</x-nav-link>@endcan
                     @can('view-settings')<x-nav-link href="/settings">Policy settings</x-nav-link>@endcan
                     <x-nav-link href="/holidays">Public holidays</x-nav-link>

@@ -1,0 +1,85 @@
+@extends('layouts.app')
+@section('title', 'My hours')
+@section('content')
+    <x-page-heading>My hours</x-page-heading>
+
+    @if ($person === null)
+        <p class="max-w-3xl text-sm text-bend-soft">Your log-in is not linked to a person in the register, so there are no work hours to show.</p>
+    @else
+        @php
+            $number = fn (float $value) => \Modules\WorkHours\Entries\RecordEntry::number($value);
+            $percent = $owed->hours > 0 ? min(100, (int) round($done / $owed->hours * 100)) : 100;
+            $plural = fn (float $value, string $word) => $number($value).' '.$word.($number($value) === '1' ? '' : 's');
+        @endphp
+
+        <p class="mb-4 flex flex-wrap items-center gap-3 text-sm">
+            <a href="/work-hours?period={{ $previous->key() }}">&larr; {{ $previous->label() }}</a>
+            <b>{{ $period->label() }}</b>
+            @if ($next !== null)<a href="/work-hours?period={{ $next->key() }}">{{ $next->label() }} &rarr;</a>@endif
+            <span class="flex gap-3">
+                <a href="/work-hours/record">Record time</a>
+                <a href="/work-hours/tasks">Task lists</a>
+            </span>
+        </p>
+
+        <x-card tone="leaf" class="max-w-3xl">
+            <p class="text-2xl font-bold tabular-nums">{{ $number($done) }} of {{ $number($owed->hours) }} <span class="text-base font-normal text-bend-soft">hours done</span></p>
+            <div class="my-3 h-3 overflow-hidden rounded-full bg-gray-100" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $percent }}">
+                <div class="h-full bg-bend-leaf" style="width: {{ $percent }}%"></div>
+            </div>
+            @if ($left > 0)
+                <p class="font-semibold">{{ $plural($left, 'hour') }} to go</p>
+            @elseif ($owed->hours > 0)
+                <p class="font-semibold">Done for this period.</p>
+            @else
+                <p class="font-semibold">No hours owed this period.</p>
+            @endif
+            @if ($owed->notes !== [])
+                <ul class="mt-3 list-disc pl-5 text-sm text-bend-soft">
+                    @foreach ($owed->notes as $note)
+                        <li>{{ ucfirst($note) }}</li>
+                    @endforeach
+                </ul>
+            @endif
+        </x-card>
+
+        @if ($jobs !== null)
+            <x-flash>{{ $jobs['count'] }} {{ $jobs['count'] === 1 ? 'job' : 'jobs' }} on the job board{{ $jobs['hours'] > 0 ? ', about '.$plural($jobs['hours'], 'hour') : '' }}. Have a look if any suit you.</x-flash>
+        @endif
+
+        <x-section-heading>Entries this period</x-section-heading>
+        @if ($entries->isEmpty())
+            <p class="text-sm text-bend-soft">No entries in this period.</p>
+        @else
+            <x-table>
+                <thead>
+                    <tr><th>Date</th><th>Task</th><th>Hours</th><th>Note</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                    @foreach ($entries as $entry)
+                        @php($declined = $entry->task->status === 'declined')
+                        <tr @class(['text-bend-soft' => $entry->withdrawn_at !== null || $declined])>
+                            <td class="whitespace-nowrap">{{ $entry->work_date->format('j M Y') }}</td>
+                            <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</td>
+                            <td @class(['whitespace-nowrap', 'line-through' => $entry->withdrawn_at !== null])>{{ $number($entry->hours) }}</td>
+                            <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->note }}</td>
+                            <td>
+                                @if ($entry->withdrawn_at !== null)
+                                    <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}
+                                @elseif ($declined)
+                                    <x-badge kind="warn">Task declined</x-badge> {{ $entry->task->note }}
+                                @endif
+                                @if ($entry->credit_person_id !== $person->id)
+                                    <span class="block">for {{ $entry->creditTo->name() }}</span>
+                                @endif
+                                @if ($entry->entered_by !== $myUserId)
+                                    <span class="block">recorded by {{ $enteredBy[$entry->entered_by] ?? 'someone' }}</span>
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </x-table>
+        @endif
+    @endif
+@endsection
