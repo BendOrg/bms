@@ -61,16 +61,11 @@ final class WorkHoursSettings
     {
         return function (string $value, string $effectiveFrom): ?string {
             $starts = self::parseStarts($value);
-            $spacing = $starts === null ? null : self::spacing($starts);
-            if ($spacing === null) {
+            if ($starts === null || self::spacing($starts) === null) {
                 return 'Period starts must be evenly spaced round the year, for example 1,7 or 1,4,7,10.';
             }
             if (! self::startsAPeriod($effectiveFrom, $starts)) {
                 return 'A period setting must start on the first day of a period: the first of one of these months.';
-            }
-            $length = self::otherNumber('wh.period_months', $effectiveFrom);
-            if ($length !== null && $length !== $spacing) {
-                return "Those starts make periods of {$spacing} months, but the period length in force from {$effectiveFrom} is {$length}.";
             }
 
             return null;
@@ -83,19 +78,14 @@ final class WorkHoursSettings
     private static function periodMonthsCheck(): Closure
     {
         return function (string $value, string $effectiveFrom): ?string {
-            if (! ctype_digit(trim($value)) || (int) $value < 1 || (int) $value > 12) {
-                return 'Give the period length as a whole number of months from 1 to 12.';
+            if (! ctype_digit(trim($value)) || (int) $value < 1) {
+                return 'Give the period length as a whole number of months: 1, 2, 3, 4, 6 or 12.';
             }
-            $length = (int) $value;
+            if (12 % (int) $value !== 0) {
+                return 'The period length must divide the year evenly: 1, 2, 3, 4, 6 or 12 months.';
+            }
             $starts = self::otherStarts($effectiveFrom);
-            if ($starts === null) {
-                return null;
-            }
-            $spacing = self::spacing($starts);
-            if ($spacing !== $length) {
-                return "A period of {$length} months does not fit the period starts in force from {$effectiveFrom} (".implode(',', $starts).').';
-            }
-            if (! self::startsAPeriod($effectiveFrom, $starts)) {
+            if ($starts !== null && ! self::startsAPeriod($effectiveFrom, $starts)) {
                 return 'A period setting must start on the first day of a period: the first of one of the months '.implode(',', $starts).'.';
             }
 
@@ -152,13 +142,6 @@ final class WorkHoursSettings
     private static function startsAPeriod(string $date, array $starts): bool
     {
         return (bool) preg_match('/^\d{4}-(\d{2})-01$/', $date, $match) && in_array((int) $match[1], $starts, true);
-    }
-
-    private static function otherNumber(string $key, string $on): ?int
-    {
-        $raw = self::other($key, $on);
-
-        return $raw !== null && ctype_digit($raw) ? (int) $raw : null;
     }
 
     /**
