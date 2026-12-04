@@ -11,6 +11,7 @@ use Modules\Core\Access\AccessLevel;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\Person;
+use Modules\WorkHours\Entries\CarryOver;
 use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Models\Entry;
@@ -20,7 +21,7 @@ use Modules\WorkHours\Obligations\WorkHoursRules;
 
 class RecordController extends Controller
 {
-    public function create(Request $request, RecordingWindow $window, PolicySettings $settings)
+    public function create(Request $request, RecordingWindow $window, PolicySettings $settings, CarryOver $carryOver)
     {
         $user = $request->user();
         $forOthers = Gate::forUser($user)->allows('record-for-others');
@@ -28,7 +29,15 @@ class RecordController extends Controller
         abort_unless($user->access_level !== AccessLevel::Auditor && ($person !== null || $forOthers), 403);
 
         $today = CarbonImmutable::now()->startOfDay();
-        $rules = WorkHoursRules::forPeriod((new PeriodCalendar($settings))->containing($today), $settings);
+        $thisPeriod = (new PeriodCalendar($settings))->containing($today);
+        $rules = WorkHoursRules::forPeriod($thisPeriod, $settings);
+
+        // Shown for the period of today's date; the date is chosen in the form, so the server
+        // checks the choice again against the period of the date given and the person it counts for.
+        // Someone recording for others sees it whenever carry-over is not off.
+        $showCarry = ($forOthers && $rules->carryOver !== 'none')
+            || ($person !== null && $carryOver->allowed($person->id, $thisPeriod));
+        $carryChoices = $showCarry ? $carryOver->choices($thisPeriod) : [];
 
         $groups = Group::query()->whereNull('withdrawn_at')->with('parent')->get()
             ->sortBy(fn (Group $group) => $group->label(), SORT_NATURAL | SORT_FLAG_CASE)
@@ -70,12 +79,14 @@ class RecordController extends Controller
             'countsFor' => $forOthers ? $everyone : ($person !== null ? RecordEntry::countsFor($person) : collect()),
             'workers' => $everyone,
             'entries' => $entries,
+            'carryChoices' => $carryChoices,
+            'thisPeriod' => $thisPeriod,
         ]);
     }
 
     public function store(Request $request, RecordEntry $record)
     {
-        $input = $request->only(['task_id', 'project_id', 'new_task_name', 'new_task_scope', 'work_date', 'hours', 'note', 'credit_person_id', 'worker_person_id', 'not_a_double']);
+        $input = $request->only(['task_id', 'project_id', 'new_task_name', 'new_task_scope', 'work_date', 'hours', 'note', 'credit_person_id', 'worker_person_id', 'not_a_double', 'count_in_period']);
         if (($input['task_id'] ?? null) === 'new') {
             unset($input['task_id']);
         } else {

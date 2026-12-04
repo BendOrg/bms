@@ -88,6 +88,20 @@
                 @endif
             </div>
 
+            @if ($carryChoices !== [])
+                <div>
+                    <x-input type="select" name="count_in_period" label="Count these hours in" :error="$errors->first('count_in_period')">
+                        @foreach ($carryChoices as $choice)
+                            @php($isThis = $choice->key() === $thisPeriod->key())
+                            <option value="{{ $isThis ? '' : $choice->key() }}" @selected((string) old('count_in_period') === ($isThis ? '' : $choice->key()))>
+                                {{ $isThis ? 'The period the work was done in' : $choice->label() }}
+                            </option>
+                        @endforeach
+                    </x-input>
+                    <p class="mt-1 max-w-xl text-sm text-bend-soft">Another period only moves where the hours count. The date stays as worked.</p>
+                </div>
+            @endif
+
             @if ($errors->has('doubles') && ! $errors->has('hours'))
                 <label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="not_a_double" value="1"> These are not doubles</label>
             @endif

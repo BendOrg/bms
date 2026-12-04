@@ -32,12 +32,14 @@ class RecordEntry
         private readonly PolicySettings $settings,
         private readonly AddTask $addTask,
         private readonly DoubleCheck $doubles,
+        private readonly CarryOver $carryOver,
     ) {}
 
     /**
      * @param  array<string, mixed>  $input  task_id, or project_id with new_task_name and new_task_scope;
      *                                       work_date, hours, note, credit_person_id, worker_person_id,
-     *                                       not_a_double (ticked when the person says the warnings are not doubles)
+     *                                       not_a_double (ticked when the person says the warnings are not doubles),
+     *                                       count_in_period (start date of the previous or next period, when carry-over allows)
      * @param  bool  $allowBoard  accept a job-board task (the job board only; the form never does)
      */
     public function handle(User $by, array $input, bool $allowBoard = false): Entry
@@ -47,6 +49,7 @@ class RecordEntry
         $date = $this->workDate($input['work_date'] ?? null);
         $hours = $this->hours($input['hours'] ?? null, $date);
         $note = $this->note($input['note'] ?? null);
+        $countIn = $this->countInPeriod($credit, $date, $input['count_in_period'] ?? null);
 
         $taskId = $input['task_id'] ?? null;
         if ($taskId !== null && $taskId !== '') {
@@ -59,7 +62,7 @@ class RecordEntry
 
         $confirmed = $this->checkDoubles($worker, $credit, $date, $task, $hours, $input['not_a_double'] ?? null);
 
-        return DB::transaction(function () use ($by, $worker, $credit, $date, $hours, $note, $task, $newTask, $confirmed) {
+        return DB::transaction(function () use ($by, $worker, $credit, $date, $hours, $note, $task, $newTask, $confirmed, $countIn) {
             if ($task === null) {
                 [$project, $name, $scope] = $newTask;
                 $task = $this->addTask->handle($by, $project, $name, $scope);
@@ -71,6 +74,7 @@ class RecordEntry
             $entry->task_id = $task->id;
             $entry->work_date = $date->toDateString();
             $entry->hours = $hours;
+            $entry->count_in_period = $countIn?->toDateString();
             $entry->note = $note;
             $entry->entered_by = $by->id;
             $entry->double_confirmed_by = $confirmed ? $by->id : null;
@@ -223,6 +227,36 @@ class RecordEntry
         }
 
         return true;
+    }
+
+    /**
+     * The start of the period the hours are carried to, or null when they count in the period
+     * they were worked in (left blank, or that period chosen). Anything else must be the
+     * previous or next period and be allowed for the person the hours count for.
+     */
+    private function countInPeriod(Person $credit, CarbonImmutable $date, mixed $raw): ?CarbonImmutable
+    {
+        $raw = is_string($raw) ? trim($raw) : '';
+        if ($raw === '') {
+            return null;
+        }
+
+        $worked = (new PeriodCalendar($this->settings))->containing($date);
+        if ($raw === $worked->key()) {
+            return null;
+        }
+
+        foreach ($this->carryOver->choices($worked) as $choice) {
+            if ($choice->key() === $raw) {
+                if (! $this->carryOver->allowed($credit->id, $worked)) {
+                    throw ValidationException::withMessages(['count_in_period' => 'These hours cannot be counted in another period for this person.']);
+                }
+
+                return $choice->start;
+            }
+        }
+
+        throw ValidationException::withMessages(['count_in_period' => 'Hours can be counted only in the period before, the period they were worked in or the period after.']);
     }
 
     private function note(mixed $raw): ?string
