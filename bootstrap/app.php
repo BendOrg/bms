@@ -8,6 +8,7 @@ use Modules\Core\Http\Middleware\AuditorReadsOnly;
 use Modules\Core\Http\Middleware\EnsureActive;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Http\Middleware\WelcomeFirst;
+use Modules\WorkHours\Obligations\PeriodSettingsMismatch;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -26,4 +27,5 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
         $exceptions->render(fn (MissingPolicySetting $e) => response()->view('core::errors.missing-setting', ['message' => $e->getMessage()], 503));
+        $exceptions->render(fn (PeriodSettingsMismatch $e) => response()->view('core::errors.missing-setting', ['message' => $e->getMessage()], 503));
     })->create();

@@ -22,7 +22,7 @@ final class WorkHoursSettings
 
         return [
             new SettingDefinition('wh.period_months', $m, 'Months in a work-hours period', 'number',
-                help: 'Whole months. Must fit the period starts evenly: 6 months with starts 1,7.',
+                help: 'A whole number of months that divides 12, starting on the first day of a period. It must match the period starts: for example 6 months with starts 1,7.',
                 check: self::periodMonthsCheck()),
             new SettingDefinition('wh.period_starts', $m, 'Months a period starts in', 'months',
                 help: 'Comma list of months, evenly spaced round the year, for example 1,7.',
