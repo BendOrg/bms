@@ -42,6 +42,12 @@ final class FactsBuilder
         return new self(new Period(self::day($start), self::day($end)));
     }
 
+    /** The half-year Jul–Dec 2026 (184 days). */
+    public static function halfYear(): self
+    {
+        return self::period('2026-07-01', '2026-12-31');
+    }
+
     /**
      * Rules with plain values; pass named overrides.
      *

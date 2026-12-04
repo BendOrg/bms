@@ -1,0 +1,255 @@
+<?php
+
+use Modules\WorkHours\Obligations\LotLine;
+use Modules\WorkHours\Obligations\ObligationCalculator;
+use Modules\WorkHours\Obligations\PeriodOverview;
+use Modules\WorkHours\Obligations\PersonLine;
+use Modules\WorkHours\tests\Unit\FactsBuilder;
+
+/**
+ * The overview's rules: rate 25, the lot owner billed, organisation lots pay for all hours
+ * and the value of hours worked is passed on to BENCH.
+ *
+ * @param  array<string, mixed>  $overrides
+ */
+function ovCalculator(array $overrides = []): ObligationCalculator
+{
+    return new ObligationCalculator(FactsBuilder::rules(array_merge([
+        'hoursPerVacantLotPeriod' => 24.0,
+        'ratePerHour' => 25.0,
+        'billTo' => 'lot_owner',
+        'orgBilling' => 'all_hours',
+        'orgPassOn' => 'worked',
+        'orgPassOnTo' => 'BENCH',
+    ], $overrides)));
+}
+
+function ovLot(PeriodOverview $o, int $lotId): LotLine
+{
+    foreach ($o->lots as $line) {
+        if ($line->lot->id === $lotId) {
+            return $line;
+        }
+    }
+    throw new RuntimeException("No line for lot {$lotId}");
+}
+
+/**
+ * @return list<PersonLine>
+ */
+function ovPeople(LotLine $line, int $personId): array
+{
+    return array_values(array_filter($line->people, fn (PersonLine $p): bool => $p->personId === $personId));
+}
+
+/** An organisation lot with two work-hour households and two tenants. */
+function ovOrgLot(float $doneA, float $doneB): FactsBuilder
+{
+    return FactsBuilder::halfYear()->lot(10, 2)
+        ->person(1)->person(2)
+        ->stay(1, 10, 'tenant', '2020-01-01', null, 1)
+        ->stay(2, 10, 'tenant', '2020-01-01', null, 2)
+        ->owner(10, null, '2010-01-01', null, 7)
+        ->done(1, $doneA)->done(2, $doneB);
+}
+
+it('splits a mover\'s hours between the two lots', function () {
+    $f = FactsBuilder::halfYear()->person(1)
+        ->stay(1, 10, 'tenant', '2026-01-01', '2026-09-30')
+        ->stay(1, 20, 'tenant', '2026-10-01')
+        ->done(1, 12)->build();
+
+    $o = ovCalculator()->overview($f);
+    $a = ovLot($o, 10);
+    $b = ovLot($o, 20);
+
+    expect([$a->owed, $a->done, $a->short])->toBe([12.0, 6.0, 6.0])
+        ->and([$b->owed, $b->done, $b->short])->toBe([12.0, 6.0, 6.0])
+        ->and($o->totals()['short'])->toBe(12.0)
+        ->and($a->people[0]->notes)->toContain('also owed hours in another lot this period');
+});
+
+it('bills the owner of a lot without residents for the vacant-lot hours', function () {
+    $f = FactsBuilder::halfYear()->person(5)->person(6)
+        ->lot(10)
+        ->owner(10, 5, '2015-01-01')
+        ->stay(6, 20, 'owner', '2015-01-01')
+        ->stay(5, 20, 'house_sitter', '2026-01-01')
+        ->owner(20, 6, '2015-01-01')
+        ->done(5, 10)->build();
+
+    $o = ovCalculator()->overview($f);
+    $vacant = ovLot($o, 10);
+    $line = ovPeople($vacant, 5)[0];
+    $home = ovPeople(ovLot($o, 20), 5)[0];
+
+    expect($vacant->kind)->toBe('vacant')
+        ->and([$line->owed, $line->done, $line->short])->toBe([24.0, 10.0, 14.0])
+        ->and($line->notes)->toBe(['owner of a vacant lot'])
+        ->and($vacant->billTo)->toBe('Person 5')
+        ->and($vacant->amount)->toBe(350.0)
+        ->and([$home->owed, $home->done])->toBe([0.0, 0.0]);
+});
+
+it('counts the days a lot is left without residents', function () {
+    $f = FactsBuilder::halfYear()->person(1)->person(5)
+        ->stay(1, 10, 'tenant', '2020-01-01', '2026-09-30')
+        ->owner(10, 5, '2015-01-01')->build();
+    $calc = ovCalculator();
+
+    $line = ovLot($calc->overview($f), 10);
+    $owner = ovPeople($line, 5)[0];
+
+    expect($calc->vacantDays($f, 10))->toBe(92)
+        ->and($owner->owed)->toBe(12.0)
+        ->and($owner->notes)->toBe(['owner – lot without residents for 92 days'])
+        ->and($line->kind)->toBe('residents');
+});
+
+it('bills an organisation for all the hours its households owe', function () {
+    $line = ovLot(ovCalculator()->overview(ovOrgLot(6, 4)->build()), 10);
+
+    expect($line->kind)->toBe('organisation')
+        ->and($line->billTo)->toBe('Organisation 7')
+        ->and($line->payerPersonId)->toBeNull()
+        ->and($line->amount)->toBe(1200.0)
+        ->and($line->passOn)->toBe(250.0)
+        ->and($line->passOnTo)->toBe('BENCH')
+        ->and($line->short)->toBe(0.0)
+        ->and(array_map(fn (PersonLine $p): float => $p->short, $line->people))->toBe([0.0, 0.0]);
+});
+
+it('bills an organisation lot under each of the other arrangements', function () {
+    $f = ovOrgLot(10, 8)->build();
+
+    $shortfall = ovLot(ovCalculator(['orgBilling' => 'shortfall'])->overview($f), 10);
+    $residents = ovLot(ovCalculator(['orgBilling' => 'residents'])->overview($f), 10);
+    $none = ovLot(ovCalculator(['orgBilling' => 'none'])->overview($f), 10);
+    $own = ovLot(ovCalculator(['orgRate' => 30.0, 'orgPassOn' => 'received'])->overview($f), 10);
+
+    expect($shortfall->short)->toBe(30.0)
+        ->and($shortfall->amount)->toBe(750.0)
+        ->and($shortfall->billTo)->toBe('Organisation 7')
+        ->and($residents->billTo)->toBe('each person')
+        ->and($residents->amount)->toBe(750.0)
+        ->and($none->billTo)->toBe('not billed')
+        ->and([$none->amount, $none->short, $none->passOn])->toBe([0.0, 0.0, 0.0])
+        ->and($own->amount)->toBe(1440.0)
+        ->and($own->passOn)->toBe(1440.0);
+});
+
+it('lets one adult\'s extra hours cover another\'s in the household when the rules say so', function () {
+    $f = FactsBuilder::halfYear()->person(1)->person(2)
+        ->stay(1, 10, 'owner', '2020-01-01')
+        ->stay(2, 10, 'owner', '2020-01-01')
+        ->owner(10, 1, '2020-01-01')
+        ->done(1, 30)->done(2, 10)->build();
+
+    expect(ovLot(ovCalculator(['householdOffset' => true])->overview($f), 10)->short)->toBe(8.0)
+        ->and(ovLot(ovCalculator()->overview($f), 10)->short)->toBe(14.0);
+});
+
+it('bills the owner marked as receiving the invoice', function () {
+    $f = FactsBuilder::halfYear()->person(1)->person(2)
+        ->stay(1, 10, 'owner', '2020-01-01')
+        ->owner(10, 1, '2020-01-01', null, null, false)
+        ->owner(10, 2, '2020-01-01')
+        ->build();
+
+    $line = ovLot(ovCalculator()->overview($f), 10);
+
+    expect($line->billTo)->toBe('Person 2')
+        ->and($line->payerPersonId)->toBe(2)
+        ->and($line->amount)->toBe(600.0);
+});
+
+it('lists each person short when each person is billed', function () {
+    $f = FactsBuilder::halfYear()->person(1, '1980-01-01', 'Ada Lane')->person(2, '1980-01-01', 'Bo Reed')->person(3, '1980-01-01', 'Cy Moss')
+        ->stay(1, 10, 'owner', '2020-01-01')
+        ->stay(2, 10, 'owner', '2020-01-01')
+        ->stay(3, 10, 'owner', '2020-01-01')
+        ->owner(10, 1, '2020-01-01')
+        ->done(1, 20)->done(2, 24)->build();
+    $calc = ovCalculator(['billTo' => 'person']);
+
+    $o = $calc->overview($f);
+    $lines = $calc->shortfall($o);
+
+    expect(ovLot($o, 10)->billTo)->toBe('each person')
+        ->and(ovLot($o, 10)->payerPersonId)->toBeNull()
+        ->and(array_map(fn ($l) => [$l->payer, $l->lotNo, $l->hours, $l->amount], $lines))->toBe([
+            ['Ada Lane', '10', 4.0, 100.0],
+            ['Cy Moss', '10', 24.0, 600.0],
+        ]);
+});
+
+it('lists one line per lot when the lot owner is billed', function () {
+    $f = FactsBuilder::halfYear()->person(1)->person(5)
+        ->stay(1, 10, 'tenant', '2020-01-01')
+        ->owner(10, 5, '2015-01-01')
+        ->done(1, 20)->build();
+    $calc = ovCalculator();
+
+    $lines = $calc->shortfall($calc->overview($f));
+
+    expect(count($lines))->toBe(1)
+        ->and([$lines[0]->payer, $lines[0]->lotNo, $lines[0]->hours, $lines[0]->amount])->toBe(['Person 5', '10', 4.0, 100.0]);
+});
+
+it('bills nothing when billing is off', function () {
+    $f = ovOrgLot(0, 0)
+        ->person(3)->stay(3, 20, 'owner', '2020-01-01')->owner(20, 3, '2020-01-01')
+        ->build();
+    $calc = ovCalculator(['billingOn' => false]);
+
+    $o = $calc->overview($f);
+
+    expect(ovLot($o, 10)->amount)->toBe(0.0)
+        ->and(ovLot($o, 10)->passOn)->toBe(0.0)
+        ->and(ovLot($o, 20)->amount)->toBe(0.0)
+        ->and(ovLot($o, 20)->short)->toBe(24.0)
+        ->and($o->totals()['amount'])->toBe(0.0)
+        ->and($calc->shortfall($o))->toBe([]);
+});
+
+it('still lists a lot with nobody on it and no owner', function () {
+    $f = FactsBuilder::halfYear()->lot(30)->build();
+
+    $line = ovLot(ovCalculator()->overview($f), 30);
+
+    expect($line->people)->toBe([])
+        ->and([$line->owed, $line->done, $line->short, $line->amount])->toBe([0.0, 0.0, 0.0, 0.0])
+        ->and($line->payerPersonId)->toBeNull();
+});
+
+it('adds the vacant-lot hours to the owner\'s own figure', function () {
+    $f = FactsBuilder::halfYear()->person(5)
+        ->lot(10)->owner(10, 5, '2015-01-01')
+        ->stay(5, 20, 'tenant', '2026-10-01')
+        ->build();
+
+    $mine = ovCalculator()->myHours($f, 5);
+
+    expect($mine->hours)->toBe(36.0)
+        ->and($mine->notes)->toBe(['part of the period (92 days)', 'owner of lot 10, which has no residents']);
+});
+
+it('notes the days without residents in the owner\'s own figure', function () {
+    $f = FactsBuilder::halfYear()->person(1)->person(5)
+        ->stay(1, 10, 'tenant', '2020-01-01', '2026-09-30')
+        ->owner(10, 5, '2015-01-01')->build();
+
+    $mine = ovCalculator()->myHours($f, 5);
+
+    expect($mine->hours)->toBe(12.0)
+        ->and($mine->notes)->toBe(['owner of lot 10, without residents for 92 days']);
+});
+
+it('notes part of the period for someone who turns 18 but moves in later', function () {
+    $f = FactsBuilder::halfYear()->person(1, '2008-10-20')->stay(1, 10, 'family', '2026-12-01')->build();
+
+    $owed = ovCalculator()->owed($f, 1);
+
+    expect($owed->days)->toBe(31)
+        ->and($owed->notes)->toBe(['turns 18 on 20 Oct 2026', 'part of the period (31 days)']);
+});
