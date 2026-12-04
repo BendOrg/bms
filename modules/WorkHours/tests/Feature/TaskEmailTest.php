@@ -134,3 +134,35 @@ it('emails the people with hours on a declined task', function () {
 
     expect((new TaskDeclined($task->fresh()))->render())->toContain('Made-up declined task')->toContain('Made-up: not group work');
 });
+
+it('emails the person credited with hours on a declined task', function () {
+    RulesFixture::save();
+    $project = Project::factory()->create();
+    $convenor = teConvenor($project->group);
+    $task = Task::factory()->create(['project_id' => $project->id, 'added_by' => User::factory()->create()->id]);
+    $worker = Person::factory()->create();
+    [$credited, $creditedPerson] = teResident();
+    Entry::factory()->create(['task_id' => $task->id, 'worker_person_id' => $worker->id, 'credit_person_id' => $creditedPerson->id, 'work_date' => now()->toDateString()]);
+
+    $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up: not group work'])->assertSessionHasNoErrors();
+
+    Mail::assertSent(TaskDeclined::class, 1);
+    Mail::assertSent(TaskDeclined::class, fn (TaskDeclined $m) => $m->hasTo($credited->email));
+});
+
+it('escapes markdown that people type into task names, scopes and notes', function () {
+    $project = Project::factory()->create();
+    $task = Task::factory()->create([
+        'project_id' => $project->id,
+        'name' => '[x](https://example.test)',
+        'scope' => '[Log in again](https://example.test/login)',
+        'status' => 'declined',
+        'note' => '![t](https://example.test/p.png)',
+    ]);
+
+    foreach ([(new TaskAdded($task))->render(), (new TaskDeclined($task))->render()] as $html) {
+        expect($html)->not->toMatch('/<a [^>]*href="https:\/\/example\.test/')
+            ->and($html)->not->toMatch('/<img [^>]*src="https:\/\/example\.test/');
+    }
+    expect((new TaskAdded($task))->render())->toContain('example.test');
+});

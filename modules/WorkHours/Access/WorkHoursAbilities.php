@@ -15,7 +15,11 @@ class WorkHoursAbilities
         Gate::define('record-for-others', fn (User $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Secretary));
 
         // A group's current convenors (the membership role, not the access level), and the Treasurer and Secretary for any group.
+        // A withdrawn group has nobody managing it.
         Gate::define('manage-group-tasks', function (User $user, Group $group) {
+            if ($group->withdrawn_at !== null) {
+                return false;
+            }
             if (self::is($user, AccessLevel::Treasurer, AccessLevel::Secretary)) {
                 return true;
             }

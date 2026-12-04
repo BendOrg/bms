@@ -304,3 +304,45 @@ it('lets a convenor decline while an entry on the task can still be recorded', f
 
     expect($task->fresh()->status)->toBe('declined');
 });
+
+it('refuses a task under a withdrawn project or a withdrawn group, and gives a withdrawn group no managers', function () {
+    [$neighbour] = tlResident();
+    $withdrawnProject = Project::factory()->create();
+    $withdrawnProject->withdraw('Made-up mistake');
+    $group = Group::factory()->create();
+    $convenor = tlConvenor($group);
+    $underWithdrawnGroup = Project::factory()->create(['group_id' => $group->id]);
+    $group->withdraw('Made-up: group wound up');
+
+    $this->actingAs($neighbour)->post("/work-hours/projects/{$withdrawnProject->id}/tasks", ['name' => 'Made-up task'])->assertSessionHasErrors('name');
+    $this->actingAs($neighbour)->post("/work-hours/projects/{$underWithdrawnGroup->id}/tasks", ['name' => 'Made-up task'])->assertSessionHasErrors('name');
+
+    expect(Task::query()->count())->toBe(0)
+        ->and(Gate::forUser($convenor)->allows('manage-group-tasks', $group->fresh()))->toBeFalse()
+        ->and(Gate::forUser(User::factory()->level(AccessLevel::Treasurer)->create())->allows('manage-group-tasks', $group->fresh()))->toBeFalse();
+    $this->actingAs($convenor)->post("/work-hours/projects/{$underWithdrawnGroup->id}/complete")->assertForbidden();
+});
+
+it('gives a convenor of another group 403 on approve, decline and close', function () {
+    $project = Project::factory()->create();
+    $otherConvenor = tlConvenor(Group::factory()->create());
+    $task = tlUnapproved($project, User::factory()->create());
+
+    $this->actingAs($otherConvenor)->post("/work-hours/tasks/{$task->id}/approve")->assertForbidden();
+    $this->actingAs($otherConvenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up'])->assertForbidden();
+    $this->actingAs($otherConvenor)->post("/work-hours/tasks/{$task->id}/close")->assertForbidden();
+
+    expect($task->fresh()->status)->toBe('listed')->and($task->fresh()->approved_at)->toBeNull();
+});
+
+it('shows a too-long decline note in the row on an htmx request', function () {
+    $project = Project::factory()->create();
+    $convenor = tlConvenor($project->group);
+    $task = tlUnapproved($project, User::factory()->create());
+
+    $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => str_repeat('a', 256), 'row' => 'review'], ['HX-Request' => 'true'])
+        ->assertOk()->assertSee('id="review-'.$task->id.'"', false)->assertSee('Keep the note to 255 characters.');
+    $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => str_repeat('a', 256)])->assertSessionHasErrors('note');
+
+    expect($task->fresh()->status)->toBe('listed');
+});

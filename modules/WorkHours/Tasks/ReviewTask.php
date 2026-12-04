@@ -46,6 +46,9 @@ class ReviewTask
         if ($note === '') {
             throw ValidationException::withMessages(['note' => 'Give a note saying why the task is declined.']);
         }
+        if (mb_strlen($note) > 255) {
+            throw ValidationException::withMessages(['note' => 'Keep the note to 255 characters.']);
+        }
         $this->listed($task);
 
         if (! $this->is($by, AccessLevel::Treasurer, AccessLevel::Secretary)) {

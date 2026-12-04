@@ -71,9 +71,9 @@ class TaskListController extends Controller
 
     public function decline(Request $request, Task $task, ReviewTask $review)
     {
-        $request->validate(['note' => ['nullable', 'string', 'max:255']]);
+        $note = $request->input('note');
 
-        return $this->step($request, $task, fn () => $review->decline($request->user(), $task, (string) $request->input('note')), 'The task is declined.');
+        return $this->step($request, $task, fn () => $review->decline($request->user(), $task, is_string($note) ? $note : ''), 'The task is declined.');
     }
 
     public function close(Request $request, Task $task, ReviewTask $review)
