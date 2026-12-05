@@ -107,6 +107,7 @@ class BoardJobs
 
         DB::transaction(function () use ($job, $person) {
             $locked = $this->locked($job);
+            $this->live($locked);
             $this->inState($locked, 'open', 'This job is no longer open.');
 
             $locked->state = 'taken';
@@ -148,6 +149,7 @@ class BoardJobs
         try {
             [$locked, $entry] = DB::transaction(function () use ($by, $job, $finishedOn, $hours, $note, $path) {
                 $locked = $this->locked($job);
+                $this->live($locked);
                 $this->taker($by, $locked, 'Only the person who took the job can claim it.');
                 $this->inState($locked, 'taken', 'Only a job you have taken can be claimed.');
 
@@ -380,6 +382,17 @@ class BoardJobs
     private function locked(BoardJob $job): BoardJob
     {
         return BoardJob::query()->with('task')->lockForUpdate()->findOrFail($job->id);
+    }
+
+    /**
+     * Refuses a job that can no longer be taken or claimed (see BoardJob::scopeLive). Giving a job back
+     * and checking a claimed one stay possible, so a job under a finished project or group can be settled.
+     */
+    private function live(BoardJob $job): void
+    {
+        if (! BoardJob::query()->live()->whereKey($job->id)->exists()) {
+            throw ValidationException::withMessages(['job' => 'This job is withdrawn or no longer listed.']);
+        }
     }
 
     private function inState(BoardJob $job, string $state, string $problem): void

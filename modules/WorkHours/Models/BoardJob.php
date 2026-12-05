@@ -2,6 +2,7 @@
 
 namespace Modules\WorkHours\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -35,6 +36,20 @@ class BoardJob extends Model
             'checked_at' => 'datetime',
             'withdrawn_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Jobs that can still be taken and claimed: not withdrawn, with a listed task that is not withdrawn,
+     * in a project that is neither completed nor withdrawn, under a group that is not withdrawn.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeLive(Builder $query): void
+    {
+        $query->whereNull($this->qualifyColumn('withdrawn_at'))
+            ->whereHas('task', fn (Builder $task) => $task->whereNull('withdrawn_at')->where('status', 'listed')
+                ->whereHas('project', fn (Builder $project) => $project->whereNull('completed_at')->whereNull('withdrawn_at')
+                    ->whereHas('group', fn (Builder $group) => $group->whereNull('withdrawn_at'))));
     }
 
     public function task(): BelongsTo

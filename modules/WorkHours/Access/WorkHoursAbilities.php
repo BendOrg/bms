@@ -60,7 +60,8 @@ class WorkHoursAbilities
                 return false;
             }
             // A board claim is taken back only through the board ("not finished"), never withdrawn by its claimer.
-            if ($entry->task?->is_board || BoardJob::query()->where('claim_entry_id', $entry->id)->exists()) {
+            // A claim is always an entry on its job's board task, so the task says it.
+            if ($entry->task?->is_board) {
                 return false;
             }
             $person = $user->person;

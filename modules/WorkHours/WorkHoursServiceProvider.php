@@ -14,7 +14,8 @@ class WorkHoursServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->bind(RecordingWindow::class, fn ($app) => RecordingWindow::fromSettings($app->make(PolicySettings::class)));
+        // One window per request: the gate asks it once per entry row, and it reads the settings once per day asked about.
+        $this->app->scoped(RecordingWindow::class, fn ($app) => RecordingWindow::fromSettings($app->make(PolicySettings::class)));
     }
 
     public function boot(): void

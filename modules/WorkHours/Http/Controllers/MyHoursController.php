@@ -13,6 +13,7 @@ use Modules\WorkHours\Obligations\ObligationCalculator;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodFactsReader;
 use Modules\WorkHours\Obligations\WorkHoursRules;
+use Modules\WorkHours\Reports\PeriodEntries;
 
 class MyHoursController extends Controller
 {
@@ -35,11 +36,9 @@ class MyHoursController extends Controller
         $done = (float) ($facts->hoursDone[$person->id] ?? 0.0);
         $left = max(0.0, round($owed->hours - $done, 2));
 
-        $start = $period->start->toDateString();
-        $entries = Entry::query()
+        // Withdrawn entries stay in the list, struck through.
+        $entries = PeriodEntries::countsIn(Entry::query(), $period)
             ->where(fn ($query) => $query->where('credit_person_id', $person->id)->orWhere('worker_person_id', $person->id))
-            ->where(fn ($query) => $query->where('count_in_period', $start)
-                ->orWhere(fn ($query) => $query->whereNull('count_in_period')->whereBetween('work_date', [$start, $period->end->toDateString()])))
             ->with(['task.project.group.parent', 'worker', 'creditTo', 'paperSheet'])
             ->orderByDesc('work_date')
             ->orderByDesc('id')
@@ -51,11 +50,7 @@ class MyHoursController extends Controller
 
         $jobs = null;
         if ($rules->boardNudge && $left > 0) {
-            $open = BoardJob::query()
-                ->where('state', 'open')
-                ->whereNull('withdrawn_at')
-                ->whereHas('task', fn ($task) => $task->whereNull('withdrawn_at'))
-                ->get();
+            $open = BoardJob::query()->live()->where('state', 'open')->get();
             if ($open->isNotEmpty()) {
                 $jobs = ['count' => $open->count(), 'hours' => round((float) $open->sum('est_hours'), 2)];
             }

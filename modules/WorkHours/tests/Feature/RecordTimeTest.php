@@ -3,6 +3,7 @@
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
@@ -299,4 +300,30 @@ it('strikes a withdrawn entry through on the record page', function () {
 
     expect($this->actingAs($user)->get('/work-hours/record')->getContent())
         ->toMatch('/<td class="line-through">Made-up struck line<\/td>/');
+});
+
+it('checks who may withdraw each of 20 entries without reading the settings for every row', function () {
+    [$user, $person] = rtResident();
+    $task = rtTask();
+    $this->actingAs($user);
+    $measure = function (int $rows) use ($user, $person, $task): int {
+        while (Entry::query()->count() < $rows) {
+            Entry::factory()->create(['task_id' => $task->id, 'worker_person_id' => $person->id, 'credit_person_id' => $person->id, 'entered_by' => $user->id, 'work_date' => sprintf('2027-01-%02d', Entry::query()->count() + 1)]);
+        }
+        app()->forgetScopedInstances();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $content = $this->get('/work-hours/record')->assertOk()->getContent();
+        $queries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        expect(substr_count($content, '/withdraw"'))->toBe($rows);
+
+        return $queries;
+    };
+
+    $two = $measure(2);
+    $twenty = $measure(20);
+
+    // The page reads the settings for today's period once; each row adds nothing.
+    expect($twenty)->toBeLessThanOrEqual($two)->and($twenty)->toBeLessThan(90);
 });

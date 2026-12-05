@@ -459,3 +459,22 @@ it('refuses to withdraw a claimed or done job', function () {
 
     expect($job->refresh()->withdrawn_at)->toBeNull()->and($job->state)->toBe('done');
 });
+
+it('leaves a job under a completed project off the board and the nudge, and refuses to let anyone take it', function () {
+    RulesFixture::save(['wh.board_nudge' => 'yes'], '2026-12-01');
+    [$poster] = jbResident(name: 'Made-up Poster');
+    [$neighbour] = jbResident();
+    $project = Project::factory()->create(['group_id' => $this->group->id, 'name' => 'Made-up orchard']);
+    $live = jbPost($poster, $this->group, ['what' => 'Made-up live job', 'est_hours' => '2']);
+    $dead = jbPost($poster, $this->group, ['where' => 'project:'.$project->id, 'what' => 'Made-up dead job', 'est_hours' => '5']);
+    $project->completed_at = now();
+    $project->save();
+    $this->get('/work-hours/board/mine'); // uses up the posting's flash message
+
+    $this->actingAs($neighbour)->get('/work-hours/board')->assertSee('Made-up live job')->assertDontSee('Made-up dead job');
+    $this->actingAs($neighbour)->get('/work-hours')->assertSee('1 job on the job board, about 2 hours.');
+    $this->actingAs($neighbour)->post("/work-hours/board/{$dead->id}/take")
+        ->assertSessionHasErrors(['job' => 'This job is withdrawn or no longer listed.']);
+
+    expect($dead->refresh()->state)->toBe('open')->and($live->refresh()->state)->toBe('open');
+});

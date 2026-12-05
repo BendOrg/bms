@@ -43,7 +43,7 @@ class BoardController extends Controller
             ->filter(fn (BoardJob $job) => Gate::forUser($user)->allows('check-board-job', $job))
             ->values();
 
-        $open = $this->jobs('open')->get();
+        $open = $this->jobs('open')->live()->get();
         $withdrawable = $open->filter(fn (BoardJob $job) => Gate::forUser($user)->allows('withdraw-board-job', $job))->pluck('id');
 
         return view('workhours::board.index', [
@@ -167,7 +167,12 @@ class BoardController extends Controller
         return redirect('/work-hours/board')->with('status', 'The job is withdrawn and has left the board.');
     }
 
-    /** @return Builder<BoardJob> live jobs in one state, with their group, soonest needed first */
+    /**
+     * Jobs in one state, with their group, soonest needed first. Open jobs are narrowed to live ones;
+     * a claimed job stays to be checked even under a completed project or a withdrawn group.
+     *
+     * @return Builder<BoardJob>
+     */
     private function jobs(string $state): Builder
     {
         return BoardJob::query()

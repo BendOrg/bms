@@ -12,13 +12,13 @@ use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\Organisation;
 use Modules\Register\Models\Person;
-use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Obligations\Facts\ExemptionFact;
 use Modules\WorkHours\Obligations\Facts\LotFact;
 use Modules\WorkHours\Obligations\Facts\OwnershipFact;
 use Modules\WorkHours\Obligations\Facts\PersonFact;
 use Modules\WorkHours\Obligations\Facts\StayFact;
+use Modules\WorkHours\Reports\PeriodEntries;
 
 /**
  * Reads one period's facts from the register and the work-hours records, one query per table.
@@ -64,9 +64,7 @@ final class PeriodFactsReader
             ->orderBy('person_id')->orderBy('from_date')->orderBy('id')
             ->get();
 
-        $entries = Entry::current()
-            ->where(fn (Builder $q) => $q->where('count_in_period', $start)
-                ->orWhere(fn (Builder $q) => $q->whereNull('count_in_period')->whereBetween('work_date', [$start, $end])))
+        $entries = PeriodEntries::query($p)
             ->with('task')
             ->orderBy('id')
             ->get();

@@ -16,6 +16,9 @@ use Modules\WorkHours\Obligations\WorkHoursRules;
  */
 final class RecordingWindow
 {
+    /** @var array<string, CarbonImmutable> the earliest date, by the day asked about */
+    private array $earliest = [];
+
     /**
      * @param  Closure(CarbonImmutable): Period  $periodOf  the period a day falls in
      * @param  Closure(Period): WorkHoursRules  $rulesFor  the rules in force for a period
@@ -38,6 +41,12 @@ final class RecordingWindow
     public function earliest(CarbonImmutable $today): CarbonImmutable
     {
         $today = $today->startOfDay();
+
+        return $this->earliest[$today->toDateString()] ??= $this->earliestFor($today);
+    }
+
+    private function earliestFor(CarbonImmutable $today): CarbonImmutable
+    {
         $current = ($this->periodOf)($today);
         $previous = ($this->periodOf)($current->start->subDay());
         $cutoffDays = ($this->rulesFor)($previous)->cutoffDays;
