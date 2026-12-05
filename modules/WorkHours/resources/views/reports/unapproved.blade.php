@@ -16,8 +16,8 @@
     </div>
 
     <div class="mb-8 grid max-w-2xl gap-4 sm:grid-cols-2">
-        <x-card tone="amber"><p class="text-lg text-bend-soft">Hours on unapproved tasks</p><p class="text-6xl font-bold tabular-nums">{{ $number($total) }}</p></x-card>
-        <x-card tone="teal"><p class="text-lg text-bend-soft">Unapproved tasks</p><p class="text-6xl font-bold tabular-nums">{{ $taskCount }}</p></x-card>
+        <x-card tone="amber" class="min-w-0"><p class="text-lg text-bend-soft">Hours on unapproved tasks</p><p class="text-4xl font-bold tabular-nums sm:text-5xl lg:text-6xl">{{ $number($total) }}</p></x-card>
+        <x-card tone="teal" class="min-w-0"><p class="text-lg text-bend-soft">Unapproved tasks</p><p class="text-4xl font-bold tabular-nums sm:text-5xl lg:text-6xl">{{ $taskCount }}</p></x-card>
     </div>
 
     @if ($groups === [])

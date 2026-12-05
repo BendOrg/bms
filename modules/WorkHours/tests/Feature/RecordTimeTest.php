@@ -291,3 +291,12 @@ it('shows a Record time link to staff who record for others without a person rec
     [$neighbour] = rtResident();
     $this->actingAs($neighbour)->get('/holidays')->assertDontSee('href="/work-hours/record"', false);
 });
+
+it('strikes a withdrawn entry through on the record page', function () {
+    [$user, $person] = rtResident();
+    $entry = Entry::factory()->create(['worker_person_id' => $person->id, 'entered_by' => $user->id, 'work_date' => '2027-01-15', 'note' => 'Made-up struck line']);
+    $entry->withdraw('Made-up: wrong day');
+
+    expect($this->actingAs($user)->get('/work-hours/record')->getContent())
+        ->toMatch('/<td class="line-through">Made-up struck line<\/td>/');
+});

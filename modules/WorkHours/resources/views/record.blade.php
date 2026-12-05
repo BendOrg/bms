@@ -31,7 +31,7 @@
             <div class="flex flex-wrap items-end gap-3">
                 <x-input type="date" name="work_date" label="Date" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="old('work_date', $today->toDateString())" :error="$errors->first('work_date')" />
                 <x-input type="number" name="hours" label="Hours" required min="0.01" max="{{ $maxHours }}" step="0.01" :value="old('hours')" :error="$errors->first('hours')" />
-                <x-input type="select" name="task_id" label="Task" required wrapper="flex-1" full :error="$errors->first('task_id')">
+                <x-input type="select" name="task_id" label="Task" required wrapper="min-w-0 flex-1" full class="min-w-0 max-w-full" :error="$errors->first('task_id')">
                     <option value="">Pick a task</option>
                     @foreach ($groups as $group)
                         @foreach ($projects->get($group->id) as $project)
@@ -55,7 +55,7 @@
                     <legend class="px-1 text-sm font-semibold">Something not on the list</legend>
                     <p class="mb-2 text-sm text-bend-soft">Only when you picked "Something not on the list": choose the group's project and name the task. It is listed at once and the group's convenors are told.</p>
                     <div class="flex flex-wrap items-end gap-3">
-                        <x-input type="select" name="project_id" label="Project" :error="$errors->first('project_id')">
+                        <x-input type="select" name="project_id" label="Project" wrapper="min-w-0" class="min-w-0 max-w-full" :error="$errors->first('project_id')">
                             <option value="">Pick a project</option>
                             @foreach ($groups as $group)
                                 <optgroup label="{{ $group->label() }}">
@@ -75,7 +75,7 @@
 
             <div class="flex flex-wrap items-end gap-3">
                 @if ($forOthers)
-                    <x-input type="select" name="worker_person_id" label="Who did the work" :error="$errors->first('worker_person_id')">
+                    <x-input type="select" name="worker_person_id" label="Who did the work" wrapper="min-w-0" class="min-w-0 max-w-full" :error="$errors->first('worker_person_id')">
                         <option value="">{{ $person !== null ? 'I did' : 'Pick a person' }}</option>
                         @foreach ($workers as $worker)
                             <option value="{{ $worker->id }}" @selected((string) old('worker_person_id') === (string) $worker->id)>{{ $worker->name() }}</option>
@@ -83,7 +83,7 @@
                     </x-input>
                 @endif
                 @if ($countsFor->isNotEmpty())
-                    <x-input type="select" name="credit_person_id" label="These hours count for someone else" :error="$errors->first('credit_person_id')">
+                    <x-input type="select" name="credit_person_id" label="These hours count for someone else" wrapper="min-w-0" class="min-w-0 max-w-full" :error="$errors->first('credit_person_id')">
                         <option value="">No, they count for {{ $forOthers ? 'the person who did the work' : 'me' }}</option>
                         @foreach ($countsFor as $other)
                             <option value="{{ $other->id }}" @selected((string) old('credit_person_id') === (string) $other->id)>{{ $other->name() }}</option>
@@ -94,7 +94,7 @@
 
             @if ($carryChoices !== [])
                 <div>
-                    <x-input type="select" name="count_in_period" label="Count these hours in" :error="$errors->first('count_in_period')">
+                    <x-input type="select" name="count_in_period" label="Count these hours in" wrapper="min-w-0" class="min-w-0 max-w-full" :error="$errors->first('count_in_period')">
                         @foreach ($carryChoices as $choice)
                             @php($isThis = $choice->key() === $thisPeriod->key())
                             <option value="{{ $isThis ? '' : $choice->key() }}" @selected((string) old('count_in_period') === ($isThis ? '' : $choice->key()))>
@@ -127,15 +127,15 @@
                 @foreach ($entries as $entry)
                     <tr @class(['text-bend-soft' => $entry->withdrawn_at !== null])>
                         <td class="whitespace-nowrap">{{ $entry->work_date->format('j M Y') }}</td>
-                        <td>{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</td>
-                        <td>{{ \Modules\WorkHours\Entries\RecordEntry::number($entry->hours) }}</td>
+                        <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</td>
+                        <td @class(['tabular-nums', 'line-through' => $entry->withdrawn_at !== null])>{{ \Modules\WorkHours\Entries\RecordEntry::number($entry->hours) }}</td>
                         <td>
                             {{ $entry->worker->name() }}
                             @if ($entry->credit_person_id !== $entry->worker_person_id)
                                 <span class="text-bend-soft">(counts for {{ $entry->creditTo->name() }})</span>
                             @endif
                         </td>
-                        <td>{{ $entry->note }}</td>
+                        <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->note }}</td>
                         <td>
                             @if ($entry->withdrawn_at !== null)
                                 <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}

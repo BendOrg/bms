@@ -66,7 +66,7 @@
                 <div class="flex flex-wrap items-end gap-3">
                     <x-input type="date" name="work_date" label="Date" required min="{{ $earliest->toDateString() }}" max="{{ $received->toDateString() }}" :value="old('work_date')" :error="$errors->first('work_date')" />
                     <x-input type="number" name="hours" label="Hours" required min="0.01" max="{{ $maxHours }}" step="0.01" :value="old('hours')" :error="$errors->first('hours')" />
-                    <x-input type="select" name="task_id" label="Task" required wrapper="flex-1" full :error="$errors->first('task_id')">
+                    <x-input type="select" name="task_id" label="Task" required wrapper="min-w-0 flex-1" full class="min-w-0 max-w-full" :error="$errors->first('task_id')">
                         <option value="">Pick a task</option>
                         @foreach ($groups as $group)
                             @foreach ($projects->get($group->id) as $project)
@@ -87,7 +87,7 @@
                     <legend class="px-1 text-sm font-semibold">Something not on the list</legend>
                     <p class="mb-2 text-sm text-bend-soft">Only when you picked "Something not on the list": choose the group's project and name the task. It is listed at once and the group's convenors are told.</p>
                     <div class="flex flex-wrap items-end gap-3">
-                        <x-input type="select" name="project_id" label="Project" :error="$errors->first('project_id')">
+                        <x-input type="select" name="project_id" label="Project" wrapper="min-w-0" class="min-w-0 max-w-full" :error="$errors->first('project_id')">
                             <option value="">Pick a project</option>
                             @foreach ($groups as $group)
                                 <optgroup label="{{ $group->label() }}">
@@ -104,7 +104,7 @@
 
                 <div class="flex flex-wrap items-end gap-3">
                     <x-input name="note" label="Note (optional)" maxlength="255" wrapper="flex-1" full :value="old('note')" :error="$errors->first('note')" />
-                    <x-input type="select" name="credit_person_id" label="These hours count for someone else" :error="$errors->first('credit_person_id')">
+                    <x-input type="select" name="credit_person_id" label="These hours count for someone else" wrapper="min-w-0" class="min-w-0 max-w-full" :error="$errors->first('credit_person_id')">
                         <option value="">No, they count for {{ $sheet->person?->name() }}</option>
                         @foreach ($people as $other)
                             @continue($other->id === $sheet->person_id)
