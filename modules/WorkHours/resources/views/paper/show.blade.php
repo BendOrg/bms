@@ -36,7 +36,9 @@
             @endif
             <dt class="font-semibold">Status</dt>
             <dd>
-                @if ($sheet->status === 'entered')
+                @if ($sheet->withdrawn_at !== null)
+                    <x-badge>Withdrawn</x-badge> {{ $sheet->withdrawal_reason }}
+                @elseif ($sheet->status === 'entered')
                     Checked by {{ $names[$sheet->checked_by] ?? 'someone' }} on {{ $sheet->checked_at->format('j F Y') }}.
                     @if ($sheet->difference_reason !== null)
                         <span class="block">The lines differ from the total on the sheet: {{ $sheet->difference_reason }}</span>
@@ -46,6 +48,13 @@
                 @endif
             </dd>
         </dl>
+        @if ($mayWithdraw)
+            <form method="POST" action="/work-hours/paper/{{ $sheet->id }}/withdraw" class="mt-3 flex flex-wrap items-end gap-2 border-t border-bend-line pt-3">
+                @csrf
+                <x-input name="reason" label="Logged by mistake? Withdraw the sheet, saying why" required maxlength="255" wrapper="min-w-0 flex-1" full :error="$errors->first('reason')" />
+                <x-button variant="secondary" size="sm">Withdraw the sheet</x-button>
+            </form>
+        @endif
     </x-card>
 
     @if ($sheet->status === 'to_enter' && $sheet->withdrawn_at === null)

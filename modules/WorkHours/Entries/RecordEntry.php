@@ -67,6 +67,13 @@ class RecordEntry
         $confirmed = $this->checkDoubles($worker, $credit, $date, $task, $hours, $input['not_a_double'] ?? null);
 
         return DB::transaction(function () use ($by, $worker, $credit, $date, $hours, $note, $task, $newTask, $confirmed, $countIn, $sheet) {
+            // Read the sheet again under a lock, so it cannot be withdrawn or checked while the line goes in.
+            if ($sheet !== null) {
+                $locked = PaperSheet::query()->lockForUpdate()->find($sheet->id);
+                if ($locked === null || $locked->withdrawn_at !== null || $locked->status !== 'to_enter') {
+                    throw ValidationException::withMessages(['paper_sheet_id' => 'This sheet is withdrawn or checked, so it takes no new lines.']);
+                }
+            }
             if ($task === null) {
                 [$project, $name, $scope] = $newTask;
                 $task = $this->addTask->handle($by, $project, $name, $scope);

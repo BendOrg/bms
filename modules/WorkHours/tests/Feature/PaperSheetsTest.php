@@ -246,3 +246,60 @@ it('prints a sheet with the person, the period, 14 lines and the open task codes
     $this->actingAs($neighbour)->get('/work-hours/paper/print?person='.$other->id)->assertForbidden();
     $this->actingAs(psStaff(AccessLevel::Secretary))->get('/work-hours/paper/print?person='.$other->id)->assertOk()->assertSee($other->name());
 });
+
+it('withdraws a wrongly logged sheet with a reason, keeps it listed struck through, and takes no lines on it', function () {
+    [, $person] = psNeighbour();
+    $bookkeeper = psStaff(AccessLevel::Bookkeeper);
+    $task = Task::factory()->approved()->create();
+    $sheet = psLogged($bookkeeper, $person);
+
+    $this->actingAs($bookkeeper)->get('/work-hours/paper/'.$sheet->id)->assertSee('action="/work-hours/paper/'.$sheet->id.'/withdraw"', false);
+    $this->actingAs($bookkeeper)->post('/work-hours/paper/'.$sheet->id.'/withdraw', ['reason' => ' '])->assertSessionHasErrors('reason');
+    $this->actingAs($bookkeeper)->post('/work-hours/paper/'.$sheet->id.'/withdraw', ['reason' => str_repeat('a', 256)])->assertSessionHasErrors('reason');
+    expect($sheet->fresh()->withdrawn_at)->toBeNull();
+
+    $this->actingAs($bookkeeper)->post('/work-hours/paper/'.$sheet->id.'/withdraw', ['reason' => 'Made-up: logged for the wrong person'])
+        ->assertRedirect('/work-hours/paper/'.$sheet->id)->assertSessionHasNoErrors();
+
+    $sheet->refresh();
+    expect($sheet->withdrawn_at)->not->toBeNull()
+        ->and($sheet->withdrawn_by)->toBe($bookkeeper->id)
+        ->and($sheet->withdrawal_reason)->toBe('Made-up: logged for the wrong person')
+        ->and(AuditEntry::query()->where('subject_type', PaperSheet::class)->where('subject_id', $sheet->id)->where('action', 'withdraw')->exists())->toBeTrue()
+        ->and(PaperSheet::query()->count())->toBe(1);
+
+    $this->actingAs($bookkeeper)->get('/work-hours/paper')->assertSee($sheet->ref)->assertSee('line-through')->assertSee('Made-up: logged for the wrong person');
+    $this->actingAs($bookkeeper)->get('/work-hours/paper/'.$sheet->id)->assertSee('Withdrawn')->assertSee('Made-up: logged for the wrong person')
+        ->assertDontSee('action="/work-hours/paper/'.$sheet->id.'/withdraw"', false);
+
+    $this->actingAs($bookkeeper)->post('/work-hours/paper/'.$sheet->id.'/withdraw', ['reason' => 'Again'])->assertSessionHasErrors('sheet');
+    $this->actingAs($bookkeeper)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-08', 'hours' => '2'])
+        ->assertSessionHasErrors('paper_sheet_id');
+    expect(Entry::query()->count())->toBe(0);
+});
+
+it('refuses to withdraw a sheet while it has lines that count, until they are withdrawn', function () {
+    [, $person] = psNeighbour();
+    $treasurer = psStaff();
+    $task = Task::factory()->approved()->create();
+    $sheet = psLogged($treasurer, $person);
+    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-08', 'hours' => '2'])->assertSessionHasNoErrors();
+
+    $this->actingAs($treasurer)->get('/work-hours/paper/'.$sheet->id)->assertDontSee('action="/work-hours/paper/'.$sheet->id.'/withdraw"', false);
+    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/withdraw', ['reason' => 'Made-up mistake'])
+        ->assertSessionHasErrors(['sheet' => 'This sheet has lines that count. Withdraw its lines first (only the Treasurer or the Secretary can), then the sheet.']);
+    expect($sheet->fresh()->withdrawn_at)->toBeNull();
+
+    $this->actingAs($treasurer)->post('/work-hours/entries/'.Entry::query()->sole()->id.'/withdraw', ['reason' => 'Made-up mistake']);
+    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/withdraw', ['reason' => 'Made-up mistake'])->assertSessionHasNoErrors();
+    expect($sheet->fresh()->withdrawn_at)->not->toBeNull();
+});
+
+it('keeps the Auditor and residents from withdrawing a sheet', function () {
+    [$neighbour, $person] = psNeighbour();
+    $sheet = psLogged(psStaff(), $person);
+
+    $this->actingAs(psStaff(AccessLevel::Auditor))->post('/work-hours/paper/'.$sheet->id.'/withdraw', ['reason' => 'Made-up'])->assertForbidden();
+    $this->actingAs($neighbour)->post('/work-hours/paper/'.$sheet->id.'/withdraw', ['reason' => 'Made-up'])->assertForbidden();
+    expect($sheet->fresh()->withdrawn_at)->toBeNull();
+});

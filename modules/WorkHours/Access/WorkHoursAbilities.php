@@ -92,6 +92,19 @@ class WorkHoursAbilities
                     ->exists();
         });
 
+        // Withdrawing a board job: its poster, or the group's managers. Never the Auditor.
+        Gate::define('withdraw-board-job', function (User $user, BoardJob $job) {
+            if ($user->access_level === AccessLevel::Auditor) {
+                return false;
+            }
+            if ((int) $job->posted_by === $user->id) {
+                return true;
+            }
+            $job->loadMissing('task.project.group');
+
+            return Gate::forUser($user)->allows('manage-group-tasks', $job->task->project->group);
+        });
+
         // A board job's claim photo: the group's managers, the Treasurer, the Bookkeeper and the claimer.
         Gate::define('view-board-photo', function (User $user, BoardJob $job) {
             if (self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper) || self::didJob($user, $job)) {

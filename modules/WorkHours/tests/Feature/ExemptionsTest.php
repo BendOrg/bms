@@ -123,3 +123,14 @@ it('refuses to withdraw twice without a server error', function () {
     $this->actingAs($treasurer)->post('/work-hours/exemptions/'.$exemption->id.'/withdraw', ['reason' => 'Again'])
         ->assertRedirect('/work-hours/exemptions');
 });
+
+it('asks for what was wrong with the entry, never the reason for the exemption, when withdrawing', function () {
+    [, $person] = exTenant();
+    $secretary = User::factory()->level(AccessLevel::Secretary)->create();
+    $this->actingAs($secretary)->post('/work-hours/exemptions', exPost($person));
+
+    $this->actingAs($secretary)->get('/work-hours/exemptions')
+        ->assertSee('placeholder="What was wrong with the entry (no personal reasons)"', false)
+        ->assertSee('When withdrawing, say what was wrong with the entry, never the reason for the exemption.')
+        ->assertDontSee('placeholder="Why"', false);
+});

@@ -43,8 +43,12 @@ class BoardController extends Controller
             ->filter(fn (BoardJob $job) => Gate::forUser($user)->allows('check-board-job', $job))
             ->values();
 
+        $open = $this->jobs('open')->get();
+        $withdrawable = $open->filter(fn (BoardJob $job) => Gate::forUser($user)->allows('withdraw-board-job', $job))->pluck('id');
+
         return view('workhours::board.index', [
-            'open' => $this->jobs('open')->get(),
+            'open' => $open,
+            'withdrawable' => $withdrawable,
             'toCheck' => $toCheck,
             'groups' => $groups,
             'projects' => $projects,
@@ -153,6 +157,14 @@ class BoardController extends Controller
         $board->notFinished($request->user(), $job, is_string($note) ? $note : '');
 
         return redirect('/work-hours/board')->with('status', 'The job is back with the person who took it, and the claimed hours are withdrawn.');
+    }
+
+    public function withdraw(Request $request, BoardJob $job, BoardJobs $board)
+    {
+        $reason = $request->input('reason');
+        $board->withdraw($request->user(), $job, is_string($reason) ? $reason : '');
+
+        return redirect('/work-hours/board')->with('status', 'The job is withdrawn and has left the board.');
     }
 
     /** @return Builder<BoardJob> live jobs in one state, with their group, soonest needed first */

@@ -43,6 +43,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/work-hours/paper/{sheet}', [PaperSheetController::class, 'show'])->whereNumber('sheet');
     Route::post('/work-hours/paper/{sheet}/lines', [PaperSheetController::class, 'storeLine'])->whereNumber('sheet');
     Route::post('/work-hours/paper/{sheet}/check', [PaperSheetController::class, 'check'])->whereNumber('sheet');
+    Route::post('/work-hours/paper/{sheet}/withdraw', [PaperSheetController::class, 'withdraw'])->whereNumber('sheet');
     Route::get('/work-hours/board', [BoardController::class, 'index']);
     Route::get('/work-hours/board/mine', [BoardController::class, 'mine']);
     Route::post('/work-hours/board', [BoardController::class, 'store']);
@@ -51,5 +52,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/work-hours/board/{job}/claim', [BoardController::class, 'claim'])->whereNumber('job');
     Route::post('/work-hours/board/{job}/done', [BoardController::class, 'done'])->whereNumber('job');
     Route::post('/work-hours/board/{job}/not-finished', [BoardController::class, 'notFinished'])->whereNumber('job');
+    Route::post('/work-hours/board/{job}/withdraw', [BoardController::class, 'withdraw'])->whereNumber('job');
     Route::get('/work-hours/files/{kind}/{id}', UploadController::class)->whereNumber('id');
 });

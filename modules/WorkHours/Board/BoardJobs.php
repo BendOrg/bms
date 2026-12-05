@@ -240,6 +240,41 @@ class BoardJobs
         });
     }
 
+    /**
+     * Withdraws a job that is open or taken, with its board task, so it leaves the board and takes no hours.
+     * The poster or the group's managers may; a claimed job is checked first ("not finished" gives it back).
+     */
+    public function withdraw(User $by, BoardJob $job, string $reason): void
+    {
+        if (Gate::forUser($by)->denies('withdraw-board-job', $job)) {
+            throw new AuthorizationException('Only the person who posted the job, the group\'s convenors, the Treasurer and the Secretary can withdraw it.');
+        }
+
+        $reason = trim($reason);
+        if ($reason === '') {
+            throw ValidationException::withMessages(['reason' => 'Say why the job is withdrawn.']);
+        }
+        if (mb_strlen($reason) > 255) {
+            throw ValidationException::withMessages(['reason' => 'Keep the reason to 255 characters.']);
+        }
+
+        DB::transaction(function () use ($job, $reason) {
+            $locked = $this->locked($job);
+            $state = in_array($locked->state, ['open', 'taken'], true) ? $locked->state : 'open';
+            $this->inState($locked, $state, 'Only an open or taken job can be withdrawn; a claimed job is checked first.');
+
+            // The state is saved first: withdraw() refuses a model with unsaved changes.
+            $locked->state = 'withdrawn';
+            $locked->save();
+            $locked->withdraw($reason);
+
+            $task = $locked->task;
+            if ($task->withdrawn_at === null) {
+                $task->withdraw($reason);
+            }
+        });
+    }
+
     /** A new taker starts clean: the last check's note was for someone else. */
     private function clearCheck(BoardJob $job): void
     {

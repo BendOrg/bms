@@ -405,3 +405,57 @@ it('lets the Treasurer check a claimed job under a withdrawn group, and refuses 
     $this->actingAs($poster)->post('/work-hours/board', ['where' => 'group:'.$this->group->id, 'what' => 'Made-up new job'])->assertSessionHasErrors('where');
     expect(BoardJob::query()->count())->toBe(1);
 });
+
+it('lets the poster withdraw an open job with a reason: the job and its task are withdrawn and leave the board', function () {
+    [$poster] = jbResident(name: 'Made-up Poster');
+    [$neighbour] = jbResident();
+    $job = jbPost($poster, $this->group);
+
+    $this->actingAs($poster)->get('/work-hours/board')->assertSee('action="/work-hours/board/'.$job->id.'/withdraw"', false);
+    $this->actingAs($neighbour)->get('/work-hours/board')->assertDontSee('action="/work-hours/board/'.$job->id.'/withdraw"', false);
+    $this->actingAs($neighbour)->post("/work-hours/board/{$job->id}/withdraw", ['reason' => 'Made-up'])->assertForbidden();
+    $this->actingAs(User::factory()->level(AccessLevel::Auditor)->create())->post("/work-hours/board/{$job->id}/withdraw", ['reason' => 'Made-up'])->assertForbidden();
+    $this->actingAs($poster)->post("/work-hours/board/{$job->id}/withdraw", ['reason' => ' '])->assertSessionHasErrors('reason');
+    $this->actingAs($poster)->post("/work-hours/board/{$job->id}/withdraw", ['reason' => str_repeat('a', 256)])->assertSessionHasErrors('reason');
+    expect($job->refresh()->withdrawn_at)->toBeNull();
+
+    $this->actingAs($poster)->post("/work-hours/board/{$job->id}/withdraw", ['reason' => 'Made-up: done by a working bee'])
+        ->assertRedirect('/work-hours/board')->assertSessionHasNoErrors();
+
+    $job->refresh();
+    expect($job->state)->toBe('withdrawn')
+        ->and($job->withdrawn_at)->not->toBeNull()
+        ->and($job->withdrawal_reason)->toBe('Made-up: done by a working bee')
+        ->and($job->task->withdrawn_at)->not->toBeNull()
+        ->and($job->task->withdrawal_reason)->toBe('Made-up: done by a working bee')
+        ->and(AuditEntry::query()->where('subject_type', BoardJob::class)->where('subject_id', $job->id)->where('action', 'withdraw')->exists())->toBeTrue()
+        ->and(AuditEntry::query()->where('subject_type', Task::class)->where('subject_id', $job->task_id)->where('action', 'withdraw')->exists())->toBeTrue();
+    $this->actingAs($neighbour)->get('/work-hours/board')->assertDontSee('Made-up gutter clearing');
+    $this->actingAs($neighbour)->post("/work-hours/board/{$job->id}/take")->assertSessionHasErrors('job');
+    $this->actingAs($poster)->post("/work-hours/board/{$job->id}/withdraw", ['reason' => 'Again'])->assertSessionHasErrors('job');
+});
+
+it('lets a convenor withdraw a taken job, which leaves My jobs and takes no claim', function () {
+    $convenor = jbConvenor($this->group);
+    [$taker] = jbResident(name: 'Made-up Taker');
+    $job = jbTaken($taker, $this->group);
+
+    $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/withdraw", ['reason' => 'Made-up: no longer needed'])->assertSessionHasNoErrors();
+
+    expect($job->refresh()->state)->toBe('withdrawn')->and($job->task->withdrawn_at)->not->toBeNull();
+    $this->actingAs($taker)->get('/work-hours/board/mine')->assertDontSee('Made-up gutter clearing');
+    $this->actingAs($taker)->post("/work-hours/board/{$job->id}/claim", ['work_date' => '2027-01-18', 'hours' => '2'])->assertSessionHasErrors('job');
+    expect(Entry::query()->count())->toBe(0);
+});
+
+it('refuses to withdraw a claimed or done job', function () {
+    $convenor = jbConvenor($this->group);
+    [$taker] = jbResident();
+    $job = jbClaimed($taker, $this->group);
+
+    $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/withdraw", ['reason' => 'Made-up'])->assertSessionHasErrors('job');
+    $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/done");
+    $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/withdraw", ['reason' => 'Made-up'])->assertSessionHasErrors('job');
+
+    expect($job->refresh()->withdrawn_at)->toBeNull()->and($job->state)->toBe('done');
+});

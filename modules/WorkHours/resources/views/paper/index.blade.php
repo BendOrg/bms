@@ -41,15 +41,16 @@
             </thead>
             <tbody>
                 @foreach ($sheets as $sheet)
-                    <tr @class(['text-bend-soft' => $sheet->withdrawn_at !== null])>
-                        <td class="whitespace-nowrap"><a href="/work-hours/paper/{{ $sheet->id }}">{{ $sheet->ref }}</a></td>
-                        <td>{{ $sheet->person?->name() }}</td>
-                        <td class="whitespace-nowrap">{{ $sheet->received_date->format('j M Y') }}</td>
-                        <td class="text-right tabular-nums">{{ \Modules\WorkHours\Entries\RecordEntry::number((float) $sheet->hours_on_sheet) }}</td>
-                        <td class="text-right tabular-nums">{{ \Modules\WorkHours\Entries\RecordEntry::number((float) $sheet->entered_hours) }}</td>
+                    @php($struck = $sheet->withdrawn_at !== null)
+                    <tr @class(['text-bend-soft' => $struck])>
+                        <td @class(['whitespace-nowrap', 'line-through' => $struck])><a href="/work-hours/paper/{{ $sheet->id }}">{{ $sheet->ref }}</a></td>
+                        <td @class(['line-through' => $struck])>{{ $sheet->person?->name() }}</td>
+                        <td @class(['whitespace-nowrap', 'line-through' => $struck])>{{ $sheet->received_date->format('j M Y') }}</td>
+                        <td @class(['text-right tabular-nums', 'line-through' => $struck])>{{ \Modules\WorkHours\Entries\RecordEntry::number((float) $sheet->hours_on_sheet) }}</td>
+                        <td @class(['text-right tabular-nums', 'line-through' => $struck])>{{ \Modules\WorkHours\Entries\RecordEntry::number((float) $sheet->entered_hours) }}</td>
                         <td>
-                            @if ($sheet->withdrawn_at !== null)
-                                <x-badge>Withdrawn</x-badge>
+                            @if ($struck)
+                                <x-badge>Withdrawn</x-badge> {{ $sheet->withdrawal_reason }}
                             @elseif ($sheet->status === 'entered')
                                 <x-badge kind="signed">Checked</x-badge>
                             @else

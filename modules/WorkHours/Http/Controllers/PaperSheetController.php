@@ -134,6 +134,7 @@ class PaperSheetController extends Controller
         return view('workhours::paper.show', [
             'sheet' => $sheet->load('person'),
             'entries' => $entries,
+            'mayWithdraw' => $sheet->withdrawn_at === null && $entries->every(fn (Entry $entry) => $entry->withdrawn_at !== null),
             'enteredTotal' => self::enteredTotal($sheet),
             'earliest' => $window->earliest($received),
             'received' => $received,
@@ -189,6 +190,34 @@ class PaperSheetController extends Controller
         $sheet->save();
 
         return redirect('/work-hours/paper/'.$sheet->id)->with('status', 'Sheet '.$sheet->ref.' is checked and entered.');
+    }
+
+    /**
+     * Withdraws a wrongly logged sheet with a reason. A sheet with lines that count is refused:
+     * its lines are withdrawn first. The sheet row is locked, so no line can be entered meanwhile.
+     */
+    public function withdraw(Request $request, PaperSheet $sheet)
+    {
+        Gate::authorize('manage-paper-sheets');
+
+        $data = $request->validate(
+            ['reason' => ['required', 'string', 'max:255']],
+            ['reason.required' => 'Say why the sheet is withdrawn.', 'reason.max' => 'Keep the reason to 255 characters.'],
+        );
+
+        DB::transaction(function () use ($sheet, $data) {
+            $locked = PaperSheet::query()->lockForUpdate()->findOrFail($sheet->id);
+            if ($locked->withdrawn_at !== null) {
+                throw ValidationException::withMessages(['sheet' => 'This sheet is already withdrawn.']);
+            }
+            if (Entry::query()->where('paper_sheet_id', $locked->id)->whereNull('withdrawn_at')->exists()) {
+                throw ValidationException::withMessages(['sheet' => 'This sheet has lines that count. Withdraw its lines first (only the Treasurer or the Secretary can), then the sheet.']);
+            }
+
+            $locked->withdraw(trim($data['reason']));
+        });
+
+        return redirect('/work-hours/paper/'.$sheet->id)->with('status', 'Sheet '.$sheet->ref.' is withdrawn. It stays listed, marked withdrawn.');
     }
 
     /** A sheet to print: blank, your own, or (for those who manage sheets) anyone's. */

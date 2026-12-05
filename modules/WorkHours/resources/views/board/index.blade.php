@@ -59,7 +59,7 @@
     @else
         <x-table>
             <thead>
-                <tr><th>Group</th><th>Job</th><th>Estimate</th><th>Needed by</th>@if ($canPost)<th></th>@endif</tr>
+                <tr><th>Group</th><th>Job</th><th>Estimate</th><th>Needed by</th>@if ($canPost || $withdrawable->isNotEmpty())<th></th>@endif</tr>
             </thead>
             <tbody>
                 @foreach ($open as $job)
@@ -71,12 +71,23 @@
                         </td>
                         <td class="whitespace-nowrap">{{ $job->est_hours !== null ? $number($job->est_hours).' hours' : '' }}</td>
                         <td class="whitespace-nowrap">{{ $job->needed_by?->format('j M Y') }}</td>
-                        @if ($canPost)
+                        @if ($canPost || $withdrawable->isNotEmpty())
                             <td>
-                                <form method="POST" action="/work-hours/board/{{ $job->id }}/take">
-                                    @csrf
-                                    <x-button size="sm">Take it</x-button>
-                                </form>
+                                <div class="flex flex-col gap-2">
+                                    @if ($canPost)
+                                        <form method="POST" action="/work-hours/board/{{ $job->id }}/take">
+                                            @csrf
+                                            <x-button size="sm">Take it</x-button>
+                                        </form>
+                                    @endif
+                                    @if ($withdrawable->contains($job->id))
+                                        <form method="POST" action="/work-hours/board/{{ $job->id }}/withdraw" class="flex flex-wrap items-end gap-1">
+                                            @csrf
+                                            <x-input name="reason" required maxlength="255" placeholder="Why it is withdrawn" aria-label="Why withdraw the job {{ $job->task->name }}" />
+                                            <x-button variant="secondary" size="sm">Withdraw</x-button>
+                                        </form>
+                                    @endif
+                                </div>
                             </td>
                         @endif
                     </tr>
