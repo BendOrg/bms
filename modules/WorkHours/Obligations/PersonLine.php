@@ -11,6 +11,7 @@ final readonly class PersonLine
      * @param  list<string>  $notes
      * @param  float  $billed  hours this person is billed for when each person is billed: their own
      *                         short, or their share of the household's short when hours are shared
+     * @param  bool  $vacantOwner  the owner's line for the days the lot is without residents
      */
     public function __construct(
         public int $personId,
@@ -20,5 +21,6 @@ final readonly class PersonLine
         public float $short,
         public array $notes,
         public float $billed,
+        public bool $vacantOwner = false,
     ) {}
 }

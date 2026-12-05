@@ -33,6 +33,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/work-hours/periods/{start}', [PeriodController::class, 'overview']);
     Route::get('/work-hours/periods/{start}/shortfall', [PeriodController::class, 'shortfall']);
     Route::get('/work-hours/periods/{start}/doubles', [DoublesController::class, 'index']);
+    Route::get('/work-hours/periods/{start}/tasks/{task}', [PeriodController::class, 'task'])->whereNumber('task');
     Route::post('/work-hours/doubles/keep', [DoublesController::class, 'keep']);
     Route::get('/work-hours/reports', [ReportController::class, 'current']);
     Route::get('/work-hours/periods/{start}/unapproved', [ReportController::class, 'unapproved']);

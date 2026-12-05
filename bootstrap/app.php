@@ -27,5 +27,5 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
         $exceptions->render(fn (MissingPolicySetting $e) => response()->view('core::errors.missing-setting', ['message' => $e->getMessage()], 503));
-        $exceptions->render(fn (PeriodSettingsMismatch $e) => response()->view('core::errors.missing-setting', ['message' => $e->getMessage()], 503));
+        $exceptions->render(fn (PeriodSettingsMismatch $e) => response()->view('core::errors.missing-setting', ['message' => $e->getMessage(), 'heading' => 'The period settings do not fit together'], 503));
     })->create();

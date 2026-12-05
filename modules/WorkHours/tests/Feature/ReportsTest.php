@@ -179,3 +179,37 @@ it('gives the Secretary a GM reports link that opens the current period\'s summa
     $this->actingAs(rpUser(AccessLevel::Neighbour))->get('/work-hours/reports')->assertForbidden();
     $this->actingAs(rpUser(AccessLevel::Neighbour))->get('/holidays')->assertDontSee('href="/work-hours/reports"', false);
 });
+
+it('tells the meeting that hours on unapproved tasks count already', function () {
+    rpScene();
+
+    $this->actingAs(rpUser(AccessLevel::Secretary))->get('/work-hours/periods/2027-01-01/unapproved')
+        ->assertOk()
+        ->assertSee('Hours on these tasks count already. Approval only records that a convenor looked at the task.')
+        ->assertDontSee('count towards nobody');
+});
+
+it('lets the Treasurer follow an unapproved task to its entries in the period, from a link the printout leaves out', function () {
+    [$ann, $bob] = rpScene();
+    $prune = Task::query()->where('name', 'Prune the trees')->sole();
+    $struck = Entry::factory()->create(['task_id' => $prune->id, 'worker_person_id' => $bob->id, 'credit_person_id' => $ann->id, 'hours' => 4, 'work_date' => '2027-01-12']);
+    $struck->withdraw('Made-up: entered twice');
+    $treasurer = rpUser(AccessLevel::Treasurer);
+
+    $report = $this->actingAs($treasurer)->get('/work-hours/periods/2027-01-01/unapproved')->assertOk()->getContent();
+    expect($report)->toMatch('#<a href="/work-hours/periods/2027-01-01/tasks/'.$prune->id.'" class="print:hidden[^"]*">Prune the trees</a>#');
+    $this->actingAs(rpUser(AccessLevel::Secretary))->get('/work-hours/periods/2027-01-01/unapproved')
+        ->assertDontSee('/work-hours/periods/2027-01-01/tasks/', false);
+
+    $this->actingAs($treasurer)->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)
+        ->assertOk()
+        ->assertSee('Prune the trees')
+        ->assertSeeInOrder(['10 Jan 2027', 'Annabel Zzquux', '30', 'online'])
+        ->assertSeeInOrder(['12 Jan 2027', 'Bertram Yyquux', 'Annabel Zzquux', '4', 'Withdrawn', 'Made-up: entered twice'])
+        ->assertSee('line-through')
+        ->assertDontSee('10 Dec 2026');
+
+    $this->actingAs(rpUser(AccessLevel::Auditor))->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertOk();
+    $this->actingAs(rpUser(AccessLevel::Secretary))->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertForbidden();
+    $this->actingAs(rpUser(AccessLevel::Neighbour))->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertForbidden();
+});

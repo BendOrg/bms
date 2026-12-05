@@ -84,8 +84,8 @@ it('lists the ticked owner as the payer with the amount on the shortfall list', 
         ->assertOk()
         ->assertSee('Olive Owner')
         ->assertSee('$500.00')
-        ->assertSee('work hours short, Jan 2027')
-        ->assertDontSee('Tess Tenant');
+        // The tenant is not the payer; the description says whose hours the owner pays for.
+        ->assertSee('work hours short, Jan 2027 – Jun 2027: Tess Tenant 20 h');
 });
 
 it('hides amounts and the shortfall link when billing is off', function () {

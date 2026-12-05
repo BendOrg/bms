@@ -309,3 +309,34 @@ it('shares a household\'s shortfall among those short in proportion to their own
         ->and(round($hours, 2))->toBe(32.0)
         ->and(ovLot($o, 10)->amount)->toBe(800.0);
 });
+
+it('lists whose hours a lot owner is billed for in the shortfall description', function () {
+    $f = FactsBuilder::halfYear()->person(1, '1980-01-01', 'Alex Smith')->person(2, '1980-01-01', 'Sam Smith')->person(5, '1980-01-01', 'Olive Owner')
+        ->stay(1, 10, 'tenant', '2020-01-01', null, 1)
+        ->stay(2, 10, 'tenant', '2020-01-01', null, 2)
+        ->owner(10, 5, '2015-01-01')
+        ->done(1, 20)->done(2, 21.5)->done(5, 24)->build();
+    $calc = ovCalculator(['householdOffset' => false]);
+
+    $lines = $calc->shortfall($calc->overview($f));
+
+    expect(count($lines))->toBe(1)
+        ->and($lines[0]->payer)->toBe('Person 5')
+        ->and($lines[0]->description)->toBe('work hours short, '.$f->period->label().': Alex Smith 4 h, Sam Smith 2.5 h');
+});
+
+it('words the vacant-lot hours in the shortfall description', function () {
+    $f = FactsBuilder::halfYear()->person(5, '1980-01-01', 'Olive Owner')->person(6)
+        ->lot(10)
+        ->owner(10, 5, '2015-01-01')
+        ->stay(5, 20, 'tenant', '2015-01-01')
+        ->owner(20, 6, '2015-01-01')
+        ->done(5, 34)->build();
+    $calc = ovCalculator();
+
+    $lines = $calc->shortfall($calc->overview($f));
+
+    expect(array_map(fn ($l) => [$l->payer, $l->lotNo, $l->description], $lines))->toBe([
+        ['Person 5', '10', 'work hours short, '.$f->period->label().': vacant lot 14 h'],
+    ]);
+});

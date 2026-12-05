@@ -7,14 +7,17 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Settings\PolicySettings;
 use Modules\WorkHours\Entries\DoubleCheck;
+use Modules\WorkHours\Models\Entry;
+use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\ObligationCalculator;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodFactsReader;
 use Modules\WorkHours\Obligations\WorkHoursRules;
+use Modules\WorkHours\Reports\PeriodEntries;
 use Modules\WorkHours\Reports\UnapprovedTasks;
 
 /**
- * The Treasurer's and Bookkeeper's pages for one period: the overview per lot and the shortfall list.
+ * The Treasurer's and Bookkeeper's pages for one period: the overview per lot, the shortfall list and a task's entries.
  */
 class PeriodController extends Controller
 {
@@ -55,6 +58,24 @@ class PeriodController extends Controller
             'lines' => $lines,
             'hours' => round(array_sum(array_map(fn ($line) => $line->hours, $lines)), 2),
             'amount' => round(array_sum(array_map(fn ($line) => $line->amount, $lines)), 2),
+        ]);
+    }
+
+    /** One task's entries that count in the period, withdrawn ones struck through: the staff's way behind the GM reports. */
+    public function task(string $start, Task $task, PeriodCalendar $calendar)
+    {
+        Gate::authorize('view-wh-periods');
+        $period = $calendar->fromKey($start);
+
+        return view('workhours::periods.task', [
+            'period' => $period,
+            'task' => $task->load('project.group.parent'),
+            'entries' => PeriodEntries::countsIn(Entry::query(), $period)
+                ->where('task_id', $task->id)
+                ->with(['worker', 'creditTo', 'paperSheet'])
+                ->orderBy('work_date')
+                ->orderBy('id')
+                ->get(),
         ]);
     }
 

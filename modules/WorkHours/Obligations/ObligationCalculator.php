@@ -220,12 +220,25 @@ final class ObligationCalculator
                 $description = "all hours owed by {$line->lot->workHourHouseholds} households, {$label}";
             } else {
                 $hours = $line->short;
-                $description = "work hours short, {$label}";
+                $description = "work hours short, {$label}".$this->whose($line);
             }
             $lines[] = new ShortfallLine($line->billTo, $line->lot->lotNo, $hours, $line->amount, $description);
         }
 
         return $lines;
+    }
+
+    /** Whose hours a lot's payer is billed for, for the invoice: ": Alex Smith 4 h, vacant lot 12 h". */
+    private function whose(LotLine $line): string
+    {
+        $parts = [];
+        foreach ($line->people as $person) {
+            if ($person->billed > 0) {
+                $parts[] = ($person->vacantOwner ? 'vacant lot' : $person->name).' '.$this->hours($person->billed).' h';
+            }
+        }
+
+        return $parts === [] ? '' : ': '.implode(', ', $parts);
     }
 
     /**
@@ -351,7 +364,7 @@ final class ObligationCalculator
 
         return new PersonLine($ownerId, $f->people[$ownerId]->name ?? $owner->ownerName, $owed, $done, $short, [
             $vacant === $f->period->days() ? 'owner of a vacant lot' : 'owner – lot without residents for '.$vacant.' days',
-        ], $short);
+        ], $short, vacantOwner: true);
     }
 
     /**

@@ -23,7 +23,7 @@
     @if ($groups === [])
         <p class="max-w-3xl text-bend-soft">No hours were recorded on unapproved tasks in this period.</p>
     @else
-        <p class="mb-4 max-w-3xl text-sm text-bend-soft">These hours are recorded against tasks the group's convenors have not approved. They count towards nobody's hours until the task is approved.</p>
+        <p class="mb-4 max-w-3xl text-sm text-bend-soft">These hours are recorded against tasks the group's convenors have not approved. Hours on these tasks count already. Approval only records that a convenor looked at the task.</p>
         @foreach ($groups as $group => $lines)
             <section class="mb-6 {{ $loop->first ? '' : 'print:break-before-page' }}">
                 <h2 class="mb-2 text-2xl font-bold text-bend-teal-dark">{{ $group }}</h2>
@@ -32,7 +32,13 @@
                     <tbody>
                         @foreach ($lines as $line)
                             <tr class="break-inside-avoid">
-                                <td class="font-semibold">{{ $line['task']->name }}</td>
+                                <td class="font-semibold">
+                                    @can('view-wh-periods')
+                                        <a href="/work-hours/periods/{{ $period->key() }}/tasks/{{ $line['task']->id }}" class="print:hidden">{{ $line['task']->name }}</a><span class="hidden print:inline">{{ $line['task']->name }}</span>
+                                    @else
+                                        {{ $line['task']->name }}
+                                    @endcan
+                                </td>
                                 <td>{{ $line['project'] }}</td>
                                 <td class="whitespace-nowrap">{{ $line['added']->format('j M Y') }}</td>
                                 <td class="text-right font-semibold tabular-nums">{{ $number($line['hours']) }}</td>
