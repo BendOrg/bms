@@ -22,7 +22,7 @@ class EntryWithdrawController extends Controller
 
         // The possible-doubles page and a paper sheet's page send their own address to come back to; nothing else is followed.
         $back = $request->input('back');
-        $to = is_string($back) && preg_match('#^/work-hours/(periods/\d{4}-\d{2}-\d{2}/doubles|paper/\d+)$#', $back) ? $back : '/work-hours/record';
+        $to = is_string($back) && preg_match('#^/work-hours/(periods/\d{4}-\d{2}-\d{2}/doubles|paper/\d+)\z#', $back) ? $back : '/work-hours/record';
 
         return redirect($to)->with('status', 'The entry is withdrawn. It stays on the list, marked withdrawn.');
     }

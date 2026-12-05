@@ -27,7 +27,7 @@ class TaskDeclined extends Mailable
             'group' => $this->task->project->group->label(),
             'project' => $this->task->project->name,
             'note' => (string) $this->task->note,
-            'url' => url('/work-hours/tasks'),
+            'url' => url('/work-hours'),
         ]);
     }
 }

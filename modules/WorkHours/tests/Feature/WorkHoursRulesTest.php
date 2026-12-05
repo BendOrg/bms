@@ -10,6 +10,7 @@ use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodSettingsMismatch;
 use Modules\WorkHours\Obligations\WorkHoursRules;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 uses(RefreshDatabase::class);
 
@@ -111,7 +112,7 @@ it('answers 404 for a key that is not a period start', function (string $key) {
     allRulesLines();
 
     app(PeriodCalendar::class)->fromKey($key);
-})->with(['2027-02-01', '2027-01-15', 'nonsense'])->throws(Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class);
+})->with(['2027-02-01', '2027-01-15', 'nonsense'])->throws(NotFoundHttpException::class);
 
 it('refuses starts and length that do not fit together', function () {
     rulesLine('wh.period_months', '6');

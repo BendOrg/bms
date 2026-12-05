@@ -9,8 +9,8 @@ use Modules\WorkHours\Http\Controllers\MyHoursController;
 use Modules\WorkHours\Http\Controllers\PaperSheetController;
 use Modules\WorkHours\Http\Controllers\PeriodController;
 use Modules\WorkHours\Http\Controllers\ProjectController;
-use Modules\WorkHours\Http\Controllers\ReportController;
 use Modules\WorkHours\Http\Controllers\RecordController;
+use Modules\WorkHours\Http\Controllers\ReportController;
 use Modules\WorkHours\Http\Controllers\TaskListController;
 use Modules\WorkHours\Http\Controllers\UploadController;
 

@@ -56,6 +56,9 @@ it('refuses a share of 0 or 1.5, a missing or long decision, and a last day befo
 })->with([
     'share zero' => [['share' => '0'], 'share'],
     'share over one' => [['share' => '1.5'], 'share'],
+    'share rounding to 0' => [['share' => '0.004'], 'share'],
+    'share of a thousandth' => [['share' => '0.001'], 'share'],
+    'share with three decimals' => [['share' => '0.555'], 'share'],
     'no decision' => [['decision_ref' => ''], 'decision_ref'],
     'decision too long' => [['decision_ref' => str_repeat('x', 81)], 'decision_ref'],
     'to before from' => [['from' => '2027-02-01', 'to' => '2027-01-31'], 'to'],
@@ -133,4 +136,16 @@ it('asks for what was wrong with the entry, never the reason for the exemption, 
         ->assertSee('placeholder="What was wrong with the entry (no personal reasons)"', false)
         ->assertSee('When withdrawing, say what was wrong with the entry, never the reason for the exemption.')
         ->assertDontSee('placeholder="Why"', false);
+});
+
+it('accepts a share of 0.01 and of 1, and says what a share must be', function () {
+    [, $person] = exTenant();
+    $secretary = User::factory()->level(AccessLevel::Secretary)->create();
+
+    $this->actingAs($secretary)->post('/work-hours/exemptions', exPost($person, ['share' => '0.01']))->assertSessionHasNoErrors();
+    $this->actingAs($secretary)->post('/work-hours/exemptions', exPost($person, ['share' => '1', 'from' => '2027-03-01']))->assertSessionHasNoErrors();
+    $this->actingAs($secretary)->post('/work-hours/exemptions', exPost($person, ['share' => '0.004']))
+        ->assertSessionHasErrors(['share' => 'The share must be between 0.01 and 1, with at most two decimals.']);
+
+    expect(Exemption::query()->orderBy('id')->pluck('share')->all())->toBe([0.01, 1.0]);
 });

@@ -28,15 +28,15 @@ class ExemptionController extends Controller
             'person_id' => ['required', 'integer', 'exists:people,id,withdrawn_at,NULL'],
             'from' => ['required', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
-            'share' => ['required', 'numeric', 'gt:0', 'lte:1'],
+            // The column keeps two decimals, so a share below 0.01 would be stored as 0.
+            'share' => ['required', 'numeric', 'decimal:0,2', 'gte:0.01', 'lte:1'],
             'decision_ref' => ['required', 'string', 'max:80'],
         ], [
             'person_id.required' => 'Pick the person.',
             'person_id.exists' => 'Pick a person from the list.',
             'from.required' => 'Give the first exempt day.',
             'to.after_or_equal' => 'The last exempt day cannot be before the first.',
-            'share.gt' => 'The share must be more than 0 and no more than 1.',
-            'share.lte' => 'The share must be more than 0 and no more than 1.',
+            'share.*' => 'The share must be between 0.01 and 1, with at most two decimals.',
             'decision_ref.required' => 'Give the decision, for example "CC 3 Mar 2027".',
             'decision_ref.max' => 'The decision reference can be at most 80 characters.',
         ]);

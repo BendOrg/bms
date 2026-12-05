@@ -11,6 +11,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\AccessLevel;
 use Modules\Register\Models\Group;
 use Modules\WorkHours\Board\BoardJobs;
+use Modules\WorkHours\Entries\DoubleCheck;
 use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Models\BoardJob;
@@ -57,7 +58,7 @@ class BoardController extends Controller
         ]);
     }
 
-    public function mine(Request $request, RecordingWindow $window)
+    public function mine(Request $request, RecordingWindow $window, DoubleCheck $doubles)
     {
         $person = $request->user()->person;
 
@@ -76,6 +77,8 @@ class BoardController extends Controller
             'jobs' => $jobs,
             'today' => $today,
             'earliest' => $window->earliest($today),
+            // The claim form starts on today, so it says what is left of today.
+            'claimLimit' => $jobs->contains('state', 'taken') ? $doubles->claimLimit($person->id, $today) : null,
         ]);
     }
 

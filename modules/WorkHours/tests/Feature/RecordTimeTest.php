@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -327,3 +328,16 @@ it('checks who may withdraw each of 20 entries without reading the settings for 
     // The page reads the settings for today's period once; each row adds nothing.
     expect($twenty)->toBeLessThanOrEqual($two)->and($twenty)->toBeLessThan(90);
 });
+
+it('goes back only to a known page: a trailing newline or another host falls back to the record page', function (string $back) {
+    $treasurer = User::factory()->level(AccessLevel::Treasurer)->create();
+    $entry = Entry::factory()->create(['work_date' => '2027-01-15']);
+    // Input is normally trimmed before it gets here; the check must hold without that.
+    $this->withoutMiddleware(TrimStrings::class);
+
+    $this->actingAs($treasurer)->post("/work-hours/entries/{$entry->id}/withdraw", ['reason' => 'Made-up', 'back' => $back])
+        ->assertRedirect('/work-hours/record');
+})->with([
+    'trailing newline' => ["/work-hours/paper/1\n"],
+    'another host' => ['//evil.example/work-hours/paper/1'],
+]);

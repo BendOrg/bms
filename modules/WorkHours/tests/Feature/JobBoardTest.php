@@ -478,3 +478,27 @@ it('leaves a job under a completed project off the board and the nudge, and refu
 
     expect($dead->refresh()->state)->toBe('open')->and($live->refresh()->state)->toBe('open');
 });
+
+it('shows on the claim form how many hours are left for today', function () {
+    [$taker, $person] = jbResident();
+    $job = jbTaken($taker, $this->group);
+    Entry::factory()->create(['worker_person_id' => $person->id, 'credit_person_id' => $person->id, 'work_date' => '2027-01-20', 'hours' => 5]);
+
+    $this->actingAs($taker)->get('/work-hours/board/mine')
+        ->assertSee('value="2027-01-20"', false)
+        ->assertSee('At most 16 hours can be claimed for one day, and 11 are left for 20 January 2027. For a longer job, ask the group to split it into smaller jobs.');
+});
+
+it('refuses a claim over the day\'s maximum, saying how many hours are left that day', function () {
+    [$taker, $person] = jbResident();
+    $job = jbTaken($taker, $this->group);
+
+    $this->actingAs($taker)->post("/work-hours/board/{$job->id}/claim", ['work_date' => '2027-01-18', 'hours' => '20'])
+        ->assertSessionHasErrors(['hours' => 'At most 16 hours can be claimed for one day, and 16 are left for 18 January 2027. For a longer job, ask the group to split it into smaller jobs.']);
+
+    Entry::factory()->create(['worker_person_id' => $person->id, 'credit_person_id' => $person->id, 'work_date' => '2027-01-18', 'hours' => 5]);
+    $this->actingAs($taker)->post("/work-hours/board/{$job->id}/claim", ['work_date' => '2027-01-18', 'hours' => '12'])
+        ->assertSessionHasErrors(['hours' => 'At most 16 hours can be claimed for one day, and 11 are left for 18 January 2027. For a longer job, ask the group to split it into smaller jobs.']);
+
+    expect($job->refresh()->state)->toBe('taken')->and(Entry::query()->count())->toBe(1);
+});

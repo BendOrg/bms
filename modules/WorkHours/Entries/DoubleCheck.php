@@ -62,17 +62,35 @@ class DoubleCheck
      */
     public function overTheDay(int $workerId, CarbonImmutable $date, float $hours): ?string
     {
-        $recorded = (float) Entry::query()
-            ->whereNull('withdrawn_at')
-            ->where('worker_person_id', $workerId)
-            ->whereDate('work_date', $date->toDateString())
-            ->sum('hours');
-        $total = round($recorded + $hours, 2);
+        $total = round($this->recordedOn($workerId, $date) + $hours, 2);
         $max = $this->maxHoursPerDay($date);
 
         return $total > $max
             ? 'With this line, '.self::hours($total).' h would be recorded for this day, more than the '.self::hours($max).' h allowed for one day.'
             : null;
+    }
+
+    /**
+     * The day's limit for a board claim, which is one entry on the day the job was finished:
+     * the maximum and what is left of it for the worker on that day.
+     */
+    public function claimLimit(int $workerId, CarbonImmutable $date): string
+    {
+        $max = $this->maxHoursPerDay($date);
+        $left = max(0.0, round($max - $this->recordedOn($workerId, $date), 2));
+
+        return 'At most '.self::hours($max).' hours can be claimed for one day, and '.self::hours($left).' are left for '.$date->format('j F Y')
+            .'. For a longer job, ask the group to split it into smaller jobs.';
+    }
+
+    /** The worker's current hours on the day. */
+    private function recordedOn(int $workerId, CarbonImmutable $date): float
+    {
+        return (float) Entry::query()
+            ->whereNull('withdrawn_at')
+            ->where('worker_person_id', $workerId)
+            ->whereDate('work_date', $date->toDateString())
+            ->sum('hours');
     }
 
     /**

@@ -166,3 +166,29 @@ it('escapes markdown that people type into task names, scopes and notes', functi
     }
     expect((new TaskAdded($task))->render())->toContain('example.test');
 });
+
+it('sends no task mail when the entry it was added for fails to save', function () {
+    RulesFixture::save();
+    $this->travelTo('2027-01-20 10:00');
+    $project = Project::factory()->create();
+    teConvenor($project->group);
+    [$neighbour] = teResident();
+    Entry::creating(fn () => throw new RuntimeException('Made-up failure after the task was added'));
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->actingAs($neighbour)->post('/work-hours/record', [
+        'task_id' => 'new', 'project_id' => $project->id, 'new_task_name' => 'Made-up new task',
+        'work_date' => '2027-01-15', 'hours' => '2',
+    ]))->toThrow(RuntimeException::class, 'Made-up failure');
+
+    Mail::assertNothingSent();
+    expect(Task::query()->count())->toBe(0);
+});
+
+it('links the declined-task mail to My hours, where the entry shows the note', function () {
+    $task = Task::factory()->declined()->create(['note' => 'Made-up: not group work']);
+
+    $html = (new TaskDeclined($task))->render();
+
+    expect($html)->toContain('/work-hours"')->toContain('Open my hours')->not->toContain('/work-hours/tasks');
+});

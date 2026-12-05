@@ -4,6 +4,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -12,6 +13,11 @@ use Modules\Register\Models\Person;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Obligations\ObligationCalculator;
+use Modules\WorkHours\Obligations\PeriodCalendar;
+use Modules\WorkHours\Obligations\PeriodFactsReader;
+use Modules\WorkHours\Obligations\WorkHoursRules;
+use Modules\WorkHours\Reports\UnapprovedTasks;
 use Modules\WorkHours\tests\Feature\RulesFixture;
 
 uses(RefreshDatabase::class);
@@ -70,7 +76,7 @@ it('totals the hours on unapproved tasks with each task, its hours and people', 
         ->assertDontSee('Mow the verge')
         ->assertDontSee('Declined chore');
 
-    expect(\Modules\WorkHours\Reports\UnapprovedTasks::for(app(\Modules\WorkHours\Obligations\PeriodCalendar::class)->fromKey('2027-01-01'))['total'])->toBe(53.0);
+    expect(UnapprovedTasks::for(app(PeriodCalendar::class)->fromKey('2027-01-01'))['total'])->toBe(53.0);
 });
 
 it('leaves withdrawn entries and withdrawn tasks out of the unapproved total', function () {
@@ -123,10 +129,10 @@ it('shows a summary that matches the overview totals, with hours per group', fun
     $project = Project::factory()->create(['group_id' => Group::factory()->create(['name' => 'Gardens'])->id]);
     rpHours(Task::factory()->create(['project_id' => $project->id]), $ann, 6);
 
-    $period = app(\Modules\WorkHours\Obligations\PeriodCalendar::class)->fromKey('2027-01-01');
-    $rules = \Modules\WorkHours\Obligations\WorkHoursRules::forPeriod($period, app(\Modules\Core\Settings\PolicySettings::class));
-    $totals = (new \Modules\WorkHours\Obligations\ObligationCalculator($rules))
-        ->overview(app(\Modules\WorkHours\Obligations\PeriodFactsReader::class)->read($period, app(\Modules\WorkHours\Obligations\PeriodCalendar::class)))->totals();
+    $period = app(PeriodCalendar::class)->fromKey('2027-01-01');
+    $rules = WorkHoursRules::forPeriod($period, app(PolicySettings::class));
+    $totals = (new ObligationCalculator($rules))
+        ->overview(app(PeriodFactsReader::class)->read($period, app(PeriodCalendar::class)))->totals();
 
     expect($totals['owed'])->toBe(20.0)->and($totals['done'])->toBe(6.0)->and($totals['short'])->toBe(14.0);
 

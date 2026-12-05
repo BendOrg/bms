@@ -51,7 +51,7 @@ class RecordEntry
         $worker = $sheet !== null ? $this->sheetPerson($sheet) : $this->worker($by, $input['worker_person_id'] ?? null);
         $credit = $this->credit($by, $worker, $input['credit_person_id'] ?? null);
         $date = $this->workDate($input['work_date'] ?? null, $sheet);
-        $hours = $this->hours($input['hours'] ?? null, $date);
+        $hours = $this->hours($input['hours'] ?? null, $date, $allowBoard ? $worker : null);
         $note = $this->note($input['note'] ?? null);
         $countIn = $this->countInPeriod($credit, $date, $input['count_in_period'] ?? null);
 
@@ -64,7 +64,7 @@ class RecordEntry
             $newTask = $this->newTask($by, $input);
         }
 
-        $confirmed = $this->checkDoubles($worker, $credit, $date, $task, $hours, $input['not_a_double'] ?? null);
+        $confirmed = $this->checkDoubles($worker, $credit, $date, $task, $hours, $input['not_a_double'] ?? null, $allowBoard);
 
         return DB::transaction(function () use ($by, $worker, $credit, $date, $hours, $note, $task, $newTask, $confirmed, $countIn, $sheet) {
             // Read the sheet again under a lock, so it cannot be withdrawn or checked while the line goes in.
@@ -232,7 +232,8 @@ class RecordEntry
         return $date;
     }
 
-    private function hours(mixed $raw, CarbonImmutable $date): float
+    /** @param  ?Person  $claimer  the worker of a board claim, who is told what is left of the day */
+    private function hours(mixed $raw, CarbonImmutable $date, ?Person $claimer = null): float
     {
         $text = is_string($raw) ? trim($raw) : (is_int($raw) || is_float($raw) ? (string) $raw : '');
         if (! is_numeric($text)) {
@@ -250,7 +251,9 @@ class RecordEntry
         $period = (new PeriodCalendar($this->settings))->containing($date);
         $max = WorkHoursRules::forPeriod($period, $this->settings)->maxHoursPerDay;
         if ($hours > $max) {
-            throw ValidationException::withMessages(['hours' => 'At most '.self::number($max).' hours can be recorded for one day.']);
+            throw ValidationException::withMessages(['hours' => $claimer !== null
+                ? $this->doubles->claimLimit($claimer->id, $date)
+                : 'At most '.self::number($max).' hours can be recorded for one day.']);
         }
 
         return $hours;
@@ -261,9 +264,13 @@ class RecordEntry
      * and a day above the maximum whatever was ticked. A new task cannot have a double yet,
      * but the day total still counts. Returns whether the tick was needed and given.
      */
-    private function checkDoubles(Person $worker, Person $credit, CarbonImmutable $date, ?Task $task, float $hours, mixed $tick): bool
+    private function checkDoubles(Person $worker, Person $credit, CarbonImmutable $date, ?Task $task, float $hours, mixed $tick, bool $claim): bool
     {
         $overTheDay = $this->doubles->overTheDay($worker->id, $date, $hours);
+        // A board claim is one entry on the day the job was finished; its form says what is left of that day.
+        if ($claim && $overTheDay !== null) {
+            throw ValidationException::withMessages(['hours' => $this->doubles->claimLimit($worker->id, $date)]);
+        }
         $reasons = $task !== null
             ? $this->doubles->reasons($worker->id, $credit->id, $date, $task->id, $hours)
             : ($overTheDay !== null ? [$overTheDay] : []);

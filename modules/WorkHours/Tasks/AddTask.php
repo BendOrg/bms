@@ -55,8 +55,10 @@ class AddTask
             return $task;
         });
 
+        // Inside a caller's transaction (recording hours on a new task), the mail waits until the
+        // whole entry is saved, so a refused entry sends nothing. Outside one it goes at once.
         if (! $approve) {
-            $this->notifier->added($task);
+            DB::afterCommit(fn () => $this->notifier->added($task));
         }
 
         return $task;
