@@ -37,6 +37,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/register/lots/{lot}/households', [HouseholdController::class, 'store'])->whereNumber('lot');
     Route::get('/register/lots/{lot}/owners', [OwnershipController::class, 'create'])->whereNumber('lot');
     Route::post('/register/lots/{lot}/owners', [OwnershipController::class, 'store'])->whereNumber('lot');
+    Route::post('/register/lots/{lot}/owners/{owner}/receives-invoice', [OwnershipController::class, 'receivesInvoice'])->whereNumber(['lot', 'owner']);
     Route::post('/register/lot-owners/{owner}/end', [OwnershipController::class, 'end'])->whereNumber('owner');
     Route::post('/register/lot-owners/{owner}/withdraw', [WithdrawController::class, 'owner'])->whereNumber('owner');
     Route::post('/register/agreements/{agreement}/withdraw', [WithdrawController::class, 'agreement'])->whereNumber('agreement');

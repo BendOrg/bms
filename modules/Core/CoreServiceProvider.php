@@ -4,6 +4,7 @@ namespace Modules\Core;
 
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -25,6 +26,9 @@ class CoreServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Abilities::register();
+
+        // Text people type (task names, notes) goes into markdown mails: escape it so it cannot add links or images.
+        Markdown::withSecuredEncoding();
 
         if ($this->app->runningInConsole()) {
             $this->commands([CheckAuditTrail::class, Backup::class]);

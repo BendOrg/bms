@@ -1,0 +1,78 @@
+@extends('layouts.app')
+@section('title', 'Work hours sheet')
+@section('content')
+    <div class="print:hidden">
+        <x-page-heading>Print a work hours sheet</x-page-heading>
+        <p class="mb-4 max-w-3xl text-sm text-bend-soft">A sheet for writing hours down by hand: 14 lines, and the codes of the tasks open now. Hand the filled-in sheet to the Treasurer, Bookkeeper or Secretary, who enter it.</p>
+        <div class="mb-6 flex flex-wrap items-end gap-3 text-sm">
+            @if ($people->isNotEmpty())
+                <form method="GET" action="/work-hours/paper/print" class="flex flex-wrap items-end gap-2">
+                    <x-input type="select" name="person" label="Whose sheet">
+                        <option value="">Blank, name filled in by hand</option>
+                        @foreach ($people as $someone)
+                            <option value="{{ $someone->id }}" @selected($person?->id === $someone->id)>{{ $someone->name() }}</option>
+                        @endforeach
+                    </x-input>
+                    <x-button variant="secondary">Show</x-button>
+                </form>
+            @else
+                @if ($mine !== null)<a href="/work-hours/paper/print?person={{ $mine->id }}">My sheet</a>@endif
+                <a href="/work-hours/paper/print">Blank sheet</a>
+            @endif
+            <button type="button" data-print class="cursor-pointer rounded-lg border border-bend-teal px-2.5 py-1 text-bend-teal-dark hover:bg-white">Print</button>
+        </div>
+    </div>
+
+    <div class="rounded-xl border border-gray-200 bg-white p-6 print:border-0 print:p-0">
+        <p class="text-xl font-bold">Bend work hours sheet</p>
+        <div class="mt-3 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2 print:grid-cols-2">
+            <p>Name: @if ($person !== null)<b>{{ $person->name() }}</b>@else<span class="inline-block w-56 border-b border-gray-500">&nbsp;</span>@endif</p>
+            <p>Period: <b>{{ $period->label() }}</b></p>
+            <p>Sheet number (filled in when handed in): <span class="inline-block w-28 border-b border-gray-500">&nbsp;</span></p>
+            <p>Handed in on: <span class="inline-block w-28 border-b border-gray-500">&nbsp;</span></p>
+        </div>
+
+        <table class="mt-4 w-full border-collapse text-sm">
+            <thead>
+                <tr class="text-left">
+                    <th class="w-28 border border-gray-500 px-2 py-1">Date</th>
+                    <th class="w-24 border border-gray-500 px-2 py-1">Task code</th>
+                    <th class="w-20 border border-gray-500 px-2 py-1">Hours</th>
+                    <th class="border border-gray-500 px-2 py-1">What you did</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for ($line = 1; $line <= 14; $line++)
+                    <tr data-line class="h-9">
+                        <td class="border border-gray-500"></td><td class="border border-gray-500"></td><td class="border border-gray-500"></td><td class="border border-gray-500"></td>
+                    </tr>
+                @endfor
+                <tr class="h-9">
+                    <td colspan="2" class="border border-gray-500 px-2 text-right font-semibold">Total hours</td>
+                    <td class="border border-gray-500"></td>
+                    <td class="border border-gray-500"></td>
+                </tr>
+            </tbody>
+        </table>
+        <p class="mt-2 text-xs">One line per day and task. If the task is not listed below, leave the code empty and write the group and what you did.</p>
+
+        <h2 class="mt-6 mb-2 text-base font-bold break-after-avoid">Task codes</h2>
+        @if ($tasks->isEmpty())
+            <p class="text-sm">No tasks are open at the moment.</p>
+        @else
+            <div class="columns-1 gap-8 text-xs sm:columns-2 print:columns-2">
+                @foreach ($tasks->groupBy(fn ($task) => $task->project->group->label().': '.$task->project->name) as $heading => $group)
+                    <div class="mb-2 break-inside-avoid">
+                        <p class="font-semibold">{{ $heading }}</p>
+                        <ul>
+                            @foreach ($group as $task)
+                                <li><span class="inline-block w-12 font-mono font-semibold">T{{ $task->id }}</span>{{ $task->name }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+        <p class="mt-4 hidden text-xs print:block">Printed {{ now()->format('j F Y') }}.</p>
+    </div>
+@endsection

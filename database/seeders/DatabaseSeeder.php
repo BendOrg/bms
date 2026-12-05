@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use Modules\Core\Seeders\CoreSeeder;
 use Modules\Register\Seeders\RegisterSeeder;
+use Modules\WorkHours\Seeders\WorkHoursSeeder;
 use RuntimeException;
 
 class DatabaseSeeder extends Seeder
@@ -21,5 +22,6 @@ class DatabaseSeeder extends Seeder
 
         $this->call(CoreSeeder::class);
         $this->call(RegisterSeeder::class);
+        $this->call(WorkHoursSeeder::class);
     }
 }

@@ -1,4 +1,5 @@
 import htmx from 'htmx.org';
+import './print';
 
 declare global {
     interface Window {

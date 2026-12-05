@@ -58,6 +58,18 @@
                     <td>{{ $owner->owned_from->format('j M Y') }}</td>
                     <td>{{ $owner->owned_to ? $owner->owned_to->format('j M Y') : 'now' }}</td>
                     <td>
+                        @if ($owner->owned_to === null)
+                            @if ($owner->receives_invoice)
+                                <x-badge kind="signed">receives invoices</x-badge>
+                            @else
+                                @can('edit-register')
+                                    <form method="POST" action="/register/lots/{{ $lot->id }}/owners/{{ $owner->id }}/receives-invoice" class="mb-1">
+                                        @csrf
+                                        <x-button variant="secondary" size="sm">Send the invoices here</x-button>
+                                    </form>
+                                @endcan
+                            @endif
+                        @endif
                         @can('edit-register')
                             @if ($owner->owned_to === null)
                                 <form method="POST" action="/register/lot-owners/{{ $owner->id }}/end" class="flex flex-wrap items-center gap-1">

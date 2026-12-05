@@ -1,0 +1,83 @@
+<?php
+
+namespace Modules\WorkHours\Models;
+
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Modules\Core\Models\Concerns\NeverDeleted;
+use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\WorkHours\Database\Factories\TaskFactory;
+
+class Task extends Model
+{
+    use HasFactory, NeverDeleted, RecordsAudit;
+
+    protected $table = 'wh_tasks';
+
+    protected $guarded = [];
+
+    protected string $auditModule = 'workhours';
+
+    protected static function newFactory(): TaskFactory
+    {
+        return TaskFactory::new();
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'is_board' => 'boolean',
+            'approved_at' => 'datetime',
+            'declined_at' => 'datetime',
+            'closed_at' => 'datetime',
+            'withdrawn_at' => 'datetime',
+        ];
+    }
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
+    }
+
+    public function addedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'added_by');
+    }
+
+    public function entries(): HasMany
+    {
+        return $this->hasMany(Entry::class);
+    }
+
+    public function boardJob(): HasOne
+    {
+        return $this->hasOne(BoardJob::class);
+    }
+
+    /**
+     * Tasks a resident can log hours against: listed, not withdrawn, not on
+     * the board, and in a project that is neither completed nor withdrawn.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeOpen(Builder $query): void
+    {
+        $query->where('status', 'listed')
+            ->whereNull('withdrawn_at')
+            ->where('is_board', false)
+            ->whereHas('project', fn (Builder $project) => $project
+                ->whereNull('completed_at')
+                ->whereNull('withdrawn_at'));
+    }
+
+    /** Hours on this task count when it is listed or closed and not withdrawn. */
+    public function counts(): bool
+    {
+        return in_array($this->status, ['listed', 'closed'], true) && $this->withdrawn_at === null;
+    }
+}

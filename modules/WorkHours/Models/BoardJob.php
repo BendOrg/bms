@@ -1,0 +1,69 @@
+<?php
+
+namespace Modules\WorkHours\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Modules\Core\Models\Concerns\NeverDeleted;
+use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Register\Models\Person;
+use Modules\WorkHours\Database\Factories\BoardJobFactory;
+
+class BoardJob extends Model
+{
+    use HasFactory, NeverDeleted, RecordsAudit;
+
+    protected $table = 'wh_board_jobs';
+
+    protected $guarded = [];
+
+    protected string $auditModule = 'workhours';
+
+    protected static function newFactory(): BoardJobFactory
+    {
+        return BoardJobFactory::new();
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'est_hours' => 'float',
+            'needed_by' => 'date',
+            'taken_at' => 'datetime',
+            'claimed_at' => 'datetime',
+            'checked_at' => 'datetime',
+            'withdrawn_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * Jobs that can still be taken and claimed: not withdrawn, with a listed task that is not withdrawn,
+     * in a project that is neither completed nor withdrawn, under a group that is not withdrawn.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeLive(Builder $query): void
+    {
+        $query->whereNull($this->qualifyColumn('withdrawn_at'))
+            ->whereHas('task', fn (Builder $task) => $task->whereNull('withdrawn_at')->where('status', 'listed')
+                ->whereHas('project', fn (Builder $project) => $project->whereNull('completed_at')->whereNull('withdrawn_at')
+                    ->whereHas('group', fn (Builder $group) => $group->whereNull('withdrawn_at'))));
+    }
+
+    public function task(): BelongsTo
+    {
+        return $this->belongsTo(Task::class);
+    }
+
+    public function taker(): BelongsTo
+    {
+        return $this->belongsTo(Person::class, 'taken_by_person_id');
+    }
+
+    public function claimEntry(): BelongsTo
+    {
+        return $this->belongsTo(Entry::class, 'claim_entry_id');
+    }
+}

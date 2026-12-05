@@ -1,0 +1,97 @@
+<?php
+
+namespace Modules\WorkHours\Tasks;
+
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Mail\Mailable;
+use Illuminate\Support\Facades\Mail;
+use Modules\Core\Access\AccessLevel;
+use Modules\Core\Audit\AuditTrail;
+use Modules\Register\Models\Group;
+use Modules\Register\Models\GroupMembership;
+use Modules\Register\Models\Person;
+use Modules\WorkHours\Mail\TaskAdded;
+use Modules\WorkHours\Mail\TaskDeclined;
+use Modules\WorkHours\Models\Task;
+
+/**
+ * Emails the convenors about a new task and the workers about a declined one.
+ * A mail that fails is audited, never thrown: the task is saved either way.
+ */
+class TaskNotifier
+{
+    /**
+     * The log-ins of the group's current convenors, leaving out $except; when that
+     * leaves nobody, the Secretary's log-ins instead.
+     *
+     * @return Collection<int, User>
+     */
+    public function recipients(Group $group, User $except): Collection
+    {
+        $convenors = GroupMembership::query()
+            ->select('person_id')
+            ->where('group_id', $group->id)
+            ->where('group_role', 'convenor')
+            ->whereNull('withdrawn_at');
+
+        $users = $this->reachable()
+            ->whereIn('id', Person::query()->select('user_id')->whereNotNull('user_id')->whereNull('withdrawn_at')->whereIn('id', $convenors))
+            ->where('id', '!=', $except->id)
+            ->get();
+
+        if ($users->isNotEmpty()) {
+            return $users;
+        }
+
+        return $this->reachable()
+            ->where('access_level', AccessLevel::Secretary->value)
+            ->where('id', '!=', $except->id)
+            ->get();
+    }
+
+    public function added(Task $task): void
+    {
+        $task->loadMissing('project.group', 'addedBy');
+
+        foreach ($this->recipients($task->project->group, $task->addedBy) as $user) {
+            $this->send($user, new TaskAdded($task), $task);
+        }
+    }
+
+    public function declined(Task $task): void
+    {
+        $task->loadMissing('project.group');
+
+        $people = $task->entries()->whereNull('withdrawn_at')->get(['worker_person_id', 'credit_person_id'])
+            ->flatMap(fn ($entry) => [$entry->worker_person_id, $entry->credit_person_id])
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $users = $this->reachable()
+            ->whereIn('id', Person::query()->select('user_id')->whereNotNull('user_id')->whereNull('withdrawn_at')->whereIn('id', $people))
+            ->get();
+
+        foreach ($users as $user) {
+            $this->send($user, new TaskDeclined($task), $task);
+        }
+    }
+
+    /** @return Builder<User> log-ins that are switched on and not withdrawn */
+    private function reachable(): Builder
+    {
+        return User::query()->where('active', true)->whereNull('withdrawn_at')->orderBy('id');
+    }
+
+    private function send(User $user, Mailable $mail, Task $task): void
+    {
+        try {
+            Mail::to($user)->send($mail);
+        } catch (\Throwable $e) {
+            AuditTrail::record('workhours', 'task_mail_failed', 'Task mail to '.$user->email.' about task #'.$task->id.' failed ('.$e::class.').', $task);
+        }
+    }
+}

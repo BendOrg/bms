@@ -1,0 +1,499 @@
+<?php
+
+namespace Modules\WorkHours\Obligations;
+
+use Carbon\CarbonImmutable;
+use Modules\WorkHours\Obligations\Facts\LotFact;
+use Modules\WorkHours\Obligations\Facts\OwnershipFact;
+use UnexpectedValueException;
+
+/**
+ * Works out what each person owes from the rules and the facts of a period.
+ */
+final class ObligationCalculator
+{
+    public function __construct(private readonly WorkHoursRules $rules) {}
+
+    /**
+     * Hours a person owes in the period, on one lot when a lot is given.
+     */
+    public function owed(PeriodFacts $f, int $personId, ?int $lotId = null): Owed
+    {
+        $period = $f->period;
+        $notes = [];
+
+        $window = $this->window($f, $personId, $notes);
+        if ($window === null) {
+            return new Owed(0.0, 0, $notes);
+        }
+        [$from, $to] = $window;
+
+        $owing = [];
+        $otherRoles = false;
+        foreach ($f->stays as $stay) {
+            if ($stay->personId !== $personId || ($lotId !== null && $stay->lotId !== $lotId)) {
+                continue;
+            }
+            $range = [$stay->from, $stay->to ?? $to];
+            if (in_array($stay->role, $this->rules->rolesOwing, true)) {
+                $owing[] = $range;
+            } elseif (Days::clip([$range], $from, $to) !== []) {
+                $otherRoles = true;
+            }
+        }
+        $owing = Days::merge(Days::clip($owing, $from, $to));
+        $days = Days::union($owing);
+
+        if ($days === 0) {
+            if ($otherRoles) {
+                $notes[] = 'staying temporarily (visitor or house-sitter) – no hours owed here';
+            }
+
+            return new Owed(0.0, 0, $notes);
+        }
+
+        $exemptDays = 0.0;
+        foreach ($f->exemptions as $exemption) {
+            if ($exemption->personId !== $personId) {
+                continue;
+            }
+            $covered = Days::union(Days::clip($owing, $exemption->from, $exemption->to ?? $to));
+            if ($covered === 0) {
+                continue;
+            }
+            $exemptDays += $exemption->share * $covered;
+            $full = $exemption->share >= 1 && $covered === $days;
+            $notes[] = ($full ? 'exempt' : 'partly exempt').' ('.$exemption->decisionRef.')';
+        }
+        $exemptDays = min($exemptDays, (float) $days);
+
+        if ($days < Days::between($from, $to)) {
+            $notes[] = 'part of the period ('.$days.' days)';
+        }
+
+        $hours = round($this->rules->hoursPerPeriod * ($days - $exemptDays) / $period->days(), 2);
+
+        return new Owed($hours, $days, $notes);
+    }
+
+    /**
+     * The days in the period the person is of an age to owe hours, or null when none.
+     *
+     * @param  list<string>  $notes
+     * @return array{CarbonImmutable, CarbonImmutable}|null
+     */
+    private function window(PeriodFacts $f, int $personId, array &$notes): ?array
+    {
+        $period = $f->period;
+        $from = $period->start;
+        $to = $period->end;
+
+        $birthDate = $f->people[$personId]->birthDate ?? null;
+        if ($birthDate === null) {
+            $notes[] = 'birthdate missing – counted as an adult';
+
+            return [$from, $to];
+        }
+
+        $adultAge = $this->rules->adultAge;
+        $adultOn = $birthDate->addYears($adultAge)->startOfDay();
+        if ($adultOn > $period->end) {
+            $notes[] = "under {$adultAge} (listed under their carer)";
+
+            return null;
+        }
+        if ($adultOn > $period->start) {
+            $from = $adultOn;
+            $notes[] = "turns {$adultAge} on ".$adultOn->format('j M Y');
+        }
+
+        $upperAge = $this->rules->exemptFromAge;
+        if ($upperAge !== null) {
+            $upperOn = $birthDate->addYears($upperAge)->startOfDay();
+            if ($upperOn <= $period->start) {
+                $notes[] = "{$upperAge} or over";
+
+                return null;
+            }
+            if ($upperOn <= $period->end) {
+                $to = $upperOn->subDay();
+                $notes[] = "turns {$upperAge} on ".$upperOn->format('j M Y');
+            }
+        }
+
+        return $from <= $to ? [$from, $to] : null;
+    }
+
+    /**
+     * Days in the period on which nobody in a role that owes hours lives on the lot.
+     */
+    public function vacantDays(PeriodFacts $f, int $lotId): int
+    {
+        $period = $f->period;
+        $lived = [];
+        foreach ($f->stays as $stay) {
+            if ($stay->lotId === $lotId && in_array($stay->role, $this->rules->rolesOwing, true)) {
+                $lived[] = [$stay->from, $stay->to ?? $period->end];
+            }
+        }
+
+        return $period->days() - Days::union(Days::clip($lived, $period->start, $period->end));
+    }
+
+    /**
+     * Every lot's line for the period, in the order the lots are given.
+     */
+    public function overview(PeriodFacts $f): PeriodOverview
+    {
+        $spare = [];
+        $lines = [];
+        foreach ($f->lots as $lot) {
+            $lines[] = $this->lotLine($f, $lot, $spare);
+        }
+
+        return new PeriodOverview($f->period, $lines, $f->hoursDone);
+    }
+
+    /**
+     * What a person owes overall for "My hours": their home lots plus the vacant-lot hours
+     * for each lot they own personally while it is without residents.
+     */
+    public function myHours(PeriodFacts $f, int $personId): Owed
+    {
+        $owed = $this->owed($f, $personId);
+        $hours = $owed->hours;
+        $notes = $owed->notes;
+
+        foreach ($f->lots as $lot) {
+            $payer = $this->payer($f, $lot->id);
+            if ($payer === null || $payer->organisationId !== null || $payer->personId !== $personId) {
+                continue;
+            }
+            $vacant = $this->vacantDays($f, $lot->id);
+            if ($vacant === 0) {
+                continue;
+            }
+            $hours += $this->vacantHours($f, $vacant);
+            $notes[] = 'owner of lot '.$lot->streetNo.($vacant < $f->period->days()
+                ? ', without residents for '.$vacant.' days'
+                : ', which has no residents');
+        }
+
+        return new Owed(round($hours, 2), $owed->days, $notes);
+    }
+
+    /**
+     * The lines to check before invoicing: one per payer and lot, or one per person short
+     * where each person is billed. Empty when billing is off.
+     *
+     * @return list<ShortfallLine>
+     */
+    public function shortfall(PeriodOverview $o): array
+    {
+        if (! $this->rules->billingOn) {
+            return [];
+        }
+        $label = $o->period->label();
+        $lines = [];
+        foreach ($o->lots as $line) {
+            if ($line->billTo === 'not billed') {
+                continue;
+            }
+            $organisation = $line->kind === 'organisation';
+            $rate = $organisation ? $this->orgRate() : $this->rules->ratePerHour;
+
+            if ($line->billTo === 'each person') {
+                foreach ($line->people as $person) {
+                    if ($person->billed > 0) {
+                        $lines[] = new ShortfallLine($person->name, $line->lot->lotNo, $person->billed,
+                            round($person->billed * $rate, 2), "work hours short, {$label}");
+                    }
+                }
+
+                continue;
+            }
+            if ($line->amount <= 0) {
+                continue;
+            }
+            if ($organisation && $this->rules->orgBilling === 'all_hours') {
+                $hours = $this->orgHours($line->lot);
+                $description = "all hours owed by {$line->lot->workHourHouseholds} households, {$label}";
+            } else {
+                $hours = $line->short;
+                $description = "work hours short, {$label}".$this->whose($line);
+            }
+            $lines[] = new ShortfallLine($line->billTo, $line->lot->lotNo, $hours, $line->amount, $description);
+        }
+
+        return $lines;
+    }
+
+    /** Whose hours a lot's payer is billed for, for the invoice: ": Alex Smith 4 h, vacant lot 12 h". */
+    private function whose(LotLine $line): string
+    {
+        $parts = [];
+        foreach ($line->people as $person) {
+            if ($person->billed > 0) {
+                $parts[] = ($person->vacantOwner ? 'vacant lot' : $person->name).' '.$this->hours($person->billed).' h';
+            }
+        }
+
+        return $parts === [] ? '' : ': '.implode(', ', $parts);
+    }
+
+    /**
+     * @param  array<int, float>  $spare  done hours per person not yet used, filled as owners are met
+     */
+    private function lotLine(PeriodFacts $f, LotFact $lot, array &$spare): LotLine
+    {
+        $payer = $this->payer($f, $lot->id);
+        $organisation = $payer !== null && $payer->organisationId !== null;
+        $orgBilling = $organisation ? $this->orgBilling() : null;
+        $notBilled = $orgBilling === 'none';
+        $perPerson = $organisation ? $orgBilling === 'residents' : $this->billsEachPerson();
+
+        $people = $this->residentLines($f, $lot, $orgBilling === 'all_hours' || $notBilled);
+
+        $kind = $organisation ? 'organisation' : 'residents';
+        if (! $organisation && $payer?->personId !== null) {
+            $vacant = $this->vacantDays($f, $lot->id);
+            if ($vacant > 0) {
+                $people[] = $this->vacantOwnerLine($f, $payer, $vacant, $spare);
+                if ($vacant === $f->period->days()) {
+                    $kind = 'vacant';
+                }
+            }
+        }
+
+        $owed = round(array_sum(array_map(fn (PersonLine $p): float => $p->owed, $people)), 2);
+        $done = round(array_sum(array_map(fn (PersonLine $p): float => $p->done, $people)), 2);
+        $short = round(array_sum(array_map(fn (PersonLine $p): float => $p->billed, $people)), 2);
+
+        [$amount, $passOn, $notes] = $organisation
+            ? $this->organisationCharge($lot, $orgBilling, $owed, $done, $short)
+            : [round($short * $this->rules->ratePerHour, 2), 0.0, []];
+        if (! $this->rules->billingOn) {
+            $amount = 0.0;
+            $passOn = 0.0;
+        }
+        $passOnTo = $passOn > 0 ? $this->rules->orgPassOnTo : '';
+        if ($passOn > 0) {
+            $notes[] = 'pass on $'.number_format($passOn, 2).' to '.$passOnTo;
+        }
+
+        $billTo = match (true) {
+            $notBilled => 'not billed',
+            $perPerson => 'each person',
+            $payer !== null => $payer->ownerName,
+            default => 'no owner recorded',
+        };
+        $payerPersonId = $notBilled || $perPerson ? null : $payer?->personId;
+
+        return new LotLine($lot, $kind, $billTo, $payerPersonId, $people, $owed, $done, $short, $amount, $passOn, $passOnTo, $notes);
+    }
+
+    /**
+     * A line for each person who lived on the lot in the period. With the household offset,
+     * each household's short is shared among its members who are short themselves, in
+     * proportion to their own short, the rounding remainder going to the last.
+     *
+     * @return list<PersonLine>
+     */
+    private function residentLines(PeriodFacts $f, LotFact $lot, bool $nobodyShort): array
+    {
+        $rows = [];
+        foreach ($this->residents($f, $lot->id) as $personId => $householdId) {
+            $onLot = $this->owed($f, $personId, $lot->id);
+            $notes = $onLot->notes;
+            $done = 0.0;
+            if ($onLot->hours > 0) {
+                $overall = $this->owed($f, $personId)->hours;
+                $share = 1.0;
+                if ($overall > $onLot->hours) {
+                    $share = $onLot->hours / $overall;
+                    $notes[] = 'also owed hours in another lot this period';
+                }
+                $done = round(($f->hoursDone[$personId] ?? 0.0) * $share, 2);
+            }
+            $short = $nobodyShort ? 0.0 : round(max(0.0, $onLot->hours - $done), 2);
+            $rows[] = ['id' => $personId, 'household' => $householdId, 'owed' => $onLot->hours, 'done' => $done, 'short' => $short, 'notes' => $notes, 'billed' => $short];
+        }
+
+        if ($this->rules->householdOffset && ! $nobodyShort) {
+            $households = [];
+            foreach ($rows as $i => $row) {
+                $households[$row['household']][] = $i;
+            }
+            foreach ($households as $members) {
+                $owed = array_sum(array_map(fn (int $i): float => $rows[$i]['owed'], $members));
+                $done = array_sum(array_map(fn (int $i): float => $rows[$i]['done'], $members));
+                $householdShort = round(max(0.0, $owed - $done), 2);
+                $short = array_values(array_filter($members, fn (int $i): bool => $rows[$i]['short'] > 0));
+                $ownShort = array_sum(array_map(fn (int $i): float => $rows[$i]['short'], $short));
+                $left = $householdShort;
+                foreach ($members as $i) {
+                    $rows[$i]['billed'] = 0.0;
+                }
+                foreach ($short as $n => $i) {
+                    $part = $n === count($short) - 1 ? round($left, 2) : round($householdShort * $rows[$i]['short'] / $ownShort, 2);
+                    $rows[$i]['billed'] = $part;
+                    $left -= $part;
+                }
+            }
+        }
+
+        return array_map(fn (array $row): PersonLine => new PersonLine(
+            $row['id'], $this->name($f, $row['id']), $row['owed'], $row['done'], $row['short'], $row['notes'], $row['billed'],
+        ), $rows);
+    }
+
+    /**
+     * The personal owner's line for the days the lot is without residents. Their done hours
+     * count here only as far as they are not needed on their home lots.
+     *
+     * @param  array<int, float>  $spare
+     */
+    private function vacantOwnerLine(PeriodFacts $f, OwnershipFact $owner, int $vacant, array &$spare): PersonLine
+    {
+        $ownerId = (int) $owner->personId;
+        $owed = $this->vacantHours($f, $vacant);
+        $spare[$ownerId] ??= max(0.0, ($f->hoursDone[$ownerId] ?? 0.0) - $this->owed($f, $ownerId)->hours);
+        $done = round(min($spare[$ownerId], $owed), 2);
+        $spare[$ownerId] -= $done;
+        $short = round(max(0.0, $owed - $done), 2);
+
+        return new PersonLine($ownerId, $f->people[$ownerId]->name ?? $owner->ownerName, $owed, $done, $short, [
+            $vacant === $f->period->days() ? 'owner of a vacant lot' : 'owner – lot without residents for '.$vacant.' days',
+        ], $short, vacantOwner: true);
+    }
+
+    /**
+     * The amount, pass-on and notes for a lot owned by an organisation.
+     *
+     * @return array{float, float, list<string>}
+     */
+    private function organisationCharge(LotFact $lot, string $orgBilling, float $owed, float $done, float $short): array
+    {
+        $rate = $this->orgRate();
+        $notes = [match ($orgBilling) {
+            'all_hours' => 'the organisation pays for all hours owed',
+            'shortfall' => 'the organisation pays for hours not worked',
+            'residents' => 'each resident is billed for their own shortfall',
+            'none' => 'not billed',
+        }.' (policy setting)'];
+
+        $amount = $orgBilling === 'none' ? 0.0 : round($short * $rate, 2);
+        $passOnHours = min($done, $owed);
+        if ($orgBilling === 'all_hours') {
+            $orgHours = $this->orgHours($lot);
+            $notes[] = $lot->workHourHouseholds.' households × '.$this->hours($this->rules->hoursPerPeriod).' h = '
+                .$this->hours($orgHours).' h at $'.$this->hours($rate);
+            $amount = round($orgHours * $rate, 2);
+            $passOnHours = min($done, $orgHours);
+        }
+        $passOn = match ($this->orgPassOn()) {
+            'worked' => $orgBilling === 'none' ? 0.0 : round($passOnHours * $rate, 2),
+            'received' => $amount,
+            'none' => 0.0,
+        };
+
+        return [$amount, $passOn, $notes];
+    }
+
+    /**
+     * People who lived on the lot at some time in the period, with their household there.
+     *
+     * @return array<int, int> household id by person id
+     */
+    private function residents(PeriodFacts $f, int $lotId): array
+    {
+        $period = $f->period;
+        $latest = [];
+        foreach ($f->stays as $stay) {
+            if ($stay->lotId !== $lotId || $stay->from > $period->end || ($stay->to !== null && $stay->to < $period->start)) {
+                continue;
+            }
+            if (! isset($latest[$stay->personId]) || $stay->from >= $latest[$stay->personId]->from) {
+                $latest[$stay->personId] = $stay;
+            }
+        }
+
+        return array_map(fn ($stay): int => $stay->householdId, $latest);
+    }
+
+    /**
+     * The owner billed for the lot: of those owning it on the last day of the period,
+     * the one marked as receiving the invoice, else the longest-standing.
+     */
+    private function payer(PeriodFacts $f, int $lotId): ?OwnershipFact
+    {
+        $end = $f->period->end;
+        $current = array_values(array_filter($f->ownerships, fn (OwnershipFact $o): bool => $o->lotId === $lotId
+            && $o->from <= $end && ($o->to === null || $o->to >= $end)));
+        if ($current === []) {
+            return null;
+        }
+        foreach ($current as $owner) {
+            if ($owner->receivesInvoice) {
+                return $owner;
+            }
+        }
+        usort($current, fn (OwnershipFact $a, OwnershipFact $b): int => $a->from <=> $b->from);
+
+        return $current[0];
+    }
+
+    private function vacantHours(PeriodFacts $f, int $vacantDays): float
+    {
+        return round($this->rules->hoursPerVacantLotPeriod * $vacantDays / $f->period->days(), 2);
+    }
+
+    private function orgHours(LotFact $lot): float
+    {
+        return round($lot->workHourHouseholds * $this->rules->hoursPerPeriod, 2);
+    }
+
+    private function orgRate(): float
+    {
+        return $this->rules->orgRate ?? $this->rules->ratePerHour;
+    }
+
+    private function name(PeriodFacts $f, int $personId): string
+    {
+        return $f->people[$personId]->name ?? "Person {$personId}";
+    }
+
+    private function hours(float $hours): string
+    {
+        return rtrim(rtrim(number_format($hours, 2, '.', ''), '0'), '.');
+    }
+
+    private function billsEachPerson(): bool
+    {
+        return match ($this->rules->billTo) {
+            'lot_owner' => false,
+            'person' => true,
+            default => throw new UnexpectedValueException("Unknown value '{$this->rules->billTo}' for the policy setting 'wh.bill_to'."),
+        };
+    }
+
+    private function orgBilling(): string
+    {
+        $value = $this->rules->orgBilling;
+        if (! in_array($value, ['all_hours', 'shortfall', 'residents', 'none'], true)) {
+            throw new UnexpectedValueException("Unknown value '{$value}' for the policy setting 'wh.org_billing'.");
+        }
+
+        return $value;
+    }
+
+    private function orgPassOn(): string
+    {
+        $value = $this->rules->orgPassOn;
+        if (! in_array($value, ['worked', 'received', 'none'], true)) {
+            throw new UnexpectedValueException("Unknown value '{$value}' for the policy setting 'wh.org_passon'.");
+        }
+
+        return $value;
+    }
+}

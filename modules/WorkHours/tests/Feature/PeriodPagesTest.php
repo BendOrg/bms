@@ -1,0 +1,124 @@
+<?php
+
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Core\Access\AccessLevel;
+use Modules\Register\Models\Household;
+use Modules\Register\Models\Lot;
+use Modules\Register\Models\LotOwner;
+use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\Person;
+use Modules\WorkHours\tests\Feature\RulesFixture;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    RulesFixture::save(['wh.billing_on' => 'yes']);
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
+});
+
+/** A mover split over two lots, and a tenant alone on a lot whose owner is ticked to receive the invoice. */
+function ppRegister(): void
+{
+    $lotA = Lot::factory()->create(['lot_no' => '1']);
+    $lotB = Lot::factory()->create(['lot_no' => '2']);
+    $lotC = Lot::factory()->create(['lot_no' => '3']);
+    $hA = Household::factory()->create(['lot_id' => $lotA->id]);
+    $hB = Household::factory()->create(['lot_id' => $lotB->id]);
+    $hC = Household::factory()->create(['lot_id' => $lotC->id]);
+
+    $mover = Person::factory()->create(['first_name' => 'Mover', 'last_name' => 'Madeup', 'birth_date' => '1980-01-01']);
+    $tenant = Person::factory()->create(['first_name' => 'Tess', 'last_name' => 'Tenant', 'birth_date' => '1980-01-01']);
+    $owner = Person::factory()->create(['first_name' => 'Olive', 'last_name' => 'Owner', 'birth_date' => '1960-01-01']);
+    $spare = Person::factory()->create(['first_name' => 'Sam', 'last_name' => 'Spare', 'birth_date' => '1960-01-01']);
+
+    Occupancy::factory()->create(['person_id' => $mover->id, 'household_id' => $hA->id, 'role' => 'tenant', 'moved_in' => '2020-01-01', 'moved_out' => '2027-03-01']);
+    Occupancy::factory()->create(['person_id' => $mover->id, 'household_id' => $hB->id, 'role' => 'tenant', 'moved_in' => '2027-03-01']);
+    Occupancy::factory()->create(['person_id' => $tenant->id, 'household_id' => $hC->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+
+    LotOwner::factory()->create(['lot_id' => $lotA->id, 'person_id' => $spare->id, 'owned_from' => '2010-01-01']);
+    LotOwner::factory()->create(['lot_id' => $lotB->id, 'person_id' => $spare->id, 'owned_from' => '2010-01-01']);
+    LotOwner::factory()->create(['lot_id' => $lotC->id, 'person_id' => $owner->id, 'owned_from' => '2010-01-01']);
+}
+
+function ppUser(AccessLevel $level): User
+{
+    return User::factory()->level($level)->create();
+}
+
+it('shows the Bookkeeper the overview with the mover on both lots', function () {
+    ppRegister();
+
+    $this->actingAs(ppUser(AccessLevel::Bookkeeper))->get('/work-hours/periods/2027-01-01')
+        ->assertOk()
+        ->assertSeeInOrder(['Lot 1', 'Mover Madeup', 'Lot 2', 'Mover Madeup', 'Lot 3', 'Tess Tenant'])
+        ->assertSee('Olive Owner')
+        ->assertSee('Jan 2027')
+        ->assertSee('/work-hours/periods/2027-01-01/shortfall', false);
+});
+
+it('redirects the periods index to the current period', function () {
+    $this->actingAs(ppUser(AccessLevel::Treasurer))->get('/work-hours/periods')
+        ->assertRedirect('/work-hours/periods/2027-01-01');
+});
+
+it('lets the Auditor read both pages', function () {
+    ppRegister();
+    $auditor = ppUser(AccessLevel::Auditor);
+
+    $this->actingAs($auditor)->get('/work-hours/periods/2027-01-01')->assertOk();
+    $this->actingAs($auditor)->get('/work-hours/periods/2027-01-01/shortfall')->assertOk();
+});
+
+it('keeps everyone else out', function (AccessLevel $level) {
+    foreach (['/work-hours/periods', '/work-hours/periods/2027-01-01', '/work-hours/periods/2027-01-01/shortfall'] as $url) {
+        $this->actingAs(ppUser($level))->get($url)->assertForbidden();
+    }
+})->with([AccessLevel::Neighbour, AccessLevel::Convenor, AccessLevel::Secretary]);
+
+it('lists the ticked owner as the payer with the amount on the shortfall list', function () {
+    ppRegister();
+
+    $this->actingAs(ppUser(AccessLevel::Bookkeeper))->get('/work-hours/periods/2027-01-01/shortfall')
+        ->assertOk()
+        ->assertSee('Olive Owner')
+        ->assertSee('$500.00')
+        // The tenant is not the payer; the description says whose hours the owner pays for.
+        ->assertSee('work hours short, Jan 2027 – Jun 2027: Tess Tenant 20 h');
+});
+
+it('hides amounts and the shortfall link when billing is off', function () {
+    RulesFixture::save(['wh.billing_on' => 'no'], '2027-01-01');
+    ppRegister();
+    $user = ppUser(AccessLevel::Bookkeeper);
+
+    $this->actingAs($user)->get('/work-hours/periods/2027-01-01')
+        ->assertOk()
+        ->assertSee('Billing is switched off')
+        ->assertDontSee('$')
+        ->assertDontSee('/shortfall', false);
+
+    $this->actingAs($user)->get('/work-hours/periods/2027-01-01/shortfall')
+        ->assertOk()
+        ->assertSee('Billing is switched off')
+        ->assertDontSee('$');
+});
+
+it('gives 404 for a start that is not a period', function (string $start) {
+    $user = ppUser(AccessLevel::Bookkeeper);
+
+    $this->actingAs($user)->get("/work-hours/periods/{$start}")->assertNotFound();
+    $this->actingAs($user)->get("/work-hours/periods/{$start}/shortfall")->assertNotFound();
+})->with(['nonsense', '2027-02-01', '2027-13-01', '2027-1-1']);
+
+it('has no csv link and escapes names', function () {
+    ppRegister();
+    Person::query()->where('first_name', 'Olive')->first()->update(['first_name' => '<b>Olive</b>']);
+    $user = ppUser(AccessLevel::Treasurer);
+
+    foreach (['/work-hours/periods/2027-01-01', '/work-hours/periods/2027-01-01/shortfall'] as $url) {
+        $this->actingAs($user)->get($url)->assertOk()->assertDontSee('csv', false)->assertDontSee('CSV', false);
+    }
+    $this->actingAs($user)->get('/work-hours/periods/2027-01-01/shortfall')->assertDontSee('<b>Olive</b>', false)->assertSee('&lt;b&gt;Olive&lt;/b&gt;', false);
+});

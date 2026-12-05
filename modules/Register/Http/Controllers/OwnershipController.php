@@ -130,4 +130,22 @@ class OwnershipController extends Controller
 
         return redirect("/register/lots/{$owner->lot_id}")->with('status', 'The ownership is ended.');
     }
+
+    /** Invoices for the lot go to this owner. The tick only moves to a current owner of the lot, so it is never left off. */
+    public function receivesInvoice(int $lot, int $owner): RedirectResponse
+    {
+        Gate::authorize('edit-register');
+        $lot = Lot::current()->findOrFail($lot);
+
+        $chosen = DB::transaction(function () use ($lot, $owner) {
+            $chosen = LotOwner::currentOwnersOf($lot->id)->with(['person', 'organisation'])->lockForUpdate()->findOrFail($owner);
+            LotOwner::moveInvoiceTickTo($chosen);
+
+            return $chosen;
+        }, 3);
+
+        $name = $chosen->person?->name() ?? $chosen->organisation->name;
+
+        return redirect("/register/lots/{$lot->id}")->with('status', "Invoices for this lot now go to {$name}.");
+    }
 }

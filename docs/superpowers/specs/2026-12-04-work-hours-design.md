@@ -1,0 +1,198 @@
+# Work hours: design
+
+Status: draft for approval, 4 December 2026. Phase issue #22, with #23 to #29.
+
+## What are we building, and why?
+
+Every adult at Bend owes a number of work hours each period, set by the Work Contributions Policy (today 4 hours a month, so 24 hours a half-year). Hours not worked are billed at a rate per hour, payable in dollars or in sapphs, one to one. The new period starts on 1 January 2027, the day BMS goes live, so from that day neighbours need to record their hours and the focus groups need task lists to record them against. At the end of June the finance team needs to know who is short, by how much, and who gets the bill.
+
+We build the whole module now, including the four stretch issues, because outside reviewers will look at one finished module at a time: work hours first, then electricity. The prototype under `For Carsten/prototype/` (its README sections on work hours, and `tools/test_workhours.php`) is the specification for behaviour. We write our own code; nothing is copied from it.
+
+We allow first and review later. Anyone may add a task to a group's list and record hours against it straight away, and the hours count at once; the group's convenor gets an email and can decline the task if it should not count. If every new task had to wait for a yes, the review burden would mean little ever got done. The same holds for the job board: a claim counts when it is made, and the group can still say the job is not finished.
+
+The NA may one day decide to stop charging for unworked hours. So the module must work with billing switched off: recording and the task lists keep working, and the overview shows contributions only.
+
+## Goals, non-goals and anti-goals
+
+Goals:
+
+1. Neighbours record their own hours, on a phone or a computer, against a group's task or a task they add themselves.
+2. Groups keep task lists; a convenor is told about every task someone else adds and can approve or decline it, and the GM can see the hours recorded against tasks nobody approved.
+3. "My hours" shows hours done and owed, and why the owed figure is what it is.
+4. The period overview works out hours owed, done and short per person and lot, the amount, and who is billed, and lists the bills to enter in MYOB.
+5. The stretch parts: paper sheets, double-entry checks, carry-over and the job board.
+
+Non-goals for this phase: invoicing itself, the payer's choice of dollars or sapphs and recording payments (sapphs and money owed, M3, #45 and #46), Xero, and anything electricity.
+
+Anti-goals, which would make the module a failure even if it works:
+
+1. A rule value in the code. Every number and choice is a dated policy setting.
+2. Reasons for exemptions stored anywhere. Only the decision that granted it is kept.
+3. A neighbour seeing another neighbour's hours, other than hours recorded for them.
+4. An entry edited or deleted. A wrong entry is withdrawn with a reason and stays visible, struck through.
+
+## Approaches
+
+We considered two ways to build the hours-owed rules, which "My hours", the overview and the shortfall list all depend on.
+
+The first reads the period's facts from the register once (occupancies, lot owners, birthdates, exemptions, hours done) and hands them, with the settings in force, to plain PHP classes that do the arithmetic. The prototype's checks become fast unit tests with made-up facts, and a reviewer can read the rules in one place without SQL in between. It costs one extra piece, the reader that gathers the facts.
+
+The second writes each rule as a query plus some PHP, the way the prototype does. It is quicker to start but the rules end up spread over queries, and every check needs seeded data.
+
+Carsten chose the first. It is also the shape planned for the electricity engine, so the two modules will read alike.
+
+## Settings
+
+Every setting is read as it stands on the first day of the period it applies to, so a rate change on 1 October leaves July to December at the old rate. A missing setting stops the page with a message naming the setting and the date (`MissingPolicySetting`). An empty value is allowed where it means "none" (no upper age, no cut-off) and the setting says so in its help text.
+
+We follow two of Carsten's decisions where the prototype differs. Hours are set per period, not per month, and there is one rate per hour, because a dollar and a sapphs are worth the same at Bend.
+
+| Key | Kind | Today's value |
+|---|---|---|
+| `wh.period_months` | number | 6 |
+| `wh.period_starts` | text, months 1–12 | 1,7 |
+| `wh.hours_per_period` | number | 24 |
+| `wh.hours_per_vacant_lot_period` | number | 24 |
+| `wh.rate_per_hour` | money | 25 |
+| `wh.adult_age` | number | 18 |
+| `wh.exempt_from_age` | number or empty | empty |
+| `wh.roles_owing` | text (exists, register) | owner, tenant, family, other |
+| `wh.cutoff_days` | number or empty | to be decided by the finance team |
+| `wh.max_hours_per_day` | number | 16 |
+| `wh.carry_over` | choice: none, vacant_nonresident, everyone | vacant_nonresident |
+| `wh.household_offset` | yes/no | no |
+| `wh.bill_to` | choice: lot_owner, person | lot_owner |
+| `wh.org_billing` | choice: all_hours, shortfall, residents, none | all_hours |
+| `wh.org_rate` | money or empty (empty = the normal rate) | empty |
+| `wh.org_passon` | choice: worked, received, none | worked |
+| `wh.org_passon_to` | text | BENCH |
+| `wh.billing_on` | yes/no | yes |
+| `wh.board_nudge` | yes/no | yes |
+| `wh.board_flag_over_percent` | number | 50 |
+
+`wh.max_hours_per_day` and `wh.board_flag_over_percent` (how far over its estimate a board claim may go before the convenor's email flags it) are new: the prototype had both in the code. The prototype's `wh.task_approver` is gone, because tasks no longer wait for a yes. The values in the right-hand column go into the made-up seed data only; the real values and their decisions are typed in on production.
+
+The period settings (`wh.period_months`, `wh.period_starts`) are checked when saved: the starts must be evenly spaced and, with the length, cover the year without gaps or overlaps, and a new value may only start on the first day of a period (builder's call, to keep periods well defined).
+
+## How the hours owed are worked out
+
+A period runs from a start month in `wh.period_starts` for `wh.period_months` months. Days are counted inclusive, and overlapping stays are counted once.
+
+For each person, the calculator finds the window in which they owe hours: from the day they reach `wh.adult_age` (or the period start) to the day before they reach `wh.exempt_from_age` (or the period end). A person with no birthdate counts as an adult, with a note. Within that window it counts the days they lived on the lot in a role listed in `wh.roles_owing`, takes off exempt days (an exemption has a share, 1 for full and 0.5 for half, and a decision reference), and owes `wh.hours_per_period × counted days ÷ period days`, rounded to 2 decimals.
+
+Hours done are the hours credited to the person in the period that count: entries that are not withdrawn, on a task that is listed or closed. Entries on a declined task stop counting and stay visible with the convenor's note. An entry with a carry-over period counts in that period instead of the one it was worked in.
+
+The overview goes lot by lot:
+
+1. Someone who owed hours on two lots in the period (a mover) has their owed and done hours split between the lots in proportion, so nothing is counted twice.
+2. Short is owed minus done, not below zero. With `wh.household_offset` on, short is worked out per household instead, so one adult's extra hours cover another's.
+3. Days on which nobody who owes hours lives on the lot make it vacant for that share of the period. A personal owner owes `wh.hours_per_vacant_lot_period` for that share, and their hours not already used on a home lot count there.
+4. A lot owned by an organisation follows `wh.org_billing`: the organisation pays for all hours owed (the lot's households marked "does work hours" in the register × hours per period, at `wh.org_rate`), pays for hours not worked, each resident is billed, or nothing is billed. The pass-on (`wh.org_passon`) is the value of hours worked or everything received, shown as an amount to pass to `wh.org_passon_to`.
+5. Who is billed follows `wh.bill_to`: the lot owner (unpaid hours are a debt against the lot, and a private landlord is billed for their tenants) or each person. When a lot has several owners, usually a couple or a family living on the lot they own, the bill goes to the owner marked "receives invoice" in the register (see below).
+6. The amount is short × rate. With `wh.billing_on` off, amounts and the shortfall list are not shown.
+
+Every line carries plain notes saying why ("turns 18 on 20 Oct", "part of the period, 92 days", "owner of a vacant lot", "exempt (CC 3 Mar 2027)"), because a neighbour who disagrees with a figure needs to see where it came from.
+
+The prototype's checks in `tools/test_workhours.php` become our unit tests: the period boundaries, counting overlapping and back-to-back stays, the mover split, the vacant lot and its owner house-sitting elsewhere, the organisation lot under each `wh.org_billing` value, turning 18, children, the vacant share after moving out, a rate change taking effect from the next period, exemptions, an upper age, roles owing, and household sharing. Each gets made-up facts in the test itself.
+
+## Code layout
+
+A new module, `modules/WorkHours/` (namespace `Modules\WorkHours`, views `workhours::`), with its own service provider registering its abilities and settings.
+
+The calculation sits in `Modules\WorkHours\Obligations`:
+
+1. `Period`: start, end, label, previous and next, built from the settings.
+2. `WorkHoursRules`: every setting above, read in one place for a period start. It throws `MissingPolicySetting` for a missing value.
+3. `PeriodFacts`: plain data for one period (people with birthdates, occupancies with roles and lots, lot owners, exemptions, households per lot, hours done per person), filled by `PeriodFactsReader`, the only class here that touches the database.
+4. `ObligationCalculator`: from rules and facts to a `PeriodOverview` (lots, each with person lines) and to one person's "My hours" figure.
+
+The other classes are ordinary Laravel: models with `RecordsAudit` and `NeverDeleted`, controllers, Blade views with htmx, and abilities in `Modules\WorkHours\Access`.
+
+## Data
+
+One change reaches into the register. Each lot-owner record gets a "receives invoice" tick (`lot_owners.receives_invoice`), shown next to the owner on the lot page and set by whoever may edit the register. It names who of several owners gets the invoices for the lot: the work-hours bill now, and the levy invoices in M2. A lot with current owners always has exactly one of them ticked. The first owner entered for a lot is ticked by default, and the tick can be moved to another current owner later: ticking one clears it on the others, in one transaction, each change audited. The tick cannot be taken off without putting it on someone else. When the ticked owner's ownership ends and other owners remain, the tick moves to the longest-standing remaining owner, and the first owner entered after a sale gets it. The migration ticks the first-entered current owner of each existing lot. Changing the tick is an audited edit of the owner record, which we allow under rule 10 because it is a contact preference, not a fact about ownership.
+
+The module's own tables are new. Every model records audit entries and is withdrawn, never deleted.
+
+1. `wh_projects`: group, name, optional budget-line reference (empty until M2), active or completed.
+2. `wh_tasks`: project, name, scope ("not the planted windbreak strip"), status (listed, declined, closed), added by, approved by and when, declined or closed by and when, note.
+3. `wh_entries`: worker, credited to, task, work date, hours (2 decimals), note, entered by, count-in period (carry-over), paper sheet, "not a double-up" confirmed by, double reviewed by, plus the withdrawal columns.
+4. `wh_exemptions`: person, from, to (open), share, decision reference. No reason column.
+5. `wh_paper_sheets`: reference (P-2027-004), whose sheet, date handed in, received by, total written on it, status, checked by and when, reason if the total differs, optional scan.
+6. `wh_board_jobs`: the job board's own fields, one row per board task: state (open, taken, claimed, done, withdrawn), estimated hours, needed by, posted by, taken by, claimed on, claim photo, checked by, check note.
+
+## Allow first, review later
+
+When someone adds a task, or posts a job on the board, it is listed at once and hours can be recorded against it. BMS emails the convenors of the task's group, leaving out the person who added it; a group with no other convenor sends the email to the Secretary. The email names the task, the group, who added it and its scope, and links to the task list, where a convenor can:
+
+1. approve it: BMS records who approved it and when, and it no longer shows as new,
+2. decline it with a note: its entries stop counting and stay visible with the note, and everyone with hours on it gets an email, or
+3. close it when the work is finished: its hours keep counting, and it leaves the record form.
+
+A task added by one of the group's convenors, the Treasurer or the Secretary is approved as it is added, since they are the ones who would approve it; no email goes out. Approval does not change whether hours count: hours on a task nobody has approved still count. What approval gives is a record, so the GM can see how much work went on tasks no convenor ever looked at (see the report below). A task can be declined while its period can still be recorded (the cut-off below); after that only the Treasurer and Secretary can decline or withdraw. The Treasurer and Secretary can do everything a convenor can, for any group. Projects are added and completed by a group's convenors, the Treasurer or the Secretary; a completed project leaves the lists but its hours still count.
+
+How the job board works: a group's member, or anyone, posts a job under one of the group's projects or its "General jobs" project (made when first needed), and the convenors are emailed as for a task. A neighbour takes it, then claims it with the date finished and the total hours; the claim creates an entry for them on the job's task, which counts at once. The group can check it as done, or say "not finished yet" with a note, which withdraws the claim's entry and gives the job back. A claim well over the estimate is flagged in the convenor's email. Nobody checks their own job. Board tasks are not offered in the ordinary record form.
+
+Emails are Laravel mailables sent the way the log-in invitations are sent today. If the convenors find one email per task too many, a daily summary can replace it later.
+
+Ruling for rule 10: a task's steps (approved, declined, closed, a project completed) and a board job's steps are changes of state on the record, saved through the model and audited. They are allowed. Entries are never changed: a correction is a withdrawal and a new entry.
+
+## Who may do what
+
+| Ability | Who |
+|---|---|
+| Record own hours, see "My hours", use the job board | everyone with a person record |
+| Record for someone else | Treasurer, Bookkeeper, Secretary |
+| Add a task, post a board job | everyone with a person record |
+| Approve, decline or close tasks; add and complete projects; check board jobs | the group's convenors, the Treasurer, the Secretary |
+| Unapproved-tasks report | Treasurer, Bookkeeper, Secretary; Auditor reads |
+| Period overview, shortfall list, possible doubles | Treasurer, Bookkeeper; Auditor reads |
+| Exemptions | Treasurer, Secretary enter; Auditor reads |
+| Paper sheets | Treasurer, Bookkeeper, Secretary |
+| Withdraw an entry | the person for their own online entries in the open period; Treasurer and Secretary for any |
+
+Group roles come from the register's `group_memberships`: "convenor" is the membership's `group_role`, not the Convenor access level, and membership is as it stands at the time of the approval.
+
+House-sitters with a log-in and a person record can record hours and see "My hours"; whether they owe any follows `wh.roles_owing`.
+
+Carry-over (from the prototype): under `vacant_nonresident`, a person may use it in a period when they personally own a lot that is without residents for some of that period and they do not live on it; under `everyone`, anyone may. They choose to count an entry in the period it was worked in, the one before, or the one after, and it counts there only.
+
+Dates (builder's call): no future dates. The earliest date that can be recorded is the start of the previous period while today is within `wh.cutoff_days` of its end (an empty value keeps the previous period open), otherwise the start of the current period. The same limit applies to everyone; a paper sheet's limit counts from the day it was handed in. A neighbour may withdraw their own online entries while that date can still be recorded; the Treasurer and Secretary may withdraw any entry at any time, with a reason. There is no "billed" lock in this phase, because invoicing comes in M3.
+
+Exemptions (builder's call): the decision reference is short free text (up to 80 characters), and its help text says not to write reasons. The share is any value above 0 and up to 1.
+
+## Pages
+
+1. **Work hours** (`/work-hours`): this period's hours done out of owed, with a bar, what is left and why, and the entries, including hours someone else did for you. The job board nudge sits here when `wh.board_nudge` is on.
+2. **Record time** (`/work-hours/record`): date (no future dates; not before the earliest open date, which follows `wh.cutoff_days`), a task from the lists or a new task under a group's project, hours, note, "these hours count for someone else", and "count these hours in" when carry-over allows. The double-entry checks run before saving.
+3. **Task lists** (`/work-hours/tasks`): per group, projects and tasks; add a task; for convenors, tasks not yet approved, with approve, decline and close.
+4. **Period overview** (`/work-hours/periods/{start}`): the lots with their people, totals, and links to the shortfall list and the possible doubles.
+5. **Shortfall list** (`/work-hours/periods/{start}/shortfall`): the bills to enter in MYOB, one line per payer and lot: payer, lot, hours short, amount, and a description listing whose hours.
+6. **Possible doubles**: same person, day and task groups not yet looked at, and days over the maximum; withdraw the wrong line or keep all.
+7. **Unapproved tasks** (`/work-hours/periods/{start}/unapproved`), a report for the GM: the total hours recorded in the period against tasks nobody approved, then each such task with its group, project, when it was added, its hours and how many people recorded them. It names no one, because it goes before the whole meeting; the Treasurer can follow a task to its entries if needed. The period overview shows the total with a link.
+8. **Work-hours summary** (`/work-hours/periods/{start}/summary`), the GM dashboard described below.
+9. **Exemptions**, **Paper sheets** (with a printable sheet of 14 lines and this period's task codes), and the **Job board** (open jobs, my jobs, claim, check).
+
+## Reports for the GM
+
+Reports are dashboards that can be shown live during a General Meeting, and each one also prints cleanly to be filed with the minutes. They do not offer CSV downloads. On screen a report leads with its few key figures in large type and keeps its tables short enough to read from the back of the room; the print layout (Tailwind's `print:` variants) drops the navigation, shows the period, the date printed and the settings in force, and breaks pages between groups rather than inside a table.
+
+The module has two such reports: the unapproved tasks above, and a work-hours summary for the period. The summary shows hours owed, done and short across Bend, the hours per group, and the number of lots with a shortfall and the amount, without names. The period overview stays a working page for the finance team, because it names people.
+
+The module has no file downloads at all. The finance team enters the work-hours invoices in MYOB with the shortfall list open in BMS beside it, until the Xero connection in M3.
+
+## Go-live note
+
+`wh.cutoff_days` is still for the finance team to decide. Until they do, the Treasurer types it in on production with an empty value and the decision "Interim, treasurer, pending finance team", which keeps the previous period open for recording. The code needs no change when they decide: a new dated value takes over from its start date.
+
+## Uploads
+
+Paper-sheet scans and job photos are stored on the private local disk, outside `public/`, and served through a controller that checks the same ability as the page. Images only, with a size limit in the validation.
+
+## Tests and seed data
+
+Unit tests for the calculator, as above. Feature tests for each page and ability, including the double-entry warnings, the cut-off, the convenor emails (with no email to the person who added the task), declining and its effect on the hours, and withdrawal. A seeder in `modules/WorkHours/Seeders/` makes up projects, tasks, entries, an exemption and a paper sheet, and refuses production.
+
+## Left to the builder
+
+The exact column types and indexes, how the overview is paged or grouped on a phone, the wording of the notes (plain, as in the prototype), and whether the printable paper sheet is an HTML print page or a PDF (HTML first).

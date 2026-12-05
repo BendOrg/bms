@@ -1,0 +1,99 @@
+<?php
+
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Core\Models\PolicySetting;
+use Modules\Core\Seeders\CoreSeeder;
+use Modules\Core\Settings\PolicySettings;
+use Modules\Register\Seeders\RegisterSeeder;
+use Modules\WorkHours\Models\BoardJob;
+use Modules\WorkHours\Models\Entry;
+use Modules\WorkHours\Models\Exemption;
+use Modules\WorkHours\Models\PaperSheet;
+use Modules\WorkHours\Models\Project;
+use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Obligations\PeriodCalendar;
+use Modules\WorkHours\Reports\UnapprovedTasks;
+use Modules\WorkHours\Seeders\WorkHoursSeeder;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    config(['bms.seed_password' => 'made-up-seed-pass']);
+    $this->travelTo(CarbonImmutable::parse('2026-12-05 10:00'));
+    $this->seed(CoreSeeder::class);
+    $this->seed(RegisterSeeder::class);
+});
+
+it('refuses to run in production', function () {
+    app()->detectEnvironment(fn () => 'production');
+
+    expect(fn () => (new WorkHoursSeeder)->run())->toThrow(RuntimeException::class, 'production');
+    expect(Project::count())->toBe(0);
+});
+
+it('adds every work-hours setting from the design table, with the cut-off empty', function () {
+    $this->seed(WorkHoursSeeder::class);
+
+    $settings = app(PolicySettings::class);
+    expect($settings->get('wh.hours_per_period', '2026-12-05'))->toBe('24')
+        ->and($settings->get('wh.org_passon_to', '2026-12-05'))->toBe('BENCH')
+        ->and(trim($settings->get('wh.cutoff_days', '2026-12-05')))->toBe('')
+        ->and(PolicySetting::where('setting_key', 'like', 'wh.%')->distinct()->count('setting_key'))->toBe(20)
+        ->and(PolicySetting::where('setting_key', 'wh.rate_per_hour')->value('decision_ref'))->toBe('Made-up seed data');
+});
+
+it('seeds tasks, entries, an exemption, a paper sheet and two board jobs', function () {
+    $this->seed(WorkHoursSeeder::class);
+
+    expect(Task::where('name', 'Bend meetings')->whereNotNull('approved_at')->count())->toBe(1)
+        ->and(Project::count())->toBeGreaterThanOrEqual(3)
+        ->and(Task::whereNull('approved_at')->where('is_board', false)->count())->toBeGreaterThanOrEqual(1)
+        ->and(Entry::count())->toBeGreaterThan(10)
+        ->and(Entry::whereColumn('worker_person_id', '!=', 'credit_person_id')->count())->toBeGreaterThanOrEqual(1)
+        ->and(Exemption::where('decision_ref', 'CC 3 Mar 2026')->count())->toBe(1)
+        ->and(PaperSheet::where('ref', 'P-2026-001')->whereNull('scan_path')->count())->toBe(1)
+        ->and(Entry::whereNotNull('paper_sheet_id')->count())->toBeGreaterThanOrEqual(2)
+        ->and(BoardJob::where('state', 'open')->count())->toBe(1);
+
+    $claimed = BoardJob::where('state', 'claimed')->firstOrFail();
+    $entry = Entry::findOrFail($claimed->claim_entry_id);
+    expect($entry->task_id)->toBe($claimed->task_id)->and($entry->withdrawn_at)->toBeNull();
+});
+
+it('keeps every entry within the day maximum and the current and previous periods', function () {
+    $this->seed(WorkHoursSeeder::class);
+
+    $calendar = new PeriodCalendar(app(PolicySettings::class));
+    $current = $calendar->containing('2026-12-05');
+    $previous = $calendar->previous($current);
+
+    foreach (Entry::all() as $entry) {
+        expect($entry->work_date->toDateString())->toBeGreaterThanOrEqual($previous->start->toDateString())
+            ->and($entry->work_date->toDateString())->toBeLessThanOrEqual('2026-12-05');
+    }
+    $perDay = Entry::selectRaw('worker_person_id, work_date, sum(hours) as h')->groupBy('worker_person_id', 'work_date')->get();
+    expect($perDay->max('h'))->toBeLessThanOrEqual(16);
+});
+
+it('renders the overview for the Treasurer and has unapproved hours to report', function () {
+    $this->seed(WorkHoursSeeder::class);
+
+    $current = (new PeriodCalendar(app(PolicySettings::class)))->containing('2026-12-05');
+    $treasurer = User::where('email', 'treasurer@example.test')->firstOrFail();
+
+    $this->actingAs($treasurer)->get('/work-hours/periods/'.$current->key())->assertOk();
+    $this->actingAs($treasurer)->get('/work-hours')->assertOk();
+    $this->actingAs($treasurer)->get('/work-hours/board')->assertOk();
+    expect(UnapprovedTasks::for($current)['total'])->toBeGreaterThan(0);
+});
+
+it('adds nothing when run a second time', function () {
+    $this->seed(WorkHoursSeeder::class);
+    $counts = [Project::count(), Task::count(), Entry::count(), PolicySetting::count(), BoardJob::count()];
+
+    $this->seed(WorkHoursSeeder::class);
+
+    expect([Project::count(), Task::count(), Entry::count(), PolicySetting::count(), BoardJob::count()])->toBe($counts);
+});
