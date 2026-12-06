@@ -62,10 +62,24 @@ class Contact extends Authenticatable
         ];
     }
 
-    /** "First Last", read only. @return Attribute<string, never> */
+    /**
+     * "First Last", or "Organisation (First Last)" for an organisation, whose names are
+     * the person we write to. Read only. @return Attribute<string, never>
+     */
     protected function name(): Attribute
     {
-        return Attribute::get(fn (mixed $value, array $attributes) => trim(($attributes['first_name'] ?? '').' '.($attributes['last_name'] ?? '')));
+        return Attribute::get(function (mixed $value, array $attributes) {
+            $person = trim(($attributes['first_name'] ?? '').' '.($attributes['last_name'] ?? ''));
+            $organisation = trim((string) ($attributes['organisation_name'] ?? ''));
+
+            return $organisation === '' ? $person : "{$organisation} ({$person})";
+        });
+    }
+
+    /** An organisation, such as a trust that owns a lot. It never has a log-in. */
+    public function isOrganisation(): bool
+    {
+        return trim((string) $this->organisation_name) !== '';
     }
 
     /** @return BelongsTo<Contact, $this> */

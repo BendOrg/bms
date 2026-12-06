@@ -16,7 +16,7 @@
             <p class="text-sm">
                 Owner now:
                 @forelse ($owners as $owner)
-                    <b>{{ $owner->contact?->name ?? $owner->organisation->name }}</b>{{ $loop->last ? '' : ',' }}
+                    <b>{{ $owner->contact->name }}</b>{{ $loop->last ? '' : ',' }}
                 @empty
                     <span class="text-bend-soft">nobody on record</span>
                 @endforelse
@@ -32,32 +32,24 @@
             <p class="-mt-2 text-sm text-bend-soft">With the first choice, whoever owns the lot now stops owning it on this day and stays on the lot page as a past owner.</p>
 
             <fieldset class="flex flex-col gap-2 rounded-lg border border-bend-line p-3">
-                <legend class="px-1 text-sm font-semibold text-bend-teal-dark">A person</legend>
-                <label class="flex items-center gap-2 text-sm"><input type="radio" name="owner_kind" value="person" @checked(old('owner_kind', 'person') === 'person')> The new owner is a person</label>
+                <legend class="px-1 text-sm font-semibold text-bend-teal-dark">Someone on record</legend>
+                <label class="flex items-center gap-2 text-sm"><input type="radio" name="owner_kind" value="existing" @checked(old('owner_kind', 'existing') === 'existing')> The new owner is a person or organisation on record</label>
                 <x-input label="Who" type="select" name="contact_id" full>
-                    <option value="">Choose a person</option>
-                    @foreach ($people as $person)
-                        <option value="{{ $person->id }}" @selected((string) old('contact_id') === (string) $person->id)>{{ $person->last_name }}, {{ $person->first_name }}</option>
+                    <option value="">Choose a person or organisation</option>
+                    @foreach ($contacts as $contact)
+                        <option value="{{ $contact->id }}" @selected((string) old('contact_id') === (string) $contact->id)>{{ $contact->isOrganisation() ? $contact->name : $contact->last_name.', '.$contact->first_name }}</option>
                     @endforeach
                 </x-input>
             </fieldset>
 
             <fieldset class="flex flex-col gap-2 rounded-lg border border-bend-line p-3">
-                <legend class="px-1 text-sm font-semibold text-bend-teal-dark">An organisation</legend>
-                <label class="flex items-center gap-2 text-sm"><input type="radio" name="owner_kind" value="organisation" @checked(old('owner_kind') === 'organisation')> The new owner is an organisation</label>
-                <x-input label="Existing organisation" type="select" name="organisation_id" full>
-                    <option value="">A new one (type its name below)</option>
-                    @foreach ($organisations as $organisation)
-                        <option value="{{ $organisation->id }}" @selected((string) old('organisation_id') === (string) $organisation->id)>{{ $organisation->name }}</option>
-                    @endforeach
-                </x-input>
-                <x-input label="Name of a new organisation" name="organisation_name" maxlength="120" :value="old('organisation_name')" full />
-                <x-input label="Contact person (for a new organisation)" type="select" name="organisation_contact_id" full>
-                    <option value="">No contact person</option>
-                    @foreach ($people as $person)
-                        <option value="{{ $person->id }}" @selected((string) old('organisation_contact_id') === (string) $person->id)>{{ $person->last_name }}, {{ $person->first_name }}</option>
-                    @endforeach
-                </x-input>
+                <legend class="px-1 text-sm font-semibold text-bend-teal-dark">A new organisation</legend>
+                <label class="flex items-center gap-2 text-sm"><input type="radio" name="owner_kind" value="new_organisation" @checked(old('owner_kind') === 'new_organisation')> The new owner is an organisation not yet on record</label>
+                <x-input label="Name of the organisation" name="organisation_name" maxlength="120" :value="old('organisation_name')" full />
+                <p class="text-sm text-bend-soft">The person we write to at the organisation. Invoices go to them.</p>
+                <x-input label="First name" name="first_name" maxlength="100" :value="old('first_name')" full />
+                <x-input label="Last name" name="last_name" maxlength="100" :value="old('last_name')" full />
+                <x-input label="Email (if known)" type="email" name="email" maxlength="255" :value="old('email')" full />
             </fieldset>
 
             <div class="flex gap-2">

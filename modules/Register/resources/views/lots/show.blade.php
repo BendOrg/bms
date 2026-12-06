@@ -40,20 +40,11 @@
                 @endphp
                 <tr @class(['text-bend-soft' => $past]) @if ($past) data-past="true" @endif>
                     <td>
-                        @if ($owner->contact)
-                            @can('see-person', $owner->contact)
-                                <a href="/register/people/{{ $owner->contact_id }}" class="text-bend-teal underline">{{ $owner->contact->name }}</a>
-                            @else
-                                {{ $owner->contact->name }}
-                            @endcan
+                        @can('see-person', $owner->contact)
+                            <a href="/register/people/{{ $owner->contact_id }}" class="text-bend-teal underline">{{ $owner->contact->name }}</a>
                         @else
-                            {{ $owner->organisation->name }}
-                            @if ($owner->organisation->contact)
-                                <span class="text-sm text-bend-soft">(contact: {{ $owner->organisation->contact->name }})</span>
-                            @else
-                                <x-badge kind="warn">no contact person</x-badge>
-                            @endif
-                        @endif
+                            {{ $owner->contact->name }}
+                        @endcan
                     </td>
                     <td>{{ $owner->owned_from->format('j M Y') }}</td>
                     <td>{{ $owner->owned_to ? $owner->owned_to->format('j M Y') : 'now' }}</td>

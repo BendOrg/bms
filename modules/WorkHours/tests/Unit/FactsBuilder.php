@@ -99,10 +99,10 @@ final class FactsBuilder
         return $this;
     }
 
-    public function owner(int $lotId, ?int $personId, string $from, ?string $to = null, ?int $organisationId = null, bool $receivesInvoice = true): self
+    public function owner(int $lotId, int $contactId, string $from, ?string $to = null, bool $organisation = false, bool $receivesInvoice = true): self
     {
-        $name = $personId !== null ? "Person {$personId}" : "Organisation {$organisationId}";
-        $this->ownerships[] = new OwnershipFact($lotId, $personId, $organisationId, $name, $receivesInvoice, self::day($from), $to === null ? null : self::day($to));
+        $name = $organisation ? "Organisation {$contactId}" : "Person {$contactId}";
+        $this->ownerships[] = new OwnershipFact($lotId, $contactId, $organisation, $name, $receivesInvoice, self::day($from), $to === null ? null : self::day($to));
 
         return $this;
     }

@@ -11,7 +11,6 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Organisation;
 use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Obligations\Facts\ExemptionFact;
 use Modules\WorkHours\Obligations\Facts\LotFact;
@@ -69,16 +68,14 @@ final class PeriodFactsReader
             ->orderBy('id')
             ->get();
 
-        $organisations = Organisation::current()
-            ->whereIn('id', $owners->pluck('organisation_id')->filter()->unique()->values()->all())
-            ->get()->keyBy('id');
-
         $personIds = $occupancies->pluck('contact_id')
-            ->merge($owners->pluck('contact_id')->filter())
+            ->merge($owners->pluck('contact_id'))
             ->merge($exemptions->pluck('contact_id'))
             ->merge($entries->pluck('credit_contact_id'))
             ->unique()->values()->all();
-        $people = Contact::current()->whereIn('id', $personIds)->get()->keyBy('id');
+        $contacts = Contact::current()->whereIn('id', $personIds)->get()->keyBy('id');
+        // An organisation owns lots but neither lives nor works anywhere.
+        $people = $contacts->reject(fn (Contact $c): bool => $c->isOrganisation());
 
         $lotFacts = [];
         foreach ($lots as $lot) {
@@ -109,17 +106,15 @@ final class PeriodFactsReader
 
         $ownerships = [];
         foreach ($owners as $owner) {
-            $name = $owner->contact_id !== null
-                ? ($personFacts[$owner->contact_id] ?? null)?->name
-                : ($organisations[$owner->organisation_id] ?? null)?->name;
-            if ($name === null) {
+            $contact = $contacts[$owner->contact_id] ?? null;
+            if ($contact === null) {
                 continue;
             }
             $ownerships[] = new OwnershipFact(
                 $owner->lot_id,
                 $owner->contact_id,
-                $owner->organisation_id,
-                $name,
+                $contact->isOrganisation(),
+                $contact->name,
                 (bool) $owner->receives_invoice,
                 $this->day($owner->owned_from),
                 $this->lastDay($owner->owned_to),

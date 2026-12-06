@@ -9,11 +9,7 @@
         <td class="tabular-nums">{{ $lot->households_count }}</td>
         <td>
             @forelse ($row['owners'] as $owner)
-                @if ($owner->contact)
-                    <a href="/register/people/{{ $owner->contact_id }}" class="text-bend-teal underline">{{ $owner->contact->name }}</a>
-                @else
-                    {{ $owner->organisation->name }}
-                @endif
+                <a href="/register/people/{{ $owner->contact_id }}" class="text-bend-teal underline">{{ $owner->contact->name }}</a>
                 {!! $loop->last ? '' : '<br>' !!}
             @empty
                 <span class="text-bend-soft">no owner on record</span>

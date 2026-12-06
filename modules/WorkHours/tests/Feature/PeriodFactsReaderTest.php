@@ -10,7 +10,6 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Organisation;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Models\Task;
@@ -99,7 +98,7 @@ function pfrRegister(): array
     $buyer = pfrPerson('Buyer');
     $ownerB = pfrPerson('Owner');
     $other = pfrPerson('Other');
-    $org = Organisation::factory()->create(['name' => 'Made-up Housing Co-op']);
+    $org = Contact::factory()->organisation('Made-up Housing Co-op')->create(['first_name' => 'Jane', 'last_name' => 'Smith']);
 
     // The mover: tenant on lot 9 until the end of September, then on lot 2.
     pfrStay($mover, $hA, 'tenant', '2026-01-01', '2026-10-01');
@@ -115,7 +114,7 @@ function pfrRegister(): array
     LotOwner::factory()->create(['lot_id' => $lotA->id, 'contact_id' => $seller->id, 'owned_from' => '2010-01-01', 'owned_to' => '2026-09-01']);
     LotOwner::factory()->create(['lot_id' => $lotA->id, 'contact_id' => $buyer->id, 'owned_from' => '2026-09-01']);
     LotOwner::factory()->create(['lot_id' => $lotB->id, 'contact_id' => $ownerB->id, 'owned_from' => '2015-01-01']);
-    LotOwner::factory()->forOrganisation($org)->create(['lot_id' => $lotC->id, 'owned_from' => '2010-01-01']);
+    LotOwner::factory()->create(['lot_id' => $lotC->id, 'contact_id' => $org->id, 'owned_from' => '2010-01-01']);
     // Left out: ended before the period, withdrawn.
     LotOwner::factory()->create(['lot_id' => $lotB->id, 'contact_id' => $other->id, 'owned_from' => '2005-01-01', 'owned_to' => '2015-01-01']);
     LotOwner::factory()->create(['lot_id' => $lotB->id, 'contact_id' => $other->id, 'owned_from' => '2016-01-01'])->withdraw('Wrong lot');
@@ -182,10 +181,10 @@ it('reads the ownerships overlapping the period, with the invoice tick and the o
     $f = pfrRead();
 
     expect($f->ownerships)->toEqual([
-        new OwnershipFact($r['lotA']->id, $r['seller']->id, null, 'Seller Madeup', false, pfrDay('2010-01-01'), pfrDay('2026-08-31')),
-        new OwnershipFact($r['lotA']->id, $r['buyer']->id, null, 'Buyer Madeup', true, pfrDay('2026-09-01'), null),
-        new OwnershipFact($r['lotB']->id, $r['ownerB']->id, null, 'Owner Madeup', true, pfrDay('2015-01-01'), null),
-        new OwnershipFact($r['lotC']->id, null, $r['org']->id, 'Made-up Housing Co-op', true, pfrDay('2010-01-01'), null),
+        new OwnershipFact($r['lotA']->id, $r['seller']->id, false, 'Seller Madeup', false, pfrDay('2010-01-01'), pfrDay('2026-08-31')),
+        new OwnershipFact($r['lotA']->id, $r['buyer']->id, false, 'Buyer Madeup', true, pfrDay('2026-09-01'), null),
+        new OwnershipFact($r['lotB']->id, $r['ownerB']->id, false, 'Owner Madeup', true, pfrDay('2015-01-01'), null),
+        new OwnershipFact($r['lotC']->id, $r['org']->id, true, 'Made-up Housing Co-op (Jane Smith)', true, pfrDay('2010-01-01'), null),
     ]);
 });
 
@@ -243,7 +242,7 @@ it('gives the overview the mover split', function () {
         ->and($a->notes)->toContain('also owed hours in another lot this period')
         ->and(pfrLine($o->lots, $r['lotA']->id)->billTo)->toBe('Buyer Madeup')
         ->and($org->kind)->toBe('organisation')
-        ->and($org->billTo)->toBe('Made-up Housing Co-op')
+        ->and($org->billTo)->toBe('Made-up Housing Co-op (Jane Smith)')
         ->and($org->amount)->toBe(1200.0);
 });
 
@@ -261,7 +260,7 @@ it('reads one query per table', function () {
         array_values(array_filter($queries, fn (string $sql): bool => ! str_contains($sql, 'policy_settings'))));
 
     expect($tables)->toHaveCount(count(array_unique($tables)))
-        ->and($tables)->toContain('lots', 'households', 'occupancies', 'lot_owners', 'contacts', 'organisations', 'wh_exemptions', 'wh_entries', 'wh_tasks');
+        ->and($tables)->toContain('lots', 'households', 'occupancies', 'lot_owners', 'contacts', 'wh_exemptions', 'wh_entries', 'wh_tasks');
 });
 
 it('refuses a period that is not one of the calendar\'s', function () {

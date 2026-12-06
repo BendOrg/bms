@@ -166,7 +166,7 @@ final class ObligationCalculator
 
         foreach ($f->lots as $lot) {
             $payer = $this->payer($f, $lot->id);
-            if ($payer === null || $payer->organisationId !== null || $payer->personId !== $personId) {
+            if ($payer === null || $payer->isOrganisation || $payer->contactId !== $personId) {
                 continue;
             }
             $vacant = $this->vacantDays($f, $lot->id);
@@ -247,7 +247,7 @@ final class ObligationCalculator
     private function lotLine(PeriodFacts $f, LotFact $lot, array &$spare): LotLine
     {
         $payer = $this->payer($f, $lot->id);
-        $organisation = $payer !== null && $payer->organisationId !== null;
+        $organisation = $payer !== null && $payer->isOrganisation;
         $orgBilling = $organisation ? $this->orgBilling() : null;
         $notBilled = $orgBilling === 'none';
         $perPerson = $organisation ? $orgBilling === 'residents' : $this->billsEachPerson();
@@ -255,7 +255,7 @@ final class ObligationCalculator
         $people = $this->residentLines($f, $lot, $orgBilling === 'all_hours' || $notBilled);
 
         $kind = $organisation ? 'organisation' : 'residents';
-        if (! $organisation && $payer?->personId !== null) {
+        if (! $organisation && $payer !== null) {
             $vacant = $this->vacantDays($f, $lot->id);
             if ($vacant > 0) {
                 $people[] = $this->vacantOwnerLine($f, $payer, $vacant, $spare);
@@ -287,7 +287,7 @@ final class ObligationCalculator
             $payer !== null => $payer->ownerName,
             default => 'no owner recorded',
         };
-        $payerPersonId = $notBilled || $perPerson ? null : $payer?->personId;
+        $payerPersonId = $notBilled || $perPerson || $organisation ? null : $payer?->contactId;
 
         return new LotLine($lot, $kind, $billTo, $payerPersonId, $people, $owed, $done, $short, $amount, $passOn, $passOnTo, $notes);
     }
@@ -355,7 +355,7 @@ final class ObligationCalculator
      */
     private function vacantOwnerLine(PeriodFacts $f, OwnershipFact $owner, int $vacant, array &$spare): PersonLine
     {
-        $ownerId = (int) $owner->personId;
+        $ownerId = $owner->contactId;
         $owed = $this->vacantHours($f, $vacant);
         $spare[$ownerId] ??= max(0.0, ($f->hoursDone[$ownerId] ?? 0.0) - $this->owed($f, $ownerId)->hours);
         $done = round(min($spare[$ownerId], $owed), 2);

@@ -8,13 +8,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('organisations', function (Blueprint $table) {
-            $table->id();
-            $table->string('name', 120);
-            $table->foreignId('contact_id')->nullable()->constrained('contacts');
-            $this->housekeeping($table);
-        });
-
         Schema::create('lots', function (Blueprint $table) {
             $table->id();
             $table->string('lot_no', 20)->unique();
@@ -28,8 +21,7 @@ return new class extends Migration
         Schema::create('lot_owners', function (Blueprint $table) {
             $table->id();
             $table->foreignId('lot_id')->constrained('lots');
-            $table->foreignId('contact_id')->nullable()->constrained('contacts');
-            $table->foreignId('organisation_id')->nullable()->constrained('organisations');
+            $table->foreignId('contact_id')->constrained('contacts');
             $table->date('owned_from');
             $table->date('owned_to')->nullable();
             $this->housekeeping($table);
@@ -52,7 +44,6 @@ return new class extends Migration
         Schema::dropIfExists('households');
         Schema::dropIfExists('lot_owners');
         Schema::dropIfExists('lots');
-        Schema::dropIfExists('organisations');
     }
 
     private function housekeeping(Blueprint $table): void

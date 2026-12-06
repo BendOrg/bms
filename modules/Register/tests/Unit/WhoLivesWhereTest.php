@@ -8,7 +8,6 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Organisation;
 use Modules\Register\Register\WhoLivesWhere;
 use Tests\TestCase;
 
@@ -51,12 +50,11 @@ it('ignores a withdrawn occupancy', function () {
         ->and($where->residentsOf($household, Carbon::parse('2026-02-01')))->toBeEmpty();
 });
 
-it('lists owners on a day, including an organisation with a contact person', function () {
+it('lists owners on a day, including an organisation', function () {
     $lot = Lot::factory()->create();
-    $contact = Contact::factory()->create();
-    $org = Organisation::factory()->create(['contact_id' => $contact->id]);
+    $org = Contact::factory()->organisation()->create();
     $past = LotOwner::factory()->create(['lot_id' => $lot->id, 'owned_from' => '2020-01-01', 'owned_to' => '2026-05-01']);
-    $current = LotOwner::factory()->forOrganisation($org)->create(['lot_id' => $lot->id, 'owned_from' => '2026-05-01']);
+    $current = LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $org->id, 'owned_from' => '2026-05-01']);
 
     $where = new WhoLivesWhere;
 
@@ -64,7 +62,7 @@ it('lists owners on a day, including an organisation with a contact person', fun
 
     $owners = $where->ownersOf($lot, Carbon::parse('2026-05-01'));
     expect($owners->pluck('id')->all())->toBe([$current->id])
-        ->and($owners->first()->organisation->contact->id)->toBe($contact->id);
+        ->and($owners->first()->contact->isOrganisation())->toBeTrue();
 });
 
 it('gives a neighbour the lots they live on, sit for or own, and no others', function () {

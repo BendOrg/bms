@@ -9,7 +9,6 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Organisation;
 
 uses(RefreshDatabase::class);
 
@@ -46,8 +45,8 @@ it('lists lots by house number, numerically', function () {
 it('shows owners, residents per household and the agreement on each row', function () {
     overviewUser(AccessLevel::Treasurer);
     [$lot, $household] = overviewLot('5', 'Resident', 'Landlordson');
-    $org = Organisation::factory()->create(['name' => 'Made-up Housing Co']);
-    LotOwner::factory()->forOrganisation($org)->create(['lot_id' => $lot->id]);
+    $org = Contact::factory()->organisation('Made-up Housing Co')->create();
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $org->id]);
     ElectricityAgreement::factory()->create(['household_id' => $household->id]);
 
     $this->get('/register')->assertOk()

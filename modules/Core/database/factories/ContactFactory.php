@@ -74,6 +74,15 @@ class ContactFactory extends Factory
         ]);
     }
 
+    /** An organisation, written to through the factory's person, with no log-in. */
+    public function organisation(string $name = 'Made-up Trust'): static
+    {
+        return $this->withoutLogin()->state(fn (array $attributes) => [
+            'organisation_name' => $name,
+            'birth_date' => null,
+        ]);
+    }
+
     public function level(AccessLevel $level): static
     {
         return $this->state(fn (array $attributes) => [

@@ -16,7 +16,6 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Organisation;
 use RuntimeException;
 
 /**
@@ -115,14 +114,14 @@ class RegisterSeeder extends Seeder
         $tenant = $this->made('Tenant', 'Example');
         $this->occupy($tenant, $homes[5], 'tenant', '2024-07-01');
 
-        $contact = $this->made('Contact', 'Example');
-        $org = new Organisation;
-        $org->name = 'Made-up Housing Co-op';
-        $org->contact_id = $contact->id;
+        // The co-op's contact person has a contact of their own, as well as the co-op's.
+        $this->made('Contact', 'Example');
+        $org = $this->made('Contact', 'Example', email: 'housing.coop@example.test');
+        $org->organisation_name = 'Made-up Housing Co-op';
         $org->save();
         $coopTenant = $this->made('Coop', 'Placeholder');
         $this->occupy($coopTenant, $households['21Main'], 'tenant', '2025-01-10');
-        $this->owns($lots['21'], null, '2020-01-01', $org);
+        $this->owns($lots['21'], $org, '2020-01-01');
 
         $visitor = $this->made('Visitor', 'Fiction');
         $this->occupy($visitor, $homes[1], 'visitor', '2026-11-20', expectedUntil: '2026-12-20');
@@ -216,12 +215,12 @@ class RegisterSeeder extends Seeder
     }
 
     /** A made-up contact with no log-in. */
-    private function made(string $first, string $last, ?string $birth = null): Contact
+    private function made(string $first, string $last, ?string $birth = null, ?string $email = null): Contact
     {
         $contact = new Contact;
         $contact->first_name = "Made-up {$first}";
         $contact->last_name = $last;
-        $contact->email = strtolower("{$first}.{$last}").'@example.test';
+        $contact->email = $email ?? strtolower("{$first}.{$last}").'@example.test';
         $contact->password = null;
         $contact->access_level = AccessLevel::None;
         $contact->phone = $this->nextPhone();
@@ -251,12 +250,11 @@ class RegisterSeeder extends Seeder
         return $occupancy;
     }
 
-    private function owns(Lot $lot, ?Contact $contact, string $from, ?Organisation $org = null): void
+    private function owns(Lot $lot, Contact $contact, string $from): void
     {
         $owner = new LotOwner;
         $owner->lot_id = $lot->id;
-        $owner->contact_id = $contact?->id;
-        $owner->organisation_id = $org?->id;
+        $owner->contact_id = $contact->id;
         $owner->owned_from = $from;
         $owner->save();
     }

@@ -49,7 +49,7 @@ function ovOrgLot(float $doneA, float $doneB): FactsBuilder
         ->person(1)->person(2)
         ->stay(1, 10, 'tenant', '2020-01-01', null, 1)
         ->stay(2, 10, 'tenant', '2020-01-01', null, 2)
-        ->owner(10, null, '2010-01-01', null, 7)
+        ->owner(10, 7, '2010-01-01', null, true)
         ->done(1, $doneA)->done(2, $doneB);
 }
 
@@ -152,7 +152,7 @@ it('lets one adult\'s extra hours cover another\'s in the household when the rul
 it('bills the owner marked as receiving the invoice', function () {
     $f = FactsBuilder::halfYear()->person(1)->person(2)
         ->stay(1, 10, 'owner', '2020-01-01')
-        ->owner(10, 1, '2020-01-01', null, null, false)
+        ->owner(10, 1, '2020-01-01', null, false, false)
         ->owner(10, 2, '2020-01-01')
         ->build();
 

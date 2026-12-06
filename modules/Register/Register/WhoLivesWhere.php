@@ -52,7 +52,7 @@ class WhoLivesWhere
         $day = $this->day($on);
 
         return LotOwner::current()
-            ->with(['contact', 'organisation.contact'])
+            ->with('contact')
             ->where('lot_id', $lot->id)
             ->where('owned_from', '<=', $day)
             ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $day))
@@ -88,7 +88,7 @@ class WhoLivesWhere
         $day = $this->day($on);
 
         return LotOwner::current()
-            ->with(['contact', 'organisation.contact'])
+            ->with('contact')
             ->where('owned_from', '<=', $day)
             ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $day))
             ->orderBy('id')

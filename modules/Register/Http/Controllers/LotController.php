@@ -41,7 +41,7 @@ class LotController extends Controller
 
         return view('register::lots.show', [
             'lot' => $lot,
-            'owners' => LotOwner::current()->where('lot_id', $lot->id)->with(['contact', 'organisation.contact'])
+            'owners' => LotOwner::current()->where('lot_id', $lot->id)->with('contact')
                 ->orderByDesc('owned_from')->orderByDesc('id')->get(),
             'households' => $households,
             'today' => $on->toDateString(),

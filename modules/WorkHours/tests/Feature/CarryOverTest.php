@@ -10,7 +10,6 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Organisation;
 use Modules\WorkHours\Entries\CarryOver;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
@@ -130,7 +129,7 @@ it('does not allow an owner who also stays on the lot, or an organisation owner'
     $carryOver = app(CarryOver::class);
 
     $organisationLot = Lot::factory()->create(['lot_no' => '73', 'street_no' => '73']);
-    LotOwner::factory()->forOrganisation(Organisation::factory()->create())->create(['lot_id' => $organisationLot->id, 'owned_from' => '2015-01-01']);
+    LotOwner::factory()->create(['lot_id' => $organisationLot->id, 'contact_id' => Contact::factory()->organisation()->create()->id, 'owned_from' => '2015-01-01']);
     $member = Contact::factory()->create();
 
     expect($carryOver->allowed($stayer->id, coPeriod()))->toBeFalse()

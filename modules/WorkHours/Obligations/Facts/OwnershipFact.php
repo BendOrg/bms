@@ -5,14 +5,15 @@ namespace Modules\WorkHours\Obligations\Facts;
 use Carbon\CarbonImmutable;
 
 /**
- * A person or an organisation owning a lot, from one day to another (open when still owned).
+ * A contact owning a lot, from one day to another (open when still owned). The owner is an
+ * organisation when its contact has an organisation name.
  */
 final readonly class OwnershipFact
 {
     public function __construct(
         public int $lotId,
-        public ?int $personId,
-        public ?int $organisationId,
+        public int $contactId,
+        public bool $isOrganisation,
         public string $ownerName,
         public bool $receivesInvoice,
         public CarbonImmutable $from,

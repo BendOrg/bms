@@ -15,6 +15,7 @@ return new class extends Migration
             $table->id();
             $table->string('first_name', 100);
             $table->string('last_name', 100);
+            $table->string('organisation_name', 120)->nullable();
             $table->date('birth_date')->nullable();
             // Unique, but MariaDB allows many nulls: children and others without email are contacts too.
             $table->string('email')->nullable()->unique();

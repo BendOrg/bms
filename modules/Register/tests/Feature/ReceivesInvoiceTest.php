@@ -119,7 +119,7 @@ it('ticks the new owner after a sale', function () {
     $buyer = Contact::factory()->create(['first_name' => 'Buyer', 'last_name' => 'Owner']);
 
     $this->post("/register/lots/{$lot->id}/owners", [
-        'mode' => 'replace', 'owner_kind' => 'person', 'contact_id' => $buyer->id, 'owned_from' => '2025-03-01',
+        'mode' => 'replace', 'owner_kind' => 'existing', 'contact_id' => $buyer->id, 'owned_from' => '2025-03-01',
     ])->assertSessionHasNoErrors();
 
     $new = LotOwner::current()->where('lot_id', $lot->id)->where('contact_id', $buyer->id)->firstOrFail();

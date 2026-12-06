@@ -80,7 +80,7 @@ class LotOverview
     {
         $texts = [$row['lot']->lot_no, $row['lot']->street_no];
         foreach ($row['owners'] as $owner) {
-            $texts[] = $owner->contact?->name ?? $owner->organisation?->name;
+            $texts[] = $owner->contact?->name;
         }
         foreach ($row['households'] as $entry) {
             $texts[] = $entry['household']->label;

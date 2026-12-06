@@ -30,9 +30,6 @@ class LotOwner extends Model
     protected static function booted(): void
     {
         static::saving(function (self $owner) {
-            if (($owner->contact_id === null) === ($owner->organisation_id === null)) {
-                throw new InvalidArgumentException('An owner is either a person or an organisation, not both and not neither.');
-            }
             if ($owner->owned_to !== null && $owner->owned_to->lt($owner->owned_from)) {
                 throw new InvalidArgumentException('Ownership cannot end before it starts.');
             }
@@ -118,11 +115,5 @@ class LotOwner extends Model
     public function contact(): BelongsTo
     {
         return $this->belongsTo(Contact::class);
-    }
-
-    /** @return BelongsTo<Organisation, $this> */
-    public function organisation(): BelongsTo
-    {
-        return $this->belongsTo(Organisation::class);
     }
 }
