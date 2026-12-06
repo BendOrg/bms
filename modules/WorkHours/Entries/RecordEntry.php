@@ -116,6 +116,7 @@ class RecordEntry
 
         return Contact::query()
             ->whereNull('withdrawn_at')
+            ->people()
             ->where('id', '!=', $person->id)
             ->where(fn ($q) => $q->whereIn('id', $housemates)->orWhereIn('id', $caredFor))
             ->orderBy('first_name')->orderBy('last_name')
@@ -135,6 +136,9 @@ class RecordEntry
             $worker = Contact::query()->whereNull('withdrawn_at')->find((int) $workerId);
             if ($worker === null) {
                 throw ValidationException::withMessages(['worker_contact_id' => 'Pick the person who did the work.']);
+            }
+            if ($worker->isOrganisation()) {
+                throw ValidationException::withMessages(['worker_contact_id' => 'An organisation cannot work hours. Pick the person who did the work.']);
             }
 
             return $worker;
@@ -159,6 +163,9 @@ class RecordEntry
 
         if ($credit === null) {
             throw ValidationException::withMessages(['credit_contact_id' => 'These hours can count only for someone in your household or someone you care for.']);
+        }
+        if ($credit->isOrganisation()) {
+            throw ValidationException::withMessages(['credit_contact_id' => 'Hours cannot count for an organisation. Pick a person.']);
         }
 
         return $credit;
@@ -187,7 +194,7 @@ class RecordEntry
 
     private function sheetPerson(PaperSheet $sheet): Contact
     {
-        $person = $sheet->contact_id === null ? null : Contact::query()->whereNull('withdrawn_at')->find($sheet->contact_id);
+        $person = $sheet->contact_id === null ? null : Contact::query()->whereNull('withdrawn_at')->people()->find($sheet->contact_id);
         if ($person === null) {
             throw ValidationException::withMessages(['paper_sheet_id' => 'The person this sheet belongs to is not on the register.']);
         }

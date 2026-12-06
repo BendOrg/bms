@@ -208,3 +208,20 @@ it('names the looked-after person, not "you", when a carer views their details',
 
     $this->get('/me')->assertOk()->assertSee('About you')->assertSee('your phone')->assertSee('Where you live');
 });
+
+it('says who sees the details, carers included, and names the person on the auditor\'s read-only page', function () {
+    $carer = editSelf();
+    $child = Contact::factory()->child($carer)->create(['first_name' => 'Little', 'last_name' => 'One']);
+
+    $this->actingAs($carer)->get('/me')->assertOk()
+        ->assertSee('Only you, the people who look after you, the Secretary and the finance team see your phone, email and date of birth.')
+        ->assertDontSee('Only the Secretary and the finance team');
+    $this->actingAs($carer)->get("/me?person={$child->id}")->assertOk()
+        ->assertSee("Only Little, the people who look after Little (you among them), the Secretary and the finance team see Little's phone, email and date of birth.", false);
+
+    $auditor = editSelf(AccessLevel::Auditor, ['email' => 'auditor@example.test']);
+    $ward = Contact::factory()->child($auditor)->create(['first_name' => 'Tiny', 'last_name' => 'Two']);
+    $this->actingAs($auditor)->get("/me?person={$ward->id}")->assertOk()
+        ->assertSee('About Tiny Two')->assertDontSee('About you');
+    $this->actingAs($auditor)->get('/me')->assertOk()->assertSee('About you');
+});

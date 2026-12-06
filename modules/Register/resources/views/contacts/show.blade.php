@@ -170,15 +170,17 @@
             </x-card>
         @endif
 
-        <x-section-heading tone="amber">Withdraw</x-section-heading>
-        <x-card tone="amber" class="max-w-2xl">
-            <p class="mb-2 text-sm text-bend-soft">For a contact entered by mistake. Someone who lived or owned here is not withdrawn: move them out or end the ownership instead.</p>
-            <form method="POST" action="/contacts/{{ $contact->id }}/withdraw" class="flex flex-wrap items-end gap-3">
-                @csrf
-                @method('PATCH')
-                <x-input label="Reason (the contact stays in the audit trail)" name="reason" required maxlength="200" />
-                <x-button variant="danger">Withdraw this contact</x-button>
-            </form>
-        </x-card>
+        @unless ($contact->is(auth()->user()))
+            <x-section-heading tone="amber">Withdraw</x-section-heading>
+            <x-card tone="amber" class="max-w-2xl">
+                <p class="mb-2 text-sm text-bend-soft">For a contact entered by mistake. Someone who lives or owns here now, or is due to move in or take over a lot, cannot be withdrawn: move them out or end the ownership first.</p>
+                <form method="POST" action="/contacts/{{ $contact->id }}/withdraw" class="flex flex-wrap items-end gap-3">
+                    @csrf
+                    @method('PATCH')
+                    <x-input label="Reason (the contact stays in the audit trail)" name="reason" required maxlength="200" />
+                    <x-button variant="danger">Withdraw this contact</x-button>
+                </form>
+            </x-card>
+        @endunless
     @endcan
 @endsection

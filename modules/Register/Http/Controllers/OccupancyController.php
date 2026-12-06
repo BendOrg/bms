@@ -5,6 +5,7 @@ namespace Modules\Register\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +35,7 @@ class OccupancyController extends Controller
 
         return view('register::occupancies.move-in', [
             'household' => $household,
-            'people' => Contact::current()->orderBy('last_name')->orderBy('first_name')->get(),
+            'people' => Contact::current()->people()->orderBy('last_name')->orderBy('first_name')->get(),
             'roles' => Occupancy::ROLES,
             'hasAgreement' => $household->electricityAgreements()->exists(),
             'settingError' => $settingError,
@@ -52,7 +53,11 @@ class OccupancyController extends Controller
         $latest = $this->latestMoveIn();
 
         $data = $request->validate([
-            'contact_id' => ['nullable', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')],
+            'contact_id' => ['nullable', Rule::exists('contacts', 'id')->whereNull('withdrawn_at'), function (string $attribute, mixed $value, Closure $fail) {
+                if (Contact::query()->find((int) $value)?->isOrganisation()) {
+                    $fail('An organisation cannot live on a lot. Choose a person, such as the one we write to for it.');
+                }
+            }],
             'first_name' => ['nullable', 'required_without:contact_id', 'string', 'max:100'],
             'last_name' => ['nullable', 'required_without:contact_id', 'string', 'max:100'],
             'email' => ['nullable', 'email', 'max:255'],
@@ -79,7 +84,7 @@ class OccupancyController extends Controller
 
         $occupancy = DB::transaction(function () use ($data, $household) {
             if (! empty($data['contact_id'])) {
-                $person = Contact::current()->findOrFail($data['contact_id']);
+                $person = Contact::current()->people()->findOrFail($data['contact_id']);
                 $alreadyHere = Occupancy::current()
                     ->where('contact_id', $person->id)
                     ->where('household_id', $household->id)

@@ -4,6 +4,7 @@ namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -53,7 +54,11 @@ class PaperSheetController extends Controller
         Gate::authorize('manage-paper-sheets');
 
         $data = $request->validate([
-            'contact_id' => ['required', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')],
+            'contact_id' => ['required', Rule::exists('contacts', 'id')->whereNull('withdrawn_at'), function (string $attribute, mixed $value, Closure $fail) {
+                if (Contact::query()->find((int) $value)?->isOrganisation()) {
+                    $fail('A paper sheet belongs to a person, not an organisation.');
+                }
+            }],
             'received_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'hours_on_sheet' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:9999.99'],
             'scan' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,heic', 'max:5120'],
@@ -219,17 +224,19 @@ class PaperSheetController extends Controller
         return redirect('/work-hours/paper/'.$sheet->id)->with('status', 'Sheet '.$sheet->ref.' is withdrawn. It stays listed, marked withdrawn.');
     }
 
-    /** A sheet to print: blank, your own, or (for those who manage sheets) anyone's. */
+    /** A sheet to print: blank, your own, that of someone you look after, or (for those who manage sheets) anyone's. */
     public function print(Request $request, PeriodCalendar $calendar)
     {
         $user = $request->user();
         $person = null;
         $requested = $request->query('person');
         if (is_string($requested) && $requested !== '') {
-            $person = is_numeric($requested) ? Contact::query()->whereNull('withdrawn_at')->find((int) $requested) : null;
+            $person = is_numeric($requested) ? Contact::query()->whereNull('withdrawn_at')->people()->find((int) $requested) : null;
             abort_if($person === null, 404);
             $own = $user->id === $person->id;
-            abort_unless($own || Gate::forUser($user)->allows('manage-paper-sheets'), 403);
+            // A current carer prints the sheet of the person they look after; a former resident only their own.
+            $carer = ! $user->isFormerResident() && $user->isCarerOf($person);
+            abort_unless($own || $carer || Gate::forUser($user)->allows('manage-paper-sheets'), 403);
         }
 
         $tasks = Task::query()->open()
@@ -256,6 +263,6 @@ class PaperSheetController extends Controller
     /** @return Collection<int, Contact> */
     private function people(): Collection
     {
-        return Contact::query()->whereNull('withdrawn_at')->orderBy('first_name')->orderBy('last_name')->get();
+        return Contact::query()->whereNull('withdrawn_at')->people()->orderBy('first_name')->orderBy('last_name')->get();
     }
 }

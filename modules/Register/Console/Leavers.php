@@ -47,6 +47,10 @@ class Leavers extends Command
             if ($endedOn !== null) {
                 $this->makeFormerResident($contact, $endedOn);
                 $left++;
+            } elseif ($contact->isFormerResident() && Connection::never($contact)) {
+                // Set by hand for someone never connected: there is no last day, so the clock starts today.
+                $this->makeFormerResident($contact, $today, never: true);
+                $left++;
             }
         }
 
@@ -65,17 +69,18 @@ class Leavers extends Command
         return self::SUCCESS;
     }
 
-    private function makeFormerResident(Contact $contact, CarbonImmutable $endedOn): void
+    private function makeFormerResident(Contact $contact, CarbonImmutable $endedOn, bool $never = false): void
     {
-        DB::transaction(function () use ($contact, $endedOn) {
+        DB::transaction(function () use ($contact, $endedOn, $never) {
             $old = $contact->access_level;
             $day = $endedOn->toDateString();
             $contact->access_level = AccessLevel::FormerResident;
             $contact->left_on = $day;
             $contact->save();
             if ($old === AccessLevel::FormerResident) {
-                AuditTrail::record('core', 'left_bend',
-                    "{$contact->name}, already a Former resident, left Bend on {$day}.", $contact,
+                AuditTrail::record('core', 'left_bend', $never
+                    ? "{$contact->name}, a Former resident never connected to Bend, counts as leaving on {$day}."
+                    : "{$contact->name}, already a Former resident, left Bend on {$day}.", $contact,
                     ['left_on' => null], ['left_on' => $day]);
             } else {
                 AuditTrail::record('core', 'level_change',

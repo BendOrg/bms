@@ -294,19 +294,45 @@ it('gives a Former resident set by hand the day they left, and switches them off
     expect($handSet->fresh()->active)->toBeFalse();
 });
 
-it('leaves alone a Former resident set by hand who is still connected or was never connected', function () {
+it('leaves alone a Former resident set by hand who is still connected', function () {
     leavingSettings();
     $stillHere = Contact::factory()->level(AccessLevel::FormerResident)->create();
     leaverStay($stillHere);
-    $never = Contact::factory()->level(AccessLevel::FormerResident)->create();
 
     runLeavers();
     $this->travelTo(CarbonImmutable::parse('2028-03-10 02:30', 'Australia/Sydney'));
     runLeavers();
 
-    foreach ([$stillHere, $never] as $contact) {
-        expect($contact->fresh()->left_on)->toBeNull()
-            ->and($contact->fresh()->active)->toBeTrue()
-            ->and($contact->fresh()->access_level)->toBe(AccessLevel::FormerResident);
-    }
+    expect($stillHere->fresh()->left_on)->toBeNull()
+        ->and($stillHere->fresh()->active)->toBeTrue()
+        ->and($stillHere->fresh()->access_level)->toBe(AccessLevel::FormerResident);
+});
+
+it('gives a Former resident set by hand who was never connected today as the day they left, and switches them off on time', function () {
+    leavingSettings();
+    $never = Contact::factory()->level(AccessLevel::FormerResident)->create();
+    // Someone at another level who was never connected (an off-site helper, say) is not a leaver.
+    $helper = Contact::factory()->level(AccessLevel::Neighbour)->create();
+
+    runLeavers();
+
+    $never->refresh();
+    expect($never->access_level)->toBe(AccessLevel::FormerResident)
+        ->and($never->left_on->toDateString())->toBe('2027-03-10')
+        ->and($never->active)->toBeTrue()
+        ->and(AuditEntry::where('action', 'left_bend')->where('subject_id', $never->id)->count())->toBe(1)
+        ->and(AuditEntry::where('action', 'level_change')->where('subject_id', $never->id)->count())->toBe(0)
+        ->and($helper->fresh()->access_level)->toBe(AccessLevel::Neighbour);
+
+    $entries = AuditEntry::count();
+    runLeavers();
+    expect(AuditEntry::count())->toBe($entries)->and($never->fresh()->left_on->toDateString())->toBe('2027-03-10');
+
+    $this->travelTo(CarbonImmutable::parse('2027-06-09 02:30', 'Australia/Sydney'));
+    runLeavers();
+    expect($never->fresh()->active)->toBeTrue();
+
+    $this->travelTo(CarbonImmutable::parse('2027-06-10 02:30', 'Australia/Sydney'));
+    runLeavers();
+    expect($never->fresh()->active)->toBeFalse();
 });

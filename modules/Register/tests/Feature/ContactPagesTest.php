@@ -551,3 +551,42 @@ it('lets the bulk add give a log-in to someone whose email their organisation sh
         ->and(Contact::where('login_email', 'jane@example.test')->sole()->isOrganisation())->toBeFalse();
     Mail::assertSent(Invitation::class, 1);
 });
+
+it('never lets staff withdraw their own contact, and hides the control on their own page', function () {
+    $user = contactStaff(AccessLevel::Treasurer);
+
+    $this->get("/contacts/{$user->id}")->assertOk()->assertDontSee('Withdraw this contact');
+    $this->patch("/contacts/{$user->id}/withdraw", ['reason' => 'Typed twice'])->assertForbidden();
+
+    $user->refresh();
+    expect($user->withdrawn_at)->toBeNull()->and($user->access_level)->toBe(AccessLevel::Treasurer);
+
+    // Someone else's page still has it.
+    $other = Contact::factory()->create();
+    $this->get("/contacts/{$other->id}")->assertOk()->assertSee('Withdraw this contact');
+});
+
+it('refuses to make a contact with carer links or a stay an organisation', function () {
+    contactStaff();
+    $child = Contact::factory()->withoutLogin()->create(['first_name' => 'Kid', 'last_name' => 'Madeup']);
+    $carer = Contact::factory()->withoutLogin()->create(['first_name' => 'Carer', 'last_name' => 'Madeup']);
+    CarerLink::factory()->create(['contact_id' => $child->id, 'carer_contact_id' => $carer->id, 'from' => '2020-01-01']);
+    $tenant = Contact::factory()->withoutLogin()->create(['first_name' => 'Tenant', 'last_name' => 'Madeup']);
+    Occupancy::factory()->create(['contact_id' => $tenant->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+
+    foreach ([$child, $carer] as $contact) {
+        $this->patch("/contacts/{$contact->id}/edit", ['organisation_name' => 'Made-up Trust', 'first_name' => $contact->first_name, 'last_name' => 'Madeup'])
+            ->assertSessionHasErrors(['organisation_name' => 'This contact has a carer or looks after someone, so it cannot be an organisation: end those links first, or add the organisation as a contact of its own.']);
+    }
+    $this->patch("/contacts/{$tenant->id}/edit", ['organisation_name' => 'Made-up Trust', 'first_name' => 'Tenant', 'last_name' => 'Madeup'])
+        ->assertSessionHasErrors(['organisation_name' => 'This contact lives on a lot, so it cannot be an organisation: move them out first, or add the organisation as a contact of its own.']);
+
+    foreach ([$child, $carer, $tenant] as $contact) {
+        expect($contact->fresh()->organisation_name)->toBeNull();
+    }
+
+    // Once the stay is over, the contact may become one.
+    $moved = Contact::factory()->withoutLogin()->create();
+    Occupancy::factory()->create(['contact_id' => $moved->id, 'role' => 'tenant', 'moved_in' => '2020-01-01', 'moved_out' => '2021-01-01']);
+    $this->patch("/contacts/{$moved->id}/edit", ['organisation_name' => 'Made-up Trust', 'first_name' => 'Jo', 'last_name' => 'Madeup'])->assertSessionHasNoErrors();
+});

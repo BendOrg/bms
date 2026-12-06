@@ -85,3 +85,16 @@ it('refuses giving an organisation contact a level on its page', function () {
         ->assertSessionHasErrors(['access_level' => 'An organisation contact cannot have a log-in.']);
     expect($org->fresh()->access_level)->toBe(AccessLevel::None);
 });
+
+it('leaves organisations out of the move-in list and refuses to move one in', function () {
+    (new PolicySetting(['setting_key' => 'wh.roles_owing', 'value' => 'owner,tenant,family', 'effective_from' => '2026-01-01', 'decision_ref' => 'Test']))->save();
+    $this->actingAs(Contact::factory()->level(AccessLevel::Secretary)->create());
+    $household = Household::factory()->create();
+    $organisation = Contact::factory()->organisation('Made-up Bench Trust')->create(['first_name' => 'Jane', 'last_name' => 'Smith']);
+
+    $this->get("/register/households/{$household->id}/move-in")->assertOk()->assertDontSee('Smith, Jane');
+
+    $this->post("/register/households/{$household->id}/move-in", ['contact_id' => $organisation->id, 'role' => 'owner', 'moved_in' => '2026-02-01'])
+        ->assertSessionHasErrors(['contact_id' => 'An organisation cannot live on a lot. Choose a person, such as the one we write to for it.']);
+    expect(Occupancy::query()->count())->toBe(0);
+});

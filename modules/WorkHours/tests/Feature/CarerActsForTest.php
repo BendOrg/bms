@@ -145,7 +145,7 @@ it('mails a declined task to both carers of a child with no email, and says whos
     Mail::assertSent(TaskDeclined::class, fn (TaskDeclined $m) => $m->hasTo($mum->email));
     Mail::assertSent(TaskDeclined::class, fn (TaskDeclined $m) => $m->hasTo($dad->email));
 
-    $html = (new TaskDeclined($task->fresh(), $child))->render();
+    $html = (new TaskDeclined($task->fresh(), own: false, lookedAfter: [$child], pages: [$child]))->render();
     expect($html)->toContain('Kiki Kid')->toContain('/work-hours?person='.$child->id);
 });
 
@@ -168,4 +168,63 @@ it('sends log-in mails to the contact\'s own address, never to their carers', fu
     Mail::assertNotSent(Invitation::class, fn ($m) => $m->hasTo($carer->email));
     Mail::assertNotSent(PasswordLink::class, fn ($m) => $m->hasTo($carer->email));
     Mail::assertNotSent(LoginEmailChanged::class, fn ($m) => $m->hasTo($carer->email));
+});
+
+it('lets a current carer print the pre-filled paper sheet of the person they look after', function () {
+    [$carer, $tenant, $link] = caLookedAfter();
+
+    $this->actingAs($carer)->get('/work-hours/paper/print?person='.$tenant->id)->assertOk()->assertSee('Terry Tenant');
+
+    // A former resident prints only their own, even for someone they still look after.
+    $carer->access_level = AccessLevel::FormerResident;
+    $carer->save();
+    $this->actingAs($carer->fresh())->get('/work-hours/paper/print?person='.$tenant->id)->assertForbidden();
+
+    // Once the link has ended, the sheet is no longer theirs to print.
+    $other = Contact::factory()->level(AccessLevel::Neighbour)->create();
+    CarerLink::factory()->create(['contact_id' => $tenant->id, 'carer_contact_id' => $other->id, 'from' => '2020-01-01', 'to' => '2027-01-01']);
+    $this->actingAs($other)->get('/work-hours/paper/print?person='.$tenant->id)->assertForbidden();
+});
+
+it('sends a carer who worked hours for the child they look after one declined-task mail, about the child\'s record', function () {
+    Mail::fake();
+    $project = Project::factory()->create();
+    $convenor = caTenant();
+    GroupMembership::factory()->create(['contact_id' => $convenor->id, 'group_id' => $project->group_id, 'group_role' => 'convenor']);
+    $mum = Contact::factory()->level(AccessLevel::Neighbour)->create();
+    $child = Contact::factory()->child($mum)->create(['first_name' => 'Kiki', 'last_name' => 'Kid']);
+    $task = Task::factory()->create(['project_id' => $project->id, 'added_by' => $mum->id, 'approved_by' => null, 'approved_at' => null]);
+    Entry::factory()->create(['task_id' => $task->id, 'worker_contact_id' => $mum->id, 'credit_contact_id' => $child->id, 'work_date' => '2027-01-12']);
+
+    $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up: not group work'])->assertSessionHasNoErrors();
+
+    Mail::assertSent(TaskDeclined::class, 1);
+    Mail::assertSent(TaskDeclined::class, function (TaskDeclined $mail) use ($mum, $child) {
+        $html = $mail->render();
+
+        return $mail->hasTo($mum->email)
+            && str_contains($html, 'Hours you worked on it that counted for Kiki Kid no longer count')
+            && str_contains($html, '/work-hours?person='.$child->id)
+            && ! str_contains($html, 'your record');
+    });
+});
+
+it('tells a worker whose hours counted for someone else that they stay on that person\'s record', function () {
+    Mail::fake();
+    $project = Project::factory()->create();
+    $convenor = caTenant();
+    GroupMembership::factory()->create(['contact_id' => $convenor->id, 'group_id' => $project->group_id, 'group_role' => 'convenor']);
+    $worker = caTenant(['first_name' => 'Wanda', 'last_name' => 'Worker']);
+    $housemate = caTenant(['first_name' => 'Hal', 'last_name' => 'Housemate']);
+    $task = Task::factory()->create(['project_id' => $project->id, 'added_by' => $worker->id, 'approved_by' => null, 'approved_at' => null]);
+    Entry::factory()->create(['task_id' => $task->id, 'worker_contact_id' => $worker->id, 'credit_contact_id' => $housemate->id, 'work_date' => '2027-01-12']);
+
+    $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up: not group work'])->assertSessionHasNoErrors();
+
+    Mail::assertSent(TaskDeclined::class, 2);
+    Mail::assertSent(TaskDeclined::class, fn (TaskDeclined $mail) => $mail->hasTo($worker->email)
+        && str_contains($mail->render(), "They stay on Hal Housemate's record")
+        && ! str_contains($mail->render(), 'your record'));
+    Mail::assertSent(TaskDeclined::class, fn (TaskDeclined $mail) => $mail->hasTo($housemate->email)
+        && str_contains($mail->render(), 'They stay on your record'));
 });

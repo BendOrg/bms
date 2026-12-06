@@ -59,25 +59,50 @@ class TaskNotifier
         }
     }
 
+    /**
+     * One mail per person, however many lines and roles they have on the task. Each says whose hours
+     * they were: the reader's own, ones they worked that counted for someone else, or those of someone
+     * they look after (whose notices come to their carers when they have no email).
+     */
     public function declined(Task $task): void
     {
         $task->loadMissing('project.group');
 
-        $people = $task->entries()->whereNull('withdrawn_at')->get(['worker_contact_id', 'credit_contact_id'])
-            ->flatMap(fn ($entry) => [$entry->worker_contact_id, $entry->credit_contact_id])
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
-
-        // A notice about someone's own hours: it goes to them, or to their carers when they have no email.
+        $entries = $task->entries()->whereNull('withdrawn_at')->get(['worker_contact_id', 'credit_contact_id']);
+        $ids = $entries->flatMap(fn ($entry) => [$entry->worker_contact_id, $entry->credit_contact_id])->filter()->unique()->values()->all();
         // Having a log-in does not matter here; it does for convenors, who are asked to act in BMS.
-        $contacts = Contact::query()->whereIn('id', $people)->whereNull('withdrawn_at')->orderBy('id')->get();
+        $contacts = Contact::query()->whereIn('id', $ids)->whereNull('withdrawn_at')->get()->keyBy('id');
 
-        foreach ($contacts as $person) {
-            foreach ($person->mailTo() as $recipient) {
-                $this->send($recipient, new TaskDeclined($task, $recipient->id === $person->id ? null : $person), $task);
+        /** @var array<int, array{to: Contact, own: bool, workedFor: array<int, Contact>, lookedAfter: array<int, Contact>}> $letters */
+        $letters = [];
+        $letter = function (Contact $to) use (&$letters): void {
+            $letters[$to->id] ??= ['to' => $to, 'own' => false, 'workedFor' => [], 'lookedAfter' => []];
+        };
+
+        foreach ($entries as $entry) {
+            $worker = $contacts->get($entry->worker_contact_id);
+            $credit = $contacts->get($entry->credit_contact_id ?? $entry->worker_contact_id);
+            foreach (array_filter([$worker, $credit]) as $person) {
+                foreach ($person->mailTo() as $to) {
+                    $letter($to);
+                    if ($credit !== null && $to->id === $credit->id) {
+                        // Hours that count for the reader, whoever worked them.
+                        $letters[$to->id]['own'] = true;
+                    } elseif ($credit !== null && $worker !== null && $to->id === $worker->id) {
+                        $letters[$to->id]['workedFor'][$credit->id] = $credit;
+                    } else {
+                        $letters[$to->id]['lookedAfter'][$person->id] = $person;
+                    }
+                }
             }
+        }
+
+        foreach ($letters as $letter) {
+            $to = $letter['to'];
+            // Someone already named as having had the reader's work credited to them is not named twice.
+            $lookedAfter = array_diff_key($letter['lookedAfter'], $letter['workedFor']);
+            $pages = array_filter($letter['workedFor'] + $lookedAfter, fn (Contact $person) => $to->isCarerOf($person));
+            $this->send($to, new TaskDeclined($task, $letter['own'], array_values($letter['workedFor']), array_values($lookedAfter), array_values($pages)), $task);
         }
     }
 

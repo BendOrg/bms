@@ -6,6 +6,7 @@ namespace Modules\Core\Models;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -131,6 +132,16 @@ class Contact extends Authenticatable
     }
 
     /**
+     * Only people: an organisation never lives on a lot, works or owes hours.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopePeople(Builder $query): void
+    {
+        $query->where(fn (Builder $q) => $q->whereNull($this->qualifyColumn('organisation_name'))->orWhere($this->qualifyColumn('organisation_name'), ''));
+    }
+
+    /**
      * The carers and parents who look after this contact on the day (today when none is given):
      * a current link, and a carer who is not withdrawn.
      *
@@ -162,7 +173,6 @@ class Contact extends Authenticatable
             && CarerLink::query()->inForce($on)->where('carer_contact_id', $this->id)->where('contact_id', $other->id)->exists();
     }
 
-    /** @return HasMany<GroupMembership, $this> */
     /**
      * Who gets the general notices meant for this contact: the contact itself when it has an email,
      * otherwise each current carer with an email (each gets a copy), otherwise nobody. A withdrawn
@@ -183,6 +193,7 @@ class Contact extends Authenticatable
         return $this->carers()->filter(fn (Contact $carer) => trim((string) $carer->email) !== '')->values();
     }
 
+    /** @return HasMany<GroupMembership, $this> */
     public function memberships(): HasMany
     {
         return $this->hasMany(GroupMembership::class)->whereNull('group_memberships.withdrawn_at');

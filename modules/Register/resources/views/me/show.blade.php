@@ -22,7 +22,7 @@
             @if ($readOnly)
                 {{-- The auditor reads and never changes anything, their own details included. --}}
                 <div class="flex flex-col gap-4">
-                    <x-section-heading tone="orange">About you</x-section-heading>
+                    <x-section-heading tone="orange">{{ $isSelf ? 'About you' : 'About '.$person->name }}</x-section-heading>
                     <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
                         <dt class="text-bend-soft">Name</dt><dd>{{ $person->name }}</dd>
                         <dt class="text-bend-soft">Date of birth</dt><dd>{{ $person->birth_date?->format('j M Y') ?? 'Not recorded' }}</dd>
@@ -56,9 +56,9 @@
                 </div>
                 <x-input label="Postal address (if not living at Bend)" name="address" maxlength="500" full :value="old('address', $person->address)" />
                 @if ($isSelf)
-                    <p class="text-sm text-bend-soft">Only the Secretary and the finance team see your phone, email and date of birth. Your email is also what you log in with; changing it changes your log-in, and the old address gets a notice.</p>
+                    <p class="text-sm text-bend-soft">Only you, the people who look after you, the Secretary and the finance team see your phone, email and date of birth. Your email is also what you log in with; changing it changes your log-in, and the old address gets a notice.</p>
                 @else
-                    <p class="text-sm text-bend-soft">Only the Secretary and the finance team see {{ $person->first_name }}'s phone, email and date of birth.</p>
+                    <p class="text-sm text-bend-soft">Only {{ $person->first_name }}, the people who look after {{ $person->first_name }} (you among them), the Secretary and the finance team see {{ $person->first_name }}'s phone, email and date of birth.</p>
                 @endif
 
                 @if ($showGroups)

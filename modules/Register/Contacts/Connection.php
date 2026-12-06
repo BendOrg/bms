@@ -47,6 +47,12 @@ final class Connection
      *
      * @return list<array{0: string, 1: ?string}>
      */
+    /** Whether the contact never lived, owned or looked after someone here, at any time. */
+    public static function never(Contact $contact): bool
+    {
+        return self::ownSpans($contact->id) === [] && self::carerSpans($contact->id) === [];
+    }
+
     private static function ownSpans(int $contactId): array
     {
         $spans = [];

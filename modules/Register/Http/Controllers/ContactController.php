@@ -173,6 +173,8 @@ class ContactController extends Controller
     {
         Gate::authorize('edit-register');
         $contact = Contact::current()->findOrFail($contact);
+        // Withdrawing removes the log-in, and nobody changes their own level.
+        abort_if($contact->is($request->user()), 403, 'You cannot withdraw your own contact.');
 
         $message = 'Give a reason for withdrawing this contact.';
         $data = $request->validate(['reason' => ['required', 'string', 'max:200']], ['reason.required' => $message]);
@@ -239,6 +241,25 @@ class ContactController extends Controller
             ->orderBy('last_name')->orderBy('first_name')->get();
     }
 
+    /** Why the person cannot become an organisation: a carer link that has not ended, or a stay that has not. */
+    private function organisationProblem(Contact $contact): ?string
+    {
+        $today = now()->timezone('Australia/Sydney')->toDateString();
+        $notEnded = fn (string $column) => fn ($q) => $q->whereNull($column)->orWhere($column, '>', $today);
+
+        $linked = CarerLink::query()->whereNull('withdrawn_at')->where($notEnded('to'))
+            ->where(fn ($q) => $q->where('contact_id', $contact->id)->orWhere('carer_contact_id', $contact->id))
+            ->exists();
+        if ($linked) {
+            return 'This contact has a carer or looks after someone, so it cannot be an organisation: end those links first, or add the organisation as a contact of its own.';
+        }
+        if (Occupancy::current()->where('contact_id', $contact->id)->where($notEnded('moved_out'))->exists()) {
+            return 'This contact lives on a lot, so it cannot be an organisation: move them out first, or add the organisation as a contact of its own.';
+        }
+
+        return null;
+    }
+
     /** @return array<string, mixed> */
     private function validated(Request $request, ?Contact $contact): array
     {
@@ -247,6 +268,15 @@ class ContactController extends Controller
                 // The person behind an organisation logs in as themselves, so a contact with a log-in is never one.
                 if (trim((string) $value) !== '' && $contact?->hasLogin()) {
                     $fail('A contact with a log-in cannot be an organisation: add the organisation as a contact of its own.');
+
+                    return;
+                }
+                // An organisation never lives on a lot and has no carers, so a person who does cannot become one.
+                if (trim((string) $value) !== '' && $contact !== null && ! $contact->isOrganisation()) {
+                    $problem = $this->organisationProblem($contact);
+                    if ($problem !== null) {
+                        $fail($problem);
+                    }
                 }
             }],
             'first_name' => ['required', 'string', 'max:100'],
