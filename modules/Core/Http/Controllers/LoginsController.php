@@ -120,6 +120,8 @@ class LoginsController extends Controller
     public function level(Request $request, Contact $user)
     {
         Gate::authorize('change-level', $user);
+        // A withdrawn contact never holds a log-in.
+        abort_if($user->withdrawn_at !== null, 422, 'A withdrawn contact cannot be given a log-in.');
 
         // Taking a log-in away (level None) is not done here; withdrawing the contact does it.
         $data = $request->validate(['access_level' => ['required', Rule::enum(AccessLevel::class)->except([AccessLevel::None]), new LoginEmailRule($user)]]);

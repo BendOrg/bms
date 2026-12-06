@@ -10,6 +10,8 @@ use Modules\Core\Access\AccessLevel;
 use Modules\Core\Contacts\LoginEmailRule;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
+use Modules\Register\Models\Group;
+use Modules\Register\Models\GroupMembership;
 use Modules\WorkHours\tests\Feature\RulesFixture;
 
 uses(RefreshDatabase::class);
@@ -244,4 +246,45 @@ it('lets the register add a contact whose email another contact already uses', f
 
     $added = Contact::where('last_name', 'Contact')->sole();
     expect($added->email)->toBe('jane@example.test')->and($added->hasLogin())->toBeFalse();
+});
+
+it('shows a former resident no groups and ignores groups they send', function () {
+    $former = Contact::factory()->level(AccessLevel::FormerResident)->create();
+    $kept = Group::factory()->create(['name' => 'Made-up kept group']);
+    $other = Group::factory()->create(['name' => 'Made-up other group']);
+    $membership = GroupMembership::create(['contact_id' => $former->id, 'group_id' => $kept->id]);
+
+    $this->actingAs($former)->get('/me')->assertOk()
+        ->assertDontSee("Groups you're part of")->assertDontSee('name="groups_sent"', false)
+        ->assertDontSee('Made-up other group');
+
+    $form = ['first_name' => $former->first_name, 'last_name' => $former->last_name, 'email' => $former->email, 'phone' => '0400 000 999'];
+    $this->patch('/me', $form + ['groups_sent' => '1', 'groups' => [$other->id]])->assertSessionHasNoErrors();
+    $this->post('/me/confirm', $form + ['groups_sent' => '1'])->assertSessionHasNoErrors();
+
+    expect($former->fresh()->phone)->toBe('0400 000 999')
+        ->and($membership->fresh()->withdrawn_at)->toBeNull()
+        ->and(GroupMembership::where('contact_id', $former->id)->where('group_id', $other->id)->exists())->toBeFalse();
+});
+
+it('keeps a former resident to their own details, not those of someone they looked after', function () {
+    $former = Contact::factory()->level(AccessLevel::FormerResident)->create();
+    $child = Contact::factory()->child($former)->create(['phone' => '0400 000 111']);
+
+    $this->actingAs($former)->get("/me?person={$child->id}")->assertForbidden();
+    $this->patch("/me?person={$child->id}", ['first_name' => 'X', 'last_name' => 'Y', 'phone' => '0400 000 222'])->assertForbidden();
+    $this->post("/me/correction?person={$child->id}", ['where_i_live' => 'Elsewhere'])->assertForbidden();
+
+    expect($child->fresh()->phone)->toBe('0400 000 111')->and($child->fresh()->first_name)->not->toBe('X');
+    $this->get("/me?person={$former->id}")->assertOk();
+});
+
+it('refuses to give a withdrawn contact a log-in level', function () {
+    $this->actingAs(Contact::factory()->level(AccessLevel::Secretary)->create());
+    $gone = Contact::factory()->withoutLogin()->create(['email' => 'gone@example.test']);
+    $gone->withdraw('Added twice');
+
+    $this->patch("/logins/{$gone->id}/level", ['access_level' => 'neighbour'])->assertStatus(422);
+
+    expect($gone->fresh()->access_level)->toBe(AccessLevel::None);
 });

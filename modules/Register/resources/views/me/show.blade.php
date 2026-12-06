@@ -22,7 +22,7 @@
             <form method="POST" action="/me{{ $action }}" class="flex flex-col gap-4">
                 @csrf
                 @method('PATCH')
-                <input type="hidden" name="groups_sent" value="1">
+                @if ($showGroups)<input type="hidden" name="groups_sent" value="1">@endif
                 <x-section-heading tone="orange">About you</x-section-heading>
                 <div class="flex flex-wrap gap-2">
                     <x-input label="First name" name="first_name" required maxlength="100" :value="old('first_name', $person->first_name)" />
@@ -39,8 +39,10 @@
                 <x-input label="Date of birth (only you, the Secretary and the finance team see this)" type="date" name="birth_date" full :value="old('birth_date', $person->birth_date?->toDateString())" />
                 <p class="text-sm text-bend-soft">Only the Secretary and the finance team see your phone, email and date of birth.@if ($isSelf && $emailEditable) Your email is also what you log in with; changing it changes your log-in, and the old address gets a notice.@endif</p>
 
-                <x-section-heading tone="orange">Groups you're part of</x-section-heading>
-                @include('register::partials.groups-field', ['groups' => $groups, 'memberOf' => $memberOf])
+                @if ($showGroups)
+                    <x-section-heading tone="orange">Groups you're part of</x-section-heading>
+                    @include('register::partials.groups-field', ['groups' => $groups, 'memberOf' => $memberOf])
+                @endif
 
                 <div><x-button>Save</x-button></div>
             </form>

@@ -12,7 +12,7 @@
     <x-card tone="teal" class="max-w-xl">
         <form method="POST" action="/me/confirm" class="flex flex-col gap-4">
             @csrf
-            <input type="hidden" name="groups_sent" value="1">
+            @if ($showGroups)<input type="hidden" name="groups_sent" value="1">@endif
             <p class="text-bend-soft">We've brought your details over from the old system. Please check them: you only need to do this once. Change anything that is not right. Later you can change your details any time under <b>My details</b>.</p>
 
             <x-section-heading tone="orange">About you</x-section-heading>
@@ -37,8 +37,10 @@
             </div>
             <p class="text-sm text-bend-soft">Only the Secretary and the finance team see your phone and email. Your email is also what you log in with.</p>
 
-            <x-section-heading tone="orange">Groups you're part of</x-section-heading>
-            @include('register::partials.groups-field', ['groups' => $groups, 'memberOf' => $memberOf])
+            @if ($showGroups)
+                <x-section-heading tone="orange">Groups you're part of</x-section-heading>
+                @include('register::partials.groups-field', ['groups' => $groups, 'memberOf' => $memberOf])
+            @endif
 
             <div><x-button>All correct, save</x-button></div>
         </form>
