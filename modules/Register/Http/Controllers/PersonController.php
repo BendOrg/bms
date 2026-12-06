@@ -12,6 +12,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Contacts\LoginEmailRule;
 use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Logins\InviteUser;
 use Modules\Core\Models\Contact;
@@ -103,16 +104,17 @@ class PersonController extends Controller
         // once someone has set a password the address is theirs, or an editor could take the account over.
         $newLoginEmail = null;
         $asked = array_key_exists('email', $data)
-            && ($data['email'] === null ? $person->email !== null : Str::lower($data['email']) !== Str::lower((string) $person->email));
-        if ($person->access_level !== AccessLevel::None && $asked) {
+            && ($data['email'] === null ? $person->email !== null : $data['email'] !== Str::lower((string) $person->email));
+        if ($person->hasLogin() && array_key_exists('email', $data) && ! $asked) {
+            // The same address in other letters: a log-in's email changes only through ChangeLoginEmail.
+            unset($data['email']);
+        }
+        if ($person->hasLogin() && $asked) {
             if ($person->password_set_at !== null) {
                 throw ValidationException::withMessages(['email' => 'They have already set a password; they change their email on My details.']);
             }
-            if ($data['email'] === null) {
-                throw ValidationException::withMessages(['email' => 'This person has a log-in, which is by email, so the email cannot be blank.']);
-            }
             // The log-in's email changes through ChangeLoginEmail, which tells the old address.
-            $newLoginEmail = Str::lower($data['email']);
+            $newLoginEmail = $data['email'];
             unset($data['email']);
         }
 
@@ -145,7 +147,7 @@ class PersonController extends Controller
         if ($email === '') {
             throw ValidationException::withMessages(['email' => 'Add an email address to this person first: the log-in is by email.']);
         }
-        if (Contact::query()->whereRaw('LOWER(email) = ?', [$email])->where('id', '!=', $person->id)->exists()) {
+        if (LoginEmailRule::loginWithEmail($email, $person->id) !== null) {
             throw ValidationException::withMessages(['email' => "Another log-in already uses {$email}."]);
         }
 
@@ -219,7 +221,8 @@ class PersonController extends Controller
         $data = $request->validate([
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
-            'email' => ['nullable', 'email', 'max:255', Rule::unique('contacts', 'email')->ignore($person?->id)],
+            // Contacts without a log-in may share an email; a log-in's email changes through ChangeLoginEmail.
+            'email' => ['nullable', 'email', 'max:255', new LoginEmailRule($person)],
             'phone' => ['nullable', 'string', 'max:50'],
             'mobile' => ['nullable', 'string', 'max:50'],
             'address' => ['nullable', 'string', 'max:500'],
@@ -230,7 +233,6 @@ class PersonController extends Controller
             'first_name.required' => 'A first name is needed.',
             'last_name.required' => 'A last name is needed.',
             'email.email' => 'Give a valid email address.',
-            'email.unique' => 'Another contact already uses this email.',
             'birth_date.date_format' => 'Give the birth date as year-month-day.',
             'birth_date.before_or_equal' => 'A birth date cannot be in the future.',
             'carer_contact_id.not_in' => 'A person cannot be looked after by themselves.',
@@ -246,7 +248,8 @@ class PersonController extends Controller
                 continue;
             }
             $value = trim((string) ($data[$key] ?? ''));
-            $out[$key] = $value === '' ? null : $value;
+            // Emails are kept in lower case, as log-ins are.
+            $out[$key] = $value === '' ? null : ($key === 'email' ? Str::lower($value) : $value);
         }
         if ($person === null || $request->exists('carer_contact_id')) {
             $out['carer_contact_id'] = empty($data['carer_contact_id']) ? null : (int) $data['carer_contact_id'];

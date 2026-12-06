@@ -13,15 +13,28 @@ enum AccessLevel: string
     case Auditor = 'auditor';
     case SapphsKeeper = 'sapphs_keeper';
     case None = 'none';
+    case FormerResident = 'former_resident';
 
     /**
-     * The levels that are a log-in, which is every level but None.
+     * The levels that are a log-in, which is every level but None. Former resident is one:
+     * it signs in, to its own pages only.
      *
      * @return list<self>
      */
     public static function logins(): array
     {
         return array_values(array_filter(self::cases(), fn (self $level) => $level !== self::None));
+    }
+
+    /**
+     * The levels an invitation gives. Nobody is invited as a former resident: the nightly
+     * job sets that level when someone leaves.
+     *
+     * @return list<self>
+     */
+    public static function invitable(): array
+    {
+        return array_values(array_filter(self::logins(), fn (self $level) => $level !== self::FormerResident));
     }
 
     public function label(): string
@@ -36,6 +49,7 @@ enum AccessLevel: string
             self::Auditor => 'Auditor',
             self::SapphsKeeper => 'SAPPHS keeper',
             self::None => 'No log-in',
+            self::FormerResident => 'Former resident',
         };
     }
 }

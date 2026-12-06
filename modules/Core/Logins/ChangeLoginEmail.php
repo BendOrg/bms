@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Contacts\LoginEmailRule;
 use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Models\Contact;
 
@@ -24,7 +25,8 @@ class ChangeLoginEmail
         if (Str::lower($old) === $new) {
             return;
         }
-        if (Contact::query()->whereRaw('LOWER(email) = ?', [$new])->where('id', '!=', $user->id)->exists()) {
+        // Only another log-in counts: contacts without one may share the address.
+        if ($user->hasLogin() && LoginEmailRule::loginWithEmail($new, $user->id) !== null) {
             throw ValidationException::withMessages(['email' => "Another log-in already uses {$new}."]);
         }
 

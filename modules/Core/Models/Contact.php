@@ -14,6 +14,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Database\Factories\ContactFactory;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Register\Models\GroupMembership;
@@ -27,9 +28,12 @@ use Modules\Register\Models\GroupMembership;
 class Contact extends Authenticatable
 {
     /** @use HasFactory<ContactFactory> */
-    use HasFactory, Notifiable, RecordsAudit;
+    use HasFactory, Notifiable, RecordsAudit {
+        RecordsAudit::withdraw as private withdrawRecord;
+    }
 
-    protected $attributes = ['active' => true, 'access_level' => 'neighbour'];
+    /** As the database: a new contact has no log-in until someone gives it a level. */
+    protected $attributes = ['active' => true, 'access_level' => 'none'];
 
     protected $table = 'contacts';
 
@@ -70,6 +74,7 @@ class Contact extends Authenticatable
             'birth_date' => 'date',
             'details_confirmed_at' => 'datetime',
             'withdrawn_at' => 'datetime',
+            'left_on' => 'date',
         ];
     }
 
@@ -84,6 +89,36 @@ class Contact extends Authenticatable
             $organisation = trim((string) ($attributes['organisation_name'] ?? ''));
 
             return $organisation === '' ? $person : "{$organisation} ({$person})";
+        });
+    }
+
+    /** Whether the contact has a log-in: any level but None. A switched-off log-in is still a log-in. */
+    public function hasLogin(): bool
+    {
+        return $this->access_level !== AccessLevel::None;
+    }
+
+    /** A log-in kept for someone who left Bend: their own details and hours only. */
+    public function isFormerResident(): bool
+    {
+        return $this->access_level === AccessLevel::FormerResident;
+    }
+
+    /**
+     * Withdraws the contact. One that has a log-in loses it first (level None), so a withdrawn
+     * contact never holds a log-in and its email no longer counts against another log-in's.
+     */
+    public function withdraw(string $reason): void
+    {
+        DB::transaction(function () use ($reason) {
+            if ($this->hasLogin()) {
+                $old = $this->access_level;
+                $this->access_level = AccessLevel::None;
+                $this->save();
+                AuditTrail::record('core', 'level_change', "{$this->name}'s log-in ({$old->label()}) was removed because the contact is withdrawn.", $this,
+                    ['access_level' => $old->value], ['access_level' => AccessLevel::None->value]);
+            }
+            $this->withdrawRecord($reason);
         });
     }
 

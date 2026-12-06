@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\AccessLevel;
@@ -54,7 +55,7 @@ class OccupancyController extends Controller
             'contact_id' => ['nullable', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')],
             'first_name' => ['nullable', 'required_without:contact_id', 'string', 'max:100'],
             'last_name' => ['nullable', 'required_without:contact_id', 'string', 'max:100'],
-            'email' => ['nullable', 'email', 'max:255', Rule::unique('contacts', 'email')],
+            'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
             'role' => ['required', Rule::in(array_keys(Occupancy::ROLES))],
             'moved_in' => ['required', 'date_format:Y-m-d', "before_or_equal:{$latest}"],
@@ -62,7 +63,6 @@ class OccupancyController extends Controller
         ], [
             'first_name.required_without' => 'Choose someone from the list, or type a first name.',
             'last_name.required_without' => 'Choose someone from the list, or type a last name.',
-            'email.unique' => 'Another contact already uses this email.',
             'role.required' => 'Choose how they live here.',
             'role.in' => 'Choose how they live here.',
             'moved_in.required' => 'Give the moving-in date as year-month-day.',
@@ -93,7 +93,9 @@ class OccupancyController extends Controller
                 $person = new Contact;
                 $person->first_name = trim($data['first_name']);
                 $person->last_name = trim($data['last_name']);
-                $person->email = $this->blankToNull($data['email'] ?? null);
+                $email = $this->blankToNull($data['email'] ?? null);
+                // No log-in, so it may share an email with another contact. Kept in lower case, as log-ins are.
+                $person->email = $email === null ? null : Str::lower($email);
                 $person->phone = $this->blankToNull($data['phone'] ?? null);
                 $person->access_level = AccessLevel::None;
                 $person->save();

@@ -17,7 +17,7 @@ function takeEmailJustBeforeSave(string $email): void
 {
     Contact::saving(function () use ($email) {
         if (! DB::table('contacts')->where('email', $email)->exists()) {
-            DB::table('contacts')->insert(['first_name' => 'Made-up', 'last_name' => 'Racer', 'email' => $email, 'password' => 'x', 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('contacts')->insert(['first_name' => 'Made-up', 'last_name' => 'Racer', 'access_level' => 'neighbour', 'email' => $email, 'password' => 'x', 'created_at' => now(), 'updated_at' => now()]);
         }
     });
 }

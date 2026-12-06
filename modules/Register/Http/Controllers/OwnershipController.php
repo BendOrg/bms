@@ -7,6 +7,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\AccessLevel;
@@ -45,7 +46,8 @@ class OwnershipController extends Controller
             'organisation_name' => ['required_if:owner_kind,new_organisation', 'nullable', 'string', 'max:120'],
             'first_name' => ['required_if:owner_kind,new_organisation', 'nullable', 'string', 'max:100'],
             'last_name' => ['required_if:owner_kind,new_organisation', 'nullable', 'string', 'max:100'],
-            'email' => ['nullable', 'email', 'max:255', Rule::unique('contacts', 'email')],
+            // An organisation has no log-in, so it may share the email of its person's own contact.
+            'email' => ['nullable', 'email', 'max:255'],
             'owned_from' => ['required', 'date_format:Y-m-d'],
         ], [
             'mode.required' => 'Say whether the new owner replaces the current owners or is also an owner.',
@@ -55,7 +57,6 @@ class OwnershipController extends Controller
             'first_name.required_if' => 'Give the first name of the person we write to at the organisation.',
             'last_name.required_if' => 'Give the last name of the person we write to at the organisation.',
             'email.email' => 'Give a valid email for the organisation, or leave it empty.',
-            'email.unique' => 'Another contact already uses this email.',
             'owned_from.required' => 'Give the date they became owner as year-month-day.',
             'owned_from.date_format' => 'Give the date they became owner as year-month-day.',
         ]);
@@ -96,7 +97,7 @@ class OwnershipController extends Controller
                 $organisation->organisation_name = trim($data['organisation_name']);
                 $organisation->first_name = trim($data['first_name']);
                 $organisation->last_name = trim($data['last_name']);
-                $organisation->email = ($data['email'] ?? null) ?: null;
+                $organisation->email = ($data['email'] ?? null) ? Str::lower(trim($data['email'])) : null;
                 // An organisation contact never has a log-in.
                 $organisation->access_level = AccessLevel::None;
                 $organisation->save();

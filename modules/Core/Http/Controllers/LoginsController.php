@@ -15,6 +15,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Contacts\LoginEmailRule;
 use Modules\Core\Logins\InviteUser;
 use Modules\Core\Mail\PasswordLink;
 use Modules\Core\Models\Contact;
@@ -69,6 +70,7 @@ class LoginsController extends Controller
     public function passwordLink(Request $request, Contact $user)
     {
         Gate::authorize('manage-logins');
+        abort_unless($user->hasLogin(), 422, 'This contact has no log-in, so it gets no link.');
         abort_if($user->withdrawn_at !== null || ! $user->active, 422, 'This log-in is switched off or withdrawn, so it gets no link.');
 
         $neverUsed = $user->password_set_at === null;
@@ -119,12 +121,10 @@ class LoginsController extends Controller
     {
         Gate::authorize('change-level', $user);
 
-        $data = $request->validate(['access_level' => ['required', Rule::enum(AccessLevel::class)->except([AccessLevel::None])]]);
+        // Taking a log-in away (level None) is not done here; withdrawing the contact does it.
+        $data = $request->validate(['access_level' => ['required', Rule::enum(AccessLevel::class)->except([AccessLevel::None]), new LoginEmailRule($user)]]);
         $new = AccessLevel::from($data['access_level']);
         $old = $user->access_level;
-        if ($user->isOrganisation()) {
-            throw ValidationException::withMessages(['access_level' => 'An organisation contact cannot have a log-in.']);
-        }
 
         if ($new !== $old) {
             DB::transaction(function () use ($user, $new, $old, $request) {
@@ -142,6 +142,7 @@ class LoginsController extends Controller
     {
         Gate::authorize('manage-logins');
         abort_if($user->is($request->user()), 403, 'You cannot switch off your own log-in.');
+        abort_unless($user->hasLogin(), 422, 'This contact has no log-in to switch off.');
 
         $validator = Validator::make($request->all(), ['reason' => ['required', 'string', 'max:200']], ['reason.required' => 'Give a reason for switching this log-in off.']);
         $validator->after(function ($v) use ($request) {
@@ -174,6 +175,7 @@ class LoginsController extends Controller
     {
         Gate::authorize('manage-logins');
         abort_if($user->withdrawn_at !== null, 422, 'A withdrawn log-in cannot be switched on.');
+        abort_unless($user->hasLogin(), 422, 'This contact has no log-in to switch on.');
 
         if (! $user->active) {
             DB::transaction(function () use ($user, $request) {
@@ -223,7 +225,11 @@ class LoginsController extends Controller
                 $emails[] = Str::lower($parts[count($parts) - 2]);
             }
         }
-        $existing = $emails === [] ? [] : Contact::query()->whereIn(DB::raw('LOWER(email)'), $emails)->pluck('email')->map(fn ($e) => Str::lower($e))->all();
+        // An email another log-in uses is refused. So is one a contact without a log-in has: adding a second
+        // contact would make the same person twice, so they are given a level on their own page instead.
+        $logins = $emails === [] ? [] : Contact::query()->whereIn('login_email', $emails)->pluck('login_email')->map(fn ($e) => Str::lower($e))->all();
+        $withoutLogin = $emails === [] ? collect() : Contact::current()->where('access_level', AccessLevel::None->value)->whereIn('email', $emails)
+            ->orderBy('id')->get()->unique(fn (Contact $c) => Str::lower($c->email))->keyBy(fn (Contact $c) => Str::lower($c->email));
 
         foreach ($parsed as $n => $parts) {
             if (count($parts) < 3) {
@@ -247,12 +253,14 @@ class LoginsController extends Controller
                 $problems[] = 'the email address is not valid';
             } elseif (isset($seen[$email])) {
                 $problems[] = "the email {$email} is already on line {$seen[$email]}";
-            } elseif (in_array($email, $existing, true)) {
-                $problems[] = "{$email} is already a log-in";
+            } elseif (in_array($email, $logins, true)) {
+                $problems[] = "another log-in already uses {$email}";
+            } elseif ($withoutLogin->has($email)) {
+                $problems[] = "{$email} belongs to {$withoutLogin[$email]->name}, who has no log-in: give them a level on their page instead";
             }
             $level = $this->levelFrom($levelText);
             if ($level === null) {
-                $problems[] = "the level '{$levelText}' is not one of: ".implode(', ', array_map(fn ($l) => $l->label(), AccessLevel::logins()));
+                $problems[] = "the level '{$levelText}' is not one of: ".implode(', ', array_map(fn ($l) => $l->label(), AccessLevel::invitable()));
             }
 
             if ($problems !== []) {
@@ -271,7 +279,7 @@ class LoginsController extends Controller
     {
         $key = trim(preg_replace('/[^a-z0-9]+/', '_', Str::lower($text)), '_');
 
-        foreach (AccessLevel::logins() as $level) {
+        foreach (AccessLevel::invitable() as $level) {
             if ($key === $level->value) {
                 return $level;
             }

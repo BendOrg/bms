@@ -13,12 +13,15 @@
             <a href="/work-hours?period={{ $previous->key() }}">&larr; {{ $previous->label() }}</a>
             <b>{{ $period->label() }}</b>
             @if ($next !== null)<a href="/work-hours?period={{ $next->key() }}">{{ $next->label() }} &rarr;</a>@endif
-            <span class="flex gap-3">
-                <a href="/work-hours/record">Record time</a>
-                <a href="/work-hours/tasks">Task lists</a>
-                <a href="/work-hours/board">Job board</a>
-                <a href="/work-hours/paper/print?person={{ $person->id }}">Print a paper sheet</a>
-            </span>
+            {{-- A former resident reads their own hours and records none. --}}
+            @unless ($person->isFormerResident())
+                <span class="flex gap-3">
+                    <a href="/work-hours/record">Record time</a>
+                    <a href="/work-hours/tasks">Task lists</a>
+                    <a href="/work-hours/board">Job board</a>
+                    <a href="/work-hours/paper/print?person={{ $person->id }}">Print a paper sheet</a>
+                </span>
+            @endunless
         </p>
 
         <x-card tone="leaf" class="max-w-3xl">

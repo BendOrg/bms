@@ -46,7 +46,8 @@ class MyHoursController extends Controller
             ->get()->mapWithKeys(fn (Contact $c) => [$c->id => $c->name]);
 
         $jobs = null;
-        if ($left > 0) {
+        // A former resident cannot take a job, so is not pointed at the board.
+        if ($left > 0 && ! $person->isFormerResident()) {
             $open = BoardJob::query()->live()->where('state', 'open')->get();
             if ($open->isNotEmpty()) {
                 $jobs = ['count' => $open->count(), 'hours' => round((float) $open->sum('est_hours'), 2)];

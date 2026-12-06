@@ -18,7 +18,7 @@
                 <nav class="flex flex-1 flex-wrap gap-1" aria-label="Pages">
                     @can('view-register')<x-nav-link href="/register">Register</x-nav-link>@endcan
                     @cannot('view-register')
-                        @php $myLots = app(\Modules\Register\Register\WhoLivesWhere::class)->visibleLotIds(auth()->user()); @endphp
+                        @php $myLots = auth()->user()->isFormerResident() ? [] : app(\Modules\Register\Register\WhoLivesWhere::class)->visibleLotIds(auth()->user()); @endphp
                         @if ($myLots !== [])<x-nav-link :href="count($myLots) === 1 ? '/register/lots/'.$myLots[0] : '/register'">Where I live</x-nav-link>@endif
                     @endcannot
                     <x-nav-link href="/me">My details</x-nav-link>

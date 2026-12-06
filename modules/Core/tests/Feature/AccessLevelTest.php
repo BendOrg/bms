@@ -17,17 +17,18 @@ $matrix = [
     'view-settings' => ['treasurer', 'bookkeeper', 'auditor'],
 ];
 
-it('has the eight log-in levels and None, with labels', function () {
+it('has the eight levels, None and Former resident, with labels', function () {
     expect(array_map(fn ($l) => $l->value, AccessLevel::cases()))->toBe([
-        'treasurer', 'bookkeeper', 'secretary', 'convenor', 'neighbour', 'house_sitter', 'auditor', 'sapphs_keeper', 'none',
+        'treasurer', 'bookkeeper', 'secretary', 'convenor', 'neighbour', 'house_sitter', 'auditor', 'sapphs_keeper', 'none', 'former_resident',
     ]);
-    expect(AccessLevel::logins())->not->toContain(AccessLevel::None)->toHaveCount(8);
+    expect(AccessLevel::logins())->not->toContain(AccessLevel::None)->toHaveCount(9);
+    expect(AccessLevel::invitable())->not->toContain(AccessLevel::FormerResident)->toHaveCount(8);
     foreach (AccessLevel::cases() as $level) {
         expect($level->label())->not->toBe('');
     }
 });
 
-it('defaults a new user to neighbour and active', function () {
+it('makes a factory contact an active neighbour', function () {
     $user = Contact::factory()->create();
 
     expect($user->access_level)->toBe(AccessLevel::Neighbour)

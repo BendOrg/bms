@@ -226,9 +226,6 @@ class MyDetailsController extends Controller
             if ($isSelf) {
                 $newLoginEmail = Str::lower((string) $person->email) !== $email ? $email : null;
             } else {
-                if ($email !== '' && Contact::query()->whereRaw('LOWER(email) = ?', [$email])->where('id', '!=', $person->id)->exists()) {
-                    throw ValidationException::withMessages(['email' => "Another contact already uses {$email}."]);
-                }
                 $data['email'] = $email === '' ? null : $email;
             }
         }
