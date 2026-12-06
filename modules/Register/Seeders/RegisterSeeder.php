@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\PolicySetting;
+use Modules\Core\Seeders\CoreSeeder;
 use Modules\Register\Models\ChangeRequest;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
@@ -22,8 +23,9 @@ use RuntimeException;
 /**
  * A made-up register: 12 lots, about 30 people, households, current and past
  * occupancies, two groups, agreements, one open final account and one open
- * correction. Core's seeded log-ins are linked to people so every access
- * level can be tried. Run CoreSeeder first. Skips when lots already exist.
+ * correction. It adds 20 made-up neighbour log-ins and links them and Core's
+ * seeded log-ins to people, so every access level can be tried. Run
+ * CoreSeeder first. Skips when lots already exist.
  */
 class RegisterSeeder extends Seeder
 {
@@ -49,6 +51,12 @@ class RegisterSeeder extends Seeder
                 throw new RuntimeException("Run CoreSeeder first: {$name}@example.test is missing.");
             }
         }
+
+        $password = CoreSeeder::seedPassword();
+        for ($i = 0; $i < 20; $i++) {
+            CoreSeeder::makeUser(fake()->name(), fake()->unique()->userName().'@example.test', AccessLevel::Neighbour, $password);
+        }
+        $users = User::query()->orderBy('id')->get()->keyBy('email');
 
         // Lots: house numbers 1 to 24, odd ones only. 19 has two households,
         // 21 belongs to a housing co-op and 23 stands empty.

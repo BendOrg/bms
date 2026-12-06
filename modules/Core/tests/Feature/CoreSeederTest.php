@@ -2,10 +2,15 @@
 
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\PolicySetting;
 use Modules\Core\Seeders\CoreSeeder;
+use Modules\Register\Models\Lot;
+use Modules\Register\Models\Person;
+use Modules\WorkHours\Models\Project;
 
 uses(RefreshDatabase::class);
 
@@ -16,15 +21,33 @@ function seedPassword(): string
 
 beforeEach(fn () => config(['bms.seed_password' => seedPassword()]));
 
-it('makes one log-in per access level and 20 neighbours', function () {
+it('makes one log-in per access level and nothing else', function () {
     $this->seed(CoreSeeder::class);
 
     foreach (AccessLevel::cases() as $level) {
         $email = str_replace('_', '-', $level->value).'@example.test';
         expect(User::where('email', $email)->where('access_level', $level->value)->count())->toBe(1);
     }
-    expect(User::count())->toBe(count(AccessLevel::cases()) + 20);
+    expect(User::count())->toBe(count(AccessLevel::cases()));
+});
+
+it('leaves the register, settings and work hours empty by default', function () {
+    $this->seed(DatabaseSeeder::class);
+
+    expect(User::count())->toBe(count(AccessLevel::cases()));
+    expect(Person::count())->toBe(0);
+    expect(Lot::count())->toBe(0);
+    expect(PolicySetting::count())->toBe(0);
+    expect(Project::count())->toBe(0);
+});
+
+it('builds the made-up register and work hours on request', function () {
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(DemoSeeder::class);
+
     expect(User::where('access_level', 'neighbour')->count())->toBe(21);
+    expect(Lot::count())->toBe(12);
+    expect(Project::count())->toBeGreaterThan(0);
 });
 
 it('uses only example.test addresses and sets every log-in up', function () {

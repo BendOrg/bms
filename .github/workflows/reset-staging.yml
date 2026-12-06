@@ -1,7 +1,7 @@
 name: reset staging data
 
-# Wipes the staging database and fills it with made-up data (migrate:fresh --seed
-# on the server). Manual only, and only from develop. This workflow targets the
+# Wipes the staging database and leaves one made-up log-in per access level
+# (migrate:fresh --seed on the server). Manual only, and only from develop. This workflow targets the
 # staging environment; the server script refuses unless APP_ENV is staging, and
 # the seeder refuses in production. See docs/hosting.md.
 on:

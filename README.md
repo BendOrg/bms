@@ -37,7 +37,7 @@ You need Docker, Git and a terminal. You do not need PHP, Composer or Node on yo
    ./vendor/bin/sail up -d
    ```
 
-5. Set up the application and its database, with made-up data. If the database says it is not ready, wait a few seconds after step 4 and try again.
+5. Set up the application and its database, with one made-up log-in per access level. If the database says it is not ready, wait a few seconds after step 4 and try again.
 
    ```sh
    ./vendor/bin/sail artisan key:generate
@@ -58,7 +58,7 @@ Tip: add `alias sail='./vendor/bin/sail'` to your shell profile.
 
 ### Logging in locally
 
-The seeders make one made-up log-in for each access level (for example `treasurer@example.test`, `secretary@example.test`, `neighbour@example.test`) and 20 more neighbours, all `@example.test`. They share one password that you choose: set `SEED_PASSWORD` in your `.env` (at least 12 characters), then rebuild the database.
+The seeders make one made-up log-in for each access level (for example `treasurer@example.test`, `secretary@example.test`, `neighbour@example.test`), all `@example.test`, and nothing else: the register, the policy settings and work hours start empty, so you can build them up by hand. The log-ins share one password that you choose: set `SEED_PASSWORD` in your `.env` (at least 12 characters), then rebuild the database.
 
 ```sh
 ./vendor/bin/sail artisan migrate:fresh --seed
@@ -66,7 +66,13 @@ The seeders make one made-up log-in for each access level (for example `treasure
 
 Log in as `treasurer@example.test` with the password you set. The seeder refuses to run when `SEED_PASSWORD` is empty or too short.
 
-The same command fills the register with made-up residents: 12 lots (one with two households, one empty, one owned by a made-up housing co-op), about 30 people, past and present occupancies, two groups, electricity agreements, one open final account and one open correction. Every resident log-in has a person on the roll: the treasurer and secretary live on lots like any resident, `house-sitter@example.test` is house-sitting, and `neighbour@example.test` has not confirmed their details yet, so logging in as the neighbour shows the welcome first.
+To try the system with everything filled in, add the made-up register and work hours on top:
+
+```sh
+./vendor/bin/sail artisan db:seed --class=DemoSeeder
+```
+
+That adds 20 more neighbour log-ins and a made-up register: 12 lots (one with two households, one empty, one owned by a made-up housing co-op), about 30 people, past and present occupancies, two groups, electricity agreements, one open final account and one open correction. Every resident log-in has a person on the roll: the treasurer and secretary live on lots like any resident, `house-sitter@example.test` is house-sitting, and `neighbour@example.test` has not confirmed their details yet, so logging in as the neighbour shows the welcome first. It also adds the work-hours settings, projects, tasks, entries, an exemption, a paper sheet and two board jobs. It does nothing if the register already has lots.
 
 ### Everyday commands
 
@@ -75,7 +81,8 @@ The same command fills the register with made-up residents: 12 lots (one with tw
 | Start / stop | `sail up -d` / `sail down` |
 | Run the tests | `sail pest` |
 | Type-check the TypeScript | `sail npm run typecheck` |
-| Rebuild the database with made-up data | `sail artisan migrate:fresh --seed` |
+| Rebuild the database with only the log-ins | `sail artisan migrate:fresh --seed` |
+| Add the made-up register and work hours | `sail artisan db:seed --class=DemoSeeder` |
 
 Feature tests that render the page layout need a built front end, so run `sail npm run build` before `sail pest`. Tests use the separate MariaDB `testing` database, never your development data.
 

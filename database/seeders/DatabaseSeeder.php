@@ -4,14 +4,14 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use Modules\Core\Seeders\CoreSeeder;
-use Modules\Register\Seeders\RegisterSeeder;
-use Modules\WorkHours\Seeders\WorkHoursSeeder;
 use RuntimeException;
 
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Seed the application's database.
+     * One made-up log-in per access level and nothing else, so the register
+     * and work hours can be built up by hand. DemoSeeder adds the made-up
+     * register and work hours on request.
      */
     public function run(): void
     {
@@ -21,7 +21,5 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->call(CoreSeeder::class);
-        $this->call(RegisterSeeder::class);
-        $this->call(WorkHoursSeeder::class);
     }
 }
