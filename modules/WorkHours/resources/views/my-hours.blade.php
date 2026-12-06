@@ -1,25 +1,37 @@
 @extends('layouts.app')
-@section('title', 'My hours')
+@section('title', $heading)
 @section('content')
-    <x-page-heading>My hours</x-page-heading>
+    <x-page-heading>{{ $heading }}</x-page-heading>
 
         @php
+            $own = $person->id === $viewer->id;
+            $whose = $own ? '' : 'person='.$person->id.'&';
             $number = fn (float $value) => \Modules\WorkHours\Entries\RecordEntry::number($value);
             $percent = $owed->hours > 0 ? min(100, (int) round($done / $owed->hours * 100)) : 100;
             $plural = fn (float $value, string $word) => $number($value).' '.$word.($number($value) === '1' ? '' : 's');
         @endphp
 
+        @if ($caredFor->isNotEmpty())
+            {{-- A carer switches between their own hours and those of each person they look after. --}}
+            <nav aria-label="Whose hours" class="mb-4 flex flex-wrap gap-2 text-sm">
+                <a href="/work-hours" @if ($own) aria-current="page" class="font-semibold" @endif>My hours</a>
+                @foreach ($caredFor as $other)
+                    <a href="/work-hours?person={{ $other->id }}" @if ($other->id === $person->id) aria-current="page" class="font-semibold" @endif>{{ $other->name }}</a>
+                @endforeach
+            </nav>
+        @endif
+
         <p class="mb-4 flex flex-wrap items-center gap-3 text-sm">
-            <a href="/work-hours?period={{ $previous->key() }}">&larr; {{ $previous->label() }}</a>
+            <a href="/work-hours?{{ $whose }}period={{ $previous->key() }}">&larr; {{ $previous->label() }}</a>
             <b>{{ $period->label() }}</b>
-            @if ($next !== null)<a href="/work-hours?period={{ $next->key() }}">{{ $next->label() }} &rarr;</a>@endif
+            @if ($next !== null)<a href="/work-hours?{{ $whose }}period={{ $next->key() }}">{{ $next->label() }} &rarr;</a>@endif
             {{-- A former resident reads their own hours and records none. --}}
-            @unless ($person->isFormerResident())
+            @unless ($viewer->isFormerResident())
                 <span class="flex gap-3">
                     <a href="/work-hours/record">Record time</a>
                     <a href="/work-hours/tasks">Task lists</a>
                     <a href="/work-hours/board">Job board</a>
-                    <a href="/work-hours/paper/print?person={{ $person->id }}">Print a paper sheet</a>
+                    @if ($own)<a href="/work-hours/paper/print?person={{ $person->id }}">Print a paper sheet</a>@endif
                 </span>
             @endunless
         </p>
@@ -77,7 +89,7 @@
                                 @if ($entry->paper_sheet_id !== null)
                                     <span class="block">from paper sheet {{ $entry->paperSheet->ref }}</span>
                                 @endif
-                                @if ($entry->entered_by !== $myUserId)
+                                @if ($entry->entered_by !== $person->id)
                                     <span class="block">recorded by {{ $enteredBy[$entry->entered_by] ?? 'someone' }}</span>
                                 @endif
                             </td>

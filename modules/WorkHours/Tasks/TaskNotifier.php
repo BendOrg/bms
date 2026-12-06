@@ -70,16 +70,22 @@ class TaskNotifier
             ->values()
             ->all();
 
-        $users = $this->reachable()
-            ->whereIn('id', $people)
-            ->get();
+        // A notice about someone's own hours: it goes to them, or to their carers when they have no email.
+        // Having a log-in does not matter here; it does for convenors, who are asked to act in BMS.
+        $contacts = Contact::query()->whereIn('id', $people)->whereNull('withdrawn_at')->orderBy('id')->get();
 
-        foreach ($users as $user) {
-            $this->send($user, new TaskDeclined($task), $task);
+        foreach ($contacts as $person) {
+            foreach ($person->mailTo() as $recipient) {
+                $this->send($recipient, new TaskDeclined($task, $recipient->id === $person->id ? null : $person), $task);
+            }
         }
     }
 
-    /** @return Builder<Contact> log-ins that are switched on and not withdrawn */
+    /**
+     * Convenors and the Secretary are written to as themselves, and only while they can sign in to act.
+     *
+     * @return Builder<Contact> log-ins that are switched on and not withdrawn
+     */
     private function reachable(): Builder
     {
         return Contact::query()->where('active', true)->whereNull('withdrawn_at')

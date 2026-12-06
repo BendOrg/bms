@@ -127,9 +127,11 @@ it('emails the people with hours on a declined task', function () {
 
     $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up: not group work'])->assertSessionHasNoErrors();
 
-    Mail::assertSent(TaskDeclined::class, 2);
+    // A contact without a log-in still gets notices about their own hours when they have an email.
+    Mail::assertSent(TaskDeclined::class, 3);
     Mail::assertSent(TaskDeclined::class, fn (TaskDeclined $m) => $m->hasTo($workerA->email));
     Mail::assertSent(TaskDeclined::class, fn (TaskDeclined $m) => $m->hasTo($workerB->email));
+    Mail::assertSent(TaskDeclined::class, fn (TaskDeclined $m) => $m->hasTo($noLogin->email));
     Mail::assertNotSent(TaskDeclined::class, fn (TaskDeclined $m) => $m->hasTo($withdrawnWorker->email));
 
     expect((new TaskDeclined($task->fresh()))->render())->toContain('Made-up declined task')->toContain('Made-up: not group work');
@@ -146,8 +148,9 @@ it('emails the person credited with hours on a declined task', function () {
 
     $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up: not group work'])->assertSessionHasNoErrors();
 
-    Mail::assertSent(TaskDeclined::class, 1);
+    Mail::assertSent(TaskDeclined::class, 2);
     Mail::assertSent(TaskDeclined::class, fn (TaskDeclined $m) => $m->hasTo($credited->email));
+    Mail::assertSent(TaskDeclined::class, fn (TaskDeclined $m) => $m->hasTo($worker->email));
 });
 
 it('escapes markdown that people type into task names, scopes and notes', function () {

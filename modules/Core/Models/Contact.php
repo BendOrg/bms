@@ -163,6 +163,26 @@ class Contact extends Authenticatable
     }
 
     /** @return HasMany<GroupMembership, $this> */
+    /**
+     * Who gets the general notices meant for this contact: the contact itself when it has an email,
+     * otherwise each current carer with an email (each gets a copy), otherwise nobody. A withdrawn
+     * contact gets nothing. The log-in level plays no part. Log-in mails (invitations, password links,
+     * the email-change notice) never come through here: they go to the log-in's own address.
+     *
+     * @return Collection<int, Contact>
+     */
+    public function mailTo(): Collection
+    {
+        if ($this->withdrawn_at !== null) {
+            return new Collection;
+        }
+        if (trim((string) $this->email) !== '') {
+            return new Collection([$this]);
+        }
+
+        return $this->carers()->filter(fn (Contact $carer) => trim((string) $carer->email) !== '')->values();
+    }
+
     public function memberships(): HasMany
     {
         return $this->hasMany(GroupMembership::class)->whereNull('group_memberships.withdrawn_at');
