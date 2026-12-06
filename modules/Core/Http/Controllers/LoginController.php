@@ -3,7 +3,6 @@
 namespace Modules\Core\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -12,6 +11,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Models\Contact;
 
 class LoginController extends Controller
 {
@@ -80,7 +80,7 @@ class LoginController extends Controller
     public function logout(Request $request): RedirectResponse
     {
         $user = $request->user();
-        if ($user instanceof User) {
+        if ($user instanceof Contact) {
             $this->audit->record('core', 'logout', "{$user->name} logged out.", $user);
         }
 

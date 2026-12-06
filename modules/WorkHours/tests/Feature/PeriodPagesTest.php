@@ -1,9 +1,9 @@
 <?php
 
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -42,9 +42,9 @@ function ppRegister(): void
     LotOwner::factory()->create(['lot_id' => $lotC->id, 'person_id' => $owner->id, 'owned_from' => '2010-01-01']);
 }
 
-function ppUser(AccessLevel $level): User
+function ppUser(AccessLevel $level): Contact
 {
-    return User::factory()->level($level)->create();
+    return Contact::factory()->level($level)->create();
 }
 
 it('shows the Bookkeeper the overview with the mover on both lots', function () {

@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -8,6 +7,7 @@ use Modules\Core\Access\AccessLevel;
 use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\ChangeRequest;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Group;
@@ -22,7 +22,7 @@ uses(RefreshDatabase::class);
 
 function myResident(AccessLevel $level = AccessLevel::Neighbour, array $person = [], array $login = []): array
 {
-    $user = User::factory()->level($level)->create($login);
+    $user = Contact::factory()->level($level)->create($login);
     $me = Person::factory()->create(['user_id' => $user->id, 'email' => $user->email, 'first_name' => 'Made-up', 'last_name' => 'Neighbour'] + $person);
 
     return [$user, $me];
@@ -43,14 +43,14 @@ it('sends a first-time visitor to the welcome, once', function () {
 });
 
 it('lets people without a person, auditors, and people looked after pass the welcome', function () {
-    $this->actingAs(User::factory()->level(AccessLevel::Neighbour)->create())->get('/')->assertOk();
+    $this->actingAs(Contact::factory()->level(AccessLevel::Neighbour)->create())->get('/')->assertOk();
 
-    $auditor = User::factory()->level(AccessLevel::Auditor)->create();
+    $auditor = Contact::factory()->level(AccessLevel::Auditor)->create();
     Person::factory()->create(['user_id' => $auditor->id]);
     $this->actingAs($auditor)->get('/')->assertOk();
 
     $carer = Person::factory()->create();
-    $child = User::factory()->level(AccessLevel::Neighbour)->create();
+    $child = Contact::factory()->level(AccessLevel::Neighbour)->create();
     Person::factory()->create(['user_id' => $child->id, 'carer_person_id' => $carer->id]);
     $this->actingAs($child)->get('/')->assertOk();
 });
@@ -109,7 +109,7 @@ it('ticks and unticks groups, withdrawing a left membership', function () {
 
 it('refuses an email another log-in uses, saving nothing (Review Focus 5)', function () {
     Mail::fake();
-    User::factory()->create(['email' => 'used@example.test']);
+    Contact::factory()->create(['email' => 'used@example.test']);
     [$user, $me] = myResident(person: ['details_confirmed_at' => now(), 'phone' => '1'], login: ['email' => 'mine@example.test']);
 
     $this->actingAs($user)->from('/me')->patch('/me', ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => 'Used@Example.test', 'phone' => '999', 'groups_sent' => 1])
@@ -140,8 +140,8 @@ it('refuses a blank email while there is a log-in', function () {
 
 it('sends the old-address notice only after the change commits', function () {
     Mail::fake();
-    $user = User::factory()->create(['email' => 'old@example.test']);
-    $actor = User::factory()->create();
+    $user = Contact::factory()->create(['email' => 'old@example.test']);
+    $actor = Contact::factory()->create();
 
     try {
         DB::transaction(function () use ($user, $actor) {
@@ -157,8 +157,8 @@ it('sends the old-address notice only after the change commits', function () {
 
 it('sends the old-address notice when the change commits', function () {
     Mail::fake();
-    $user = User::factory()->create(['email' => 'old@example.test']);
-    $actor = User::factory()->create();
+    $user = Contact::factory()->create(['email' => 'old@example.test']);
+    $actor = Contact::factory()->create();
 
     DB::transaction(function () use ($user, $actor) {
         app(ChangeLoginEmail::class)($user, 'new@example.test', $actor);
@@ -212,7 +212,7 @@ it('lets a carer open and save the details of someone they look after, and no on
 });
 
 it('shows no My details to a log-in with no person', function () {
-    $this->actingAs(User::factory()->level(AccessLevel::Neighbour)->create())->get('/me')->assertNotFound();
+    $this->actingAs(Contact::factory()->level(AccessLevel::Neighbour)->create())->get('/me')->assertNotFound();
 });
 
 function stayHousehold(string $lotNo = 'L7', string $label = '7a'): Household
@@ -305,7 +305,7 @@ it('answers an htmx request from someone who must welcome with HX-Redirect, not 
 });
 
 it('sends a neighbour with no person from /register to the home page', function () {
-    $this->actingAs(User::factory()->level(AccessLevel::Neighbour)->create())->get('/register')->assertRedirect('/');
+    $this->actingAs(Contact::factory()->level(AccessLevel::Neighbour)->create())->get('/register')->assertRedirect('/');
 });
 
 it('shows Where I live to a neighbour, linked to the one lot or to /register, and hides it with none', function () {

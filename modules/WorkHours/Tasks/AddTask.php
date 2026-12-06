@@ -2,12 +2,12 @@
 
 namespace Modules\WorkHours\Tasks;
 
-use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 
@@ -19,7 +19,7 @@ class AddTask
 {
     public function __construct(private readonly TaskNotifier $notifier) {}
 
-    public function handle(User $by, Project $project, string $name, ?string $scope): Task
+    public function handle(Contact $by, Project $project, string $name, ?string $scope): Task
     {
         if ($by->access_level === AccessLevel::Auditor || $by->person === null || $by->person->withdrawn_at !== null) {
             throw new AuthorizationException('Only people on the register can add a task.');

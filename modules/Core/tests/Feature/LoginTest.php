@@ -1,12 +1,12 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Route;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
 
 uses(RefreshDatabase::class);
 
@@ -20,9 +20,9 @@ function goodPassword(): string
     return 'a-long-enough-pass';
 }
 
-function newUser(array $state = []): User
+function newUser(array $state = []): Contact
 {
-    return User::factory()->create(['password' => goodPassword()] + $state);
+    return Contact::factory()->create(['password' => goodPassword()] + $state);
 }
 
 it('sends a visitor who is not logged in to the log-in page', function () {

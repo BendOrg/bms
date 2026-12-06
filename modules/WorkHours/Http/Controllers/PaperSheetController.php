@@ -3,7 +3,6 @@
 namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -12,6 +11,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\Person;
@@ -142,7 +142,7 @@ class PaperSheetController extends Controller
             'groups' => $groups->filter(fn (Group $group) => $projects->has($group->id))->values(),
             'projects' => $projects,
             'people' => $this->people(),
-            'names' => User::query()->whereIn('id', array_filter([$sheet->received_by, $sheet->checked_by]))->pluck('name', 'id'),
+            'names' => Contact::query()->whereIn('id', array_filter([$sheet->received_by, $sheet->checked_by]))->pluck('name', 'id'),
         ]);
     }
 

@@ -2,13 +2,13 @@
 
 namespace Modules\WorkHours\Tasks;
 
-use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Mail\Mailable;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\Person;
@@ -26,9 +26,9 @@ class TaskNotifier
      * The log-ins of the group's current convenors, leaving out $except; when that
      * leaves nobody, the Secretary's log-ins instead.
      *
-     * @return Collection<int, User>
+     * @return Collection<int, Contact>
      */
-    public function recipients(Group $group, User $except): Collection
+    public function recipients(Group $group, Contact $except): Collection
     {
         $convenors = GroupMembership::query()
             ->select('person_id')
@@ -80,13 +80,13 @@ class TaskNotifier
         }
     }
 
-    /** @return Builder<User> log-ins that are switched on and not withdrawn */
+    /** @return Builder<Contact> log-ins that are switched on and not withdrawn */
     private function reachable(): Builder
     {
-        return User::query()->where('active', true)->whereNull('withdrawn_at')->orderBy('id');
+        return Contact::query()->where('active', true)->whereNull('withdrawn_at')->orderBy('id');
     }
 
-    private function send(User $user, Mailable $mail, Task $task): void
+    private function send(Contact $user, Mailable $mail, Task $task): void
     {
         try {
             Mail::to($user)->send($mail);

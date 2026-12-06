@@ -1,9 +1,9 @@
 <?php
 
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\Household;
@@ -27,9 +27,9 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 
-function rpUser(AccessLevel $level): User
+function rpUser(AccessLevel $level): Contact
 {
-    return User::factory()->level($level)->create();
+    return Contact::factory()->level($level)->create();
 }
 
 function rpPerson(string $first, string $last): Person

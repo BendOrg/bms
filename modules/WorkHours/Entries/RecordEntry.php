@@ -2,7 +2,6 @@
 
 namespace Modules\WorkHours\Entries;
 
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
@@ -10,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\Person;
@@ -45,7 +45,7 @@ class RecordEntry
      *                                       and the dates open on the day it was handed in apply)
      * @param  bool  $allowBoard  accept a job-board task (the job board only; the form never does)
      */
-    public function handle(User $by, array $input, bool $allowBoard = false): Entry
+    public function handle(Contact $by, array $input, bool $allowBoard = false): Entry
     {
         $sheet = $this->paperSheet($by, $input['paper_sheet_id'] ?? null);
         $worker = $sheet !== null ? $this->sheetPerson($sheet) : $this->worker($by, $input['worker_person_id'] ?? null);
@@ -120,7 +120,7 @@ class RecordEntry
             ->get();
     }
 
-    private function worker(User $by, mixed $workerId): Person
+    private function worker(Contact $by, mixed $workerId): Person
     {
         if ($by->access_level === AccessLevel::Auditor) {
             throw new AuthorizationException('The auditor reads and does not record hours.');
@@ -149,7 +149,7 @@ class RecordEntry
         return $person;
     }
 
-    private function credit(User $by, Person $worker, mixed $creditId): Person
+    private function credit(Contact $by, Person $worker, mixed $creditId): Person
     {
         if ($creditId === null || $creditId === '' || (int) $creditId === $worker->id) {
             return $worker;
@@ -167,7 +167,7 @@ class RecordEntry
     }
 
     /** The handed-in sheet the line comes from, or null for a line recorded online. */
-    private function paperSheet(User $by, mixed $sheetId): ?PaperSheet
+    private function paperSheet(Contact $by, mixed $sheetId): ?PaperSheet
     {
         if ($sheetId === null || $sheetId === '') {
             return null;
@@ -353,7 +353,7 @@ class RecordEntry
      * @param  array<string, mixed>  $input
      * @return array{0: Project, 1: string, 2: ?string}
      */
-    private function newTask(User $by, array $input): array
+    private function newTask(Contact $by, array $input): array
     {
         // Staff recording for others without a person record of their own cannot add a task (AddTask refuses them).
         if ($by->person === null || $by->person->withdrawn_at !== null) {

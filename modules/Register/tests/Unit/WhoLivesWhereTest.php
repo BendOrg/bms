@@ -1,9 +1,9 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -69,7 +69,7 @@ it('lists owners on a day, including an organisation with a contact person', fun
 });
 
 it('gives a neighbour the lots they live on, sit for or own, and no others', function () {
-    $user = User::factory()->level(AccessLevel::Neighbour)->create();
+    $user = Contact::factory()->level(AccessLevel::Neighbour)->create();
     $person = Person::factory()->create(['user_id' => $user->id]);
     $livesOn = Lot::factory()->create();
     $ownsEmpty = Lot::factory()->create();
@@ -90,13 +90,13 @@ it('gives a neighbour the lots they live on, sit for or own, and no others', fun
 });
 
 it('gives a log-in with no person no lots', function () {
-    $user = User::factory()->level(AccessLevel::Neighbour)->create();
+    $user = Contact::factory()->level(AccessLevel::Neighbour)->create();
 
     expect((new WhoLivesWhere)->visibleLotIds($user))->toBe([]);
 });
 
 it('leaves out lots that have been withdrawn', function () {
-    $user = User::factory()->level(AccessLevel::Neighbour)->create();
+    $user = Contact::factory()->level(AccessLevel::Neighbour)->create();
     $person = Person::factory()->create(['user_id' => $user->id]);
     $kept = Lot::factory()->create();
     $gone = Lot::factory()->create();

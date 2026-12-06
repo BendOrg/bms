@@ -1,11 +1,11 @@
 <?php
 
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\Person;
 use Modules\WorkHours\Entries\DoubleCheck;
 use Modules\WorkHours\Models\Entry;
@@ -21,10 +21,10 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 
-/** @return array{0: User, 1: Person} */
+/** @return array{0: Contact, 1: Person} */
 function dblResident(AccessLevel $level = AccessLevel::Neighbour): array
 {
-    $user = User::factory()->level($level)->create();
+    $user = Contact::factory()->level($level)->create();
     $person = Person::factory()->create(['user_id' => $user->id, 'email' => $user->email, 'details_confirmed_at' => now(), 'first_name' => 'Madeup', 'last_name' => 'Doubler']);
 
     return [$user, $person];
@@ -129,7 +129,7 @@ it('refuses a day total above the maximum even with the tick', function () {
 });
 
 it('lists a pair on the doubles page, and "keep all" takes it off the list', function () {
-    $bookkeeper = User::factory()->level(AccessLevel::Bookkeeper)->create();
+    $bookkeeper = Contact::factory()->level(AccessLevel::Bookkeeper)->create();
     $person = Person::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Twice']);
     $task = Task::factory()->create(['name' => 'Made-up mulching']);
     $a = dblEntry($person, $task, 2);
@@ -154,7 +154,7 @@ it('lists a pair on the doubles page, and "keep all" takes it off the list', fun
 });
 
 it('takes a pair off the list once one line is withdrawn, and lists days over the maximum', function () {
-    $treasurer = User::factory()->level(AccessLevel::Treasurer)->create();
+    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
     $person = Person::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Twice']);
     $task = Task::factory()->create();
     $a = dblEntry($person, $task, 2);
@@ -174,7 +174,7 @@ it('takes a pair off the list once one line is withdrawn, and lists days over th
 });
 
 it('lets the auditor look but not keep, and keeps out everyone else', function () {
-    $auditor = User::factory()->level(AccessLevel::Auditor)->create();
+    $auditor = Contact::factory()->level(AccessLevel::Auditor)->create();
     $person = Person::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Twice']);
     $task = Task::factory()->create();
     $a = dblEntry($person, $task, 2);
@@ -182,7 +182,7 @@ it('lets the auditor look but not keep, and keeps out everyone else', function (
 
     $this->actingAs($auditor)->get('/work-hours/periods/2027-01-01/doubles')->assertOk()->assertSee('Madeup Twice')->assertDontSee('Keep all');
     $this->actingAs($auditor)->post('/work-hours/doubles/keep', ['entry_ids' => [$a->id]])->assertForbidden();
-    $this->actingAs(User::factory()->level(AccessLevel::Secretary)->create())->get('/work-hours/periods/2027-01-01/doubles')->assertForbidden();
+    $this->actingAs(Contact::factory()->level(AccessLevel::Secretary)->create())->get('/work-hours/periods/2027-01-01/doubles')->assertForbidden();
     [$neighbour] = dblResident();
     $this->actingAs($neighbour)->post('/work-hours/doubles/keep', ['entry_ids' => [$a->id]])->assertForbidden();
 
@@ -190,7 +190,7 @@ it('lets the auditor look but not keep, and keeps out everyone else', function (
 });
 
 it('does not take a "back" address outside the doubles pages', function () {
-    $treasurer = User::factory()->level(AccessLevel::Treasurer)->create();
+    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
     $entry = dblEntry(Person::factory()->create(), Task::factory()->create(), 2);
 
     $this->actingAs($treasurer)->post("/work-hours/entries/{$entry->id}/withdraw", ['reason' => 'Made-up', 'back' => 'https://example.com/'])

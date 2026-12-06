@@ -1,18 +1,20 @@
 <?php
 
-namespace Database\Factories;
+namespace Modules\Core\Database\Factories;
 
-use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 
 /**
- * @extends Factory<User>
+ * @extends Factory<Contact>
  */
-class UserFactory extends Factory
+class ContactFactory extends Factory
 {
+    protected $model = Contact::class;
+
     /**
      * The current password being used by the factory.
      */

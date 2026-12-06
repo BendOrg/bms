@@ -1,9 +1,9 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
@@ -28,7 +28,7 @@ function finalAccountFor(string $last, string $raised = '2026-11-01', ?string $d
 }
 
 it('lists open accounts first, then done ones with who and when', function () {
-    $user = User::factory()->level(AccessLevel::Bookkeeper)->create();
+    $user = Contact::factory()->level(AccessLevel::Bookkeeper)->create();
     finalAccountFor('Doneperson', '2026-11-05', '2026-11-20');
     finalAccountFor('Openperson', '2026-11-01');
 
@@ -39,7 +39,7 @@ it('lists open accounts first, then done ones with who and when', function () {
 });
 
 it('lets the bookkeeper mark an account done, with a note and an audit entry', function () {
-    $user = User::factory()->level(AccessLevel::Bookkeeper)->create();
+    $user = Contact::factory()->level(AccessLevel::Bookkeeper)->create();
     $account = finalAccountFor('Mover');
 
     $this->actingAs($user)->patch("/register/final-accounts/{$account->id}/done", ['notes' => 'Levies paid'])
@@ -55,7 +55,7 @@ it('lets the bookkeeper mark an account done, with a note and an audit entry', f
 });
 
 it('does not mark a done account done again', function () {
-    $user = User::factory()->level(AccessLevel::Treasurer)->create();
+    $user = Contact::factory()->level(AccessLevel::Treasurer)->create();
     $account = finalAccountFor('Again', '2026-11-01', '2026-11-02');
 
     $this->actingAs($user)->patch("/register/final-accounts/{$account->id}/done", ['notes' => 'Later'])->assertRedirect();
@@ -64,7 +64,7 @@ it('does not mark a done account done again', function () {
 });
 
 it('lets the auditor see the list but not mark anything done', function () {
-    $user = User::factory()->level(AccessLevel::Auditor)->create();
+    $user = Contact::factory()->level(AccessLevel::Auditor)->create();
     $account = finalAccountFor('Seen');
 
     $this->actingAs($user)->get('/register/final-accounts')->assertOk();
@@ -73,7 +73,7 @@ it('lets the auditor see the list but not mark anything done', function () {
 });
 
 it('keeps neighbours and the secretary out', function (AccessLevel $level) {
-    $user = User::factory()->level($level)->create();
+    $user = Contact::factory()->level($level)->create();
     $account = finalAccountFor('Private');
 
     $this->actingAs($user)->get('/register/final-accounts')->assertForbidden();
@@ -82,7 +82,7 @@ it('keeps neighbours and the secretary out', function (AccessLevel $level) {
 })->with([AccessLevel::Neighbour, AccessLevel::Secretary]);
 
 it('counts open accounts as the overview tile does', function () {
-    $user = User::factory()->level(AccessLevel::Treasurer)->create();
+    $user = Contact::factory()->level(AccessLevel::Treasurer)->create();
     finalAccountFor('One');
     finalAccountFor('Two', '2026-11-01', '2026-11-03');
 
@@ -90,7 +90,7 @@ it('counts open accounts as the overview tile does', function () {
 });
 
 it('keeps the moving-out note and adds the done note under it, with the date', function () {
-    $user = User::factory()->level(AccessLevel::Bookkeeper)->create();
+    $user = Contact::factory()->level(AccessLevel::Bookkeeper)->create();
     $account = finalAccountFor('Noted');
     $account->notes = 'Meter read 1234';
     $account->save();
@@ -109,7 +109,7 @@ it('keeps the moving-out note and adds the done note under it, with the date', f
 });
 
 it('names a withdrawn person without a link that would not open', function () {
-    $user = User::factory()->level(AccessLevel::Treasurer)->create();
+    $user = Contact::factory()->level(AccessLevel::Treasurer)->create();
     $open = finalAccountFor('Gonelink');
     $done = finalAccountFor('Gonedone', '2026-11-01', '2026-11-03');
     foreach ([$open, $done] as $account) {

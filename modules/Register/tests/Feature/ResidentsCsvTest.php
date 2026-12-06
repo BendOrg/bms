@@ -1,9 +1,9 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\Person;
@@ -27,7 +27,7 @@ function resident(Household $household, string $last, array $person = [], array 
 }
 
 it('downloads current residents only, with the header row', function () {
-    $user = User::factory()->level(AccessLevel::Secretary)->create();
+    $user = Contact::factory()->level(AccessLevel::Secretary)->create();
     $household = Household::factory()->create(['label' => 'The Made-ups']);
     resident($household, 'Stays', ['email' => 'stays@example.test', 'phone' => '0400 111 222', 'postal_address' => '1 Example Rd']);
     resident($household, 'Gone', [], ['moved_out' => '2026-01-01']);
@@ -48,7 +48,7 @@ it('downloads current residents only, with the header row', function () {
 });
 
 it('writes one export audit entry with the row count', function () {
-    $user = User::factory()->level(AccessLevel::Bookkeeper)->create();
+    $user = Contact::factory()->level(AccessLevel::Bookkeeper)->create();
     $household = Household::factory()->create();
     resident($household, 'A');
     resident($household, 'B');
@@ -60,7 +60,7 @@ it('writes one export audit entry with the row count', function () {
 });
 
 it('guards against spreadsheet formulas', function () {
-    $user = User::factory()->level(AccessLevel::Treasurer)->create();
+    $user = Contact::factory()->level(AccessLevel::Treasurer)->create();
     $household = Household::factory()->create();
     resident($household, '=cmd()', ['first_name' => '+1', 'email' => '@x', 'phone' => '-5', 'postal_address' => 'Plain, with "quotes"']);
 
@@ -71,15 +71,15 @@ it('guards against spreadsheet formulas', function () {
 });
 
 it('lets the auditor download and keeps neighbours and the convenor out', function () {
-    $this->actingAs(User::factory()->level(AccessLevel::Auditor)->create())->get('/register/residents.csv')->assertOk();
+    $this->actingAs(Contact::factory()->level(AccessLevel::Auditor)->create())->get('/register/residents.csv')->assertOk();
     foreach ([AccessLevel::Neighbour, AccessLevel::Convenor] as $level) {
-        $this->actingAs(User::factory()->level($level)->create())->get('/register/residents.csv')->assertForbidden();
+        $this->actingAs(Contact::factory()->level($level)->create())->get('/register/residents.csv')->assertForbidden();
     }
     expect(AuditEntry::query()->where('action', 'export')->count())->toBe(1);
 });
 
 it('starts the file with a UTF-8 byte-order mark, once', function () {
-    $user = User::factory()->level(AccessLevel::Secretary)->create();
+    $user = Contact::factory()->level(AccessLevel::Secretary)->create();
     resident(Household::factory()->create(), 'Zoë');
 
     $content = $this->actingAs($user)->get('/register/residents.csv')->streamedContent();
@@ -90,7 +90,7 @@ it('starts the file with a UTF-8 byte-order mark, once', function () {
 });
 
 it('also guards cells that start with a tab or a carriage return', function () {
-    $user = User::factory()->level(AccessLevel::Treasurer)->create();
+    $user = Contact::factory()->level(AccessLevel::Treasurer)->create();
     resident(Household::factory()->create(), "\t=1+1", ['first_name' => "\r=2+2", 'phone' => "\t0400"]);
 
     $content = $this->actingAs($user)->get('/register/residents.csv')->streamedContent();

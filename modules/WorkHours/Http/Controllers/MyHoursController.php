@@ -3,9 +3,9 @@
 namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
@@ -44,7 +44,7 @@ class MyHoursController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        $enteredBy = User::query()
+        $enteredBy = Contact::query()
             ->whereIn('id', $entries->pluck('entered_by')->unique()->all())
             ->pluck('name', 'id');
 

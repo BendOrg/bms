@@ -17,7 +17,7 @@ return new class extends Migration
             $table->string('postal_address', 500)->nullable();
             $table->date('birth_date')->nullable();
             $table->foreignId('carer_person_id')->nullable()->constrained('people');
-            $table->foreignId('user_id')->nullable()->unique()->constrained('users');
+            $table->foreignId('user_id')->nullable()->unique()->constrained('contacts');
             $table->dateTime('details_confirmed_at')->nullable();
             $table->text('notes')->nullable();
             $table->timestamps();

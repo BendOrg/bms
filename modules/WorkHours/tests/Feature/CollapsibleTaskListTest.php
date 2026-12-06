@@ -1,8 +1,8 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\Person;
 use Modules\WorkHours\Models\Project;
@@ -11,7 +11,7 @@ use Modules\WorkHours\Models\Task;
 uses(RefreshDatabase::class);
 
 it('shows each group as a closed section with its project and task counts', function () {
-    $user = User::factory()->level(AccessLevel::Neighbour)->create();
+    $user = Contact::factory()->level(AccessLevel::Neighbour)->create();
     Person::factory()->create(['user_id' => $user->id, 'email' => $user->email, 'details_confirmed_at' => now()]);
     $group = Group::factory()->create();
     $project = Project::factory()->create(['group_id' => $group->id]);
@@ -26,7 +26,7 @@ it('shows each group as a closed section with its project and task counts', func
 
 it('gives each group section and project card an id to come back to', function () {
     $project = Project::factory()->create();
-    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create());
+    $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create());
 
     $html = $this->get('/work-hours/tasks')->getContent();
 

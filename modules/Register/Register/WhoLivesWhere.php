@@ -2,10 +2,10 @@
 
 namespace Modules\Register\Register;
 
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -102,7 +102,7 @@ class WhoLivesWhere
      *
      * @return list<int>
      */
-    public function visibleLotIds(User $user): array
+    public function visibleLotIds(Contact $user): array
     {
         $person = $user->person;
         if ($person === null || $person->withdrawn_at !== null) {

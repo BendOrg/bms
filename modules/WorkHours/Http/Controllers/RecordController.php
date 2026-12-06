@@ -3,11 +3,11 @@
 namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\Person;
@@ -98,7 +98,7 @@ class RecordController extends Controller
         return redirect('/work-hours/record')->with('status', 'Recorded '.RecordEntry::number($entry->hours).' hours on '.$entry->work_date->format('j F Y').'.');
     }
 
-    private function ownPerson(User $user): ?Person
+    private function ownPerson(Contact $user): ?Person
     {
         $person = $user->person;
 

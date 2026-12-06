@@ -1,10 +1,10 @@
 <?php
 
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -27,10 +27,10 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 
-/** @return array{0: User, 1: Person} */
+/** @return array{0: Contact, 1: Person} */
 function coResident(string $first): array
 {
-    $user = User::factory()->level(AccessLevel::Neighbour)->create();
+    $user = Contact::factory()->level(AccessLevel::Neighbour)->create();
     $person = Person::factory()->create(['user_id' => $user->id, 'email' => $user->email, 'details_confirmed_at' => now(), 'first_name' => $first, 'last_name' => 'Madeup']);
 
     return [$user, $person];
@@ -190,7 +190,7 @@ it('judges the person the hours count for, not the worker', function () {
     RulesFixture::save(['wh.carry_over' => 'vacant_nonresident'], '2026-06-01');
     [$user, $worker, $lot] = coTenant();
     [, $owner] = coVacantOwner();
-    $treasurer = User::factory()->level(AccessLevel::Treasurer)->create();
+    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
     $task = Task::factory()->approved()->create();
 
     $this->actingAs($treasurer)->post('/work-hours/record', coInput($task, [

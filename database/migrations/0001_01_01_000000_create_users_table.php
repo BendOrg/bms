@@ -11,12 +11,19 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('users', function (Blueprint $table) {
+        Schema::create('contacts', function (Blueprint $table) {
             $table->id();
             $table->string('name');
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
+            $table->string('access_level', 20)->default('neighbour');
+            $table->boolean('active')->default(true);
+            $table->dateTime('withdrawn_at')->nullable();
+            $table->unsignedBigInteger('withdrawn_by')->nullable();
+            $table->string('withdrawal_reason')->nullable();
+            $table->dateTime('invited_at')->nullable();
+            $table->dateTime('password_set_at')->nullable();
             $table->rememberToken();
             $table->timestamps();
         });
@@ -42,7 +49,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('users');
+        Schema::dropIfExists('contacts');
         Schema::dropIfExists('password_reset_tokens');
         Schema::dropIfExists('sessions');
     }

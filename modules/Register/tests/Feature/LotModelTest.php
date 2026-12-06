@@ -1,9 +1,10 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -42,7 +43,7 @@ it('refuses a move-out before the move-in', function () {
 it('writes an audit entry for each model and refuses deletes', function (string $class) {
     $model = $class::factory()->create();
 
-    expect(Modules\Core\Models\AuditEntry::where('module', 'register')->where('subject_id', $model->id)->count())->toBeGreaterThan(0);
+    expect(AuditEntry::where('module', 'register')->where('subject_id', $model->id)->count())->toBeGreaterThan(0);
     expect(fn () => $model->delete())->toThrow(LogicException::class);
 })->with([
     Organisation::class,
@@ -68,7 +69,7 @@ it('knows the occupancy roles', function () {
 });
 
 it('lets a neighbour see their own lots and the people they look after, and no others', function () {
-    $user = User::factory()->level(AccessLevel::Neighbour)->create();
+    $user = Contact::factory()->level(AccessLevel::Neighbour)->create();
     $me = Person::factory()->create(['user_id' => $user->id, 'details_confirmed_at' => now()]);
     $child = Person::factory()->create(['carer_person_id' => $me->id]);
     $stranger = Person::factory()->create();
@@ -83,6 +84,6 @@ it('lets a neighbour see their own lots and the people they look after, and no o
         ->and($gate->allows('see-person', $child))->toBeTrue()
         ->and($gate->allows('see-person', $stranger))->toBeFalse();
 
-    $secretary = User::factory()->level(AccessLevel::Secretary)->create();
+    $secretary = Contact::factory()->level(AccessLevel::Secretary)->create();
     expect(Gate::forUser($secretary)->allows('see-lot', $other))->toBeTrue();
 });

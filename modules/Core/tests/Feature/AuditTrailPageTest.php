@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Access\AccessLevel;
@@ -9,12 +8,13 @@ use Modules\Core\Audit\ChainCheck;
 use Modules\Core\Audit\ChainResult;
 use Modules\Core\Http\Controllers\AuditTrailController;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
 
 uses(RefreshDatabase::class);
 
-function auditViewer(AccessLevel $level = AccessLevel::Auditor): User
+function auditViewer(AccessLevel $level = AccessLevel::Auditor): Contact
 {
-    $user = User::factory()->level($level)->create(['name' => 'Vera Viewer', 'email' => fake()->unique()->userName().'@example.test']);
+    $user = Contact::factory()->level($level)->create(['name' => 'Vera Viewer', 'email' => fake()->unique()->userName().'@example.test']);
     test()->actingAs($user);
 
     return $user;

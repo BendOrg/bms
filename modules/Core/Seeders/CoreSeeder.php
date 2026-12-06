@@ -2,9 +2,9 @@
 
 namespace Modules\Core\Seeders;
 
-use App\Models\User;
 use Illuminate\Database\Seeder;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use RuntimeException;
 
 /**
@@ -44,7 +44,7 @@ class CoreSeeder extends Seeder
 
     public static function makeUser(string $name, string $email, AccessLevel $level, string $password): void
     {
-        $user = new User(['name' => $name, 'email' => $email, 'password' => $password]);
+        $user = new Contact(['name' => $name, 'email' => $email, 'password' => $password]);
         $user->forceFill([
             'access_level' => $level->value,
             'active' => true,

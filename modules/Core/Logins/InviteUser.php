@@ -2,7 +2,6 @@
 
 namespace Modules\Core\Logins;
 
-use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -12,6 +11,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Mail\Invitation;
+use Modules\Core\Models\Contact;
 
 /**
  * Creates a log-in with a random password, writes the audit entry, and sends
@@ -19,8 +19,8 @@ use Modules\Core\Mail\Invitation;
  */
 class InviteUser
 {
-    /** @return array{0: User, 1: bool} the new log-in, and whether the invitation mail went out */
-    public function __invoke(string $name, string $email, AccessLevel $level, User $inviter): array
+    /** @return array{0: Contact, 1: bool} the new log-in, and whether the invitation mail went out */
+    public function __invoke(string $name, string $email, AccessLevel $level, Contact $inviter): array
     {
         $user = $this->create($name, $email, $level, $inviter);
 
@@ -32,11 +32,11 @@ class InviteUser
      * to something else in its own transaction sends the invitation with send() once that has committed.
      * An email another log-in took meanwhile is refused as a validation error, as the callers' checks are.
      */
-    public function create(string $name, string $email, AccessLevel $level, User $inviter): User
+    public function create(string $name, string $email, AccessLevel $level, Contact $inviter): Contact
     {
         try {
             return DB::transaction(function () use ($name, $email, $level, $inviter) {
-                $user = new User;
+                $user = new Contact;
                 $user->name = $name;
                 $user->email = $email;
                 $user->password = Str::random(64);
@@ -58,7 +58,7 @@ class InviteUser
     }
 
     /** Sends the one-time link now. A failure is audited, never thrown. */
-    public function send(User $user, User $inviter): bool
+    public function send(Contact $user, Contact $inviter): bool
     {
         try {
             $token = Password::createToken($user);

@@ -2,9 +2,9 @@
 
 namespace Modules\WorkHours\Seeders;
 
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
+use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicySetting;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Group;
@@ -23,9 +23,9 @@ class WorkHoursSeeder extends Seeder
 {
     private const FROM = '2016-11-19';
 
-    private User $treasurer;
+    private Contact $treasurer;
 
-    private User $secretary;
+    private Contact $secretary;
 
     public function run(): void
     {
@@ -39,7 +39,7 @@ class WorkHoursSeeder extends Seeder
             return;
         }
 
-        $users = User::query()->whereIn('email', ['treasurer@example.test', 'secretary@example.test'])->get()->keyBy('email');
+        $users = Contact::query()->whereIn('email', ['treasurer@example.test', 'secretary@example.test'])->get()->keyBy('email');
         foreach (['treasurer', 'secretary'] as $name) {
             if (! $users->has("{$name}@example.test")) {
                 throw new RuntimeException("Run CoreSeeder first: {$name}@example.test is missing.");

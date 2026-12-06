@@ -2,13 +2,13 @@
 
 namespace Modules\Register\Models;
 
-use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Models\Contact;
 use Modules\Register\Database\Factories\PersonFactory;
 
 class Person extends Model
@@ -50,10 +50,10 @@ class Person extends Model
         return $this->belongsTo(self::class, 'carer_person_id');
     }
 
-    /** @return BelongsTo<User, $this> */
+    /** @return BelongsTo<Contact, $this> */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(Contact::class, 'user_id');
     }
 
     /** @return HasMany<GroupMembership, $this> */

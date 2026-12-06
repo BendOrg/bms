@@ -1,9 +1,9 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\Person;
@@ -19,16 +19,16 @@ uses(RefreshDatabase::class);
 
 beforeEach(fn () => Mail::fake());
 
-/** @return array{0: User, 1: Person} */
+/** @return array{0: Contact, 1: Person} */
 function teResident(AccessLevel $level = AccessLevel::Neighbour, string $name = 'Made-up Neighbour'): array
 {
-    $user = User::factory()->level($level)->create(['name' => $name]);
+    $user = Contact::factory()->level($level)->create(['name' => $name]);
     $person = Person::factory()->create(['user_id' => $user->id, 'email' => $user->email, 'details_confirmed_at' => now()]);
 
     return [$user, $person];
 }
 
-function teConvenor(Group $group): User
+function teConvenor(Group $group): Contact
 {
     [$user, $person] = teResident();
     GroupMembership::factory()->create(['person_id' => $person->id, 'group_id' => $group->id, 'group_role' => 'convenor']);
@@ -75,8 +75,8 @@ it('sends nothing for a task a convenor adds', function () {
 
 it('emails the Secretary when the group has no convenor', function () {
     $project = Project::factory()->create();
-    $secretary = User::factory()->level(AccessLevel::Secretary)->create();
-    $treasurer = User::factory()->level(AccessLevel::Treasurer)->create();
+    $secretary = Contact::factory()->level(AccessLevel::Secretary)->create();
+    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
     [$adder] = teResident();
 
     $this->actingAs($adder)->post("/work-hours/projects/{$project->id}/tasks", ['name' => 'Made-up orphan task']);
@@ -89,7 +89,7 @@ it('emails the Secretary when the group has no convenor', function () {
 it('emails the Secretary when the group\'s only convenor added the task', function () {
     $project = Project::factory()->create();
     $convenor = teConvenor($project->group);
-    $secretary = User::factory()->level(AccessLevel::Secretary)->create();
+    $secretary = Contact::factory()->level(AccessLevel::Secretary)->create();
     $task = Task::factory()->create(['project_id' => $project->id, 'added_by' => $convenor->id, 'approved_by' => null, 'approved_at' => null]);
 
     $notifier = app(TaskNotifier::class);
@@ -107,14 +107,14 @@ it('leaves out convenors without a log-in', function () {
     $noLogin = Person::factory()->create();
     GroupMembership::factory()->create(['person_id' => $noLogin->id, 'group_id' => $group->id, 'group_role' => 'convenor']);
 
-    expect(app(TaskNotifier::class)->recipients($group, User::factory()->create())->pluck('id')->all())->toBe([$withLogin->id]);
+    expect(app(TaskNotifier::class)->recipients($group, Contact::factory()->create())->pluck('id')->all())->toBe([$withLogin->id]);
 });
 
 it('emails the people with hours on a declined task', function () {
     RulesFixture::save();
     $project = Project::factory()->create();
     $convenor = teConvenor($project->group);
-    $task = Task::factory()->create(['project_id' => $project->id, 'added_by' => User::factory()->create()->id, 'approved_by' => null, 'approved_at' => null, 'name' => 'Made-up declined task']);
+    $task = Task::factory()->create(['project_id' => $project->id, 'added_by' => Contact::factory()->create()->id, 'approved_by' => null, 'approved_at' => null, 'name' => 'Made-up declined task']);
     [$workerA, $personA] = teResident();
     [$workerB, $personB] = teResident();
     [$withdrawnWorker, $withdrawnPerson] = teResident();
@@ -139,7 +139,7 @@ it('emails the person credited with hours on a declined task', function () {
     RulesFixture::save();
     $project = Project::factory()->create();
     $convenor = teConvenor($project->group);
-    $task = Task::factory()->create(['project_id' => $project->id, 'added_by' => User::factory()->create()->id]);
+    $task = Task::factory()->create(['project_id' => $project->id, 'added_by' => Contact::factory()->create()->id]);
     $worker = Person::factory()->create();
     [$credited, $creditedPerson] = teResident();
     Entry::factory()->create(['task_id' => $task->id, 'worker_person_id' => $worker->id, 'credit_person_id' => $creditedPerson->id, 'work_date' => now()->toDateString()]);

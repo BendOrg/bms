@@ -1,8 +1,8 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicySetting;
 use Modules\Core\Seeders\CoreSeeder;
 use Modules\Register\Models\ChangeRequest;
@@ -43,7 +43,7 @@ it('refuses to run in production', function () {
 it('links the neighbour log-in to an unconfirmed person who lives somewhere', function () {
     $this->seed(RegisterSeeder::class);
 
-    $person = Person::where('user_id', User::where('email', 'neighbour@example.test')->value('id'))->firstOrFail();
+    $person = Person::where('user_id', Contact::where('email', 'neighbour@example.test')->value('id'))->firstOrFail();
 
     expect($person->details_confirmed_at)->toBeNull()
         ->and(Occupancy::where('person_id', $person->id)->whereNull('moved_out')->count())->toBe(1);
@@ -53,7 +53,7 @@ it('gives the named log-ins and every neighbour a person, and confirms all but t
     $this->seed(RegisterSeeder::class);
 
     $checked = 0;
-    foreach (User::all() as $user) {
+    foreach (Contact::all() as $user) {
         $person = Person::where('user_id', $user->id)->first();
         if (in_array($user->email, ['neighbour@example.test', 'house-sitter@example.test', 'secretary@example.test', 'treasurer@example.test'], true) || $user->access_level === AccessLevel::Neighbour) {
             $checked++;
@@ -68,7 +68,7 @@ it('gives the named log-ins and every neighbour a person, and confirms all but t
 it('puts the house-sitter in as a house-sitter', function () {
     $this->seed(RegisterSeeder::class);
 
-    $person = Person::where('user_id', User::where('email', 'house-sitter@example.test')->value('id'))->firstOrFail();
+    $person = Person::where('user_id', Contact::where('email', 'house-sitter@example.test')->value('id'))->firstOrFail();
 
     expect(Occupancy::where('person_id', $person->id)->where('role', 'house_sitter')->whereNull('moved_out')->exists())->toBeTrue();
 });

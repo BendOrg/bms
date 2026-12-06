@@ -3,13 +3,13 @@
 namespace Modules\Core\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Models\Contact;
 
 class SetPasswordController extends Controller
 {
@@ -30,7 +30,7 @@ class SetPasswordController extends Controller
 
         $status = Password::reset(
             ['email' => $data['email'], 'token' => $data['token'], 'password' => $data['password']],
-            function (User $user, string $password): void {
+            function (Contact $user, string $password): void {
                 $user->password = $password;
                 $user->password_set_at = now();
                 $user->setRememberToken(Str::random(60));

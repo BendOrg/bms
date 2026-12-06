@@ -1,8 +1,8 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\Person;
@@ -46,7 +46,7 @@ it('hides a withdrawn person from current', function () {
 });
 
 it('links a person to a log-in and a carer', function () {
-    $user = User::factory()->create();
+    $user = Contact::factory()->create();
     $carer = Person::factory()->create();
     $child = Person::factory()->create(['carer_person_id' => $carer->id]);
     $person = Person::factory()->create(['user_id' => $user->id, 'details_confirmed_at' => now()]);

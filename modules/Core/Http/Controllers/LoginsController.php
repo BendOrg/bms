@@ -3,7 +3,6 @@
 namespace Modules\Core\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +17,7 @@ use Modules\Core\Access\AccessLevel;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Logins\InviteUser;
 use Modules\Core\Mail\PasswordLink;
+use Modules\Core\Models\Contact;
 
 class LoginsController extends Controller
 {
@@ -26,7 +26,7 @@ class LoginsController extends Controller
         Gate::authorize('manage-logins');
 
         return view('core::logins.index', [
-            'users' => User::query()->orderBy('name')->get(),
+            'users' => Contact::query()->orderBy('name')->get(),
             'levels' => AccessLevel::cases(),
         ]);
     }
@@ -66,7 +66,7 @@ class LoginsController extends Controller
         return redirect('/logins')->with('status', count($created).' invitation(s) sent.');
     }
 
-    public function passwordLink(Request $request, User $user)
+    public function passwordLink(Request $request, Contact $user)
     {
         Gate::authorize('manage-logins');
         abort_if($user->withdrawn_at !== null || ! $user->active, 422, 'This log-in is switched off or withdrawn, so it gets no link.');
@@ -95,7 +95,7 @@ class LoginsController extends Controller
     }
 
     /** Sends a new password link to someone who already has a password. A failure is audited, never thrown. */
-    private function sendNewLink(User $user): bool
+    private function sendNewLink(Contact $user): bool
     {
         try {
             $token = Password::createToken($user);
@@ -110,12 +110,12 @@ class LoginsController extends Controller
         }
     }
 
-    private function sendInvitation(User $user, User $inviter): bool
+    private function sendInvitation(Contact $user, Contact $inviter): bool
     {
         return app(InviteUser::class)->send($user, $inviter);
     }
 
-    public function level(Request $request, User $user)
+    public function level(Request $request, Contact $user)
     {
         Gate::authorize('change-level', $user);
 
@@ -135,7 +135,7 @@ class LoginsController extends Controller
         return $this->rowOrBack($request, $user);
     }
 
-    public function switchOff(Request $request, User $user)
+    public function switchOff(Request $request, Contact $user)
     {
         Gate::authorize('manage-logins');
         abort_if($user->is($request->user()), 403, 'You cannot switch off your own log-in.');
@@ -167,7 +167,7 @@ class LoginsController extends Controller
         return $this->rowOrBack($request, $user);
     }
 
-    public function switchOn(Request $request, User $user)
+    public function switchOn(Request $request, Contact $user)
     {
         Gate::authorize('manage-logins');
         abort_if($user->withdrawn_at !== null, 422, 'A withdrawn log-in cannot be switched on.');
@@ -184,7 +184,7 @@ class LoginsController extends Controller
         return $this->rowOrBack($request, $user);
     }
 
-    private function rowOrBack(Request $request, User $user)
+    private function rowOrBack(Request $request, Contact $user)
     {
         if ($request->hasHeader('HX-Request')) {
             return view('core::logins._row', ['user' => $user->refresh(), 'levels' => AccessLevel::cases(), 'error' => null]);
@@ -220,7 +220,7 @@ class LoginsController extends Controller
                 $emails[] = Str::lower($parts[count($parts) - 2]);
             }
         }
-        $existing = $emails === [] ? [] : User::query()->whereIn(DB::raw('LOWER(email)'), $emails)->pluck('email')->map(fn ($e) => Str::lower($e))->all();
+        $existing = $emails === [] ? [] : Contact::query()->whereIn(DB::raw('LOWER(email)'), $emails)->pluck('email')->map(fn ($e) => Str::lower($e))->all();
 
         foreach ($parsed as $n => $parts) {
             if (count($parts) < 3) {

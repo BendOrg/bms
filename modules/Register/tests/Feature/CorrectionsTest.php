@@ -1,9 +1,9 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\ChangeRequest;
 use Modules\Register\Models\Person;
 
@@ -24,7 +24,7 @@ function correction(string $last = 'Asker', ?string $doneOn = null): ChangeReque
 }
 
 it('lists open corrections on the Secretary\'s page and counts them on the overview tile', function () {
-    $secretary = User::factory()->level(AccessLevel::Secretary)->create();
+    $secretary = Contact::factory()->level(AccessLevel::Secretary)->create();
     correction('Openperson');
     correction('Doneperson', '2026-11-20');
 
@@ -34,7 +34,7 @@ it('lists open corrections on the Secretary\'s page and counts them on the overv
 });
 
 it('marks a correction done with a note, and it leaves the open list', function () {
-    $secretary = User::factory()->level(AccessLevel::Secretary)->create();
+    $secretary = Contact::factory()->level(AccessLevel::Secretary)->create();
     $request = correction('Mover');
 
     $this->actingAs($secretary)->patch("/register/corrections/{$request->id}/done", ['note' => 'Moved on the lot page'])
@@ -54,11 +54,11 @@ it('marks a correction done with a note, and it leaves the open list', function 
 it('turns a neighbour and an auditor away from the corrections', function () {
     $request = correction();
 
-    $this->actingAs(User::factory()->level(AccessLevel::Neighbour)->create());
+    $this->actingAs(Contact::factory()->level(AccessLevel::Neighbour)->create());
     $this->get('/register/corrections')->assertForbidden();
     $this->patch("/register/corrections/{$request->id}/done")->assertForbidden();
 
-    $this->actingAs(User::factory()->level(AccessLevel::Auditor)->create());
+    $this->actingAs(Contact::factory()->level(AccessLevel::Auditor)->create());
     $this->patch("/register/corrections/{$request->id}/done")->assertForbidden();
     expect($request->fresh()->done_on)->toBeNull();
 });

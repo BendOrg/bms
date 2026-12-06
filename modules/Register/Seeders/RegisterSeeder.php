@@ -2,9 +2,9 @@
 
 namespace Modules\Register\Seeders;
 
-use App\Models\User;
 use Illuminate\Database\Seeder;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicySetting;
 use Modules\Core\Seeders\CoreSeeder;
 use Modules\Register\Models\ChangeRequest;
@@ -45,7 +45,7 @@ class RegisterSeeder extends Seeder
             return;
         }
 
-        $users = User::query()->orderBy('id')->get()->keyBy('email');
+        $users = Contact::query()->orderBy('id')->get()->keyBy('email');
         foreach (['neighbour', 'house-sitter', 'secretary', 'treasurer'] as $name) {
             if (! $users->has("{$name}@example.test")) {
                 throw new RuntimeException("Run CoreSeeder first: {$name}@example.test is missing.");
@@ -56,7 +56,7 @@ class RegisterSeeder extends Seeder
         for ($i = 0; $i < 20; $i++) {
             CoreSeeder::makeUser(fake()->name(), fake()->unique()->userName().'@example.test', AccessLevel::Neighbour, $password);
         }
-        $users = User::query()->orderBy('id')->get()->keyBy('email');
+        $users = Contact::query()->orderBy('id')->get()->keyBy('email');
 
         // Lots: house numbers 1 to 24, odd ones only. 19 has two households,
         // 21 belongs to a housing co-op and 23 stands empty.
@@ -207,7 +207,7 @@ class RegisterSeeder extends Seeder
     }
 
     /** A person for a seeded log-in: same name, same email. Only the neighbour is left to confirm their details. */
-    private function linkedPerson(User $user, bool $confirmed): Person
+    private function linkedPerson(Contact $user, bool $confirmed): Person
     {
         $parts = explode(' ', trim($user->name), 2);
 

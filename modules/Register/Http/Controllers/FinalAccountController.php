@@ -3,11 +3,11 @@
 namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\FinalAccount;
 
 class FinalAccountController extends Controller
@@ -26,7 +26,7 @@ class FinalAccountController extends Controller
             'canMark' => $request->user()->access_level !== AccessLevel::Auditor,
             'open' => $accounts->whereNull('done_on')->values(),
             'done' => $accounts->whereNotNull('done_on')->sortByDesc('done_on')->values(),
-            'doers' => User::query()
+            'doers' => Contact::query()
                 ->whereIn('id', $accounts->pluck('done_by')->filter()->unique())
                 ->get()->keyBy('id'),
         ]);

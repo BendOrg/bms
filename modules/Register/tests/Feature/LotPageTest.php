@@ -1,9 +1,9 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -14,9 +14,9 @@ use Modules\Register\Models\Person;
 
 uses(RefreshDatabase::class);
 
-function lotUser(AccessLevel $level): User
+function lotUser(AccessLevel $level): Contact
 {
-    $user = User::factory()->level($level)->create();
+    $user = Contact::factory()->level($level)->create();
     test()->actingAs($user);
 
     return $user;

@@ -1,9 +1,8 @@
 <?php
 
-namespace App\Models;
+namespace Modules\Core\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
-use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,21 +10,29 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Database\Factories\ContactFactory;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Register\Models\Person;
 
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable
+class Contact extends Authenticatable
 {
-    /** @use HasFactory<UserFactory> */
+    /** @use HasFactory<ContactFactory> */
     use HasFactory, Notifiable, RecordsAudit;
 
     protected $attributes = ['active' => true, 'access_level' => 'neighbour'];
 
+    protected $table = 'contacts';
+
     protected string $auditModule = 'core';
 
     protected array $auditHidden = ['password', 'remember_token'];
+
+    protected static function newFactory(): ContactFactory
+    {
+        return ContactFactory::new();
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -45,6 +52,6 @@ class User extends Authenticatable
     /** @return HasOne<Person, $this> */
     public function person(): HasOne
     {
-        return $this->hasOne(Person::class);
+        return $this->hasOne(Person::class, 'user_id');
     }
 }

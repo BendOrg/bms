@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -8,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
@@ -29,10 +29,10 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 
-/** @return array{0: User, 1: Person} */
+/** @return array{0: Contact, 1: Person} */
 function rtResident(AccessLevel $level = AccessLevel::Neighbour, array $person = []): array
 {
-    $user = User::factory()->level($level)->create();
+    $user = Contact::factory()->level($level)->create();
     $record = Person::factory()->create(['user_id' => $user->id, 'email' => $user->email, 'details_confirmed_at' => now()] + $person);
 
     return [$user, $record];
@@ -195,7 +195,7 @@ it('counts hours for a household member or someone they care for, and nobody els
 });
 
 it('lets the Secretary record for another person', function () {
-    $secretary = User::factory()->level(AccessLevel::Secretary)->create();
+    $secretary = Contact::factory()->level(AccessLevel::Secretary)->create();
     $worker = Person::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Worker']);
     $task = rtTask();
 
@@ -217,7 +217,7 @@ it('does not let a neighbour record for another worker, or the auditor record at
     $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['worker_person_id' => $other->id]))->assertForbidden();
     $this->actingAs($auditor)->get('/work-hours/record')->assertForbidden();
     $this->actingAs($auditor)->post('/work-hours/record', rtInput($task))->assertForbidden();
-    $this->actingAs(User::factory()->level(AccessLevel::Neighbour)->create())->get('/work-hours/record')->assertForbidden();
+    $this->actingAs(Contact::factory()->level(AccessLevel::Neighbour)->create())->get('/work-hours/record')->assertForbidden();
 
     expect(Entry::query()->count())->toBe(0);
 });
@@ -253,7 +253,7 @@ it('does not let a neighbour withdraw another\'s entry, a paper-sheet entry or o
 });
 
 it('lets the Treasurer withdraw any entry at any time', function () {
-    $treasurer = User::factory()->level(AccessLevel::Treasurer)->create();
+    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
     $old = Entry::factory()->create(['work_date' => '2026-03-10', 'paper_sheet_id' => PaperSheet::factory()->create()->id]);
 
     $this->actingAs($treasurer)->post("/work-hours/entries/{$old->id}/withdraw", ['reason' => 'Made-up: entered twice'])->assertRedirect();
@@ -274,7 +274,7 @@ it('puts 31 December and 1 January entries in their own periods', function () {
 });
 
 it('gives the Bookkeeper without a person record a validation error, not a 403, for a new task', function () {
-    $bookkeeper = User::factory()->level(AccessLevel::Bookkeeper)->create();
+    $bookkeeper = Contact::factory()->level(AccessLevel::Bookkeeper)->create();
     $worker = Person::factory()->create();
     $project = Project::factory()->create();
 
@@ -288,7 +288,7 @@ it('gives the Bookkeeper without a person record a validation error, not a 403, 
 });
 
 it('shows a Record time link to staff who record for others without a person record', function () {
-    $this->actingAs(User::factory()->level(AccessLevel::Bookkeeper)->create())->get('/')
+    $this->actingAs(Contact::factory()->level(AccessLevel::Bookkeeper)->create())->get('/')
         ->assertOk()->assertSee('href="/work-hours/record"', false);
     [$neighbour] = rtResident();
     $this->actingAs($neighbour)->get('/')->assertDontSee('href="/work-hours/record"', false);
@@ -330,7 +330,7 @@ it('checks who may withdraw each of 20 entries without reading the settings for 
 });
 
 it('goes back only to a known page: a trailing newline or another host falls back to the record page', function (string $back) {
-    $treasurer = User::factory()->level(AccessLevel::Treasurer)->create();
+    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
     $entry = Entry::factory()->create(['work_date' => '2027-01-15']);
     // Input is normally trimmed before it gets here; the check must hold without that.
     $this->withoutMiddleware(TrimStrings::class);

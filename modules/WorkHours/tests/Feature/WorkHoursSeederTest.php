@@ -1,8 +1,8 @@
 <?php
 
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicySetting;
 use Modules\Core\Seeders\CoreSeeder;
 use Modules\Core\Settings\PolicySettings;
@@ -81,7 +81,7 @@ it('renders the overview for the Treasurer and has unapproved hours to report', 
     $this->seed(WorkHoursSeeder::class);
 
     $current = (new PeriodCalendar(app(PolicySettings::class)))->containing('2026-12-05');
-    $treasurer = User::where('email', 'treasurer@example.test')->firstOrFail();
+    $treasurer = Contact::where('email', 'treasurer@example.test')->firstOrFail();
 
     $this->actingAs($treasurer)->get('/work-hours/periods/'.$current->key())->assertOk();
     $this->actingAs($treasurer)->get('/work-hours')->assertOk();

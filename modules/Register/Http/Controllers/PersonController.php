@@ -3,7 +3,6 @@
 namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,6 +15,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Logins\InviteUser;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
@@ -142,7 +142,7 @@ class PersonController extends Controller
         if ($email === '') {
             throw ValidationException::withMessages(['email' => 'Add an email address to this person first: the log-in is by email.']);
         }
-        if (User::query()->whereRaw('LOWER(email) = ?', [$email])->exists()) {
+        if (Contact::query()->whereRaw('LOWER(email) = ?', [$email])->exists()) {
             throw ValidationException::withMessages(['email' => "Another log-in already uses {$email}."]);
         }
 
@@ -188,7 +188,7 @@ class PersonController extends Controller
                 if ($fresh->user_id !== null) {
                     throw ValidationException::withMessages(['user_id' => "{$fresh->name()} already has a log-in."]);
                 }
-                $login = User::query()->whereKey($data['user_id'])->where('active', true)->whereNull('withdrawn_at')->first();
+                $login = Contact::query()->whereKey($data['user_id'])->where('active', true)->whereNull('withdrawn_at')->first();
                 if ($login === null) {
                     throw ValidationException::withMessages(['user_id' => 'Choose a log-in that is switched on.']);
                 }
@@ -246,11 +246,11 @@ class PersonController extends Controller
     /**
      * Log-ins that are switched on and that no person (current or withdrawn) links to.
      *
-     * @return Collection<int, User>
+     * @return Collection<int, Contact>
      */
     private function linkableLogins()
     {
-        return User::query()->where('active', true)->whereNull('withdrawn_at')
+        return Contact::query()->where('active', true)->whereNull('withdrawn_at')
             ->whereNotIn('id', Person::query()->whereNotNull('user_id')->select('user_id'))
             ->orderBy('name')->get();
     }

@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -8,6 +7,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
@@ -28,10 +28,10 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 
-/** @return array{0: User, 1: Person} */
+/** @return array{0: Contact, 1: Person} */
 function psNeighbour(): array
 {
-    $user = User::factory()->level(AccessLevel::Neighbour)->create();
+    $user = Contact::factory()->level(AccessLevel::Neighbour)->create();
     $record = Person::factory()->create(['user_id' => $user->id, 'email' => $user->email, 'details_confirmed_at' => now(), 'birth_date' => '1980-01-01']);
     $household = Household::factory()->create(['lot_id' => Lot::factory()->create()->id]);
     Occupancy::factory()->create(['person_id' => $record->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
@@ -39,9 +39,9 @@ function psNeighbour(): array
     return [$user, $record];
 }
 
-function psStaff(AccessLevel $level = AccessLevel::Treasurer): User
+function psStaff(AccessLevel $level = AccessLevel::Treasurer): Contact
 {
-    return User::factory()->level($level)->create();
+    return Contact::factory()->level($level)->create();
 }
 
 /** @return array<string, mixed> */
@@ -50,7 +50,7 @@ function psSheet(Person $person, array $over = []): array
     return $over + ['person_id' => $person->id, 'received_date' => '2027-01-10', 'hours_on_sheet' => '5'];
 }
 
-function psLogged(User $by, Person $person, array $over = []): PaperSheet
+function psLogged(Contact $by, Person $person, array $over = []): PaperSheet
 {
     test()->actingAs($by)->post('/work-hours/paper', psSheet($person, $over))->assertSessionHasNoErrors();
 

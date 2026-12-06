@@ -3,7 +3,6 @@
 namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,6 +12,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Logins\ChangeLoginEmail;
+use Modules\Core\Models\Contact;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Models\ChangeRequest;
 use Modules\Register\Models\Group;
@@ -238,7 +238,7 @@ class MyDetailsController extends Controller
             $person->fill($data);
             $person->save();
             if ($newLoginEmail !== null) {
-                $changeEmail(User::findOrFail($viewer->id), $newLoginEmail, $viewer);
+                $changeEmail(Contact::findOrFail($viewer->id), $newLoginEmail, $viewer);
             }
             if ($groupIds !== null) {
                 $person->syncGroups($groupIds);

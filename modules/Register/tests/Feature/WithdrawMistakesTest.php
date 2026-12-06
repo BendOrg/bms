@@ -1,9 +1,9 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
@@ -15,9 +15,9 @@ use Modules\Register\Register\WhoLivesWhere;
 
 uses(RefreshDatabase::class);
 
-function mistakeEditor(AccessLevel $level = AccessLevel::Secretary): User
+function mistakeEditor(AccessLevel $level = AccessLevel::Secretary): Contact
 {
-    $user = User::factory()->level($level)->create();
+    $user = Contact::factory()->level($level)->create();
     test()->actingAs($user);
 
     return $user;
@@ -122,7 +122,7 @@ it('shows the withdraw control on the lot page to editors only', function () {
 
 it('drops withdrawn entries from the lot page, the overview, the CSV and what a neighbour may see', function () {
     $household = mistakeHousehold();
-    $login = User::factory()->level(AccessLevel::Neighbour)->create();
+    $login = Contact::factory()->level(AccessLevel::Neighbour)->create();
     $person = Person::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Mistaken', 'user_id' => $login->id]);
     $occupancy = Occupancy::factory()->create(['person_id' => $person->id, 'household_id' => $household->id, 'role' => 'tenant']);
     $ownerPerson = Person::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Wrongowner']);

@@ -1,11 +1,11 @@
 <?php
 
-use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicySetting;
 use Modules\Core\Seeders\CoreSeeder;
 use Modules\Register\Models\Lot;
@@ -26,15 +26,15 @@ it('makes one log-in per access level and nothing else', function () {
 
     foreach (AccessLevel::cases() as $level) {
         $email = str_replace('_', '-', $level->value).'@example.test';
-        expect(User::where('email', $email)->where('access_level', $level->value)->count())->toBe(1);
+        expect(Contact::where('email', $email)->where('access_level', $level->value)->count())->toBe(1);
     }
-    expect(User::count())->toBe(count(AccessLevel::cases()));
+    expect(Contact::count())->toBe(count(AccessLevel::cases()));
 });
 
 it('leaves the register, settings and work hours empty by default', function () {
     $this->seed(DatabaseSeeder::class);
 
-    expect(User::count())->toBe(count(AccessLevel::cases()));
+    expect(Contact::count())->toBe(count(AccessLevel::cases()));
     expect(Person::count())->toBe(0);
     expect(Lot::count())->toBe(0);
     expect(PolicySetting::count())->toBe(0);
@@ -45,7 +45,7 @@ it('builds the made-up register and work hours on request', function () {
     $this->seed(DatabaseSeeder::class);
     $this->seed(DemoSeeder::class);
 
-    expect(User::where('access_level', 'neighbour')->count())->toBe(21);
+    expect(Contact::where('access_level', 'neighbour')->count())->toBe(21);
     expect(Lot::count())->toBe(12);
     expect(Project::count())->toBeGreaterThan(0);
 });
@@ -53,7 +53,7 @@ it('builds the made-up register and work hours on request', function () {
 it('uses only example.test addresses and sets every log-in up', function () {
     $this->seed(CoreSeeder::class);
 
-    User::all()->each(function (User $u) {
+    Contact::all()->each(function (Contact $u) {
         expect($u->email)->toEndWith('@example.test');
         expect($u->active)->toBeTrue();
         expect($u->password_set_at)->not->toBeNull();
@@ -79,14 +79,14 @@ it('refuses production when run on its own, and writes nothing', function () {
     app()->detectEnvironment(fn () => 'production');
 
     expect(fn () => (new CoreSeeder)->run())->toThrow(RuntimeException::class, 'APP_ENV is production');
-    expect(User::count())->toBe(0);
+    expect(Contact::count())->toBe(0);
     expect(AuditEntry::count())->toBe(0);
 });
 
 it('lets every seeded log-in log in', function () {
     $this->seed(DatabaseSeeder::class);
 
-    foreach (User::all() as $user) {
+    foreach (Contact::all() as $user) {
         $this->post('/logout');
         $this->post('/login', ['email' => $user->email, 'password' => seedPassword()])->assertRedirect('/');
         $this->assertAuthenticatedAs($user);
@@ -96,15 +96,15 @@ it('lets every seeded log-in log in', function () {
 it('writes audit entries for the seeded log-ins', function () {
     $this->seed(DatabaseSeeder::class);
 
-    expect(AuditEntry::where('module', 'core')->count())->toBeGreaterThanOrEqual(User::count());
+    expect(AuditEntry::where('module', 'core')->count())->toBeGreaterThanOrEqual(Contact::count());
 });
 
 it('shows the right links on the home page', function () {
     $this->seed(CoreSeeder::class);
 
-    $this->actingAs(User::where('email', 'treasurer@example.test')->first())->get('/')
+    $this->actingAs(Contact::where('email', 'treasurer@example.test')->first())->get('/')
         ->assertSee('Log-ins')->assertSee('Policy settings')->assertSee('Audit trail');
 
-    $this->actingAs(User::where('email', 'house-sitter@example.test')->first())->get('/')
+    $this->actingAs(Contact::where('email', 'house-sitter@example.test')->first())->get('/')
         ->assertDontSee('Log-ins')->assertDontSee('Policy settings')->assertDontSee('Audit trail');
 });

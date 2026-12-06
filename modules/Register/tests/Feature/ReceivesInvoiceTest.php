@@ -1,18 +1,18 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Person;
 
 uses(RefreshDatabase::class);
 
-function invoiceEditor(AccessLevel $level = AccessLevel::Secretary): User
+function invoiceEditor(AccessLevel $level = AccessLevel::Secretary): Contact
 {
-    $user = User::factory()->level($level)->create();
+    $user = Contact::factory()->level($level)->create();
     test()->actingAs($user);
 
     return $user;

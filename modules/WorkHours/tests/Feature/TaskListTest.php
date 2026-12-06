@@ -1,12 +1,12 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\Person;
@@ -19,16 +19,16 @@ uses(RefreshDatabase::class);
 
 beforeEach(fn () => Mail::fake());
 
-/** @return array{0: User, 1: Person} */
+/** @return array{0: Contact, 1: Person} */
 function tlResident(AccessLevel $level = AccessLevel::Neighbour): array
 {
-    $user = User::factory()->level($level)->create();
+    $user = Contact::factory()->level($level)->create();
     $person = Person::factory()->create(['user_id' => $user->id, 'email' => $user->email, 'details_confirmed_at' => now()]);
 
     return [$user, $person];
 }
 
-function tlConvenor(Group $group, AccessLevel $level = AccessLevel::Neighbour): User
+function tlConvenor(Group $group, AccessLevel $level = AccessLevel::Neighbour): Contact
 {
     [$user, $person] = tlResident($level);
     GroupMembership::factory()->create(['person_id' => $person->id, 'group_id' => $group->id, 'group_role' => 'convenor']);
@@ -36,7 +36,7 @@ function tlConvenor(Group $group, AccessLevel $level = AccessLevel::Neighbour): 
     return $user;
 }
 
-function tlUnapproved(Project $project, User $addedBy, array $attributes = []): Task
+function tlUnapproved(Project $project, Contact $addedBy, array $attributes = []): Task
 {
     return Task::factory()->create([
         'project_id' => $project->id,
@@ -58,7 +58,7 @@ it('gives each work-hours gate to exactly the levels the brief names', function 
     ];
 
     foreach (AccessLevel::cases() as $level) {
-        $user = User::factory()->level($level)->create();
+        $user = Contact::factory()->level($level)->create();
         foreach ($matrix as $gate => $allowed) {
             expect(Gate::forUser($user)->allows($gate))->toBe(in_array($level->value, $allowed, true), "$gate for {$level->value}");
         }
@@ -74,7 +74,7 @@ it('lets the group\'s current convenors, the Treasurer and the Secretary manage 
     [$former, $formerPerson] = tlResident();
     $ended = GroupMembership::factory()->create(['person_id' => $formerPerson->id, 'group_id' => $group->id, 'group_role' => 'convenor']);
     $ended->withdraw('Left the group');
-    $levelConvenor = User::factory()->level(AccessLevel::Convenor)->create();
+    $levelConvenor = Contact::factory()->level(AccessLevel::Convenor)->create();
     $auditorConvenor = tlConvenor($group, AccessLevel::Auditor);
 
     expect(Gate::forUser($convenor)->allows('manage-group-tasks', $group))->toBeTrue()
@@ -83,9 +83,9 @@ it('lets the group\'s current convenors, the Treasurer and the Secretary manage 
         ->and(Gate::forUser($former)->allows('manage-group-tasks', $group))->toBeFalse()
         ->and(Gate::forUser($levelConvenor)->allows('manage-group-tasks', $group))->toBeFalse()
         ->and(Gate::forUser($auditorConvenor)->allows('manage-group-tasks', $group))->toBeFalse()
-        ->and(Gate::forUser(User::factory()->level(AccessLevel::Treasurer)->create())->allows('manage-group-tasks', $other))->toBeTrue()
-        ->and(Gate::forUser(User::factory()->level(AccessLevel::Secretary)->create())->allows('manage-group-tasks', $other))->toBeTrue()
-        ->and(Gate::forUser(User::factory()->level(AccessLevel::Bookkeeper)->create())->allows('manage-group-tasks', $other))->toBeFalse();
+        ->and(Gate::forUser(Contact::factory()->level(AccessLevel::Treasurer)->create())->allows('manage-group-tasks', $other))->toBeTrue()
+        ->and(Gate::forUser(Contact::factory()->level(AccessLevel::Secretary)->create())->allows('manage-group-tasks', $other))->toBeTrue()
+        ->and(Gate::forUser(Contact::factory()->level(AccessLevel::Bookkeeper)->create())->allows('manage-group-tasks', $other))->toBeFalse();
 });
 
 it('shows the Work hours menu link to people with a person record only', function () {
@@ -93,7 +93,7 @@ it('shows the Work hours menu link to people with a person record only', functio
     $this->actingAs($neighbour)->get('/work-hours/tasks')->assertOk()->assertSee('Work hours');
     expect($this->get('/work-hours/tasks')->getContent())->toMatch('/<a href="\/work-hours"[^>]*data-current="true"/');
 
-    $this->actingAs(User::factory()->level(AccessLevel::Bookkeeper)->create())->get('/')->assertDontSee('href="/work-hours/tasks"', false);
+    $this->actingAs(Contact::factory()->level(AccessLevel::Bookkeeper)->create())->get('/')->assertDontSee('href="/work-hours/tasks"', false);
 });
 
 it('lists a neighbour\'s new task at once, not yet approved', function () {
@@ -117,7 +117,7 @@ it('refuses a task from someone without a person record, and a task without a na
     $project = Project::factory()->create();
     [$neighbour] = tlResident();
 
-    $this->actingAs(User::factory()->level(AccessLevel::Neighbour)->create())
+    $this->actingAs(Contact::factory()->level(AccessLevel::Neighbour)->create())
         ->post("/work-hours/projects/{$project->id}/tasks", ['name' => 'Made-up task'])->assertForbidden();
     $this->actingAs($neighbour)->post("/work-hours/projects/{$project->id}/tasks", ['name' => ' '])->assertSessionHasErrors('name');
 
@@ -165,7 +165,7 @@ it('does not let anyone approve or decline a task they added', function () {
     $project = Project::factory()->create();
     $convenor = tlConvenor($project->group);
     $task = tlUnapproved($project, $convenor);
-    $treasurer = User::factory()->level(AccessLevel::Treasurer)->create();
+    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
     $own = tlUnapproved($project, $treasurer);
 
     $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/approve")->assertForbidden();
@@ -216,7 +216,7 @@ it('closes a task, which keeps its hours counting', function () {
 it('gives a neighbour 403 on approve, decline, close and projects', function () {
     $project = Project::factory()->create();
     [$neighbour] = tlResident();
-    $task = tlUnapproved($project, User::factory()->create());
+    $task = tlUnapproved($project, Contact::factory()->create());
 
     $this->actingAs($neighbour)->post("/work-hours/tasks/{$task->id}/approve")->assertForbidden();
     $this->actingAs($neighbour)->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up'])->assertForbidden();
@@ -230,7 +230,7 @@ it('gives a neighbour 403 on approve, decline, close and projects', function () 
 it('gives the Auditor 403 on every POST, even as a convenor', function () {
     $project = Project::factory()->create();
     $auditor = tlConvenor($project->group, AccessLevel::Auditor);
-    $task = tlUnapproved($project, User::factory()->create());
+    $task = tlUnapproved($project, Contact::factory()->create());
 
     $this->actingAs($auditor)->get('/work-hours/tasks')->assertOk();
     foreach ([
@@ -267,11 +267,11 @@ it('lets a convenor add and complete a project; a completed project\'s tasks lea
 
 it('lets the Treasurer and Secretary review tasks in any group', function () {
     $project = Project::factory()->create();
-    $task = tlUnapproved($project, User::factory()->create());
-    $closing = tlUnapproved($project, User::factory()->create());
+    $task = tlUnapproved($project, Contact::factory()->create());
+    $closing = tlUnapproved($project, Contact::factory()->create());
     [$secretary] = tlResident(AccessLevel::Secretary);
 
-    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create())->post("/work-hours/tasks/{$task->id}/approve")->assertRedirect("/work-hours/tasks#project-{$project->id}");
+    $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create())->post("/work-hours/tasks/{$task->id}/approve")->assertRedirect("/work-hours/tasks#project-{$project->id}");
     $this->actingAs($secretary)->post("/work-hours/tasks/{$closing->id}/close")->assertRedirect("/work-hours/tasks#project-{$project->id}");
 
     expect($task->fresh()->approved_at)->not->toBeNull()->and($closing->fresh()->status)->toBe('closed');
@@ -282,13 +282,13 @@ it('refuses decline to a convenor once every entry is before the earliest record
     $this->travelTo('2027-02-05 10:00');
     $project = Project::factory()->create();
     $convenor = tlConvenor($project->group);
-    $task = tlUnapproved($project, User::factory()->create());
+    $task = tlUnapproved($project, Contact::factory()->create());
     Entry::factory()->create(['task_id' => $task->id, 'work_date' => '2026-12-20']);
 
     $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up late'])->assertSessionHasErrors('task');
     expect($task->fresh()->status)->toBe('listed');
 
-    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create())->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up late'])
+    $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create())->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up late'])
         ->assertSessionHasNoErrors();
     expect($task->fresh()->status)->toBe('declined');
 });
@@ -298,7 +298,7 @@ it('lets a convenor decline while an entry on the task can still be recorded', f
     $this->travelTo('2027-01-20 10:00');
     $project = Project::factory()->create();
     $convenor = tlConvenor($project->group);
-    $task = tlUnapproved($project, User::factory()->create());
+    $task = tlUnapproved($project, Contact::factory()->create());
     Entry::factory()->create(['task_id' => $task->id, 'work_date' => '2026-12-20']);
 
     $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up in time'])->assertSessionHasNoErrors();
@@ -320,15 +320,15 @@ it('refuses a task under a withdrawn project or a withdrawn group, and leaves on
 
     expect(Task::query()->count())->toBe(0)
         ->and(Gate::forUser($convenor)->allows('manage-group-tasks', $group->fresh()))->toBeFalse()
-        ->and(Gate::forUser(User::factory()->level(AccessLevel::Treasurer)->create())->allows('manage-group-tasks', $group->fresh()))->toBeTrue()
-        ->and(Gate::forUser(User::factory()->level(AccessLevel::Secretary)->create())->allows('manage-group-tasks', $group->fresh()))->toBeTrue();
+        ->and(Gate::forUser(Contact::factory()->level(AccessLevel::Treasurer)->create())->allows('manage-group-tasks', $group->fresh()))->toBeTrue()
+        ->and(Gate::forUser(Contact::factory()->level(AccessLevel::Secretary)->create())->allows('manage-group-tasks', $group->fresh()))->toBeTrue();
     $this->actingAs($convenor)->post("/work-hours/projects/{$underWithdrawnGroup->id}/complete")->assertForbidden();
 });
 
 it('gives a convenor of another group 403 on approve, decline and close', function () {
     $project = Project::factory()->create();
     $otherConvenor = tlConvenor(Group::factory()->create());
-    $task = tlUnapproved($project, User::factory()->create());
+    $task = tlUnapproved($project, Contact::factory()->create());
 
     $this->actingAs($otherConvenor)->post("/work-hours/tasks/{$task->id}/approve")->assertForbidden();
     $this->actingAs($otherConvenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up'])->assertForbidden();
@@ -340,7 +340,7 @@ it('gives a convenor of another group 403 on approve, decline and close', functi
 it('shows a too-long decline note in the row on an htmx request', function () {
     $project = Project::factory()->create();
     $convenor = tlConvenor($project->group);
-    $task = tlUnapproved($project, User::factory()->create());
+    $task = tlUnapproved($project, Contact::factory()->create());
 
     $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => str_repeat('a', 256), 'row' => 'review'], ['HX-Request' => 'true'])
         ->assertOk()->assertSee('id="review-'.$task->id.'"', false)->assertSee('Keep the note to 255 characters.');

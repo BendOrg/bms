@@ -1,12 +1,12 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Mail\Invitation;
 use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\Household;
@@ -17,9 +17,9 @@ use Modules\Register\Models\Person;
 
 uses(RefreshDatabase::class);
 
-function personUser(AccessLevel $level): User
+function personUser(AccessLevel $level): Contact
 {
-    $user = User::factory()->level($level)->create();
+    $user = Contact::factory()->level($level)->create();
     test()->actingAs($user);
 
     return $user;
@@ -75,7 +75,7 @@ it('keeps phone and email from the convenor, and shows them to the bookkeeper an
     $this->get("/register/people/{$person->id}")->assertOk()
         ->assertSee('private@example.test')->assertSee('0400 123 456');
 
-    $own = User::factory()->level(AccessLevel::Neighbour)->create();
+    $own = Contact::factory()->level(AccessLevel::Neighbour)->create();
     $person->user_id = $own->id;
     $person->details_confirmed_at = now();
     $person->save();
@@ -92,7 +92,7 @@ it('shows a birth date only to the person and to those who may see birth dates',
     personUser(AccessLevel::Auditor);
     $this->get("/register/people/{$person->id}")->assertSee('5 Apr 1980');
 
-    $own = User::factory()->level(AccessLevel::Neighbour)->create();
+    $own = Contact::factory()->level(AccessLevel::Neighbour)->create();
     $person->user_id = $own->id;
     $person->details_confirmed_at = now();
     $person->save();
@@ -207,7 +207,7 @@ it('invites a person: creates a neighbour log-in, links it and sends the Core in
 
     $this->post("/register/people/{$person->id}/invite")->assertRedirect("/register/people/{$person->id}");
 
-    $user = User::where('email', 'ann@example.test')->sole();
+    $user = Contact::where('email', 'ann@example.test')->sole();
     expect($user->access_level)->toBe(AccessLevel::Neighbour)->and($user->name)->toBe('Ann Lee')
         ->and($person->fresh()->user_id)->toBe($user->id);
     Mail::assertSent(Invitation::class, fn ($m) => $m->hasTo('ann@example.test'));
@@ -217,7 +217,7 @@ it('invites a person: creates a neighbour log-in, links it and sends the Core in
 it('refuses to invite without an email, with an email another log-in uses, or twice', function () {
     Mail::fake();
     personUser(AccessLevel::Secretary);
-    User::factory()->create(['email' => 'taken@example.test']);
+    Contact::factory()->create(['email' => 'taken@example.test']);
     $none = Person::factory()->create(['email' => null]);
     $taken = Person::factory()->create(['email' => 'Taken@example.test']);
 
@@ -264,9 +264,9 @@ it('withdraws current group memberships with the person', function () {
 
 it('changes the linked log-in email with the person email, and refuses one in use', function () {
     personUser(AccessLevel::Secretary);
-    $login = User::factory()->level(AccessLevel::Neighbour)->create(['email' => 'old@example.test']);
+    $login = Contact::factory()->level(AccessLevel::Neighbour)->create(['email' => 'old@example.test']);
     Mail::fake();
-    User::factory()->create(['email' => 'used@example.test']);
+    Contact::factory()->create(['email' => 'used@example.test']);
     $person = Person::factory()->create(['user_id' => $login->id, 'email' => 'old@example.test']);
     $form = ['first_name' => $person->first_name, 'last_name' => $person->last_name];
 
@@ -283,7 +283,7 @@ it('changes the linked log-in email with the person email, and refuses one in us
 it('refuses to move a log-in email once its password is set, whatever the level (ruling G3)', function (AccessLevel $level) {
     Mail::fake();
     personUser(AccessLevel::Secretary);
-    $login = User::factory()->level($level)->create(['email' => 'theirs@example.test', 'password_set_at' => now()]);
+    $login = Contact::factory()->level($level)->create(['email' => 'theirs@example.test', 'password_set_at' => now()]);
     $person = Person::factory()->create(['user_id' => $login->id, 'email' => $login->email]);
 
     $this->patch("/register/people/{$person->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => 'taken-over@example.test'])
@@ -299,7 +299,7 @@ it('refuses to move a log-in email once its password is set, whatever the level 
 it('moves an unused invitation with the register email, at any level, and tells the old address', function (AccessLevel $level) {
     Mail::fake();
     personUser(AccessLevel::Secretary);
-    $login = User::factory()->level($level)->create(['email' => 'typo@example.test', 'password_set_at' => null]);
+    $login = Contact::factory()->level($level)->create(['email' => 'typo@example.test', 'password_set_at' => null]);
     $person = Person::factory()->create(['user_id' => $login->id, 'email' => $login->email]);
 
     $this->patch("/register/people/{$person->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => 'Right@Example.test'])
@@ -312,7 +312,7 @@ it('moves an unused invitation with the register email, at any level, and tells 
 it('does not let a demoted officer log-in be taken over by changing the register email', function () {
     Mail::fake();
     personUser(AccessLevel::Secretary);
-    $login = User::factory()->level(AccessLevel::Treasurer)->create(['email' => 'treasurer@example.test', 'password_set_at' => now()]);
+    $login = Contact::factory()->level(AccessLevel::Treasurer)->create(['email' => 'treasurer@example.test', 'password_set_at' => now()]);
     $person = Person::factory()->create(['user_id' => $login->id, 'email' => $login->email]);
 
     // The level drops to neighbour (by whoever may change levels); the address still is not the register's to move.
@@ -327,7 +327,7 @@ it('does not let a demoted officer log-in be taken over by changing the register
 
 it('refuses to withdraw a person whose log-in is still active', function () {
     personUser(AccessLevel::Secretary);
-    $login = User::factory()->create(['active' => true]);
+    $login = Contact::factory()->create(['active' => true]);
     $person = Person::factory()->create(['user_id' => $login->id]);
 
     $this->post("/register/people/{$person->id}/withdraw", ['reason' => 'Mistake'])
@@ -343,7 +343,7 @@ it('refuses to withdraw a person whose log-in is still active', function () {
 it('does not refuse an officer-linked save whose email equals the person own stored email', function () {
     Mail::fake();
     personUser(AccessLevel::Secretary);
-    $login = User::factory()->level(AccessLevel::Treasurer)->create(['email' => 'login@example.test', 'password_set_at' => now()]);
+    $login = Contact::factory()->level(AccessLevel::Treasurer)->create(['email' => 'login@example.test', 'password_set_at' => now()]);
     $person = Person::factory()->create(['user_id' => $login->id, 'email' => 'stored@example.test']);
 
     $this->patch("/register/people/{$person->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => 'stored@example.test'])
@@ -368,7 +368,7 @@ it('creates the log-in and the link together, and sends nothing when the link fa
 
     $this->post("/register/people/{$person->id}/invite")->assertServerError();
 
-    expect(User::where('email', 'atomic@example.test')->exists())->toBeFalse()
+    expect(Contact::where('email', 'atomic@example.test')->exists())->toBeFalse()
         ->and($person->fresh()->user_id)->toBeNull()
         ->and(AuditEntry::where('action', 'invite')->count())->toBe(0);
     Mail::assertNothingSent();
@@ -376,10 +376,10 @@ it('creates the log-in and the link together, and sends nothing when the link fa
 
 it('lists switched-on log-ins no person links to, officers included, for a person without one', function () {
     personUser(AccessLevel::Secretary);
-    $treasurer = User::factory()->level(AccessLevel::Treasurer)->create(['name' => 'Made-up Treasurer']);
-    $linked = User::factory()->create(['name' => 'Made-up Linked']);
+    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create(['name' => 'Made-up Treasurer']);
+    $linked = Contact::factory()->create(['name' => 'Made-up Linked']);
     Person::factory()->create(['user_id' => $linked->id]);
-    User::factory()->create(['name' => 'Made-up Off', 'active' => false]);
+    Contact::factory()->create(['name' => 'Made-up Off', 'active' => false]);
     $person = Person::factory()->create();
 
     $this->get("/register/people/{$person->id}")->assertOk()
@@ -395,7 +395,7 @@ it('lists switched-on log-ins no person links to, officers included, for a perso
 
 it("links an officer's existing log-in to a person, audited", function (AccessLevel $level) {
     personUser(AccessLevel::Secretary);
-    $officer = User::factory()->level($level)->create(['email' => 'officer@example.test', 'password_set_at' => now()]);
+    $officer = Contact::factory()->level($level)->create(['email' => 'officer@example.test', 'password_set_at' => now()]);
     $person = Person::factory()->create();
 
     $this->post("/register/people/{$person->id}/link-login", ['user_id' => $officer->id])
@@ -409,13 +409,13 @@ it("links an officer's existing log-in to a person, audited", function (AccessLe
 
 it('refuses to link a log-in that is already linked, switched off, or to a person who has one', function () {
     personUser(AccessLevel::Secretary);
-    $taken = User::factory()->create();
+    $taken = Contact::factory()->create();
     $gone = Person::factory()->create(['user_id' => $taken->id]);
     $gone->withdraw('Typed twice');
-    $off = User::factory()->create(['active' => false]);
-    $free = User::factory()->create();
+    $off = Contact::factory()->create(['active' => false]);
+    $free = Contact::factory()->create();
     $person = Person::factory()->create();
-    $hasOne = Person::factory()->create(['user_id' => User::factory()->create()->id]);
+    $hasOne = Person::factory()->create(['user_id' => Contact::factory()->create()->id]);
 
     $this->post("/register/people/{$person->id}/link-login", ['user_id' => $taken->id])
         ->assertSessionHasErrors(['user_id' => 'That log-in already belongs to someone in the register.']);
@@ -428,7 +428,7 @@ it('refuses to link a log-in that is already linked, switched off, or to a perso
 
 it('keeps those who do not edit the register from linking a log-in', function (AccessLevel $level) {
     personUser($level);
-    $login = User::factory()->create();
+    $login = Contact::factory()->create();
     $person = Person::factory()->create();
 
     $this->post("/register/people/{$person->id}/link-login", ['user_id' => $login->id])->assertForbidden();

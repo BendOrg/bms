@@ -1,9 +1,9 @@
 <?php
 
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicySetting;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -21,10 +21,10 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 
-/** @return array{0: User, 1: Person} */
+/** @return array{0: Contact, 1: Person} */
 function mhTenant(array $person = [], string $since = '2020-01-01'): array
 {
-    $user = User::factory()->level(AccessLevel::Neighbour)->create();
+    $user = Contact::factory()->level(AccessLevel::Neighbour)->create();
     $record = Person::factory()->create($person + ['user_id' => $user->id, 'email' => $user->email, 'details_confirmed_at' => now(), 'birth_date' => '1980-01-01']);
     $household = Household::factory()->create(['lot_id' => Lot::factory()->create()->id]);
     Occupancy::factory()->create(['person_id' => $record->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => $since]);
@@ -62,7 +62,7 @@ it('explains a part-period figure in the notes', function () {
 it('lists entries credited to the person by someone else, and not another neighbour\'s', function () {
     [$user, $person] = mhTenant();
     [, $other] = mhTenant();
-    $typist = User::factory()->create(['name' => 'Tina Typist']);
+    $typist = Contact::factory()->create(['name' => 'Tina Typist']);
     mhEntry($person, 3, ['worker_person_id' => $other->id, 'entered_by' => $typist->id, 'note' => 'Helped with the mulch']);
     mhEntry($other, 4, ['note' => 'Neighbour only note']);
 
@@ -148,7 +148,7 @@ it('does not point to the job board when nothing is left', function () {
 });
 
 it('tells a log-in with no person that there is nothing to show', function () {
-    $user = User::factory()->level(AccessLevel::Neighbour)->create();
+    $user = Contact::factory()->level(AccessLevel::Neighbour)->create();
 
     $this->actingAs($user)->get('/work-hours')
         ->assertOk()
