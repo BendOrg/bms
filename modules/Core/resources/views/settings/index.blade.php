@@ -24,7 +24,7 @@
                 @php($def = $entry['definition'])
                 <x-card tone="teal" class="mb-4" id="setting-{{ $def->key }}">
                     <div class="flex flex-wrap items-baseline justify-between gap-2">
-                        <h4 class="font-semibold">{{ $def->label }} <code class="text-xs text-bend-soft">{{ $def->key }}</code></h4>
+                        <h4 class="text-lg font-semibold text-bend-teal-dark">{{ $def->label }} <code class="text-xs font-normal text-bend-soft">{{ $def->key }}</code></h4>
                         <span class="text-sm">In force today:
                             @if ($entry['now'] === null)<x-badge kind="warn">not set</x-badge>
                             @elseif ($entry['now'] === '')<span class="text-bend-soft">empty (no limit)</span>
@@ -34,7 +34,7 @@
                     @if ($def->help !== '')<p class="mt-1 text-sm text-bend-soft">{{ $def->help }}</p>@endif
 
                     @if ($entry['lines']->isNotEmpty())
-                        <x-table class="mt-3">
+                        <x-table class="mt-3" quiet>
                             <thead><tr><th>From</th><th>Value</th><th>Decision</th><th></th></tr></thead>
                             <tbody>
                                 {{-- Lines come newest first, so the last current line seen is the one that supersedes this one. A superseded line still holds for the dates before it. --}}
