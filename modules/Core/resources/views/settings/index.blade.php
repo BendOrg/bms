@@ -34,7 +34,7 @@
                     @if ($def->help !== '')<p class="mt-1 text-sm text-bend-soft">{{ $def->help }}</p>@endif
 
                     @if ($entry['lines']->isNotEmpty())
-                        <x-table class="mt-3" quiet>
+                        <x-table class="mt-3">
                             <thead><tr><th>From</th><th>Value</th><th>Decision</th><th></th></tr></thead>
                             <tbody>
                                 {{-- Lines come newest first, so the last current line seen is the one that supersedes this one. A superseded line still holds for the dates before it. --}}
