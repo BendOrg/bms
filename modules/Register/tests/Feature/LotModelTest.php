@@ -11,19 +11,18 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\Organisation;
-use Modules\Register\Models\Person;
 
 uses(RefreshDatabase::class);
 
 it('refuses a lot owner with both a person and an organisation', function () {
     LotOwner::factory()->create([
-        'person_id' => Person::factory()->create()->id,
+        'contact_id' => Contact::factory()->create()->id,
         'organisation_id' => Organisation::factory()->create()->id,
     ]);
 })->throws(InvalidArgumentException::class);
 
 it('refuses a lot owner with neither a person nor an organisation', function () {
-    LotOwner::factory()->create(['person_id' => null, 'organisation_id' => null]);
+    LotOwner::factory()->create(['contact_id' => null, 'organisation_id' => null]);
 })->throws(InvalidArgumentException::class);
 
 it('refuses to change a lot owner into having both', function () {
@@ -70,12 +69,12 @@ it('knows the occupancy roles', function () {
 
 it('lets a neighbour see their own lots and the people they look after, and no others', function () {
     $user = Contact::factory()->level(AccessLevel::Neighbour)->create();
-    $me = Person::factory()->create(['user_id' => $user->id, 'details_confirmed_at' => now()]);
-    $child = Person::factory()->create(['carer_person_id' => $me->id]);
-    $stranger = Person::factory()->create();
+    $me = $user;
+    $child = Contact::factory()->create(['carer_contact_id' => $me->id]);
+    $stranger = Contact::factory()->create();
     $mine = Lot::factory()->create();
     $other = Lot::factory()->create();
-    Occupancy::factory()->create(['person_id' => $me->id, 'household_id' => Household::factory()->create(['lot_id' => $mine->id])->id, 'moved_in' => '2020-01-01']);
+    Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => Household::factory()->create(['lot_id' => $mine->id])->id, 'moved_in' => '2020-01-01']);
 
     $gate = Gate::forUser($user);
 

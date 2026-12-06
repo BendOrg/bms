@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('organisations', function (Blueprint $table) {
             $table->id();
             $table->string('name', 120);
-            $table->foreignId('contact_person_id')->nullable()->constrained('people');
+            $table->foreignId('contact_id')->nullable()->constrained('contacts');
             $this->housekeeping($table);
         });
 
@@ -28,7 +28,7 @@ return new class extends Migration
         Schema::create('lot_owners', function (Blueprint $table) {
             $table->id();
             $table->foreignId('lot_id')->constrained('lots');
-            $table->foreignId('person_id')->nullable()->constrained('people');
+            $table->foreignId('contact_id')->nullable()->constrained('contacts');
             $table->foreignId('organisation_id')->nullable()->constrained('organisations');
             $table->date('owned_from');
             $table->date('owned_to')->nullable();

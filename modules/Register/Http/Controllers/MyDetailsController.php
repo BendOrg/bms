@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Modules\Core\Access\AccessLevel;
 use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\MissingPolicySetting;
@@ -18,7 +19,6 @@ use Modules\Register\Models\ChangeRequest;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Person;
 use Modules\Register\Register\RoleHelp;
 use Modules\Register\Register\WhoLivesWhere;
 
@@ -33,11 +33,11 @@ class MyDetailsController extends Controller
     {
         $person = $this->target($request);
         $viewer = $request->user();
-        $isSelf = $person->user_id === $viewer->id;
-        $welcome = $isSelf && $person->details_confirmed_at === null && $person->carer_person_id === null && ! $request->has('person');
+        $isSelf = $person->id === $viewer->id;
+        $welcome = $isSelf && $person->details_confirmed_at === null && $person->carer_contact_id === null && ! $request->has('person');
         $today = now()->timezone('Australia/Sydney');
 
-        $homes = Occupancy::current()->where('person_id', $person->id)
+        $homes = Occupancy::current()->where('contact_id', $person->id)
             ->where('moved_in', '<=', $today->toDateString())
             ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today->toDateString()))
             ->with('household.lot')->orderBy('moved_in')->orderBy('id')->get()
@@ -54,17 +54,16 @@ class MyDetailsController extends Controller
         return view($welcome ? 'register::me.welcome' : 'register::me.show', [
             'person' => $person,
             'isSelf' => $isSelf,
-            'emailEditable' => $isSelf || $person->user_id === null,
-            // The log-in is the source of truth for the email of someone's own person.
-            'email' => $isSelf ? $viewer->email : $person->email,
+            'emailEditable' => $isSelf || $person->access_level === AccessLevel::None,
+            'email' => $person->email,
             'stays' => $isSelf ? $homes->filter(fn ($h) => in_array($h['occupancy']->role, StayController::ROLES, true) && $h['occupancy']->expected_until !== null)->pluck('occupancy') : collect(),
             'stayHouseholds' => $isSelf ? $this->stayHouseholds($person, $today) : collect(),
             'homes' => $homes,
             'homeText' => $this->homeText($person),
             'groups' => Group::current()->with('parent')->get()->sortBy(fn (Group $g) => $g->label())->values(),
             'memberOf' => $person->memberships()->pluck('group_id')->all(),
-            'looksAfter' => $isSelf ? Person::current()->where('carer_person_id', $person->id)->orderBy('first_name')->get() : collect(),
-            'carer' => $isSelf ? null : $viewer->person,
+            'looksAfter' => $isSelf ? Contact::current()->where('carer_contact_id', $person->id)->orderBy('first_name')->get() : collect(),
+            'carer' => $isSelf ? null : $viewer,
         ]);
     }
 
@@ -73,7 +72,7 @@ class MyDetailsController extends Controller
         $person = $this->target($request);
         $this->save($request, $person, $changeEmail);
 
-        $query = $person->user_id === $request->user()->id ? '' : "?person={$person->id}";
+        $query = $person->id === $request->user()->id ? '' : "?person={$person->id}";
 
         return redirect('/me'.$query)->with('status', 'Saved.');
     }
@@ -103,15 +102,15 @@ class MyDetailsController extends Controller
 
         $this->raiseCorrection($person, $text);
 
-        $query = $person->user_id === $request->user()->id ? '' : "?person={$person->id}";
+        $query = $person->id === $request->user()->id ? '' : "?person={$person->id}";
 
         return redirect('/me'.$query)->with('status', 'Thank you. The Secretary will check where you live.');
     }
 
     /** Current households the person could stay at: not one they already live in or are staying at. */
-    private function stayHouseholds(Person $person, CarbonInterface $today): Collection
+    private function stayHouseholds(Contact $person, CarbonInterface $today): Collection
     {
-        $own = Occupancy::current()->where('person_id', $person->id)
+        $own = Occupancy::current()->where('contact_id', $person->id)
             ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today->toDateString()))
             ->pluck('household_id');
 
@@ -120,31 +119,28 @@ class MyDetailsController extends Controller
             ->sortBy(fn (Household $h) => $h->lot->lot_no.' '.$h->label, SORT_NATURAL)->values();
     }
 
-    /** The person whose details are shown: their own, or one they look after (`?person=`). */
-    private function target(Request $request): Person
+    /** The contact whose details are shown: their own, or one they look after (`?person=`). */
+    private function target(Request $request): Contact
     {
-        $own = $request->user()->person;
-        $own = $own !== null && $own->withdrawn_at === null ? $own : null;
+        $own = $this->own($request);
         $asked = $request->query('person', $request->input('person'));
 
         if ($asked === null || $asked === '') {
-            abort_if($own === null, 404);
-
             return $own;
         }
 
-        $person = Person::current()->find((int) $asked);
+        $person = Contact::current()->find((int) $asked);
         abort_if($person === null, 404);
-        $allowed = $own !== null && ($person->id === $own->id || $person->carer_person_id === $own->id);
+        $allowed = $person->id === $own->id || $person->carer_contact_id === $own->id;
         abort_unless($allowed, 403);
 
         return $person;
     }
 
-    private function own(Request $request): Person
+    private function own(Request $request): Contact
     {
-        $own = $request->user()->person;
-        abort_if($own === null || $own->withdrawn_at !== null, 404);
+        $own = $request->user();
+        abort_if($own->withdrawn_at !== null, 404);
 
         return $own;
     }
@@ -166,17 +162,17 @@ class MyDetailsController extends Controller
         return $text;
     }
 
-    private function raiseCorrection(Person $person, string $text): void
+    private function raiseCorrection(Contact $person, string $text): void
     {
         $change = new ChangeRequest;
-        $change->person_id = $person->id;
+        $change->contact_id = $person->id;
         $change->field = 'where_i_live';
         $change->current_value = Str::limit($this->homeText($person), 255, '');
         $change->requested_value = $text;
         $change->save();
     }
 
-    private function homeText(Person $person): string
+    private function homeText(Contact $person): string
     {
         $households = (new WhoLivesWhere)->householdsOf($person, now()->timezone('Australia/Sydney'))->load('lot');
 
@@ -186,17 +182,18 @@ class MyDetailsController extends Controller
     }
 
     /** Saves name, contact details, birth date and groups. A field the form did not send is left alone. */
-    private function save(Request $request, Person $person, ChangeLoginEmail $changeEmail): void
+    private function save(Request $request, Contact $person, ChangeLoginEmail $changeEmail): void
     {
         $viewer = $request->user();
-        $isSelf = $person->user_id === $viewer->id;
+        $isSelf = $person->id === $viewer->id;
 
         $input = $request->validate([
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
-            'postal_address' => ['nullable', 'string', 'max:500'],
+            'mobile' => ['nullable', 'string', 'max:50'],
+            'address' => ['nullable', 'string', 'max:500'],
             'birth_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
             'groups' => ['nullable', 'array'],
             'groups.*' => ['integer', Rule::exists('groups', 'id')->whereNull('withdrawn_at')],
@@ -212,23 +209,27 @@ class MyDetailsController extends Controller
         if ($data['first_name'] === '' || $data['last_name'] === '') {
             throw ValidationException::withMessages(['first_name' => 'First and last name are needed.']);
         }
-        foreach (['phone', 'postal_address', 'birth_date'] as $key) {
+        foreach (['phone', 'mobile', 'address', 'birth_date'] as $key) {
             if ($request->exists($key)) {
                 $value = trim((string) ($input[$key] ?? ''));
                 $data[$key] = $value === '' ? null : $value;
             }
         }
 
-        // A person's own log-in follows the email they give here. Someone else's log-in is theirs to change.
+        // Someone's own log-in follows the email they give here. Someone else's log-in is theirs to change.
         $newLoginEmail = null;
-        if ($request->exists('email') && ($isSelf || $person->user_id === null)) {
-            $email = trim((string) ($input['email'] ?? ''));
+        if ($request->exists('email') && ($isSelf || $person->access_level === AccessLevel::None)) {
+            $email = Str::lower(trim((string) ($input['email'] ?? '')));
             if ($email === '' && $isSelf) {
                 throw ValidationException::withMessages(['email' => 'Your log-in is by email, so the email cannot be blank.']);
             }
-            $data['email'] = $email === '' ? null : Str::lower($email);
-            if ($isSelf && Str::lower($viewer->email) !== $data['email']) {
-                $newLoginEmail = $data['email'];
+            if ($isSelf) {
+                $newLoginEmail = Str::lower((string) $person->email) !== $email ? $email : null;
+            } else {
+                if ($email !== '' && Contact::query()->whereRaw('LOWER(email) = ?', [$email])->where('id', '!=', $person->id)->exists()) {
+                    throw ValidationException::withMessages(['email' => "Another contact already uses {$email}."]);
+                }
+                $data['email'] = $email === '' ? null : $email;
             }
         }
 
@@ -238,7 +239,7 @@ class MyDetailsController extends Controller
             $person->fill($data);
             $person->save();
             if ($newLoginEmail !== null) {
-                $changeEmail(Contact::findOrFail($viewer->id), $newLoginEmail, $viewer);
+                $changeEmail($person, $newLoginEmail, $viewer);
             }
             if ($groupIds !== null) {
                 $person->syncGroups($groupIds);

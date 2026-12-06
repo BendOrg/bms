@@ -64,7 +64,7 @@ it('refuses bad emails, duplicates in the batch and existing log-ins, ignoring c
     Contact::factory()->create(['email' => 'here@example.org']);
     $before = Contact::query()->count();
 
-    $this->post('/logins/invite', ['batch' => "A, not-an-email, neighbour\nB, dup@example.org, neighbour\nC, DUP@example.org, neighbour\nD, HERE@example.org, neighbour"])
+    $this->post('/logins/invite', ['batch' => "Ann A, not-an-email, neighbour\nBo B, dup@example.org, neighbour\nCy C, DUP@example.org, neighbour\nDi D, HERE@example.org, neighbour"])
         ->assertSessionHasErrors('batch');
 
     $messages = implode(' ', session('errors')->get('batch'));
@@ -113,7 +113,7 @@ it('refuses a switch-off without a reason', function () {
 
 it('swaps only the row for an htmx level change', function () {
     actingAsLevel(AccessLevel::Treasurer);
-    $target = Contact::factory()->create(['name' => 'Row Person']);
+    $target = Contact::factory()->create(['first_name' => 'Row', 'last_name' => 'Person']);
 
     $this->patch("/logins/{$target->id}/level", ['access_level' => 'auditor'], ['HX-Request' => 'true'])
         ->assertOk()->assertSee('Row Person')->assertDontSee('<html', false);
@@ -232,7 +232,7 @@ it('forbids the htmx row routes to a neighbour', function () {
 
 it('returns the row with the error for an htmx switch-off without a reason', function () {
     actingAsLevel(AccessLevel::Secretary);
-    $target = Contact::factory()->create(['name' => 'Row Person']);
+    $target = Contact::factory()->create(['first_name' => 'Row', 'last_name' => 'Person']);
 
     $this->patch("/logins/{$target->id}/switch-off", ['reason' => ''], ['HX-Request' => 'true'])
         ->assertOk()->assertSee('Row Person')->assertSee('Give a reason')->assertDontSee('<html', false);

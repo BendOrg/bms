@@ -5,10 +5,10 @@ namespace Modules\Register\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Modules\Core\Access\AccessLevel;
-use Modules\Register\Models\Person;
+use Modules\Core\Models\Contact;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Someone linked to a person who has not yet checked their details sees the welcome first. */
+/** Someone who has not yet checked their details sees the welcome first. */
 class WelcomeFirst
 {
     public function handle(Request $request, Closure $next): Response
@@ -34,7 +34,7 @@ class WelcomeFirst
     /** A person someone else looks after is not asked to confirm. */
     public static function mustWelcome(int $userId): bool
     {
-        return Person::current()->where('user_id', $userId)
-            ->whereNull('details_confirmed_at')->whereNull('carer_person_id')->exists();
+        return Contact::current()->whereKey($userId)
+            ->whereNull('details_confirmed_at')->whereNull('carer_contact_id')->exists();
     }
 }

@@ -62,7 +62,7 @@ class LotOverview
         $households = Household::current()->whereHas('lot', fn ($q) => $q->current())->pluck('id');
         $residents = $this->where->residentsByHousehold($on);
 
-        $now = $residents->flatten()->filter(fn ($o) => $households->contains($o->household_id))->pluck('person')->unique('id');
+        $now = $residents->flatten()->filter(fn ($o) => $households->contains($o->household_id))->pluck('contact')->unique('id');
 
         return [
             'lots' => Lot::current()->count(),
@@ -72,7 +72,7 @@ class LotOverview
             'final_accounts' => FinalAccount::current()->whereNull('done_on')->count(),
             'corrections' => ChangeRequest::current()->whereNull('done_on')->count(),
             // People looked after by someone are not asked to confirm their own details.
-            'unconfirmed' => $now->filter(fn ($p) => $p->withdrawn_at === null && $p->details_confirmed_at === null && $p->carer_person_id === null)->count(),
+            'unconfirmed' => $now->filter(fn ($p) => $p->withdrawn_at === null && $p->details_confirmed_at === null && $p->carer_contact_id === null)->count(),
         ];
     }
 
@@ -80,12 +80,12 @@ class LotOverview
     {
         $texts = [$row['lot']->lot_no, $row['lot']->street_no];
         foreach ($row['owners'] as $owner) {
-            $texts[] = $owner->person?->name() ?? $owner->organisation?->name;
+            $texts[] = $owner->contact?->name ?? $owner->organisation?->name;
         }
         foreach ($row['households'] as $entry) {
             $texts[] = $entry['household']->label;
             foreach ($entry['residents'] as $occupancy) {
-                $texts[] = $occupancy->person->name();
+                $texts[] = $occupancy->contact->name;
             }
         }
 

@@ -57,7 +57,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/register/people/{person}/edit', [PersonController::class, 'edit'])->whereNumber('person');
     Route::patch('/register/people/{person}/edit', [PersonController::class, 'update'])->whereNumber('person');
     Route::post('/register/people/{person}/invite', [PersonController::class, 'invite'])->whereNumber('person');
-    Route::post('/register/people/{person}/link-login', [PersonController::class, 'linkLogin'])->whereNumber('person');
     Route::post('/register/people/{person}/withdraw', [PersonController::class, 'withdraw'])->whereNumber('person');
 
     Route::get('/register/final-accounts', [FinalAccountController::class, 'index']);

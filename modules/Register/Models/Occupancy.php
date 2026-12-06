@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Models\Contact;
 use Modules\Register\Database\Factories\OccupancyFactory;
 
 class Occupancy extends Model
@@ -93,10 +94,10 @@ class Occupancy extends Model
         });
     }
 
-    /** @return BelongsTo<Person, $this> */
-    public function person(): BelongsTo
+    /** @return BelongsTo<Contact, $this> */
+    public function contact(): BelongsTo
     {
-        return $this->belongsTo(Person::class);
+        return $this->belongsTo(Contact::class);
     }
 
     /** @return BelongsTo<Household, $this> */

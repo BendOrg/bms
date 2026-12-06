@@ -26,8 +26,8 @@ class LoginsController extends Controller
         Gate::authorize('manage-logins');
 
         return view('core::logins.index', [
-            'users' => Contact::query()->orderBy('name')->get(),
-            'levels' => AccessLevel::cases(),
+            'users' => Contact::query()->where('access_level', '!=', AccessLevel::None->value)->orderBy('first_name')->orderBy('last_name')->get(),
+            'levels' => AccessLevel::logins(),
         ]);
     }
 
@@ -51,7 +51,7 @@ class LoginsController extends Controller
         $created = [];
         $failed = [];
         foreach ($rows as $row) {
-            [$user, $sent] = $invite($row['name'], $row['email'], $row['level'], $inviter);
+            [$user, $sent] = $invite($row['first_name'], $row['last_name'], $row['email'], $row['level'], $inviter);
             $created[] = $user;
             if (! $sent) {
                 $failed[] = $user->email;
@@ -85,7 +85,7 @@ class LoginsController extends Controller
         }
 
         if ($request->hasHeader('HX-Request')) {
-            return view('core::logins._row', ['user' => $user->refresh(), 'levels' => AccessLevel::cases(),
+            return view('core::logins._row', ['user' => $user->refresh(), 'levels' => AccessLevel::logins(),
                 'error' => $ok ? null : 'The link could not be sent. Try again later.']);
         }
 
@@ -119,7 +119,7 @@ class LoginsController extends Controller
     {
         Gate::authorize('change-level', $user);
 
-        $data = $request->validate(['access_level' => ['required', Rule::enum(AccessLevel::class)]]);
+        $data = $request->validate(['access_level' => ['required', Rule::enum(AccessLevel::class)->except([AccessLevel::None])]]);
         $new = AccessLevel::from($data['access_level']);
         $old = $user->access_level;
 
@@ -148,7 +148,7 @@ class LoginsController extends Controller
         });
         if ($validator->fails()) {
             if ($request->hasHeader('HX-Request')) {
-                return view('core::logins._row', ['user' => $user, 'levels' => AccessLevel::cases(), 'error' => $validator->errors()->first('reason')]);
+                return view('core::logins._row', ['user' => $user, 'levels' => AccessLevel::logins(), 'error' => $validator->errors()->first('reason')]);
             }
             throw new ValidationException($validator);
         }
@@ -187,7 +187,7 @@ class LoginsController extends Controller
     private function rowOrBack(Request $request, Contact $user)
     {
         if ($request->hasHeader('HX-Request')) {
-            return view('core::logins._row', ['user' => $user->refresh(), 'levels' => AccessLevel::cases(), 'error' => null]);
+            return view('core::logins._row', ['user' => $user->refresh(), 'levels' => AccessLevel::logins(), 'error' => null]);
         }
 
         return redirect('/logins');
@@ -196,7 +196,7 @@ class LoginsController extends Controller
     /**
      * Checks the whole batch. Returns the valid rows and the line-numbered problems.
      *
-     * @return array{0: list<array{name: string, email: string, level: AccessLevel}>, 1: list<string>}
+     * @return array{0: list<array{first_name: string, last_name: string, email: string, level: AccessLevel}>, 1: list<string>}
      */
     private function parseBatch(string $text): array
     {
@@ -231,10 +231,14 @@ class LoginsController extends Controller
             $levelText = array_pop($parts);
             $email = Str::lower(array_pop($parts));
             $name = implode(', ', $parts);
+            // First and last name split on the last space.
+            $space = mb_strrpos($name, ' ');
+            $firstName = $space === false ? $name : trim(mb_substr($name, 0, $space));
+            $lastName = $space === false ? '' : trim(mb_substr($name, $space + 1));
 
             $problems = [];
-            if ($name === '' || mb_strlen($name) > 255) {
-                $problems[] = 'the name is missing or too long';
+            if ($firstName === '' || $lastName === '' || mb_strlen($firstName) > 100 || mb_strlen($lastName) > 100) {
+                $problems[] = 'give a first and last name of up to 100 characters each';
             }
             if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || mb_strlen($email) > 255) {
                 $problems[] = 'the email address is not valid';
@@ -245,7 +249,7 @@ class LoginsController extends Controller
             }
             $level = $this->levelFrom($levelText);
             if ($level === null) {
-                $problems[] = "the level '{$levelText}' is not one of: ".implode(', ', array_map(fn ($l) => $l->label(), AccessLevel::cases()));
+                $problems[] = "the level '{$levelText}' is not one of: ".implode(', ', array_map(fn ($l) => $l->label(), AccessLevel::logins()));
             }
 
             if ($problems !== []) {
@@ -254,7 +258,7 @@ class LoginsController extends Controller
                 continue;
             }
             $seen[$email] = $n;
-            $rows[] = ['name' => $name, 'email' => $email, 'level' => $level];
+            $rows[] = ['first_name' => $firstName, 'last_name' => $lastName, 'email' => $email, 'level' => $level];
         }
 
         return [$rows, $errors];
@@ -264,7 +268,7 @@ class LoginsController extends Controller
     {
         $key = trim(preg_replace('/[^a-z0-9]+/', '_', Str::lower($text)), '_');
 
-        foreach (AccessLevel::cases() as $level) {
+        foreach (AccessLevel::logins() as $level) {
             if ($key === $level->value) {
                 return $level;
             }

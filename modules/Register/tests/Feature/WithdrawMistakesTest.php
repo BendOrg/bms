@@ -10,7 +10,6 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Person;
 use Modules\Register\Register\WhoLivesWhere;
 
 uses(RefreshDatabase::class);
@@ -34,9 +33,9 @@ function mistakeHousehold(): Household
 it('withdraws a mistaken future move-in, after which the person can be withdrawn', function () {
     mistakeEditor();
     $household = mistakeHousehold();
-    $person = Person::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Typo']);
+    $person = Contact::factory()->withoutLogin()->create(['first_name' => 'Made-up', 'last_name' => 'Typo']);
     $occupancy = Occupancy::factory()->create([
-        'person_id' => $person->id, 'household_id' => $household->id, 'role' => 'tenant',
+        'contact_id' => $person->id, 'household_id' => $household->id, 'role' => 'tenant',
         'moved_in' => now()->timezone('Australia/Sydney')->addMonths(2)->toDateString(),
     ]);
 
@@ -122,11 +121,11 @@ it('shows the withdraw control on the lot page to editors only', function () {
 
 it('drops withdrawn entries from the lot page, the overview, the CSV and what a neighbour may see', function () {
     $household = mistakeHousehold();
-    $login = Contact::factory()->level(AccessLevel::Neighbour)->create();
-    $person = Person::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Mistaken', 'user_id' => $login->id]);
-    $occupancy = Occupancy::factory()->create(['person_id' => $person->id, 'household_id' => $household->id, 'role' => 'tenant']);
-    $ownerPerson = Person::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Wrongowner']);
-    $owner = LotOwner::factory()->create(['lot_id' => $household->lot_id, 'person_id' => $ownerPerson->id]);
+    $login = Contact::factory()->level(AccessLevel::Neighbour)->create(['first_name' => 'Made-up', 'last_name' => 'Mistaken']);
+    $person = $login;
+    $occupancy = Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $household->id, 'role' => 'tenant']);
+    $ownerPerson = Contact::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Wrongowner']);
+    $owner = LotOwner::factory()->create(['lot_id' => $household->lot_id, 'contact_id' => $ownerPerson->id]);
     $agreement = ElectricityAgreement::factory()->create(['household_id' => $household->id, 'version' => '9.9']);
     $where = app(WhoLivesWhere::class);
     expect($where->visibleLotIds($login))->toBe([$household->lot_id]);

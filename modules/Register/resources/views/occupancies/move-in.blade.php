@@ -19,10 +19,10 @@
     <x-card tone="teal" class="max-w-2xl">
         <form method="POST" action="/register/households/{{ $household->id }}/move-in" class="flex flex-col gap-4">
             @csrf
-            <x-input label="Who" type="select" name="person_id" full>
+            <x-input label="Who" type="select" name="contact_id" full>
                 <option value="">New person (type below)</option>
                 @foreach ($people as $person)
-                    <option value="{{ $person->id }}" @selected((string) old('person_id') === (string) $person->id)>{{ $person->last_name }}, {{ $person->first_name }}</option>
+                    <option value="{{ $person->id }}" @selected((string) old('contact_id') === (string) $person->id)>{{ $person->last_name }}, {{ $person->first_name }}</option>
                 @endforeach
             </x-input>
 

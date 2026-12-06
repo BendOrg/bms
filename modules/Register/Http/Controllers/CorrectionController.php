@@ -16,7 +16,7 @@ class CorrectionController extends Controller
     {
         Gate::authorize('edit-register');
 
-        $requests = ChangeRequest::current()->with('person')->orderByDesc('created_at')->orderByDesc('id')->get();
+        $requests = ChangeRequest::current()->with('contact')->orderByDesc('created_at')->orderByDesc('id')->get();
 
         return view('register::corrections.index', [
             'open' => $requests->whereNull('done_on')->values(),

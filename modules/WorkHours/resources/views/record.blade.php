@@ -44,49 +44,45 @@
                             @endif
                         @endforeach
                     @endforeach
-                    @if ($person !== null)
-                        <option value="new" @selected(old('task_id') === 'new')>Something not on the list</option>
-                    @endif
+                    <option value="new" @selected(old('task_id') === 'new')>Something not on the list</option>
                 </x-input>
             </div>
 
-            @if ($person !== null)
-                <fieldset class="rounded-lg border border-bend-line p-3">
-                    <legend class="px-1 text-sm font-semibold">Something not on the list</legend>
-                    <p class="mb-2 text-sm text-bend-soft">Only when you picked "Something not on the list": choose the group's project and name the task. It is listed at once and the group's convenors are told.</p>
-                    <div class="flex flex-wrap items-end gap-3">
-                        <x-input type="select" name="project_id" label="Project" wrapper="min-w-0" class="min-w-0 max-w-full" :error="$errors->first('project_id')">
-                            <option value="">Pick a project</option>
-                            @foreach ($groups as $group)
-                                <optgroup label="{{ $group->label() }}">
-                                    @foreach ($projects->get($group->id) as $project)
-                                        <option value="{{ $project->id }}" @selected((string) old('project_id') === (string) $project->id)>{{ $project->name }}</option>
-                                    @endforeach
-                                </optgroup>
-                            @endforeach
-                        </x-input>
-                        <x-input name="new_task_name" label="New task" maxlength="160" :value="old('new_task_name')" :error="$errors->first('new_task_name')" />
-                        <x-input name="new_task_scope" label="Scope (optional)" maxlength="400" wrapper="flex-1" full :value="old('new_task_scope')" :error="$errors->first('new_task_scope')" />
-                    </div>
-                </fieldset>
-            @endif
+            <fieldset class="rounded-lg border border-bend-line p-3">
+                <legend class="px-1 text-sm font-semibold">Something not on the list</legend>
+                <p class="mb-2 text-sm text-bend-soft">Only when you picked "Something not on the list": choose the group's project and name the task. It is listed at once and the group's convenors are told.</p>
+                <div class="flex flex-wrap items-end gap-3">
+                    <x-input type="select" name="project_id" label="Project" wrapper="min-w-0" class="min-w-0 max-w-full" :error="$errors->first('project_id')">
+                        <option value="">Pick a project</option>
+                        @foreach ($groups as $group)
+                            <optgroup label="{{ $group->label() }}">
+                                @foreach ($projects->get($group->id) as $project)
+                                    <option value="{{ $project->id }}" @selected((string) old('project_id') === (string) $project->id)>{{ $project->name }}</option>
+                                @endforeach
+                            </optgroup>
+                        @endforeach
+                    </x-input>
+                    <x-input name="new_task_name" label="New task" maxlength="160" :value="old('new_task_name')" :error="$errors->first('new_task_name')" />
+                    <x-input name="new_task_scope" label="Scope (optional)" maxlength="400" wrapper="flex-1" full :value="old('new_task_scope')" :error="$errors->first('new_task_scope')" />
+                </div>
+            </fieldset>
 
             <x-input name="note" label="Note (optional)" maxlength="255" full :value="old('note')" :error="$errors->first('note')" />
 
             <div class="flex flex-wrap items-end gap-3">
                 @if ($forOthers)
-                    <x-input type="select" name="worker_person_id" label="Who did the work" wrapper="min-w-0" class="min-w-0 max-w-full" :error="$errors->first('worker_person_id')">
-                        <option value="">{{ $person !== null ? 'I did' : 'Pick a person' }}</option>
+                    <x-input type="select" name="worker_contact_id" label="Who did the work" wrapper="min-w-0" class="min-w-0 max-w-full" :error="$errors->first('worker_contact_id')">
+                        <option value="">I did</option>
                         @foreach ($workers as $worker)
-                            <option value="{{ $worker->id }}" @selected((string) old('worker_person_id') === (string) $worker->id)>{{ $worker->name() }}</option>
+                            <option value="{{ $worker->id }}" @selected((string) old('worker_contact_id') === (string) $worker->id)>{{ $worker->name }}</option>
                         @endforeach
                     </x-input>
                 @endif
                 @if ($countsFor->isNotEmpty())
-                    <x-input type="select" name="credit_person_id" label="These hours count for someone else" wrapper="min-w-0" class="min-w-0 max-w-full" :error="$errors->first('credit_person_id')">
+                    <x-input type="select" name="credit_contact_id" label="These hours count for someone else" wrapper="min-w-0" class="min-w-0 max-w-full" :error="$errors->first('credit_contact_id')">
                         <option value="">No, they count for {{ $forOthers ? 'the person who did the work' : 'me' }}</option>
                         @foreach ($countsFor as $other)
-                            <option value="{{ $other->id }}" @selected((string) old('credit_person_id') === (string) $other->id)>{{ $other->name() }}</option>
+                            <option value="{{ $other->id }}" @selected((string) old('credit_contact_id') === (string) $other->id)>{{ $other->name }}</option>
                         @endforeach
                     </x-input>
                 @endif
@@ -130,9 +126,9 @@
                         <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</td>
                         <td @class(['tabular-nums', 'line-through' => $entry->withdrawn_at !== null])>{{ \Modules\WorkHours\Entries\RecordEntry::number($entry->hours) }}</td>
                         <td>
-                            {{ $entry->worker->name() }}
-                            @if ($entry->credit_person_id !== $entry->worker_person_id)
-                                <span class="text-bend-soft">(counts for {{ $entry->creditTo->name() }})</span>
+                            {{ $entry->worker->name }}
+                            @if ($entry->credit_contact_id !== $entry->worker_contact_id)
+                                <span class="text-bend-soft">(counts for {{ $entry->creditTo->name }})</span>
                             @endif
                         </td>
                         <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->note }}</td>

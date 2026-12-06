@@ -32,7 +32,7 @@ class AuditTrailController extends Controller
             'entries' => $this->query($filters)->orderByDesc('audit_entries.seq')->paginate(50)->withQueryString(),
             'filters' => $filters,
             'modules' => DB::table('audit_entries')->distinct()->orderBy('module')->pluck('module'),
-            'people' => Contact::query()->whereIn('id', DB::table('audit_entries')->whereNotNull('user_id')->distinct()->select('user_id'))->orderBy('name')->get(['id', 'name']),
+            'people' => Contact::query()->whereIn('id', DB::table('audit_entries')->whereNotNull('user_id')->distinct()->select('user_id'))->orderBy('first_name')->orderBy('last_name')->get(['id', 'first_name', 'last_name']),
         ]);
     }
 
@@ -125,7 +125,7 @@ class AuditTrailController extends Controller
     {
         return AuditEntry::query()
             ->leftJoin('contacts', 'contacts.id', '=', 'audit_entries.user_id')
-            ->select('audit_entries.*', 'contacts.name as user_name', 'contacts.email as user_email')
+            ->select('audit_entries.*', DB::raw("CONCAT(contacts.first_name, ' ', contacts.last_name) as user_name"), 'contacts.email as user_email')
             ->when($f['from'] !== '', fn ($q) => $q->where('audit_entries.happened_at', '>=', $f['from'].' 00:00:00'))
             ->when($f['to'] !== '', fn ($q) => $q->where('audit_entries.happened_at', '<=', $f['to'].' 23:59:59'))
             ->when($f['module'] !== '', fn ($q) => $q->where('audit_entries.module', $f['module']))

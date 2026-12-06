@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Models\Contact;
 use Modules\Register\Database\Factories\OrganisationFactory;
 
 class Organisation extends Model
@@ -29,9 +30,9 @@ class Organisation extends Model
         return ['withdrawn_at' => 'datetime'];
     }
 
-    /** @return BelongsTo<Person, $this> */
+    /** @return BelongsTo<Contact, $this> */
     public function contact(): BelongsTo
     {
-        return $this->belongsTo(Person::class, 'contact_person_id');
+        return $this->belongsTo(Contact::class, 'contact_id');
     }
 }

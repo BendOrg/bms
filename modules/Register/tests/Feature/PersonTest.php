@@ -1,26 +1,26 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
-use Modules\Register\Models\Person;
 
 uses(RefreshDatabase::class);
 
-it('writes one register audit entry when a person is created', function () {
-    $person = Person::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Neighbour']);
+it('writes one audit entry when a contact is created', function () {
+    $person = Contact::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Neighbour']);
 
     $entry = AuditEntry::sole();
-    expect($entry->module)->toBe('register')
+    expect($entry->module)->toBe('core')
         ->and($entry->action)->toBe('create')
         ->and($entry->subject_id)->toBe($person->id)
-        ->and($person->name())->toBe('Made-up Neighbour');
+        ->and($person->name)->toBe('Made-up Neighbour');
 });
 
 it('audits a birth date change as set, never the date', function () {
-    $person = Person::factory()->create(['birth_date' => null]);
+    $person = Contact::factory()->create(['birth_date' => null]);
     $this->travel(1)->minutes();
     $person->update(['birth_date' => '1980-04-05']);
 
@@ -33,36 +33,34 @@ it('audits a birth date change as set, never the date', function () {
 });
 
 it('refuses to delete a person', function () {
-    Person::factory()->create()->delete();
+    Contact::factory()->create()->delete();
 })->throws(LogicException::class);
 
 it('hides a withdrawn person from current', function () {
-    $keep = Person::factory()->create();
-    $gone = Person::factory()->create();
+    $keep = Contact::factory()->create();
+    $gone = Contact::factory()->create();
 
     $gone->withdraw('Typed twice');
 
-    expect(Person::current()->pluck('id')->all())->toBe([$keep->id]);
+    expect(Contact::current()->pluck('id')->all())->toBe([$keep->id]);
 });
 
-it('links a person to a log-in and a carer', function () {
-    $user = Contact::factory()->create();
-    $carer = Person::factory()->create();
-    $child = Person::factory()->create(['carer_person_id' => $carer->id]);
-    $person = Person::factory()->create(['user_id' => $user->id, 'details_confirmed_at' => now()]);
+it('links a contact to a carer', function () {
+    $carer = Contact::factory()->create();
+    $child = Contact::factory()->child($carer)->create();
 
-    expect($user->person->is($person))->toBeTrue()
-        ->and($person->user->is($user))->toBeTrue()
-        ->and($child->carer->is($carer))->toBeTrue();
+    expect($child->carer->is($carer))->toBeTrue()
+        ->and($child->birth_date->age)->toBeLessThan(18)
+        ->and($child->access_level)->toBe(AccessLevel::None);
 });
 
 it('lists only current memberships and labels groups with their parent', function () {
     $parent = Group::factory()->create(['kind' => 'focus_group', 'name' => 'Gardens']);
     $child = Group::factory()->create(['kind' => 'team', 'name' => 'Compost', 'parent_id' => $parent->id]);
-    $person = Person::factory()->create();
+    $person = Contact::factory()->create();
 
-    $kept = GroupMembership::create(['person_id' => $person->id, 'group_id' => $parent->id]);
-    $left = GroupMembership::create(['person_id' => $person->id, 'group_id' => $child->id, 'group_role' => 'convenor']);
+    $kept = GroupMembership::create(['contact_id' => $person->id, 'group_id' => $parent->id]);
+    $left = GroupMembership::create(['contact_id' => $person->id, 'group_id' => $child->id, 'group_role' => 'convenor']);
     $left->withdraw('Left the group');
 
     expect($child->label())->toBe('Gardens › Compost')

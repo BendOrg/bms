@@ -9,7 +9,6 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicySetting;
 use Modules\Core\Seeders\CoreSeeder;
 use Modules\Register\Models\Lot;
-use Modules\Register\Models\Person;
 use Modules\WorkHours\Models\Project;
 
 uses(RefreshDatabase::class);
@@ -24,18 +23,17 @@ beforeEach(fn () => config(['bms.seed_password' => seedPassword()]));
 it('makes one log-in per access level and nothing else', function () {
     $this->seed(CoreSeeder::class);
 
-    foreach (AccessLevel::cases() as $level) {
+    foreach (AccessLevel::logins() as $level) {
         $email = str_replace('_', '-', $level->value).'@example.test';
         expect(Contact::where('email', $email)->where('access_level', $level->value)->count())->toBe(1);
     }
-    expect(Contact::count())->toBe(count(AccessLevel::cases()));
+    expect(Contact::count())->toBe(count(AccessLevel::logins()));
 });
 
 it('leaves the register, settings and work hours empty by default', function () {
     $this->seed(DatabaseSeeder::class);
 
-    expect(Contact::count())->toBe(count(AccessLevel::cases()));
-    expect(Person::count())->toBe(0);
+    expect(Contact::count())->toBe(count(AccessLevel::logins()));
     expect(Lot::count())->toBe(0);
     expect(PolicySetting::count())->toBe(0);
     expect(Project::count())->toBe(0);

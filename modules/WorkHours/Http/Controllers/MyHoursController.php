@@ -19,10 +19,7 @@ class MyHoursController extends Controller
 {
     public function __invoke(Request $request, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings)
     {
-        $person = $request->user()->person;
-        if ($person === null || $person->withdrawn_at !== null) {
-            return view('workhours::my-hours', ['person' => null]);
-        }
+        $person = $request->user();
 
         $today = CarbonImmutable::now()->startOfDay();
         $current = $calendar->containing($today);
@@ -38,7 +35,7 @@ class MyHoursController extends Controller
 
         // Withdrawn entries stay in the list, struck through.
         $entries = PeriodEntries::countsIn(Entry::query(), $period)
-            ->where(fn ($query) => $query->where('credit_person_id', $person->id)->orWhere('worker_person_id', $person->id))
+            ->where(fn ($query) => $query->where('credit_contact_id', $person->id)->orWhere('worker_contact_id', $person->id))
             ->with(['task.project.group.parent', 'worker', 'creditTo', 'paperSheet'])
             ->orderByDesc('work_date')
             ->orderByDesc('id')
@@ -46,7 +43,7 @@ class MyHoursController extends Controller
 
         $enteredBy = Contact::query()
             ->whereIn('id', $entries->pluck('entered_by')->unique()->all())
-            ->pluck('name', 'id');
+            ->get()->mapWithKeys(fn (Contact $c) => [$c->id => $c->name]);
 
         $jobs = null;
         if ($left > 0) {

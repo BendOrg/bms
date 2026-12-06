@@ -25,7 +25,7 @@ class LotController extends Controller
 
         $households = Household::current()
             ->where('lot_id', $lot->id)
-            ->with(['occupancies.person', 'electricityAgreements'])
+            ->with(['occupancies.contact', 'electricityAgreements'])
             ->get()
             ->sortBy('label', SORT_NATURAL)
             ->values();
@@ -41,7 +41,7 @@ class LotController extends Controller
 
         return view('register::lots.show', [
             'lot' => $lot,
-            'owners' => LotOwner::current()->where('lot_id', $lot->id)->with(['person', 'organisation.contact'])
+            'owners' => LotOwner::current()->where('lot_id', $lot->id)->with(['contact', 'organisation.contact'])
                 ->orderByDesc('owned_from')->orderByDesc('id')->get(),
             'households' => $households,
             'today' => $on->toDateString(),

@@ -1,10 +1,10 @@
 @extends('layouts.app')
-@section('title', $person->name())
+@section('title', $person->name)
 @section('content')
     @can('view-register')
-        <p class="text-sm text-bend-soft"><a href="/register" class="text-bend-teal underline">Who lives where</a> › {{ $person->name() }}</p>
+        <p class="text-sm text-bend-soft"><a href="/register" class="text-bend-teal underline">Who lives where</a> › {{ $person->name }}</p>
     @endcan
-    <x-page-heading>{{ $person->name() }}</x-page-heading>
+    <x-page-heading>{{ $person->name }}</x-page-heading>
 
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
@@ -21,16 +21,16 @@
     @if ($person->carer)
         <p class="mb-2 text-sm">Looked after by
             @can('see-person', $person->carer)
-                <a href="/register/people/{{ $person->carer->id }}" class="text-bend-teal underline">{{ $person->carer->name() }}</a>.
+                <a href="/register/people/{{ $person->carer->id }}" class="text-bend-teal underline">{{ $person->carer->name }}</a>.
             @else
-                {{ $person->carer->name() }}.
+                {{ $person->carer->name }}.
             @endcan
         </p>
     @endif
     @if ($children->isNotEmpty())
         <p class="mb-2 text-sm">Looks after:
             @foreach ($children as $child)
-                <a href="/register/people/{{ $child->id }}" class="text-bend-teal underline">{{ $child->name() }}</a>@if (! $loop->last), @endif
+                <a href="/register/people/{{ $child->id }}" class="text-bend-teal underline">{{ $child->name }}</a>@if (! $loop->last), @endif
             @endforeach
         </p>
     @endif
@@ -100,7 +100,8 @@
         <div class="flex flex-wrap gap-3">
             <x-tile label="Email">{{ $person->email ?? 'none' }}</x-tile>
             <x-tile label="Phone">{{ $person->phone ?? 'none' }}</x-tile>
-            @if ($person->postal_address)<x-tile label="Postal address">{{ $person->postal_address }}</x-tile>@endif
+            @if ($person->mobile)<x-tile label="Mobile">{{ $person->mobile }}</x-tile>@endif
+            @if ($person->address)<x-tile label="Postal address">{{ $person->address }}</x-tile>@endif
         </div>
     @else
         <p class="text-sm text-bend-soft">Contact details are shown only to the Secretary, the Treasurer, the Bookkeeper, the Auditor and the person.</p>
@@ -111,13 +112,13 @@
 
     @can('edit-register')
         <x-section-heading>Log-in</x-section-heading>
-        @if ($person->user)
+        @if ($person->access_level !== \Modules\Core\Access\AccessLevel::None)
             <p class="text-sm">
-                Has a log-in ({{ $person->user->email }}, {{ $person->user->access_level->label() }}).
-                @if ($person->user->password_set_at === null)
+                Has a log-in ({{ $person->email }}, {{ $person->access_level->label() }}).
+                @if ($person->password_set_at === null)
                     <x-badge kind="warn">invitation not yet used</x-badge>
                 @endif
-                @if (! $person->user->active)
+                @if (! $person->active)
                     <x-badge kind="warn">switched off</x-badge>
                 @endif
             </p>
@@ -127,18 +128,6 @@
                 @csrf
                 <x-button variant="secondary">Invite to log in</x-button>
             </form>
-            @if ($linkable->isNotEmpty())
-                <form method="POST" action="/register/people/{{ $person->id }}/link-login" class="mt-3 flex flex-wrap items-end gap-2">
-                    @csrf
-                    <x-input label="Or link a log-in they already have" type="select" name="user_id" required>
-                        <option value="">Choose a log-in</option>
-                        @foreach ($linkable as $login)
-                            <option value="{{ $login->id }}">{{ $login->name }} ({{ $login->email }}, {{ $login->access_level->label() }})</option>
-                        @endforeach
-                    </x-input>
-                    <x-button variant="secondary">Link</x-button>
-                </form>
-            @endif
         @endif
 
         <x-section-heading tone="amber">Withdraw</x-section-heading>

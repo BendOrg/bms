@@ -17,15 +17,14 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\Organisation;
-use Modules\Register\Models\Person;
 use RuntimeException;
 
 /**
- * A made-up register: 12 lots, about 30 people, households, current and past
+ * A made-up register: 12 lots, about 30 contacts, households, current and past
  * occupancies, two groups, agreements, one open final account and one open
- * correction. It adds 20 made-up neighbour log-ins and links them and Core's
- * seeded log-ins to people, so every access level can be tried. Run
- * CoreSeeder first. Skips when lots already exist.
+ * correction. It adds 20 made-up neighbour log-ins and gives them and some of
+ * Core's seeded log-ins a phone and a home, so every access level can be tried.
+ * Run CoreSeeder first. Skips when lots already exist.
  */
 class RegisterSeeder extends Seeder
 {
@@ -54,7 +53,7 @@ class RegisterSeeder extends Seeder
 
         $password = CoreSeeder::seedPassword();
         for ($i = 0; $i < 20; $i++) {
-            CoreSeeder::makeUser(fake()->name(), fake()->unique()->userName().'@example.test', AccessLevel::Neighbour, $password);
+            CoreSeeder::makeUser(fake()->firstName(), fake()->lastName(), fake()->unique()->userName().'@example.test', AccessLevel::Neighbour, $password);
         }
         $users = Contact::query()->orderBy('id')->get()->keyBy('email');
 
@@ -83,29 +82,29 @@ class RegisterSeeder extends Seeder
         // Residents with log-ins, spread over ten households (lots 1 to 19).
         $homes = array_values(array_filter($households, fn (Household $h) => ! in_array($h->lot->lot_no, ['21', '23'], true)));
         $linked = [];
-        $linked[] = $this->linkedPerson($users['treasurer@example.test'], true);
-        $linked[] = $this->linkedPerson($users['secretary@example.test'], true);
-        $linked[] = $this->linkedPerson($users['neighbour@example.test'], false);
+        $linked[] = $this->resident($users['treasurer@example.test'], true);
+        $linked[] = $this->resident($users['secretary@example.test'], true);
+        $linked[] = $this->resident($users['neighbour@example.test'], false);
         foreach ($users as $email => $user) {
             if ($user->access_level === AccessLevel::Neighbour && ! str_ends_with($email, 'neighbour@example.test')) {
-                $linked[] = $this->linkedPerson($user, true);
+                $linked[] = $this->resident($user, true);
             }
         }
 
         $first = [];
-        foreach ($linked as $k => $person) {
+        foreach ($linked as $k => $resident) {
             $household = $homes[$k % count($homes)];
             $isFirst = ! isset($first[$household->id]);
             $first[$household->id] = true;
-            $this->occupy($person, $household, $isFirst ? 'owner' : 'family', (2019 + $k % 6).'-0'.(1 + $k % 9).'-15');
+            $this->occupy($resident, $household, $isFirst ? 'owner' : 'family', (2019 + $k % 6).'-0'.(1 + $k % 9).'-15');
             if ($isFirst) {
-                $this->owns($lots[$household->lot->lot_no], $person, (2019 + $k % 6).'-0'.(1 + $k % 9).'-01');
+                $this->owns($lots[$household->lot->lot_no], $resident, (2019 + $k % 6).'-0'.(1 + $k % 9).'-01');
             }
         }
 
         // Made-up people with no log-in.
         $child = $this->made('Child', 'Fiction', birth: '2018-04-09');
-        $child->carer_person_id = $linked[0]->id;
+        $child->carer_contact_id = $linked[0]->id;
         $child->details_confirmed_at = null;
         $child->save();
         $this->occupy($child, $homes[0], 'family', '2021-03-01');
@@ -119,7 +118,7 @@ class RegisterSeeder extends Seeder
         $contact = $this->made('Contact', 'Example');
         $org = new Organisation;
         $org->name = 'Made-up Housing Co-op';
-        $org->contact_person_id = $contact->id;
+        $org->contact_id = $contact->id;
         $org->save();
         $coopTenant = $this->made('Coop', 'Placeholder');
         $this->occupy($coopTenant, $households['21Main'], 'tenant', '2025-01-10');
@@ -128,7 +127,7 @@ class RegisterSeeder extends Seeder
         $visitor = $this->made('Visitor', 'Fiction');
         $this->occupy($visitor, $homes[1], 'visitor', '2026-11-20', expectedUntil: '2026-12-20');
 
-        $sitter = $this->linkedPerson($users['house-sitter@example.test'], true);
+        $sitter = $this->resident($users['house-sitter@example.test'], true);
         $this->occupy($sitter, $homes[4], 'house_sitter', '2026-09-01', expectedUntil: '2027-03-01');
 
         // Past residents. One moved out of the empty lot and still owes a final account.
@@ -168,13 +167,13 @@ class RegisterSeeder extends Seeder
         $this->join($linked[0], $finance, 'convenor');
         $this->join($linked[1], $finance);
         $this->join($linked[2], $garden);
-        foreach (array_slice($linked, 3, 5) as $i => $person) {
-            $this->join($person, $garden, $i === 0 ? 'convenor' : 'member');
+        foreach (array_slice($linked, 3, 5) as $i => $contact) {
+            $this->join($contact, $garden, $i === 0 ? 'convenor' : 'member');
         }
 
         // One open correction: the neighbour says where they live is wrong.
         $change = new ChangeRequest;
-        $change->person_id = $linked[2]->id;
+        $change->contact_id = $linked[2]->id;
         $change->field = 'where_i_live';
         $change->current_value = 'Lot '.$homes[2]->lot->lot_no.', '.$homes[2]->label;
         $change->requested_value = 'Lot '.$homes[3]->lot->lot_no.', '.$homes[3]->label;
@@ -206,35 +205,31 @@ class RegisterSeeder extends Seeder
         return $household->setRelation('lot', $lot);
     }
 
-    /** A person for a seeded log-in: same name, same email. Only the neighbour is left to confirm their details. */
-    private function linkedPerson(Contact $user, bool $confirmed): Person
+    /** A seeded log-in who lives here: it gets a phone. Only the neighbour is left to confirm their details. */
+    private function resident(Contact $user, bool $confirmed): Contact
     {
-        $parts = explode(' ', trim($user->name), 2);
+        $user->phone = $this->nextPhone();
+        $user->details_confirmed_at = $confirmed ? now() : null;
+        $user->save();
 
-        $person = new Person;
-        $person->first_name = $parts[0];
-        $person->last_name = $parts[1] ?? 'Placeholder';
-        $person->email = $user->email;
-        $person->phone = $this->nextPhone();
-        $person->user_id = $user->id;
-        $person->details_confirmed_at = $confirmed ? now() : null;
-        $person->save();
-
-        return $person;
+        return $user;
     }
 
-    private function made(string $first, string $last, ?string $birth = null): Person
+    /** A made-up contact with no log-in. */
+    private function made(string $first, string $last, ?string $birth = null): Contact
     {
-        $person = new Person;
-        $person->first_name = "Made-up {$first}";
-        $person->last_name = $last;
-        $person->email = strtolower("{$first}.{$last}").'@example.test';
-        $person->phone = $this->nextPhone();
-        $person->birth_date = $birth;
-        $person->details_confirmed_at = now();
-        $person->save();
+        $contact = new Contact;
+        $contact->first_name = "Made-up {$first}";
+        $contact->last_name = $last;
+        $contact->email = strtolower("{$first}.{$last}").'@example.test';
+        $contact->password = null;
+        $contact->access_level = AccessLevel::None;
+        $contact->phone = $this->nextPhone();
+        $contact->birth_date = $birth;
+        $contact->details_confirmed_at = now();
+        $contact->save();
 
-        return $person;
+        return $contact;
     }
 
     private function nextPhone(): string
@@ -242,10 +237,10 @@ class RegisterSeeder extends Seeder
         return sprintf('0400 000 %03d', ++$this->phone);
     }
 
-    private function occupy(Person $person, Household $household, string $role, string $in, ?string $out = null, ?string $expectedUntil = null): Occupancy
+    private function occupy(Contact $contact, Household $household, string $role, string $in, ?string $out = null, ?string $expectedUntil = null): Occupancy
     {
         $occupancy = new Occupancy;
-        $occupancy->person_id = $person->id;
+        $occupancy->contact_id = $contact->id;
         $occupancy->household_id = $household->id;
         $occupancy->role = $role;
         $occupancy->moved_in = $in;
@@ -256,11 +251,11 @@ class RegisterSeeder extends Seeder
         return $occupancy;
     }
 
-    private function owns(Lot $lot, ?Person $person, string $from, ?Organisation $org = null): void
+    private function owns(Lot $lot, ?Contact $contact, string $from, ?Organisation $org = null): void
     {
         $owner = new LotOwner;
         $owner->lot_id = $lot->id;
-        $owner->person_id = $person?->id;
+        $owner->contact_id = $contact?->id;
         $owner->organisation_id = $org?->id;
         $owner->owned_from = $from;
         $owner->save();
@@ -276,10 +271,10 @@ class RegisterSeeder extends Seeder
         return $group;
     }
 
-    private function join(Person $person, Group $group, string $role = 'member'): void
+    private function join(Contact $contact, Group $group, string $role = 'member'): void
     {
         $membership = new GroupMembership;
-        $membership->person_id = $person->id;
+        $membership->contact_id = $contact->id;
         $membership->group_id = $group->id;
         $membership->group_role = $role;
         $membership->save();

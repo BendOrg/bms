@@ -11,7 +11,6 @@ use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
-use Modules\Register\Models\Person;
 use Modules\WorkHours\Mail\TaskAdded;
 use Modules\WorkHours\Mail\TaskDeclined;
 use Modules\WorkHours\Models\Task;
@@ -31,13 +30,13 @@ class TaskNotifier
     public function recipients(Group $group, Contact $except): Collection
     {
         $convenors = GroupMembership::query()
-            ->select('person_id')
+            ->select('contact_id')
             ->where('group_id', $group->id)
             ->where('group_role', 'convenor')
             ->whereNull('withdrawn_at');
 
         $users = $this->reachable()
-            ->whereIn('id', Person::query()->select('user_id')->whereNotNull('user_id')->whereNull('withdrawn_at')->whereIn('id', $convenors))
+            ->whereIn('id', $convenors)
             ->where('id', '!=', $except->id)
             ->get();
 
@@ -64,15 +63,15 @@ class TaskNotifier
     {
         $task->loadMissing('project.group');
 
-        $people = $task->entries()->whereNull('withdrawn_at')->get(['worker_person_id', 'credit_person_id'])
-            ->flatMap(fn ($entry) => [$entry->worker_person_id, $entry->credit_person_id])
+        $people = $task->entries()->whereNull('withdrawn_at')->get(['worker_contact_id', 'credit_contact_id'])
+            ->flatMap(fn ($entry) => [$entry->worker_contact_id, $entry->credit_contact_id])
             ->filter()
             ->unique()
             ->values()
             ->all();
 
         $users = $this->reachable()
-            ->whereIn('id', Person::query()->select('user_id')->whereNotNull('user_id')->whereNull('withdrawn_at')->whereIn('id', $people))
+            ->whereIn('id', $people)
             ->get();
 
         foreach ($users as $user) {
@@ -83,7 +82,8 @@ class TaskNotifier
     /** @return Builder<Contact> log-ins that are switched on and not withdrawn */
     private function reachable(): Builder
     {
-        return Contact::query()->where('active', true)->whereNull('withdrawn_at')->orderBy('id');
+        return Contact::query()->where('active', true)->whereNull('withdrawn_at')
+            ->where('access_level', '!=', AccessLevel::None->value)->orderBy('id');
     }
 
     private function send(Contact $user, Mailable $mail, Task $task): void

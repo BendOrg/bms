@@ -9,10 +9,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Organisation;
-use Modules\Register\Models\Person;
 
 class OwnershipController extends Controller
 {
@@ -23,8 +23,8 @@ class OwnershipController extends Controller
 
         return view('register::ownership.create', [
             'lot' => $lot,
-            'owners' => LotOwner::current()->where('lot_id', $lot->id)->whereNull('owned_to')->with(['person', 'organisation'])->get(),
-            'people' => Person::current()->orderBy('last_name')->orderBy('first_name')->get(),
+            'owners' => LotOwner::current()->where('lot_id', $lot->id)->whereNull('owned_to')->with(['contact', 'organisation'])->get(),
+            'people' => Contact::current()->orderBy('last_name')->orderBy('first_name')->get(),
             'organisations' => Organisation::current()->orderBy('name')->get(),
             'today' => now()->timezone('Australia/Sydney')->toDateString(),
         ]);
@@ -36,20 +36,20 @@ class OwnershipController extends Controller
         Gate::authorize('edit-register');
         $lot = Lot::current()->findOrFail($lot);
 
-        $currentPerson = Rule::exists('people', 'id')->whereNull('withdrawn_at');
+        $currentPerson = Rule::exists('contacts', 'id')->whereNull('withdrawn_at');
 
         $data = $request->validate([
             'mode' => ['required', Rule::in(['replace', 'add'])],
             'owner_kind' => ['required', Rule::in(['person', 'organisation'])],
-            'person_id' => ['required_if:owner_kind,person', 'nullable', $currentPerson],
+            'contact_id' => ['required_if:owner_kind,person', 'nullable', $currentPerson],
             'organisation_id' => ['nullable', Rule::exists('organisations', 'id')->whereNull('withdrawn_at')],
             'organisation_name' => ['nullable', 'string', 'max:120'],
-            'contact_person_id' => ['nullable', $currentPerson],
+            'contact_id' => ['nullable', $currentPerson],
             'owned_from' => ['required', 'date_format:Y-m-d'],
         ], [
             'mode.required' => 'Say whether the new owner replaces the current owners or is also an owner.',
             'owner_kind.required' => 'Say whether the new owner is a person or an organisation.',
-            'person_id.required_if' => 'Choose the new owner.',
+            'contact_id.required_if' => 'Choose the new owner.',
             'owned_from.required' => 'Give the date they became owner as year-month-day.',
             'owned_from.date_format' => 'Give the date they became owner as year-month-day.',
         ]);
@@ -65,7 +65,7 @@ class OwnershipController extends Controller
 
             // Already an owner on that day: not added twice.
             $already = $open->first(fn (LotOwner $o) => $data['owner_kind'] === 'person'
-                ? $o->person_id !== null && (int) $o->person_id === (int) $data['person_id']
+                ? $o->contact_id !== null && (int) $o->contact_id === (int) $data['contact_id']
                 : ! empty($data['organisation_id']) && (int) $o->organisation_id === (int) $data['organisation_id']);
             if ($already !== null) {
                 throw ValidationException::withMessages(['owner_kind' => 'They are already an owner of this lot.']);
@@ -88,13 +88,13 @@ class OwnershipController extends Controller
             $new->owned_from = $data['owned_from'];
 
             if ($data['owner_kind'] === 'person') {
-                $new->person_id = $data['person_id'];
+                $new->contact_id = $data['contact_id'];
             } else {
                 $organisationId = $data['organisation_id'] ?? null;
                 if (empty($organisationId)) {
                     $organisation = new Organisation;
                     $organisation->name = trim($data['organisation_name']);
-                    $organisation->contact_person_id = $data['contact_person_id'] ?: null;
+                    $organisation->contact_id = $data['contact_id'] ?: null;
                     $organisation->save();
                     $organisationId = $organisation->id;
                 }
@@ -138,13 +138,13 @@ class OwnershipController extends Controller
         $lot = Lot::current()->findOrFail($lot);
 
         $chosen = DB::transaction(function () use ($lot, $owner) {
-            $chosen = LotOwner::currentOwnersOf($lot->id)->with(['person', 'organisation'])->lockForUpdate()->findOrFail($owner);
+            $chosen = LotOwner::currentOwnersOf($lot->id)->with(['contact', 'organisation'])->lockForUpdate()->findOrFail($owner);
             LotOwner::moveInvoiceTickTo($chosen);
 
             return $chosen;
         }, 3);
 
-        $name = $chosen->person?->name() ?? $chosen->organisation->name;
+        $name = $chosen->contact?->name ?? $chosen->organisation->name;
 
         return redirect("/register/lots/{$lot->id}")->with('status', "Invoices for this lot now go to {$name}.");
     }

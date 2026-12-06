@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Models\Contact;
 use Modules\Register\Database\Factories\LotOwnerFactory;
 
 class LotOwner extends Model
@@ -29,7 +30,7 @@ class LotOwner extends Model
     protected static function booted(): void
     {
         static::saving(function (self $owner) {
-            if (($owner->person_id === null) === ($owner->organisation_id === null)) {
+            if (($owner->contact_id === null) === ($owner->organisation_id === null)) {
                 throw new InvalidArgumentException('An owner is either a person or an organisation, not both and not neither.');
             }
             if ($owner->owned_to !== null && $owner->owned_to->lt($owner->owned_from)) {
@@ -113,10 +114,10 @@ class LotOwner extends Model
         return $this->belongsTo(Lot::class);
     }
 
-    /** @return BelongsTo<Person, $this> */
-    public function person(): BelongsTo
+    /** @return BelongsTo<Contact, $this> */
+    public function contact(): BelongsTo
     {
-        return $this->belongsTo(Person::class);
+        return $this->belongsTo(Contact::class);
     }
 
     /** @return BelongsTo<Organisation, $this> */

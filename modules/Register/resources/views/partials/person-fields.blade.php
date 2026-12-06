@@ -6,5 +6,6 @@
 <div class="flex flex-wrap gap-2">
     <x-input label="Email" type="email" name="email" maxlength="255" :value="old('email', $person?->email)" />
     <x-input label="Phone" name="phone" maxlength="50" :value="old('phone', $person?->phone)" />
+    <x-input label="Mobile" name="mobile" maxlength="50" :value="old('mobile', $person?->mobile)" />
 </div>
-<x-input label="Postal address" name="postal_address" maxlength="500" full :value="old('postal_address', $person?->postal_address)" />
+<x-input label="Postal address" name="address" maxlength="500" full :value="old('address', $person?->address)" />

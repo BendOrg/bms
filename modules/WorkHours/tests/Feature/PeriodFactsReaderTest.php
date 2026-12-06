@@ -3,6 +3,7 @@
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicySetting;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Household;
@@ -10,7 +11,6 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\Organisation;
-use Modules\Register\Models\Person;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Models\Task;
@@ -41,22 +41,22 @@ function pfrDay(string $date): CarbonImmutable
     return CarbonImmutable::parse($date)->startOfDay();
 }
 
-function pfrPerson(string $first, ?string $birthDate = '1980-01-01'): Person
+function pfrPerson(string $first, ?string $birthDate = '1980-01-01'): Contact
 {
-    return Person::factory()->create(['first_name' => $first, 'last_name' => 'Madeup', 'birth_date' => $birthDate]);
+    return Contact::factory()->create(['first_name' => $first, 'last_name' => 'Madeup', 'birth_date' => $birthDate]);
 }
 
-function pfrStay(Person $person, Household $household, string $role, string $in, ?string $out = null): Occupancy
+function pfrStay(Contact $person, Household $household, string $role, string $in, ?string $out = null): Occupancy
 {
     return Occupancy::factory()->create([
-        'person_id' => $person->id, 'household_id' => $household->id, 'role' => $role, 'moved_in' => $in, 'moved_out' => $out,
+        'contact_id' => $person->id, 'household_id' => $household->id, 'role' => $role, 'moved_in' => $in, 'moved_out' => $out,
     ]);
 }
 
-function pfrEntry(Person $credit, Task $task, string $workDate, float $hours, ?string $countIn = null, ?Person $worker = null): Entry
+function pfrEntry(Contact $credit, Task $task, string $workDate, float $hours, ?string $countIn = null, ?Contact $worker = null): Entry
 {
     return Entry::factory()->create([
-        'worker_person_id' => ($worker ?? $credit)->id, 'credit_person_id' => $credit->id, 'task_id' => $task->id,
+        'worker_contact_id' => ($worker ?? $credit)->id, 'credit_contact_id' => $credit->id, 'task_id' => $task->id,
         'work_date' => $workDate, 'hours' => $hours, 'count_in_period' => $countIn,
     ]);
 }
@@ -112,18 +112,18 @@ function pfrRegister(): array
     pfrStay($other, $hGone, 'owner', '2020-01-01');
 
     // Lot 9 sold on 1 Sep 2026; lot 2 owned throughout; lot 10 owned by the organisation.
-    LotOwner::factory()->create(['lot_id' => $lotA->id, 'person_id' => $seller->id, 'owned_from' => '2010-01-01', 'owned_to' => '2026-09-01']);
-    LotOwner::factory()->create(['lot_id' => $lotA->id, 'person_id' => $buyer->id, 'owned_from' => '2026-09-01']);
-    LotOwner::factory()->create(['lot_id' => $lotB->id, 'person_id' => $ownerB->id, 'owned_from' => '2015-01-01']);
+    LotOwner::factory()->create(['lot_id' => $lotA->id, 'contact_id' => $seller->id, 'owned_from' => '2010-01-01', 'owned_to' => '2026-09-01']);
+    LotOwner::factory()->create(['lot_id' => $lotA->id, 'contact_id' => $buyer->id, 'owned_from' => '2026-09-01']);
+    LotOwner::factory()->create(['lot_id' => $lotB->id, 'contact_id' => $ownerB->id, 'owned_from' => '2015-01-01']);
     LotOwner::factory()->forOrganisation($org)->create(['lot_id' => $lotC->id, 'owned_from' => '2010-01-01']);
     // Left out: ended before the period, withdrawn.
-    LotOwner::factory()->create(['lot_id' => $lotB->id, 'person_id' => $other->id, 'owned_from' => '2005-01-01', 'owned_to' => '2015-01-01']);
-    LotOwner::factory()->create(['lot_id' => $lotB->id, 'person_id' => $other->id, 'owned_from' => '2016-01-01'])->withdraw('Wrong lot');
+    LotOwner::factory()->create(['lot_id' => $lotB->id, 'contact_id' => $other->id, 'owned_from' => '2005-01-01', 'owned_to' => '2015-01-01']);
+    LotOwner::factory()->create(['lot_id' => $lotB->id, 'contact_id' => $other->id, 'owned_from' => '2016-01-01'])->withdraw('Wrong lot');
 
-    Exemption::factory()->create(['person_id' => $tenant->id, 'from_date' => '2026-08-01', 'to_date' => '2026-12-31', 'share' => 0.5, 'decision_ref' => 'CC 3 Mar 2026']);
-    Exemption::factory()->create(['person_id' => $tenant->id, 'from_date' => '2026-01-01', 'to_date' => '2026-06-30', 'share' => 1, 'decision_ref' => 'Ended']);
-    Exemption::factory()->create(['person_id' => $tenant->id, 'from_date' => '2027-01-01', 'share' => 1, 'decision_ref' => 'Later']);
-    Exemption::factory()->create(['person_id' => $tenant->id, 'from_date' => '2026-01-01', 'share' => 1, 'decision_ref' => 'Gone'])->withdraw('Wrong person');
+    Exemption::factory()->create(['contact_id' => $tenant->id, 'from_date' => '2026-08-01', 'to_date' => '2026-12-31', 'share' => 0.5, 'decision_ref' => 'CC 3 Mar 2026']);
+    Exemption::factory()->create(['contact_id' => $tenant->id, 'from_date' => '2026-01-01', 'to_date' => '2026-06-30', 'share' => 1, 'decision_ref' => 'Ended']);
+    Exemption::factory()->create(['contact_id' => $tenant->id, 'from_date' => '2027-01-01', 'share' => 1, 'decision_ref' => 'Later']);
+    Exemption::factory()->create(['contact_id' => $tenant->id, 'from_date' => '2026-01-01', 'share' => 1, 'decision_ref' => 'Gone'])->withdraw('Wrong person');
 
     $listed = Task::factory()->approved()->create();
     $closed = Task::factory()->closed()->create();
@@ -261,7 +261,7 @@ it('reads one query per table', function () {
         array_values(array_filter($queries, fn (string $sql): bool => ! str_contains($sql, 'policy_settings'))));
 
     expect($tables)->toHaveCount(count(array_unique($tables)))
-        ->and($tables)->toContain('lots', 'households', 'occupancies', 'lot_owners', 'people', 'organisations', 'wh_exemptions', 'wh_entries', 'wh_tasks');
+        ->and($tables)->toContain('lots', 'households', 'occupancies', 'lot_owners', 'contacts', 'organisations', 'wh_exemptions', 'wh_entries', 'wh_tasks');
 });
 
 it('refuses a period that is not one of the calendar\'s', function () {

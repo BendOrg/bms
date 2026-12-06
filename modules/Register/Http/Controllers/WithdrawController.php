@@ -27,7 +27,7 @@ class WithdrawController extends Controller
         $reason = $this->reason($request);
 
         $withdrawn = DB::transaction(function () use ($occupancy, $reason) {
-            $fresh = Occupancy::current()->with(['person', 'household'])->lockForUpdate()->findOrFail($occupancy);
+            $fresh = Occupancy::current()->with(['contact', 'household'])->lockForUpdate()->findOrFail($occupancy);
             $open = FinalAccount::current()->where('occupancy_id', $fresh->id)->whereNull('done_on')->lockForUpdate()->get();
             foreach ($open as $final) {
                 $final->withdraw($reason);
@@ -38,7 +38,7 @@ class WithdrawController extends Controller
         }, 3);
 
         return redirect("/register/lots/{$withdrawn->household->lot_id}")
-            ->with('status', "{$withdrawn->person->name()} in {$withdrawn->household->label} is withdrawn.");
+            ->with('status', "{$withdrawn->contact->name} in {$withdrawn->household->label} is withdrawn.");
     }
 
     public function owner(Request $request, int $owner): RedirectResponse

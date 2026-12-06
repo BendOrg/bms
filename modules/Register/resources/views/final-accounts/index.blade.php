@@ -17,10 +17,10 @@
             @forelse ($open as $account)
                 <tr>
                     <td>
-                        @if ($account->occupancy->person->withdrawn_at === null)
-                            <a href="/register/people/{{ $account->occupancy->person_id }}" class="text-bend-teal underline">{{ $account->occupancy->person->name() }}</a>
+                        @if ($account->occupancy->contact->withdrawn_at === null)
+                            <a href="/register/people/{{ $account->occupancy->contact_id }}" class="text-bend-teal underline">{{ $account->occupancy->contact->name }}</a>
                         @else
-                            {{ $account->occupancy->person->name() }}
+                            {{ $account->occupancy->contact->name }}
                         @endif
                     </td>
                     <td>Lot {{ $account->occupancy->household->lot->lot_no }}, {{ $account->occupancy->household->label }}</td>
@@ -50,10 +50,10 @@
             @forelse ($done as $account)
                 <tr>
                     <td>
-                        @if ($account->occupancy->person->withdrawn_at === null)
-                            <a href="/register/people/{{ $account->occupancy->person_id }}" class="text-bend-teal underline">{{ $account->occupancy->person->name() }}</a>
+                        @if ($account->occupancy->contact->withdrawn_at === null)
+                            <a href="/register/people/{{ $account->occupancy->contact_id }}" class="text-bend-teal underline">{{ $account->occupancy->contact->name }}</a>
                         @else
-                            {{ $account->occupancy->person->name() }}
+                            {{ $account->occupancy->contact->name }}
                         @endif
                     </td>
                     <td>Lot {{ $account->occupancy->household->lot->lot_no }}, {{ $account->occupancy->household->label }}</td>

@@ -21,8 +21,8 @@ class CoreSeeder extends Seeder
 
         $password = self::seedPassword();
 
-        foreach (AccessLevel::cases() as $level) {
-            self::makeUser('Made-up '.$level->label(), str_replace('_', '-', $level->value).'@example.test', $level, $password);
+        foreach (AccessLevel::logins() as $level) {
+            self::makeUser('Made-up', $level->label(), str_replace('_', '-', $level->value).'@example.test', $level, $password);
         }
     }
 
@@ -42,13 +42,16 @@ class CoreSeeder extends Seeder
         return $password;
     }
 
-    public static function makeUser(string $name, string $email, AccessLevel $level, string $password): void
+    public static function makeUser(string $firstName, string $lastName, string $email, AccessLevel $level, string $password): Contact
     {
-        $user = new Contact(['name' => $name, 'email' => $email, 'password' => $password]);
+        $user = new Contact(['first_name' => $firstName, 'last_name' => $lastName, 'email' => $email, 'password' => $password]);
         $user->forceFill([
             'access_level' => $level->value,
             'active' => true,
             'password_set_at' => now(),
+            'details_confirmed_at' => now(),
         ])->save();
+
+        return $user;
     }
 }

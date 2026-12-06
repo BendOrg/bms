@@ -12,7 +12,6 @@ use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Person;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Project;
@@ -38,7 +37,7 @@ class RecordEntry
 
     /**
      * @param  array<string, mixed>  $input  task_id, or project_id with new_task_name and new_task_scope;
-     *                                       work_date, hours, note, credit_person_id, worker_person_id,
+     *                                       work_date, hours, note, credit_contact_id, worker_contact_id,
      *                                       not_a_double (ticked when the person says the warnings are not doubles),
      *                                       count_in_period (start date of the previous or next period, when carry-over allows),
      *                                       paper_sheet_id (a line from a handed-in sheet: the sheet's person did the work,
@@ -48,8 +47,8 @@ class RecordEntry
     public function handle(Contact $by, array $input, bool $allowBoard = false): Entry
     {
         $sheet = $this->paperSheet($by, $input['paper_sheet_id'] ?? null);
-        $worker = $sheet !== null ? $this->sheetPerson($sheet) : $this->worker($by, $input['worker_person_id'] ?? null);
-        $credit = $this->credit($by, $worker, $input['credit_person_id'] ?? null);
+        $worker = $sheet !== null ? $this->sheetPerson($sheet) : $this->worker($by, $input['worker_contact_id'] ?? null);
+        $credit = $this->credit($by, $worker, $input['credit_contact_id'] ?? null);
         $date = $this->workDate($input['work_date'] ?? null, $sheet);
         $hours = $this->hours($input['hours'] ?? null, $date, $allowBoard ? $worker : null);
         $note = $this->note($input['note'] ?? null);
@@ -80,8 +79,8 @@ class RecordEntry
             }
 
             $entry = new Entry;
-            $entry->worker_person_id = $worker->id;
-            $entry->credit_person_id = $credit->id;
+            $entry->worker_contact_id = $worker->id;
+            $entry->credit_contact_id = $credit->id;
             $entry->task_id = $task->id;
             $entry->work_date = $date->toDateString();
             $entry->hours = $hours;
@@ -100,27 +99,27 @@ class RecordEntry
      * The people a resident may count their own hours for, other than themselves:
      * the people of their current households and the people they care for.
      *
-     * @return Collection<int, Person>
+     * @return Collection<int, Contact>
      */
-    public static function countsFor(Person $person): Collection
+    public static function countsFor(Contact $person): Collection
     {
         $today = CarbonImmutable::now()->toDateString();
         $current = fn ($query) => $query->whereNull('withdrawn_at')
             ->where('moved_in', '<=', $today)
             ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today));
 
-        $households = Occupancy::query()->where('person_id', $person->id)->where($current)->select('household_id');
-        $housemates = Occupancy::query()->whereIn('household_id', $households)->where($current)->select('person_id');
+        $households = Occupancy::query()->where('contact_id', $person->id)->where($current)->select('household_id');
+        $housemates = Occupancy::query()->whereIn('household_id', $households)->where($current)->select('contact_id');
 
-        return Person::query()
+        return Contact::query()
             ->whereNull('withdrawn_at')
             ->where('id', '!=', $person->id)
-            ->where(fn ($q) => $q->whereIn('id', $housemates)->orWhere('carer_person_id', $person->id))
+            ->where(fn ($q) => $q->whereIn('id', $housemates)->orWhere('carer_contact_id', $person->id))
             ->orderBy('first_name')->orderBy('last_name')
             ->get();
     }
 
-    private function worker(Contact $by, mixed $workerId): Person
+    private function worker(Contact $by, mixed $workerId): Contact
     {
         if ($by->access_level === AccessLevel::Auditor) {
             throw new AuthorizationException('The auditor reads and does not record hours.');
@@ -130,37 +129,33 @@ class RecordEntry
             if (! Gate::forUser($by)->allows('record-for-others')) {
                 throw new AuthorizationException('Only the Treasurer, Bookkeeper and Secretary record hours for someone else.');
             }
-            $worker = Person::query()->whereNull('withdrawn_at')->find((int) $workerId);
+            $worker = Contact::query()->whereNull('withdrawn_at')->find((int) $workerId);
             if ($worker === null) {
-                throw ValidationException::withMessages(['worker_person_id' => 'Pick the person who did the work.']);
+                throw ValidationException::withMessages(['worker_contact_id' => 'Pick the person who did the work.']);
             }
 
             return $worker;
         }
 
-        $person = $by->person;
-        if (($person === null || $person->withdrawn_at !== null) && Gate::forUser($by)->allows('record-for-others')) {
-            throw ValidationException::withMessages(['worker_person_id' => 'Pick the person who did the work.']);
-        }
-        if ($person === null || $person->withdrawn_at !== null) {
+        if ($by->withdrawn_at !== null) {
             throw new AuthorizationException('Only people on the register can record hours.');
         }
 
-        return $person;
+        return $by;
     }
 
-    private function credit(Contact $by, Person $worker, mixed $creditId): Person
+    private function credit(Contact $by, Contact $worker, mixed $creditId): Contact
     {
         if ($creditId === null || $creditId === '' || (int) $creditId === $worker->id) {
             return $worker;
         }
 
         $credit = Gate::forUser($by)->allows('record-for-others')
-            ? Person::query()->whereNull('withdrawn_at')->find((int) $creditId)
+            ? Contact::query()->whereNull('withdrawn_at')->find((int) $creditId)
             : self::countsFor($worker)->firstWhere('id', (int) $creditId);
 
         if ($credit === null) {
-            throw ValidationException::withMessages(['credit_person_id' => 'These hours can count only for someone in your household or someone you care for.']);
+            throw ValidationException::withMessages(['credit_contact_id' => 'These hours can count only for someone in your household or someone you care for.']);
         }
 
         return $credit;
@@ -187,9 +182,9 @@ class RecordEntry
         return $sheet;
     }
 
-    private function sheetPerson(PaperSheet $sheet): Person
+    private function sheetPerson(PaperSheet $sheet): Contact
     {
-        $person = $sheet->person_id === null ? null : Person::query()->whereNull('withdrawn_at')->find($sheet->person_id);
+        $person = $sheet->contact_id === null ? null : Contact::query()->whereNull('withdrawn_at')->find($sheet->contact_id);
         if ($person === null) {
             throw ValidationException::withMessages(['paper_sheet_id' => 'The person this sheet belongs to is not on the register.']);
         }
@@ -232,8 +227,8 @@ class RecordEntry
         return $date;
     }
 
-    /** @param  ?Person  $claimer  the worker of a board claim, who is told what is left of the day */
-    private function hours(mixed $raw, CarbonImmutable $date, ?Person $claimer = null): float
+    /** @param  ?Contact  $claimer  the worker of a board claim, who is told what is left of the day */
+    private function hours(mixed $raw, CarbonImmutable $date, ?Contact $claimer = null): float
     {
         $text = is_string($raw) ? trim($raw) : (is_int($raw) || is_float($raw) ? (string) $raw : '');
         if (! is_numeric($text)) {
@@ -264,7 +259,7 @@ class RecordEntry
      * and a day above the maximum whatever was ticked. A new task cannot have a double yet,
      * but the day total still counts. Returns whether the tick was needed and given.
      */
-    private function checkDoubles(Person $worker, Person $credit, CarbonImmutable $date, ?Task $task, float $hours, mixed $tick, bool $claim): bool
+    private function checkDoubles(Contact $worker, Contact $credit, CarbonImmutable $date, ?Task $task, float $hours, mixed $tick, bool $claim): bool
     {
         $overTheDay = $this->doubles->overTheDay($worker->id, $date, $hours);
         // A board claim is one entry on the day the job was finished; its form says what is left of that day.
@@ -293,7 +288,7 @@ class RecordEntry
      * they were worked in (left blank, or that period chosen). Anything else must be the
      * previous or next period and be allowed for the person the hours count for.
      */
-    private function countInPeriod(Person $credit, CarbonImmutable $date, mixed $raw): ?CarbonImmutable
+    private function countInPeriod(Contact $credit, CarbonImmutable $date, mixed $raw): ?CarbonImmutable
     {
         $raw = is_string($raw) ? trim($raw) : '';
         if ($raw === '') {
@@ -355,10 +350,6 @@ class RecordEntry
      */
     private function newTask(Contact $by, array $input): array
     {
-        // Staff recording for others without a person record of their own cannot add a task (AddTask refuses them).
-        if ($by->person === null || $by->person->withdrawn_at !== null) {
-            throw ValidationException::withMessages(['task_id' => 'Only people on the register can add a task; pick one from the list.']);
-        }
         $projectId = $input['project_id'] ?? null;
         $project = is_numeric($projectId) ? Project::query()->with('group')->find((int) $projectId) : null;
         if ($project === null || $project->completed_at !== null || $project->withdrawn_at !== null || $project->group->withdrawn_at !== null) {

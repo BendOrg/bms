@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
-use Modules\Register\Models\Person;
+use Modules\Core\Models\Contact;
 use Modules\WorkHours\Database\Factories\ExemptionFactory;
 
 class Exemption extends Model
@@ -25,9 +25,9 @@ class Exemption extends Model
         return ExemptionFactory::new();
     }
 
-    public function person(): BelongsTo
+    public function contact(): BelongsTo
     {
-        return $this->belongsTo(Person::class);
+        return $this->belongsTo(Contact::class);
     }
 
     protected function casts(): array

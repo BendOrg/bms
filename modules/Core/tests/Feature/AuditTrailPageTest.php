@@ -14,7 +14,7 @@ uses(RefreshDatabase::class);
 
 function auditViewer(AccessLevel $level = AccessLevel::Auditor): Contact
 {
-    $user = Contact::factory()->level($level)->create(['name' => 'Vera Viewer', 'email' => fake()->unique()->userName().'@example.test']);
+    $user = Contact::factory()->level($level)->create(['first_name' => 'Vera', 'last_name' => 'Viewer', 'email' => fake()->unique()->userName().'@example.test']);
     test()->actingAs($user);
 
     return $user;

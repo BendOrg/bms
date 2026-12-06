@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('wh_exemptions', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('person_id')->constrained('people');
+            $table->foreignId('contact_id')->constrained('contacts');
             $table->date('from_date');
             $table->date('to_date')->nullable();
             $table->decimal('share', 3, 2);

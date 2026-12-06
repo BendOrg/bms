@@ -28,10 +28,10 @@
             @include('register::partials.person-fields', ['person' => null])
             <div class="flex flex-wrap gap-2">
                 <x-input label="Birth date (optional)" type="date" name="birth_date" :value="old('birth_date')" />
-                <x-input label="Looked after by (optional)" type="select" name="carer_person_id">
+                <x-input label="Looked after by (optional)" type="select" name="carer_contact_id">
                     <option value="">Nobody</option>
                     @foreach ($carers as $carer)
-                        <option value="{{ $carer->id }}" @selected((string) old('carer_person_id') === (string) $carer->id)>{{ $carer->last_name }}, {{ $carer->first_name }}</option>
+                        <option value="{{ $carer->id }}" @selected((string) old('carer_contact_id') === (string) $carer->id)>{{ $carer->last_name }}, {{ $carer->first_name }}</option>
                     @endforeach
                 </x-input>
             </div>

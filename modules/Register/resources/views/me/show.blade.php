@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'My details')
 @section('content')
-    <x-page-heading>{{ $isSelf ? 'My details' : $person->name() }}</x-page-heading>
+    <x-page-heading>{{ $isSelf ? 'My details' : $person->name }}</x-page-heading>
 
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
@@ -14,7 +14,7 @@
 
     @php $action = $isSelf ? '' : '?person='.$person->id; @endphp
     @if (! $isSelf)
-        <p class="mb-4 text-sm text-bend-soft">You look after {{ $person->name() }}. <a href="/me" class="text-bend-teal underline">Back to my details</a></p>
+        <p class="mb-4 text-sm text-bend-soft">You look after {{ $person->name }}. <a href="/me" class="text-bend-teal underline">Back to my details</a></p>
     @endif
 
     <div class="grid items-start gap-4 md:grid-cols-2">
@@ -33,8 +33,9 @@
                         <x-input label="Email" type="email" name="email" maxlength="255" :value="old('email', $email)" />
                     @endif
                     <x-input label="Phone" name="phone" maxlength="50" :value="old('phone', $person->phone)" />
+                    <x-input label="Mobile" name="mobile" maxlength="50" :value="old('mobile', $person->mobile)" />
                 </div>
-                <x-input label="Postal address (if not living at Bend)" name="postal_address" maxlength="500" full :value="old('postal_address', $person->postal_address)" />
+                <x-input label="Postal address (if not living at Bend)" name="address" maxlength="500" full :value="old('address', $person->address)" />
                 <x-input label="Date of birth (only you, the Secretary and the finance team see this)" type="date" name="birth_date" full :value="old('birth_date', $person->birth_date?->toDateString())" />
                 <p class="text-sm text-bend-soft">Only the Secretary and the finance team see your phone, email and date of birth.@if ($isSelf && $emailEditable) Your email is also what you log in with; changing it changes your log-in, and the old address gets a notice.@endif</p>
 
@@ -108,7 +109,7 @@
         <x-section-heading tone="teal">People you look after</x-section-heading>
         <ul class="mt-2 list-disc pl-5">
             @foreach ($looksAfter as $child)
-                <li><a href="/me?person={{ $child->id }}" class="text-bend-teal underline">{{ $child->name() }}</a></li>
+                <li><a href="/me?person={{ $child->id }}" class="text-bend-teal underline">{{ $child->name }}</a></li>
             @endforeach
         </ul>
     @endif

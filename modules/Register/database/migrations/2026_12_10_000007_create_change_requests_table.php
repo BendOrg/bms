@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('change_requests', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('person_id')->constrained('people');
+            $table->foreignId('contact_id')->constrained('contacts');
             // What the resident asked to have corrected; today only where_i_live.
             $table->string('field', 50);
             $table->string('current_value', 255)->nullable();

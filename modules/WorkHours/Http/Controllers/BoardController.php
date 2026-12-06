@@ -60,10 +60,10 @@ class BoardController extends Controller
 
     public function mine(Request $request, RecordingWindow $window, DoubleCheck $doubles)
     {
-        $person = $request->user()->person;
+        $person = $request->user();
 
-        $jobs = $person === null ? collect() : BoardJob::query()
-            ->where('taken_by_person_id', $person->id)
+        $jobs = BoardJob::query()
+            ->where('taken_by_contact_id', $person->id)
             ->whereIn('state', ['taken', 'claimed', 'done'])
             ->whereNull('withdrawn_at')
             ->with(['task.project.group.parent', 'claimEntry'])
@@ -215,6 +215,6 @@ class BoardController extends Controller
     {
         $user = $request->user();
 
-        return $user->access_level !== AccessLevel::Auditor && $user->person !== null && $user->person->withdrawn_at === null;
+        return $user->access_level !== AccessLevel::Auditor && $user->withdrawn_at === null;
     }
 }

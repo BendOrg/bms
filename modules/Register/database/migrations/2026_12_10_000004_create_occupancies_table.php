@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('occupancies', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('person_id')->constrained('people');
+            $table->foreignId('contact_id')->constrained('contacts');
             $table->foreignId('household_id')->constrained('households');
             $table->enum('role', ['owner', 'tenant', 'family', 'visitor', 'house_sitter', 'other']);
             $table->date('moved_in');
@@ -22,7 +22,7 @@ return new class extends Migration
             $table->unsignedBigInteger('withdrawn_by')->nullable();
             $table->string('withdrawal_reason', 255)->nullable();
 
-            $table->index(['person_id', 'moved_in']);
+            $table->index(['contact_id', 'moved_in']);
             $table->index(['household_id', 'moved_in']);
         });
     }

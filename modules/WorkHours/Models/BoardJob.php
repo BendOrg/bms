@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
-use Modules\Register\Models\Person;
+use Modules\Core\Models\Contact;
 use Modules\WorkHours\Database\Factories\BoardJobFactory;
 
 class BoardJob extends Model
@@ -59,7 +59,7 @@ class BoardJob extends Model
 
     public function taker(): BelongsTo
     {
-        return $this->belongsTo(Person::class, 'taken_by_person_id');
+        return $this->belongsTo(Contact::class, 'taken_by_contact_id');
     }
 
     public function claimEntry(): BelongsTo

@@ -5,6 +5,7 @@ namespace Modules\Register\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Models\Contact;
 
 /** A correction a resident asks the Secretary to make, such as where they live. */
 class ChangeRequest extends Model
@@ -25,8 +26,8 @@ class ChangeRequest extends Model
         ];
     }
 
-    public function person(): BelongsTo
+    public function contact(): BelongsTo
     {
-        return $this->belongsTo(Person::class);
+        return $this->belongsTo(Contact::class);
     }
 }

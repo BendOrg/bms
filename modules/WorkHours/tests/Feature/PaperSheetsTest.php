@@ -11,7 +11,6 @@ use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Person;
 use Modules\WorkHours\Entries\DoubleCheck;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
@@ -28,13 +27,13 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 
-/** @return array{0: Contact, 1: Person} */
+/** @return array{0: Contact, 1: Contact} */
 function psNeighbour(): array
 {
-    $user = Contact::factory()->level(AccessLevel::Neighbour)->create();
-    $record = Person::factory()->create(['user_id' => $user->id, 'email' => $user->email, 'details_confirmed_at' => now(), 'birth_date' => '1980-01-01']);
+    $user = Contact::factory()->level(AccessLevel::Neighbour)->create(['birth_date' => '1980-01-01']);
+    $record = $user;
     $household = Household::factory()->create(['lot_id' => Lot::factory()->create()->id]);
-    Occupancy::factory()->create(['person_id' => $record->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    Occupancy::factory()->create(['contact_id' => $record->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
 
     return [$user, $record];
 }
@@ -45,12 +44,12 @@ function psStaff(AccessLevel $level = AccessLevel::Treasurer): Contact
 }
 
 /** @return array<string, mixed> */
-function psSheet(Person $person, array $over = []): array
+function psSheet(Contact $person, array $over = []): array
 {
-    return $over + ['person_id' => $person->id, 'received_date' => '2027-01-10', 'hours_on_sheet' => '5'];
+    return $over + ['contact_id' => $person->id, 'received_date' => '2027-01-10', 'hours_on_sheet' => '5'];
 }
 
-function psLogged(Contact $by, Person $person, array $over = []): PaperSheet
+function psLogged(Contact $by, Contact $person, array $over = []): PaperSheet
 {
     test()->actingAs($by)->post('/work-hours/paper', psSheet($person, $over))->assertSessionHasNoErrors();
 
@@ -68,7 +67,7 @@ it('numbers sheets by the year they were handed in, starting again each year', f
         ->and(psLogged($treasurer, $person, ['received_date' => '2027-12-31'])->ref)->toBe('P-2027-003');
 
     $sheet = PaperSheet::query()->where('ref', 'P-2027-001')->sole();
-    expect($sheet->person_id)->toBe($person->id)
+    expect($sheet->contact_id)->toBe($person->id)
         ->and($sheet->received_by)->toBe($treasurer->id)
         ->and($sheet->hours_on_sheet)->toBe(5.0)
         ->and($sheet->status)->toBe('to_enter')
@@ -81,7 +80,7 @@ it('refuses a sheet without a person, with a future date or without the total', 
     $this->actingAs(psStaff())->post('/work-hours/paper', psSheet($person, $over))->assertSessionHasErrors($field);
     expect(PaperSheet::query()->count())->toBe(0);
 })->with([
-    'no person' => [['person_id' => ''], 'person_id'],
+    'no person' => [['contact_id' => ''], 'contact_id'],
     'future date' => [['received_date' => '2027-01-21'], 'received_date'],
     'no total' => [['hours_on_sheet' => ''], 'hours_on_sheet'],
     'negative total' => [['hours_on_sheet' => '-1'], 'hours_on_sheet'],
@@ -98,7 +97,7 @@ it('lets the Treasurer, Bookkeeper and Secretary log sheets, and nobody else', f
     $this->actingAs(psStaff(AccessLevel::Auditor))->get('/work-hours/paper')->assertForbidden();
     $this->actingAs(psStaff(AccessLevel::Auditor))->post('/work-hours/paper', psSheet($person))->assertForbidden();
 
-    $sheet = PaperSheet::factory()->create(['person_id' => $person->id]);
+    $sheet = PaperSheet::factory()->create(['contact_id' => $person->id]);
     $this->actingAs($neighbour)->get('/work-hours/paper/'.$sheet->id)->assertForbidden();
     $this->actingAs($neighbour)->post('/work-hours/paper/'.$sheet->id.'/check', ['difference_reason' => 'x'])->assertForbidden();
     expect(PaperSheet::query()->count())->toBe(1);
@@ -119,8 +118,8 @@ it('enters a line as the sheet\'s person, dated within the window of the day it 
 
     $entry = Entry::query()->sole();
     expect($entry->paper_sheet_id)->toBe($sheet->id)
-        ->and($entry->worker_person_id)->toBe($person->id)
-        ->and($entry->credit_person_id)->toBe($person->id)
+        ->and($entry->worker_contact_id)->toBe($person->id)
+        ->and($entry->credit_contact_id)->toBe($person->id)
         ->and($entry->entered_by)->toBe($treasurer->id)
         ->and($entry->work_date->toDateString())->toBe('2026-12-20')
         ->and(DoubleCheck::source($entry))->toBe('paper sheet P-2027-001');
@@ -130,8 +129,8 @@ it('enters a line as the sheet\'s person, dated within the window of the day it 
     $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-11', 'hours' => '1'])->assertSessionHasErrors('work_date');
     // The sheet's person is the worker, whatever the form says.
     [, $other] = psNeighbour();
-    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-05', 'hours' => '1', 'worker_person_id' => $other->id])->assertSessionHasNoErrors();
-    expect(Entry::query()->latest('id')->first()->worker_person_id)->toBe($person->id)
+    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-05', 'hours' => '1', 'worker_contact_id' => $other->id])->assertSessionHasNoErrors();
+    expect(Entry::query()->latest('id')->first()->worker_contact_id)->toBe($person->id)
         ->and(Entry::query()->count())->toBe(2);
 });
 
@@ -230,7 +229,7 @@ it('prints a sheet with the person, the period, 14 lines and the open task codes
     $closed = Task::factory()->closed()->create(['name' => 'Made-up closed job']);
 
     $response = $this->actingAs($neighbour)->get('/work-hours/paper/print?person='.$person->id)->assertOk()
-        ->assertSee($person->name())
+        ->assertSee($person->name)
         ->assertSee('Jan 2027 – Jun 2027')
         ->assertSee('T'.$open->id)
         ->assertSee('Made-up compost turning')
@@ -239,12 +238,12 @@ it('prints a sheet with the person, the period, 14 lines and the open task codes
     expect(substr_count($response->getContent(), 'data-line'))->toBe(14);
 
     // Blank, for anyone to fill in by hand.
-    $this->actingAs($neighbour)->get('/work-hours/paper/print')->assertOk()->assertSee('T'.$open->id)->assertDontSee($person->name());
+    $this->actingAs($neighbour)->get('/work-hours/paper/print')->assertOk()->assertSee('T'.$open->id)->assertDontSee('<b>'.e($person->name).'</b>', false);
 
     // Someone else's sheet: only for those who manage sheets.
     [, $other] = psNeighbour();
     $this->actingAs($neighbour)->get('/work-hours/paper/print?person='.$other->id)->assertForbidden();
-    $this->actingAs(psStaff(AccessLevel::Secretary))->get('/work-hours/paper/print?person='.$other->id)->assertOk()->assertSee($other->name());
+    $this->actingAs(psStaff(AccessLevel::Secretary))->get('/work-hours/paper/print?person='.$other->id)->assertOk()->assertSee($other->name);
 });
 
 it('withdraws a wrongly logged sheet with a reason, keeps it listed struck through, and takes no lines on it', function () {

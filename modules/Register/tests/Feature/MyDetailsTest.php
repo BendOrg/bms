@@ -15,17 +15,16 @@ use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Person;
 use Modules\Register\Register\WhoLivesWhere;
 
 uses(RefreshDatabase::class);
 
 function myResident(AccessLevel $level = AccessLevel::Neighbour, array $person = [], array $login = []): array
 {
-    $user = Contact::factory()->level($level)->create($login);
-    $me = Person::factory()->create(['user_id' => $user->id, 'email' => $user->email, 'first_name' => 'Made-up', 'last_name' => 'Neighbour'] + $person);
+    // The log-in and the register record are one contact; the pair keeps the tests' reading.
+    $user = Contact::factory()->level($level)->create($person + $login + ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'details_confirmed_at' => null]);
 
-    return [$user, $me];
+    return [$user, $user];
 }
 
 it('sends a first-time visitor to the welcome, once', function () {
@@ -42,16 +41,12 @@ it('sends a first-time visitor to the welcome, once', function () {
     $this->get('/me')->assertOk()->assertDontSee('Welcome to the new BMS!')->assertSee('My details');
 });
 
-it('lets people without a person, auditors, and people looked after pass the welcome', function () {
-    $this->actingAs(Contact::factory()->level(AccessLevel::Neighbour)->create())->get('/')->assertOk();
-
-    $auditor = Contact::factory()->level(AccessLevel::Auditor)->create();
-    Person::factory()->create(['user_id' => $auditor->id]);
+it('lets auditors and people looked after pass the welcome', function () {
+    $auditor = Contact::factory()->level(AccessLevel::Auditor)->create(['details_confirmed_at' => null]);
     $this->actingAs($auditor)->get('/')->assertOk();
 
-    $carer = Person::factory()->create();
-    $child = Contact::factory()->level(AccessLevel::Neighbour)->create();
-    Person::factory()->create(['user_id' => $child->id, 'carer_person_id' => $carer->id]);
+    $carer = Contact::factory()->create();
+    $child = Contact::factory()->level(AccessLevel::Neighbour)->create(['details_confirmed_at' => null, 'carer_contact_id' => $carer->id]);
     $this->actingAs($child)->get('/')->assertOk();
 });
 
@@ -68,7 +63,7 @@ it('saves a changed phone with an audit entry and confirms on the welcome', func
         ->assertSessionHasNoErrors();
 
     expect($me->fresh()->phone)->toBe('0400 111 222');
-    $entry = AuditEntry::where('action', 'update')->where('subject_type', Person::class)->latest('id')->first();
+    $entry = AuditEntry::where('action', 'update')->where('subject_type', Contact::class)->latest('id')->first();
     expect($entry)->not->toBeNull();
 });
 
@@ -77,12 +72,12 @@ it('edits own details any time, and keeps the birth date out of the audit entry'
 
     $this->actingAs($user)->patch('/me', [
         'first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => $user->email,
-        'phone' => '0400 333 444', 'postal_address' => '1 Example Street', 'birth_date' => '1980-05-06', 'groups_sent' => 1,
+        'phone' => '0400 333 444', 'address' => '1 Example Street', 'birth_date' => '1980-05-06', 'groups_sent' => 1,
     ])->assertRedirect('/me');
 
     $me->refresh();
-    expect($me->phone)->toBe('0400 333 444')->and($me->postal_address)->toBe('1 Example Street')->and($me->birth_date->toDateString())->toBe('1980-05-06');
-    $json = json_encode(AuditEntry::where('subject_type', Person::class)->get()->map->only(['before_values', 'after_values'])->all());
+    expect($me->phone)->toBe('0400 333 444')->and($me->address)->toBe('1 Example Street')->and($me->birth_date->toDateString())->toBe('1980-05-06');
+    $json = json_encode(AuditEntry::where('subject_type', Contact::class)->get()->map->only(['before_values', 'after_values'])->all());
     expect($json)->toContain('0400 333 444')->not->toContain('1980-05-06');
 });
 
@@ -91,8 +86,8 @@ it('ticks and unticks groups, withdrawing a left membership', function () {
     $keep = Group::factory()->create(['name' => 'Gardens']);
     $leave = Group::factory()->create(['name' => 'Compost']);
     $join = Group::factory()->create(['name' => 'Bees']);
-    $kept = GroupMembership::create(['person_id' => $me->id, 'group_id' => $keep->id]);
-    $left = GroupMembership::create(['person_id' => $me->id, 'group_id' => $leave->id]);
+    $kept = GroupMembership::create(['contact_id' => $me->id, 'group_id' => $keep->id]);
+    $left = GroupMembership::create(['contact_id' => $me->id, 'group_id' => $leave->id]);
     $base = ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => $user->email, 'groups_sent' => 1];
 
     $this->actingAs($user)->get('/me')->assertSee('Gardens')->assertSee('Compost')->assertSee('Bees');
@@ -100,11 +95,11 @@ it('ticks and unticks groups, withdrawing a left membership', function () {
 
     expect($left->fresh()->withdrawn_at)->not->toBeNull()->and($left->fresh()->withdrawal_reason)->toBe('Left the group')
         ->and($kept->fresh()->withdrawn_at)->toBeNull()
-        ->and(GroupMembership::where('person_id', $me->id)->current()->where('group_id', $join->id)->exists())->toBeTrue();
+        ->and(GroupMembership::where('contact_id', $me->id)->current()->where('group_id', $join->id)->exists())->toBeTrue();
 
     // All unticked: the form says it sent groups, so every membership ends.
     $this->patch('/me', $base)->assertSessionHasNoErrors();
-    expect(GroupMembership::where('person_id', $me->id)->current()->count())->toBe(0);
+    expect(GroupMembership::where('contact_id', $me->id)->current()->count())->toBe(0);
 });
 
 it('refuses an email another log-in uses, saving nothing (Review Focus 5)', function () {
@@ -172,14 +167,14 @@ it('shows where they live and sends a correction to the Secretary instead of edi
     [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
     $lot = Lot::factory()->create(['lot_no' => 'L9']);
     $household = Household::factory()->create(['lot_id' => $lot->id, 'label' => '9a']);
-    $occupancy = Occupancy::factory()->create(['person_id' => $me->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    $occupancy = Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
 
     $this->actingAs($user)->get('/me')->assertOk()->assertSee('9a')->assertSee('Tenant');
 
     $this->post('/me/correction', ['where_i_live' => 'I am an owner, not a tenant'])->assertRedirect('/me');
 
     $request = ChangeRequest::sole();
-    expect($request->person_id)->toBe($me->id)->and($request->field)->toBe('where_i_live')
+    expect($request->contact_id)->toBe($me->id)->and($request->field)->toBe('where_i_live')
         ->and($request->requested_value)->toBe('I am an owner, not a tenant')->and($request->current_value)->toContain('9a')
         ->and($request->done_on)->toBeNull()
         ->and($occupancy->fresh()->role)->toBe('tenant');
@@ -199,8 +194,8 @@ it('sends a correction from the welcome form too, and confirms', function () {
 
 it('lets a carer open and save the details of someone they look after, and no one else', function () {
     [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
-    $child = Person::factory()->create(['carer_person_id' => $me->id, 'first_name' => 'Little', 'last_name' => 'One']);
-    $stranger = Person::factory()->create(['first_name' => 'Not', 'last_name' => 'Mine']);
+    $child = Contact::factory()->create(['carer_contact_id' => $me->id, 'first_name' => 'Little', 'last_name' => 'One']);
+    $stranger = Contact::factory()->create(['first_name' => 'Not', 'last_name' => 'Mine']);
 
     $this->actingAs($user)->get("/me?person={$child->id}")->assertOk()->assertSee('Little');
     $this->patch("/me?person={$child->id}", ['first_name' => 'Little', 'last_name' => 'One', 'phone' => '0400 555 666', 'groups_sent' => 1])->assertSessionHasNoErrors();
@@ -209,10 +204,6 @@ it('lets a carer open and save the details of someone they look after, and no on
     $this->get("/me?person={$stranger->id}")->assertForbidden();
     $this->patch("/me?person={$stranger->id}", ['first_name' => 'X', 'last_name' => 'Y', 'groups_sent' => 1])->assertForbidden();
     expect($stranger->fresh()->first_name)->toBe('Not');
-});
-
-it('shows no My details to a log-in with no person', function () {
-    $this->actingAs(Contact::factory()->level(AccessLevel::Neighbour)->create())->get('/me')->assertNotFound();
 });
 
 function stayHousehold(string $lotNo = 'L7', string $label = '7a'): Household
@@ -234,7 +225,7 @@ it('records a house-sitting stay at another house, which the house-sitter can th
     $this->post('/me/stays', ['household_id' => $away->id, 'role' => 'house_sitter', 'expected_until' => $until])->assertRedirect('/me')->assertSessionHasNoErrors();
 
     $stay = Occupancy::sole();
-    expect($stay->role)->toBe('house_sitter')->and($stay->person_id)->toBe($me->id)->and($stay->household_id)->toBe($away->id)
+    expect($stay->role)->toBe('house_sitter')->and($stay->contact_id)->toBe($me->id)->and($stay->household_id)->toBe($away->id)
         ->and($stay->moved_in->toDateString())->toBe(stayToday())->and($stay->expected_until->toDateString())->toBe($until);
     expect(app(WhoLivesWhere::class)->visibleLotIds($user))->toBe([$away->lot_id]);
     $this->get('/me')->assertSee('House-sitter')->assertSee('Staying until about')->assertSee("I've left", false);
@@ -244,7 +235,7 @@ it('records a house-sitting stay at another house, which the house-sitter can th
 it('ends a stay with today and raises no final account', function () {
     [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
     $away = stayHousehold();
-    $stay = Occupancy::factory()->create(['person_id' => $me->id, 'household_id' => $away->id, 'role' => 'house_sitter', 'moved_in' => '2026-11-01', 'expected_until' => '2027-01-31']);
+    $stay = Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => $away->id, 'role' => 'house_sitter', 'moved_in' => '2026-11-01', 'expected_until' => '2027-01-31']);
 
     $this->actingAs($user)->post("/me/stays/{$stay->id}/leave")->assertRedirect('/me');
 
@@ -258,7 +249,7 @@ it('refuses a stay as owner or tenant, at your own house, or ending before it st
     [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
     $away = stayHousehold();
     $own = stayHousehold('L8', '8a');
-    Occupancy::factory()->create(['person_id' => $me->id, 'household_id' => $own->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => $own->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
     $this->actingAs($user);
 
     foreach (['owner', 'tenant', 'family'] as $role) {
@@ -271,29 +262,18 @@ it('refuses a stay as owner or tenant, at your own house, or ending before it st
 
 it("refuses ending someone else's stay or a home that is not a stay", function () {
     [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
-    $other = Person::factory()->create();
-    $theirs = Occupancy::factory()->create(['person_id' => $other->id, 'household_id' => stayHousehold()->id, 'role' => 'visitor']);
-    $home = Occupancy::factory()->create(['person_id' => $me->id, 'household_id' => stayHousehold('L8', '8a')->id, 'role' => 'tenant']);
+    $other = Contact::factory()->create();
+    $theirs = Occupancy::factory()->create(['contact_id' => $other->id, 'household_id' => stayHousehold()->id, 'role' => 'visitor']);
+    $home = Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => stayHousehold('L8', '8a')->id, 'role' => 'tenant']);
 
     $this->actingAs($user)->post("/me/stays/{$theirs->id}/leave")->assertForbidden();
     $this->post("/me/stays/{$home->id}/leave")->assertForbidden();
     expect($theirs->fresh()->moved_out)->toBeNull()->and($home->fresh()->moved_out)->toBeNull();
 });
 
-it('shows and compares the log-in email when the person email differs', function () {
-    Mail::fake();
-    [$user, $me] = myResident(person: ['details_confirmed_at' => now(), 'email' => 'person@example.test'], login: ['email' => 'login@example.test']);
-
-    $this->actingAs($user)->get('/me')->assertSee('value="login@example.test"', false)->assertDontSee('person@example.test');
-    $this->patch('/me', ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => 'login@example.test', 'groups_sent' => 1])->assertSessionHasNoErrors();
-
-    expect($user->fresh()->email)->toBe('login@example.test')->and($me->fresh()->email)->toBe('login@example.test');
-    Mail::assertNothingSent();
-});
-
 it('says so when the roles owing work hours are not set, and never guesses', function () {
     [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
-    Occupancy::factory()->create(['person_id' => $me->id, 'household_id' => stayHousehold()->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => stayHousehold()->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
 
     $this->actingAs($user)->get('/me')->assertOk()->assertSee('Work-hours roles are not set yet; ask the treasurer.')->assertDontSee('responsible for work hours');
 });
@@ -304,26 +284,22 @@ it('answers an htmx request from someone who must welcome with HX-Redirect, not 
     $this->actingAs($user)->get('/register/search', ['HX-Request' => 'true'])->assertNoContent()->assertHeader('HX-Redirect', '/me');
 });
 
-it('sends a neighbour with no person from /register to the home page', function () {
-    $this->actingAs(Contact::factory()->level(AccessLevel::Neighbour)->create())->get('/register')->assertRedirect('/');
-});
-
 it('shows Where I live to a neighbour, linked to the one lot or to /register, and hides it with none', function () {
     [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
     $this->actingAs($user)->get('/')->assertDontSee('Where I live');
 
     $first = stayHousehold();
-    Occupancy::factory()->create(['person_id' => $me->id, 'household_id' => $first->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => $first->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
     $this->get('/')->assertSee('Where I live')->assertSee("href=\"/register/lots/{$first->lot_id}\"", false);
 
-    Occupancy::factory()->create(['person_id' => $me->id, 'household_id' => stayHousehold('L8', '8a')->id, 'role' => 'visitor', 'moved_in' => '2020-01-01']);
+    Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => stayHousehold('L8', '8a')->id, 'role' => 'visitor', 'moved_in' => '2020-01-01']);
     $this->get('/')->assertSee('href="/register"', false)->assertSee('Where I live');
 });
 
 it('refuses a stay without until-about, and offers no leaving for an other-role home with no expected end', function () {
     [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
     $away = stayHousehold();
-    $home = Occupancy::factory()->create(['person_id' => $me->id, 'household_id' => stayHousehold('L8', '8a')->id, 'role' => 'other', 'moved_in' => '2020-01-01']);
+    $home = Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => stayHousehold('L8', '8a')->id, 'role' => 'other', 'moved_in' => '2020-01-01']);
 
     $this->actingAs($user)->postJson('/me/stays', ['household_id' => $away->id, 'role' => 'visitor'])->assertUnprocessable()->assertJsonValidationErrors('expected_until');
     $this->get('/me')->assertDontSee("I've left", false);
@@ -333,7 +309,7 @@ it('refuses a stay without until-about, and offers no leaving for an other-role 
 
 it('ends an "other" stay with no final account, as moving out does (ruling K)', function () {
     [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
-    $stay = Occupancy::factory()->create(['person_id' => $me->id, 'household_id' => stayHousehold()->id, 'role' => 'other', 'moved_in' => '2026-11-01', 'expected_until' => '2027-01-31']);
+    $stay = Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => stayHousehold()->id, 'role' => 'other', 'moved_in' => '2026-11-01', 'expected_until' => '2027-01-31']);
 
     $this->actingAs($user)->post("/me/stays/{$stay->id}/leave")->assertRedirect('/me');
 

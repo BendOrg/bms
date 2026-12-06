@@ -15,7 +15,6 @@ use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Group;
-use Modules\Register\Models\Person;
 use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Mail\BoardJobClaimed;
 use Modules\WorkHours\Models\BoardJob;
@@ -109,7 +108,7 @@ class BoardJobs
             $this->inState($locked, 'open', 'This job is no longer open.');
 
             $locked->state = 'taken';
-            $locked->taken_by_person_id = $person->id;
+            $locked->taken_by_contact_id = $person->id;
             $locked->taken_at = now();
             $this->clearCheck($locked);
             $locked->save();
@@ -126,7 +125,7 @@ class BoardJobs
             $this->inState($locked, 'taken', 'Only a job that is taken and not yet claimed can be given back.');
 
             $locked->state = 'open';
-            $locked->taken_by_person_id = null;
+            $locked->taken_by_contact_id = null;
             $locked->taken_at = null;
             $this->clearCheck($locked);
             $locked->save();
@@ -333,20 +332,19 @@ class BoardJobs
         return $date;
     }
 
-    private function person(Contact $by, string $refusal): Person
+    private function person(Contact $by, string $refusal): Contact
     {
-        $person = $by->person;
-        if ($by->access_level === AccessLevel::Auditor || $person === null || $person->withdrawn_at !== null) {
+        if ($by->access_level === AccessLevel::Auditor || $by->withdrawn_at !== null) {
             throw new AuthorizationException($refusal);
         }
 
-        return $person;
+        return $by;
     }
 
     private function taker(Contact $by, BoardJob $job, string $refusal): void
     {
         $person = $this->person($by, $refusal);
-        if ($job->taken_by_person_id === null || (int) $job->taken_by_person_id !== $person->id) {
+        if ($job->taken_by_contact_id === null || (int) $job->taken_by_contact_id !== $person->id) {
             throw new AuthorizationException($refusal);
         }
     }
@@ -356,8 +354,7 @@ class BoardJobs
         if (Gate::forUser($by)->allows('check-board-job', $job)) {
             return;
         }
-        $person = $by->person;
-        if ($person !== null && $job->taken_by_person_id !== null && (int) $job->taken_by_person_id === $person->id) {
+        if ($job->taken_by_contact_id !== null && (int) $job->taken_by_contact_id === $by->id) {
             throw new AuthorizationException('You did this job, so someone else checks it.');
         }
         throw new AuthorizationException('Only the group\'s convenors, the Treasurer and the Secretary can check this job.');

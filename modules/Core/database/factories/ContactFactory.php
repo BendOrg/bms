@@ -28,11 +28,15 @@ class ContactFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => fake()->name(),
+            'first_name' => fake()->firstName(),
+            'last_name' => fake()->lastName(),
+            'access_level' => AccessLevel::Neighbour->value,
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
+            // Confirmed, so a test only meets the first-log-in welcome when it asks for it.
+            'details_confirmed_at' => now(),
         ];
     }
 
@@ -43,6 +47,30 @@ class ContactFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'email_verified_at' => null,
+        ]);
+    }
+
+    /** A contact with no log-in: level None and no password. The email stays. */
+    public function withoutLogin(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'access_level' => AccessLevel::None->value,
+            'password' => null,
+            'remember_token' => null,
+        ]);
+    }
+
+    /** A child looked after by the given carer, with no log-in. */
+    public function child(Contact $carer): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'birth_date' => now()->subYears(8)->toDateString(),
+            'carer_contact_id' => $carer->id,
+            'access_level' => AccessLevel::None->value,
+            'email' => null,
+            'email_verified_at' => null,
+            'password' => null,
+            'remember_token' => null,
         ]);
     }
 

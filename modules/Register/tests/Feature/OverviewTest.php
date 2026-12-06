@@ -10,7 +10,6 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\Organisation;
-use Modules\Register\Models\Person;
 
 uses(RefreshDatabase::class);
 
@@ -27,10 +26,10 @@ function overviewLot(string $street, string $resident = 'Resident', ?string $own
 {
     $lot = Lot::factory()->create(['lot_no' => 'L'.$street, 'street_no' => $street]);
     $household = Household::factory()->create(['lot_id' => $lot->id, 'label' => $street]);
-    $person = Person::factory()->create(['first_name' => 'Made-up', 'last_name' => $resident]);
-    Occupancy::factory()->create(['person_id' => $person->id, 'household_id' => $household->id, 'role' => 'tenant']);
-    $ownerPerson = Person::factory()->create(['first_name' => 'Owner', 'last_name' => $owner ?? 'Landlord'.$street]);
-    LotOwner::factory()->create(['lot_id' => $lot->id, 'person_id' => $ownerPerson->id]);
+    $person = Contact::factory()->create(['first_name' => 'Made-up', 'last_name' => $resident]);
+    Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $household->id, 'role' => 'tenant']);
+    $ownerPerson = Contact::factory()->create(['first_name' => 'Owner', 'last_name' => $owner ?? 'Landlord'.$street]);
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $ownerPerson->id]);
 
     return [$lot, $household, $person];
 }
@@ -100,15 +99,14 @@ it('counts the tiles', function () {
     overviewUser(AccessLevel::Treasurer);
     [$lot, $household, $person] = overviewLot('1');
     $empty = Household::factory()->create(['lot_id' => $lot->id, 'label' => '1b']);
-    Person::query()->update(['details_confirmed_at' => now()]);
-    $unconfirmed = Person::factory()->create();
-    Occupancy::factory()->create(['person_id' => $unconfirmed->id, 'household_id' => $household->id, 'role' => 'family']);
+    $unconfirmed = Contact::factory()->create(['details_confirmed_at' => null]);
+    Occupancy::factory()->create(['contact_id' => $unconfirmed->id, 'household_id' => $household->id, 'role' => 'family']);
     // Looked after by someone: not asked to confirm.
-    $child = Person::factory()->create(['carer_person_id' => $person->id]);
-    Occupancy::factory()->create(['person_id' => $child->id, 'household_id' => $household->id, 'role' => 'family']);
+    $child = Contact::factory()->create(['carer_contact_id' => $person->id, 'details_confirmed_at' => null]);
+    Occupancy::factory()->create(['contact_id' => $child->id, 'household_id' => $household->id, 'role' => 'family']);
     // Moved out: not a resident now.
-    $gone = Person::factory()->create();
-    Occupancy::factory()->create(['person_id' => $gone->id, 'household_id' => $household->id, 'moved_out' => '2026-01-01']);
+    $gone = Contact::factory()->create(['details_confirmed_at' => null]);
+    Occupancy::factory()->create(['contact_id' => $gone->id, 'household_id' => $household->id, 'moved_out' => '2026-01-01']);
     $done = Occupancy::factory()->create(['moved_out' => '2026-01-01']);
     FinalAccount::query()->create(['occupancy_id' => $done->id, 'raised_on' => '2026-01-02']);
 
@@ -138,22 +136,12 @@ it('lets the auditor and the convenor look, with no edit buttons', function (Acc
     $this->get('/register')->assertOk()->assertSee('Visible')->assertDontSee('Add a lot');
 })->with([AccessLevel::Auditor, AccessLevel::Convenor]);
 
-it('sends a neighbour to their own lot, to My details when they have no house, or home when they have no person', function () {
+it('sends a neighbour to their own lot, or to My details when they have no house', function () {
     $user = overviewUser(AccessLevel::Neighbour);
-    $this->get('/register')->assertRedirect('/');
-
-    $own = Person::factory()->create(['user_id' => $user->id, 'details_confirmed_at' => now()]);
-    $user->unsetRelation('person');
     $this->get('/register')->assertRedirect('/me');
-    $own->user_id = null;
-    $own->save();
-    $user->unsetRelation('person');
 
-    [$lot, $household, $person] = overviewLot('8');
-    $person->user_id = $user->id;
-    $person->details_confirmed_at = now();
-    $person->save();
-    $user->unsetRelation('person');
+    [$lot, $household] = overviewLot('8');
+    Occupancy::factory()->create(['contact_id' => $user->id, 'household_id' => $household->id, 'role' => 'tenant']);
 
     $this->get('/register')->assertRedirect("/register/lots/{$lot->id}");
 });

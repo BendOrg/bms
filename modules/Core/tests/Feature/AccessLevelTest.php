@@ -17,10 +17,11 @@ $matrix = [
     'view-settings' => ['treasurer', 'bookkeeper', 'auditor'],
 ];
 
-it('has the eight levels with labels', function () {
+it('has the eight log-in levels and None, with labels', function () {
     expect(array_map(fn ($l) => $l->value, AccessLevel::cases()))->toBe([
-        'treasurer', 'bookkeeper', 'secretary', 'convenor', 'neighbour', 'house_sitter', 'auditor', 'sapphs_keeper',
+        'treasurer', 'bookkeeper', 'secretary', 'convenor', 'neighbour', 'house_sitter', 'auditor', 'sapphs_keeper', 'none',
     ]);
+    expect(AccessLevel::logins())->not->toContain(AccessLevel::None)->toHaveCount(8);
     foreach (AccessLevel::cases() as $level) {
         expect($level->label())->not->toBe('');
     }

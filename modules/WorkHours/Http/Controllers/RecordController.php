@@ -10,7 +10,6 @@ use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Group;
-use Modules\Register\Models\Person;
 use Modules\WorkHours\Entries\CarryOver;
 use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Entries\RecordingWindow;
@@ -25,8 +24,8 @@ class RecordController extends Controller
     {
         $user = $request->user();
         $forOthers = Gate::forUser($user)->allows('record-for-others');
-        $person = $this->ownPerson($user);
-        abort_unless($user->access_level !== AccessLevel::Auditor && ($person !== null || $forOthers), 403);
+        $person = $user;
+        abort_if($user->access_level === AccessLevel::Auditor, 403);
 
         $today = CarbonImmutable::now()->startOfDay();
         $thisPeriod = (new PeriodCalendar($settings))->containing($today);
@@ -36,7 +35,7 @@ class RecordController extends Controller
         // checks the choice again against the period of the date given and the person it counts for.
         // Someone recording for others sees it whenever carry-over is not off.
         $showCarry = ($forOthers && $rules->carryOver !== 'none')
-            || ($person !== null && $carryOver->allowed($person->id, $thisPeriod));
+            || $carryOver->allowed($person->id, $thisPeriod);
         $carryChoices = $showCarry ? $carryOver->choices($thisPeriod) : [];
 
         $groups = Group::query()->whereNull('withdrawn_at')->with('parent')->get()
@@ -52,15 +51,14 @@ class RecordController extends Controller
             ->groupBy('group_id');
 
         $everyone = $forOthers
-            ? Person::query()->whereNull('withdrawn_at')->orderBy('first_name')->orderBy('last_name')->get()
+            ? Contact::query()->whereNull('withdrawn_at')->orderBy('first_name')->orderBy('last_name')->get()
             : collect();
 
         $entries = Entry::query()
-            ->where(function ($query) use ($user, $person) {
-                $query->where('entered_by', $user->id);
-                if ($person !== null) {
-                    $query->orWhere('worker_person_id', $person->id)->orWhere('credit_person_id', $person->id);
-                }
+            ->where(function ($query) use ($user) {
+                $query->where('entered_by', $user->id)
+                    ->orWhere('worker_contact_id', $user->id)
+                    ->orWhere('credit_contact_id', $user->id);
             })
             ->where('work_date', '>=', $window->earliest($today)->toDateString())
             ->with(['task.project.group.parent', 'worker', 'creditTo'])
@@ -76,7 +74,7 @@ class RecordController extends Controller
             'projects' => $projects,
             'forOthers' => $forOthers,
             'person' => $person,
-            'countsFor' => $forOthers ? $everyone : ($person !== null ? RecordEntry::countsFor($person) : collect()),
+            'countsFor' => $forOthers ? $everyone : RecordEntry::countsFor($person),
             'workers' => $everyone,
             'entries' => $entries,
             'carryChoices' => $carryChoices,
@@ -86,7 +84,7 @@ class RecordController extends Controller
 
     public function store(Request $request, RecordEntry $record)
     {
-        $input = $request->only(['task_id', 'project_id', 'new_task_name', 'new_task_scope', 'work_date', 'hours', 'note', 'credit_person_id', 'worker_person_id', 'not_a_double', 'count_in_period']);
+        $input = $request->only(['task_id', 'project_id', 'new_task_name', 'new_task_scope', 'work_date', 'hours', 'note', 'credit_contact_id', 'worker_contact_id', 'not_a_double', 'count_in_period']);
         if (($input['task_id'] ?? null) === 'new') {
             unset($input['task_id']);
         } else {
@@ -96,12 +94,5 @@ class RecordController extends Controller
         $entry = $record->handle($request->user(), $input);
 
         return redirect('/work-hours/record')->with('status', 'Recorded '.RecordEntry::number($entry->hours).' hours on '.$entry->work_date->format('j F Y').'.');
-    }
-
-    private function ownPerson(Contact $user): ?Person
-    {
-        $person = $user->person;
-
-        return $person !== null && $person->withdrawn_at === null ? $person : null;
     }
 }

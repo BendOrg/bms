@@ -16,7 +16,7 @@
         <tbody>
             @forelse ($open as $request)
                 <tr>
-                    <td><a href="/register/people/{{ $request->person_id }}" class="text-bend-teal underline">{{ $request->person->name() }}</a></td>
+                    <td><a href="/register/people/{{ $request->contact_id }}" class="text-bend-teal underline">{{ $request->contact->name }}</a></td>
                     <td>{{ $request->current_value }}</td>
                     <td>{{ $request->requested_value }}</td>
                     <td>{{ $request->created_at->timezone('Australia/Sydney')->format('j M Y') }}</td>
@@ -41,7 +41,7 @@
         <tbody>
             @forelse ($done as $request)
                 <tr>
-                    <td><a href="/register/people/{{ $request->person_id }}" class="text-bend-teal underline">{{ $request->person->name() }}</a></td>
+                    <td><a href="/register/people/{{ $request->contact_id }}" class="text-bend-teal underline">{{ $request->contact->name }}</a></td>
                     <td>{{ $request->current_value }}</td>
                     <td>{{ $request->requested_value }}</td>
                     <td>{{ $request->done_on->format('j M Y') }}@if ($request->done_by && isset($doers[$request->done_by])) by {{ $doers[$request->done_by]->name }}@endif</td>

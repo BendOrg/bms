@@ -21,7 +21,7 @@ return new class extends Migration
 
         Schema::create('group_memberships', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('person_id')->constrained('people');
+            $table->foreignId('contact_id')->constrained('contacts');
             $table->foreignId('group_id')->constrained('groups');
             $table->enum('group_role', ['member', 'convenor'])->default('member');
             $table->timestamps();
@@ -29,7 +29,7 @@ return new class extends Migration
             $table->unsignedBigInteger('withdrawn_by')->nullable();
             $table->string('withdrawal_reason', 255)->nullable();
 
-            $table->index(['person_id', 'group_id']);
+            $table->index(['contact_id', 'group_id']);
         });
     }
 

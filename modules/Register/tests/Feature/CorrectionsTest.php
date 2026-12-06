@@ -5,15 +5,14 @@ use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\ChangeRequest;
-use Modules\Register\Models\Person;
 
 uses(RefreshDatabase::class);
 
 function correction(string $last = 'Asker', ?string $doneOn = null): ChangeRequest
 {
-    $person = Person::factory()->create(['first_name' => 'Made-up', 'last_name' => $last]);
+    $person = Contact::factory()->create(['first_name' => 'Made-up', 'last_name' => $last]);
     $request = new ChangeRequest;
-    $request->person_id = $person->id;
+    $request->contact_id = $person->id;
     $request->field = 'where_i_live';
     $request->current_value = '5a';
     $request->requested_value = "Lot 7 for {$last}";

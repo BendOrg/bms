@@ -13,10 +13,19 @@ return new class extends Migration
     {
         Schema::create('contacts', function (Blueprint $table) {
             $table->id();
-            $table->string('name');
-            $table->string('email')->unique();
+            $table->string('first_name', 100);
+            $table->string('last_name', 100);
+            $table->date('birth_date')->nullable();
+            // Unique, but MariaDB allows many nulls: children and others without email are contacts too.
+            $table->string('email')->nullable()->unique();
             $table->timestamp('email_verified_at')->nullable();
-            $table->string('password');
+            $table->string('password')->nullable();
+            $table->string('address', 500)->nullable();
+            $table->string('phone', 50)->nullable();
+            $table->string('mobile', 50)->nullable();
+            $table->foreignId('carer_contact_id')->nullable()->constrained('contacts');
+            $table->dateTime('details_confirmed_at')->nullable();
+            $table->text('notes')->nullable();
             $table->string('access_level', 20)->default('neighbour');
             $table->boolean('active')->default(true);
             $table->dateTime('withdrawn_at')->nullable();
@@ -26,6 +35,8 @@ return new class extends Migration
             $table->dateTime('password_set_at')->nullable();
             $table->rememberToken();
             $table->timestamps();
+
+            $table->index(['last_name', 'first_name']);
         });
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {

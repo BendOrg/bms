@@ -3,7 +3,6 @@
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
-use Modules\Register\Models\Person;
 
 uses(RefreshDatabase::class);
 
@@ -16,7 +15,6 @@ it('renders a plain landing page with the htmx and CSRF wiring in the layout', f
 
 it('offers My details to a resident and Who lives where to an officer', function () {
     $neighbour = Contact::factory()->level(AccessLevel::Neighbour)->create();
-    Person::factory()->create(['user_id' => $neighbour->id, 'details_confirmed_at' => now()]);
     $this->actingAs($neighbour)->get('/')->assertSee('href="/me"', false)->assertDontSee('Who lives where');
 
     $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create())->get('/')->assertSee('Who lives where');

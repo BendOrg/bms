@@ -9,7 +9,6 @@ use Modules\Register\Models\Group;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Person;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
@@ -32,14 +31,14 @@ function rpUser(AccessLevel $level): Contact
     return Contact::factory()->level($level)->create();
 }
 
-function rpPerson(string $first, string $last): Person
+function rpPerson(string $first, string $last): Contact
 {
-    return Person::factory()->create(['first_name' => $first, 'last_name' => $last, 'birth_date' => '1980-01-01']);
+    return Contact::factory()->create(['first_name' => $first, 'last_name' => $last, 'birth_date' => '1980-01-01']);
 }
 
-function rpHours(Task $task, Person $person, float $hours, string $date = '2027-01-10'): void
+function rpHours(Task $task, Contact $person, float $hours, string $date = '2027-01-10'): void
 {
-    Entry::factory()->create(['task_id' => $task->id, 'worker_person_id' => $person->id, 'credit_person_id' => $person->id, 'hours' => $hours, 'work_date' => $date]);
+    Entry::factory()->create(['task_id' => $task->id, 'worker_contact_id' => $person->id, 'credit_contact_id' => $person->id, 'hours' => $hours, 'work_date' => $date]);
 }
 
 /** Two unapproved tasks (53 h), one approved task (10 h), a declined one and one outside the period. */
@@ -125,7 +124,7 @@ it('shows a summary that matches the overview totals, with hours per group', fun
     $lot = Lot::factory()->create(['lot_no' => '1']);
     $home = Household::factory()->create(['lot_id' => $lot->id]);
     $ann = rpPerson('Annabel', 'Zzquux');
-    Occupancy::factory()->create(['person_id' => $ann->id, 'household_id' => $home->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    Occupancy::factory()->create(['contact_id' => $ann->id, 'household_id' => $home->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
     $project = Project::factory()->create(['group_id' => Group::factory()->create(['name' => 'Gardens'])->id]);
     rpHours(Task::factory()->create(['project_id' => $project->id]), $ann, 6);
 
@@ -198,7 +197,7 @@ it('tells the meeting that hours on unapproved tasks count already', function ()
 it('lets the Treasurer follow an unapproved task to its entries in the period, from a link the printout leaves out', function () {
     [$ann, $bob] = rpScene();
     $prune = Task::query()->where('name', 'Prune the trees')->sole();
-    $struck = Entry::factory()->create(['task_id' => $prune->id, 'worker_person_id' => $bob->id, 'credit_person_id' => $ann->id, 'hours' => 4, 'work_date' => '2027-01-12']);
+    $struck = Entry::factory()->create(['task_id' => $prune->id, 'worker_contact_id' => $bob->id, 'credit_contact_id' => $ann->id, 'hours' => 4, 'work_date' => '2027-01-12']);
     $struck->withdraw('Made-up: entered twice');
     $treasurer = rpUser(AccessLevel::Treasurer);
 

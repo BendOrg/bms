@@ -12,6 +12,17 @@ enum AccessLevel: string
     case HouseSitter = 'house_sitter';
     case Auditor = 'auditor';
     case SapphsKeeper = 'sapphs_keeper';
+    case None = 'none';
+
+    /**
+     * The levels that are a log-in, which is every level but None.
+     *
+     * @return list<self>
+     */
+    public static function logins(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $level) => $level !== self::None));
+    }
 
     public function label(): string
     {
@@ -24,6 +35,7 @@ enum AccessLevel: string
             self::HouseSitter => 'House-sitter',
             self::Auditor => 'Auditor',
             self::SapphsKeeper => 'SAPPHS keeper',
+            self::None => 'No log-in',
         };
     }
 }

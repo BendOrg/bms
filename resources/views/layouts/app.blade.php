@@ -21,9 +21,8 @@
                         @php $myLots = app(\Modules\Register\Register\WhoLivesWhere::class)->visibleLotIds(auth()->user()); @endphp
                         @if ($myLots !== [])<x-nav-link :href="count($myLots) === 1 ? '/register/lots/'.$myLots[0] : '/register'">Where I live</x-nav-link>@endif
                     @endcannot
-                    @if (auth()->user()->person)<x-nav-link href="/me">My details</x-nav-link>@endif
-                    @if (auth()->user()->person)<x-nav-link href="/work-hours" pattern="work-hours*">Work hours</x-nav-link>@endif
-                    @if (! auth()->user()->person && auth()->user()->can('record-for-others'))<x-nav-link href="/work-hours/record">Record time</x-nav-link>@endif
+                    <x-nav-link href="/me">My details</x-nav-link>
+                    <x-nav-link href="/work-hours" pattern="work-hours*">Work hours</x-nav-link>
                     @can('view-wh-periods')<x-nav-link href="/work-hours/periods">Hours periods</x-nav-link>@endcan
                     @can('view-wh-reports')<x-nav-link href="/work-hours/reports" pattern="work-hours/periods/*/summary">GM reports</x-nav-link>@endcan
                     @can('view-exemptions')<x-nav-link href="/work-hours/exemptions">Exemptions</x-nav-link>@endcan

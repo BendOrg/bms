@@ -6,7 +6,6 @@ use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Person;
 
 uses(RefreshDatabase::class);
 
@@ -21,15 +20,15 @@ function csvRows(string $content): array
 
 function resident(Household $household, string $last, array $person = [], array $occupancy = []): Occupancy
 {
-    $p = Person::factory()->create(array_merge(['first_name' => 'Made-up', 'last_name' => $last], $person));
+    $p = Contact::factory()->create(array_merge(['first_name' => 'Made-up', 'last_name' => $last], $person));
 
-    return Occupancy::factory()->create(array_merge(['person_id' => $p->id, 'household_id' => $household->id, 'moved_in' => '2020-01-01'], $occupancy));
+    return Occupancy::factory()->create(array_merge(['contact_id' => $p->id, 'household_id' => $household->id, 'moved_in' => '2020-01-01'], $occupancy));
 }
 
 it('downloads current residents only, with the header row', function () {
     $user = Contact::factory()->level(AccessLevel::Secretary)->create();
     $household = Household::factory()->create(['label' => 'The Made-ups']);
-    resident($household, 'Stays', ['email' => 'stays@example.test', 'phone' => '0400 111 222', 'postal_address' => '1 Example Rd']);
+    resident($household, 'Stays', ['email' => 'stays@example.test', 'phone' => '0400 111 222', 'address' => '1 Example Rd']);
     resident($household, 'Gone', [], ['moved_out' => '2026-01-01']);
 
     $response = $this->actingAs($user)->get('/register/residents.csv')->assertOk();
@@ -38,7 +37,7 @@ it('downloads current residents only, with the header row', function () {
     expect($response->headers->get('Content-Disposition'))->toContain('attachment')->toContain('residents-'.now()->timezone('Australia/Sydney')->toDateString().'.csv');
 
     $rows = csvRows($response->streamedContent());
-    expect($rows[0])->toBe(['lot_no', 'street_no', 'household', 'first_name', 'last_name', 'role', 'moved_in', 'email', 'phone', 'postal_address'])
+    expect($rows[0])->toBe(['lot_no', 'street_no', 'household', 'first_name', 'last_name', 'role', 'moved_in', 'email', 'phone', 'address'])
         ->and($rows)->toHaveCount(2)
         ->and($rows[1][2])->toBe('The Made-ups')
         ->and($rows[1][4])->toBe('Stays')
@@ -62,7 +61,7 @@ it('writes one export audit entry with the row count', function () {
 it('guards against spreadsheet formulas', function () {
     $user = Contact::factory()->level(AccessLevel::Treasurer)->create();
     $household = Household::factory()->create();
-    resident($household, '=cmd()', ['first_name' => '+1', 'email' => '@x', 'phone' => '-5', 'postal_address' => 'Plain, with "quotes"']);
+    resident($household, '=cmd()', ['first_name' => '+1', 'email' => '@x', 'phone' => '-5', 'address' => 'Plain, with "quotes"']);
 
     $rows = csvRows($this->actingAs($user)->get('/register/residents.csv')->streamedContent());
 

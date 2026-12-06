@@ -29,10 +29,10 @@
         <x-card tone="{{ $group['kind'] === 'day' ? 'orange' : 'amber' }}" class="mb-4 break-inside-avoid">
             <h2 class="mb-2 font-semibold">
                 @if ($group['kind'] === 'same')
-                    {{ $first->creditTo->name() }}: {{ $first->task->name }}, {{ $group['date']->format('j F Y') }}
+                    {{ $first->creditTo->name }}: {{ $first->task->name }}, {{ $group['date']->format('j F Y') }}
                     <span class="block text-sm font-normal text-bend-soft">{{ $group['entries']->count() }} lines on the same task and day, {{ $number($group['total']) }} h in all.</span>
                 @else
-                    {{ $first->worker->name() }}: {{ $group['date']->format('j F Y') }}
+                    {{ $first->worker->name }}: {{ $group['date']->format('j F Y') }}
                     <span class="block text-sm font-normal text-bend-soft">{{ $number($group['total']) }} h on one day, more than the {{ $maxHours }} h allowed.</span>
                 @endif
             </h2>
@@ -46,9 +46,9 @@
                             <td>{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</td>
                             <td class="text-right tabular-nums">{{ $number($entry->hours) }}</td>
                             <td>
-                                {{ $entry->worker->name() }}
-                                @if ($entry->credit_person_id !== $entry->worker_person_id)
-                                    <span class="text-bend-soft">(counts for {{ $entry->creditTo->name() }})</span>
+                                {{ $entry->worker->name }}
+                                @if ($entry->credit_contact_id !== $entry->worker_contact_id)
+                                    <span class="text-bend-soft">(counts for {{ $entry->creditTo->name }})</span>
                                 @endif
                             </td>
                             <td>{{ \Modules\WorkHours\Entries\DoubleCheck::source($entry) }}</td>

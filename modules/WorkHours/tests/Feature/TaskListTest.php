@@ -9,7 +9,6 @@ use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
-use Modules\Register\Models\Person;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
@@ -19,11 +18,11 @@ uses(RefreshDatabase::class);
 
 beforeEach(fn () => Mail::fake());
 
-/** @return array{0: Contact, 1: Person} */
+/** @return array{0: Contact, 1: Contact} */
 function tlResident(AccessLevel $level = AccessLevel::Neighbour): array
 {
     $user = Contact::factory()->level($level)->create();
-    $person = Person::factory()->create(['user_id' => $user->id, 'email' => $user->email, 'details_confirmed_at' => now()]);
+    $person = $user;
 
     return [$user, $person];
 }
@@ -31,7 +30,7 @@ function tlResident(AccessLevel $level = AccessLevel::Neighbour): array
 function tlConvenor(Group $group, AccessLevel $level = AccessLevel::Neighbour): Contact
 {
     [$user, $person] = tlResident($level);
-    GroupMembership::factory()->create(['person_id' => $person->id, 'group_id' => $group->id, 'group_role' => 'convenor']);
+    GroupMembership::factory()->create(['contact_id' => $person->id, 'group_id' => $group->id, 'group_role' => 'convenor']);
 
     return $user;
 }
@@ -70,9 +69,9 @@ it('lets the group\'s current convenors, the Treasurer and the Secretary manage 
     $other = Group::factory()->create();
     $convenor = tlConvenor($group);
     [$member, $memberPerson] = tlResident();
-    GroupMembership::factory()->create(['person_id' => $memberPerson->id, 'group_id' => $group->id, 'group_role' => 'member']);
+    GroupMembership::factory()->create(['contact_id' => $memberPerson->id, 'group_id' => $group->id, 'group_role' => 'member']);
     [$former, $formerPerson] = tlResident();
-    $ended = GroupMembership::factory()->create(['person_id' => $formerPerson->id, 'group_id' => $group->id, 'group_role' => 'convenor']);
+    $ended = GroupMembership::factory()->create(['contact_id' => $formerPerson->id, 'group_id' => $group->id, 'group_role' => 'convenor']);
     $ended->withdraw('Left the group');
     $levelConvenor = Contact::factory()->level(AccessLevel::Convenor)->create();
     $auditorConvenor = tlConvenor($group, AccessLevel::Auditor);
@@ -113,12 +112,10 @@ it('lists a neighbour\'s new task at once, not yet approved', function () {
     $this->get('/work-hours/tasks')->assertOk()->assertSee('Made-up windbreak')->assertSee('Weed the made-up strip');
 });
 
-it('refuses a task from someone without a person record, and a task without a name', function () {
+it('refuses a task without a name', function () {
     $project = Project::factory()->create();
     [$neighbour] = tlResident();
 
-    $this->actingAs(Contact::factory()->level(AccessLevel::Neighbour)->create())
-        ->post("/work-hours/projects/{$project->id}/tasks", ['name' => 'Made-up task'])->assertForbidden();
     $this->actingAs($neighbour)->post("/work-hours/projects/{$project->id}/tasks", ['name' => ' '])->assertSessionHasErrors('name');
 
     expect(Task::query()->count())->toBe(0);

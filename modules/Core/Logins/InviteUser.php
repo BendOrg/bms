@@ -20,25 +20,37 @@ use Modules\Core\Models\Contact;
 class InviteUser
 {
     /** @return array{0: Contact, 1: bool} the new log-in, and whether the invitation mail went out */
-    public function __invoke(string $name, string $email, AccessLevel $level, Contact $inviter): array
+    public function __invoke(string $firstName, string $lastName, string $email, AccessLevel $level, Contact $inviter): array
     {
-        $user = $this->create($name, $email, $level, $inviter);
+        $user = $this->create($firstName, $lastName, $email, $level, $inviter);
 
         return [$user, $this->send($user, $inviter)];
     }
 
     /**
-     * Creates the log-in and its audit entry, without sending anything. A caller that links the log-in
-     * to something else in its own transaction sends the invitation with send() once that has committed.
-     * An email another log-in took meanwhile is refused as a validation error, as the callers' checks are.
+     * Creates the contact with its log-in and the audit entry, without sending anything.
+     * An email another contact took meanwhile is refused as a validation error, as the callers' checks are.
      */
-    public function create(string $name, string $email, AccessLevel $level, Contact $inviter): Contact
+    public function create(string $firstName, string $lastName, string $email, AccessLevel $level, Contact $inviter): Contact
     {
+        $user = new Contact;
+        $user->first_name = $firstName;
+        $user->last_name = $lastName;
+        $user->email = $email;
+
+        return $this->giveLogin($user, $level, $inviter);
+    }
+
+    /**
+     * Gives a contact (new or existing, with an email) a log-in at the level and writes the audit entry,
+     * without sending anything. A caller sends the invitation with send() once its transaction has committed.
+     */
+    public function giveLogin(Contact $user, AccessLevel $level, Contact $inviter): Contact
+    {
+        $email = (string) $user->email;
+
         try {
-            return DB::transaction(function () use ($name, $email, $level, $inviter) {
-                $user = new Contact;
-                $user->name = $name;
-                $user->email = $email;
+            return DB::transaction(function () use ($user, $level, $inviter) {
                 $user->password = Str::random(64);
                 $user->access_level = $level;
                 $user->active = true;

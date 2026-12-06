@@ -7,16 +7,15 @@ use Modules\Core\Models\Contact;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Person;
 
 uses(RefreshDatabase::class);
 
 function finalAccountFor(string $last, string $raised = '2026-11-01', ?string $doneOn = null): FinalAccount
 {
     $household = Household::factory()->create(['label' => "House of {$last}"]);
-    $person = Person::factory()->create(['first_name' => 'Made-up', 'last_name' => $last]);
+    $person = Contact::factory()->create(['first_name' => 'Made-up', 'last_name' => $last]);
     $occupancy = Occupancy::factory()->create([
-        'person_id' => $person->id, 'household_id' => $household->id, 'moved_in' => '2020-01-01', 'moved_out' => '2026-10-31',
+        'contact_id' => $person->id, 'household_id' => $household->id, 'moved_in' => '2020-01-01', 'moved_out' => '2026-10-31',
     ]);
     $account = new FinalAccount;
     $account->occupancy_id = $occupancy->id;
@@ -113,14 +112,14 @@ it('names a withdrawn person without a link that would not open', function () {
     $open = finalAccountFor('Gonelink');
     $done = finalAccountFor('Gonedone', '2026-11-01', '2026-11-03');
     foreach ([$open, $done] as $account) {
-        $account->occupancy->person->withdraw('Typed twice');
+        $account->occupancy->contact->withdraw('Typed twice');
     }
     $kept = finalAccountFor('Keptlink');
 
     $response = $this->actingAs($user)->get('/register/final-accounts')->assertOk()
         ->assertSee('Gonelink')->assertSee('Gonedone')
-        ->assertDontSee('/register/people/'.$open->occupancy->person_id.'"', false)
-        ->assertDontSee('/register/people/'.$done->occupancy->person_id.'"', false)
-        ->assertSee('/register/people/'.$kept->occupancy->person_id.'"', false);
-    $this->get('/register/people/'.$open->occupancy->person_id)->assertNotFound();
+        ->assertDontSee('/register/people/'.$open->occupancy->contact_id.'"', false)
+        ->assertDontSee('/register/people/'.$done->occupancy->contact_id.'"', false)
+        ->assertSee('/register/people/'.$kept->occupancy->contact_id.'"', false);
+    $this->get('/register/people/'.$open->occupancy->contact_id)->assertNotFound();
 });

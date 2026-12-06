@@ -10,8 +10,8 @@ return new class extends Migration
     {
         Schema::create('wh_entries', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('worker_person_id')->constrained('people');
-            $table->foreignId('credit_person_id')->constrained('people');
+            $table->foreignId('worker_contact_id')->constrained('contacts');
+            $table->foreignId('credit_contact_id')->constrained('contacts');
             $table->foreignId('task_id')->constrained('wh_tasks');
             $table->date('work_date');
             $table->decimal('hours', 5, 2);
@@ -23,7 +23,7 @@ return new class extends Migration
             $table->unsignedBigInteger('double_kept_by')->nullable();
             $table->dateTime('double_kept_at')->nullable();
 
-            $table->index(['credit_person_id', 'work_date']);
+            $table->index(['credit_contact_id', 'work_date']);
             $table->index(['work_date', 'task_id']);
 
             $this->housekeeping($table);

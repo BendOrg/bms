@@ -14,7 +14,6 @@ use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Group;
-use Modules\Register\Models\Person;
 use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Models\Entry;
@@ -36,7 +35,7 @@ class PaperSheetController extends Controller
         Gate::authorize('manage-paper-sheets');
 
         $sheets = PaperSheet::query()
-            ->with('person')
+            ->with('contact')
             ->withSum(['entries as entered_hours' => fn ($query) => $query->whereNull('withdrawn_at')], 'hours')
             ->orderByDesc('received_date')
             ->orderByDesc('id')
@@ -54,13 +53,13 @@ class PaperSheetController extends Controller
         Gate::authorize('manage-paper-sheets');
 
         $data = $request->validate([
-            'person_id' => ['required', Rule::exists('people', 'id')->whereNull('withdrawn_at')],
+            'contact_id' => ['required', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')],
             'received_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'hours_on_sheet' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:9999.99'],
             'scan' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,heic', 'max:5120'],
         ], [
-            'person_id.required' => 'Pick the person whose sheet it is.',
-            'person_id.exists' => 'Pick the person whose sheet it is.',
+            'contact_id.required' => 'Pick the person whose sheet it is.',
+            'contact_id.exists' => 'Pick the person whose sheet it is.',
             'received_date.required' => 'Give the day the sheet was handed in.',
             'received_date.date_format' => 'Give the day the sheet was handed in.',
             'received_date.before_or_equal' => 'The day it was handed in cannot be in the future.',
@@ -85,7 +84,7 @@ class PaperSheetController extends Controller
 
                 $sheet = new PaperSheet;
                 $sheet->ref = $prefix.str_pad((string) ($last + 1), 3, '0', STR_PAD_LEFT);
-                $sheet->person_id = (int) $data['person_id'];
+                $sheet->contact_id = (int) $data['contact_id'];
                 $sheet->received_date = $data['received_date'];
                 $sheet->received_by = $request->user()->id;
                 $sheet->hours_on_sheet = (float) $data['hours_on_sheet'];
@@ -132,7 +131,7 @@ class PaperSheetController extends Controller
             ->get();
 
         return view('workhours::paper.show', [
-            'sheet' => $sheet->load('person'),
+            'sheet' => $sheet->load('contact'),
             'entries' => $entries,
             'mayWithdraw' => $sheet->withdrawn_at === null && $entries->every(fn (Entry $entry) => $entry->withdrawn_at !== null),
             'enteredTotal' => self::enteredTotal($sheet),
@@ -142,7 +141,7 @@ class PaperSheetController extends Controller
             'groups' => $groups->filter(fn (Group $group) => $projects->has($group->id))->values(),
             'projects' => $projects,
             'people' => $this->people(),
-            'names' => Contact::query()->whereIn('id', array_filter([$sheet->received_by, $sheet->checked_by]))->pluck('name', 'id'),
+            'names' => Contact::query()->whereIn('id', array_filter([$sheet->received_by, $sheet->checked_by]))->get()->mapWithKeys(fn (Contact $c) => [$c->id => $c->name]),
         ]);
     }
 
@@ -150,7 +149,7 @@ class PaperSheetController extends Controller
     {
         Gate::authorize('manage-paper-sheets');
 
-        $input = $request->only(['task_id', 'project_id', 'new_task_name', 'new_task_scope', 'work_date', 'hours', 'note', 'credit_person_id', 'not_a_double']);
+        $input = $request->only(['task_id', 'project_id', 'new_task_name', 'new_task_scope', 'work_date', 'hours', 'note', 'credit_contact_id', 'not_a_double']);
         if (($input['task_id'] ?? null) === 'new') {
             unset($input['task_id']);
         } else {
@@ -227,9 +226,9 @@ class PaperSheetController extends Controller
         $person = null;
         $requested = $request->query('person');
         if (is_string($requested) && $requested !== '') {
-            $person = is_numeric($requested) ? Person::query()->whereNull('withdrawn_at')->find((int) $requested) : null;
+            $person = is_numeric($requested) ? Contact::query()->whereNull('withdrawn_at')->find((int) $requested) : null;
             abort_if($person === null, 404);
-            $own = $user->person !== null && $user->person->id === $person->id;
+            $own = $user->id === $person->id;
             abort_unless($own || Gate::forUser($user)->allows('manage-paper-sheets'), 403);
         }
 
@@ -245,7 +244,7 @@ class PaperSheetController extends Controller
             'period' => $calendar->containing(CarbonImmutable::now()->startOfDay()),
             'tasks' => $tasks,
             'people' => Gate::forUser($user)->allows('manage-paper-sheets') ? $this->people() : collect(),
-            'mine' => $user->person !== null && $user->person->withdrawn_at === null ? $user->person : null,
+            'mine' => $user,
         ]);
     }
 
@@ -254,9 +253,9 @@ class PaperSheetController extends Controller
         return round((float) Entry::query()->where('paper_sheet_id', $sheet->id)->whereNull('withdrawn_at')->sum('hours'), 2);
     }
 
-    /** @return Collection<int, Person> */
+    /** @return Collection<int, Contact> */
     private function people(): Collection
     {
-        return Person::query()->whereNull('withdrawn_at')->orderBy('first_name')->orderBy('last_name')->get();
+        return Contact::query()->whereNull('withdrawn_at')->orderBy('first_name')->orderBy('last_name')->get();
     }
 }

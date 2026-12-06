@@ -1,8 +1,8 @@
 @extends('layouts.app')
-@section('title', 'Edit '.$person->name())
+@section('title', 'Edit '.$person->name)
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/register/people/{{ $person->id }}" class="text-bend-teal underline">{{ $person->name() }}</a> › Edit</p>
-    <x-page-heading>Edit {{ $person->name() }}</x-page-heading>
+    <p class="text-sm text-bend-soft"><a href="/register/people/{{ $person->id }}" class="text-bend-teal underline">{{ $person->name }}</a> › Edit</p>
+    <x-page-heading>Edit {{ $person->name }}</x-page-heading>
 
     @if ($errors->any())
         <x-flash warn>
@@ -17,10 +17,10 @@
             @include('register::partials.person-fields', ['person' => $person])
             <div class="flex flex-wrap gap-2">
                 <x-input label="Birth date (optional)" type="date" name="birth_date" :value="old('birth_date', $person->birth_date?->toDateString())" />
-                <x-input label="Looked after by (optional)" type="select" name="carer_person_id">
+                <x-input label="Looked after by (optional)" type="select" name="carer_contact_id">
                     <option value="">Nobody</option>
                     @foreach ($carers as $carer)
-                        <option value="{{ $carer->id }}" @selected((string) old('carer_person_id', $person->carer_person_id) === (string) $carer->id)>{{ $carer->last_name }}, {{ $carer->first_name }}</option>
+                        <option value="{{ $carer->id }}" @selected((string) old('carer_contact_id', $person->carer_contact_id) === (string) $carer->id)>{{ $carer->last_name }}, {{ $carer->first_name }}</option>
                     @endforeach
                 </x-input>
             </div>

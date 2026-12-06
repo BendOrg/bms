@@ -27,7 +27,7 @@
 
     <x-card class="max-w-3xl">
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-            <dt class="font-semibold">Whose sheet</dt><dd>{{ $sheet->person?->name() }}</dd>
+            <dt class="font-semibold">Whose sheet</dt><dd>{{ $sheet->contact?->name }}</dd>
             <dt class="font-semibold">Handed in</dt><dd>{{ $received->format('j F Y') }}, logged by {{ $names[$sheet->received_by] ?? 'someone' }}</dd>
             <dt class="font-semibold">Total on the sheet</dt><dd class="tabular-nums">{{ $number((float) $sheet->hours_on_sheet) }} hours</dd>
             <dt class="font-semibold">Entered so far</dt><dd class="tabular-nums">{{ $number($enteredTotal) }} hours</dd>
@@ -104,11 +104,11 @@
 
                 <div class="flex flex-wrap items-end gap-3">
                     <x-input name="note" label="Note (optional)" maxlength="255" wrapper="flex-1" full :value="old('note')" :error="$errors->first('note')" />
-                    <x-input type="select" name="credit_person_id" label="These hours count for someone else" wrapper="min-w-0" class="min-w-0 max-w-full" :error="$errors->first('credit_person_id')">
-                        <option value="">No, they count for {{ $sheet->person?->name() }}</option>
+                    <x-input type="select" name="credit_contact_id" label="These hours count for someone else" wrapper="min-w-0" class="min-w-0 max-w-full" :error="$errors->first('credit_contact_id')">
+                        <option value="">No, they count for {{ $sheet->contact?->name }}</option>
                         @foreach ($people as $other)
-                            @continue($other->id === $sheet->person_id)
-                            <option value="{{ $other->id }}" @selected((string) old('credit_person_id') === (string) $other->id)>{{ $other->name() }}</option>
+                            @continue($other->id === $sheet->contact_id)
+                            <option value="{{ $other->id }}" @selected((string) old('credit_contact_id') === (string) $other->id)>{{ $other->name }}</option>
                         @endforeach
                     </x-input>
                 </div>
@@ -136,8 +136,8 @@
                         <td class="whitespace-nowrap">{{ $entry->work_date->format('j M Y') }}</td>
                         <td @class(['line-through' => $entry->withdrawn_at !== null])>
                             {{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}
-                            @if ($entry->credit_person_id !== $entry->worker_person_id)
-                                <span class="text-bend-soft">(counts for {{ $entry->creditTo->name() }})</span>
+                            @if ($entry->credit_contact_id !== $entry->worker_contact_id)
+                                <span class="text-bend-soft">(counts for {{ $entry->creditTo->name }})</span>
                             @endif
                         </td>
                         <td @class(['tabular-nums', 'line-through' => $entry->withdrawn_at !== null])>{{ $number($entry->hours) }}</td>

@@ -3,9 +3,6 @@
 @section('content')
     <x-page-heading>My hours</x-page-heading>
 
-    @if ($person === null)
-        <p class="max-w-3xl text-sm text-bend-soft">Your log-in is not linked to a person in the register, so there are no work hours to show.</p>
-    @else
         @php
             $number = fn (float $value) => \Modules\WorkHours\Entries\RecordEntry::number($value);
             $percent = $owed->hours > 0 ? min(100, (int) round($done / $owed->hours * 100)) : 100;
@@ -71,8 +68,8 @@
                                 @elseif ($declined)
                                     <x-badge kind="warn">Task declined</x-badge> {{ $entry->task->note }}
                                 @endif
-                                @if ($entry->credit_person_id !== $person->id)
-                                    <span class="block">for {{ $entry->creditTo->name() }}</span>
+                                @if ($entry->credit_contact_id !== $person->id)
+                                    <span class="block">for {{ $entry->creditTo->name }}</span>
                                 @endif
                                 @if ($entry->paper_sheet_id !== null)
                                     <span class="block">from paper sheet {{ $entry->paperSheet->ref }}</span>
@@ -86,5 +83,4 @@
                 </tbody>
             </x-table>
         @endif
-    @endif
 @endsection

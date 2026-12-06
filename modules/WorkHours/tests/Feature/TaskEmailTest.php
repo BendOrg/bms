@@ -2,11 +2,11 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
-use Modules\Register\Models\Person;
 use Modules\WorkHours\Mail\TaskAdded;
 use Modules\WorkHours\Mail\TaskDeclined;
 use Modules\WorkHours\Models\Entry;
@@ -19,11 +19,11 @@ uses(RefreshDatabase::class);
 
 beforeEach(fn () => Mail::fake());
 
-/** @return array{0: Contact, 1: Person} */
+/** @return array{0: Contact, 1: Contact} */
 function teResident(AccessLevel $level = AccessLevel::Neighbour, string $name = 'Made-up Neighbour'): array
 {
-    $user = Contact::factory()->level($level)->create(['name' => $name]);
-    $person = Person::factory()->create(['user_id' => $user->id, 'email' => $user->email, 'details_confirmed_at' => now()]);
+    $user = Contact::factory()->level($level)->create(['first_name' => Str::beforeLast($name, ' '), 'last_name' => Str::afterLast($name, ' ')]);
+    $person = $user;
 
     return [$user, $person];
 }
@@ -31,7 +31,7 @@ function teResident(AccessLevel $level = AccessLevel::Neighbour, string $name = 
 function teConvenor(Group $group): Contact
 {
     [$user, $person] = teResident();
-    GroupMembership::factory()->create(['person_id' => $person->id, 'group_id' => $group->id, 'group_role' => 'convenor']);
+    GroupMembership::factory()->create(['contact_id' => $person->id, 'group_id' => $group->id, 'group_role' => 'convenor']);
 
     return $user;
 }
@@ -42,7 +42,7 @@ it('emails both convenors about a neighbour\'s task, and not the adder', functio
     $first = teConvenor($group);
     $second = teConvenor($group);
     $retired = teConvenor($group);
-    GroupMembership::query()->where('person_id', $retired->person->id)->sole()->withdraw('Stepped down');
+    GroupMembership::query()->where('contact_id', $retired->id)->sole()->withdraw('Stepped down');
     [$adder] = teResident(name: 'Made-up Adder');
 
     $this->actingAs($adder)->post("/work-hours/projects/{$project->id}/tasks", ['name' => 'Made-up pruning', 'scope' => 'Only the old trees']);
@@ -104,8 +104,8 @@ it('emails the Secretary when the group\'s only convenor added the task', functi
 it('leaves out convenors without a log-in', function () {
     $group = Group::factory()->create();
     $withLogin = teConvenor($group);
-    $noLogin = Person::factory()->create();
-    GroupMembership::factory()->create(['person_id' => $noLogin->id, 'group_id' => $group->id, 'group_role' => 'convenor']);
+    $noLogin = Contact::factory()->withoutLogin()->create();
+    GroupMembership::factory()->create(['contact_id' => $noLogin->id, 'group_id' => $group->id, 'group_role' => 'convenor']);
 
     expect(app(TaskNotifier::class)->recipients($group, Contact::factory()->create())->pluck('id')->all())->toBe([$withLogin->id]);
 });
@@ -118,12 +118,12 @@ it('emails the people with hours on a declined task', function () {
     [$workerA, $personA] = teResident();
     [$workerB, $personB] = teResident();
     [$withdrawnWorker, $withdrawnPerson] = teResident();
-    $noLogin = Person::factory()->create();
-    Entry::factory()->create(['task_id' => $task->id, 'worker_person_id' => $personA->id, 'work_date' => now()->toDateString()]);
-    Entry::factory()->create(['task_id' => $task->id, 'worker_person_id' => $personA->id, 'work_date' => now()->toDateString()]);
-    Entry::factory()->create(['task_id' => $task->id, 'worker_person_id' => $personB->id, 'work_date' => now()->toDateString()]);
-    Entry::factory()->create(['task_id' => $task->id, 'worker_person_id' => $noLogin->id, 'work_date' => now()->toDateString()]);
-    Entry::factory()->create(['task_id' => $task->id, 'worker_person_id' => $withdrawnPerson->id, 'work_date' => now()->toDateString()])->withdraw('Made-up mistake');
+    $noLogin = Contact::factory()->withoutLogin()->create();
+    Entry::factory()->create(['task_id' => $task->id, 'worker_contact_id' => $personA->id, 'work_date' => now()->toDateString()]);
+    Entry::factory()->create(['task_id' => $task->id, 'worker_contact_id' => $personA->id, 'work_date' => now()->toDateString()]);
+    Entry::factory()->create(['task_id' => $task->id, 'worker_contact_id' => $personB->id, 'work_date' => now()->toDateString()]);
+    Entry::factory()->create(['task_id' => $task->id, 'worker_contact_id' => $noLogin->id, 'work_date' => now()->toDateString()]);
+    Entry::factory()->create(['task_id' => $task->id, 'worker_contact_id' => $withdrawnPerson->id, 'work_date' => now()->toDateString()])->withdraw('Made-up mistake');
 
     $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up: not group work'])->assertSessionHasNoErrors();
 
@@ -140,9 +140,9 @@ it('emails the person credited with hours on a declined task', function () {
     $project = Project::factory()->create();
     $convenor = teConvenor($project->group);
     $task = Task::factory()->create(['project_id' => $project->id, 'added_by' => Contact::factory()->create()->id]);
-    $worker = Person::factory()->create();
+    $worker = Contact::factory()->withoutLogin()->create();
     [$credited, $creditedPerson] = teResident();
-    Entry::factory()->create(['task_id' => $task->id, 'worker_person_id' => $worker->id, 'credit_person_id' => $creditedPerson->id, 'work_date' => now()->toDateString()]);
+    Entry::factory()->create(['task_id' => $task->id, 'worker_contact_id' => $worker->id, 'credit_contact_id' => $creditedPerson->id, 'work_date' => now()->toDateString()]);
 
     $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up: not group work'])->assertSessionHasNoErrors();
 

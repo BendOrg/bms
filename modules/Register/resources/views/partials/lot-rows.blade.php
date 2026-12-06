@@ -9,8 +9,8 @@
         <td class="tabular-nums">{{ $lot->households_count }}</td>
         <td>
             @forelse ($row['owners'] as $owner)
-                @if ($owner->person)
-                    <a href="/register/people/{{ $owner->person_id }}" class="text-bend-teal underline">{{ $owner->person->name() }}</a>
+                @if ($owner->contact)
+                    <a href="/register/people/{{ $owner->contact_id }}" class="text-bend-teal underline">{{ $owner->contact->name }}</a>
                 @else
                     {{ $owner->organisation->name }}
                 @endif
@@ -24,7 +24,7 @@
                 <div>
                     <b>{{ $entry['household']->label }}</b>
                     @forelse ($entry['residents'] as $occupancy)
-                        <a href="/register/people/{{ $occupancy->person_id }}" class="text-bend-teal underline">{{ $occupancy->person->name() }}</a>@if (in_array($occupancy->role, \Modules\Register\Models\Occupancy::TEMPORARY, true)) <x-badge kind="warn">{{ strtolower(\Modules\Register\Models\Occupancy::ROLES[$occupancy->role]) }}</x-badge>@endif{{ $loop->last ? '' : ',' }}
+                        <a href="/register/people/{{ $occupancy->contact_id }}" class="text-bend-teal underline">{{ $occupancy->contact->name }}</a>@if (in_array($occupancy->role, \Modules\Register\Models\Occupancy::TEMPORARY, true)) <x-badge kind="warn">{{ strtolower(\Modules\Register\Models\Occupancy::ROLES[$occupancy->role]) }}</x-badge>@endif{{ $loop->last ? '' : ',' }}
                     @empty
                         <x-badge kind="warn">empty</x-badge>
                     @endforelse

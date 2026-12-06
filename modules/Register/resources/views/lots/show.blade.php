@@ -40,16 +40,16 @@
                 @endphp
                 <tr @class(['text-bend-soft' => $past]) @if ($past) data-past="true" @endif>
                     <td>
-                        @if ($owner->person)
-                            @can('see-person', $owner->person)
-                                <a href="/register/people/{{ $owner->person_id }}" class="text-bend-teal underline">{{ $owner->person->name() }}</a>
+                        @if ($owner->contact)
+                            @can('see-person', $owner->contact)
+                                <a href="/register/people/{{ $owner->contact_id }}" class="text-bend-teal underline">{{ $owner->contact->name }}</a>
                             @else
-                                {{ $owner->person->name() }}
+                                {{ $owner->contact->name }}
                             @endcan
                         @else
                             {{ $owner->organisation->name }}
                             @if ($owner->organisation->contact)
-                                <span class="text-sm text-bend-soft">(contact: {{ $owner->organisation->contact->name() }})</span>
+                                <span class="text-sm text-bend-soft">(contact: {{ $owner->organisation->contact->name }})</span>
                             @else
                                 <x-badge kind="warn">no contact person</x-badge>
                             @endif
@@ -119,12 +119,12 @@
                     @endphp
                     <tr @class(['text-bend-soft' => $past]) @if ($past) data-past="true" @endif>
                         <td>
-                            @can('see-person', $occupancy->person)
-                                <a href="/register/people/{{ $occupancy->person_id }}" class="text-bend-teal underline">{{ $occupancy->person->name() }}</a>
+                            @can('see-person', $occupancy->contact)
+                                <a href="/register/people/{{ $occupancy->contact_id }}" class="text-bend-teal underline">{{ $occupancy->contact->name }}</a>
                             @else
-                                {{ $occupancy->person->name() }}
+                                {{ $occupancy->contact->name }}
                             @endcan
-                            @if ($occupancy->person->carer_person_id)<x-badge>looked after</x-badge>@endif
+                            @if ($occupancy->contact->carer_contact_id)<x-badge>looked after</x-badge>@endif
                         </td>
                         <td>
                             {{ \Modules\Register\Models\Occupancy::ROLES[$occupancy->role] }}
@@ -152,7 +152,7 @@
                                 @if (! $past && $occupancy->moved_out === null)
                                     <a href="/register/occupancies/{{ $occupancy->id }}/move-out" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Moving out</a>
                                 @endif
-                                @include('register::partials.withdraw', ['action' => "/register/occupancies/{$occupancy->id}/withdraw", 'what' => 'this entry for '.$occupancy->person->name()])
+                                @include('register::partials.withdraw', ['action' => "/register/occupancies/{$occupancy->id}/withdraw", 'what' => 'this entry for '.$occupancy->contact->name])
                             @endcan
                         </td>
                     </tr>

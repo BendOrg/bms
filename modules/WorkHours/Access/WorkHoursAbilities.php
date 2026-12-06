@@ -64,9 +64,8 @@ class WorkHoursAbilities
             if ($entry->task?->is_board) {
                 return false;
             }
-            $person = $user->person;
             $own = (int) $entry->entered_by === $user->id
-                || ($person !== null && $person->withdrawn_at === null && (int) $entry->worker_person_id === $person->id);
+                || ($user->withdrawn_at === null && (int) $entry->worker_contact_id === $user->id);
 
             return $own && app(RecordingWindow::class)->allows(CarbonImmutable::parse($entry->work_date), CarbonImmutable::now());
         });
@@ -84,9 +83,9 @@ class WorkHoursAbilities
 
             return $user->access_level === AccessLevel::Bookkeeper
                 && $group->withdrawn_at === null
-                && $job->taken_by_person_id !== null
+                && $job->taken_by_contact_id !== null
                 && GroupMembership::query()
-                    ->where('person_id', $job->taken_by_person_id)
+                    ->where('contact_id', $job->taken_by_contact_id)
                     ->where('group_id', $group->id)
                     ->where('group_role', 'convenor')
                     ->whereNull('withdrawn_at')
@@ -119,13 +118,12 @@ class WorkHoursAbilities
 
     private static function convenes(Contact $user, Group $group): bool
     {
-        $person = $user->person;
-        if ($person === null || $person->withdrawn_at !== null) {
+        if ($user->withdrawn_at !== null) {
             return false;
         }
 
         return GroupMembership::query()
-            ->where('person_id', $person->id)
+            ->where('contact_id', $user->id)
             ->where('group_id', $group->id)
             ->where('group_role', 'convenor')
             ->whereNull('withdrawn_at')
@@ -135,9 +133,7 @@ class WorkHoursAbilities
     /** Whether the user is the person who took (and so did) the board job. */
     private static function didJob(Contact $user, BoardJob $job): bool
     {
-        $person = $user->person;
-
-        return $person !== null && $job->taken_by_person_id !== null && (int) $job->taken_by_person_id === $person->id;
+        return $job->taken_by_contact_id !== null && (int) $job->taken_by_contact_id === $user->id;
     }
 
     private static function is(Contact $user, AccessLevel ...$levels): bool

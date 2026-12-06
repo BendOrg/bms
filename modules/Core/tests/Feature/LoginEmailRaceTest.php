@@ -17,7 +17,7 @@ function takeEmailJustBeforeSave(string $email): void
 {
     Contact::saving(function () use ($email) {
         if (! DB::table('contacts')->where('email', $email)->exists()) {
-            DB::table('contacts')->insert(['name' => 'Made-up Racer', 'email' => $email, 'password' => 'x', 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('contacts')->insert(['first_name' => 'Made-up', 'last_name' => 'Racer', 'email' => $email, 'password' => 'x', 'created_at' => now(), 'updated_at' => now()]);
         }
     });
 }
@@ -47,13 +47,13 @@ it('turns an email taken between the check and the save into the usual message w
     takeEmailJustBeforeSave('raced@example.test');
 
     try {
-        app(InviteUser::class)('Made-up Invitee', 'raced@example.test', AccessLevel::Neighbour, $inviter);
+        app(InviteUser::class)('Made-up', 'Invitee', 'raced@example.test', AccessLevel::Neighbour, $inviter);
         $this->fail('Expected a validation error.');
     } catch (ValidationException $e) {
         expect($e->errors())->toBe(['email' => ['Another log-in already uses raced@example.test.']]);
     }
 
-    expect(Contact::where('name', 'Made-up Invitee')->exists())->toBeFalse()
+    expect(Contact::where('last_name', 'Invitee')->exists())->toBeFalse()
         ->and(AuditEntry::where('action', 'invite')->count())->toBe(0);
     Mail::assertNothingSent();
 });

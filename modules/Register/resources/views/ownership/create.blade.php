@@ -16,7 +16,7 @@
             <p class="text-sm">
                 Owner now:
                 @forelse ($owners as $owner)
-                    <b>{{ $owner->person?->name() ?? $owner->organisation->name }}</b>{{ $loop->last ? '' : ',' }}
+                    <b>{{ $owner->contact?->name ?? $owner->organisation->name }}</b>{{ $loop->last ? '' : ',' }}
                 @empty
                     <span class="text-bend-soft">nobody on record</span>
                 @endforelse
@@ -34,10 +34,10 @@
             <fieldset class="flex flex-col gap-2 rounded-lg border border-bend-line p-3">
                 <legend class="px-1 text-sm font-semibold text-bend-teal-dark">A person</legend>
                 <label class="flex items-center gap-2 text-sm"><input type="radio" name="owner_kind" value="person" @checked(old('owner_kind', 'person') === 'person')> The new owner is a person</label>
-                <x-input label="Who" type="select" name="person_id" full>
+                <x-input label="Who" type="select" name="contact_id" full>
                     <option value="">Choose a person</option>
                     @foreach ($people as $person)
-                        <option value="{{ $person->id }}" @selected((string) old('person_id') === (string) $person->id)>{{ $person->last_name }}, {{ $person->first_name }}</option>
+                        <option value="{{ $person->id }}" @selected((string) old('contact_id') === (string) $person->id)>{{ $person->last_name }}, {{ $person->first_name }}</option>
                     @endforeach
                 </x-input>
             </fieldset>
@@ -52,10 +52,10 @@
                     @endforeach
                 </x-input>
                 <x-input label="Name of a new organisation" name="organisation_name" maxlength="120" :value="old('organisation_name')" full />
-                <x-input label="Contact person (for a new organisation)" type="select" name="contact_person_id" full>
+                <x-input label="Contact person (for a new organisation)" type="select" name="contact_id" full>
                     <option value="">No contact person</option>
                     @foreach ($people as $person)
-                        <option value="{{ $person->id }}" @selected((string) old('contact_person_id') === (string) $person->id)>{{ $person->last_name }}, {{ $person->first_name }}</option>
+                        <option value="{{ $person->id }}" @selected((string) old('contact_id') === (string) $person->id)>{{ $person->last_name }}, {{ $person->first_name }}</option>
                     @endforeach
                 </x-input>
             </fieldset>

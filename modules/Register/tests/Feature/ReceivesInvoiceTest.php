@@ -6,7 +6,6 @@ use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
-use Modules\Register\Models\Person;
 
 uses(RefreshDatabase::class);
 
@@ -22,7 +21,7 @@ function ownerOf(Lot $lot, string $from = '2020-01-01', string $first = 'Made-up
 {
     return LotOwner::factory()->create([
         'lot_id' => $lot->id,
-        'person_id' => Person::factory()->create(['first_name' => $first, 'last_name' => 'Owner'])->id,
+        'contact_id' => Contact::factory()->create(['first_name' => $first, 'last_name' => 'Owner'])->id,
         'owned_from' => $from,
     ]);
 }
@@ -117,13 +116,13 @@ it('ticks the new owner after a sale', function () {
     invoiceEditor();
     $lot = Lot::factory()->create();
     $old = ownerOf($lot);
-    $buyer = Person::factory()->create(['first_name' => 'Buyer', 'last_name' => 'Owner']);
+    $buyer = Contact::factory()->create(['first_name' => 'Buyer', 'last_name' => 'Owner']);
 
     $this->post("/register/lots/{$lot->id}/owners", [
-        'mode' => 'replace', 'owner_kind' => 'person', 'person_id' => $buyer->id, 'owned_from' => '2025-03-01',
+        'mode' => 'replace', 'owner_kind' => 'person', 'contact_id' => $buyer->id, 'owned_from' => '2025-03-01',
     ])->assertSessionHasNoErrors();
 
-    $new = LotOwner::current()->where('lot_id', $lot->id)->where('person_id', $buyer->id)->firstOrFail();
+    $new = LotOwner::current()->where('lot_id', $lot->id)->where('contact_id', $buyer->id)->firstOrFail();
     expect($new->receives_invoice)->toBeTrue()->and(tickedOn($lot))->toBe([$new->id])
         ->and($old->fresh()->owned_to->toDateString())->toBe('2025-03-01');
 });

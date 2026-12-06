@@ -16,7 +16,7 @@ return new class extends Migration
             $table->decimal('est_hours', 5, 2)->nullable();
             $table->date('needed_by')->nullable();
             $table->unsignedBigInteger('posted_by');
-            $table->foreignId('taken_by_person_id')->nullable()->constrained('people');
+            $table->foreignId('taken_by_contact_id')->nullable()->constrained('contacts');
             $table->dateTime('taken_at')->nullable();
             $table->dateTime('claimed_at')->nullable();
             $table->foreignId('claim_entry_id')->nullable()->constrained('wh_entries');

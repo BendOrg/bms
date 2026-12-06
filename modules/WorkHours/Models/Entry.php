@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
-use Modules\Register\Models\Person;
+use Modules\Core\Models\Contact;
 use Modules\WorkHours\Database\Factories\EntryFactory;
 
 class Entry extends Model
@@ -43,12 +43,12 @@ class Entry extends Model
 
     public function worker(): BelongsTo
     {
-        return $this->belongsTo(Person::class, 'worker_person_id');
+        return $this->belongsTo(Contact::class, 'worker_contact_id');
     }
 
     public function creditTo(): BelongsTo
     {
-        return $this->belongsTo(Person::class, 'credit_person_id');
+        return $this->belongsTo(Contact::class, 'credit_contact_id');
     }
 
     public function paperSheet(): BelongsTo

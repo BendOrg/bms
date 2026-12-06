@@ -17,7 +17,7 @@ class FinalAccountController extends Controller
         Gate::authorize('final-accounts');
 
         $accounts = FinalAccount::current()
-            ->with(['occupancy.person', 'occupancy.household.lot'])
+            ->with(['occupancy.contact', 'occupancy.household.lot'])
             ->orderByDesc('raised_on')
             ->orderByDesc('id')
             ->get();

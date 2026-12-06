@@ -11,10 +11,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Person;
 use Modules\Register\Register\RoleHelp;
 
 class OccupancyController extends Controller
@@ -32,7 +33,7 @@ class OccupancyController extends Controller
 
         return view('register::occupancies.move-in', [
             'household' => $household,
-            'people' => Person::current()->orderBy('last_name')->orderBy('first_name')->get(),
+            'people' => Contact::current()->orderBy('last_name')->orderBy('first_name')->get(),
             'roles' => Occupancy::ROLES,
             'hasAgreement' => $household->electricityAgreements()->exists(),
             'settingError' => $settingError,
@@ -50,10 +51,10 @@ class OccupancyController extends Controller
         $latest = $this->latestMoveIn();
 
         $data = $request->validate([
-            'person_id' => ['nullable', Rule::exists('people', 'id')->whereNull('withdrawn_at')],
-            'first_name' => ['nullable', 'required_without:person_id', 'string', 'max:100'],
-            'last_name' => ['nullable', 'required_without:person_id', 'string', 'max:100'],
-            'email' => ['nullable', 'email', 'max:255'],
+            'contact_id' => ['nullable', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')],
+            'first_name' => ['nullable', 'required_without:contact_id', 'string', 'max:100'],
+            'last_name' => ['nullable', 'required_without:contact_id', 'string', 'max:100'],
+            'email' => ['nullable', 'email', 'max:255', Rule::unique('contacts', 'email')],
             'phone' => ['nullable', 'string', 'max:50'],
             'role' => ['required', Rule::in(array_keys(Occupancy::ROLES))],
             'moved_in' => ['required', 'date_format:Y-m-d', "before_or_equal:{$latest}"],
@@ -61,6 +62,7 @@ class OccupancyController extends Controller
         ], [
             'first_name.required_without' => 'Choose someone from the list, or type a first name.',
             'last_name.required_without' => 'Choose someone from the list, or type a last name.',
+            'email.unique' => 'Another contact already uses this email.',
             'role.required' => 'Choose how they live here.',
             'role.in' => 'Choose how they live here.',
             'moved_in.required' => 'Give the moving-in date as year-month-day.',
@@ -76,39 +78,40 @@ class OccupancyController extends Controller
         }
 
         $occupancy = DB::transaction(function () use ($data, $household) {
-            if (! empty($data['person_id'])) {
-                $person = Person::current()->findOrFail($data['person_id']);
+            if (! empty($data['contact_id'])) {
+                $person = Contact::current()->findOrFail($data['contact_id']);
                 $alreadyHere = Occupancy::current()
-                    ->where('person_id', $person->id)
+                    ->where('contact_id', $person->id)
                     ->where('household_id', $household->id)
                     ->whereNull('moved_out')
                     ->lockForUpdate()
                     ->exists();
                 if ($alreadyHere) {
-                    throw ValidationException::withMessages(['person_id' => $person->name().' already lives here.']);
+                    throw ValidationException::withMessages(['contact_id' => $person->name.' already lives here.']);
                 }
             } else {
-                $person = new Person;
+                $person = new Contact;
                 $person->first_name = trim($data['first_name']);
                 $person->last_name = trim($data['last_name']);
                 $person->email = $this->blankToNull($data['email'] ?? null);
                 $person->phone = $this->blankToNull($data['phone'] ?? null);
+                $person->access_level = AccessLevel::None;
                 $person->save();
             }
 
             $occupancy = new Occupancy;
-            $occupancy->person_id = $person->id;
+            $occupancy->contact_id = $person->id;
             $occupancy->household_id = $household->id;
             $occupancy->role = $data['role'];
             $occupancy->moved_in = $data['moved_in'];
             $occupancy->expected_until = $this->blankToNull($data['expected_until'] ?? null);
             $occupancy->save();
 
-            return $occupancy->setRelation('person', $person);
+            return $occupancy->setRelation('contact', $person);
         }, 3);
 
         return redirect("/register/lots/{$household->lot_id}")
-            ->with('status', "{$occupancy->person->name()} now lives in {$household->label}.");
+            ->with('status', "{$occupancy->contact->name} now lives in {$household->label}.");
     }
 
     public function moveOutForm(int $occupancy)
@@ -146,7 +149,7 @@ class OccupancyController extends Controller
             return $fresh->endOn($data['moved_out'], $today, $this->blankToNull($data['notes'] ?? null));
         }, 3);
 
-        $name = $occupancy->person->name();
+        $name = $occupancy->contact->name;
 
         return redirect("/register/lots/{$occupancy->household->lot_id}")->with('status', $raised
             ? "{$name} has moved out. A final account is now on the finance team's list."
@@ -175,7 +178,7 @@ class OccupancyController extends Controller
 
     private function openOccupancy(int $id): Occupancy
     {
-        return Occupancy::current()->with(['person', 'household.lot'])->whereNull('moved_out')->findOrFail($id);
+        return Occupancy::current()->with(['contact', 'household.lot'])->whereNull('moved_out')->findOrFail($id);
     }
 
     private function needsFinalAccount(Occupancy $occupancy): bool

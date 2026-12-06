@@ -53,7 +53,7 @@ class TaskListController extends Controller
             'managed' => $managed,
             'managedIds' => $managed->pluck('id'),
             'unapproved' => $unapproved,
-            'canAdd' => $user->access_level !== AccessLevel::Auditor && $user->person !== null && $user->person->withdrawn_at === null,
+            'canAdd' => $user->access_level !== AccessLevel::Auditor && $user->withdrawn_at === null,
         ]);
     }
 
