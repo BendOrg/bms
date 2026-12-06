@@ -122,6 +122,9 @@ class LoginsController extends Controller
         $data = $request->validate(['access_level' => ['required', Rule::enum(AccessLevel::class)->except([AccessLevel::None])]]);
         $new = AccessLevel::from($data['access_level']);
         $old = $user->access_level;
+        if ($user->isOrganisation()) {
+            throw ValidationException::withMessages(['access_level' => 'An organisation contact cannot have a log-in.']);
+        }
 
         if ($new !== $old) {
             DB::transaction(function () use ($user, $new, $old, $request) {

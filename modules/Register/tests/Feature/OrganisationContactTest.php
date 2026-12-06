@@ -1,7 +1,10 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Logins\InviteUser;
+use Modules\Core\Mail\Invitation;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicySetting;
 use Modules\Core\Settings\PolicySettings;
@@ -47,4 +50,38 @@ it('bills an organisation-owned lot to its contact', function () {
     expect($lines)->toHaveCount(1)
         ->and($lines[0]->payer)->toBe('Made-up Housing Co-op (Jane Smith)')
         ->and($lines[0]->hours)->toBe(48.0);
+});
+
+it('never saves an organisation contact with a log-in level', function () {
+    $org = Contact::factory()->organisation()->create();
+    $org->access_level = AccessLevel::Neighbour;
+
+    expect(fn () => $org->save())->toThrow(InvalidArgumentException::class, 'An organisation contact cannot have a log-in.')
+        ->and($org->fresh()->access_level)->toBe(AccessLevel::None)
+        ->and(fn () => Contact::factory()->organisation()->level(AccessLevel::Treasurer)->create())->toThrow(InvalidArgumentException::class);
+});
+
+it('refuses to invite an organisation contact, leaving it without a log-in', function () {
+    Mail::fake();
+    $secretary = Contact::factory()->level(AccessLevel::Secretary)->create();
+    $org = Contact::factory()->organisation()->create(['email' => 'trust@example.test']);
+
+    $this->actingAs($secretary)->get("/register/people/{$org->id}")->assertOk()->assertDontSee('Invite to log in');
+    $this->post("/register/people/{$org->id}/invite")->assertSessionHasErrors(['email' => 'An organisation contact cannot have a log-in.']);
+
+    expect(fn () => app(InviteUser::class)->giveLogin($org->fresh(), AccessLevel::Neighbour, $secretary))
+        ->toThrow(InvalidArgumentException::class);
+    $org->refresh();
+    expect($org->access_level)->toBe(AccessLevel::None)->and($org->password)->toBeNull()->and($org->invited_at)->toBeNull();
+    Mail::assertNothingSent();
+    Mail::assertNotSent(Invitation::class);
+});
+
+it('refuses giving an organisation contact a level on the log-ins page', function () {
+    $admin = Contact::factory()->level(AccessLevel::Secretary)->create();
+    $org = Contact::factory()->organisation()->create();
+
+    $this->actingAs($admin)->patch("/logins/{$org->id}/level", ['access_level' => 'neighbour'])
+        ->assertSessionHasErrors(['access_level' => 'An organisation contact cannot have a log-in.']);
+    expect($org->fresh()->access_level)->toBe(AccessLevel::None);
 });

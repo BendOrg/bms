@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Mail\Invitation;
@@ -47,6 +48,9 @@ class InviteUser
      */
     public function giveLogin(Contact $user, AccessLevel $level, Contact $inviter): Contact
     {
+        if ($user->isOrganisation()) {
+            throw new InvalidArgumentException('An organisation contact cannot have a log-in.');
+        }
         $email = (string) $user->email;
 
         try {

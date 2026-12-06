@@ -135,6 +135,9 @@ class PersonController extends Controller
         Gate::authorize('edit-register');
         $person = Contact::current()->findOrFail($person);
 
+        if ($person->isOrganisation()) {
+            throw ValidationException::withMessages(['email' => 'An organisation contact cannot have a log-in.']);
+        }
         $email = Str::lower(trim((string) $person->email));
         if ($person->access_level !== AccessLevel::None) {
             throw ValidationException::withMessages(['email' => "{$person->name} already has a log-in."]);

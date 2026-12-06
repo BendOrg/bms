@@ -122,6 +122,8 @@
                     <x-badge kind="warn">switched off</x-badge>
                 @endif
             </p>
+        @elseif ($person->isOrganisation())
+            <p class="text-sm text-bend-soft">An organisation has no log-in: the person behind it logs in as themselves.</p>
         @else
             <p class="mb-2 text-sm text-bend-soft">No log-in yet.</p>
             <form method="POST" action="/register/people/{{ $person->id }}/invite">

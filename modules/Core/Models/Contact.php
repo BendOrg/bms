@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Database\Factories\ContactFactory;
 use Modules\Core\Models\Concerns\RecordsAudit;
@@ -42,6 +43,16 @@ class Contact extends Authenticatable
     protected static function newFactory(): ContactFactory
     {
         return ContactFactory::new();
+    }
+
+    protected static function booted(): void
+    {
+        // The person behind an organisation logs in as themselves.
+        static::saving(function (self $contact) {
+            if ($contact->isOrganisation() && $contact->access_level !== AccessLevel::None) {
+                throw new InvalidArgumentException('An organisation contact cannot have a log-in.');
+            }
+        });
     }
 
     /**
