@@ -33,7 +33,12 @@ class Leavers extends Command
 
         $left = 0;
         $skip = array_merge([AccessLevel::None->value, AccessLevel::FormerResident->value], $exempt);
-        $contacts = Contact::current()->whereNotIn('access_level', $skip)->orderBy('id')->get();
+        // A log-in set to Former resident by hand has no day it left yet: it is checked too, so it gets one
+        // and is switched off on the normal schedule.
+        $contacts = Contact::current()
+            ->where(fn ($q) => $q->whereNotIn('access_level', $skip)
+                ->orWhere(fn ($q) => $q->where('access_level', AccessLevel::FormerResident->value)->whereNull('left_on')))
+            ->orderBy('id')->get();
         foreach ($contacts as $contact) {
             if ($contact->isOrganisation()) {
                 continue;
@@ -64,12 +69,19 @@ class Leavers extends Command
     {
         DB::transaction(function () use ($contact, $endedOn) {
             $old = $contact->access_level;
+            $day = $endedOn->toDateString();
             $contact->access_level = AccessLevel::FormerResident;
-            $contact->left_on = $endedOn->toDateString();
+            $contact->left_on = $day;
             $contact->save();
-            AuditTrail::record('core', 'level_change',
-                "{$contact->name} left Bend on {$endedOn->toDateString()}: {$old->label()} became Former resident.", $contact,
-                ['access_level' => $old->value], ['access_level' => AccessLevel::FormerResident->value, 'left_on' => $endedOn->toDateString()]);
+            if ($old === AccessLevel::FormerResident) {
+                AuditTrail::record('core', 'left_bend',
+                    "{$contact->name}, already a Former resident, left Bend on {$day}.", $contact,
+                    ['left_on' => null], ['left_on' => $day]);
+            } else {
+                AuditTrail::record('core', 'level_change',
+                    "{$contact->name} left Bend on {$day}: {$old->label()} became Former resident.", $contact,
+                    ['access_level' => $old->value], ['access_level' => AccessLevel::FormerResident->value, 'left_on' => $day]);
+            }
 
             foreach ($contact->memberships()->get() as $membership) {
                 $membership->withdraw('left Bend');

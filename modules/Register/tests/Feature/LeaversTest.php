@@ -264,3 +264,49 @@ it('refuses leaving settings it cannot use', function () {
         ->and($levels('auditor,accountant', '2027-01-01'))->toContain("'accountant'")
         ->and($levels('former_resident', '2027-01-01'))->not->toBeNull();
 });
+
+it('gives a Former resident set by hand the day they left, and switches them off on time', function () {
+    leavingSettings();
+    $handSet = Contact::factory()->level(AccessLevel::FormerResident)->create();
+    leaverStay($handSet, '2027-02-15');
+    $membership = GroupMembership::create(['contact_id' => $handSet->id, 'group_id' => Group::factory()->create()->id]);
+
+    runLeavers();
+
+    $handSet->refresh();
+    expect($handSet->access_level)->toBe(AccessLevel::FormerResident)
+        ->and($handSet->left_on->toDateString())->toBe('2027-02-14')
+        ->and($handSet->active)->toBeTrue()
+        ->and($membership->fresh()->withdrawal_reason)->toBe('left Bend')
+        ->and(AuditEntry::where('action', 'left_bend')->where('subject_id', $handSet->id)->count())->toBe(1)
+        ->and(AuditEntry::where('action', 'level_change')->where('subject_id', $handSet->id)->count())->toBe(0);
+
+    $entries = AuditEntry::count();
+    runLeavers();
+    expect(AuditEntry::count())->toBe($entries);
+
+    $this->travelTo(CarbonImmutable::parse('2027-05-13 02:30', 'Australia/Sydney'));
+    runLeavers();
+    expect($handSet->fresh()->active)->toBeTrue();
+
+    $this->travelTo(CarbonImmutable::parse('2027-05-14 02:30', 'Australia/Sydney'));
+    runLeavers();
+    expect($handSet->fresh()->active)->toBeFalse();
+});
+
+it('leaves alone a Former resident set by hand who is still connected or was never connected', function () {
+    leavingSettings();
+    $stillHere = Contact::factory()->level(AccessLevel::FormerResident)->create();
+    leaverStay($stillHere);
+    $never = Contact::factory()->level(AccessLevel::FormerResident)->create();
+
+    runLeavers();
+    $this->travelTo(CarbonImmutable::parse('2028-03-10 02:30', 'Australia/Sydney'));
+    runLeavers();
+
+    foreach ([$stillHere, $never] as $contact) {
+        expect($contact->fresh()->left_on)->toBeNull()
+            ->and($contact->fresh()->active)->toBeTrue()
+            ->and($contact->fresh()->access_level)->toBe(AccessLevel::FormerResident);
+    }
+});
