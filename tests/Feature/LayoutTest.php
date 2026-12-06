@@ -8,23 +8,26 @@ use Modules\Core\Models\Contact;
 
 uses(RefreshDatabase::class);
 
-it('shows the Log-ins menu link only to treasurer and secretary', function (AccessLevel $level, bool $sees) {
+it('shows the Contacts menu link to those who see contacts, and no Log-ins link', function (AccessLevel $level, bool $sees) {
     $response = $this->actingAs(Contact::factory()->level($level)->create())->get('/')->assertOk();
 
-    $sees ? $response->assertSee('href="/logins"', false) : $response->assertDontSee('href="/logins"', false);
+    $sees ? $response->assertSee('href="/contacts"', false) : $response->assertDontSee('href="/contacts"', false);
+    $response->assertDontSee('href="/logins"', false);
 })->with([
     'treasurer' => [AccessLevel::Treasurer, true],
     'secretary' => [AccessLevel::Secretary, true],
-    'auditor' => [AccessLevel::Auditor, false],
-    'bookkeeper' => [AccessLevel::Bookkeeper, false],
+    'auditor' => [AccessLevel::Auditor, true],
+    'bookkeeper' => [AccessLevel::Bookkeeper, true],
+    'convenor' => [AccessLevel::Convenor, false],
+    'neighbour' => [AccessLevel::Neighbour, false],
 ]);
 
 it('marks the current page link in the menu', function () {
     $user = Contact::factory()->level(AccessLevel::Treasurer)->create();
 
-    $html = $this->actingAs($user)->get('/logins')->assertOk()->getContent();
+    $html = $this->actingAs($user)->get("/contacts/{$user->id}")->assertOk()->getContent();
 
-    expect($html)->toMatch('/<a href="\/logins"[^>]*data-current="true"/')
+    expect($html)->toMatch('/<a href="\/contacts"[^>]*data-current="true"/')
         ->and($html)->not->toMatch('/<a href="\/audit"[^>]*data-current="true"/');
 });
 

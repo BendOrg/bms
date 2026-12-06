@@ -97,7 +97,8 @@ it('keeps a former resident to their own pages', function (string $method, strin
     'a paper sheet' => ['GET', '/work-hours/paper/print', 403],
     'policy settings' => ['GET', '/settings', 403],
     'declaring a stay' => ['POST', '/me/stays', 403],
-    'a person page' => ['GET', '/register/people/1', 403],
+    'the contacts list' => ['GET', '/contacts', 403],
+    'a contact page' => ['GET', '/contacts/1', 403],
     'the home page' => ['GET', '/', 200],
     'my details' => ['GET', '/me', 200],
     'my hours' => ['GET', '/work-hours', 200],
@@ -183,9 +184,9 @@ it('gives a contact without a log-in no password link and does not switch it on 
     $this->actingAs(Contact::factory()->level(AccessLevel::Secretary)->create());
     $none = Contact::factory()->withoutLogin()->create(['active' => false]);
 
-    $this->post("/logins/{$none->id}/password-link")->assertStatus(422);
-    $this->patch("/logins/{$none->id}/switch-on")->assertStatus(422);
-    $this->patch("/logins/{$none->id}/switch-off", ['reason' => 'Test'])->assertStatus(422);
+    $this->post("/contacts/{$none->id}/password-link")->assertStatus(422);
+    $this->patch("/contacts/{$none->id}/switch-on")->assertStatus(422);
+    $this->patch("/contacts/{$none->id}/switch-off", ['reason' => 'Test'])->assertStatus(422);
 
     expect($none->fresh()->active)->toBeFalse();
     Mail::assertNothingSent();
@@ -197,7 +198,7 @@ it('tells the Treasurer an email in the bulk add belongs to a contact without a 
     Contact::factory()->withoutLogin()->create(['first_name' => 'Ann', 'last_name' => 'Lee', 'email' => 'ann@example.test']);
     Contact::factory()->level(AccessLevel::Neighbour)->create(['email' => 'bob@example.test']);
 
-    $this->post('/logins/invite', ['batch' => "Ann Lee, ann@example.test, neighbour\nBob Day, bob@example.test, neighbour"])
+    $this->post('/contacts/add-many', ['batch' => "Ann, Lee, ann@example.test, neighbour\nBob, Day, bob@example.test, neighbour"])
         ->assertSessionHasErrors('batch');
 
     $errors = session('errors')->get('batch');
@@ -210,16 +211,16 @@ it('refuses a former resident level in the bulk add', function () {
     Mail::fake();
     $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create());
 
-    $this->post('/logins/invite', ['batch' => 'Ann Lee, ann@example.test, former resident'])->assertSessionHasErrors('batch');
+    $this->post('/contacts/add-many', ['batch' => 'Ann, Lee, ann@example.test, former resident'])->assertSessionHasErrors('batch');
     expect(Contact::where('email', 'ann@example.test')->exists())->toBeFalse();
 });
 
-it('keeps a log-in email in lower case when the register edit only changes its case', function () {
+it('keeps a log-in email in lower case when the contact edit only changes its case', function () {
     Mail::fake();
     $this->actingAs(Contact::factory()->level(AccessLevel::Secretary)->create());
     $login = Contact::factory()->level(AccessLevel::Neighbour)->create(['email' => 'case@example.test', 'password_set_at' => now()]);
 
-    $this->patch("/register/people/{$login->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => 'CASE@Example.test'])
+    $this->patch("/contacts/{$login->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => 'CASE@Example.test'])
         ->assertSessionHasNoErrors();
 
     expect($login->fresh()->email)->toBe('case@example.test')->and($login->fresh()->first_name)->toBe('A');
@@ -231,17 +232,17 @@ it('keeps the email of a contact without a log-in in lower case', function () {
     $this->actingAs(Contact::factory()->level(AccessLevel::Secretary)->create());
     $none = Contact::factory()->withoutLogin()->create(['email' => 'none@example.test']);
 
-    $this->patch("/register/people/{$none->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => 'Other@Example.test'])
+    $this->patch("/contacts/{$none->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => 'Other@Example.test'])
         ->assertSessionHasNoErrors();
 
     expect($none->fresh()->email)->toBe('other@example.test');
 });
 
-it('lets the register add a contact whose email another contact already uses', function () {
+it('lets the Secretary add a contact whose email another contact already uses', function () {
     $this->actingAs(Contact::factory()->level(AccessLevel::Secretary)->create());
     Contact::factory()->level(AccessLevel::Neighbour)->create(['email' => 'jane@example.test']);
 
-    $this->post('/register/people/create', ['first_name' => 'Second', 'last_name' => 'Contact', 'email' => 'Jane@Example.test'])
+    $this->post('/contacts', ['first_name' => 'Second', 'last_name' => 'Contact', 'email' => 'Jane@Example.test'])
         ->assertSessionHasNoErrors();
 
     $added = Contact::where('last_name', 'Contact')->sole();
@@ -283,7 +284,7 @@ it('refuses to give a withdrawn contact a log-in level', function () {
     $gone = Contact::factory()->withoutLogin()->create(['email' => 'gone@example.test']);
     $gone->withdraw('Added twice');
 
-    $this->patch("/logins/{$gone->id}/level", ['access_level' => 'neighbour'])->assertStatus(422);
+    $this->patch("/contacts/{$gone->id}/level", ['access_level' => 'neighbour'])->assertStatus(422);
 
     expect($gone->fresh()->access_level)->toBe(AccessLevel::None);
 });

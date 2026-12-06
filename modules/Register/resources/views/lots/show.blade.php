@@ -41,7 +41,7 @@
                 <tr @class(['text-bend-soft' => $past]) @if ($past) data-past="true" @endif>
                     <td>
                         @can('see-person', $owner->contact)
-                            <a href="/register/people/{{ $owner->contact_id }}" class="text-bend-teal underline">{{ $owner->contact->name }}</a>
+                            <a href="/contacts/{{ $owner->contact_id }}" class="text-bend-teal underline">{{ $owner->contact->name }}</a>
                         @else
                             {{ $owner->contact->name }}
                         @endcan
@@ -111,7 +111,7 @@
                     <tr @class(['text-bend-soft' => $past]) @if ($past) data-past="true" @endif>
                         <td>
                             @can('see-person', $occupancy->contact)
-                                <a href="/register/people/{{ $occupancy->contact_id }}" class="text-bend-teal underline">{{ $occupancy->contact->name }}</a>
+                                <a href="/contacts/{{ $occupancy->contact_id }}" class="text-bend-teal underline">{{ $occupancy->contact->name }}</a>
                             @else
                                 {{ $occupancy->contact->name }}
                             @endcan

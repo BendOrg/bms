@@ -1,7 +1,7 @@
 <?php
 
 it('registers the register view namespace', function () {
-    expect(view()->exists('register::people.show'))->toBeTrue();
+    expect(view()->exists('register::contacts.show'))->toBeTrue();
 });
 
 it('registers the Register migrations path', function () {

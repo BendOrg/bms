@@ -182,3 +182,29 @@ it('does not count a link whose carer is withdrawn as looking after someone', fu
     $this->get("/register/lots/{$lot->id}")->assertViewHas('lookedAfter', fn ($ids) => ! in_array($child->id, $ids, true));
     expect($this->get('/register')->viewData('tiles')['unconfirmed'])->toBe($before + 1);
 });
+
+it('shows the auditor their own details read-only, with no save button and no welcome form', function () {
+    $auditor = editSelf(AccessLevel::Auditor, ['details_confirmed_at' => null, 'phone' => '0400 777 888']);
+
+    $this->actingAs($auditor)->get('/me')->assertOk()
+        ->assertDontSee('Welcome to the new BMS!')->assertDontSee('All correct, save')
+        ->assertSee('Made-up Neighbour')->assertSee('self@example.test')->assertSee('0400 777 888')
+        ->assertDontSee('name="email"', false)->assertDontSee('name="phone"', false)->assertDontSee('name="groups[]"', false)
+        ->assertDontSee('>Save<', false)->assertDontSee('Staying at another house');
+
+    // The auditor reads and never changes, so the form would be refused anyway.
+    $this->patch('/me', ['phone' => '1'])->assertForbidden();
+    $this->post('/me/confirm', ['phone' => '1'])->assertForbidden();
+    expect($auditor->fresh()->phone)->toBe('0400 777 888');
+});
+
+it('names the looked-after person, not "you", when a carer views their details', function () {
+    $carer = editSelf();
+    $child = Contact::factory()->child($carer)->create(['first_name' => 'Little', 'last_name' => 'One']);
+
+    $this->actingAs($carer)->get("/me?person={$child->id}")->assertOk()
+        ->assertSee('About Little One')->assertSee("Little's phone", false)->assertSee('Where Little One lives')
+        ->assertDontSee('About you')->assertDontSee('your phone')->assertDontSee('Where you live')->assertDontSee("Groups you're part of", false);
+
+    $this->get('/me')->assertOk()->assertSee('About you')->assertSee('your phone')->assertSee('Where you live');
+});

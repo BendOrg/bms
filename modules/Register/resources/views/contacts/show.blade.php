@@ -1,10 +1,13 @@
 @extends('layouts.app')
-@section('title', $person->name)
+@section('title', $contact->name)
 @section('content')
-    @can('view-register')
-        <p class="text-sm text-bend-soft"><a href="/register" class="text-bend-teal underline">Who lives where</a> › {{ $person->name }}</p>
+    @can('view-contacts')
+        <p class="text-sm text-bend-soft"><a href="/contacts" class="text-bend-teal underline">Contacts</a> › {{ $contact->name }}</p>
     @endcan
-    <x-page-heading>{{ $person->name }}</x-page-heading>
+    <x-page-heading>{{ $contact->name }}</x-page-heading>
+    @if ($contact->isOrganisation())
+        <p class="mb-3"><x-badge>Organisation</x-badge> <span class="text-sm text-bend-soft">{{ $contact->first_name }} {{ $contact->last_name }} is the person we write to.</span></p>
+    @endif
 
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
@@ -22,23 +25,46 @@
         <p class="mb-2 text-sm">Looked after by
             @foreach ($carers as $carer)
                 @can('see-person', $carer)
-                    <a href="/register/people/{{ $carer->id }}" class="text-bend-teal underline">{{ $carer->name }}</a>@else{{ $carer->name }}@endcan{{ $loop->last ? '.' : ',' }}
+                    <a href="/contacts/{{ $carer->id }}" class="text-bend-teal underline">{{ $carer->name }}</a>@else{{ $carer->name }}@endcan{{ $loop->last ? '.' : ',' }}
             @endforeach
         </p>
     @endif
     @if ($children->isNotEmpty())
         <p class="mb-2 text-sm">Looks after:
             @foreach ($children as $child)
-                <a href="/register/people/{{ $child->id }}" class="text-bend-teal underline">{{ $child->name }}</a>@if (! $loop->last), @endif
+                <a href="/contacts/{{ $child->id }}" class="text-bend-teal underline">{{ $child->name }}</a>@if (! $loop->last), @endif
             @endforeach
         </p>
     @endif
 
     @can('edit-register')
         <p class="flex flex-wrap gap-2">
-            <a href="/register/people/{{ $person->id }}/edit" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Edit details and groups</a>
+            <a href="/contacts/{{ $contact->id }}/edit" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Edit details and groups</a>
         </p>
     @endcan
+
+    <x-section-heading tone="leaf">Details</x-section-heading>
+    @if ($showContacts)
+        <div class="flex flex-wrap gap-3">
+            <x-tile label="Email">{{ $contact->email ?? 'none' }}</x-tile>
+            <x-tile label="Phone">{{ $contact->phone ?? 'none' }}</x-tile>
+            @if ($contact->mobile)<x-tile label="Mobile">{{ $contact->mobile }}</x-tile>@endif
+            @if ($contact->address)<x-tile label="Postal address">{{ $contact->address }}</x-tile>@endif
+        </div>
+    @else
+        <p class="text-sm text-bend-soft">Contact details are shown only to the Secretary, the Treasurer, the Bookkeeper, the Auditor and the person.</p>
+    @endif
+    @if ($showBirthDate && $contact->birth_date)
+        <p class="mt-3 text-sm">Birth date: {{ $contact->birth_date->format('j M Y') }}</p>
+    @endif
+    @if ($showStaff && $contact->notes)
+        <p class="mt-3 text-sm"><span class="text-bend-soft">Notes for staff:</span> {{ $contact->notes }}</p>
+    @endif
+
+    @if ($showStaff)
+        <x-section-heading>Log-in</x-section-heading>
+        @include('register::contacts._login', ['contact' => $contact, 'error' => null])
+    @endif
 
     <x-section-heading>Where they live or lived</x-section-heading>
     <x-table>
@@ -52,9 +78,9 @@
                 <tr @class(['text-bend-soft' => $past]) @if ($past) data-past="true" @endif>
                     <td>
                         @can('see-lot', $lot)
-                            <a href="/register/lots/{{ $lot->id }}" class="text-bend-teal underline">{{ $occupancy->household->label }}</a>
+                            <a href="/register/lots/{{ $lot->id }}" class="text-bend-teal underline">Lot {{ $lot->lot_no }}, {{ $occupancy->household->label }}</a>
                         @else
-                            {{ $occupancy->household->label }}
+                            Lot {{ $lot->lot_no }}, {{ $occupancy->household->label }}
                         @endcan
                     </td>
                     <td>{{ \Modules\Register\Models\Occupancy::ROLES[$occupancy->role] }}</td>
@@ -73,11 +99,8 @@
             @foreach ($owned as $owner)
                 <li>
                     @can('see-lot', $owner->lot)
-                        <a href="/register/lots/{{ $owner->lot_id }}" class="text-bend-teal underline">Lot {{ $owner->lot->lot_no }}</a>
-                    @else
-                        Lot {{ $owner->lot->lot_no }}
-                    @endcan
-                    , {{ $owner->owned_from->format('j M Y') }} to {{ $owner->owned_to ? $owner->owned_to->format('j M Y') : 'now' }}
+                        <a href="/register/lots/{{ $owner->lot_id }}" class="text-bend-teal underline">Lot {{ $owner->lot->lot_no }}</a>@else Lot {{ $owner->lot->lot_no }}@endcan,
+                    {{ $owner->owned_from->format('j M Y') }} to {{ $owner->owned_to ? $owner->owned_to->format('j M Y') : 'now' }}
                 </li>
             @endforeach
         </ul>
@@ -94,21 +117,6 @@
         </p>
     @endif
 
-    <x-section-heading tone="leaf">Details</x-section-heading>
-    @if ($showContacts)
-        <div class="flex flex-wrap gap-3">
-            <x-tile label="Email">{{ $person->email ?? 'none' }}</x-tile>
-            <x-tile label="Phone">{{ $person->phone ?? 'none' }}</x-tile>
-            @if ($person->mobile)<x-tile label="Mobile">{{ $person->mobile }}</x-tile>@endif
-            @if ($person->address)<x-tile label="Postal address">{{ $person->address }}</x-tile>@endif
-        </div>
-    @else
-        <p class="text-sm text-bend-soft">Contact details are shown only to the Secretary, the Treasurer, the Bookkeeper, the Auditor and the person.</p>
-    @endif
-    @if ($showBirthDate && $person->birth_date)
-        <p class="mt-3 text-sm">Birth date: {{ $person->birth_date->format('j M Y') }}</p>
-    @endif
-
     @can('edit-register')
         <x-section-heading tone="teal">Carers and parents</x-section-heading>
         @if ($carerLinks->isEmpty())
@@ -120,7 +128,7 @@
                     @foreach ($carerLinks as $link)
                         @php $past = $link->to !== null && $link->to->toDateString() <= $today; @endphp
                         <tr @class(['text-bend-soft' => $past]) @if ($past) data-past="true" @endif>
-                            <td><a href="/register/people/{{ $link->carer_contact_id }}" class="text-bend-teal underline">{{ $link->carer->name }}</a></td>
+                            <td><a href="/contacts/{{ $link->carer_contact_id }}" class="text-bend-teal underline">{{ $link->carer->name }}</a></td>
                             <td>{{ $link->from->format('j M Y') }}</td>
                             <td>{{ $link->to ? $link->to->format('j M Y') : 'now' }}</td>
                             <td>
@@ -144,11 +152,11 @@
                 </tbody>
             </x-table>
         @endif
-        @if ($person->isOrganisation())
+        @if ($contact->isOrganisation())
             <p class="mt-2 text-sm text-bend-soft">An organisation has no carers and looks after nobody.</p>
         @else
             <x-card tone="teal" class="mt-3 max-w-2xl">
-                <form method="POST" action="/register/people/{{ $person->id }}/carers" class="flex flex-wrap items-end gap-3">
+                <form method="POST" action="/contacts/{{ $contact->id }}/carers" class="flex flex-wrap items-end gap-3">
                     @csrf
                     <x-input label="Carer or parent" type="select" name="carer_contact_id" required>
                         <option value="">Pick someone</option>
@@ -162,33 +170,14 @@
             </x-card>
         @endif
 
-        <x-section-heading>Log-in</x-section-heading>
-        @if ($person->access_level !== \Modules\Core\Access\AccessLevel::None)
-            <p class="text-sm">
-                Has a log-in ({{ $person->email }}, {{ $person->access_level->label() }}).
-                @if ($person->password_set_at === null)
-                    <x-badge kind="warn">invitation not yet used</x-badge>
-                @endif
-                @if (! $person->active)
-                    <x-badge kind="warn">switched off</x-badge>
-                @endif
-            </p>
-        @elseif ($person->isOrganisation())
-            <p class="text-sm text-bend-soft">An organisation has no log-in: the person behind it logs in as themselves.</p>
-        @else
-            <p class="mb-2 text-sm text-bend-soft">No log-in yet.</p>
-            <form method="POST" action="/register/people/{{ $person->id }}/invite">
-                @csrf
-                <x-button variant="secondary">Invite to log in</x-button>
-            </form>
-        @endif
-
         <x-section-heading tone="amber">Withdraw</x-section-heading>
         <x-card tone="amber" class="max-w-2xl">
-            <form method="POST" action="/register/people/{{ $person->id }}/withdraw" class="flex flex-wrap items-end gap-3">
+            <p class="mb-2 text-sm text-bend-soft">For a contact entered by mistake. Someone who lived or owned here is not withdrawn: move them out or end the ownership instead.</p>
+            <form method="POST" action="/contacts/{{ $contact->id }}/withdraw" class="flex flex-wrap items-end gap-3">
                 @csrf
-                <x-input label="Reason (the person stays in the audit trail)" name="reason" required maxlength="200" />
-                <x-button variant="danger">Withdraw this person</x-button>
+                @method('PATCH')
+                <x-input label="Reason (the contact stays in the audit trail)" name="reason" required maxlength="200" />
+                <x-button variant="danger">Withdraw this contact</x-button>
             </form>
         </x-card>
     @endcan

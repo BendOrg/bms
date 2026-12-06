@@ -1,7 +1,10 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Register\Http\Controllers\AddContactsController;
 use Modules\Register\Http\Controllers\CarerLinkController;
+use Modules\Register\Http\Controllers\ContactController;
+use Modules\Register\Http\Controllers\ContactLoginController;
 use Modules\Register\Http\Controllers\FinalAccountController;
 use Modules\Register\Http\Controllers\HouseholdController;
 use Modules\Register\Http\Controllers\LotController;
@@ -9,7 +12,6 @@ use Modules\Register\Http\Controllers\MyDetailsController;
 use Modules\Register\Http\Controllers\OccupancyController;
 use Modules\Register\Http\Controllers\OverviewController;
 use Modules\Register\Http\Controllers\OwnershipController;
-use Modules\Register\Http\Controllers\PersonController;
 use Modules\Register\Http\Controllers\ResidentsCsvController;
 use Modules\Register\Http\Controllers\StayController;
 use Modules\Register\Http\Controllers\WithdrawController;
@@ -46,15 +48,24 @@ Route::middleware('auth')->group(function () {
     Route::get('/register/occupancies/{occupancy}/move-out', [OccupancyController::class, 'moveOutForm'])->whereNumber('occupancy');
     Route::post('/register/occupancies/{occupancy}/move-out', [OccupancyController::class, 'moveOut'])->whereNumber('occupancy');
     Route::post('/register/occupancies/{occupancy}/withdraw', [WithdrawController::class, 'occupancy'])->whereNumber('occupancy');
-    // /register/people/create is declared before {person}, and {person} takes numbers only.
-    Route::get('/register/people/create', [PersonController::class, 'create']);
-    Route::post('/register/people/create', [PersonController::class, 'store']);
-    Route::get('/register/people/{person}', [PersonController::class, 'show'])->whereNumber('person');
-    Route::get('/register/people/{person}/edit', [PersonController::class, 'edit'])->whereNumber('person');
-    Route::patch('/register/people/{person}/edit', [PersonController::class, 'update'])->whereNumber('person');
-    Route::post('/register/people/{person}/invite', [PersonController::class, 'invite'])->whereNumber('person');
-    Route::post('/register/people/{person}/withdraw', [PersonController::class, 'withdraw'])->whereNumber('person');
-    Route::post('/register/people/{person}/carers', [CarerLinkController::class, 'store'])->whereNumber('person');
+
+    // Contacts. /contacts/search, /create and /add-many are declared before {contact}, and {contact} takes numbers only.
+    Route::get('/contacts', [ContactController::class, 'index']);
+    Route::get('/contacts/search', [ContactController::class, 'search']);
+    Route::get('/contacts/create', [ContactController::class, 'create']);
+    Route::post('/contacts', [ContactController::class, 'store']);
+    Route::get('/contacts/add-many', [AddContactsController::class, 'create']);
+    Route::post('/contacts/add-many', [AddContactsController::class, 'store']);
+    Route::get('/contacts/{contact}', [ContactController::class, 'show'])->whereNumber('contact');
+    Route::get('/contacts/{contact}/edit', [ContactController::class, 'edit'])->whereNumber('contact');
+    Route::patch('/contacts/{contact}/edit', [ContactController::class, 'update'])->whereNumber('contact');
+    Route::patch('/contacts/{contact}/withdraw', [ContactController::class, 'withdraw'])->whereNumber('contact');
+    Route::patch('/contacts/{contact}/level', [ContactLoginController::class, 'level'])->whereNumber('contact');
+    Route::patch('/contacts/{contact}/switch-off', [ContactLoginController::class, 'switchOff'])->whereNumber('contact');
+    Route::patch('/contacts/{contact}/switch-on', [ContactLoginController::class, 'switchOn'])->whereNumber('contact');
+    Route::post('/contacts/{contact}/password-link', [ContactLoginController::class, 'passwordLink'])->whereNumber('contact');
+    Route::post('/contacts/{contact}/carers', [CarerLinkController::class, 'store'])->whereNumber('contact');
+
     Route::post('/register/carer-links/{link}/end', [CarerLinkController::class, 'end'])->whereNumber('link');
     Route::post('/register/carer-links/{link}/withdraw', [CarerLinkController::class, 'withdraw'])->whereNumber('link');
 

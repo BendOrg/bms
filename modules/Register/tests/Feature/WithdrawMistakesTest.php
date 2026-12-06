@@ -40,7 +40,7 @@ it('withdraws a mistaken future move-in, after which the person can be withdrawn
     ]);
 
     // Not moved in yet, so there is no move-out to give: the person cannot be withdrawn while it stands.
-    $this->post("/register/people/{$person->id}/withdraw", ['reason' => 'Typed twice'])->assertSessionHasErrors('reason');
+    $this->patch("/contacts/{$person->id}/withdraw", ['reason' => 'Typed twice'])->assertSessionHasErrors('reason');
 
     $this->post("/register/occupancies/{$occupancy->id}/withdraw", ['reason' => 'Wrong household'])
         ->assertRedirect("/register/lots/{$household->lot_id}")->assertSessionHasNoErrors();
@@ -49,7 +49,7 @@ it('withdraws a mistaken future move-in, after which the person can be withdrawn
     expect($occupancy->withdrawn_at)->not->toBeNull()->and($occupancy->withdrawal_reason)->toBe('Wrong household');
     expect(AuditEntry::where('action', 'withdraw')->where('subject_type', $occupancy->getMorphClass())->where('subject_id', $occupancy->id)->count())->toBe(1);
 
-    $this->post("/register/people/{$person->id}/withdraw", ['reason' => 'Typed twice'])->assertSessionHasNoErrors();
+    $this->patch("/contacts/{$person->id}/withdraw", ['reason' => 'Typed twice'])->assertSessionHasNoErrors();
     expect($person->fresh()->withdrawn_at)->not->toBeNull();
 });
 

@@ -101,8 +101,8 @@ it('shows the right links on the home page', function () {
     $this->seed(CoreSeeder::class);
 
     $this->actingAs(Contact::where('email', 'treasurer@example.test')->first())->get('/')
-        ->assertSee('Log-ins')->assertSee('Policy settings')->assertSee('Audit trail');
+        ->assertSee('href="/contacts"', false)->assertDontSee('Log-ins')->assertSee('Policy settings')->assertSee('Audit trail');
 
     $this->actingAs(Contact::where('email', 'house-sitter@example.test')->first())->get('/')
-        ->assertDontSee('Log-ins')->assertDontSee('Policy settings')->assertDontSee('Audit trail');
+        ->assertDontSee('href="/contacts"', false)->assertDontSee('Policy settings')->assertDontSee('Audit trail');
 });

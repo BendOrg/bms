@@ -1,0 +1,293 @@
+<?php
+
+namespace Modules\Register\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Modules\Core\Access\AccessLevel;
+use Modules\Core\Contacts\LoginEmailRule;
+use Modules\Core\Logins\ChangeLoginEmail;
+use Modules\Core\Models\Contact;
+use Modules\Register\Models\CarerLink;
+use Modules\Register\Models\Group;
+use Modules\Register\Models\LotOwner;
+use Modules\Register\Models\Occupancy;
+
+/**
+ * The Contacts pages: one record per person or organisation. The list and a contact's page, and the
+ * Secretary's and Treasurer's add, edit and withdraw. The log-in controls are in ContactLoginController.
+ */
+class ContactController extends Controller
+{
+    public function index(Request $request)
+    {
+        Gate::authorize('view-contacts');
+        [$search, $level] = $this->filters($request);
+
+        return view('register::contacts.index', [
+            'contacts' => $this->found($search, $level),
+            'search' => $search,
+            'level' => $level,
+            'levels' => AccessLevel::cases(),
+        ]);
+    }
+
+    /** The htmx search: just the table rows. */
+    public function search(Request $request)
+    {
+        Gate::authorize('view-contacts');
+        [$search, $level] = $this->filters($request);
+
+        return view('register::contacts._rows', ['contacts' => $this->found($search, $level)]);
+    }
+
+    public function show(Request $request, int $contact)
+    {
+        $contact = Contact::current()->findOrFail($contact);
+        // Whoever sees the register, the person themselves, or someone who looks after them.
+        Gate::authorize('see-person', $contact);
+
+        $viewer = $request->user();
+        $isSelf = $contact->id === $viewer->id;
+        $isCarer = $viewer->isCarerOf($contact);
+        $canEdit = Gate::allows('edit-register');
+
+        return view('register::contacts.show', [
+            'contact' => $contact,
+            'today' => now()->timezone('Australia/Sydney')->toDateString(),
+            'occupancies' => Occupancy::current()->where('contact_id', $contact->id)->with('household.lot')
+                ->orderByDesc('moved_in')->orderByDesc('id')->get(),
+            'owned' => LotOwner::current()->where('contact_id', $contact->id)->with('lot')
+                ->orderByDesc('owned_from')->orderByDesc('id')->get(),
+            'memberships' => $contact->memberships()->with('group.parent')->get()->sortBy(fn ($m) => $m->group->label())->values(),
+            'carers' => $contact->carers(),
+            'children' => $contact->caredFor(),
+            // The links themselves, past and present, for the Secretary and Treasurer to add, end or withdraw.
+            'carerLinks' => $canEdit ? CarerLink::query()->whereNull('withdrawn_at')->where('contact_id', $contact->id)->with('carer')
+                ->orderByDesc('from')->orderByDesc('id')->get() : collect(),
+            'carerChoices' => $canEdit && ! $contact->isOrganisation() ? $this->carerChoices($contact) : collect(),
+            'showContacts' => $isSelf || $isCarer || Gate::allows('view-contacts'),
+            'showBirthDate' => $isSelf || Gate::allows('view-birthdates'),
+            // The log-in and the notes are for staff.
+            'showStaff' => Gate::allows('view-contacts'),
+        ]);
+    }
+
+    public function create()
+    {
+        Gate::authorize('edit-register');
+
+        return view('register::contacts.create');
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        Gate::authorize('edit-register');
+        $data = $this->validated($request, null);
+
+        // Families have namesakes: warn once, with a link, and save on the second submit.
+        if (! $request->boolean('confirm_duplicate')) {
+            $namesakes = Contact::current()
+                ->where('first_name', $data['first_name'])->where('last_name', $data['last_name'])
+                ->orderBy('id')->get();
+            if ($namesakes->isNotEmpty()) {
+                return back()->withInput()->with('namesakes', $namesakes->map(fn (Contact $c) => ['id' => $c->id, 'name' => $c->name])->all());
+            }
+        }
+
+        // A contact added here has no log-in; the Secretary or Treasurer gives it a level on its page.
+        $contact = new Contact;
+        $contact->forceFill($data);
+        $contact->access_level = AccessLevel::None;
+        $contact->save();
+
+        return redirect("/contacts/{$contact->id}")->with('status', $contact->isOrganisation()
+            ? "{$contact->name} is added."
+            : "{$contact->name} is added. Next: move them into a household from the lot's page, or give them a log-in below.");
+    }
+
+    public function edit(int $contact)
+    {
+        Gate::authorize('edit-register');
+        $contact = Contact::current()->findOrFail($contact);
+
+        return view('register::contacts.edit', [
+            'contact' => $contact,
+            'groups' => Group::current()->with('parent')->get()->sortBy(fn (Group $g) => $g->label())->values(),
+            'memberOf' => $contact->memberships()->pluck('group_id')->all(),
+        ]);
+    }
+
+    public function update(Request $request, int $contact, ChangeLoginEmail $changeEmail): RedirectResponse
+    {
+        Gate::authorize('edit-register');
+        $contact = Contact::current()->findOrFail($contact);
+
+        $data = $this->validated($request, $contact);
+        $groups = $request->validate([
+            'groups' => ['nullable', 'array'],
+            'groups.*' => ['integer', Rule::exists('groups', 'id')->whereNull('withdrawn_at')],
+        ]);
+
+        // The log-in is by email (ruling G3). It may be moved here only while the invitation is unused:
+        // once someone has set a password the address is theirs, or an editor could take the account over.
+        $newLoginEmail = null;
+        $asked = array_key_exists('email', $data)
+            && ($data['email'] === null ? $contact->email !== null : $data['email'] !== Str::lower((string) $contact->email));
+        if ($contact->hasLogin() && array_key_exists('email', $data) && ! $asked) {
+            // The same address in other letters: a log-in's email changes only through ChangeLoginEmail.
+            unset($data['email']);
+        }
+        if ($contact->hasLogin() && $asked) {
+            if ($contact->password_set_at !== null) {
+                throw ValidationException::withMessages(['email' => 'They have already set a password; they change their email on My details.']);
+            }
+            // The log-in's email changes through ChangeLoginEmail, which tells the old address.
+            $newLoginEmail = $data['email'];
+            unset($data['email']);
+        }
+
+        DB::transaction(function () use ($contact, $data, $groups, $newLoginEmail, $request, $changeEmail) {
+            // An instance save, so the audit entry keeps the before and after.
+            $contact->forceFill($data);
+            $contact->save();
+            if ($newLoginEmail !== null) {
+                $changeEmail($contact, $newLoginEmail, $request->user());
+            }
+            $contact->syncGroups(array_map('intval', array_unique($groups['groups'] ?? [])));
+        });
+
+        return redirect("/contacts/{$contact->id}")->with('status', "{$contact->name} is saved.");
+    }
+
+    public function withdraw(Request $request, int $contact): RedirectResponse
+    {
+        Gate::authorize('edit-register');
+        $contact = Contact::current()->findOrFail($contact);
+
+        $message = 'Give a reason for withdrawing this contact.';
+        $data = $request->validate(['reason' => ['required', 'string', 'max:200']], ['reason.required' => $message]);
+        $reason = trim($data['reason']);
+        if ($reason === '') {
+            throw ValidationException::withMessages(['reason' => $message]);
+        }
+
+        // Withdrawing is for mistakes (typed twice), not for people who have lived or owned here.
+        $today = now()->timezone('Australia/Sydney')->toDateString();
+        $notEnded = fn ($column) => fn ($q) => $q->whereNull($column)->orWhere($column, '>', $today);
+        $lives = Occupancy::current()->where('contact_id', $contact->id)->where($notEnded('moved_out'))->exists();
+        $owns = LotOwner::current()->where('contact_id', $contact->id)->where($notEnded('owned_to'))->exists();
+        if ($lives || $owns) {
+            throw ValidationException::withMessages(['reason' => 'Move them out or end the ownership first.']);
+        }
+
+        if ($contact->hasLogin() && $contact->active) {
+            throw ValidationException::withMessages(['reason' => 'Switch off their log-in first.']);
+        }
+
+        DB::transaction(function () use ($contact, $reason) {
+            foreach ($contact->memberships()->get() as $membership) {
+                $membership->withdraw("Person withdrawn: {$reason}");
+            }
+            $contact->withdraw($reason);
+        });
+
+        return redirect('/contacts')->with('status', "{$contact->name} is withdrawn.");
+    }
+
+    /** @return array{0: string, 1: ?AccessLevel} the search text and the level filter */
+    private function filters(Request $request): array
+    {
+        $level = $request->query('level');
+
+        return [trim((string) $request->query('q')), is_string($level) ? AccessLevel::tryFrom($level) : null];
+    }
+
+    /**
+     * Current contacts whose name, organisation or email holds the search text, at the level if one is given.
+     *
+     * @return Collection<int, Contact>
+     */
+    private function found(string $search, ?AccessLevel $level): Collection
+    {
+        $like = '%'.addcslashes(mb_strtolower($search), '\\%_').'%';
+
+        return Contact::current()
+            ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $q) => $q
+                ->whereRaw('LOWER(CONCAT(first_name, \' \', last_name)) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(organisation_name) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(email) LIKE ?', [$like])))
+            ->when($level !== null, fn (Builder $q) => $q->where('access_level', $level->value))
+            ->orderBy('last_name')->orderBy('first_name')->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Contacts who could look after the person: anyone current but the person and organisations.
+     *
+     * @return Collection<int, Contact>
+     */
+    private function carerChoices(Contact $contact): Collection
+    {
+        return Contact::current()->where('id', '!=', $contact->id)
+            ->where(fn ($q) => $q->whereNull('organisation_name')->orWhere('organisation_name', ''))
+            ->orderBy('last_name')->orderBy('first_name')->get();
+    }
+
+    /** @return array<string, mixed> */
+    private function validated(Request $request, ?Contact $contact): array
+    {
+        $data = $request->validate([
+            'organisation_name' => ['nullable', 'string', 'max:120', function (string $attribute, mixed $value, Closure $fail) use ($contact) {
+                // The person behind an organisation logs in as themselves, so a contact with a log-in is never one.
+                if (trim((string) $value) !== '' && $contact?->hasLogin()) {
+                    $fail('A contact with a log-in cannot be an organisation: add the organisation as a contact of its own.');
+                }
+            }],
+            'first_name' => ['required', 'string', 'max:100'],
+            'last_name' => ['required', 'string', 'max:100'],
+            // Contacts without a log-in may share an email; a log-in's email changes through ChangeLoginEmail.
+            'email' => ['nullable', 'email', 'max:255', new LoginEmailRule($contact)],
+            'phone' => ['nullable', 'string', 'max:50'],
+            'mobile' => ['nullable', 'string', 'max:50'],
+            'address' => ['nullable', 'string', 'max:500'],
+            'birth_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'first_name.required' => 'A first name is needed.',
+            'last_name.required' => 'A last name is needed.',
+            'email.email' => 'Give a valid email address.',
+            'birth_date.date_format' => 'Give the birth date as year-month-day.',
+            'birth_date.before_or_equal' => 'A birth date cannot be in the future.',
+        ]);
+
+        $out = [];
+        foreach (['first_name', 'last_name'] as $key) {
+            $out[$key] = trim($data[$key]);
+        }
+        // An edit leaves alone any field the form did not send.
+        foreach (['organisation_name', 'email', 'phone', 'mobile', 'address', 'birth_date', 'notes'] as $key) {
+            if ($contact !== null && ! $request->exists($key)) {
+                continue;
+            }
+            $value = trim((string) ($data[$key] ?? ''));
+            // Emails are kept in lower case, as log-ins are.
+            $out[$key] = $value === '' ? null : ($key === 'email' ? Str::lower($value) : $value);
+        }
+
+        if ($out['first_name'] === '' || $out['last_name'] === '') {
+            throw ValidationException::withMessages(['first_name' => 'First and last name are needed.']);
+        }
+
+        return $out;
+    }
+}

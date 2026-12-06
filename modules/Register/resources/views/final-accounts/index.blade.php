@@ -18,7 +18,7 @@
                 <tr>
                     <td>
                         @if ($account->occupancy->contact->withdrawn_at === null)
-                            <a href="/register/people/{{ $account->occupancy->contact_id }}" class="text-bend-teal underline">{{ $account->occupancy->contact->name }}</a>
+                            <a href="/contacts/{{ $account->occupancy->contact_id }}" class="text-bend-teal underline">{{ $account->occupancy->contact->name }}</a>
                         @else
                             {{ $account->occupancy->contact->name }}
                         @endif
@@ -51,7 +51,7 @@
                 <tr>
                     <td>
                         @if ($account->occupancy->contact->withdrawn_at === null)
-                            <a href="/register/people/{{ $account->occupancy->contact_id }}" class="text-bend-teal underline">{{ $account->occupancy->contact->name }}</a>
+                            <a href="/contacts/{{ $account->occupancy->contact_id }}" class="text-bend-teal underline">{{ $account->occupancy->contact->name }}</a>
                         @else
                             {{ $account->occupancy->contact->name }}
                         @endif

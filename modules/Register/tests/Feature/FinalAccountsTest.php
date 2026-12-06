@@ -118,8 +118,8 @@ it('names a withdrawn person without a link that would not open', function () {
 
     $response = $this->actingAs($user)->get('/register/final-accounts')->assertOk()
         ->assertSee('Gonelink')->assertSee('Gonedone')
-        ->assertDontSee('/register/people/'.$open->occupancy->contact_id.'"', false)
-        ->assertDontSee('/register/people/'.$done->occupancy->contact_id.'"', false)
-        ->assertSee('/register/people/'.$kept->occupancy->contact_id.'"', false);
-    $this->get('/register/people/'.$open->occupancy->contact_id)->assertNotFound();
+        ->assertDontSee('/contacts/'.$open->occupancy->contact_id.'"', false)
+        ->assertDontSee('/contacts/'.$done->occupancy->contact_id.'"', false)
+        ->assertSee('/contacts/'.$kept->occupancy->contact_id.'"', false);
+    $this->get('/contacts/'.$open->occupancy->contact_id)->assertNotFound();
 });

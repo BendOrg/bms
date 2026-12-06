@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Modules\Core\Access\AccessLevel;
 use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\MissingPolicySetting;
@@ -33,7 +34,9 @@ class MyDetailsController extends Controller
         $person = $this->target($request);
         $viewer = $request->user();
         $isSelf = $person->id === $viewer->id;
-        $welcome = $isSelf && $person->details_confirmed_at === null && $person->carers()->isEmpty() && ! $request->has('person');
+        // The auditor reads and never changes, so sees their details without a form and is never welcomed.
+        $readOnly = $viewer->access_level === AccessLevel::Auditor;
+        $welcome = ! $readOnly && $isSelf && $person->details_confirmed_at === null && $person->carers()->isEmpty() && ! $request->has('person');
         $today = now()->timezone('Australia/Sydney');
 
         $homes = Occupancy::current()->where('contact_id', $person->id)
@@ -53,6 +56,7 @@ class MyDetailsController extends Controller
         return view($welcome ? 'register::me.welcome' : 'register::me.show', [
             'person' => $person,
             'isSelf' => $isSelf,
+            'readOnly' => $readOnly,
             'emailEditable' => $this->emailEditable($person, $isSelf),
             'email' => $person->email,
             'stays' => $isSelf ? $homes->filter(fn ($h) => in_array($h['occupancy']->role, StayController::ROLES, true) && $h['occupancy']->expected_until !== null)->pluck('occupancy') : collect(),

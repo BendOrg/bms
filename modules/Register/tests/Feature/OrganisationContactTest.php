@@ -66,8 +66,8 @@ it('refuses to invite an organisation contact, leaving it without a log-in', fun
     $secretary = Contact::factory()->level(AccessLevel::Secretary)->create();
     $org = Contact::factory()->organisation()->create(['email' => 'trust@example.test']);
 
-    $this->actingAs($secretary)->get("/register/people/{$org->id}")->assertOk()->assertDontSee('Invite to log in');
-    $this->post("/register/people/{$org->id}/invite")->assertSessionHasErrors(['email' => 'An organisation contact cannot have a log-in.']);
+    $this->actingAs($secretary)->get("/contacts/{$org->id}")->assertOk()->assertDontSee('Give a log-in');
+    $this->patch("/contacts/{$org->id}/level", ['access_level' => 'neighbour'])->assertSessionHasErrors(['access_level' => 'An organisation contact cannot have a log-in.']);
 
     expect(fn () => app(InviteUser::class)->giveLogin($org->fresh(), AccessLevel::Neighbour, $secretary))
         ->toThrow(InvalidArgumentException::class);
@@ -77,11 +77,11 @@ it('refuses to invite an organisation contact, leaving it without a log-in', fun
     Mail::assertNotSent(Invitation::class);
 });
 
-it('refuses giving an organisation contact a level on the log-ins page', function () {
+it('refuses giving an organisation contact a level on its page', function () {
     $admin = Contact::factory()->level(AccessLevel::Secretary)->create();
     $org = Contact::factory()->organisation()->create();
 
-    $this->actingAs($admin)->patch("/logins/{$org->id}/level", ['access_level' => 'neighbour'])
+    $this->actingAs($admin)->patch("/contacts/{$org->id}/level", ['access_level' => 'neighbour'])
         ->assertSessionHasErrors(['access_level' => 'An organisation contact cannot have a log-in.']);
     expect($org->fresh()->access_level)->toBe(AccessLevel::None);
 });

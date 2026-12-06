@@ -56,7 +56,7 @@ it('lets each of two carers see and record for a child', function () {
 
     foreach ([$mum, $dad] as $i => $carer) {
         expect(Gate::forUser($carer)->allows('see-person', $child))->toBeTrue();
-        $this->actingAs($carer)->get("/register/people/{$child->id}")->assertOk()->assertSee('0400 999 999');
+        $this->actingAs($carer)->get("/contacts/{$child->id}")->assertOk()->assertSee('0400 999 999');
         $this->actingAs($carer)->get("/me?person={$child->id}")->assertOk()->assertSee('Little');
         $this->actingAs($carer)->get('/me')->assertOk()->assertSee('Little One');
         clRecordFor($carer, $child, $task, '2027-01-1'.(5 + $i))->assertSessionHasNoErrors();
@@ -74,7 +74,7 @@ it('lets a carer who lives off Bend act for the person', function () {
 
     expect(Occupancy::query()->where('contact_id', $carer->id)->exists())->toBeFalse();
 
-    $this->actingAs($carer)->get("/register/people/{$tenant->id}")->assertOk();
+    $this->actingAs($carer)->get("/contacts/{$tenant->id}")->assertOk();
     $this->actingAs($carer)->get("/me?person={$tenant->id}")->assertOk()->assertSee('Quiet');
     $this->actingAs($carer)->patch("/me?person={$tenant->id}", ['first_name' => 'Quiet', 'last_name' => 'Tenant', 'phone' => '0400 123 456', 'groups_sent' => 1])
         ->assertSessionHasNoErrors();
@@ -102,7 +102,7 @@ it('refuses a carer whose link has ended or was withdrawn', function (string $ho
         ->and($carer->isCarerOf($child))->toBeFalse()
         ->and(Gate::forUser($carer)->allows('see-person', $child))->toBeFalse();
 
-    $this->actingAs($carer)->get("/register/people/{$child->id}")->assertForbidden();
+    $this->actingAs($carer)->get("/contacts/{$child->id}")->assertForbidden();
     $this->actingAs($carer)->get("/me?person={$child->id}")->assertForbidden();
     $this->actingAs($carer)->patch("/me?person={$child->id}", ['first_name' => 'X', 'last_name' => 'Y', 'phone' => '1'])->assertForbidden();
     $this->actingAs($carer)->get('/me')->assertOk()->assertDontSee('Little One');
@@ -143,28 +143,28 @@ function clStaff(AccessLevel $level = AccessLevel::Secretary): Contact
     return $staff;
 }
 
-it('lets the Secretary add a carer from the person page, audited', function () {
+it('lets the Secretary add a carer from the contact page, audited', function () {
     clStaff();
     $child = Contact::factory()->withoutLogin()->create(['first_name' => 'Little', 'last_name' => 'One']);
     $carer = Contact::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Parent']);
 
-    $this->get("/register/people/{$child->id}")->assertOk()->assertSee('Add a carer or parent');
-    $this->post("/register/people/{$child->id}/carers", ['carer_contact_id' => $carer->id, 'from' => '2027-01-01'])
-        ->assertRedirect("/register/people/{$child->id}")->assertSessionHasNoErrors();
+    $this->get("/contacts/{$child->id}")->assertOk()->assertSee('Add a carer or parent');
+    $this->post("/contacts/{$child->id}/carers", ['carer_contact_id' => $carer->id, 'from' => '2027-01-01'])
+        ->assertRedirect("/contacts/{$child->id}")->assertSessionHasNoErrors();
 
     $link = CarerLink::sole();
     expect($link->contact_id)->toBe($child->id)->and($link->carer_contact_id)->toBe($carer->id)
         ->and($link->from->toDateString())->toBe('2027-01-01')->and($link->to)->toBeNull()
         ->and(AuditEntry::query()->where('subject_type', $link->getMorphClass())->where('subject_id', $link->id)->where('action', 'create')->where('module', 'register')->exists())->toBeTrue();
 
-    $this->get("/register/people/{$child->id}")->assertSee('Made-up Parent');
+    $this->get("/contacts/{$child->id}")->assertSee('Made-up Parent');
 });
 
 it('refuses a contact as their own carer', function () {
     clStaff();
     $person = Contact::factory()->create();
 
-    $this->post("/register/people/{$person->id}/carers", ['carer_contact_id' => $person->id, 'from' => '2027-01-01'])
+    $this->post("/contacts/{$person->id}/carers", ['carer_contact_id' => $person->id, 'from' => '2027-01-01'])
         ->assertSessionHasErrors(['carer_contact_id' => 'A contact cannot be their own carer.']);
     expect(CarerLink::count())->toBe(0);
     expect(fn () => clLink($person, $person))->toThrow(InvalidArgumentException::class);
@@ -176,12 +176,12 @@ it('refuses a second current link for the same pair, but not after the first has
     $carer = Contact::factory()->create();
     $first = clLink($child, $carer, ['from' => '2026-01-01']);
 
-    $this->post("/register/people/{$child->id}/carers", ['carer_contact_id' => $carer->id, 'from' => '2027-01-15'])
+    $this->post("/contacts/{$child->id}/carers", ['carer_contact_id' => $carer->id, 'from' => '2027-01-15'])
         ->assertSessionHasErrors(['carer_contact_id' => "{$carer->name} already looks after {$child->name}."]);
     expect(CarerLink::count())->toBe(1);
 
     $first->update(['to' => '2027-01-10']);
-    $this->post("/register/people/{$child->id}/carers", ['carer_contact_id' => $carer->id, 'from' => '2027-01-15'])->assertSessionHasNoErrors();
+    $this->post("/contacts/{$child->id}/carers", ['carer_contact_id' => $carer->id, 'from' => '2027-01-15'])->assertSessionHasNoErrors();
     expect(CarerLink::count())->toBe(2);
 });
 
@@ -190,9 +190,9 @@ it('refuses an organisation as a carer or as the one looked after', function () 
     $org = Contact::factory()->organisation()->create();
     $person = Contact::factory()->create();
 
-    $this->post("/register/people/{$person->id}/carers", ['carer_contact_id' => $org->id, 'from' => '2027-01-01'])
+    $this->post("/contacts/{$person->id}/carers", ['carer_contact_id' => $org->id, 'from' => '2027-01-01'])
         ->assertSessionHasErrors(['carer_contact_id' => 'An organisation cannot be a carer or be looked after.']);
-    $this->post("/register/people/{$org->id}/carers", ['carer_contact_id' => $person->id, 'from' => '2027-01-01'])
+    $this->post("/contacts/{$org->id}/carers", ['carer_contact_id' => $person->id, 'from' => '2027-01-01'])
         ->assertSessionHasErrors(['carer_contact_id' => 'An organisation cannot be a carer or be looked after.']);
     expect(CarerLink::count())->toBe(0);
     expect(fn () => clLink($person, $org))->toThrow(InvalidArgumentException::class)
@@ -207,7 +207,7 @@ it('ends a link on a date, audited', function () {
 
     $this->post("/register/carer-links/{$link->id}/end", ['to' => '2025-12-01'])->assertSessionHasErrors('to');
     $this->post("/register/carer-links/{$link->id}/end", ['to' => '2027-01-20'])
-        ->assertRedirect("/register/people/{$child->id}")->assertSessionHasNoErrors();
+        ->assertRedirect("/contacts/{$child->id}")->assertSessionHasNoErrors();
 
     expect($link->fresh()->to->toDateString())->toBe('2027-01-20')
         ->and($carer->isCarerOf($child))->toBeFalse()
@@ -224,7 +224,7 @@ it('withdraws a link with a reason, audited', function () {
     expect($link->fresh()->withdrawn_at)->toBeNull();
 
     $this->post("/register/carer-links/{$link->id}/withdraw", ['reason' => 'Entered by mistake'])
-        ->assertRedirect("/register/people/{$child->id}")->assertSessionHasNoErrors();
+        ->assertRedirect("/contacts/{$child->id}")->assertSessionHasNoErrors();
 
     expect($link->fresh()->withdrawal_reason)->toBe('Entered by mistake')
         ->and($carer->isCarerOf($child))->toBeFalse()
@@ -238,7 +238,7 @@ it('keeps the carer controls to the Secretary and Treasurer', function (AccessLe
     $link = clLink($child, $carer);
     $user = Contact::factory()->level($level)->create();
 
-    $this->actingAs($user)->post("/register/people/{$child->id}/carers", ['carer_contact_id' => $user->id, 'from' => '2027-01-01'])->assertForbidden();
+    $this->actingAs($user)->post("/contacts/{$child->id}/carers", ['carer_contact_id' => $user->id, 'from' => '2027-01-01'])->assertForbidden();
     $this->actingAs($user)->post("/register/carer-links/{$link->id}/end", ['to' => '2027-01-20'])->assertForbidden();
     $this->actingAs($user)->post("/register/carer-links/{$link->id}/withdraw", ['reason' => 'No'])->assertForbidden();
     $this->actingAs($carer)->post("/register/carer-links/{$link->id}/end", ['to' => '2027-01-20'])->assertForbidden();

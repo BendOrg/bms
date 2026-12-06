@@ -14,14 +14,14 @@ use Modules\Register\Models\CarerLink;
 
 /**
  * The Secretary and Treasurer add and end carer links, and withdraw one entered by mistake.
- * The controls sit on the register's person page for now.
+ * The controls sit on the contact's page.
  */
 class CarerLinkController extends Controller
 {
-    public function store(Request $request, int $person): RedirectResponse
+    public function store(Request $request, int $contact): RedirectResponse
     {
         Gate::authorize('edit-register');
-        $person = Contact::current()->findOrFail($person);
+        $person = Contact::current()->findOrFail($contact);
 
         $data = $request->validate([
             'carer_contact_id' => ['required', 'integer', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')],
@@ -58,7 +58,7 @@ class CarerLinkController extends Controller
             $link->save();
         }, 3);
 
-        return redirect("/register/people/{$person->id}")->with('status', "{$carer->name} now looks after {$person->name}.");
+        return redirect("/contacts/{$person->id}")->with('status', "{$carer->name} now looks after {$person->name}.");
     }
 
     public function end(Request $request, int $link): RedirectResponse
@@ -78,7 +78,7 @@ class CarerLinkController extends Controller
         $link->to = $data['to'];
         $link->save();
 
-        return redirect("/register/people/{$link->contact_id}")->with('status', 'The carer link is ended.');
+        return redirect("/contacts/{$link->contact_id}")->with('status', 'The carer link is ended.');
     }
 
     public function withdraw(Request $request, int $link): RedirectResponse
@@ -98,6 +98,6 @@ class CarerLinkController extends Controller
             return $fresh;
         }, 3);
 
-        return redirect("/register/people/{$withdrawn->contact_id}")->with('status', 'The carer link is withdrawn.');
+        return redirect("/contacts/{$withdrawn->contact_id}")->with('status', 'The carer link is withdrawn.');
     }
 }
