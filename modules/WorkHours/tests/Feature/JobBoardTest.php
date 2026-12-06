@@ -461,7 +461,6 @@ it('refuses to withdraw a claimed or done job', function () {
 });
 
 it('leaves a job under a completed project off the board and the nudge, and refuses to let anyone take it', function () {
-    RulesFixture::save(['wh.board_nudge' => 'yes'], '2026-12-01');
     [$poster] = jbResident(name: 'Made-up Poster');
     [$neighbour] = jbResident();
     $project = Project::factory()->create(['group_id' => $this->group->id, 'name' => 'Made-up orchard']);

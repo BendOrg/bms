@@ -72,7 +72,6 @@ final class FactsBuilder
             'orgPassOn' => 'none',
             'orgPassOnTo' => '',
             'billingOn' => true,
-            'boardNudge' => false,
             'boardFlagOverPercent' => 50.0,
         ], $overrides));
     }

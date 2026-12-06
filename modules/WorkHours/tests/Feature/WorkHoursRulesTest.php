@@ -29,7 +29,7 @@ function allRulesLines(): void
         'wh.cutoff_days' => '', 'wh.max_hours_per_day' => '12', 'wh.carry_over' => 'none',
         'wh.household_offset' => 'yes', 'wh.bill_to' => 'lot_owner', 'wh.org_billing' => 'shortfall',
         'wh.org_rate' => '', 'wh.org_passon' => 'worked', 'wh.org_passon_to' => 'the group',
-        'wh.billing_on' => 'no', 'wh.board_nudge' => 'yes', 'wh.board_flag_over_percent' => '10',
+        'wh.billing_on' => 'no', 'wh.board_flag_over_percent' => '10',
     ] as $key => $value) {
         rulesLine($key, $value);
     }
@@ -83,7 +83,6 @@ it('reads every rule and splits the roles', function () {
         ->and($r->orgPassOn)->toBe('worked')
         ->and($r->orgPassOnTo)->toBe('the group')
         ->and($r->billingOn)->toBeFalse()
-        ->and($r->boardNudge)->toBeTrue()
         ->and($r->boardFlagOverPercent)->toBe(10.0);
 });
 
