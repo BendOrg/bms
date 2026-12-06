@@ -20,7 +20,6 @@ class FormerResidentLimits
         ['GET', 'me'],
         ['PATCH', 'me'],
         ['POST', 'me/confirm'],
-        ['POST', 'me/correction'],
         ['GET', 'work-hours'],
         ['GET', 'login'],
         ['POST', 'login'],

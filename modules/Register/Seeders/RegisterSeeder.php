@@ -8,7 +8,6 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicySetting;
 use Modules\Core\Seeders\CoreSeeder;
 use Modules\Register\Models\CarerLink;
-use Modules\Register\Models\ChangeRequest;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Group;
@@ -21,8 +20,7 @@ use RuntimeException;
 
 /**
  * A made-up register: 12 lots, about 30 contacts, households, current and past
- * occupancies, two groups, agreements, one open final account and one open
- * correction. It adds 20 made-up neighbour log-ins and gives them and some of
+ * occupancies, two groups, agreements and one open final account. It adds 20 made-up neighbour log-ins and gives them and some of
  * Core's seeded log-ins a phone and a home, so every access level can be tried.
  * Run CoreSeeder first. Skips when lots already exist.
  */
@@ -173,14 +171,6 @@ class RegisterSeeder extends Seeder
         foreach (array_slice($linked, 3, 5) as $i => $contact) {
             $this->join($contact, $garden, $i === 0 ? 'convenor' : 'member');
         }
-
-        // One open correction: the neighbour says where they live is wrong.
-        $change = new ChangeRequest;
-        $change->contact_id = $linked[2]->id;
-        $change->field = 'where_i_live';
-        $change->current_value = 'Lot '.$homes[2]->lot->lot_no.', '.$homes[2]->label;
-        $change->requested_value = 'Lot '.$homes[3]->lot->lot_no.', '.$homes[3]->label;
-        $change->save();
     }
 
     /** The roles that owe work hours: only if no line exists, so a re-run adds nothing. */

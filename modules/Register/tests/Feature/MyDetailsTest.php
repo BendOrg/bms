@@ -8,7 +8,6 @@ use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
-use Modules\Register\Models\ChangeRequest;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
@@ -68,11 +67,10 @@ it('saves a changed phone with an audit entry and confirms on the welcome', func
 });
 
 it('edits own details any time, and keeps the birth date out of the audit entry', function () {
-    [$user, $me] = myResident(person: ['details_confirmed_at' => now(), 'phone' => '0400 000 000']);
+    [$user, $me] = myResident(person: ['details_confirmed_at' => now(), 'phone' => '0400 000 000', 'birth_date' => '1980-05-06']);
 
     $this->actingAs($user)->patch('/me', [
-        'first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => $user->email,
-        'phone' => '0400 333 444', 'address' => '1 Example Street', 'birth_date' => '1980-05-06', 'groups_sent' => 1,
+        'email' => $user->email, 'phone' => '0400 333 444', 'address' => '1 Example Street', 'groups_sent' => 1,
     ])->assertRedirect('/me');
 
     $me->refresh();
@@ -163,33 +161,14 @@ it('sends the old-address notice when the change commits', function () {
     Mail::assertSent(LoginEmailChanged::class, 1);
 });
 
-it('shows where they live and sends a correction to the Secretary instead of editing it', function () {
+it('shows where they live, with no way to change it here', function () {
     [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
     $lot = Lot::factory()->create(['lot_no' => 'L9']);
     $household = Household::factory()->create(['lot_id' => $lot->id, 'label' => '9a']);
-    $occupancy = Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
 
-    $this->actingAs($user)->get('/me')->assertOk()->assertSee('9a')->assertSee('Tenant');
-
-    $this->post('/me/correction', ['where_i_live' => 'I am an owner, not a tenant'])->assertRedirect('/me');
-
-    $request = ChangeRequest::sole();
-    expect($request->contact_id)->toBe($me->id)->and($request->field)->toBe('where_i_live')
-        ->and($request->requested_value)->toBe('I am an owner, not a tenant')->and($request->current_value)->toContain('9a')
-        ->and($request->done_on)->toBeNull()
-        ->and($occupancy->fresh()->role)->toBe('tenant');
-    expect(AuditEntry::where('subject_type', ChangeRequest::class)->count())->toBe(1);
-
-    $this->post('/me/correction', ['where_i_live' => ' '])->assertSessionHasErrors('where_i_live');
-});
-
-it('sends a correction from the welcome form too, and confirms', function () {
-    [$user, $me] = myResident();
-
-    $this->actingAs($user)->post('/me/confirm', ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => $user->email, 'groups_sent' => 1, 'where_i_live' => 'Lot 4, not lot 5'])
-        ->assertRedirect('/');
-
-    expect(ChangeRequest::sole()->requested_value)->toBe('Lot 4, not lot 5')->and($me->fresh()->details_confirmed_at)->not->toBeNull();
+    $this->actingAs($user)->get('/me')->assertOk()->assertSee('9a')->assertSee('Tenant')
+        ->assertSee('ask the Secretary in person or by email')->assertDontSee('where_i_live');
 });
 
 it('lets a carer open and save the details of someone they look after, and no one else', function () {

@@ -6,7 +6,6 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicySetting;
 use Modules\Core\Seeders\CoreSeeder;
 use Modules\Register\Models\CarerLink;
-use Modules\Register\Models\ChangeRequest;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Group;
@@ -81,7 +80,6 @@ it('seeds the lots, owners, groups, agreements and open work', function () {
         ->and(Group::count())->toBe(2)
         ->and(ElectricityAgreement::count())->toBeGreaterThan(Household::count() / 2)
         ->and(FinalAccount::whereNull('done_on')->count())->toBe(1)
-        ->and(ChangeRequest::whereNull('done_on')->count())->toBe(1)
         ->and(Contact::count())->toBeGreaterThanOrEqual(25)
         // The made-up child has two parents, one of them living off Bend.
         ->and(CarerLink::current()->where('contact_id', Contact::where('first_name', 'Made-up Child')->value('id'))->count())->toBe(2);

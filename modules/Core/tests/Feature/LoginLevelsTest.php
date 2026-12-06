@@ -273,7 +273,6 @@ it('keeps a former resident to their own details, not those of someone they look
 
     $this->actingAs($former)->get("/me?person={$child->id}")->assertForbidden();
     $this->patch("/me?person={$child->id}", ['first_name' => 'X', 'last_name' => 'Y', 'phone' => '0400 000 222'])->assertForbidden();
-    $this->post("/me/correction?person={$child->id}", ['where_i_live' => 'Elsewhere'])->assertForbidden();
 
     expect($child->fresh()->phone)->toBe('0400 000 111')->and($child->fresh()->first_name)->not->toBe('X');
     $this->get("/me?person={$former->id}")->assertOk();

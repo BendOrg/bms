@@ -112,7 +112,7 @@ class RecordEntry
         $households = Occupancy::query()->where('contact_id', $person->id)->where($current)->select('household_id');
         $housemates = Occupancy::query()->whereIn('household_id', $households)->where($current)->select('contact_id');
         // Any current carer may record hours that count for the person they look after.
-        $caredFor = CarerLink::query()->current()->where('carer_contact_id', $person->id)->select('contact_id');
+        $caredFor = CarerLink::query()->inForce()->where('carer_contact_id', $person->id)->select('contact_id');
 
         return Contact::query()
             ->whereNull('withdrawn_at')

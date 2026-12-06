@@ -11,11 +11,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\MissingPolicySetting;
-use Modules\Register\Models\ChangeRequest;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
@@ -23,9 +21,10 @@ use Modules\Register\Register\RoleHelp;
 use Modules\Register\Register\WhoLivesWhere;
 
 /**
- * What a resident sees of themselves: the welcome on first log-in, My details, and the
- * corrections they send to the Secretary. A resident edits their own contact details and
- * groups. Where and how they live is never edited here; they ask the Secretary.
+ * What a resident sees of themselves: the welcome on first log-in and My details. People
+ * change their own email, phone, mobile, address and groups here, and a carer the same
+ * details for the person they look after. Name, birthdate and where they live stay with
+ * the Secretary; they ask in person or by email.
  */
 class MyDetailsController extends Controller
 {
@@ -54,7 +53,7 @@ class MyDetailsController extends Controller
         return view($welcome ? 'register::me.welcome' : 'register::me.show', [
             'person' => $person,
             'isSelf' => $isSelf,
-            'emailEditable' => $isSelf || $person->access_level === AccessLevel::None,
+            'emailEditable' => $this->emailEditable($person, $isSelf),
             'email' => $person->email,
             'stays' => $isSelf ? $homes->filter(fn ($h) => in_array($h['occupancy']->role, StayController::ROLES, true) && $h['occupancy']->expected_until !== null)->pluck('occupancy') : collect(),
             'stayHouseholds' => $isSelf ? $this->stayHouseholds($person, $today) : collect(),
@@ -64,7 +63,8 @@ class MyDetailsController extends Controller
             'showGroups' => ! $viewer->isFormerResident(),
             'groups' => Group::current()->with('parent')->get()->sortBy(fn (Group $g) => $g->label())->values(),
             'memberOf' => $person->memberships()->pluck('group_id')->all(),
-            'looksAfter' => $isSelf ? $person->caredFor() : collect(),
+            // A former resident cannot open the people they looked after, so they are not listed.
+            'looksAfter' => $isSelf && ! $viewer->isFormerResident() ? $person->caredFor() : collect(),
             'carer' => $isSelf ? null : $viewer,
         ]);
     }
@@ -83,30 +83,14 @@ class MyDetailsController extends Controller
     public function confirm(Request $request, ChangeLoginEmail $changeEmail): RedirectResponse
     {
         $person = $this->own($request);
-        $homeFix = $this->homeFix($request, required: false);
 
-        DB::transaction(function () use ($request, $person, $changeEmail, $homeFix) {
+        DB::transaction(function () use ($request, $person, $changeEmail) {
             $this->save($request, $person, $changeEmail);
-            if ($homeFix !== null) {
-                $this->raiseCorrection($person, $homeFix);
-            }
             $person->details_confirmed_at = now();
             $person->save();
         });
 
-        return redirect('/')->with('status', "Thank you, that's all done.".($homeFix !== null ? ' The Secretary will check the change to where you live.' : ''));
-    }
-
-    public function correction(Request $request): RedirectResponse
-    {
-        $person = $this->target($request);
-        $text = $this->homeFix($request, required: true);
-
-        $this->raiseCorrection($person, $text);
-
-        $query = $person->id === $request->user()->id ? '' : "?person={$person->id}";
-
-        return redirect('/me'.$query)->with('status', 'Thank you. The Secretary will check where you live.');
+        return redirect('/')->with('status', "Thank you, that's all done.");
     }
 
     /** Current households the person could stay at: not one they already live in or are staying at. */
@@ -149,33 +133,6 @@ class MyDetailsController extends Controller
         return $own;
     }
 
-    private function homeFix(Request $request, bool $required): ?string
-    {
-        $text = trim((string) $request->input('where_i_live', ''));
-        if ($text === '') {
-            if ($required) {
-                throw ValidationException::withMessages(['where_i_live' => 'Tell the Secretary what it should be.']);
-            }
-
-            return null;
-        }
-        if (mb_strlen($text) > 255) {
-            throw ValidationException::withMessages(['where_i_live' => 'Please keep it to 255 characters.']);
-        }
-
-        return $text;
-    }
-
-    private function raiseCorrection(Contact $person, string $text): void
-    {
-        $change = new ChangeRequest;
-        $change->contact_id = $person->id;
-        $change->field = 'where_i_live';
-        $change->current_value = Str::limit($this->homeText($person), 255, '');
-        $change->requested_value = $text;
-        $change->save();
-    }
-
     private function homeText(Contact $person): string
     {
         $households = (new WhoLivesWhere)->householdsOf($person, now()->timezone('Australia/Sydney'))->load('lot');
@@ -185,49 +142,46 @@ class MyDetailsController extends Controller
             : $households->map(fn ($h) => "Lot {$h->lot->lot_no}, {$h->label}")->implode(' and ');
     }
 
-    /** Saves name, contact details, birth date and groups. A field the form did not send is left alone. */
+    /**
+     * Saves what people change for themselves, or a carer for the person they look after: email,
+     * phone, mobile and address, plus group ticks. Name, birthdate, level, notes and organisation
+     * name stay with the Secretary and are ignored here, whatever the form sends. A field the form
+     * did not send is left alone.
+     */
     private function save(Request $request, Contact $person, ChangeLoginEmail $changeEmail): void
     {
         $viewer = $request->user();
         $isSelf = $person->id === $viewer->id;
 
         $input = $request->validate([
-            'first_name' => ['required', 'string', 'max:100'],
-            'last_name' => ['required', 'string', 'max:100'],
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
             'mobile' => ['nullable', 'string', 'max:50'],
             'address' => ['nullable', 'string', 'max:500'],
-            'birth_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
             'groups' => ['nullable', 'array'],
             'groups.*' => ['integer', Rule::exists('groups', 'id')->whereNull('withdrawn_at')],
         ], [
-            'first_name.required' => 'Your first name is needed.',
-            'last_name.required' => 'Your last name is needed.',
             'email.email' => "That email address doesn't look right. Please check it.",
-            'birth_date.date_format' => 'Give the birth date as year-month-day.',
-            'birth_date.before_or_equal' => 'A birth date cannot be in the future.',
         ]);
 
-        $data = ['first_name' => trim($input['first_name']), 'last_name' => trim($input['last_name'])];
-        if ($data['first_name'] === '' || $data['last_name'] === '') {
-            throw ValidationException::withMessages(['first_name' => 'First and last name are needed.']);
-        }
-        foreach (['phone', 'mobile', 'address', 'birth_date'] as $key) {
+        $data = [];
+        foreach (['phone', 'mobile', 'address'] as $key) {
             if ($request->exists($key)) {
                 $value = trim((string) ($input[$key] ?? ''));
                 $data[$key] = $value === '' ? null : $value;
             }
         }
 
-        // Someone's own log-in follows the email they give here. Someone else's log-in is theirs to change.
+        // A log-in follows the email given here, and its old address is told. A carer sets the email
+        // only of someone without a log-in: moving someone's log-in to an address the carer controls
+        // would let them reset the password.
         $newLoginEmail = null;
-        if ($request->exists('email') && ($isSelf || $person->access_level === AccessLevel::None)) {
+        if ($request->exists('email') && $this->emailEditable($person, $isSelf)) {
             $email = Str::lower(trim((string) ($input['email'] ?? '')));
-            if ($email === '' && $isSelf) {
-                throw ValidationException::withMessages(['email' => 'Your log-in is by email, so the email cannot be blank.']);
-            }
-            if ($isSelf) {
+            if ($person->hasLogin()) {
+                if ($email === '') {
+                    throw ValidationException::withMessages(['email' => 'Your log-in is by email, so the email cannot be blank.']);
+                }
                 $newLoginEmail = Str::lower((string) $person->email) !== $email ? $email : null;
             } else {
                 $data['email'] = $email === '' ? null : $email;
@@ -248,5 +202,11 @@ class MyDetailsController extends Controller
                 $person->syncGroups($groupIds);
             }
         });
+    }
+
+    /** People change their own email; a carer changes it only for someone without a log-in. */
+    private function emailEditable(Contact $person, bool $isSelf): bool
+    {
+        return $isSelf || ! $person->hasLogin();
     }
 }

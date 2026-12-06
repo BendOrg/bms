@@ -17,9 +17,6 @@
         @else
             <x-tile label="final accounts to do" :warn="$tiles['final_accounts'] > 0">{{ $tiles['final_accounts'] }}</x-tile>
         @endcan
-        @can('edit-register')
-            <x-tile label="corrections to check" href="/register/corrections" :warn="$tiles['corrections'] > 0">{{ $tiles['corrections'] }}</x-tile>
-        @endcan
         <x-tile label="residents still to check their details" :warn="$tiles['unconfirmed'] > 0">{{ $tiles['unconfirmed'] }}</x-tile>
     </div>
 

@@ -37,6 +37,6 @@ class WelcomeFirst
     {
         return Contact::current()->whereKey($userId)
             ->whereNull('details_confirmed_at')
-            ->whereNotIn('id', CarerLink::query()->current()->select('contact_id'))->exists();
+            ->whereNotIn('id', CarerLink::query()->inForce()->select('contact_id'))->exists();
     }
 }

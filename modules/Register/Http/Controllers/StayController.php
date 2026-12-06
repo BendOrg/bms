@@ -13,7 +13,7 @@ use Modules\Register\Models\Occupancy;
 
 /**
  * A resident's stay at another house. Living in their own home (owner, tenant, family) is not here:
- * that affects who owes work hours, so it stays a correction to the Secretary.
+ * that affects who owes work hours, so the Secretary changes it.
  */
 class StayController extends Controller
 {

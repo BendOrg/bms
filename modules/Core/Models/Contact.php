@@ -139,7 +139,7 @@ class Contact extends Authenticatable
     public function carers(?CarbonImmutable $on = null): Collection
     {
         return self::current()
-            ->whereIn('id', CarerLink::query()->current($on)->where('contact_id', $this->id)->select('carer_contact_id'))
+            ->whereIn('id', CarerLink::query()->inForce($on)->where('contact_id', $this->id)->select('carer_contact_id'))
             ->orderBy('first_name')->orderBy('last_name')->orderBy('id')->get();
     }
 
@@ -151,7 +151,7 @@ class Contact extends Authenticatable
     public function caredFor(?CarbonImmutable $on = null): Collection
     {
         return self::current()
-            ->whereIn('id', CarerLink::query()->current($on)->where('carer_contact_id', $this->id)->select('contact_id'))
+            ->whereIn('id', CarerLink::query()->inForce($on)->where('carer_contact_id', $this->id)->select('contact_id'))
             ->orderBy('first_name')->orderBy('last_name')->orderBy('id')->get();
     }
 
@@ -159,7 +159,7 @@ class Contact extends Authenticatable
     public function isCarerOf(Contact $other, ?CarbonImmutable $on = null): bool
     {
         return $this->withdrawn_at === null && $other->withdrawn_at === null && $this->id !== $other->id
-            && CarerLink::query()->current($on)->where('carer_contact_id', $this->id)->where('contact_id', $other->id)->exists();
+            && CarerLink::query()->inForce($on)->where('carer_contact_id', $this->id)->where('contact_id', $other->id)->exists();
     }
 
     /** @return HasMany<GroupMembership, $this> */

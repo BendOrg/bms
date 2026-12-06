@@ -6,7 +6,6 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Modules\Register\Models\CarerLink;
-use Modules\Register\Models\ChangeRequest;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
@@ -57,7 +56,7 @@ class LotOverview
     }
 
     /**
-     * @return array{lots: int, households: int, residents: int, empty_households: int, final_accounts: int, corrections: int, unconfirmed: int}
+     * @return array{lots: int, households: int, residents: int, empty_households: int, final_accounts: int, unconfirmed: int}
      */
     public function tiles(CarbonInterface $on): array
     {
@@ -65,7 +64,7 @@ class LotOverview
         $residents = $this->where->residentsByHousehold($on);
 
         $now = $residents->flatten()->filter(fn ($o) => $households->contains($o->household_id))->pluck('contact')->unique('id');
-        $lookedAfter = CarerLink::query()->current(CarbonImmutable::parse($on->toDateString()))->pluck('contact_id')->all();
+        $lookedAfter = CarerLink::query()->inForce(CarbonImmutable::parse($on->toDateString()))->pluck('contact_id')->all();
 
         return [
             'lots' => Lot::current()->count(),
@@ -73,7 +72,6 @@ class LotOverview
             'residents' => $now->count(),
             'empty_households' => $households->filter(fn ($id) => $residents->get($id, collect())->isEmpty())->count(),
             'final_accounts' => FinalAccount::current()->whereNull('done_on')->count(),
-            'corrections' => ChangeRequest::current()->whereNull('done_on')->count(),
             // People looked after by someone are not asked to confirm their own details.
             'unconfirmed' => $now->filter(fn ($p) => $p->withdrawn_at === null && $p->details_confirmed_at === null && ! in_array($p->id, $lookedAfter, true))->count(),
         ];

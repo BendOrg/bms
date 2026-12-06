@@ -46,7 +46,7 @@ class LotController extends Controller
                 ->orderByDesc('owned_from')->orderByDesc('id')->get(),
             'households' => $households,
             // People looked after by a carer today, for the "looked after" badge.
-            'lookedAfter' => CarerLink::query()->current()->pluck('contact_id')->all(),
+            'lookedAfter' => CarerLink::query()->inForce()->pluck('contact_id')->all(),
             'today' => $on->toDateString(),
             'owing' => $owing,
             'roleHelp' => $roleHelp,

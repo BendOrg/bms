@@ -114,18 +114,16 @@ it('counts the tiles', function () {
     expect($tiles['empty_households'])->toBe(2)   // the new empty one, and the household of $done
         ->and($tiles['final_accounts'])->toBe(1)
         ->and($tiles['unconfirmed'])->toBe(1)
-        ->and($tiles['corrections'])->toBe(0);
+        ->and($tiles)->not->toHaveKey('corrections');
 });
 
 it('links the final accounts tile only for those who may see the list', function () {
     overviewUser(AccessLevel::Secretary);
     overviewLot('1');
-    $this->get('/register')->assertDontSee('href="/register/final-accounts"', false)
-        ->assertSee('href="/register/corrections"', false);
+    $this->get('/register')->assertDontSee('href="/register/final-accounts"', false);
 
     overviewUser(AccessLevel::Bookkeeper);
-    $this->get('/register')->assertSee('href="/register/final-accounts"', false)
-        ->assertDontSee('href="/register/corrections"', false);
+    $this->get('/register')->assertSee('href="/register/final-accounts"', false);
 });
 
 it('lets the auditor and the convenor look, with no edit buttons', function (AccessLevel $level) {

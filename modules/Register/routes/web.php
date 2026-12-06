@@ -2,7 +2,6 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\Register\Http\Controllers\CarerLinkController;
-use Modules\Register\Http\Controllers\CorrectionController;
 use Modules\Register\Http\Controllers\FinalAccountController;
 use Modules\Register\Http\Controllers\HouseholdController;
 use Modules\Register\Http\Controllers\LotController;
@@ -21,10 +20,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/me/confirm', [MyDetailsController::class, 'confirm']);
     Route::post('/me/stays', [StayController::class, 'store']);
     Route::post('/me/stays/{occupancy}/leave', [StayController::class, 'leave'])->whereNumber('occupancy');
-    Route::post('/me/correction', [MyDetailsController::class, 'correction']);
-
-    Route::get('/register/corrections', [CorrectionController::class, 'index']);
-    Route::patch('/register/corrections/{changeRequest}/done', [CorrectionController::class, 'done'])->whereNumber('changeRequest');
 
     Route::get('/register', [OverviewController::class, 'index']);
     Route::get('/register/search', [OverviewController::class, 'search']);

@@ -73,6 +73,18 @@ class CarerLink extends Model
             ->where(fn (Builder $q) => $q->whereNull($this->qualifyColumn('to'))->orWhere($this->qualifyColumn('to'), '>', $day));
     }
 
+    /**
+     * Links that give a carer rights on the day: current, and neither the carer nor the person
+     * looked after withdrawn. Everything that asks "is this person looked after?" uses this, so it
+     * agrees with Contact::carers(), caredFor() and isCarerOf().
+     */
+    public function scopeInForce(Builder $query, ?CarbonImmutable $on = null): void
+    {
+        $query->current($on)
+            ->whereIn($this->qualifyColumn('carer_contact_id'), Contact::query()->whereNull('withdrawn_at')->select('id'))
+            ->whereIn($this->qualifyColumn('contact_id'), Contact::query()->whereNull('withdrawn_at')->select('id'));
+    }
+
     public function isCurrent(?CarbonImmutable $on = null): bool
     {
         $day = ($on ?? CarbonImmutable::now('Australia/Sydney'))->toDateString();
