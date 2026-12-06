@@ -104,6 +104,11 @@ class PolicySettingsController extends Controller
         DB::transaction(function () use ($setting, $data) {
             $fresh = PolicySetting::query()->lockForUpdate()->findOrFail($setting->id);
             abort_if($fresh->withdrawn_at !== null, 422, 'This line is already withdrawn.');
+            $superseded = PolicySetting::query()->current()
+                ->where('setting_key', $fresh->setting_key)
+                ->whereDate('effective_from', '>', $fresh->effective_from)
+                ->exists();
+            abort_if($superseded, 422, 'A newer line supersedes this one. Withdraw the newer line first.');
             $fresh->withdraw(trim($data['reason']));
         }, 3);
 

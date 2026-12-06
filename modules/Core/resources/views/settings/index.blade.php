@@ -37,14 +37,19 @@
                         <x-table class="mt-3">
                             <thead><tr><th>From</th><th>Value</th><th>Decision</th><th></th></tr></thead>
                             <tbody>
+                                {{-- Lines come newest first, so the last current line seen is the one that supersedes this one. A superseded line still holds for the dates before it. --}}
+                                @php($newer = null)
                                 @foreach ($entry['lines'] as $line)
-                                    <tr @class(['text-slate-400' => $line->withdrawn_at])>
+                                    @php($supersededBy = $line->withdrawn_at ? null : $newer)
+                                    <tr @class(['text-slate-400' => $line->withdrawn_at || $supersededBy])>
                                         <td>{{ $line->effective_from->toDateString() }}</td>
                                         <td @class(['line-through' => $line->withdrawn_at])>{{ $line->value === '' ? '(empty)' : $line->value }}</td>
                                         <td>{{ $line->decision_ref }}</td>
                                         <td>
                                             @if ($line->withdrawn_at)
                                                 Withdrawn {{ $line->withdrawn_at->format('Y-m-d') }}: {{ $line->withdrawal_reason }}
+                                            @elseif ($supersededBy)
+                                                Superseded from {{ $supersededBy->effective_from->toDateString() }}
                                             @else
                                                 @can('manage-settings')
                                                     @php($withdrawing = (int) old('withdraw_line') === $line->id)
@@ -69,6 +74,9 @@
                                             @endif
                                         </td>
                                     </tr>
+                                    @if (! $line->withdrawn_at)
+                                        @php($newer = $line)
+                                    @endif
                                 @endforeach
                             </tbody>
                         </x-table>
