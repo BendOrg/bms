@@ -98,7 +98,7 @@ final class ObligationCalculator
         $adultAge = $this->rules->adultAge;
         $adultOn = $birthDate->addYears($adultAge)->startOfDay();
         if ($adultOn > $period->end) {
-            $notes[] = "under {$adultAge} (listed under their carer)";
+            $notes[] = "under {$adultAge}";
 
             return null;
         }

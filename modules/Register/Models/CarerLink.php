@@ -1,0 +1,95 @@
+<?php
+
+namespace Modules\Register\Models;
+
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use InvalidArgumentException;
+use Modules\Core\Models\Concerns\NeverDeleted;
+use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Models\Contact;
+use Modules\Register\Database\Factories\CarerLinkFactory;
+
+/**
+ * A carer or parent looking after a contact. Dated like a stay: `to` is the first day the link
+ * no longer runs, so a link ending today gives no rights today. Only a current link gives a carer
+ * any rights; one entered by mistake is withdrawn with a reason.
+ */
+class CarerLink extends Model
+{
+    /** @use HasFactory<CarerLinkFactory> */
+    use HasFactory, NeverDeleted, RecordsAudit;
+
+    protected $table = 'carer_links';
+
+    protected $guarded = [];
+
+    protected string $auditModule = 'register';
+
+    protected static function newFactory(): CarerLinkFactory
+    {
+        return CarerLinkFactory::new();
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $link) {
+            if ((int) $link->contact_id === (int) $link->carer_contact_id) {
+                throw new InvalidArgumentException('A contact cannot be their own carer.');
+            }
+            if ($link->to !== null && $link->to->lt($link->from)) {
+                throw new InvalidArgumentException('A carer link cannot end before it starts.');
+            }
+            if ($link->isDirty(['contact_id', 'carer_contact_id'])
+                && Contact::query()->whereKey([$link->contact_id, $link->carer_contact_id])->whereNotNull('organisation_name')->where('organisation_name', '!=', '')->exists()) {
+                throw new InvalidArgumentException('An organisation cannot be a carer or be looked after.');
+            }
+        });
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'from' => 'date',
+            'to' => 'date',
+            'withdrawn_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * Links that run on the day (today when none is given): not withdrawn, begun, and not yet ended.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeCurrent(Builder $query, ?CarbonImmutable $on = null): void
+    {
+        $day = ($on ?? CarbonImmutable::now('Australia/Sydney'))->toDateString();
+
+        $query->whereNull($this->qualifyColumn('withdrawn_at'))
+            ->where($this->qualifyColumn('from'), '<=', $day)
+            ->where(fn (Builder $q) => $q->whereNull($this->qualifyColumn('to'))->orWhere($this->qualifyColumn('to'), '>', $day));
+    }
+
+    public function isCurrent(?CarbonImmutable $on = null): bool
+    {
+        $day = ($on ?? CarbonImmutable::now('Australia/Sydney'))->toDateString();
+
+        return $this->withdrawn_at === null && $this->from->toDateString() <= $day
+            && ($this->to === null || $this->to->toDateString() > $day);
+    }
+
+    /** The person looked after. @return BelongsTo<Contact, $this> */
+    public function contact(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class);
+    }
+
+    /** @return BelongsTo<Contact, $this> */
+    public function carer(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class, 'carer_contact_id');
+    }
+}

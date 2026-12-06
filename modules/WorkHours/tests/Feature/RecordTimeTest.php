@@ -176,7 +176,7 @@ it('counts hours for a household member or someone they care for, and nobody els
     Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $household->id]);
     $partner = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Partner']);
     Occupancy::factory()->create(['contact_id' => $partner->id, 'household_id' => $household->id, 'role' => 'family']);
-    $cared = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Cared', 'carer_contact_id' => $person->id]);
+    $cared = Contact::factory()->caredForBy($person)->create(['first_name' => 'Madeup', 'last_name' => 'Cared']);
     $stranger = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Stranger']);
     $task = rtTask();
 

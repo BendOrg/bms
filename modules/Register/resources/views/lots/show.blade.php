@@ -115,7 +115,7 @@
                             @else
                                 {{ $occupancy->contact->name }}
                             @endcan
-                            @if ($occupancy->contact->carer_contact_id)<x-badge>looked after</x-badge>@endif
+                            @if (in_array($occupancy->contact_id, $lookedAfter, true))<x-badge>looked after</x-badge>@endif
                         </td>
                         <td>
                             {{ \Modules\Register\Models\Occupancy::ROLES[$occupancy->role] }}

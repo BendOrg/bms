@@ -56,7 +56,7 @@ it('knows the occupancy roles', function () {
 it('lets a neighbour see their own lots and the people they look after, and no others', function () {
     $user = Contact::factory()->level(AccessLevel::Neighbour)->create();
     $me = $user;
-    $child = Contact::factory()->create(['carer_contact_id' => $me->id]);
+    $child = Contact::factory()->caredForBy($me)->create();
     $stranger = Contact::factory()->create();
     $mine = Lot::factory()->create();
     $other = Lot::factory()->create();

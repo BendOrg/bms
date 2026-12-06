@@ -11,6 +11,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
@@ -110,11 +111,13 @@ class RecordEntry
 
         $households = Occupancy::query()->where('contact_id', $person->id)->where($current)->select('household_id');
         $housemates = Occupancy::query()->whereIn('household_id', $households)->where($current)->select('contact_id');
+        // Any current carer may record hours that count for the person they look after.
+        $caredFor = CarerLink::query()->current()->where('carer_contact_id', $person->id)->select('contact_id');
 
         return Contact::query()
             ->whereNull('withdrawn_at')
             ->where('id', '!=', $person->id)
-            ->where(fn ($q) => $q->whereIn('id', $housemates)->orWhere('carer_contact_id', $person->id))
+            ->where(fn ($q) => $q->whereIn('id', $housemates)->orWhereIn('id', $caredFor))
             ->orderBy('first_name')->orderBy('last_name')
             ->get();
     }

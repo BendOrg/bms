@@ -46,7 +46,7 @@ it('lets auditors and people looked after pass the welcome', function () {
     $this->actingAs($auditor)->get('/')->assertOk();
 
     $carer = Contact::factory()->create();
-    $child = Contact::factory()->level(AccessLevel::Neighbour)->create(['details_confirmed_at' => null, 'carer_contact_id' => $carer->id]);
+    $child = Contact::factory()->level(AccessLevel::Neighbour)->caredForBy($carer)->create(['details_confirmed_at' => null]);
     $this->actingAs($child)->get('/')->assertOk();
 });
 
@@ -194,7 +194,7 @@ it('sends a correction from the welcome form too, and confirms', function () {
 
 it('lets a carer open and save the details of someone they look after, and no one else', function () {
     [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
-    $child = Contact::factory()->create(['carer_contact_id' => $me->id, 'first_name' => 'Little', 'last_name' => 'One']);
+    $child = Contact::factory()->caredForBy($me)->create(['first_name' => 'Little', 'last_name' => 'One']);
     $stranger = Contact::factory()->create(['first_name' => 'Not', 'last_name' => 'Mine']);
 
     $this->actingAs($user)->get("/me?person={$child->id}")->assertOk()->assertSee('Little');

@@ -32,11 +32,8 @@ class RegisterAbilities
                 return true;
             }
 
-            // A withdrawn contact, on either side, grants nothing.
-            return $person->withdrawn_at === null
-                && $person->carer_contact_id !== null
-                && $user->withdrawn_at === null
-                && $person->carer_contact_id === $user->id;
+            // Only a current link grants anything; a withdrawn contact, on either side, grants nothing.
+            return $user->isCarerOf($person);
         });
 
         // Whoever sees the roll, or a lot the user lives on, sits for or owns.

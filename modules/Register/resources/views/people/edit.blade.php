@@ -17,12 +17,6 @@
             @include('register::partials.person-fields', ['person' => $person])
             <div class="flex flex-wrap gap-2">
                 <x-input label="Birth date (optional)" type="date" name="birth_date" :value="old('birth_date', $person->birth_date?->toDateString())" />
-                <x-input label="Looked after by (optional)" type="select" name="carer_contact_id">
-                    <option value="">Nobody</option>
-                    @foreach ($carers as $carer)
-                        <option value="{{ $carer->id }}" @selected((string) old('carer_contact_id', $person->carer_contact_id) === (string) $carer->id)>{{ $carer->last_name }}, {{ $carer->first_name }}</option>
-                    @endforeach
-                </x-input>
             </div>
             <x-input label="Notes (optional)" type="textarea" name="notes" rows="2" maxlength="2000" full>{{ old('notes', $person->notes) }}</x-input>
             @include('register::partials.groups-field', ['groups' => $groups, 'memberOf' => $memberOf])

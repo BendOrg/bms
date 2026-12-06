@@ -18,13 +18,12 @@
         </x-flash>
     @endif
 
-    @if ($person->carer)
+    @if ($carers->isNotEmpty())
         <p class="mb-2 text-sm">Looked after by
-            @can('see-person', $person->carer)
-                <a href="/register/people/{{ $person->carer->id }}" class="text-bend-teal underline">{{ $person->carer->name }}</a>.
-            @else
-                {{ $person->carer->name }}.
-            @endcan
+            @foreach ($carers as $carer)
+                @can('see-person', $carer)
+                    <a href="/register/people/{{ $carer->id }}" class="text-bend-teal underline">{{ $carer->name }}</a>@else{{ $carer->name }}@endcan{{ $loop->last ? '.' : ',' }}
+            @endforeach
         </p>
     @endif
     @if ($children->isNotEmpty())
@@ -111,6 +110,58 @@
     @endif
 
     @can('edit-register')
+        <x-section-heading tone="teal">Carers and parents</x-section-heading>
+        @if ($carerLinks->isEmpty())
+            <p class="text-sm text-bend-soft">Nobody looks after them.</p>
+        @else
+            <x-table>
+                <thead><tr><th>Carer or parent</th><th>From</th><th>To</th><th></th></tr></thead>
+                <tbody>
+                    @foreach ($carerLinks as $link)
+                        @php $past = $link->to !== null && $link->to->toDateString() <= $today; @endphp
+                        <tr @class(['text-bend-soft' => $past]) @if ($past) data-past="true" @endif>
+                            <td><a href="/register/people/{{ $link->carer_contact_id }}" class="text-bend-teal underline">{{ $link->carer->name }}</a></td>
+                            <td>{{ $link->from->format('j M Y') }}</td>
+                            <td>{{ $link->to ? $link->to->format('j M Y') : 'now' }}</td>
+                            <td>
+                                <div class="flex flex-wrap items-end gap-2">
+                                    @if ($link->to === null)
+                                        <form method="POST" action="/register/carer-links/{{ $link->id }}/end" class="flex items-center gap-1">
+                                            @csrf
+                                            <input type="date" name="to" value="{{ $today }}" min="{{ $link->from->toDateString() }}" required aria-label="First day no longer looking after them" class="rounded-lg border border-bend-line bg-white px-2 py-1 text-sm">
+                                            <x-button variant="secondary">End</x-button>
+                                        </form>
+                                    @endif
+                                    <form method="POST" action="/register/carer-links/{{ $link->id }}/withdraw" class="flex items-center gap-1">
+                                        @csrf
+                                        <input type="text" name="reason" required maxlength="200" placeholder="Reason" aria-label="Reason for withdrawing the link" class="rounded-lg border border-bend-line bg-white px-2 py-1 text-sm">
+                                        <x-button variant="danger">Withdraw</x-button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </x-table>
+        @endif
+        @if ($person->isOrganisation())
+            <p class="mt-2 text-sm text-bend-soft">An organisation has no carers and looks after nobody.</p>
+        @else
+            <x-card tone="teal" class="mt-3 max-w-2xl">
+                <form method="POST" action="/register/people/{{ $person->id }}/carers" class="flex flex-wrap items-end gap-3">
+                    @csrf
+                    <x-input label="Carer or parent" type="select" name="carer_contact_id" required>
+                        <option value="">Pick someone</option>
+                        @foreach ($carerChoices as $choice)
+                            <option value="{{ $choice->id }}" @selected((string) old('carer_contact_id') === (string) $choice->id)>{{ $choice->last_name }}, {{ $choice->first_name }}</option>
+                        @endforeach
+                    </x-input>
+                    <x-input label="From" type="date" name="from" required :value="old('from', $today)" />
+                    <x-button>Add a carer or parent</x-button>
+                </form>
+            </x-card>
+        @endif
+
         <x-section-heading>Log-in</x-section-heading>
         @if ($person->access_level !== \Modules\Core\Access\AccessLevel::None)
             <p class="text-sm">

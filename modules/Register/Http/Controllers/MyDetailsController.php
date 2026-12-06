@@ -34,7 +34,7 @@ class MyDetailsController extends Controller
         $person = $this->target($request);
         $viewer = $request->user();
         $isSelf = $person->id === $viewer->id;
-        $welcome = $isSelf && $person->details_confirmed_at === null && $person->carer_contact_id === null && ! $request->has('person');
+        $welcome = $isSelf && $person->details_confirmed_at === null && $person->carers()->isEmpty() && ! $request->has('person');
         $today = now()->timezone('Australia/Sydney');
 
         $homes = Occupancy::current()->where('contact_id', $person->id)
@@ -64,7 +64,7 @@ class MyDetailsController extends Controller
             'showGroups' => ! $viewer->isFormerResident(),
             'groups' => Group::current()->with('parent')->get()->sortBy(fn (Group $g) => $g->label())->values(),
             'memberOf' => $person->memberships()->pluck('group_id')->all(),
-            'looksAfter' => $isSelf ? Contact::current()->where('carer_contact_id', $person->id)->orderBy('first_name')->get() : collect(),
+            'looksAfter' => $isSelf ? $person->caredFor() : collect(),
             'carer' => $isSelf ? null : $viewer,
         ]);
     }
@@ -135,7 +135,7 @@ class MyDetailsController extends Controller
         abort_if($person === null, 404);
         // A former resident sees only their own details.
         abort_if($own->isFormerResident() && $person->id !== $own->id, 403);
-        $allowed = $person->id === $own->id || $person->carer_contact_id === $own->id;
+        $allowed = $person->id === $own->id || $own->isCarerOf($person);
         abort_unless($allowed, 403);
 
         return $person;

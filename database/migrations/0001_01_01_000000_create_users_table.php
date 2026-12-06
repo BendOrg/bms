@@ -24,7 +24,6 @@ return new class extends Migration
             $table->string('address', 500)->nullable();
             $table->string('phone', 50)->nullable();
             $table->string('mobile', 50)->nullable();
-            $table->foreignId('carer_contact_id')->nullable()->constrained('contacts');
             $table->dateTime('details_confirmed_at')->nullable();
             $table->text('notes')->nullable();
             $table->string('access_level', 20)->default('none');

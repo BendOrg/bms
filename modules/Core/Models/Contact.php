@@ -3,11 +3,12 @@
 namespace Modules\Core\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -17,6 +18,7 @@ use Modules\Core\Access\AccessLevel;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Database\Factories\ContactFactory;
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\GroupMembership;
 
 /**
@@ -128,10 +130,36 @@ class Contact extends Authenticatable
         return trim((string) $this->organisation_name) !== '';
     }
 
-    /** @return BelongsTo<Contact, $this> */
-    public function carer(): BelongsTo
+    /**
+     * The carers and parents who look after this contact on the day (today when none is given):
+     * a current link, and a carer who is not withdrawn.
+     *
+     * @return Collection<int, Contact>
+     */
+    public function carers(?CarbonImmutable $on = null): Collection
     {
-        return $this->belongsTo(self::class, 'carer_contact_id');
+        return self::current()
+            ->whereIn('id', CarerLink::query()->current($on)->where('contact_id', $this->id)->select('carer_contact_id'))
+            ->orderBy('first_name')->orderBy('last_name')->orderBy('id')->get();
+    }
+
+    /**
+     * The people this contact looks after on the day (today when none is given).
+     *
+     * @return Collection<int, Contact>
+     */
+    public function caredFor(?CarbonImmutable $on = null): Collection
+    {
+        return self::current()
+            ->whereIn('id', CarerLink::query()->current($on)->where('carer_contact_id', $this->id)->select('contact_id'))
+            ->orderBy('first_name')->orderBy('last_name')->orderBy('id')->get();
+    }
+
+    /** Whether this contact looks after the other on the day: a current link, neither of them withdrawn. */
+    public function isCarerOf(Contact $other, ?CarbonImmutable $on = null): bool
+    {
+        return $this->withdrawn_at === null && $other->withdrawn_at === null && $this->id !== $other->id
+            && CarerLink::query()->current($on)->where('carer_contact_id', $this->id)->where('contact_id', $other->id)->exists();
     }
 
     /** @return HasMany<GroupMembership, $this> */

@@ -16,6 +16,7 @@ use Modules\Core\Contacts\LoginEmailRule;
 use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Logins\InviteUser;
 use Modules\Core\Models\Contact;
+use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
@@ -24,12 +25,13 @@ class PersonController extends Controller
 {
     public function show(Request $request, int $person)
     {
-        $person = Contact::current()->with('carer')->findOrFail($person);
+        $person = Contact::current()->findOrFail($person);
         Gate::authorize('see-person', $person);
 
         $viewer = $request->user();
         $isSelf = $person->id === $viewer->id;
-        $isCarer = $viewer->withdrawn_at === null && $person->carer_contact_id === $viewer->id;
+        $isCarer = $viewer->isCarerOf($person);
+        $canEdit = Gate::allows('edit-register');
 
         return view('register::people.show', [
             'person' => $person,
@@ -39,7 +41,12 @@ class PersonController extends Controller
             'owned' => LotOwner::current()->where('contact_id', $person->id)->with('lot')
                 ->orderByDesc('owned_from')->orderByDesc('id')->get(),
             'memberships' => $person->memberships()->with('group.parent')->get()->sortBy(fn ($m) => $m->group->label())->values(),
-            'children' => Contact::current()->where('carer_contact_id', $person->id)->orderBy('first_name')->get(),
+            'carers' => $person->carers(),
+            'children' => $person->caredFor(),
+            // The links themselves, past and present, for the Secretary and Treasurer to add, end or withdraw.
+            'carerLinks' => $canEdit ? CarerLink::query()->whereNull('withdrawn_at')->where('contact_id', $person->id)->with('carer')
+                ->orderByDesc('from')->orderByDesc('id')->get() : collect(),
+            'carerChoices' => $canEdit && ! $person->isOrganisation() ? $this->carerChoices($person) : collect(),
             'showContacts' => $isSelf || $isCarer || Gate::allows('view-contacts'),
             'showBirthDate' => $isSelf || Gate::allows('view-birthdates'),
         ]);
@@ -49,7 +56,7 @@ class PersonController extends Controller
     {
         Gate::authorize('edit-register');
 
-        return view('register::people.create', ['carers' => $this->carers(null)]);
+        return view('register::people.create');
     }
 
     public function store(Request $request): RedirectResponse
@@ -83,7 +90,6 @@ class PersonController extends Controller
 
         return view('register::people.edit', [
             'person' => $person,
-            'carers' => $this->carers($person),
             'groups' => Group::current()->with('parent')->get()->sortBy(fn (Group $g) => $g->label())->values(),
             'memberOf' => $person->memberships()->pluck('group_id')->all(),
         ]);
@@ -207,11 +213,14 @@ class PersonController extends Controller
     }
 
     /**
+     * Contacts who could look after the person: anyone current but the person and organisations.
+     *
      * @return Collection<int, Contact>
      */
-    private function carers(?Contact $except)
+    private function carerChoices(Contact $person)
     {
-        return Contact::current()->when($except, fn ($q) => $q->where('id', '!=', $except->id))
+        return Contact::current()->where('id', '!=', $person->id)
+            ->where(fn ($q) => $q->whereNull('organisation_name')->orWhere('organisation_name', ''))
             ->orderBy('last_name')->orderBy('first_name')->get();
     }
 
@@ -227,7 +236,6 @@ class PersonController extends Controller
             'mobile' => ['nullable', 'string', 'max:50'],
             'address' => ['nullable', 'string', 'max:500'],
             'birth_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
-            'carer_contact_id' => ['nullable', Rule::exists('contacts', 'id')->whereNull('withdrawn_at'), Rule::notIn([$person?->id])],
             'notes' => ['nullable', 'string', 'max:2000'],
         ], [
             'first_name.required' => 'A first name is needed.',
@@ -235,7 +243,6 @@ class PersonController extends Controller
             'email.email' => 'Give a valid email address.',
             'birth_date.date_format' => 'Give the birth date as year-month-day.',
             'birth_date.before_or_equal' => 'A birth date cannot be in the future.',
-            'carer_contact_id.not_in' => 'A person cannot be looked after by themselves.',
         ]);
 
         $out = [];
@@ -250,9 +257,6 @@ class PersonController extends Controller
             $value = trim((string) ($data[$key] ?? ''));
             // Emails are kept in lower case, as log-ins are.
             $out[$key] = $value === '' ? null : ($key === 'email' ? Str::lower($value) : $value);
-        }
-        if ($person === null || $request->exists('carer_contact_id')) {
-            $out['carer_contact_id'] = empty($data['carer_contact_id']) ? null : (int) $data['carer_contact_id'];
         }
 
         if ($out['first_name'] === '' || $out['last_name'] === '') {

@@ -6,6 +6,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
+use Modules\Register\Models\CarerLink;
 use Symfony\Component\HttpFoundation\Response;
 
 /** Someone who has not yet checked their details sees the welcome first. */
@@ -35,6 +36,7 @@ class WelcomeFirst
     public static function mustWelcome(int $userId): bool
     {
         return Contact::current()->whereKey($userId)
-            ->whereNull('details_confirmed_at')->whereNull('carer_contact_id')->exists();
+            ->whereNull('details_confirmed_at')
+            ->whereNotIn('id', CarerLink::query()->current()->select('contact_id'))->exists();
     }
 }

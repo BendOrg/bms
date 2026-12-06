@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
+use Modules\Register\Models\CarerLink;
 
 /**
  * @extends Factory<Contact>
@@ -60,18 +61,29 @@ class ContactFactory extends Factory
         ]);
     }
 
-    /** A child looked after by the given carer, with no log-in. */
+    /** A child looked after by the given carer (a carer link from their birth), with no log-in. */
     public function child(Contact $carer): static
     {
         return $this->state(fn (array $attributes) => [
             'birth_date' => now()->subYears(8)->toDateString(),
-            'carer_contact_id' => $carer->id,
             'access_level' => AccessLevel::None->value,
             'email' => null,
             'email_verified_at' => null,
             'password' => null,
             'remember_token' => null,
-        ]);
+        ])->caredForBy($carer);
+    }
+
+    /** Looked after by the given carer: a current carer link from the birth date, or from 2000 without one. */
+    public function caredForBy(Contact $carer): static
+    {
+        return $this->afterCreating(function (Contact $contact) use ($carer) {
+            CarerLink::factory()->create([
+                'contact_id' => $contact->id,
+                'carer_contact_id' => $carer->id,
+                'from' => $contact->birth_date?->toDateString() ?? '2000-01-01',
+            ]);
+        });
     }
 
     /** An organisation, written to through the factory's person, with no log-in. */

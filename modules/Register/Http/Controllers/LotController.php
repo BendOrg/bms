@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Modules\Core\Settings\MissingPolicySetting;
+use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -44,6 +45,8 @@ class LotController extends Controller
             'owners' => LotOwner::current()->where('lot_id', $lot->id)->with('contact')
                 ->orderByDesc('owned_from')->orderByDesc('id')->get(),
             'households' => $households,
+            // People looked after by a carer today, for the "looked after" badge.
+            'lookedAfter' => CarerLink::query()->current()->pluck('contact_id')->all(),
             'today' => $on->toDateString(),
             'owing' => $owing,
             'roleHelp' => $roleHelp,

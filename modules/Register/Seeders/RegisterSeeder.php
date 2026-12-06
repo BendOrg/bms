@@ -7,6 +7,7 @@ use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicySetting;
 use Modules\Core\Seeders\CoreSeeder;
+use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\ChangeRequest;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
@@ -103,9 +104,12 @@ class RegisterSeeder extends Seeder
 
         // Made-up people with no log-in.
         $child = $this->made('Child', 'Fiction', birth: '2018-04-09');
-        $child->carer_contact_id = $linked[0]->id;
         $child->details_confirmed_at = null;
         $child->save();
+        // Both parents look after the child, one of them from off Bend.
+        $this->cares($child, $linked[0], '2018-04-09');
+        $otherParent = $this->made('Parent', 'Elsewhere');
+        $this->cares($child, $otherParent, '2018-04-09');
         $this->occupy($child, $homes[0], 'family', '2021-03-01');
 
         $partner = $this->made('Partner', 'Placeholder');
@@ -257,6 +261,15 @@ class RegisterSeeder extends Seeder
         $owner->contact_id = $contact->id;
         $owner->owned_from = $from;
         $owner->save();
+    }
+
+    private function cares(Contact $contact, Contact $carer, string $from): void
+    {
+        $link = new CarerLink;
+        $link->contact_id = $contact->id;
+        $link->carer_contact_id = $carer->id;
+        $link->from = $from;
+        $link->save();
     }
 
     private function group(string $kind, string $name): Group

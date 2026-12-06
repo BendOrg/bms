@@ -42,7 +42,7 @@ it('lets anyone see their own person, and the roll viewers see everyone', functi
 it('does not let a withdrawn carer or a withdrawn cared-for person grant see-person', function () {
     $user = Contact::factory()->level(AccessLevel::Neighbour)->create();
     $carer = $user;
-    $child = Contact::factory()->create(['carer_contact_id' => $carer->id]);
+    $child = Contact::factory()->caredForBy($carer)->create();
 
     expect(Gate::forUser($user)->allows('see-person', $child))->toBeTrue();
 
@@ -51,7 +51,7 @@ it('does not let a withdrawn carer or a withdrawn cared-for person grant see-per
 
     $user2 = Contact::factory()->level(AccessLevel::Neighbour)->create();
     $carer2 = $user2;
-    $child2 = Contact::factory()->create(['carer_contact_id' => $carer2->id]);
+    $child2 = Contact::factory()->caredForBy($carer2)->create();
     $carer2->withdraw('Entered by mistake');
 
     expect(Gate::forUser($user2->fresh())->allows('see-person', $child2->fresh()))->toBeFalse();

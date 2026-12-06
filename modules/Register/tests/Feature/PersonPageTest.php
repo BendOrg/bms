@@ -41,7 +41,7 @@ it('turns a neighbour away from a person who is not theirs (403) and shows them 
 it('shows a person to whoever looks after them', function () {
     $user = personUser(AccessLevel::Neighbour);
     $me = $user;
-    $child = Contact::factory()->create(['carer_contact_id' => $me->id, 'first_name' => 'Little', 'last_name' => 'One', 'phone' => '0400 999 999']);
+    $child = Contact::factory()->caredForBy($me)->create(['first_name' => 'Little', 'last_name' => 'One', 'phone' => '0400 999 999']);
 
     $this->get("/register/people/{$child->id}")->assertOk()->assertSee('0400 999 999');
     $this->get("/register/people/{$me->id}")->assertOk()->assertSee('Little One');

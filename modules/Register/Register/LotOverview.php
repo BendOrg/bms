@@ -2,8 +2,10 @@
 
 namespace Modules\Register\Register;
 
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
+use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\ChangeRequest;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
@@ -63,6 +65,7 @@ class LotOverview
         $residents = $this->where->residentsByHousehold($on);
 
         $now = $residents->flatten()->filter(fn ($o) => $households->contains($o->household_id))->pluck('contact')->unique('id');
+        $lookedAfter = CarerLink::query()->current(CarbonImmutable::parse($on->toDateString()))->pluck('contact_id')->all();
 
         return [
             'lots' => Lot::current()->count(),
@@ -72,7 +75,7 @@ class LotOverview
             'final_accounts' => FinalAccount::current()->whereNull('done_on')->count(),
             'corrections' => ChangeRequest::current()->whereNull('done_on')->count(),
             // People looked after by someone are not asked to confirm their own details.
-            'unconfirmed' => $now->filter(fn ($p) => $p->withdrawn_at === null && $p->details_confirmed_at === null && $p->carer_contact_id === null)->count(),
+            'unconfirmed' => $now->filter(fn ($p) => $p->withdrawn_at === null && $p->details_confirmed_at === null && ! in_array($p->id, $lookedAfter, true))->count(),
         ];
     }
 

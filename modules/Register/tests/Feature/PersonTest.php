@@ -49,7 +49,8 @@ it('links a contact to a carer', function () {
     $carer = Contact::factory()->create();
     $child = Contact::factory()->child($carer)->create();
 
-    expect($child->carer->is($carer))->toBeTrue()
+    expect($child->carers()->pluck('id')->all())->toBe([$carer->id])
+        ->and($carer->caredFor()->pluck('id')->all())->toBe([$child->id])
         ->and($child->birth_date->age)->toBeLessThan(18)
         ->and($child->access_level)->toBe(AccessLevel::None);
 });

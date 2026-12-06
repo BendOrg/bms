@@ -101,7 +101,7 @@ it('counts the tiles', function () {
     $unconfirmed = Contact::factory()->create(['details_confirmed_at' => null]);
     Occupancy::factory()->create(['contact_id' => $unconfirmed->id, 'household_id' => $household->id, 'role' => 'family']);
     // Looked after by someone: not asked to confirm.
-    $child = Contact::factory()->create(['carer_contact_id' => $person->id, 'details_confirmed_at' => null]);
+    $child = Contact::factory()->caredForBy($person)->create(['details_confirmed_at' => null]);
     Occupancy::factory()->create(['contact_id' => $child->id, 'household_id' => $household->id, 'role' => 'family']);
     // Moved out: not a resident now.
     $gone = Contact::factory()->create(['details_confirmed_at' => null]);
