@@ -1,0 +1,75 @@
+<?php
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Modules\Core\Access\AccessLevel;
+use Modules\Core\Mail\Invitation;
+use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
+
+uses(RefreshDatabase::class);
+
+// The first log-in on an empty production database: nothing else can make one there.
+
+it('creates one invited log-in on an empty system and sends the invitation', function () {
+    Mail::fake();
+
+    $this->artisan('bms:first-login', ['email' => 'First.Officer@Example.test', 'first_name' => 'Made-up', 'last_name' => 'Officer'])
+        ->expectsOutputToContain('first.officer@example.test')
+        ->assertSuccessful();
+
+    $contact = Contact::query()->sole();
+    expect($contact->email)->toBe('first.officer@example.test')
+        ->and($contact->access_level)->toBe(AccessLevel::Treasurer)
+        ->and($contact->invited_at)->not->toBeNull()
+        ->and($contact->password_set_at)->toBeNull();
+    Mail::assertSent(Invitation::class, fn (Invitation $mail) => $mail->hasTo('first.officer@example.test') && str_contains($mail->url, '/password/set/'));
+    expect(AuditEntry::query()->where('action', 'create')->where('subject_id', $contact->id)->count())->toBe(1)
+        ->and(AuditEntry::query()->where('action', 'invite')->where('subject_id', $contact->id)->count())->toBe(1);
+});
+
+it('gives the secretary level when asked', function () {
+    Mail::fake();
+
+    $this->artisan('bms:first-login', ['email' => 'secretary@example.test', 'first_name' => 'Made-up', 'last_name' => 'Secretary', 'level' => 'secretary'])
+        ->assertSuccessful();
+
+    expect(Contact::query()->sole()->access_level)->toBe(AccessLevel::Secretary);
+});
+
+it('refuses once any log-in exists', function () {
+    Mail::fake();
+    Contact::factory()->level(AccessLevel::Neighbour)->create();
+
+    $this->artisan('bms:first-login', ['email' => 'first@example.test', 'first_name' => 'Made-up', 'last_name' => 'Officer'])
+        ->expectsOutputToContain('already has a log-in')
+        ->assertFailed();
+
+    expect(Contact::query()->count())->toBe(1);
+    Mail::assertNothingSent();
+});
+
+it('refuses other levels and a bad email', function (array $arguments) {
+    Mail::fake();
+
+    $this->artisan('bms:first-login', $arguments + ['email' => 'first@example.test', 'first_name' => 'Made-up', 'last_name' => 'Officer'])
+        ->assertFailed();
+
+    expect(Contact::query()->count())->toBe(0);
+    Mail::assertNothingSent();
+})->with([
+    'neighbour' => [['level' => 'neighbour']],
+    'auditor' => [['level' => 'auditor']],
+    'unknown level' => [['level' => 'king']],
+    'bad email' => [['email' => 'not-an-email']],
+]);
+
+it('makes no log-in when the invitation cannot be sent, so it can be run again', function () {
+    Mail::shouldReceive('to')->andThrow(new RuntimeException('Made-up mail failure'));
+
+    $this->artisan('bms:first-login', ['email' => 'first@example.test', 'first_name' => 'Made-up', 'last_name' => 'Officer'])
+        ->expectsOutputToContain('no log-in was made')
+        ->assertFailed();
+
+    expect(Contact::query()->count())->toBe(0);
+});

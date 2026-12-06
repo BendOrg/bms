@@ -8,8 +8,8 @@ use Modules\Core\Models\Contact;
 use RuntimeException;
 
 /**
- * Made-up log-ins: one per access level and nothing else. Nobody starts as a former resident;
- * the register's demo data adds one.
+ * Made-up log-ins, one for each access level except Former resident (eight), and nothing else.
+ * Nobody starts as a former resident: the register's demo data adds one.
  * Every address ends in @example.test. All share the password in SEED_PASSWORD.
  */
 class CoreSeeder extends Seeder

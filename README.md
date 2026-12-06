@@ -37,7 +37,7 @@ You need Docker, Git and a terminal. You do not need PHP, Composer or Node on yo
    ./vendor/bin/sail up -d
    ```
 
-5. Set up the application and its database, with one made-up log-in per access level. If the database says it is not ready, wait a few seconds after step 4 and try again.
+5. Set up the application and its database, with eight made-up log-ins, one for each access level except Former resident. If the database says it is not ready, wait a few seconds after step 4 and try again.
 
    ```sh
    ./vendor/bin/sail artisan key:generate

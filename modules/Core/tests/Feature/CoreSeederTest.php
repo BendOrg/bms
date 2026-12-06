@@ -23,7 +23,7 @@ function seedPassword(): string
 
 beforeEach(fn () => config(['bms.seed_password' => seedPassword()]));
 
-it('makes one log-in per access level and nothing else', function () {
+it('makes one log-in for each access level except Former resident, and nothing else', function () {
     $this->seed(CoreSeeder::class);
 
     // Nobody starts as a former resident: the nightly job sets that level when someone leaves.
