@@ -50,13 +50,13 @@
             $managesGroup = $managedIds->contains($group->id);
             $taskCount = $groupProjects->sum(fn ($p) => $p->tasks->count());
         @endphp
-        <x-collapsible-section :summary="$groupProjects->count().' '.Str::plural('project', $groupProjects->count()).', '.$taskCount.' open '.Str::plural('task', $taskCount)">
+        <x-collapsible-section id="group-{{ $group->id }}" :summary="$groupProjects->count().' '.Str::plural('project', $groupProjects->count()).', '.$taskCount.' open '.Str::plural('task', $taskCount)">
         <x-slot:heading>{{ $group->label() }}</x-slot:heading>
         @if ($groupProjects->isEmpty())
             <p class="text-sm text-bend-soft">No projects yet.</p>
         @endif
         @foreach ($groupProjects as $project)
-            <x-card class="mb-4" padding="sm">
+            <x-card class="mb-4" padding="sm" id="project-{{ $project->id }}">
                 <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <h3 class="text-lg font-semibold text-bend-teal-dark">{{ $project->name }}</h3>
                     @if ($managesGroup)

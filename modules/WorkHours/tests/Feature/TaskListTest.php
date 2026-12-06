@@ -101,7 +101,7 @@ it('lists a neighbour\'s new task at once, not yet approved', function () {
     [$neighbour] = tlResident();
 
     $this->actingAs($neighbour)->post("/work-hours/projects/{$project->id}/tasks", ['name' => 'Weed the made-up strip', 'scope' => 'Not the planted windbreak strip'])
-        ->assertRedirect('/work-hours/tasks');
+        ->assertRedirect("/work-hours/tasks#project-{$project->id}");
 
     $task = Task::query()->where('name', 'Weed the made-up strip')->sole();
     expect($task->status)->toBe('listed')
@@ -137,7 +137,7 @@ it('approves a task a convenor of the group adds', function () {
     $project = Project::factory()->create();
     $convenor = tlConvenor($project->group);
 
-    $this->actingAs($convenor)->post("/work-hours/projects/{$project->id}/tasks", ['name' => 'Made-up convenor task'])->assertRedirect('/work-hours/tasks');
+    $this->actingAs($convenor)->post("/work-hours/projects/{$project->id}/tasks", ['name' => 'Made-up convenor task'])->assertRedirect("/work-hours/tasks#project-{$project->id}");
 
     $task = Task::query()->where('name', 'Made-up convenor task')->sole();
     expect($task->approved_by)->toBe($convenor->id)
@@ -251,14 +251,14 @@ it('lets a convenor add and complete a project; a completed project\'s tasks lea
     $group = Group::factory()->create(['name' => 'Made-up gardeners']);
     $convenor = tlConvenor($group);
 
-    $this->actingAs($convenor)->post('/work-hours/projects', ['group_id' => $group->id, 'name' => 'Made-up orchard'])->assertRedirect('/work-hours/tasks');
+    $this->actingAs($convenor)->post('/work-hours/projects', ['group_id' => $group->id, 'name' => 'Made-up orchard'])->assertRedirectContains('/work-hours/tasks#project-');
     $project = Project::query()->where('name', 'Made-up orchard')->sole();
     expect($project->group_id)->toBe($group->id);
     Task::factory()->create(['project_id' => $project->id, 'name' => 'Made-up pruning']);
 
     $this->get('/work-hours/tasks')->assertSee('Made-up orchard')->assertSee('Made-up pruning');
 
-    $this->post("/work-hours/projects/{$project->id}/complete")->assertRedirect('/work-hours/tasks');
+    $this->post("/work-hours/projects/{$project->id}/complete")->assertRedirect("/work-hours/tasks#group-{$group->id}");
 
     $project->refresh();
     expect($project->completed_at)->not->toBeNull()->and($project->completed_by)->toBe($convenor->id);
@@ -271,8 +271,8 @@ it('lets the Treasurer and Secretary review tasks in any group', function () {
     $closing = tlUnapproved($project, User::factory()->create());
     [$secretary] = tlResident(AccessLevel::Secretary);
 
-    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create())->post("/work-hours/tasks/{$task->id}/approve")->assertRedirect('/work-hours/tasks');
-    $this->actingAs($secretary)->post("/work-hours/tasks/{$closing->id}/close")->assertRedirect('/work-hours/tasks');
+    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create())->post("/work-hours/tasks/{$task->id}/approve")->assertRedirect("/work-hours/tasks#project-{$project->id}");
+    $this->actingAs($secretary)->post("/work-hours/tasks/{$closing->id}/close")->assertRedirect("/work-hours/tasks#project-{$project->id}");
 
     expect($task->fresh()->approved_at)->not->toBeNull()->and($closing->fresh()->status)->toBe('closed');
 });

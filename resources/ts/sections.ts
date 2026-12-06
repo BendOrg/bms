@@ -6,16 +6,18 @@ function sections(): HTMLDetailsElement[] {
 }
 
 function openForHash(): void {
+    // After a save the server sends us back to /page#the-thing-saved; a form that
+    // came back with an error is marked data-return-here instead.
     const id = decodeURIComponent(window.location.hash.slice(1));
-    if (id === '') {
+    const target = id === '' ? document.querySelector('[data-return-here]') : document.getElementById(id);
+    if (!target) {
         return;
     }
-    const target = document.getElementById(id);
-    const section = target?.closest<HTMLDetailsElement>('details[data-section]');
-    if (target && section && !section.open) {
+    const section = target.closest<HTMLDetailsElement>('details[data-section]');
+    if (section) {
         section.open = true;
-        target.scrollIntoView();
     }
+    target.scrollIntoView({ block: id === '' ? 'center' : 'start' });
 }
 
 function updateToggles(): void {

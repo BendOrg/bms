@@ -23,3 +23,12 @@ it('shows each group as a closed section with its project and task counts', func
     expect($html)->not->toContain('<details data-section open');
     expect($html)->toMatch('/<summary[^>]*>.*'.preg_quote(e($group->label()), '/').'.*1 project.*3 open tasks/s');
 });
+
+it('gives each group section and project card an id to come back to', function () {
+    $project = Project::factory()->create();
+    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create());
+
+    $html = $this->get('/work-hours/tasks')->getContent();
+
+    expect($html)->toContain('id="group-'.$project->group_id.'"')->toContain('id="project-'.$project->id.'"');
+});

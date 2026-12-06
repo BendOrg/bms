@@ -90,7 +90,7 @@ class PolicySettingsController extends Controller
             $line->save();
         }, 3);
 
-        return redirect('/settings')->with('status', "{$definition->label}: new line added from {$data['effective_from']}.");
+        return redirect("/settings#setting-{$definition->key}")->with('status', "{$definition->label}: new line added from {$data['effective_from']}.");
     }
 
     public function withdraw(Request $request, PolicySetting $setting)
@@ -107,7 +107,7 @@ class PolicySettingsController extends Controller
             $fresh->withdraw(trim($data['reason']));
         }, 3);
 
-        return redirect('/settings')->with('status', 'The line was withdrawn.');
+        return redirect("/settings#setting-{$setting->setting_key}")->with('status', 'The line was withdrawn.');
     }
 
     /**

@@ -36,7 +36,7 @@ beforeEach(function () {
 it('lets the treasurer add a line and writes an audit entry', function () {
     $treasurer = settingsUser(AccessLevel::Treasurer);
 
-    $this->post('/settings', validLine())->assertRedirect('/settings')->assertSessionHasNoErrors();
+    $this->post('/settings', validLine())->assertRedirect('/settings#setting-wh.rate_dollars')->assertSessionHasNoErrors();
 
     $line = PolicySetting::query()->firstOrFail();
     expect($line->value)->toBe('25')->and($line->created_by)->toBe($treasurer->id);
@@ -98,7 +98,7 @@ it('withdraws a wrong line with a reason and audits it', function () {
     $this->patch("/settings/{$line->id}/withdraw", ['reason' => ''])->assertSessionHasErrors('reason');
     expect($line->refresh()->withdrawn_at)->toBeNull();
 
-    $this->patch("/settings/{$line->id}/withdraw", ['reason' => 'Typed 99 for 25'])->assertRedirect('/settings');
+    $this->patch("/settings/{$line->id}/withdraw", ['reason' => 'Typed 99 for 25'])->assertRedirect("/settings#setting-{$line->setting_key}");
     $line->refresh();
     expect($line->withdrawn_at)->not->toBeNull()->and($line->withdrawal_reason)->toBe('Typed 99 for 25');
     expect(AuditEntry::query()->where('action', 'withdraw')->count())->toBe(1);

@@ -66,7 +66,7 @@ class TaskListController extends Controller
 
         $task = $addTask->handle($request->user(), $project, $data['name'], $data['scope'] ?? null);
 
-        return redirect('/work-hours/tasks')->with('status', $task->approved_at !== null
+        return redirect("/work-hours/tasks#project-{$project->id}")->with('status', $task->approved_at !== null
             ? "The task \"{$task->name}\" is on the list."
             : "The task \"{$task->name}\" is on the list. The group's convenors have been told about it.");
     }
@@ -114,6 +114,6 @@ class TaskListController extends Controller
             ]);
         }
 
-        return redirect('/work-hours/tasks')->with('status', $done);
+        return redirect("/work-hours/tasks#project-{$task->project_id}")->with('status', $done);
     }
 }

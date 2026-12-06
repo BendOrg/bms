@@ -103,3 +103,14 @@ it('shows the withdraw form open with its message when the reason was missing', 
     expect($html)->toContain('Give a reason for withdrawing this line.');
     expect($line->refresh()->withdrawn_at)->toBeNull();
 });
+
+it('marks the form that came back with an error so the page can scroll to it', function () {
+    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create());
+
+    $html = $this->followingRedirects()->from('/settings')
+        ->post('/settings', ['setting_key' => 'zz.rate', 'value' => 'abc', 'effective_from' => '2020-01-01', 'decision_ref' => 'x'])
+        ->getContent();
+
+    expect(substr_count($html, 'data-return-here'))->toBe(1);
+    expect($html)->toMatch('/id="new-line-zz\.rate"[^>]*data-return-here/');
+});

@@ -1,6 +1,6 @@
 @php($mine = old('setting_key') === $def->key)
 {{-- Hidden until a Supersede or "Add the first line" button opens it (resources/ts/setting-lines.ts). It comes back open after a failed save. --}}
-<form method="POST" action="/settings" id="new-line-{{ $def->key }}" @if (! $mine) hidden @endif data-new-line
+<form method="POST" action="/settings" id="new-line-{{ $def->key }}" @if (! $mine) hidden @endif @if ($mine && $errors->any()) data-return-here @endif data-new-line
     class="mt-3 flex flex-wrap items-end gap-2 border-t border-bend-line pt-3 text-sm print:hidden">
     @csrf
     <input type="hidden" name="setting_key" value="{{ $def->key }}">

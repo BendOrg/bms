@@ -54,7 +54,7 @@
                                                         <x-button type="button" variant="secondary" size="sm" data-withdraw-open="withdraw-{{ $line->id }}" :hidden="$withdrawing">Withdraw</x-button>
                                                     </div>
                                                     {{-- Hidden until the Withdraw button opens it (resources/ts/setting-lines.ts); open again after a failed withdrawal. --}}
-                                                    <form method="POST" action="/settings/{{ $line->id }}/withdraw" id="withdraw-{{ $line->id }}" @if (! $withdrawing) hidden @endif
+                                                    <form method="POST" action="/settings/{{ $line->id }}/withdraw" id="withdraw-{{ $line->id }}" @if (! $withdrawing) hidden @else data-return-here @endif
                                                         class="mt-2 flex flex-wrap items-center gap-1 print:hidden">
                                                         @csrf @method('PATCH')
                                                         <input type="hidden" name="withdraw_line" value="{{ $line->id }}">
