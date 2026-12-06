@@ -180,10 +180,10 @@ it('puts the unapproved link and total on the overview for those who may see rep
 it('gives the Secretary a GM reports link that opens the current period\'s summary', function () {
     $secretary = rpUser(AccessLevel::Secretary);
 
-    $this->actingAs($secretary)->get('/holidays')->assertSee('href="/work-hours/reports"', false);
+    $this->actingAs($secretary)->get('/')->assertSee('href="/work-hours/reports"', false);
     $this->actingAs($secretary)->get('/work-hours/reports')->assertRedirect('/work-hours/periods/2027-01-01/summary');
     $this->actingAs(rpUser(AccessLevel::Neighbour))->get('/work-hours/reports')->assertForbidden();
-    $this->actingAs(rpUser(AccessLevel::Neighbour))->get('/holidays')->assertDontSee('href="/work-hours/reports"', false);
+    $this->actingAs(rpUser(AccessLevel::Neighbour))->get('/')->assertDontSee('href="/work-hours/reports"', false);
 });
 
 it('tells the meeting that hours on unapproved tasks count already', function () {

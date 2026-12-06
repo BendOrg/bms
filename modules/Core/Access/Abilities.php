@@ -17,8 +17,6 @@ class Abilities
 
         Gate::define('manage-settings', fn (User $user) => self::is($user, AccessLevel::Treasurer));
 
-        Gate::define('manage-holidays', fn (User $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper));
-
         Gate::define('view-audit', fn (User $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Auditor));
 
         Gate::define('view-settings', fn (User $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Auditor));

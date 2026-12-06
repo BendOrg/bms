@@ -3,7 +3,6 @@
 @section('content')
     <x-page-heading>Policy settings</x-page-heading>
     <p class="mb-6 text-sm text-bend-soft">Each rule is a dated line with the decision that set it. A change is a new line; a wrong line is withdrawn with a reason, never edited. Earlier periods keep the value in force at their start.</p>
-    <p class="mb-6 text-sm"><a href="/holidays" class="text-bend-teal underline">Public holidays</a></p>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
     @endif

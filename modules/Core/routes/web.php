@@ -5,7 +5,6 @@ use Modules\Core\Http\Controllers\AuditTrailController;
 use Modules\Core\Http\Controllers\LoginController;
 use Modules\Core\Http\Controllers\LoginsController;
 use Modules\Core\Http\Controllers\PolicySettingsController;
-use Modules\Core\Http\Controllers\PublicHolidaysController;
 use Modules\Core\Http\Controllers\SetPasswordController;
 
 Route::get('/login', [LoginController::class, 'show'])->name('login');
@@ -29,7 +28,4 @@ Route::middleware('auth')->group(function () {
     Route::get('/audit', [AuditTrailController::class, 'index']);
     Route::get('/audit.csv', [AuditTrailController::class, 'csv']);
 
-    Route::get('/holidays', [PublicHolidaysController::class, 'index']);
-    Route::post('/holidays', [PublicHolidaysController::class, 'store']);
-    Route::patch('/holidays/{holiday}/withdraw', [PublicHolidaysController::class, 'withdraw']);
 });
