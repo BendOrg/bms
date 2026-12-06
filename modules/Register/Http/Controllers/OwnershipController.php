@@ -44,7 +44,7 @@ class OwnershipController extends Controller
             'contact_id' => ['required_if:owner_kind,person', 'nullable', $currentPerson],
             'organisation_id' => ['nullable', Rule::exists('organisations', 'id')->whereNull('withdrawn_at')],
             'organisation_name' => ['nullable', 'string', 'max:120'],
-            'contact_id' => ['nullable', $currentPerson],
+            'organisation_contact_id' => ['nullable', $currentPerson],
             'owned_from' => ['required', 'date_format:Y-m-d'],
         ], [
             'mode.required' => 'Say whether the new owner replaces the current owners or is also an owner.',
@@ -94,7 +94,7 @@ class OwnershipController extends Controller
                 if (empty($organisationId)) {
                     $organisation = new Organisation;
                     $organisation->name = trim($data['organisation_name']);
-                    $organisation->contact_id = $data['contact_id'] ?: null;
+                    $organisation->contact_id = ($data['organisation_contact_id'] ?? null) ?: null;
                     $organisation->save();
                     $organisationId = $organisation->id;
                 }

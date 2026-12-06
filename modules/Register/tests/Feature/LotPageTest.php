@@ -124,6 +124,32 @@ it('refuses an agreement with no version or a bad date', function () {
     expect(ElectricityAgreement::count())->toBe(0);
 });
 
+it('asks for the new owner when a person owner is posted without one', function () {
+    lotUser(AccessLevel::Secretary);
+    $lot = Lot::factory()->create();
+
+    $this->post("/register/lots/{$lot->id}/owners", ['mode' => 'add', 'owner_kind' => 'person', 'contact_id' => '', 'organisation_contact_id' => '', 'owned_from' => '2026-05-01'])
+        ->assertSessionHasErrors(['contact_id' => 'Choose the new owner.']);
+    expect(LotOwner::where('lot_id', $lot->id)->exists())->toBeFalse();
+});
+
+it('records a person owner as the form sends it, with the empty organisation contact field too', function () {
+    lotUser(AccessLevel::Secretary);
+    $lot = Lot::factory()->create();
+    $buyer = Contact::factory()->create();
+
+    $form = $this->get("/register/lots/{$lot->id}/owners")->assertOk()->getContent();
+    expect(substr_count($form, 'name="contact_id"'))->toBe(1)
+        ->and(substr_count($form, 'name="organisation_contact_id"'))->toBe(1);
+
+    $this->post("/register/lots/{$lot->id}/owners", [
+        'mode' => 'add', 'owner_kind' => 'person', 'contact_id' => $buyer->id,
+        'organisation_id' => '', 'organisation_name' => '', 'organisation_contact_id' => '', 'owned_from' => '2026-05-01',
+    ])->assertRedirect("/register/lots/{$lot->id}")->assertSessionHasNoErrors();
+
+    expect(LotOwner::where('lot_id', $lot->id)->sole()->contact_id)->toBe($buyer->id);
+});
+
 it('changes the owner: the old ownership ends on the new start date and both show', function () {
     lotUser(AccessLevel::Secretary);
     $lot = Lot::factory()->create();
@@ -162,7 +188,7 @@ it('makes an organisation the new owner, with a contact person', function () {
     $contact = Contact::factory()->create();
 
     $this->post("/register/lots/{$lot->id}/owners", [
-        'mode' => 'replace', 'owner_kind' => 'organisation', 'organisation_name' => 'Made-up Trust', 'contact_id' => $contact->id, 'owned_from' => '2026-05-01',
+        'mode' => 'replace', 'owner_kind' => 'organisation', 'organisation_name' => 'Made-up Trust', 'organisation_contact_id' => $contact->id, 'owned_from' => '2026-05-01',
     ])->assertSessionHasNoErrors();
 
     $org = Organisation::sole();

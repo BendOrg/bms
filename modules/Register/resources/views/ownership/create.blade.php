@@ -52,10 +52,10 @@
                     @endforeach
                 </x-input>
                 <x-input label="Name of a new organisation" name="organisation_name" maxlength="120" :value="old('organisation_name')" full />
-                <x-input label="Contact person (for a new organisation)" type="select" name="contact_id" full>
+                <x-input label="Contact person (for a new organisation)" type="select" name="organisation_contact_id" full>
                     <option value="">No contact person</option>
                     @foreach ($people as $person)
-                        <option value="{{ $person->id }}" @selected((string) old('contact_id') === (string) $person->id)>{{ $person->last_name }}, {{ $person->first_name }}</option>
+                        <option value="{{ $person->id }}" @selected((string) old('organisation_contact_id') === (string) $person->id)>{{ $person->last_name }}, {{ $person->first_name }}</option>
                     @endforeach
                 </x-input>
             </fieldset>
