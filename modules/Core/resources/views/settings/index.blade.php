@@ -7,9 +7,18 @@
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
     @endif
+    @if (count($groups) > 1)
+        <p class="mb-3 text-sm print:hidden"><button type="button" data-sections-toggle class="text-bend-teal underline">Open all</button></p>
+    @endif
     @forelse ($groups as $module => $entries)
-        <section class="mb-10">
-            <x-section-heading :tone="['orange', 'teal', 'amber', 'leaf'][$loop->index % 4]" class="uppercase tracking-wide">{{ $module }}</x-section-heading>
+        @php
+            $count = count($entries);
+            $notSet = collect($entries)->where('now', null)->count();
+            $hasError = $errors->any() && collect($entries)->contains(fn ($e) => $e['definition']->key === old('setting_key'));
+        @endphp
+        <x-collapsible-section :tone="['orange', 'teal', 'amber', 'leaf'][$loop->index % 4]" :open="$hasError"
+            :summary="$count.' '.Str::plural('setting', $count).($notSet > 0 ? ', '.$notSet.' not set' : '')">
+            <x-slot:heading class="uppercase tracking-wide">{{ ['workhours' => 'Work hours'][$module] ?? $module }}</x-slot:heading>
             @foreach ($entries as $entry)
                 @php($def = $entry['definition'])
                 <x-card tone="teal" class="mb-4" id="setting-{{ $def->key }}">
@@ -58,7 +67,7 @@
                     @endcan
                 </x-card>
             @endforeach
-        </section>
+        </x-collapsible-section>
     @empty
         <p class="text-sm text-bend-soft">No module has defined any settings yet.</p>
     @endforelse

@@ -41,12 +41,17 @@
         </x-card>
     @endif
 
+    @if ($groups->count() > 1)
+        <p class="mb-3 text-sm print:hidden"><button type="button" data-sections-toggle class="text-bend-teal underline">Open all</button></p>
+    @endif
     @forelse ($groups as $group)
-        <x-section-heading>{{ $group->label() }}</x-section-heading>
         @php
             $groupProjects = $projects->get($group->id, collect());
             $managesGroup = $managedIds->contains($group->id);
+            $taskCount = $groupProjects->sum(fn ($p) => $p->tasks->count());
         @endphp
+        <x-collapsible-section :summary="$groupProjects->count().' '.Str::plural('project', $groupProjects->count()).', '.$taskCount.' open '.Str::plural('task', $taskCount)">
+        <x-slot:heading>{{ $group->label() }}</x-slot:heading>
         @if ($groupProjects->isEmpty())
             <p class="text-sm text-bend-soft">No projects yet.</p>
         @endif
@@ -85,6 +90,7 @@
                 @endif
             </x-card>
         @endforeach
+        </x-collapsible-section>
     @empty
         <p class="text-sm text-bend-soft">No group has a project yet.</p>
     @endforelse
