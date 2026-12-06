@@ -67,10 +67,8 @@ We follow two of Carsten's decisions where the prototype differs. Hours are set 
 | `wh.org_passon` | choice: worked, received, none | worked |
 | `wh.org_passon_to` | text | BENCH |
 | `wh.billing_on` | yes/no | yes |
-| `wh.board_nudge` | yes/no | yes |
-| `wh.board_flag_over_percent` | number | 50 |
 
-`wh.max_hours_per_day` and `wh.board_flag_over_percent` (how far over its estimate a board claim may go before the convenor's email flags it) are new: the prototype had both in the code. The prototype's `wh.task_approver` is gone, because tasks no longer wait for a yes. The values in the right-hand column go into the made-up seed data only; the real values and their decisions are typed in on production.
+`wh.max_hours_per_day` is new: the prototype had it in the code. (`wh.board_flag_over_percent` was dropped in #70: a claim over its estimate gets a marker wherever jobs are listed, and no email flag.) The prototype's `wh.task_approver` is gone, because tasks no longer wait for a yes. The values in the right-hand column go into the made-up seed data only; the real values and their decisions are typed in on production.
 
 The period settings (`wh.period_months`, `wh.period_starts`) are checked when saved: the starts must be evenly spaced and, with the length, cover the year without gaps or overlaps, and a new value may only start on the first day of a period (builder's call, to keep periods well defined).
 
@@ -131,7 +129,7 @@ When someone adds a task, or posts a job on the board, it is listed at once and 
 
 A task added by one of the group's convenors, the Treasurer or the Secretary is approved as it is added, since they are the ones who would approve it; no email goes out. Approval does not change whether hours count: hours on a task nobody has approved still count. What approval gives is a record, so the GM can see how much work went on tasks no convenor ever looked at (see the report below). A task can be declined while its period can still be recorded (the cut-off below); after that only the Treasurer and Secretary can decline or withdraw. The Treasurer and Secretary can do everything a convenor can, for any group. Projects are added and completed by a group's convenors, the Treasurer or the Secretary; a completed project leaves the lists but its hours still count.
 
-How the job board works: a group's member, or anyone, posts a job under one of the group's projects or its "General jobs" project (made when first needed), and the convenors are emailed as for a task. A neighbour takes it, then claims it with the date finished and the total hours; the claim creates an entry for them on the job's task, which counts at once. The group can check it as done, or say "not finished yet" with a note, which withdraws the claim's entry and gives the job back. A claim well over the estimate is flagged in the convenor's email. Nobody checks their own job. Board tasks are not offered in the ordinary record form.
+How the job board works: a group's member, or anyone, posts a job under one of the group's projects or its "General jobs" project (made when first needed), and the convenors are emailed as for a task. A neighbour takes it, then claims it with the date finished and the total hours; the claim creates an entry for them on the job's task, which counts at once. The group can check it as done, or say "not finished yet" with a note, which withdraws the claim's entry and gives the job back. A claim over the estimate gets an "Over estimate" marker wherever the job is listed. Nobody checks their own job. Board tasks are not offered in the ordinary record form.
 
 Emails are Laravel mailables sent the way the log-in invitations are sent today. If the convenors find one email per task too many, a daily summary can replace it later.
 
@@ -163,7 +161,7 @@ Exemptions (builder's call): the decision reference is short free text (up to 80
 
 ## Pages
 
-1. **Work hours** (`/work-hours`): this period's hours done out of owed, with a bar, what is left and why, and the entries, including hours someone else did for you. The job board nudge sits here when `wh.board_nudge` is on.
+1. **Work hours** (`/work-hours`): this period's hours done out of owed, with a bar, what is left and why, and the entries, including hours someone else did for you. When hours are left and the job board has open jobs, a line points to the job board (it was a setting, `wh.board_nudge`, until #69).
 2. **Record time** (`/work-hours/record`): date (no future dates; not before the earliest open date, which follows `wh.cutoff_days`), a task from the lists or a new task under a group's project, hours, note, "these hours count for someone else", and "count these hours in" when carry-over allows. The double-entry checks run before saving.
 3. **Task lists** (`/work-hours/tasks`): per group, projects and tasks; add a task; for convenors, tasks not yet approved, with approve, decline and close.
 4. **Period overview** (`/work-hours/periods/{start}`): the lots with their people, totals, and links to the shortfall list and the possible doubles.

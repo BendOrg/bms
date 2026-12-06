@@ -27,7 +27,7 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     Mail::fake();
     Storage::fake('local');
-    RulesFixture::save(['wh.board_flag_over_percent' => '50']);
+    RulesFixture::save();
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
     $this->group = Group::factory()->create(['name' => 'Made-up gardeners']);
 });
@@ -153,7 +153,7 @@ it('takes a job off the open list and shows it under My jobs; giving it back ope
     $this->actingAs($taker)->get('/work-hours/board')->assertSee('Made-up gutter clearing');
 });
 
-it('counts a claim in My hours at once and emails the convenors, unflagged within the estimate', function () {
+it('counts a claim in My hours at once and emails the convenors', function () {
     $convenor = jbConvenor($this->group);
     [$taker, $person] = jbResident(name: 'Made-up Taker');
 
@@ -171,20 +171,45 @@ it('counts a claim in My hours at once and emails the convenors, unflagged withi
 
     $this->actingAs($taker)->get('/work-hours')->assertOk()->assertSee('3 of 20');
 
-    Mail::assertSent(BoardJobClaimed::class, fn (BoardJobClaimed $m) => $m->hasTo($convenor->email) && ! $m->flagged);
+    Mail::assertSent(BoardJobClaimed::class, fn (BoardJobClaimed $m) => $m->hasTo($convenor->email));
     Mail::assertNotSent(BoardJobClaimed::class, fn (BoardJobClaimed $m) => $m->hasTo($taker->email));
-    $html = (new BoardJobClaimed($job, false))->render();
+    $html = (new BoardJobClaimed($job))->render();
     expect($html)->toContain('Made-up gutter clearing')->toContain(e($person->name()))->toContain('/work-hours/board')->not->toContain('over its estimate');
 });
 
-it('flags a claim of 4 hours against an estimate of 2 with 50 percent', function () {
-    $convenor = jbConvenor($this->group);
+it('does not flag a claim over its estimate in the email', function () {
+    jbConvenor($this->group);
     [$taker] = jbResident();
 
     $job = jbClaimed($taker, $this->group, '4');
 
-    Mail::assertSent(BoardJobClaimed::class, fn (BoardJobClaimed $m) => $m->hasTo($convenor->email) && $m->flagged);
-    expect((new BoardJobClaimed($job, true))->render())->toContain('over its estimate');
+    $mail = new BoardJobClaimed($job);
+    expect($mail->envelope()->subject)->toBe('Job claimed: Made-up gutter clearing')
+        ->and($mail->render())->not->toContain('over its estimate');
+});
+
+it('marks a claim over its estimate on the board and on the taker\'s jobs', function () {
+    $convenor = jbConvenor($this->group);
+    [$taker] = jbResident();
+
+    $job = jbClaimed($taker, $this->group, '2.25');
+
+    expect($job->overEstimate())->toBeTrue();
+    $this->actingAs($convenor)->get('/work-hours/board')->assertSee('Over estimate');
+    $this->actingAs($taker)->get('/work-hours/board/mine')->assertSee('Over estimate');
+});
+
+it('does not mark a claim at or under its estimate, or a job with no estimate', function () {
+    $convenor = jbConvenor($this->group);
+    [$taker] = jbResident();
+
+    $job = jbClaimed($taker, $this->group, '2');
+
+    expect($job->overEstimate())->toBeFalse();
+    $this->actingAs($convenor)->get('/work-hours/board')->assertDontSee('Over estimate');
+
+    $job->est_hours = null;
+    expect($job->overEstimate())->toBeFalse();
 });
 
 it('refuses a claim from anyone but the taker, and applies the recording rules', function () {
@@ -461,7 +486,6 @@ it('refuses to withdraw a claimed or done job', function () {
 });
 
 it('leaves a job under a completed project off the board and the nudge, and refuses to let anyone take it', function () {
-    RulesFixture::save(['wh.board_nudge' => 'yes'], '2026-12-01');
     [$poster] = jbResident(name: 'Made-up Poster');
     [$neighbour] = jbResident();
     $project = Project::factory()->create(['group_id' => $this->group->id, 'name' => 'Made-up orchard']);

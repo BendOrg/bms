@@ -1,5 +1,7 @@
 import htmx from 'htmx.org';
 import './print';
+import './sections';
+import './setting-lines';
 
 declare global {
     interface Window {

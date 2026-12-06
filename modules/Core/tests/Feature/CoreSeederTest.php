@@ -103,8 +103,8 @@ it('shows the right links on the home page', function () {
     $this->seed(CoreSeeder::class);
 
     $this->actingAs(User::where('email', 'treasurer@example.test')->first())->get('/')
-        ->assertSee('Log-ins')->assertSee('Policy settings')->assertSee('Public holidays')->assertSee('Audit trail');
+        ->assertSee('Log-ins')->assertSee('Policy settings')->assertSee('Audit trail');
 
     $this->actingAs(User::where('email', 'house-sitter@example.test')->first())->get('/')
-        ->assertDontSee('Log-ins')->assertDontSee('Policy settings')->assertDontSee('Audit trail')->assertSee('Public holidays');
+        ->assertDontSee('Log-ins')->assertDontSee('Policy settings')->assertDontSee('Audit trail');
 });

@@ -20,7 +20,7 @@ class RegisterServiceProvider extends ServiceProvider
                 module: 'register',
                 label: 'Roles that owe work hours',
                 kind: 'text',
-                help: 'Comma list of: owner, tenant, family, visitor, house_sitter, other.',
+                help: 'People who live on a lot in one of these roles owe work hours. Comma list of: owner, tenant, family, visitor, house_sitter, other.',
             ),
         );
 

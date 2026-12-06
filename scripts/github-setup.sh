@@ -186,7 +186,6 @@ phase "Core" "$M1" "module:core" "" \
 Log-ins and bulk invitations|log-ins||Members log in; the Secretary can invite many people at once.
 Eight access levels|who-sees-what||The eight access levels and who sees what.
 Dated policy settings|policy-settings-no-rules-in-the-code||Rules live in settings with effective dates, not in code.
-Public holidays|policy-settings-no-rules-in-the-code||Public holidays kept as data for the calculations that need them.
 Audit trail with fingerprint chain, nightly check and fingerprint email|audit-trail-for-the-finance-team-and-the-external-auditor||Every change is recorded in a fingerprint chain, checked nightly, with the fingerprint emailed.
 Nightly backups|backups||Automatic nightly backups of the database.
 T

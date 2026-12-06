@@ -49,7 +49,7 @@ class MyHoursController extends Controller
             ->pluck('name', 'id');
 
         $jobs = null;
-        if ($rules->boardNudge && $left > 0) {
+        if ($left > 0) {
             $open = BoardJob::query()->live()->where('state', 'open')->get();
             if ($open->isNotEmpty()) {
                 $jobs = ['count' => $open->count(), 'hours' => round((float) $open->sum('est_hours'), 2)];

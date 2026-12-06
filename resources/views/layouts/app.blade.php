@@ -30,7 +30,6 @@
                     @can('manage-paper-sheets')<x-nav-link href="/work-hours/paper">Paper sheets</x-nav-link>@endcan
                     @can('manage-logins')<x-nav-link href="/logins">Log-ins</x-nav-link>@endcan
                     @can('view-settings')<x-nav-link href="/settings">Policy settings</x-nav-link>@endcan
-                    <x-nav-link href="/holidays">Public holidays</x-nav-link>
                     @can('view-audit')<x-nav-link href="/audit">Audit trail</x-nav-link>@endcan
                 </nav>
                 <div class="flex items-center gap-3 text-sm">

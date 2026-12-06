@@ -85,7 +85,7 @@ class WorkHoursSeeder extends Seeder
             'wh.cutoff_days' => '', 'wh.max_hours_per_day' => '16', 'wh.carry_over' => 'vacant_nonresident',
             'wh.household_offset' => 'no', 'wh.bill_to' => 'lot_owner', 'wh.org_billing' => 'all_hours',
             'wh.org_rate' => '', 'wh.org_passon' => 'worked', 'wh.org_passon_to' => 'BENCH',
-            'wh.billing_on' => 'yes', 'wh.board_nudge' => 'yes', 'wh.board_flag_over_percent' => '50',
+            'wh.billing_on' => 'yes',
         ];
 
         foreach ($lines as $key => $value) {

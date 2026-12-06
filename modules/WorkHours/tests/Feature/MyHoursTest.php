@@ -128,8 +128,7 @@ it('shows an earlier period and refuses a date that starts no period', function 
     $this->actingAs($user)->get('/work-hours?period=nonsense')->assertNotFound();
 });
 
-it('nudges towards the job board when switched on, hours are left and jobs are open', function () {
-    RulesFixture::save(['wh.board_nudge' => 'yes'], '2026-12-01');
+it('points to the job board when hours are left and jobs are open', function () {
     [$user] = mhTenant();
     BoardJob::factory()->create(['est_hours' => 2]);
     BoardJob::factory()->create(['est_hours' => 1.5]);
@@ -140,13 +139,10 @@ it('nudges towards the job board when switched on, hours are left and jobs are o
         ->assertSee('2 jobs on the job board, about 3.5 hours. Have a look if any suit you.');
 });
 
-it('does not nudge when switched off or when nothing is left', function () {
+it('does not point to the job board when nothing is left', function () {
     [$user, $person] = mhTenant();
     BoardJob::factory()->create(['est_hours' => 2]);
 
-    $this->actingAs($user)->get('/work-hours')->assertOk()->assertDontSee('job board');
-
-    RulesFixture::save(['wh.board_nudge' => 'yes'], '2026-12-01');
     mhEntry($person, 24);
     $this->actingAs($user)->get('/work-hours')->assertOk()->assertDontSee('job board');
 });

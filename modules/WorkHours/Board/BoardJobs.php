@@ -22,8 +22,6 @@ use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
-use Modules\WorkHours\Obligations\PeriodCalendar;
-use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\Tasks\TaskNotifier;
 use Throwable;
 
@@ -285,26 +283,13 @@ class BoardJobs
         $job->check_note = null;
     }
 
-    /** Whether a claim of these hours is far enough over the job's estimate to be flagged. */
-    public function flagged(BoardJob $job, Entry $entry): bool
-    {
-        if ($job->est_hours === null) {
-            return false;
-        }
-        $date = CarbonImmutable::parse($entry->work_date->toDateString());
-        $percent = WorkHoursRules::forPeriod((new PeriodCalendar($this->settings))->containing($date), $this->settings)->boardFlagOverPercent;
-
-        return $entry->hours > $job->est_hours * (1 + $percent / 100);
-    }
-
     private function tellConvenors(User $by, BoardJob $job, Entry $entry): void
     {
         $job->loadMissing('task.project.group');
-        $flagged = $this->flagged($job, $entry);
 
         foreach ($this->notifier->recipients($job->task->project->group, $by) as $user) {
             try {
-                Mail::to($user)->send(new BoardJobClaimed($job, $flagged));
+                Mail::to($user)->send(new BoardJobClaimed($job));
             } catch (Throwable $e) {
                 AuditTrail::record('workhours', 'board_mail_failed', 'Board claim mail to '.$user->email.' about job #'.$job->id.' failed ('.$e::class.').', $job);
             }

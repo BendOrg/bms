@@ -13,7 +13,6 @@ uses(RefreshDatabase::class);
 $matrix = [
     'manage-logins' => ['treasurer', 'secretary'],
     'manage-settings' => ['treasurer'],
-    'manage-holidays' => ['treasurer', 'bookkeeper'],
     'view-audit' => ['treasurer', 'bookkeeper', 'auditor'],
     'view-settings' => ['treasurer', 'bookkeeper', 'auditor'],
 ];

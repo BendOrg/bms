@@ -288,10 +288,10 @@ it('gives the Bookkeeper without a person record a validation error, not a 403, 
 });
 
 it('shows a Record time link to staff who record for others without a person record', function () {
-    $this->actingAs(User::factory()->level(AccessLevel::Bookkeeper)->create())->get('/holidays')
+    $this->actingAs(User::factory()->level(AccessLevel::Bookkeeper)->create())->get('/')
         ->assertOk()->assertSee('href="/work-hours/record"', false);
     [$neighbour] = rtResident();
-    $this->actingAs($neighbour)->get('/holidays')->assertDontSee('href="/work-hours/record"', false);
+    $this->actingAs($neighbour)->get('/')->assertDontSee('href="/work-hours/record"', false);
 });
 
 it('strikes a withdrawn entry through on the record page', function () {
