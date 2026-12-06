@@ -66,4 +66,12 @@ class BoardJob extends Model
     {
         return $this->belongsTo(Entry::class, 'claim_entry_id');
     }
+
+    /** Whether the claimed hours are more than the estimate. A job with no estimate or no claim is never over. */
+    public function overEstimate(): bool
+    {
+        $hours = $this->claimEntry?->hours;
+
+        return $this->est_hours !== null && $hours !== null && $hours > $this->est_hours;
+    }
 }

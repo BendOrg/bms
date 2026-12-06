@@ -61,8 +61,6 @@ final class WorkHoursSettings
                 help: 'The name the pass-on amount for organisation work is shown as going to, for example BENCH.'),
             new SettingDefinition('wh.billing_on', $m, 'Bills for hours not worked are switched on', 'yesno',
                 help: 'yes: the overview shows amounts and the shortfall list is there to enter bills in MYOB. no: hours are still counted, but no amounts or shortfall list are shown.'),
-            new SettingDefinition('wh.board_flag_over_percent', $m, 'Flag a board claim this many percent over its estimate', 'number',
-                help: 'When someone claims more hours for a job board job than its estimate plus this percentage, the email to the group\'s convenors flags the claim. 50 means more than one and a half times the estimate.'),
         ];
     }
 

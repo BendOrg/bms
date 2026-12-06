@@ -29,7 +29,6 @@ final readonly class WorkHoursRules
         public string $orgPassOn,
         public string $orgPassOnTo,
         public bool $billingOn,
-        public float $boardFlagOverPercent,
     ) {}
 
     public static function forPeriod(Period $p, PolicySettings $s): self
@@ -60,7 +59,6 @@ final readonly class WorkHoursRules
             orgPassOn: trim($s->get('wh.org_passon', $on)),
             orgPassOnTo: trim($s->get('wh.org_passon_to', $on)),
             billingOn: $s->yes('wh.billing_on', $on),
-            boardFlagOverPercent: $s->number('wh.board_flag_over_percent', $on),
         );
     }
 }

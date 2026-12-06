@@ -10,18 +10,18 @@ use Modules\WorkHours\Models\BoardJob;
 
 /**
  * Tells a convenor that someone claimed a board job, so the group can check it: done, or not
- * finished yet. A claim well over its estimate is flagged.
+ * finished yet.
  */
 class BoardJobClaimed extends Mailable
 {
-    public function __construct(public BoardJob $job, public bool $flagged)
+    public function __construct(public BoardJob $job)
     {
         $job->loadMissing('task.project.group', 'taker', 'claimEntry');
     }
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: ($this->flagged ? 'Check this claim: ' : 'Job claimed: ').$this->job->task->name);
+        return new Envelope(subject: 'Job claimed: '.$this->job->task->name);
     }
 
     public function content(): Content
@@ -35,7 +35,6 @@ class BoardJobClaimed extends Mailable
             'finished' => $entry?->work_date->format('j F Y'),
             'hours' => $entry === null ? null : RecordEntry::number($entry->hours),
             'estimate' => $this->job->est_hours === null ? null : RecordEntry::number($this->job->est_hours),
-            'flagged' => $this->flagged,
             'url' => url('/work-hours/board#job-'.$this->job->id),
         ]);
     }

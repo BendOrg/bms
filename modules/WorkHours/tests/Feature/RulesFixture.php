@@ -22,7 +22,7 @@ final class RulesFixture
             'wh.cutoff_days' => '30', 'wh.max_hours_per_day' => '16', 'wh.carry_over' => 'none',
             'wh.household_offset' => 'yes', 'wh.bill_to' => 'lot_owner', 'wh.org_billing' => 'shortfall',
             'wh.org_rate' => '', 'wh.org_passon' => 'worked', 'wh.org_passon_to' => 'the group',
-            'wh.billing_on' => 'no', 'wh.board_flag_over_percent' => '10',
+            'wh.billing_on' => 'no',
         ], $overrides);
 
         foreach ($lines as $key => $value) {
