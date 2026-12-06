@@ -78,3 +78,28 @@ it('gives the auditor neither the button nor the form', function () {
 
     expect($html)->not->toContain('data-supersede')->not->toContain('new-line-');
 });
+
+it('hides the withdraw reason behind a Withdraw button on each current line', function () {
+    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create());
+    $line = supersedeLine('20', '2020-01-01');
+
+    $html = $this->get('/settings')->getContent();
+
+    expect($html)->toContain('data-withdraw-open="withdraw-'.$line->id.'"');
+    expect($html)->toMatch('/id="withdraw-'.$line->id.'"\s+hidden\s/');
+});
+
+it('shows the withdraw form open with its message when the reason was missing', function () {
+    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create());
+    $line = supersedeLine('20', '2020-01-01');
+    $other = supersedeLine('25', '2022-07-01');
+
+    $html = $this->followingRedirects()->from('/settings')
+        ->patch("/settings/{$line->id}/withdraw", ['reason' => '   ', 'withdraw_line' => $line->id])
+        ->getContent();
+
+    expect($html)->not->toMatch('/id="withdraw-'.$line->id.'"\s+hidden\s/');
+    expect($html)->toMatch('/id="withdraw-'.$other->id.'"\s+hidden\s/');
+    expect($html)->toContain('Give a reason for withdrawing this line.');
+    expect($line->refresh()->withdrawn_at)->toBeNull();
+});

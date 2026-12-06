@@ -14,7 +14,8 @@
         @php
             $count = count($entries);
             $notSet = collect($entries)->where('now', null)->count();
-            $hasError = $errors->any() && collect($entries)->contains(fn ($e) => $e['definition']->key === old('setting_key'));
+            $hasError = $errors->any() && collect($entries)->contains(fn ($e) => $e['definition']->key === old('setting_key')
+                || $e['lines']->contains('id', (int) old('withdraw_line')));
         @endphp
         <x-collapsible-section :tone="['orange', 'teal', 'amber', 'leaf'][$loop->index % 4]" :open="$hasError"
             :summary="$count.' '.Str::plural('setting', $count).($notSet > 0 ? ', '.$notSet.' not set' : '')">
@@ -46,15 +47,24 @@
                                                 Withdrawn {{ $line->withdrawn_at->format('Y-m-d') }}: {{ $line->withdrawal_reason }}
                                             @else
                                                 @can('manage-settings')
+                                                    @php($withdrawing = (int) old('withdraw_line') === $line->id)
                                                     <div class="flex flex-wrap items-center gap-2">
-                                                    <x-button type="button" variant="secondary" size="sm" data-supersede="new-line-{{ $def->key }}"
-                                                        data-value="{{ $line->value }}" data-from="{{ $line->effective_from->toDateString() }}">Supersede</x-button>
-                                                    <form method="POST" action="/settings/{{ $line->id }}/withdraw" class="flex gap-1">
-                                                        @csrf @method('PATCH')
-                                                        <x-input name="reason" required maxlength="200" placeholder="Reason" aria-label="Reason for withdrawing this line" />
-                                                        <x-button variant="secondary" size="sm">Withdraw</x-button>
-                                                    </form>
+                                                        <x-button type="button" variant="secondary" size="sm" data-supersede="new-line-{{ $def->key }}"
+                                                            data-value="{{ $line->value }}" data-from="{{ $line->effective_from->toDateString() }}">Supersede</x-button>
+                                                        <x-button type="button" variant="secondary" size="sm" data-withdraw-open="withdraw-{{ $line->id }}" :hidden="$withdrawing">Withdraw</x-button>
                                                     </div>
+                                                    {{-- Hidden until the Withdraw button opens it (resources/ts/setting-lines.ts); open again after a failed withdrawal. --}}
+                                                    <form method="POST" action="/settings/{{ $line->id }}/withdraw" id="withdraw-{{ $line->id }}" @if (! $withdrawing) hidden @endif
+                                                        class="mt-2 flex flex-wrap items-center gap-1 print:hidden">
+                                                        @csrf @method('PATCH')
+                                                        <input type="hidden" name="withdraw_line" value="{{ $line->id }}">
+                                                        <x-input name="reason" required maxlength="200" placeholder="Why is this line wrong?" aria-label="Reason for withdrawing this line" :value="$withdrawing ? old('reason') : ''" />
+                                                        <x-button variant="danger" size="sm">Withdraw line</x-button>
+                                                        <x-button type="button" variant="secondary" size="sm" data-withdraw-cancel>Cancel</x-button>
+                                                        @if ($withdrawing && $errors->has('reason'))
+                                                            <p class="w-full text-sm text-red-700">{{ $errors->first('reason') }}</p>
+                                                        @endif
+                                                    </form>
                                                 @endcan
                                             @endif
                                         </td>
