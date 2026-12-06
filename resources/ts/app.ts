@@ -1,6 +1,7 @@
 import htmx from 'htmx.org';
 import './print';
 import './sections';
+import './supersede';
 
 declare global {
     interface Window {

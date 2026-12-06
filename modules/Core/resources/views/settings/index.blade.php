@@ -46,11 +46,15 @@
                                                 Withdrawn {{ $line->withdrawn_at->format('Y-m-d') }}: {{ $line->withdrawal_reason }}
                                             @else
                                                 @can('manage-settings')
+                                                    <div class="flex flex-wrap items-center gap-2">
+                                                    <x-button type="button" variant="secondary" size="sm" data-supersede="new-line-{{ $def->key }}"
+                                                        data-value="{{ $line->value }}" data-from="{{ $line->effective_from->toDateString() }}">Supersede</x-button>
                                                     <form method="POST" action="/settings/{{ $line->id }}/withdraw" class="flex gap-1">
                                                         @csrf @method('PATCH')
                                                         <x-input name="reason" required maxlength="200" placeholder="Reason" aria-label="Reason for withdrawing this line" />
                                                         <x-button variant="secondary" size="sm">Withdraw</x-button>
                                                     </form>
+                                                    </div>
                                                 @endcan
                                             @endif
                                         </td>
@@ -63,6 +67,13 @@
                     @endif
 
                     @can('manage-settings')
+                        @if ($entry['lines']->whereNull('withdrawn_at')->isEmpty())
+                            <p class="mt-3 print:hidden">
+                                <x-button type="button" variant="secondary" size="sm" data-supersede="new-line-{{ $def->key }}">
+                                    {{ $entry['lines']->isEmpty() ? 'Add the first line' : 'Add a line' }}
+                                </x-button>
+                            </p>
+                        @endif
                         @include('core::settings.add', ['def' => $def])
                     @endcan
                 </x-card>
