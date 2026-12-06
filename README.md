@@ -58,7 +58,7 @@ Tip: add `alias sail='./vendor/bin/sail'` to your shell profile.
 
 ### Logging in locally
 
-The seeders make one made-up log-in for each access level (for example `treasurer@example.test`, `secretary@example.test`, `neighbour@example.test`), all `@example.test`, and nothing else: the register, the policy settings and work hours start empty, so you can build them up by hand. The log-ins share one password that you choose: set `SEED_PASSWORD` in your `.env` (at least 12 characters), then rebuild the database.
+The seeders make one made-up contact with a log-in for each access level, except Former resident (for example `treasurer@example.test`, `secretary@example.test`, `neighbour@example.test`), all `@example.test`, and nothing else: the register, the policy settings and work hours start empty, so you can build them up by hand. The nightly job that moves people who left Bend to Former resident (`register:leavers`) needs two policy settings, `core.former_resident_months` and `core.levels_not_leaving`. Until they are entered on the Policy settings page the job stops and names the missing one; the demo seed below enters both. The log-ins share one password that you choose: set `SEED_PASSWORD` in your `.env` (at least 12 characters), then rebuild the database.
 
 ```sh
 ./vendor/bin/sail artisan migrate:fresh --seed
@@ -72,7 +72,7 @@ To try the system with everything filled in, add the made-up register and work h
 ./vendor/bin/sail artisan db:seed --class=DemoSeeder
 ```
 
-That adds 20 more neighbour log-ins and a made-up register: 12 lots (one with two households, one empty, one owned by a made-up housing co-op), about 30 people, past and present occupancies, two groups, electricity agreements and one open final account. Every resident log-in has a person on the roll: the treasurer and secretary live on lots like any resident, `house-sitter@example.test` is house-sitting, and `neighbour@example.test` has not confirmed their details yet, so logging in as the neighbour shows the welcome first. It also adds the work-hours settings, projects, tasks, entries, an exemption, a paper sheet and two board jobs. It does nothing if the register already has lots.
+That adds 20 more neighbour log-ins and a made-up register: 12 lots (one with two households, one empty, one owned by a made-up housing co-op), about 30 contacts, past and present occupancies, two groups, electricity agreements and one open final account. Every resident log-in lives on a lot: the treasurer and secretary live on lots like any resident, `house-sitter@example.test` is house-sitting, and `neighbour@example.test` has not confirmed their details yet, so logging in as the neighbour shows the welcome first. The contacts include the co-op as an organisation that shares an email with its contact person, a child with two carers, a tenant with no email whose carer lives off Bend (`carer.elsewhere@example.test`), and a former resident (`former-resident@example.test`) who can still sign in. It also adds the work-hours settings, projects, tasks, entries, an exemption, a paper sheet and two board jobs. It does nothing if the register already has lots.
 
 ### Everyday commands
 
@@ -81,8 +81,8 @@ That adds 20 more neighbour log-ins and a made-up register: 12 lots (one with tw
 | Start / stop | `sail up -d` / `sail down` |
 | Run the tests | `sail pest` |
 | Type-check the TypeScript | `sail npm run typecheck` |
-| Rebuild the database with only the log-ins | `sail artisan migrate:fresh --seed` |
-| Add the made-up register and work hours | `sail artisan db:seed --class=DemoSeeder` |
+| Rebuild the database with only the log-in contacts | `sail artisan migrate:fresh --seed` |
+| Add the made-up contacts, register and work hours | `sail artisan db:seed --class=DemoSeeder` |
 
 Feature tests that render the page layout need a built front end, so run `sail npm run build` before `sail pest`. Tests use the separate MariaDB `testing` database, never your development data.
 

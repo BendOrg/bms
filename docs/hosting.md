@@ -151,6 +151,16 @@ This deletes everything in the staging database. Production refuses: the cron jo
 
 The cron script on the server updates itself from the release at every deploy (step 10 above), so no hand copy is needed: the first deploy that contains the reset code installs it, and the reset works from the next minute.
 
+## Releasing the contacts rebuild
+
+Contacts replace the log-ins, people and organisations tables. We rewrote the existing migrations instead of adding conversion migrations, so no data carries over and every environment is rebuilt from scratch.
+
+After this release reaches staging, run the staging reset (see "Resetting staging data"). Staging then holds the eight made-up log-ins from `CoreSeeder` and nothing else. The reset does not run `DemoSeeder`, so the register, work hours and policy settings are empty.
+
+Production has no reset workflow, so before go-live someone with SSH access to the server runs one `php artisan migrate:fresh --force` on the current release. That empties the database, which is fine only while production holds no real data. Run it once, check the site, and do not run it again after go-live.
+
+The nightly job `register:leavers` (02:30, run by the scheduler) needs two policy settings: `core.former_resident_months` and `core.levels_not_leaving`. We keep them out of the seeders on purpose, because the default seed makes log-ins only. On staging and production, enter both on the Policy settings page before the job's first night: `core.former_resident_months` is the number of months a former resident keeps their log-in (today's value is 3), and `core.levels_not_leaving` lists the levels that are never treated as having left (`auditor,bookkeeper`). Until both exist the job stops each night with an error naming the missing setting, and nothing changes. After a staging reset the settings are gone again, so enter them again if you want to try the job there.
+
 ## Deploying the Core phase
 
 The Core phase adds log-ins, invitations by email and the scheduler. Staging needs three things in place before the deploy that carries it, and three checks after.

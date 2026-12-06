@@ -53,6 +53,10 @@ it('gives the named log-ins and every neighbour a home and a phone, and confirms
 
     $checked = 0;
     foreach (Contact::all() as $user) {
+        // The carer who lives off Bend has a log-in and no home on purpose.
+        if ($user->email === 'carer.elsewhere@example.test') {
+            continue;
+        }
         if (in_array($user->email, ['neighbour@example.test', 'house-sitter@example.test', 'secretary@example.test', 'treasurer@example.test'], true) || $user->access_level === AccessLevel::Neighbour) {
             $checked++;
             expect($user->phone)->not->toBeNull("{$user->email} has a phone")

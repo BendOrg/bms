@@ -21,7 +21,7 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 - `sail npm run dev` runs Vite; `sail npm run build` builds assets.
 - `sail npm run typecheck` runs the TypeScript check. It must pass before you commit.
 - `sail artisan migrate:fresh --seed` rebuilds the local database with one made-up log-in per access level and nothing else.
-- `sail artisan db:seed --class=DemoSeeder` adds the made-up register and work hours on top.
+- `sail artisan db:seed --class=DemoSeeder` adds the made-up contacts, register and work hours on top.
 
 ## Workflow
 

@@ -22,6 +22,7 @@ use RuntimeException;
  * A made-up register: 12 lots, about 30 contacts, households, current and past
  * occupancies, two groups, agreements and one open final account. It adds 20 made-up neighbour log-ins and gives them and some of
  * Core's seeded log-ins a phone and a home, so every access level can be tried.
+ * It also adds a tenant with no email and an off-site carer, an organisation sharing its contact person's email, and a former resident.
  * Run CoreSeeder first. Skips when lots already exist.
  */
 class RegisterSeeder extends Seeder
@@ -113,12 +114,18 @@ class RegisterSeeder extends Seeder
         $partner = $this->made('Partner', 'Placeholder');
         $this->occupy($partner, $homes[3], 'family', '2022-02-01');
 
-        $tenant = $this->made('Tenant', 'Example');
+        // A tenant with no email, who never uses the system: a carer living off Bend acts for them
+        // and keeps a log-in because of it.
+        $tenant = $this->made('Tenant', 'Example', noEmail: true);
         $this->occupy($tenant, $homes[5], 'tenant', '2024-07-01');
+        $offSiteCarer = CoreSeeder::makeUser('Made-up Carer', 'Elsewhere', 'carer.elsewhere@example.test', AccessLevel::Neighbour, $password);
+        $offSiteCarer->phone = $this->nextPhone();
+        $offSiteCarer->save();
+        $this->cares($tenant, $offSiteCarer, '2024-07-01');
 
         // The co-op's contact person has a contact of their own, as well as the co-op's.
         $this->made('Contact', 'Example');
-        $org = $this->made('Contact', 'Example', email: 'housing.coop@example.test');
+        $org = $this->made('Contact', 'Example', email: 'contact.example@example.test');
         $org->organisation_name = 'Made-up Housing Co-op';
         $org->save();
         $coopTenant = $this->made('Coop', 'Placeholder');
@@ -139,6 +146,13 @@ class RegisterSeeder extends Seeder
         $account->occupancy_id = $recentStay->id;
         $account->raised_on = '2026-11-16';
         $account->save();
+
+        // A former resident who left recently: still able to sign in, switched off three months on.
+        $former = CoreSeeder::makeUser('Made-up Former', 'Resident', 'former-resident@example.test', AccessLevel::FormerResident, $password);
+        $former->phone = $this->nextPhone();
+        $former->left_on = '2026-11-30';
+        $former->save();
+        $this->occupy($former, $homes[6], 'tenant', '2023-02-01', '2026-12-01');
 
         $earlier = $this->made('Earlier', 'Fiction');
         $earlierStay = $this->occupy($earlier, $homes[2], 'tenant', '2022-01-01', '2025-06-30');
@@ -216,12 +230,12 @@ class RegisterSeeder extends Seeder
     }
 
     /** A made-up contact with no log-in. */
-    private function made(string $first, string $last, ?string $birth = null, ?string $email = null): Contact
+    private function made(string $first, string $last, ?string $birth = null, ?string $email = null, bool $noEmail = false): Contact
     {
         $contact = new Contact;
         $contact->first_name = "Made-up {$first}";
         $contact->last_name = $last;
-        $contact->email = $email ?? strtolower("{$first}.{$last}").'@example.test';
+        $contact->email = $noEmail ? null : ($email ?? strtolower("{$first}.{$last}").'@example.test');
         $contact->password = null;
         $contact->access_level = AccessLevel::None;
         $contact->phone = $this->nextPhone();
