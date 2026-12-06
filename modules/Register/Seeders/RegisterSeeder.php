@@ -173,19 +173,26 @@ class RegisterSeeder extends Seeder
         }
     }
 
-    /** The roles that owe work hours: only if no line exists, so a re-run adds nothing. */
+    /** The register's settings (roles that owe work hours, leaving Bend): each only if no line exists, so a re-run adds nothing. */
     private function policySetting(): void
     {
-        if (PolicySetting::query()->where('setting_key', 'wh.roles_owing')->exists()) {
-            return;
-        }
+        $values = [
+            'wh.roles_owing' => 'owner,tenant,family',
+            'core.former_resident_months' => '3',
+            'core.levels_not_leaving' => 'auditor,bookkeeper',
+        ];
+        foreach ($values as $key => $value) {
+            if (PolicySetting::query()->where('setting_key', $key)->exists()) {
+                continue;
+            }
 
-        $line = new PolicySetting;
-        $line->setting_key = 'wh.roles_owing';
-        $line->value = 'owner,tenant,family';
-        $line->effective_from = '2026-01-01';
-        $line->decision_ref = 'Made-up seed data';
-        $line->save();
+            $line = new PolicySetting;
+            $line->setting_key = $key;
+            $line->value = $value;
+            $line->effective_from = '2026-01-01';
+            $line->decision_ref = 'Made-up seed data';
+            $line->save();
+        }
     }
 
     private function household(Lot $lot, string $label): Household

@@ -190,10 +190,6 @@ class ContactController extends Controller
             throw ValidationException::withMessages(['reason' => 'Move them out or end the ownership first.']);
         }
 
-        if ($contact->hasLogin() && $contact->active) {
-            throw ValidationException::withMessages(['reason' => 'Switch off their log-in first.']);
-        }
-
         DB::transaction(function () use ($contact, $reason) {
             foreach ($contact->memberships()->get() as $membership) {
                 $membership->withdraw("Person withdrawn: {$reason}");

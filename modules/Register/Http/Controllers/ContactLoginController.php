@@ -49,10 +49,20 @@ class ContactLoginController extends Controller
         $old = $contact->access_level;
         if ($new !== $old) {
             DB::transaction(function () use ($contact, $new, $old, $request) {
+                $before = ['access_level' => $old->value];
+                $after = ['access_level' => $new->value];
+                // Someone who comes back gets a level as a new contact would: that clears the day they
+                // left and switches the log-in back on.
+                if ($old === AccessLevel::FormerResident) {
+                    $before += ['left_on' => $contact->left_on?->toDateString(), 'active' => $contact->active];
+                    $after += ['left_on' => null, 'active' => true];
+                    $contact->left_on = null;
+                    $contact->active = true;
+                }
                 $contact->access_level = $new;
                 $contact->save();
                 AuditTrail::record('core', 'level_change', "{$request->user()->name} changed {$contact->name} from {$old->label()} to {$new->label()}.", $contact,
-                    ['access_level' => $old->value], ['access_level' => $new->value]);
+                    $before, $after);
             });
         }
 

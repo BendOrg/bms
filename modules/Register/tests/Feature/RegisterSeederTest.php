@@ -86,6 +86,8 @@ it('seeds the lots, owners, groups, agreements and open work', function () {
 
     $setting = PolicySetting::where('setting_key', 'wh.roles_owing')->firstOrFail();
     expect($setting->value)->toBe('owner,tenant,family')->and($setting->effective_from->toDateString())->toBe('2026-01-01');
+    expect(PolicySetting::where('setting_key', 'core.former_resident_months')->value('value'))->toBe('3')
+        ->and(PolicySetting::where('setting_key', 'core.levels_not_leaving')->value('value'))->toBe('auditor,bookkeeper');
 });
 
 it('uses only made-up contact details', function () {

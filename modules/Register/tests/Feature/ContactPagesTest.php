@@ -471,18 +471,14 @@ it('withdraws current group memberships with the contact', function () {
     expect($m->fresh()->withdrawn_at)->not->toBeNull()->and($m->fresh()->withdrawal_reason)->toBe('Person withdrawn: Typed twice');
 });
 
-it('refuses to withdraw a contact whose log-in is still on', function () {
+it('withdraws a contact whose log-in is still on, taking the log-in away in the same step', function () {
     contactStaff();
-    $person = Contact::factory()->create(['active' => true]);
+    $person = Contact::factory()->level(AccessLevel::Neighbour)->create(['active' => true]);
 
-    $this->patch("/contacts/{$person->id}/withdraw", ['reason' => 'Mistake'])
-        ->assertSessionHasErrors(['reason' => 'Switch off their log-in first.']);
-    expect($person->fresh()->withdrawn_at)->toBeNull();
-
-    $person->active = false;
-    $person->save();
     $this->patch("/contacts/{$person->id}/withdraw", ['reason' => 'Mistake'])->assertSessionHasNoErrors();
-    expect($person->fresh()->withdrawn_at)->not->toBeNull()->and($person->fresh()->access_level)->toBe(AccessLevel::None);
+
+    expect($person->fresh()->withdrawn_at)->not->toBeNull()->and($person->fresh()->access_level)->toBe(AccessLevel::None)
+        ->and(AuditEntry::where('action', 'level_change')->where('subject_id', $person->id)->count())->toBe(1);
 });
 
 it('changes the log-in email with the contact email, and refuses one in use', function () {
