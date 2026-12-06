@@ -51,7 +51,7 @@ final class WorkHoursSettings
                 help: 'lot_owner: the lot owner ticked "receives invoice" gets the bill for everyone on the lot, tenants included. person: each person is billed for their own shortfall.'),
             new SettingDefinition('wh.org_billing', $m, 'How work for organisations is billed', 'choice',
                 choices: ['all_hours', 'shortfall', 'residents', 'none'],
-                help: 'For a lot owned by an organisation. all_hours: the organisation pays for every hour its households owe, also the hours its residents worked, and the value of the worked hours is passed on (see the pass-on settings). shortfall: it pays only for the hours its residents did not work. residents: each resident is billed for their own hours not worked. none: nothing is billed. For example, with 24 hours per period, 2 households of one adult each and 30 hours worked: all_hours bills 48 hours, shortfall bills 18.'),
+                help: 'For a lot owned by an organisation. all_hours: all mandatory hours will be billed worked and un-worked. shortfall: the organisation pays only for the hours its residents did not work. residents: each resident is billed for their own hours not worked. none: nothing is billed. For example, with 24 hours per period, 2 households of one adult each and 30 hours worked: all_hours bills 48 hours, shortfall bills 18.'),
             new SettingDefinition('wh.org_rate', $m, 'Dollars per hour billed to an organisation', 'money',
                 help: 'The rate used when an organisation pays for hours on its lot. Leave empty to use the normal rate per hour.'),
             new SettingDefinition('wh.org_passon', $m, 'What is passed on to the worker for organisation work', 'choice',
