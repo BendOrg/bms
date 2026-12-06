@@ -1,7 +1,10 @@
 <?php
 
+use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Register\Models\Lot;
 
 uses(RefreshDatabase::class);
 
@@ -10,7 +13,7 @@ it('refuses to seed in production', function () {
 
     expect(fn () => (new DatabaseSeeder)->run())
         ->toThrow(RuntimeException::class, 'APP_ENV is production');
-    expect(App\Models\User::count())->toBe(0);
+    expect(User::count())->toBe(0);
 });
 
 it('seeds outside production', function () {
@@ -19,5 +22,13 @@ it('seeds outside production', function () {
 
     (new DatabaseSeeder)->run();
 
-    expect(App\Models\User::count())->toBeGreaterThan(0);
+    expect(User::count())->toBeGreaterThan(0);
+});
+
+it('refuses the made-up demo data in production', function () {
+    app()->detectEnvironment(fn () => 'production');
+
+    expect(fn () => (new DemoSeeder)->run())
+        ->toThrow(RuntimeException::class, 'APP_ENV is production');
+    expect(Lot::count())->toBe(0);
 });

@@ -8,7 +8,7 @@ use Modules\Core\Access\AccessLevel;
 use RuntimeException;
 
 /**
- * Made-up log-ins: one per access level, plus 20 neighbours.
+ * Made-up log-ins: one per access level and nothing else.
  * Every address ends in @example.test. All share the password in SEED_PASSWORD.
  */
 class CoreSeeder extends Seeder
@@ -19,6 +19,16 @@ class CoreSeeder extends Seeder
             throw new RuntimeException('Refusing to seed: APP_ENV is production. Seeders generate made-up data and never run there.');
         }
 
+        $password = self::seedPassword();
+
+        foreach (AccessLevel::cases() as $level) {
+            self::makeUser('Made-up '.$level->label(), str_replace('_', '-', $level->value).'@example.test', $level, $password);
+        }
+    }
+
+    /** The shared made-up password, checked before any log-in is made. */
+    public static function seedPassword(): string
+    {
         $password = (string) config('bms.seed_password');
         $min = (int) config('bms.password_min_length');
 
@@ -29,16 +39,10 @@ class CoreSeeder extends Seeder
             throw new RuntimeException("Refusing to seed log-ins: SEED_PASSWORD must be at least {$min} characters.");
         }
 
-        foreach (AccessLevel::cases() as $level) {
-            $this->makeUser('Made-up '.$level->label(), str_replace('_', '-', $level->value).'@example.test', $level, $password);
-        }
-
-        for ($i = 0; $i < 20; $i++) {
-            $this->makeUser(fake()->name(), fake()->unique()->userName().'@example.test', AccessLevel::Neighbour, $password);
-        }
+        return $password;
     }
 
-    private function makeUser(string $name, string $email, AccessLevel $level, string $password): void
+    public static function makeUser(string $name, string $email, AccessLevel $level, string $password): void
     {
         $user = new User(['name' => $name, 'email' => $email, 'password' => $password]);
         $user->forceFill([
