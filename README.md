@@ -54,6 +54,8 @@ You need Docker, Git and a terminal. You do not need PHP, Composer or Node on yo
 
 Open http://localhost. If port 80 or 3306 is already taken, set `APP_PORT` or `FORWARD_DB_PORT` in `.env` and run `sail up -d` again (then use `http://localhost:<APP_PORT>`).
 
+After the first setup, `scripts/start.sh` does all of this in one go: it starts the stack, waits for the database, and runs Vite in the foreground. Ctrl-C stops Vite and leaves the stack running. If another project already uses mailpit's port 8025, the script takes the next free port and prints it.
+
 Tip: add `alias sail='./vendor/bin/sail'` to your shell profile.
 
 ### Logging in locally
@@ -78,7 +80,8 @@ That adds 20 more neighbour log-ins and a made-up register: 12 lots (one with tw
 
 | What | Command |
 | --- | --- |
-| Start / stop | `sail up -d` / `sail down` |
+| Start everything (stack and Vite) | `scripts/start.sh` |
+| Start / stop the stack only | `sail up -d` / `sail down` |
 | Run the tests | `sail pest` |
 | Type-check the TypeScript | `sail npm run typecheck` |
 | Rebuild the database with only the log-in contacts | `sail artisan migrate:fresh --seed` |

@@ -16,6 +16,7 @@ BMS is the web application the residents of the Bend eco neighbourhood use to ru
 
 Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell alias for it, as the README tip says).
 
+- `scripts/start.sh` starts everything: the stack, then Vite in the foreground (Ctrl-C stops Vite only). It moves mailpit's dashboard off 8025 if that port is taken.
 - `./vendor/bin/sail up -d` starts the stack; `sail down` stops it.
 - `sail pest` runs the tests. Feature tests that render `@vite` need `sail npm run build` first (they need the manifest).
 - `sail npm run dev` runs Vite; `sail npm run build` builds assets.
