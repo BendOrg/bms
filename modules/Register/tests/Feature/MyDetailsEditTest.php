@@ -72,53 +72,82 @@ it('keeps the log-in email of a looked-after person with a log-in out of the car
     Mail::assertNothingSent();
 });
 
-it('ignores name, birthdate and level in a self-edit', function () {
+it('lets a resident change their own name and date of birth', function () {
+    $me = editSelf();
+
+    $this->actingAs($me)->patch('/me', [
+        'first_name' => ' Changed ', 'last_name' => 'Name', 'birth_date' => '1981-03-04', 'email' => 'self@example.test',
+    ])->assertRedirect('/me')->assertSessionHasNoErrors();
+
+    $me->refresh();
+    expect($me->first_name)->toBe('Changed')->and($me->last_name)->toBe('Name')
+        ->and($me->birth_date->toDateString())->toBe('1981-03-04');
+    $entry = AuditEntry::where('subject_type', Contact::class)->where('subject_id', $me->id)->where('action', 'update')->latest('id')->first();
+    expect($entry->user_id)->toBe($me->id)->and(json_encode($entry->after_values))->toContain('Changed');
+});
+
+it('refuses a blank name or a date of birth in the future', function () {
+    $me = editSelf();
+
+    $this->actingAs($me)->patch('/me', ['first_name' => '', 'last_name' => 'Name', 'birth_date' => now()->addDay()->toDateString()])
+        ->assertSessionHasErrors(['first_name', 'birth_date']);
+    expect($me->fresh()->first_name)->toBe('Made-up');
+});
+
+it('lets a resident clear a wrong date of birth', function () {
+    $me = editSelf();
+
+    $this->actingAs($me)->patch('/me', ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'birth_date' => ''])
+        ->assertSessionHasNoErrors();
+    expect($me->fresh()->birth_date)->toBeNull();
+});
+
+it('ignores level, notes and organisation name in a self-edit', function () {
     $me = editSelf(attributes: ['organisation_name' => null]);
     $crafted = [
-        'first_name' => 'Changed', 'last_name' => 'Name', 'birth_date' => '2001-02-03', 'access_level' => 'secretary',
-        'notes' => 'Changed note', 'organisation_name' => 'Made-up Trust', 'phone' => '0400 999 000', 'email' => 'self@example.test',
+        'access_level' => 'secretary', 'notes' => 'Changed note', 'organisation_name' => 'Made-up Trust',
+        'phone' => '0400 999 000', 'email' => 'self@example.test',
     ];
 
     $this->actingAs($me)->patch('/me', $crafted)->assertSessionHasNoErrors();
     $me->refresh();
-    expect($me->first_name)->toBe('Made-up')->and($me->last_name)->toBe('Neighbour')
-        ->and($me->birth_date->toDateString())->toBe('1980-01-02')->and($me->access_level)->toBe(AccessLevel::Neighbour)
-        ->and($me->notes)->toBe('A made-up note')->and($me->organisation_name)->toBeNull()
-        ->and($me->phone)->toBe('0400 999 000');
+    expect($me->access_level)->toBe(AccessLevel::Neighbour)->and($me->notes)->toBe('A made-up note')
+        ->and($me->organisation_name)->toBeNull()->and($me->phone)->toBe('0400 999 000')
+        ->and($me->first_name)->toBe('Made-up')->and($me->birth_date->toDateString())->toBe('1980-01-02');
 
     // The first-log-in welcome too.
     $new = editSelf(attributes: ['email' => 'new@example.test', 'details_confirmed_at' => null]);
     $this->actingAs($new)->post('/me/confirm', ['email' => 'new@example.test'] + $crafted)->assertRedirect('/');
     $new->refresh();
-    expect($new->first_name)->toBe('Made-up')->and($new->birth_date->toDateString())->toBe('1980-01-02')
-        ->and($new->access_level)->toBe(AccessLevel::Neighbour)->and($new->details_confirmed_at)->not->toBeNull();
+    expect($new->access_level)->toBe(AccessLevel::Neighbour)->and($new->notes)->toBe('A made-up note')
+        ->and($new->details_confirmed_at)->not->toBeNull();
 });
 
-it('ignores name and birthdate in a carer edit (Review Focus 5)', function () {
+it('lets a carer change the name and date of birth of the person they look after', function () {
     $carer = editSelf();
     $child = Contact::factory()->child($carer)->create(['first_name' => 'Little', 'last_name' => 'One', 'birth_date' => '2018-03-04']);
 
     $this->actingAs($carer)->patch("/me?person={$child->id}", [
-        'first_name' => 'X', 'last_name' => 'Y', 'birth_date' => '2010-01-01', 'access_level' => 'neighbour', 'notes' => 'Changed',
+        'first_name' => 'Lily', 'last_name' => 'One', 'birth_date' => '2018-04-03', 'access_level' => 'neighbour', 'notes' => 'Changed',
         'phone' => '0400 000 001',
     ])->assertSessionHasNoErrors();
 
     $child->refresh();
-    expect($child->first_name)->toBe('Little')->and($child->last_name)->toBe('One')
-        ->and($child->birth_date->toDateString())->toBe('2018-03-04')->and($child->access_level)->toBe(AccessLevel::None)
-        ->and($child->notes)->toBeNull()->and($child->phone)->toBe('0400 000 001');
+    expect($child->first_name)->toBe('Lily')->and($child->birth_date->toDateString())->toBe('2018-04-03')
+        ->and($child->access_level)->toBe(AccessLevel::None)->and($child->notes)->toBeNull()
+        ->and($child->phone)->toBe('0400 000 001');
 });
 
-it('shows name and birthdate as text, not fields, with a pointer to the Secretary', function () {
+it('shows name and date of birth as fields on My details and the welcome', function () {
     $me = editSelf();
 
     $this->actingAs($me)->get('/me')->assertOk()
-        ->assertDontSee('name="first_name"', false)->assertDontSee('name="last_name"', false)->assertDontSee('name="birth_date"', false)
-        ->assertSee('Made-up Neighbour')->assertSee('ask the Secretary');
+        ->assertSee('name="first_name"', false)->assertSee('name="last_name"', false)->assertSee('name="birth_date"', false)
+        ->assertDontSee('The Secretary keeps names');
 
     $new = editSelf(attributes: ['email' => 'new@example.test', 'details_confirmed_at' => null]);
     $this->actingAs($new)->get('/me')->assertOk()->assertSee('Welcome to the new BMS!')
-        ->assertDontSee('name="first_name"', false)->assertSee('name="mobile"', false)->assertSee('name="address"', false);
+        ->assertSee('name="first_name"', false)->assertSee('name="birth_date"', false)->assertSee('name="mobile"', false);
 });
 
 it('lets a former resident still change their own details', function () {

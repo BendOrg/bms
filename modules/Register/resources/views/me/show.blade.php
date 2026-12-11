@@ -39,14 +39,17 @@
                 @method('PATCH')
                 @if ($showGroups)<input type="hidden" name="groups_sent" value="1">@endif
                 <x-section-heading tone="orange">{{ $isSelf ? 'About you' : 'About '.$person->name }}</x-section-heading>
-                <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                    <dt class="text-bend-soft">Name</dt><dd>{{ $person->name }}</dd>
-                    <dt class="text-bend-soft">Date of birth</dt><dd>{{ $person->birth_date?->format('j M Y') ?? 'Not recorded' }}</dd>
-                    @unless ($emailEditable)
+                <div class="flex flex-wrap gap-2">
+                    <x-input label="First name" name="first_name" required maxlength="100" :value="old('first_name', $person->first_name)" :error="$errors->first('first_name')" />
+                    <x-input label="Last name" name="last_name" required maxlength="100" :value="old('last_name', $person->last_name)" :error="$errors->first('last_name')" />
+                    <x-input label="Date of birth" type="date" name="birth_date" :max="now()->timezone('Australia/Sydney')->toDateString()" :value="old('birth_date', $person->birth_date?->toDateString())" :error="$errors->first('birth_date')" />
+                </div>
+                @unless ($emailEditable)
+                    <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
                         <dt class="text-bend-soft">Email</dt><dd>{{ $email }}</dd>
-                    @endunless
-                </dl>
-                <p class="text-sm text-bend-soft">The Secretary keeps names and dates of birth. If one is wrong, ask the Secretary in person or by email.@unless ($emailEditable) {{ $person->first_name }}'s email is also their log-in, so {{ $person->first_name }} or the Secretary changes it.@endunless</p>
+                    </dl>
+                    <p class="text-sm text-bend-soft">{{ $person->first_name }}'s email is also their log-in, so {{ $person->first_name }} or the Secretary changes it.</p>
+                @endunless
                 <div class="flex flex-wrap gap-2">
                     @if ($emailEditable)
                         <x-input label="Email" type="email" name="email" maxlength="255" :value="old('email', $email)" :error="$errors->first('email')" />
@@ -103,7 +106,7 @@
 
             {{-- A former resident records no stays, and the auditor changes nothing. --}}
             @if ($isSelf && ! $readOnly && ! auth()->user()->isFormerResident())
-                <details class="mt-4" @open($errors->has('household_id') || $errors->has('role') || $errors->has('expected_until'))>
+                <details class="mt-4" @if ($errors->has('household_id') || $errors->has('role') || $errors->has('expected_until')) open @endif>
                     <summary class="w-fit cursor-pointer rounded-lg border border-bend-teal px-2 py-1 text-sm text-bend-teal">Staying at another house for a while?</summary>
                     <form method="POST" action="/me/stays" class="mt-2 flex flex-col gap-2">
                         @csrf

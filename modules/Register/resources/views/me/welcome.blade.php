@@ -16,11 +16,15 @@
             <p class="text-bend-soft">We've brought your details over from the old system. Please check them: you only need to do this once. Change anything below that is not right. Later you can change your details any time under <b>My details</b>.</p>
 
             <x-section-heading tone="orange">About you</x-section-heading>
-            <div class="rounded-lg bg-bend-teal-light px-3 py-2">{{ $person->name }}@if ($person->birth_date), born {{ $person->birth_date->format('j M Y') }}@endif</div>
+            <div class="flex flex-wrap gap-2">
+                <x-input label="First name" name="first_name" required maxlength="100" :value="old('first_name', $person->first_name)" :error="$errors->first('first_name')" />
+                <x-input label="Last name" name="last_name" required maxlength="100" :value="old('last_name', $person->last_name)" :error="$errors->first('last_name')" />
+                <x-input label="Date of birth" type="date" name="birth_date" :max="now()->timezone('Australia/Sydney')->toDateString()" :value="old('birth_date', $person->birth_date?->toDateString())" :error="$errors->first('birth_date')" />
+            </div>
 
             <x-section-heading tone="orange">Where you live</x-section-heading>
             <div class="rounded-lg bg-bend-teal-light px-3 py-2">{{ $homeText }}</div>
-            <p class="text-sm text-bend-soft">The Secretary keeps your name, date of birth and where you live. If one is wrong, ask the Secretary in person or by email.</p>
+            <p class="text-sm text-bend-soft">The Secretary keeps where you live. If it is wrong, ask the Secretary in person or by email.</p>
 
             <x-section-heading tone="orange">How to reach you</x-section-heading>
             <div class="flex flex-wrap gap-2">

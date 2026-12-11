@@ -38,17 +38,17 @@ The existing rules hold: nobody changes their own level, and the Auditor reads a
 
 ## Who can change what?
 
-People change their own email, phone, mobile and address directly, on their "My details" page. Every change goes into the audit trail. A change of email on a contact with a log-in also changes the address they sign in with, so the old address is told about it, as today.
+People change their own name, date of birth, email, phone, mobile and address directly, on their "My details" page. Every change goes into the audit trail. A change of email on a contact with a log-in also changes the address they sign in with, so the old address is told about it, as today.
 
-The Secretary and Treasurer change everything else: names, organisation name, birthdate, log-in level and notes, and every field of a contact without a log-in. Birthdate is kept with them because it changes what a person owes in work hours, and a name change usually needs checking against the lot records.
+The Secretary and Treasurer change everything else: organisation name, log-in level and notes, and every field of a contact without a log-in. We first kept names and birthdates with them too, because a birthdate changes what a person owes in work hours, but people need to correct their own, so they now can; every change is in the audit trail, where the Secretary can see it.
 
-This replaces the change requests the register has today, where a resident asked the Secretary to make a change for them. That feature goes. A resident who finds their name or birthdate wrong asks the Secretary in person or by email.
+This replaces the change requests the register has today, where a resident asked the Secretary to make a change for them. That feature goes. A resident who finds where they live wrong asks the Secretary in person or by email.
 
 ## Carers and parents
 
 A contact can have any number of **carers/parents**: other contacts who look after them. The usual case is a child with two parents, but it also covers a grandparent, or a support worker for an adult who needs help with their affairs. A carer does not have to live in the same household, or at Bend at all; they only need to be a contact.
 
-A carer can change the same details for the person they look after as that person could change for themselves: email, phone, mobile and address. Their own "My details" page lists the people they look after, with a link to each. Name and birthdate stay with the Secretary, as for everyone.
+A carer can change the same details for the person they look after as that person could change for themselves: name, date of birth, email, phone, mobile and address. Their own "My details" page lists the people they look after, with a link to each. A carer changes the email only of someone without a log-in, because a log-in's email is where its password links go (our call).
 
 Some residents never use the system themselves. A tenant may have no email and no log-in, with a carer who lives off Bend and manages their affairs. So a carer acts for the person they look after wherever that person could act for themselves:
 
@@ -86,7 +86,7 @@ A scheduled job checks every night. It works from the dates in the register, so 
 
 Switched off and level are two separate things, as on today's log-ins page (our call). Switched off means the contact cannot sign in, whatever their level; the Secretary can switch a log-in off or on by hand, and the nightly job switches off former residents. Level "none" means there is no log-in at all.
 
-A former resident can still change their own email, phone, mobile and address, because we need them current for final bills (our call). "Their own work hours" are the entries where they are the worker or the person the hours count for.
+A former resident can still change their own name, date of birth, email, phone, mobile and address, because we need them current for final bills (our call). "Their own work hours" are the entries where they are the worker or the person the hours count for.
 
 Withdrawing a contact that has a log-in sets its level to "none" first, so a withdrawn contact never holds a log-in and its email no longer counts against another log-in's (our call).
 
@@ -106,7 +106,7 @@ We rewrite the existing migrations instead of adding migrations that convert one
 
 1. **Contacts** (`/contacts`) replaces the Log-ins page and the register's person pages. It lists contacts with a search by name, organisation and email, and a filter by log-in level. A contact's page shows their details, log-in level and its controls (send an invitation or a new password link, switch off, switch on), their carers and the people they look after, and the lots they own or live on.
 2. **Add contacts** keeps today's bulk invitation, one contact per line ("first name, last name, email, level"), all checked before any is created. Giving a contact a log-in level sends the invitation email.
-3. **My details** (`/me`) lets people edit their own email, phone, mobile and address, and lists the people they look after. The first-log-in welcome, where people confirm their details, stays.
+3. **My details** (`/me`) lets people edit their own name, date of birth, email, phone, mobile and address, and lists the people they look after. The first-log-in welcome, where people confirm their details, stays.
 4. **The register** keeps its lots, ownerships, households and stays; wherever it picked a person or an organisation, it now picks a contact.
 
 ## Goals and limits
