@@ -6,7 +6,6 @@ use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
-use RuntimeException;
 
 /**
  * Asks Cloudflare whether the Turnstile token from the form is good (#78). Cloudflare also
@@ -24,10 +23,8 @@ class Turnstile implements ValidationRule
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
+        TurnstileNotConfigured::check();
         $secret = config('bms.turnstile_secret_key');
-        if (! is_string($secret) || $secret === '') {
-            throw new RuntimeException('TURNSTILE_SECRET_KEY is not set in .env, so log-ins cannot be checked. See docs/new-cpanel-account.md.');
-        }
 
         try {
             $answer = Http::asForm()->timeout(10)->post(self::URL, [

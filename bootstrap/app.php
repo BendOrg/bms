@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Modules\Core\Http\Middleware\AuditorReadsOnly;
 use Modules\Core\Http\Middleware\EnsureActive;
 use Modules\Core\Http\Middleware\FormerResidentLimits;
+use Modules\Core\Security\TurnstileNotConfigured;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Http\Middleware\WelcomeFirst;
 use Modules\WorkHours\Obligations\PeriodSettingsMismatch;
@@ -29,5 +30,6 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
         $exceptions->render(fn (MissingPolicySetting $e) => response()->view('core::errors.missing-setting', ['message' => $e->getMessage()], 503));
+        $exceptions->render(fn (TurnstileNotConfigured $e) => response()->view('core::errors.missing-setting', ['message' => $e->getMessage(), 'heading' => 'Log-in is switched off'], 503));
         $exceptions->render(fn (PeriodSettingsMismatch $e) => response()->view('core::errors.missing-setting', ['message' => $e->getMessage(), 'heading' => 'The period settings do not fit together'], 503));
     })->create();

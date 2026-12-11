@@ -15,6 +15,7 @@ use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Contact;
 use Modules\Core\Security\IpGuard;
 use Modules\Core\Security\Turnstile;
+use Modules\Core\Security\TurnstileNotConfigured;
 
 class LoginController extends Controller
 {
@@ -22,6 +23,8 @@ class LoginController extends Controller
 
     public function show()
     {
+        TurnstileNotConfigured::check();
+
         return view('core::auth.login');
     }
 

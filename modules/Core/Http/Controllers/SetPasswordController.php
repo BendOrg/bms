@@ -14,6 +14,7 @@ use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Contact;
 use Modules\Core\Security\IpGuard;
 use Modules\Core\Security\Turnstile;
+use Modules\Core\Security\TurnstileNotConfigured;
 
 class SetPasswordController extends Controller
 {
@@ -21,6 +22,8 @@ class SetPasswordController extends Controller
 
     public function show(Request $request, string $token)
     {
+        TurnstileNotConfigured::check();
+
         return view('core::auth.set-password', ['token' => $token, 'email' => (string) $request->query('email')]);
     }
 

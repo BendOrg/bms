@@ -8,6 +8,7 @@ use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\IpBlock;
+use Modules\Core\Security\IpGuard;
 
 uses(RefreshDatabase::class);
 
@@ -182,4 +183,72 @@ it('refuses a password known from data breaches', function () {
         'password' => 'a-good-new-password', 'password_confirmation' => 'a-good-new-password'])
         ->assertSessionHasErrors('password');
     expect($user->fresh()->password)->toBe($before);
+});
+
+it('refuses a log-in and a password with no Turnstile token when Cloudflare says no', function () {
+    $this->turnstileAnswer = ['success' => false, 'error-codes' => ['missing-input-response']];
+    $user = Contact::factory()->create(['password' => hardeningPassword()]);
+
+    $this->post('/login', ['email' => $user->email, 'password' => hardeningPassword()])
+        ->assertSessionHasErrors('cf-turnstile-response');
+    $this->assertGuest();
+
+    $token = Password::createToken($user);
+    $this->post('/password/set', ['token' => $token, 'email' => $user->email,
+        'password' => 'another-long-password', 'password_confirmation' => 'another-long-password'])
+        ->assertSessionHasErrors('cf-turnstile-response');
+    Http::assertSent(fn (HttpRequest $request) => str_contains($request->url(), 'siteverify') && $request['response'] === '');
+});
+
+it('blocks ten failures inside a rolling 15 minutes, but not when they are spread wider', function () {
+    failFromIp($this, 9);
+    $this->travel(14)->minutes();
+    failFromIp($this, 1);
+    expect(IpBlock::query()->count())->toBe(1);
+
+    failFromIp($this, 9, '198.51.100.30');
+    $this->travel(16)->minutes();
+    failFromIp($this, 1, '198.51.100.30');
+    expect(IpBlock::query()->where('ip_address', '198.51.100.30')->count())->toBe(0);
+});
+
+it('never blocks a single whitelisted address, nor refuses it inside a blocked IPv6 range', function () {
+    config(['bms.ip_whitelist' => ['198.51.100.1', '2001:db8:5:6::1']]);
+    failFromIp($this, 12, '198.51.100.1');
+    expect(IpBlock::query()->count())->toBe(0);
+
+    for ($i = 2; $i < 12; $i++) {
+        failFromIp($this, 1, "2001:db8:5:6::{$i}");
+    }
+    expect(IpBlock::query()->sole()->ip_address)->toBe('2001:db8:5:6::/64');
+    $this->withServerVariables(['REMOTE_ADDR' => '2001:db8:5:6::1'])->get('/login')->assertOk();
+});
+
+it('counts an IPv4 address written as IPv6 as that IPv4 address, and a Teredo address on its own', function () {
+    expect(IpGuard::subject('::ffff:203.0.113.9'))->toBe('203.0.113.9')
+        ->and(IpGuard::subject('2001:0:4136:e378:8000:63bf:3fff:fdd2'))->toBe('2001:0:4136:e378:8000:63bf:3fff:fdd2')
+        ->and(IpGuard::subject('2001:db8:1:2:3:4:5:6'))->toBe('2001:db8:1:2::/64');
+});
+
+it('says plainly that log-in is switched off when a Turnstile key is missing', function () {
+    config(['bms.turnstile_site_key' => '']);
+    $this->get('/login')->assertStatus(503)->assertSee('TURNSTILE_SITE_KEY');
+
+    config(['bms.turnstile_site_key' => 'site', 'bms.turnstile_secret_key' => null]);
+    $user = Contact::factory()->create(['password' => hardeningPassword()]);
+    $this->post('/login', ['email' => $user->email, 'password' => hardeningPassword()])
+        ->assertStatus(503)->assertSee('TURNSTILE_SECRET_KEY');
+    $this->assertGuest();
+});
+
+it('lifts a block over SSH with a reason, and audits it', function () {
+    failFromIp($this, 10);
+
+    $this->artisan('bms:lift-ip-block', ['ip' => HARDENING_IP, 'reason' => ''])->assertFailed();
+    $this->artisan('bms:lift-ip-block', ['ip' => '198.51.100.99', 'reason' => 'x'])->assertFailed();
+    $this->artisan('bms:lift-ip-block', ['ip' => HARDENING_IP, 'reason' => 'Officers locked out'])->assertSuccessful();
+
+    expect(IpBlock::query()->sole()->withdrawal_reason)->toBe('Officers locked out');
+    expect(AuditEntry::query()->where('action', 'withdraw')->where('subject_type', (new IpBlock)->getMorphClass())->count())->toBe(1);
+    $this->withServerVariables(['REMOTE_ADDR' => HARDENING_IP])->get('/login')->assertOk();
 });

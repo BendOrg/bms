@@ -2,8 +2,8 @@
 
 namespace Modules\Core\Security;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\RateLimiter;
 use Modules\Core\Models\IpBlock;
 use Symfony\Component\HttpFoundation\IpUtils;
 
@@ -16,6 +16,11 @@ class IpGuard
     /** The block in force for the address, if any. */
     public function blockFor(string $ip): ?IpBlock
     {
+        // A whitelisted address is never refused, even inside a blocked IPv6 range.
+        if ($this->isWhitelisted($ip)) {
+            return null;
+        }
+
         return IpBlock::query()->inForce()->where('ip_address', self::subject($ip))->orderByDesc('blocked_until')->first();
     }
 
@@ -23,12 +28,22 @@ class IpGuard
      * What is counted and blocked: an IPv4 address itself, or the /64 range an IPv6 address
      * belongs to. One household usually gets a whole IPv6 /64, so counting single IPv6
      * addresses would let an attacker move to a fresh address after every few failures.
+     *
+     * Two kinds of IPv6 address are not a household's own range: an IPv4 address written in
+     * IPv6 form (::ffff:a.b.c.d) counts as that IPv4 address, and a Teredo tunnel address
+     * (2001:0::/32), whose /64 many unrelated people share, counts on its own.
      */
     public static function subject(string $ip): string
     {
         $packed = @inet_pton($ip);
         if ($packed === false || strlen($packed) !== 16) {
             return $ip;
+        }
+        if (str_starts_with($packed, str_repeat("\0", 10)."\xff\xff")) {
+            return (string) inet_ntop(substr($packed, 12));
+        }
+        if (str_starts_with($packed, "\x20\x01\x00\x00")) {
+            return (string) inet_ntop($packed);
         }
 
         return inet_ntop(substr($packed, 0, 8).str_repeat("\0", 8)).'/64';
@@ -41,7 +56,10 @@ class IpGuard
         return $list !== [] && IpUtils::checkIp($ip, $list);
     }
 
-    /** One failed log-in (or refused password link) from the address. */
+    /**
+     * One failed log-in (or refused password link) from the address. The window rolls: the
+     * failures counted are those of the last window_minutes, whenever the first one was.
+     */
     public function recordFailure(string $ip): void
     {
         if ($this->isWhitelisted($ip)) {
@@ -49,23 +67,33 @@ class IpGuard
         }
 
         $subject = self::subject($ip);
-        $key = 'ip-failures|'.$subject;
-        $failures = (int) config('bms.ip_block_failures');
-        RateLimiter::hit($key, (int) config('bms.ip_block_window_minutes') * 60);
-        if (RateLimiter::attempts($key) < $failures) {
-            return;
-        }
+        $window = (int) config('bms.ip_block_window_minutes') * 60;
+        $limit = (int) config('bms.ip_block_failures');
 
-        RateLimiter::clear($key);
-        DB::transaction(function () use ($ip, $subject, $failures) {
-            if ($this->blockFor($ip) !== null) {
+        // One request at a time per address, so two failures at once cannot both create a block.
+        Cache::lock('ip-guard|'.$subject, 10)->block(5, function () use ($subject, $window, $limit) {
+            $key = 'ip-failures|'.$subject;
+            $since = now()->getTimestamp() - $window;
+            $times = array_values(array_filter((array) Cache::get($key, []), fn ($t) => $t > $since));
+            $times[] = now()->getTimestamp();
+
+            if (count($times) < $limit) {
+                Cache::put($key, $times, $window);
+
                 return;
             }
-            IpBlock::query()->create([
-                'ip_address' => $subject,
-                'failures' => $failures,
-                'blocked_until' => now()->addHours((int) config('bms.ip_block_hours')),
-            ]);
+
+            Cache::forget($key);
+            DB::transaction(function () use ($subject, $limit) {
+                if (IpBlock::query()->inForce()->where('ip_address', $subject)->exists()) {
+                    return;
+                }
+                IpBlock::query()->create([
+                    'ip_address' => $subject,
+                    'failures' => $limit,
+                    'blocked_until' => now()->addHours((int) config('bms.ip_block_hours')),
+                ]);
+            });
         });
     }
 }
