@@ -138,6 +138,16 @@
                             @endif
                         </td>
                         <td class="text-right">
+                            @if ($occupancy->receives_bills && $occupancy->isCurrentHome())
+                                <x-badge kind="signed">receives household bills</x-badge>
+                            @elseif ($occupancy->isCurrentHome())
+                                @can('edit-register')
+                                    <form method="POST" action="/register/occupancies/{{ $occupancy->id }}/receives-bills" class="mb-1 inline">
+                                        @csrf
+                                        <x-button variant="secondary" size="sm">Send the bills here</x-button>
+                                    </form>
+                                @endcan
+                            @endif
                             @can('edit-register')
                                 @if (! $past && $occupancy->moved_out === null)
                                     <a href="/register/occupancies/{{ $occupancy->id }}/move-out" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Moving out</a>

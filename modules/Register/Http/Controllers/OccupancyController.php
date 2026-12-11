@@ -221,6 +221,23 @@ class OccupancyController extends Controller
             : "{$name} has moved out.");
     }
 
+    /** The household's bills go to this resident. The tick only moves to someone living there as their home. */
+    public function receivesBills(int $occupancy): RedirectResponse
+    {
+        Gate::authorize('edit-register');
+
+        $chosen = DB::transaction(function () use ($occupancy) {
+            $chosen = Occupancy::current()->with(['contact', 'household'])->whereNull('moved_out')->lockForUpdate()->findOrFail($occupancy);
+            abort_if($chosen->isStay(), 404);
+            Occupancy::moveBillsTickTo($chosen);
+
+            return $chosen;
+        }, 3);
+
+        return redirect("/register/lots/{$chosen->household->lot_id}")
+            ->with('status', "Bills for household {$chosen->household->label} now go to {$chosen->contact->name}.");
+    }
+
     public function roleHelp(Request $request)
     {
         $role = (string) $request->query('role');
