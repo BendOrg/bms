@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Add a lot')
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/register" class="text-bend-teal underline">Who lives where</a> › Add a lot</p>
+    <p class="text-sm text-bend-soft"><a href="/register" class="text-bend-teal underline">Residents</a> › Add a lot</p>
     <x-page-heading>Add a lot</x-page-heading>
 
     @if ($errors->any())

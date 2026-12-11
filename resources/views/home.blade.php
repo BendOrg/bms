@@ -8,7 +8,7 @@
         <div class="mt-4 flex flex-wrap items-center gap-3">
             <a href="/me"><x-button type="button">My details</x-button></a>
             @can('view-register')
-                <a href="/register"><x-button type="button" variant="secondary">Who lives where</x-button></a>
+                <a href="/register"><x-button type="button" variant="secondary">Residents</x-button></a>
             @endcan
         </div>
     </x-card>

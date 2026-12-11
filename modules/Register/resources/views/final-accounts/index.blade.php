@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Final accounts')
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/register" class="text-bend-teal underline">Who lives where</a> › Final accounts</p>
+    <p class="text-sm text-bend-soft"><a href="/register" class="text-bend-teal underline">Residents</a> › Final accounts</p>
     <x-page-heading>Final accounts</x-page-heading>
 
     @if (session('status'))

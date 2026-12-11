@@ -13,9 +13,9 @@ it('renders a plain landing page with the htmx and CSRF wiring in the layout', f
         ->assertSee('name="csrf-token"', false);
 });
 
-it('offers My details to a resident and Who lives where to an officer', function () {
+it('offers My details to a resident and Residents to an officer', function () {
     $neighbour = Contact::factory()->level(AccessLevel::Neighbour)->create();
-    $this->actingAs($neighbour)->get('/')->assertSee('href="/me"', false)->assertDontSee('Who lives where');
+    $this->actingAs($neighbour)->get('/')->assertSee('href="/me"', false)->assertDontSee('>Residents</button>', false);
 
-    $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create())->get('/')->assertSee('Who lives where');
+    $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create())->get('/')->assertSee('>Residents</button>', false);
 });

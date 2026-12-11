@@ -2,7 +2,7 @@
 @section('title', 'Lot '.$lot->lot_no.' · house '.$lot->street_no)
 @section('content')
     @can('view-register')
-        <p class="text-sm text-bend-soft"><a href="/register" class="text-bend-teal underline">Who lives where</a> › Lot {{ $lot->lot_no }}</p>
+        <p class="text-sm text-bend-soft"><a href="/register" class="text-bend-teal underline">Residents</a> › Lot {{ $lot->lot_no }}</p>
     @endcan
     <x-page-heading>Lot {{ $lot->lot_no }} · house {{ $lot->street_no }}</x-page-heading>
 

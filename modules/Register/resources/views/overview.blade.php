@@ -1,7 +1,7 @@
 @extends('layouts.app')
-@section('title', 'Who lives where')
+@section('title', 'Residents')
 @section('content')
-    <x-page-heading>Who lives where</x-page-heading>
+    <x-page-heading>Residents</x-page-heading>
 
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
