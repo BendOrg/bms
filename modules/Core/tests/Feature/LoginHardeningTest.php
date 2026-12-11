@@ -224,9 +224,9 @@ it('never blocks a single whitelisted address, nor refuses it inside a blocked I
     $this->withServerVariables(['REMOTE_ADDR' => '2001:db8:5:6::1'])->get('/login')->assertOk();
 });
 
-it('counts an IPv4 address written as IPv6 as that IPv4 address, and a Teredo address on its own', function () {
+it('counts an IPv4 address written as IPv6 as that IPv4 address, and a Teredo address as the IPv4 inside it', function () {
     expect(IpGuard::subject('::ffff:203.0.113.9'))->toBe('203.0.113.9')
-        ->and(IpGuard::subject('2001:0:4136:e378:8000:63bf:3fff:fdd2'))->toBe('2001:0:4136:e378:8000:63bf:3fff:fdd2')
+        ->and(IpGuard::subject('2001:0:4136:e378:8000:63bf:3fff:fdd2'))->toBe('192.0.2.45')
         ->and(IpGuard::subject('2001:db8:1:2:3:4:5:6'))->toBe('2001:db8:1:2::/64');
 });
 

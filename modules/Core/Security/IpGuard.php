@@ -30,8 +30,9 @@ class IpGuard
      * addresses would let an attacker move to a fresh address after every few failures.
      *
      * Two kinds of IPv6 address are not a household's own range: an IPv4 address written in
-     * IPv6 form (::ffff:a.b.c.d) counts as that IPv4 address, and a Teredo tunnel address
-     * (2001:0::/32), whose /64 many unrelated people share, counts on its own.
+     * IPv6 form (::ffff:a.b.c.d) counts as that IPv4 address, and so does a Teredo tunnel
+     * address (2001:0::/32): its /64 is shared by unrelated people and its port and flag bits
+     * can be changed at will, but its last 32 bits are the client's real IPv4, inverted.
      */
     public static function subject(string $ip): string
     {
@@ -43,7 +44,7 @@ class IpGuard
             return (string) inet_ntop(substr($packed, 12));
         }
         if (str_starts_with($packed, "\x20\x01\x00\x00")) {
-            return (string) inet_ntop($packed);
+            return (string) inet_ntop(~substr($packed, 12));
         }
 
         return inet_ntop(substr($packed, 0, 8).str_repeat("\0", 8)).'/64';
