@@ -16,7 +16,22 @@ class IpGuard
     /** The block in force for the address, if any. */
     public function blockFor(string $ip): ?IpBlock
     {
-        return IpBlock::query()->inForce()->where('ip_address', $ip)->orderByDesc('blocked_until')->first();
+        return IpBlock::query()->inForce()->where('ip_address', self::subject($ip))->orderByDesc('blocked_until')->first();
+    }
+
+    /**
+     * What is counted and blocked: an IPv4 address itself, or the /64 range an IPv6 address
+     * belongs to. One household usually gets a whole IPv6 /64, so counting single IPv6
+     * addresses would let an attacker move to a fresh address after every few failures.
+     */
+    public static function subject(string $ip): string
+    {
+        $packed = @inet_pton($ip);
+        if ($packed === false || strlen($packed) !== 16) {
+            return $ip;
+        }
+
+        return inet_ntop(substr($packed, 0, 8).str_repeat("\0", 8)).'/64';
     }
 
     public function isWhitelisted(string $ip): bool
@@ -33,7 +48,8 @@ class IpGuard
             return;
         }
 
-        $key = 'ip-failures|'.$ip;
+        $subject = self::subject($ip);
+        $key = 'ip-failures|'.$subject;
         $failures = (int) config('bms.ip_block_failures');
         RateLimiter::hit($key, (int) config('bms.ip_block_window_minutes') * 60);
         if (RateLimiter::attempts($key) < $failures) {
@@ -41,12 +57,12 @@ class IpGuard
         }
 
         RateLimiter::clear($key);
-        DB::transaction(function () use ($ip, $failures) {
+        DB::transaction(function () use ($ip, $subject, $failures) {
             if ($this->blockFor($ip) !== null) {
                 return;
             }
             IpBlock::query()->create([
-                'ip_address' => $ip,
+                'ip_address' => $subject,
                 'failures' => $failures,
                 'blocked_until' => now()->addHours((int) config('bms.ip_block_hours')),
             ]);

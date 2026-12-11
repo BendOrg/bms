@@ -86,6 +86,20 @@ it('lets the address in again once the 24 hours are over', function () {
     $this->assertAuthenticatedAs($user);
 });
 
+it('counts and blocks an IPv6 address by its /64 range', function () {
+    $user = Contact::factory()->create(['password' => hardeningPassword()]);
+    for ($i = 0; $i < 10; $i++) {
+        failFromIp($this, 1, "2001:db8:1:2::{$i}");
+    }
+
+    expect(IpBlock::query()->sole()->ip_address)->toBe('2001:db8:1:2::/64');
+    $this->withServerVariables(['REMOTE_ADDR' => '2001:db8:1:2:ffff::1'])
+        ->post('/login', ['email' => $user->email, 'password' => hardeningPassword()])->assertForbidden();
+    // The neighbouring /64 is someone else.
+    $this->withServerVariables(['REMOTE_ADDR' => '2001:db8:1:3::1'])
+        ->post('/login', ['email' => $user->email, 'password' => hardeningPassword()])->assertRedirect('/');
+});
+
 it('never blocks a whitelisted address or range', function () {
     config(['bms.ip_whitelist' => ['198.51.100.1', '203.0.113.0/24']]);
     failFromIp($this, 12);
