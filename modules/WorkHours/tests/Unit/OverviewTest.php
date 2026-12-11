@@ -1,5 +1,6 @@
 <?php
 
+use Modules\Core\Settings\MissingPolicySetting;
 use Modules\WorkHours\Obligations\LotLine;
 use Modules\WorkHours\Obligations\ObligationCalculator;
 use Modules\WorkHours\Obligations\PeriodOverview;
@@ -449,4 +450,14 @@ it('has no payer currency when each person is billed (#72 follow-up)', function 
 
     expect(ovLot($o, 10)->payerCurrency)->toBeNull()
         ->and(array_map(fn ($l) => $l->currency, $calc->shortfall($o)))->toBe(['']);
+});
+
+it('needs the alternative currency name only when an owner pays in it (#72 follow-up)', function () {
+    $dollars = FactsBuilder::halfYear()->person(1)->stay(1, 10, 'tenant', '2020-01-01')->owner(10, 5, '2015-01-01', currency: 'dollars')->build();
+    $alternative = FactsBuilder::halfYear()->person(1)->stay(1, 10, 'tenant', '2020-01-01')->owner(10, 5, '2015-01-01', currency: 'alternative')->build();
+    $calc = ovCalculator(['altCurrencyName' => null]);
+
+    expect(ovLot($calc->overview($dollars), 10)->payerCurrency)->toBe('Dollars');
+    expect(fn () => $calc->overview($alternative))
+        ->toThrow(MissingPolicySetting::class, "No policy setting 'wh.alt_currency_name' in force on 2026-07-01.");
 });

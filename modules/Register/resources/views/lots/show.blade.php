@@ -51,9 +51,6 @@
                         @if ($owner->owned_to === null)
                             @if ($owner->receives_invoice)
                                 <x-badge kind="signed">receives invoices</x-badge>
-                                @can('view-register')
-                                    @include('register::partials.currency-choice', ['owner' => $owner, 'choices' => $currencyChoices[$owner->id] ?? collect()])
-                                @endcan
                             @else
                                 @can('edit-register')
                                     <form method="POST" action="/register/lots/{{ $lot->id }}/owners/{{ $owner->id }}/receives-invoice" class="mb-1">
@@ -63,6 +60,10 @@
                                 @endcan
                             @endif
                         @endif
+                        {{-- Every owner, past ones too: an earlier period's bill may still go to them. --}}
+                        @can('view-register')
+                            @include('register::partials.currency-choice', ['owner' => $owner, 'choices' => $currencyChoices[$owner->id] ?? collect()])
+                        @endcan
                         @can('edit-register')
                             @if ($owner->owned_to === null)
                                 <form method="POST" action="/register/lot-owners/{{ $owner->id }}/end" class="flex flex-wrap items-center gap-1">

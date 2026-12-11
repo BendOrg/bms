@@ -70,10 +70,35 @@ it('refuses an unknown currency, a date before the ownership, a second choice on
     $this->post("/register/lot-owners/{$owner->id}/currency", ['currency' => 'dollars', 'effective_from' => '2019-12-31'])->assertSessionHasErrors('effective_from');
     $this->post("/register/lot-owners/{$owner->id}/currency", ['currency' => 'dollars', 'effective_from' => '2027-01-01'])->assertSessionHasErrors('effective_from');
 
-    $owner->update(['owned_to' => '2026-01-01']);
-    $this->post("/register/lot-owners/{$owner->id}/currency", ['currency' => 'dollars', 'effective_from' => '2027-03-01'])->assertNotFound();
-
     expect(CurrencyChoice::query()->count())->toBe(1);
+});
+
+it('records a choice for a past owner, dated while they owned the lot, since an earlier bill may still go to them', function () {
+    currencyEditor();
+    altCurrencyNamed();
+    $owner = currencyOwner();
+    $owner->owned_to = '2026-01-01';
+    $owner->save();
+
+    $this->post("/register/lot-owners/{$owner->id}/currency", ['currency' => 'dollars', 'effective_from' => '2026-01-01'])
+        ->assertSessionHasErrors(['effective_from' => 'The choice must start before the ownership ended (1 Jan 2026).']);
+    $this->post("/register/lot-owners/{$owner->id}/currency", ['currency' => 'dollars', 'effective_from' => '2025-07-01'])
+        ->assertSessionHasNoErrors();
+
+    expect(CurrencyChoice::query()->sole()->effective_from->toDateString())->toBe('2025-07-01');
+});
+
+it('shows the currency history of an owner who no longer receives the invoices, with its withdraw control', function () {
+    currencyEditor();
+    altCurrencyNamed();
+    $first = currencyOwner();
+    $second = LotOwner::factory()->create(['lot_id' => $first->lot_id, 'owned_from' => '2021-01-01']);
+    $choice = CurrencyChoice::factory()->create(['lot_owner_id' => $first->id, 'currency' => 'alternative', 'effective_from' => '2020-01-01']);
+    LotOwner::moveInvoiceTickTo($second->fresh());
+
+    $this->get("/register/lots/{$first->lot_id}")->assertOk()
+        ->assertSeeText('Work hours paid in Sapphs since 1 Jan 2020')
+        ->assertSee("/register/currency-choices/{$choice->id}/withdraw", false);
 });
 
 it('withdraws a mistaken choice with a reason', function () {

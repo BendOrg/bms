@@ -3,6 +3,7 @@
 namespace Modules\WorkHours\Obligations;
 
 use Carbon\CarbonImmutable;
+use Modules\Core\Settings\MissingPolicySetting;
 use Modules\WorkHours\Obligations\Facts\LotFact;
 use Modules\WorkHours\Obligations\Facts\OwnershipFact;
 use Modules\WorkHours\Obligations\Facts\StayFact;
@@ -235,12 +236,12 @@ final class ObligationCalculator
     }
 
     /** The name a currency choice is shown under: Dollars, the alternative currency's name, or 'not recorded'. */
-    private function currencyName(?string $currency): string
+    private function currencyName(?string $currency, string $periodStart): string
     {
         return match ($currency) {
             null => 'not recorded',
             'dollars' => 'Dollars',
-            'alternative' => $this->rules->altCurrencyName,
+            'alternative' => $this->rules->altCurrencyName ?? throw MissingPolicySetting::for('wh.alt_currency_name', $periodStart),
             default => throw new UnexpectedValueException("Unknown currency '{$currency}' in an owner's currency choice."),
         };
     }
@@ -322,7 +323,7 @@ final class ObligationCalculator
         $payerPersonId = $notBilled || $perPerson || $perHousehold || $organisation ? null : $payer?->contactId;
         $householdPayers = $perHousehold ? $this->householdPayers($f, $lot, $people, $payer) : [];
         // The owner's currency matters wherever an owner gets a bill: the whole lot's, or the empty-lot hours under household billing.
-        $payerCurrency = $notBilled || $perPerson || $payer === null ? null : $this->currencyName($payer->currency);
+        $payerCurrency = $notBilled || $perPerson || $payer === null ? null : $this->currencyName($payer->currency, $f->period->start->toDateString());
 
         return new LotLine($lot, $kind, $billTo, $payerPersonId, $people, $owed, $done, $short, $amount, $passOn, $passOnTo, $notes,
             $householdPayers, $payerCurrency);

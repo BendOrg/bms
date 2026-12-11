@@ -36,7 +36,8 @@
                     <option value="dollars">Dollars</option>
                     <option value="alternative">{{ $altCurrencyName ?? 'The alternative currency' }}</option>
                 </x-input>
-                <x-input label="From" type="date" name="effective_from" required :min="$owner->owned_from->toDateString()" />
+                <x-input label="From" type="date" name="effective_from" required :min="$owner->owned_from->toDateString()"
+                    :max="$owner->owned_to?->subDay()->toDateString()" />
                 <x-input label="Notes (optional)" name="notes" maxlength="500" />
                 <x-button size="sm">Record</x-button>
             </form>

@@ -68,7 +68,7 @@
                         <td class="text-right tabular-nums">{{ $line->amount > 0 ? $money($line->amount) : '' }}</td>
                         <td>
                             {{ $line->billTo }}
-                            @if ($line->payerCurrency !== null && $line->billTo !== 'each household')
+                            @if ($line->payerCurrency !== null && $line->amount > 0 && $line->billTo !== 'each household')
                                 <p class="text-xs text-bend-soft">pays in {{ $line->payerCurrency }}</p>
                             @endif
                         </td>

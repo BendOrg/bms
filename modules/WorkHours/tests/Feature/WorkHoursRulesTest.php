@@ -136,3 +136,12 @@ it('shows a plain 503 naming both settings when they do not fit', function () {
         ->assertDontSee('A policy setting is missing')
         ->assertDontSee('Stack trace');
 });
+
+it('reads no alternative currency name, without stopping, when the setting is missing or blank', function () {
+    allRulesLines();
+    PolicySetting::where('setting_key', 'wh.alt_currency_name')->delete();
+    expect(WorkHoursRules::forPeriod(periodStarting('2026-07-01'), app(PolicySettings::class))->altCurrencyName)->toBeNull();
+
+    rulesLine('wh.alt_currency_name', '  ');
+    expect(WorkHoursRules::forPeriod(periodStarting('2026-07-01'), app(PolicySettings::class))->altCurrencyName)->toBeNull();
+});
