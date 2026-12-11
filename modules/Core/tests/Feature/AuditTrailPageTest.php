@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Access\AccessLevel;
@@ -9,12 +8,13 @@ use Modules\Core\Audit\ChainCheck;
 use Modules\Core\Audit\ChainResult;
 use Modules\Core\Http\Controllers\AuditTrailController;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
 
 uses(RefreshDatabase::class);
 
-function auditViewer(AccessLevel $level = AccessLevel::Auditor): User
+function auditViewer(AccessLevel $level = AccessLevel::Auditor): Contact
 {
-    $user = User::factory()->level($level)->create(['name' => 'Vera Viewer', 'email' => fake()->unique()->userName().'@example.test']);
+    $user = Contact::factory()->level($level)->create(['first_name' => 'Vera', 'last_name' => 'Viewer', 'email' => fake()->unique()->userName().'@example.test']);
     test()->actingAs($user);
 
     return $user;
@@ -135,4 +135,58 @@ it('escapes markup in a summary on the page', function () {
     AuditTrail::record('core', 'test', '<script>alert(1)</script>');
 
     $this->get('/audit')->assertDontSee('<script>alert(1)</script>', false)->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false);
+});
+
+it('keeps the name and email a person had when the entry was written', function () {
+    $actor = Contact::factory()->level(AccessLevel::Treasurer)->create(['first_name' => 'Made-up', 'last_name' => 'Treasurer', 'email' => 'treasurer-then@example.test']);
+    $this->actingAs($actor);
+    $entry = AuditTrail::record('core', 'test', 'Before the rename');
+
+    expect($entry->actor_name)->toBe('Made-up Treasurer')->and($entry->actor_email)->toBe('treasurer-then@example.test');
+
+    $actor->update(['first_name' => 'Thomas', 'last_name' => 'Hardy']);
+    auditViewer();
+
+    $this->get('/audit')->assertOk()->assertSeeText('Made-up Treasurer (now Thomas Hardy)');
+    expect(ChainCheck::run()->intact)->toBeTrue();
+});
+
+it('shows a name once when the person has not changed it', function () {
+    $viewer = auditViewer();
+    AuditTrail::record('core', 'test', 'Same name');
+
+    $this->get('/audit')->assertOk()->assertSee('Vera Viewer')->assertDontSee('(now ');
+});
+
+it('breaks the chain when a stored name is changed', function () {
+    auditViewer();
+    AuditTrail::record('core', 'test', 'One');
+    DB::table('audit_entries')->where('seq', 1)->update(['actor_name' => 'Someone Else']);
+
+    expect(ChainCheck::run()->intact)->toBeFalse();
+});
+
+it('still checks an older entry that has no stored name', function () {
+    auditViewer();
+    $seq = AuditTrail::record('core', 'test', 'One')->seq;
+    $row = DB::table('audit_entries')->where('seq', $seq)->first();
+    $hash = AuditTrail::fingerprint($row->prev_hash, $seq, $row->happened_at, (int) $row->user_id, $row->ip, $row->module, $row->action, null, null, $row->summary, null, null);
+    DB::table('audit_entries')->where('seq', $seq)->update(['actor_name' => null, 'actor_email' => null, 'row_hash' => $hash]);
+    DB::table('audit_head')->where('id', 1)->update(['last_hash' => $hash]);
+
+    expect(ChainCheck::run()->intact)->toBeTrue();
+    $this->get('/audit')->assertOk()->assertSee('Vera Viewer');
+});
+
+it('records a self-rename under the name the person had before it', function () {
+    $me = Contact::factory()->level(AccessLevel::Treasurer)->create(['first_name' => 'Thomas', 'last_name' => 'Hardy', 'email' => 'hardy@example.test']);
+    $this->actingAs($me);
+
+    $me->update(['last_name' => 'Jefferson']);
+
+    $entry = AuditEntry::query()->where('subject_id', $me->id)->where('action', 'update')->latest('seq')->first();
+    expect($entry->actor_name)->toBe('Thomas Hardy')->and($entry->after_values)->toBe(['last_name' => 'Jefferson']);
+
+    // The next thing they do is under the new name.
+    expect(AuditTrail::record('core', 'test', 'After')->actor_name)->toBe('Thomas Jefferson');
 });

@@ -2,8 +2,8 @@
 
 namespace Modules\WorkHours\Database\Factories;
 
-use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Modules\Core\Models\Contact;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Task;
 
@@ -17,7 +17,7 @@ class BoardJobFactory extends Factory
             'task_id' => Task::factory()->board(),
             'state' => 'open',
             'details' => 'Made-up job details',
-            'posted_by' => User::factory(),
+            'posted_by' => Contact::factory(),
         ];
     }
 }

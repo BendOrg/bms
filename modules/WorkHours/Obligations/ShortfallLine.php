@@ -13,5 +13,7 @@ final readonly class ShortfallLine
         public float $hours,
         public float $amount,
         public string $description,
+        /** The currency the bill is paid in: Dollars, the alternative's name, 'not recorded', or '' when a resident is billed. */
+        public string $currency = '',
     ) {}
 }

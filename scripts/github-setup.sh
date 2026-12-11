@@ -191,10 +191,10 @@ Nightly backups|backups||Automatic nightly backups of the database.
 T
 
 phase "Register" "$M1" "module:register" "" \
-"People, lots and households, and the screens the Secretary types the register in through." <<'T'
-People, lots and households|who-lives-where-register||The data model for people, lots and households.
+"Contacts, lots and households, and the screens the Secretary types the register in through." <<'T'
+People, lots and households|who-lives-where-register||The data model for contacts, lots and households.
 Entry screens for the Secretary|who-lives-where-register||Screens for the Secretary to enter and change the register.
-My details|who-lives-where-register||Members see and update their own details.
+My details|who-lives-where-register||Contacts see and update their own details.
 Stays as visitor or house-sitter|who-lives-where-register|stretch|Record stays as a visitor or house-sitter.
 T
 

@@ -1,8 +1,8 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicySetting;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Core\Settings\SettingRegistry;
@@ -28,7 +28,7 @@ function supersedeLine(string $value, string $from, bool $withdrawn = false): Po
 }
 
 it('hides the new-line form until someone asks for it', function () {
-    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create());
+    $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create());
     supersedeLine('20', '2020-01-01');
 
     $html = $this->get('/settings')->assertOk()->getContent();
@@ -38,7 +38,7 @@ it('hides the new-line form until someone asks for it', function () {
 });
 
 it('puts a Supersede button behind the newest current line only, carrying its value and date', function () {
-    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create());
+    $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create());
     supersedeLine('20', '2020-01-01');
     supersedeLine('25', '2022-07-01');
     supersedeLine('99', '2023-01-01', withdrawn: true);
@@ -52,7 +52,7 @@ it('puts a Supersede button behind the newest current line only, carrying its va
 });
 
 it('offers to add the first line when a setting has none', function () {
-    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create());
+    $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create());
 
     $html = $this->get('/settings')->getContent();
 
@@ -60,7 +60,7 @@ it('offers to add the first line when a setting has none', function () {
 });
 
 it('shows the form open again when it came back with an error', function () {
-    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create());
+    $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create());
 
     $html = $this->followingRedirects()->from('/settings')
         ->post('/settings', ['setting_key' => 'zz.rate', 'value' => 'abc', 'effective_from' => '2020-01-01', 'decision_ref' => 'x'])
@@ -71,7 +71,7 @@ it('shows the form open again when it came back with an error', function () {
 });
 
 it('gives the auditor neither the button nor the form', function () {
-    $this->actingAs(User::factory()->level(AccessLevel::Auditor)->create());
+    $this->actingAs(Contact::factory()->level(AccessLevel::Auditor)->create());
     supersedeLine('20', '2020-01-01');
 
     $html = $this->get('/settings')->getContent();
@@ -80,7 +80,7 @@ it('gives the auditor neither the button nor the form', function () {
 });
 
 it('hides the withdraw reason behind a Withdraw button on each current line', function () {
-    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create());
+    $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create());
     $line = supersedeLine('20', '2020-01-01');
 
     $html = $this->get('/settings')->getContent();
@@ -90,7 +90,7 @@ it('hides the withdraw reason behind a Withdraw button on each current line', fu
 });
 
 it('shows the withdraw form open with its message when the reason was missing', function () {
-    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create());
+    $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create());
     $line = supersedeLine('20', '2020-01-01');
 
     $html = $this->followingRedirects()->from('/settings')
@@ -103,7 +103,7 @@ it('shows the withdraw form open with its message when the reason was missing', 
 });
 
 it('marks the form that came back with an error so the page can scroll to it', function () {
-    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create());
+    $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create());
 
     $html = $this->followingRedirects()->from('/settings')
         ->post('/settings', ['setting_key' => 'zz.rate', 'value' => 'abc', 'effective_from' => '2020-01-01', 'decision_ref' => 'x'])
@@ -114,7 +114,7 @@ it('marks the form that came back with an error so the page can scroll to it', f
 });
 
 it('shows a superseded line as inactive, with no buttons, while the newest line keeps them', function () {
-    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create());
+    $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create());
     $old = supersedeLine('6', '2012-01-01');
     $new = supersedeLine('6', '2020-01-01');
 
@@ -127,7 +127,7 @@ it('shows a superseded line as inactive, with no buttons, while the newest line 
 });
 
 it('gives the older line its buttons back when the newer one is withdrawn', function () {
-    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create());
+    $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create());
     $old = supersedeLine('6', '2012-01-01');
     supersedeLine('7', '2020-01-01', withdrawn: true);
 
@@ -138,7 +138,7 @@ it('gives the older line its buttons back when the newer one is withdrawn', func
 });
 
 it('refuses to withdraw a superseded line', function () {
-    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create());
+    $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create());
     $old = supersedeLine('6', '2012-01-01');
     supersedeLine('6', '2020-01-01');
 

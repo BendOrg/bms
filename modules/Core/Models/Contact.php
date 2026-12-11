@@ -1,0 +1,247 @@
+<?php
+
+namespace Modules\Core\Models;
+
+// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+use Modules\Core\Access\AccessLevel;
+use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Database\Factories\ContactFactory;
+use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Register\Models\CarerLink;
+use Modules\Register\Models\GroupMembership;
+
+/**
+ * A person known to Bend, with or without a log-in. The log-in is a property of the
+ * contact: a contact with level None has no password and cannot sign in.
+ */
+#[Fillable(['first_name', 'last_name', 'email', 'password', 'birth_date', 'address', 'phone', 'mobile', 'notes'])]
+#[Hidden(['password', 'remember_token'])]
+class Contact extends Authenticatable
+{
+    /** @use HasFactory<ContactFactory> */
+    use HasFactory, Notifiable, RecordsAudit {
+        RecordsAudit::withdraw as private withdrawRecord;
+    }
+
+    /** As the database: a new contact has no log-in until someone gives it a level. */
+    protected $attributes = ['active' => true, 'access_level' => 'none'];
+
+    protected $table = 'contacts';
+
+    protected string $auditModule = 'core';
+
+    protected array $auditHidden = ['password', 'remember_token'];
+
+    /** The audit trail records only that a birth date is set, never the date. */
+    protected array $auditMasked = ['birth_date'];
+
+    protected static function newFactory(): ContactFactory
+    {
+        return ContactFactory::new();
+    }
+
+    protected static function booted(): void
+    {
+        // The person behind an organisation logs in as themselves.
+        static::saving(function (self $contact) {
+            if ($contact->isOrganisation() && $contact->access_level !== AccessLevel::None) {
+                throw new InvalidArgumentException('An organisation contact cannot have a log-in.');
+            }
+        });
+    }
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+            'access_level' => AccessLevel::class,
+            'active' => 'boolean',
+            'birth_date' => 'date',
+            'details_confirmed_at' => 'datetime',
+            'withdrawn_at' => 'datetime',
+            'left_on' => 'date',
+        ];
+    }
+
+    /**
+     * "First Last", or "Organisation (First Last)" for an organisation, whose names are
+     * the person we write to. Read only. @return Attribute<string, never>
+     */
+    protected function name(): Attribute
+    {
+        return Attribute::get(function (mixed $value, array $attributes) {
+            $person = trim(($attributes['first_name'] ?? '').' '.($attributes['last_name'] ?? ''));
+            $organisation = trim((string) ($attributes['organisation_name'] ?? ''));
+
+            return $organisation === '' ? $person : "{$organisation} ({$person})";
+        });
+    }
+
+    /**
+     * The name as lists show it, so they read in alphabetical order: "Last, First" for a person, and
+     * the organisation's own name, with the person we write to, for an organisation.
+     */
+    protected function listName(): Attribute
+    {
+        return Attribute::get(function (mixed $value, array $attributes) {
+            $first = trim((string) ($attributes['first_name'] ?? ''));
+            $last = trim((string) ($attributes['last_name'] ?? ''));
+            $organisation = trim((string) ($attributes['organisation_name'] ?? ''));
+            if ($organisation !== '') {
+                return $this->name;
+            }
+
+            return $first === '' ? $last : ($last === '' ? $first : "{$last}, {$first}");
+        });
+    }
+
+    /** Whether the contact has a log-in: any level but None. A switched-off log-in is still a log-in. */
+    public function hasLogin(): bool
+    {
+        return $this->access_level !== AccessLevel::None;
+    }
+
+    /** A log-in kept for someone who left Bend: their own details and hours only. */
+    public function isFormerResident(): bool
+    {
+        return $this->access_level === AccessLevel::FormerResident;
+    }
+
+    /**
+     * Withdraws the contact. One that has a log-in loses it first (level None), so a withdrawn
+     * contact never holds a log-in and its email no longer counts against another log-in's.
+     */
+    public function withdraw(string $reason): void
+    {
+        DB::transaction(function () use ($reason) {
+            if ($this->hasLogin()) {
+                $old = $this->access_level;
+                $this->access_level = AccessLevel::None;
+                $this->save();
+                AuditTrail::record('core', 'level_change', "{$this->name}'s log-in ({$old->label()}) was removed because the contact is withdrawn.", $this,
+                    ['access_level' => $old->value], ['access_level' => AccessLevel::None->value]);
+            }
+            $this->withdrawRecord($reason);
+        });
+    }
+
+    /** An organisation, such as a trust that owns a lot. It never has a log-in. */
+    public function isOrganisation(): bool
+    {
+        return trim((string) $this->organisation_name) !== '';
+    }
+
+    /**
+     * Only people: an organisation never lives on a lot, works or owes hours.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopePeople(Builder $query): void
+    {
+        $query->where(fn (Builder $q) => $q->whereNull($this->qualifyColumn('organisation_name'))->orWhere($this->qualifyColumn('organisation_name'), ''));
+    }
+
+    /**
+     * The carers and parents who look after this contact on the day (today when none is given):
+     * a current link, and a carer who is not withdrawn.
+     *
+     * @return Collection<int, Contact>
+     */
+    public function carers(?CarbonImmutable $on = null): Collection
+    {
+        return self::current()
+            ->whereIn('id', CarerLink::query()->inForce($on)->where('contact_id', $this->id)->select('carer_contact_id'))
+            ->orderBy('first_name')->orderBy('last_name')->orderBy('id')->get();
+    }
+
+    /**
+     * The people this contact looks after on the day (today when none is given).
+     *
+     * @return Collection<int, Contact>
+     */
+    public function caredFor(?CarbonImmutable $on = null): Collection
+    {
+        return self::current()
+            ->whereIn('id', CarerLink::query()->inForce($on)->where('carer_contact_id', $this->id)->select('contact_id'))
+            ->orderBy('first_name')->orderBy('last_name')->orderBy('id')->get();
+    }
+
+    /** Whether this contact looks after the other on the day: a current link, neither of them withdrawn. */
+    public function isCarerOf(Contact $other, ?CarbonImmutable $on = null): bool
+    {
+        return $this->withdrawn_at === null && $other->withdrawn_at === null && $this->id !== $other->id
+            && CarerLink::query()->inForce($on)->where('carer_contact_id', $this->id)->where('contact_id', $other->id)->exists();
+    }
+
+    /**
+     * Who gets the general notices meant for this contact: the contact itself when it has an email,
+     * otherwise each current carer with an email (each gets a copy), otherwise nobody. A withdrawn
+     * contact gets nothing. The log-in level plays no part. Log-in mails (invitations, password links,
+     * the email-change notice) never come through here: they go to the log-in's own address.
+     *
+     * @return Collection<int, Contact>
+     */
+    public function mailTo(): Collection
+    {
+        if ($this->withdrawn_at !== null) {
+            return new Collection;
+        }
+        if (trim((string) $this->email) !== '') {
+            return new Collection([$this]);
+        }
+
+        return $this->carers()->filter(fn (Contact $carer) => trim((string) $carer->email) !== '')->values();
+    }
+
+    /** @return HasMany<GroupMembership, $this> */
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(GroupMembership::class)->whereNull('group_memberships.withdrawn_at');
+    }
+
+    /**
+     * Makes the current memberships match the ticked groups. A new tick adds a member;
+     * an untick withdraws the membership with the reason "Left the group". A group the
+     * contact stays in is left alone, so a convenor role survives.
+     *
+     * @param  list<int>  $groupIds
+     */
+    public function syncGroups(array $groupIds): void
+    {
+        DB::transaction(function () use ($groupIds) {
+            $current = GroupMembership::query()->where('contact_id', $this->id)->current()->get();
+
+            foreach ($current as $membership) {
+                if (! in_array($membership->group_id, $groupIds, true)) {
+                    $membership->withdraw('Left the group');
+                }
+            }
+
+            $held = $current->pluck('group_id')->all();
+            foreach (array_diff($groupIds, $held) as $groupId) {
+                $membership = new GroupMembership;
+                $membership->contact_id = $this->id;
+                $membership->group_id = $groupId;
+                $membership->save();
+            }
+        });
+    }
+}

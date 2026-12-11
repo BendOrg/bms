@@ -6,11 +6,9 @@
     <x-card tone="amber" class="mt-4 max-w-xl">
         <p class="text-bend-soft">The place where the residents of Bend run the neighbourhood together.</p>
         <div class="mt-4 flex flex-wrap items-center gap-3">
-            @if (auth()->user()->person)
-                <a href="/me"><x-button type="button">My details</x-button></a>
-            @endif
+            <a href="/me"><x-button type="button">My details</x-button></a>
             @can('view-register')
-                <a href="/register"><x-button type="button" variant="secondary">Who lives where</x-button></a>
+                <a href="/register"><x-button type="button" variant="secondary">Residents</x-button></a>
             @endcan
         </div>
     </x-card>

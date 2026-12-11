@@ -3,7 +3,6 @@
 namespace Modules\Core\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -12,6 +11,7 @@ use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Audit\ChainCheck;
 use Modules\Core\Audit\ChainResult;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AuditTrailController extends Controller
@@ -32,7 +32,7 @@ class AuditTrailController extends Controller
             'entries' => $this->query($filters)->orderByDesc('audit_entries.seq')->paginate(50)->withQueryString(),
             'filters' => $filters,
             'modules' => DB::table('audit_entries')->distinct()->orderBy('module')->pluck('module'),
-            'people' => User::query()->whereIn('id', DB::table('audit_entries')->whereNotNull('user_id')->distinct()->select('user_id'))->orderBy('name')->get(['id', 'name']),
+            'people' => Contact::query()->whereIn('id', DB::table('audit_entries')->whereNotNull('user_id')->distinct()->select('user_id'))->orderBy('first_name')->orderBy('last_name')->get(['id', 'first_name', 'last_name']),
         ]);
     }
 
@@ -124,8 +124,12 @@ class AuditTrailController extends Controller
     private function query(array $f): Builder
     {
         return AuditEntry::query()
-            ->leftJoin('users', 'users.id', '=', 'audit_entries.user_id')
-            ->select('audit_entries.*', 'users.name as user_name', 'users.email as user_email')
+            ->leftJoin('contacts', 'contacts.id', '=', 'audit_entries.user_id')
+            // The name at the time of the entry; older entries without one fall back to today's.
+            ->select('audit_entries.*',
+                DB::raw("COALESCE(audit_entries.actor_name, CONCAT(contacts.first_name, ' ', contacts.last_name)) as user_name"),
+                DB::raw('COALESCE(audit_entries.actor_email, contacts.email) as user_email'),
+                DB::raw("CONCAT(contacts.first_name, ' ', contacts.last_name) as current_name"))
             ->when($f['from'] !== '', fn ($q) => $q->where('audit_entries.happened_at', '>=', $f['from'].' 00:00:00'))
             ->when($f['to'] !== '', fn ($q) => $q->where('audit_entries.happened_at', '<=', $f['to'].' 23:59:59'))
             ->when($f['module'] !== '', fn ($q) => $q->where('audit_entries.module', $f['module']))

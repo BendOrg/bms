@@ -109,6 +109,8 @@ class ChainCheck
             (string) $row->summary,
             $before,
             $after,
+            $row->actor_name,
+            $row->actor_email,
         );
     }
 

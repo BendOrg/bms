@@ -43,7 +43,7 @@
         <tbody>
             @foreach ($overview->lots as $line)
                 <tr class="break-inside-avoid">
-                    <td class="whitespace-nowrap font-semibold">Lot {{ $line->lot->lotNo }}<span class="block text-xs font-normal text-bend-soft">{{ $line->lot->streetNo }}</span></td>
+                    <td class="whitespace-nowrap font-semibold">Lot {{ $line->lot->lotNo }}</td>
                     <td>
                         @if ($line->people === [])
                             <span class="text-bend-soft">{{ $line->kind === 'organisation' ? 'Owned by an organisation' : 'Nobody' }}</span>
@@ -66,7 +66,12 @@
                     <td class="text-right font-semibold tabular-nums">{{ $number($line->short) }}</td>
                     @if ($billingOn)
                         <td class="text-right tabular-nums">{{ $line->amount > 0 ? $money($line->amount) : '' }}</td>
-                        <td>{{ $line->billTo }}</td>
+                        <td>
+                            {{ $line->billTo }}
+                            @if ($line->payerCurrency !== null && $line->amount > 0 && $line->billTo !== 'each household')
+                                <p class="text-xs text-bend-soft">pays in {{ $line->payerCurrency }}</p>
+                            @endif
+                        </td>
                     @endif
                 </tr>
             @endforeach

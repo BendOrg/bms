@@ -1,7 +1,10 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use Modules\Register\Http\Controllers\CorrectionController;
+use Modules\Register\Http\Controllers\AddContactsController;
+use Modules\Register\Http\Controllers\CarerLinkController;
+use Modules\Register\Http\Controllers\ContactController;
+use Modules\Register\Http\Controllers\ContactLoginController;
 use Modules\Register\Http\Controllers\FinalAccountController;
 use Modules\Register\Http\Controllers\HouseholdController;
 use Modules\Register\Http\Controllers\LotController;
@@ -9,7 +12,6 @@ use Modules\Register\Http\Controllers\MyDetailsController;
 use Modules\Register\Http\Controllers\OccupancyController;
 use Modules\Register\Http\Controllers\OverviewController;
 use Modules\Register\Http\Controllers\OwnershipController;
-use Modules\Register\Http\Controllers\PersonController;
 use Modules\Register\Http\Controllers\ResidentsCsvController;
 use Modules\Register\Http\Controllers\StayController;
 use Modules\Register\Http\Controllers\WithdrawController;
@@ -20,10 +22,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/me/confirm', [MyDetailsController::class, 'confirm']);
     Route::post('/me/stays', [StayController::class, 'store']);
     Route::post('/me/stays/{occupancy}/leave', [StayController::class, 'leave'])->whereNumber('occupancy');
-    Route::post('/me/correction', [MyDetailsController::class, 'correction']);
-
-    Route::get('/register/corrections', [CorrectionController::class, 'index']);
-    Route::patch('/register/corrections/{changeRequest}/done', [CorrectionController::class, 'done'])->whereNumber('changeRequest');
 
     Route::get('/register', [OverviewController::class, 'index']);
     Route::get('/register/search', [OverviewController::class, 'search']);
@@ -39,6 +37,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/register/lots/{lot}/owners', [OwnershipController::class, 'store'])->whereNumber('lot');
     Route::post('/register/lots/{lot}/owners/{owner}/receives-invoice', [OwnershipController::class, 'receivesInvoice'])->whereNumber(['lot', 'owner']);
     Route::post('/register/lot-owners/{owner}/end', [OwnershipController::class, 'end'])->whereNumber('owner');
+    Route::post('/register/lot-owners/{owner}/currency', [OwnershipController::class, 'currency'])->whereNumber('owner');
+    Route::post('/register/currency-choices/{choice}/withdraw', [WithdrawController::class, 'currencyChoice'])->whereNumber('choice');
     Route::post('/register/lot-owners/{owner}/withdraw', [WithdrawController::class, 'owner'])->whereNumber('owner');
     Route::post('/register/agreements/{agreement}/withdraw', [WithdrawController::class, 'agreement'])->whereNumber('agreement');
     Route::get('/register/households/{household}/edit', [HouseholdController::class, 'edit'])->whereNumber('household');
@@ -49,16 +49,28 @@ Route::middleware('auth')->group(function () {
     Route::post('/register/households/{household}/move-in', [OccupancyController::class, 'moveIn'])->whereNumber('household');
     Route::get('/register/occupancies/{occupancy}/move-out', [OccupancyController::class, 'moveOutForm'])->whereNumber('occupancy');
     Route::post('/register/occupancies/{occupancy}/move-out', [OccupancyController::class, 'moveOut'])->whereNumber('occupancy');
+    Route::post('/register/occupancies/{occupancy}/receives-bills', [OccupancyController::class, 'receivesBills'])->whereNumber('occupancy');
     Route::post('/register/occupancies/{occupancy}/withdraw', [WithdrawController::class, 'occupancy'])->whereNumber('occupancy');
-    // /register/people/create is declared before {person}, and {person} takes numbers only.
-    Route::get('/register/people/create', [PersonController::class, 'create']);
-    Route::post('/register/people/create', [PersonController::class, 'store']);
-    Route::get('/register/people/{person}', [PersonController::class, 'show'])->whereNumber('person');
-    Route::get('/register/people/{person}/edit', [PersonController::class, 'edit'])->whereNumber('person');
-    Route::patch('/register/people/{person}/edit', [PersonController::class, 'update'])->whereNumber('person');
-    Route::post('/register/people/{person}/invite', [PersonController::class, 'invite'])->whereNumber('person');
-    Route::post('/register/people/{person}/link-login', [PersonController::class, 'linkLogin'])->whereNumber('person');
-    Route::post('/register/people/{person}/withdraw', [PersonController::class, 'withdraw'])->whereNumber('person');
+
+    // Contacts. /contacts/search, /create and /add-many are declared before {contact}, and {contact} takes numbers only.
+    Route::get('/contacts', [ContactController::class, 'index']);
+    Route::get('/contacts/search', [ContactController::class, 'search']);
+    Route::get('/contacts/create', [ContactController::class, 'create']);
+    Route::post('/contacts', [ContactController::class, 'store']);
+    Route::get('/contacts/add-many', [AddContactsController::class, 'create']);
+    Route::post('/contacts/add-many', [AddContactsController::class, 'store']);
+    Route::get('/contacts/{contact}', [ContactController::class, 'show'])->whereNumber('contact');
+    Route::get('/contacts/{contact}/edit', [ContactController::class, 'edit'])->whereNumber('contact');
+    Route::patch('/contacts/{contact}/edit', [ContactController::class, 'update'])->whereNumber('contact');
+    Route::patch('/contacts/{contact}/withdraw', [ContactController::class, 'withdraw'])->whereNumber('contact');
+    Route::patch('/contacts/{contact}/level', [ContactLoginController::class, 'level'])->whereNumber('contact');
+    Route::patch('/contacts/{contact}/switch-off', [ContactLoginController::class, 'switchOff'])->whereNumber('contact');
+    Route::patch('/contacts/{contact}/switch-on', [ContactLoginController::class, 'switchOn'])->whereNumber('contact');
+    Route::post('/contacts/{contact}/password-link', [ContactLoginController::class, 'passwordLink'])->whereNumber('contact');
+    Route::post('/contacts/{contact}/carers', [CarerLinkController::class, 'store'])->whereNumber('contact');
+
+    Route::post('/register/carer-links/{link}/end', [CarerLinkController::class, 'end'])->whereNumber('link');
+    Route::post('/register/carer-links/{link}/withdraw', [CarerLinkController::class, 'withdraw'])->whereNumber('link');
 
     Route::get('/register/final-accounts', [FinalAccountController::class, 'index']);
     Route::patch('/register/final-accounts/{finalAccount}/done', [FinalAccountController::class, 'done'])->whereNumber('finalAccount');

@@ -2,14 +2,13 @@
 
 namespace Modules\WorkHours\Seeders;
 
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
+use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicySetting;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Person;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Exemption;
@@ -23,9 +22,9 @@ class WorkHoursSeeder extends Seeder
 {
     private const FROM = '2016-11-19';
 
-    private User $treasurer;
+    private Contact $treasurer;
 
-    private User $secretary;
+    private Contact $secretary;
 
     public function run(): void
     {
@@ -39,7 +38,7 @@ class WorkHoursSeeder extends Seeder
             return;
         }
 
-        $users = User::query()->whereIn('email', ['treasurer@example.test', 'secretary@example.test'])->get()->keyBy('email');
+        $users = Contact::query()->whereIn('email', ['treasurer@example.test', 'secretary@example.test'])->get()->keyBy('email');
         foreach (['treasurer', 'secretary'] as $name) {
             if (! $users->has("{$name}@example.test")) {
                 throw new RuntimeException("Run CoreSeeder first: {$name}@example.test is missing.");
@@ -65,8 +64,8 @@ class WorkHoursSeeder extends Seeder
 
         // About half the adults record hours; the other half leave room for the exemption,
         // the paper sheet and the board job taker, and show a shortfall.
-        $workers = $adults->values()->filter(fn (Person $p, int $i) => $i % 2 === 0)->values();
-        $others = $adults->values()->filter(fn (Person $p, int $i) => $i % 2 === 1)->values();
+        $workers = $adults->values()->filter(fn (Contact $p, int $i) => $i % 2 === 0)->values();
+        $others = $adults->values()->filter(fn (Contact $p, int $i) => $i % 2 === 1)->values();
 
         $this->entries($workers, $approved, $unapproved, $previous->start, $previous->end, 0);
         $this->entries($workers, $approved, $unapproved, $current->start, $today, 1);
@@ -80,12 +79,13 @@ class WorkHoursSeeder extends Seeder
     {
         $lines = [
             'wh.period_months' => '6', 'wh.period_starts' => '1,7',
-            'wh.hours_per_period' => '24', 'wh.hours_per_vacant_lot_period' => '24', 'wh.rate_per_hour' => '25',
+            'wh.hours_per_period' => '24', 'wh.hours_per_vacant_lot_period' => '24', 'wh.vacant_lot_owners_owing' => 'one', 'wh.rate_per_hour' => '25',
             'wh.adult_age' => '18', 'wh.exempt_from_age' => '', 'wh.roles_owing' => 'owner,tenant,family,other',
             'wh.cutoff_days' => '', 'wh.max_hours_per_day' => '16', 'wh.carry_over' => 'vacant_nonresident',
             'wh.household_offset' => 'no', 'wh.bill_to' => 'lot_owner', 'wh.org_billing' => 'all_hours',
             'wh.org_rate' => '', 'wh.org_passon' => 'worked', 'wh.org_passon_to' => 'BENCH',
             'wh.billing_on' => 'yes',
+            'wh.alt_currency_name' => 'Sapphs',
         ];
 
         foreach ($lines as $key => $value) {
@@ -107,10 +107,10 @@ class WorkHoursSeeder extends Seeder
     {
         $cutoff = CarbonImmutable::now()->subYears(18)->toDateString();
 
-        return Person::query()
+        return Contact::query()
             ->whereNull('withdrawn_at')
             ->where(fn ($q) => $q->whereNull('birth_date')->orWhere('birth_date', '<=', $cutoff))
-            ->whereIn('id', Occupancy::query()->whereNull('moved_out')->whereNull('withdrawn_at')->select('person_id'))
+            ->whereIn('id', Occupancy::query()->whereNull('moved_out')->whereNull('withdrawn_at')->select('contact_id'))
             ->orderBy('id')
             ->get();
     }
@@ -188,11 +188,11 @@ class WorkHoursSeeder extends Seeder
         }
     }
 
-    private function entry(Person $worker, Person $credit, Task $task, CarbonImmutable $date, float $hours, ?PaperSheet $sheet = null): Entry
+    private function entry(Contact $worker, Contact $credit, Task $task, CarbonImmutable $date, float $hours, ?PaperSheet $sheet = null): Entry
     {
         $entry = new Entry;
-        $entry->worker_person_id = $worker->id;
-        $entry->credit_person_id = $credit->id;
+        $entry->worker_contact_id = $worker->id;
+        $entry->credit_contact_id = $credit->id;
         $entry->task_id = $task->id;
         $entry->work_date = $date->toDateString();
         $entry->hours = $hours;
@@ -204,35 +204,35 @@ class WorkHoursSeeder extends Seeder
     }
 
     /** Another adult who lives in one of the person's current households. */
-    private function housemate(Person $person): ?Person
+    private function housemate(Contact $person): ?Contact
     {
-        $households = Occupancy::query()->where('person_id', $person->id)->whereNull('moved_out')->select('household_id');
+        $households = Occupancy::query()->where('contact_id', $person->id)->whereNull('moved_out')->select('household_id');
         $cutoff = CarbonImmutable::now()->subYears(18)->toDateString();
 
-        return Person::query()
+        return Contact::query()
             ->whereNull('withdrawn_at')
             ->where('id', '!=', $person->id)
             ->where(fn ($q) => $q->whereNull('birth_date')->orWhere('birth_date', '<=', $cutoff))
-            ->whereIn('id', Occupancy::query()->whereIn('household_id', $households)->whereNull('moved_out')->select('person_id'))
+            ->whereIn('id', Occupancy::query()->whereIn('household_id', $households)->whereNull('moved_out')->select('contact_id'))
             ->orderBy('id')
             ->first();
     }
 
-    private function exemption(Person $person, CarbonImmutable $from): void
+    private function exemption(Contact $person, CarbonImmutable $from): void
     {
         $exemption = new Exemption;
-        $exemption->person_id = $person->id;
+        $exemption->contact_id = $person->id;
         $exemption->from_date = $from->toDateString();
         $exemption->share = 1;
         $exemption->decision_ref = 'CC 3 Mar 2026';
         $exemption->save();
     }
 
-    private function paperSheet(Person $person, Task $task, CarbonImmutable $today, CarbonImmutable $periodStart): void
+    private function paperSheet(Contact $person, Task $task, CarbonImmutable $today, CarbonImmutable $periodStart): void
     {
         $sheet = new PaperSheet;
         $sheet->ref = 'P-'.$today->year.'-001';
-        $sheet->person_id = $person->id;
+        $sheet->contact_id = $person->id;
         $sheet->received_date = $today->toDateString();
         $sheet->received_by = $this->treasurer->id;
         $sheet->hours_on_sheet = 5;
@@ -242,7 +242,7 @@ class WorkHoursSeeder extends Seeder
         $this->entry($person, $person, $task, max($periodStart, $today->subDays(1)), 3, $sheet);
     }
 
-    private function boardJobs($groups, Person $taker, CarbonImmutable $today, CarbonImmutable $periodStart): void
+    private function boardJobs($groups, Contact $taker, CarbonImmutable $today, CarbonImmutable $periodStart): void
     {
         $project = Project::query()->where('group_id', $groups->last()->id)->orderBy('id')->firstOrFail();
 
@@ -251,7 +251,7 @@ class WorkHoursSeeder extends Seeder
 
         $task = $this->task($project, 'Repaint the noticeboard', null, true, true);
         $job = $this->job($task, 'taken', 'Paint is in the hall cupboard.', 2, null);
-        $job->taken_by_person_id = $taker->id;
+        $job->taken_by_contact_id = $taker->id;
         $job->taken_at = now()->subDays(2);
         $job->save();
 

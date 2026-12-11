@@ -1,8 +1,8 @@
 <?php
 
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicySetting;
 use Modules\Core\Seeders\CoreSeeder;
 use Modules\Core\Settings\PolicySettings;
@@ -40,7 +40,7 @@ it('adds every work-hours setting from the design table, with the cut-off empty'
     expect($settings->get('wh.hours_per_period', '2026-12-05'))->toBe('24')
         ->and($settings->get('wh.org_passon_to', '2026-12-05'))->toBe('BENCH')
         ->and(trim($settings->get('wh.cutoff_days', '2026-12-05')))->toBe('')
-        ->and(PolicySetting::where('setting_key', 'like', 'wh.%')->distinct()->count('setting_key'))->toBe(18)
+        ->and(PolicySetting::where('setting_key', 'like', 'wh.%')->distinct()->count('setting_key'))->toBe(20)
         ->and(PolicySetting::where('setting_key', 'wh.rate_per_hour')->value('decision_ref'))->toBe('Made-up seed data');
 });
 
@@ -51,7 +51,7 @@ it('seeds tasks, entries, an exemption, a paper sheet and two board jobs', funct
         ->and(Project::count())->toBeGreaterThanOrEqual(3)
         ->and(Task::whereNull('approved_at')->where('is_board', false)->count())->toBeGreaterThanOrEqual(1)
         ->and(Entry::count())->toBeGreaterThan(10)
-        ->and(Entry::whereColumn('worker_person_id', '!=', 'credit_person_id')->count())->toBeGreaterThanOrEqual(1)
+        ->and(Entry::whereColumn('worker_contact_id', '!=', 'credit_contact_id')->count())->toBeGreaterThanOrEqual(1)
         ->and(Exemption::where('decision_ref', 'CC 3 Mar 2026')->count())->toBe(1)
         ->and(PaperSheet::where('ref', 'P-2026-001')->whereNull('scan_path')->count())->toBe(1)
         ->and(Entry::whereNotNull('paper_sheet_id')->count())->toBeGreaterThanOrEqual(2)
@@ -73,7 +73,7 @@ it('keeps every entry within the day maximum and the current and previous period
         expect($entry->work_date->toDateString())->toBeGreaterThanOrEqual($previous->start->toDateString())
             ->and($entry->work_date->toDateString())->toBeLessThanOrEqual('2026-12-05');
     }
-    $perDay = Entry::selectRaw('worker_person_id, work_date, sum(hours) as h')->groupBy('worker_person_id', 'work_date')->get();
+    $perDay = Entry::selectRaw('worker_contact_id, work_date, sum(hours) as h')->groupBy('worker_contact_id', 'work_date')->get();
     expect($perDay->max('h'))->toBeLessThanOrEqual(16);
 });
 
@@ -81,7 +81,7 @@ it('renders the overview for the Treasurer and has unapproved hours to report', 
     $this->seed(WorkHoursSeeder::class);
 
     $current = (new PeriodCalendar(app(PolicySettings::class)))->containing('2026-12-05');
-    $treasurer = User::where('email', 'treasurer@example.test')->firstOrFail();
+    $treasurer = Contact::where('email', 'treasurer@example.test')->firstOrFail();
 
     $this->actingAs($treasurer)->get('/work-hours/periods/'.$current->key())->assertOk();
     $this->actingAs($treasurer)->get('/work-hours')->assertOk();

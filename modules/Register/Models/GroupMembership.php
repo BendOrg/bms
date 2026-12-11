@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Models\Contact;
 use Modules\Register\Database\Factories\GroupMembershipFactory;
 
 class GroupMembership extends Model
@@ -31,10 +32,10 @@ class GroupMembership extends Model
         return ['withdrawn_at' => 'datetime'];
     }
 
-    /** @return BelongsTo<Person, $this> */
-    public function person(): BelongsTo
+    /** @return BelongsTo<Contact, $this> */
+    public function contact(): BelongsTo
     {
-        return $this->belongsTo(Person::class);
+        return $this->belongsTo(Contact::class);
     }
 
     /** @return BelongsTo<Group, $this> */

@@ -34,7 +34,7 @@ final class UnapprovedTasks
                 'project' => $task->project->name,
                 'added' => CarbonImmutable::instance($task->created_at),
                 'hours' => round((float) $rows->sum('hours'), 2),
-                'people' => $rows->pluck('worker_person_id')->unique()->count(),
+                'people' => $rows->pluck('worker_contact_id')->unique()->count(),
             ];
         }
         usort($tasks, fn (array $a, array $b): int => [$a['group'], $a['project'], $a['task']->name, $a['task']->id]

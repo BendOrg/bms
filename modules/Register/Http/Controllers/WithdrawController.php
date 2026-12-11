@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\LotOwner;
@@ -27,7 +28,7 @@ class WithdrawController extends Controller
         $reason = $this->reason($request);
 
         $withdrawn = DB::transaction(function () use ($occupancy, $reason) {
-            $fresh = Occupancy::current()->with(['person', 'household'])->lockForUpdate()->findOrFail($occupancy);
+            $fresh = Occupancy::current()->with(['contact', 'household'])->lockForUpdate()->findOrFail($occupancy);
             $open = FinalAccount::current()->where('occupancy_id', $fresh->id)->whereNull('done_on')->lockForUpdate()->get();
             foreach ($open as $final) {
                 $final->withdraw($reason);
@@ -38,7 +39,7 @@ class WithdrawController extends Controller
         }, 3);
 
         return redirect("/register/lots/{$withdrawn->household->lot_id}")
-            ->with('status', "{$withdrawn->person->name()} in {$withdrawn->household->label} is withdrawn.");
+            ->with('status', "{$withdrawn->contact->name} in {$withdrawn->household->label} is withdrawn.");
     }
 
     public function owner(Request $request, int $owner): RedirectResponse
@@ -69,6 +70,21 @@ class WithdrawController extends Controller
         }, 3);
 
         return redirect("/register/lots/{$withdrawn->household->lot_id}")->with('status', 'The Electricity Agreement is withdrawn.');
+    }
+
+    public function currencyChoice(Request $request, int $choice): RedirectResponse
+    {
+        Gate::authorize('edit-register');
+        $reason = $this->reason($request);
+
+        $withdrawn = DB::transaction(function () use ($choice, $reason) {
+            $fresh = CurrencyChoice::current()->with('lotOwner')->lockForUpdate()->findOrFail($choice);
+            $fresh->withdraw($reason);
+
+            return $fresh;
+        }, 3);
+
+        return redirect("/register/lots/{$withdrawn->lotOwner->lot_id}")->with('status', 'The currency choice is withdrawn.');
     }
 
     private function reason(Request $request): string

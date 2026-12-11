@@ -2,9 +2,8 @@
 
 namespace Modules\WorkHours\Database\Factories;
 
-use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Modules\Register\Models\Person;
+use Modules\Core\Models\Contact;
 use Modules\WorkHours\Models\PaperSheet;
 
 class PaperSheetFactory extends Factory
@@ -15,9 +14,9 @@ class PaperSheetFactory extends Factory
     {
         return [
             'ref' => 'MU-'.fake()->unique()->numerify('#####'),
-            'person_id' => Person::factory(),
+            'contact_id' => Contact::factory(),
             'received_date' => '2027-01-15',
-            'received_by' => User::factory(),
+            'received_by' => Contact::factory(),
         ];
     }
 }

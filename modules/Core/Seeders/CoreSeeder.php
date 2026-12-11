@@ -2,13 +2,14 @@
 
 namespace Modules\Core\Seeders;
 
-use App\Models\User;
 use Illuminate\Database\Seeder;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use RuntimeException;
 
 /**
- * Made-up log-ins: one per access level and nothing else.
+ * Made-up log-ins, one for each access level except Former resident (eight), and nothing else.
+ * Nobody starts as a former resident: the register's demo data adds one.
  * Every address ends in @example.test. All share the password in SEED_PASSWORD.
  */
 class CoreSeeder extends Seeder
@@ -21,8 +22,8 @@ class CoreSeeder extends Seeder
 
         $password = self::seedPassword();
 
-        foreach (AccessLevel::cases() as $level) {
-            self::makeUser('Made-up '.$level->label(), str_replace('_', '-', $level->value).'@example.test', $level, $password);
+        foreach (AccessLevel::invitable() as $level) {
+            self::makeUser('Made-up', $level->label(), str_replace('_', '-', $level->value).'@example.test', $level, $password);
         }
     }
 
@@ -42,13 +43,16 @@ class CoreSeeder extends Seeder
         return $password;
     }
 
-    public static function makeUser(string $name, string $email, AccessLevel $level, string $password): void
+    public static function makeUser(string $firstName, string $lastName, string $email, AccessLevel $level, string $password): Contact
     {
-        $user = new User(['name' => $name, 'email' => $email, 'password' => $password]);
+        $user = new Contact(['first_name' => $firstName, 'last_name' => $lastName, 'email' => $email, 'password' => $password]);
         $user->forceFill([
             'access_level' => $level->value,
             'active' => true,
             'password_set_at' => now(),
+            'details_confirmed_at' => now(),
         ])->save();
+
+        return $user;
     }
 }

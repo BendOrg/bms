@@ -3,9 +3,9 @@
 namespace Modules\Register\Database\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Modules\Register\Models\GroupMembership;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\Group;
-use Modules\Register\Models\Person;
+use Modules\Register\Models\GroupMembership;
 
 /**
  * @extends Factory<GroupMembership>
@@ -17,7 +17,7 @@ class GroupMembershipFactory extends Factory
     public function definition(): array
     {
         return [
-            'person_id' => Person::factory(),
+            'contact_id' => Contact::factory(),
             'group_id' => Group::factory(),
             'group_role' => 'member',
         ];

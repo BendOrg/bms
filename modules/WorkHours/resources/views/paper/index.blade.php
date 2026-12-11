@@ -17,10 +17,10 @@
         <form method="POST" action="/work-hours/paper" enctype="multipart/form-data" class="flex flex-col gap-3">
             @csrf
             <div class="flex flex-wrap items-end gap-3">
-                <x-input type="select" name="person_id" label="Whose sheet" required :error="$errors->first('person_id')">
+                <x-input type="select" name="contact_id" label="Whose sheet" required :error="$errors->first('contact_id')">
                     <option value="">Pick a person</option>
                     @foreach ($people as $person)
-                        <option value="{{ $person->id }}" @selected((string) old('person_id') === (string) $person->id)>{{ $person->name() }}</option>
+                        <option value="{{ $person->id }}" @selected((string) old('contact_id') === (string) $person->id)>{{ $person->name }}</option>
                     @endforeach
                 </x-input>
                 <x-input type="date" name="received_date" label="Handed in on" required max="{{ $today->toDateString() }}" :value="old('received_date', $today->toDateString())" :error="$errors->first('received_date')" />
@@ -44,7 +44,7 @@
                     @php($struck = $sheet->withdrawn_at !== null)
                     <tr @class(['text-bend-soft' => $struck])>
                         <td @class(['whitespace-nowrap', 'line-through' => $struck])><a href="/work-hours/paper/{{ $sheet->id }}">{{ $sheet->ref }}</a></td>
-                        <td @class(['line-through' => $struck])>{{ $sheet->person?->name() }}</td>
+                        <td @class(['line-through' => $struck])>{{ $sheet->contact?->name }}</td>
                         <td @class(['whitespace-nowrap', 'line-through' => $struck])>{{ $sheet->received_date->format('j M Y') }}</td>
                         <td @class(['text-right tabular-nums', 'line-through' => $struck])>{{ \Modules\WorkHours\Entries\RecordEntry::number((float) $sheet->hours_on_sheet) }}</td>
                         <td @class(['text-right tabular-nums', 'line-through' => $struck])>{{ \Modules\WorkHours\Entries\RecordEntry::number((float) $sheet->entered_hours) }}</td>

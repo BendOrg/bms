@@ -17,10 +17,10 @@
             <form method="POST" action="/work-hours/exemptions" class="flex flex-col gap-3">
                 @csrf
                 <div class="flex flex-wrap items-end gap-3">
-                    <x-input type="select" name="person_id" label="Person" required :error="$errors->first('person_id')">
+                    <x-input type="select" name="contact_id" label="Person" required :error="$errors->first('contact_id')">
                         <option value="">Pick a person</option>
                         @foreach ($people as $person)
-                            <option value="{{ $person->id }}" @selected((string) old('person_id') === (string) $person->id)>{{ $person->name() }}</option>
+                            <option value="{{ $person->id }}" @selected((string) old('contact_id') === (string) $person->id)>{{ $person->name }}</option>
                         @endforeach
                     </x-input>
                     <x-input type="date" name="from" label="First exempt day" required :value="old('from')" :error="$errors->first('from')" />
@@ -48,7 +48,7 @@
                 @foreach ($exemptions as $exemption)
                     @php $withdrawn = $exemption->withdrawn_at !== null; @endphp
                     <tr @class(['text-bend-soft' => $withdrawn])>
-                        <td @class(['line-through' => $withdrawn])>{{ $exemption->person->name() }}</td>
+                        <td @class(['line-through' => $withdrawn])>{{ $exemption->contact->name }}</td>
                         <td @class(['whitespace-nowrap', 'line-through' => $withdrawn])>{{ $exemption->from_date->format('j M Y') }}</td>
                         <td @class(['whitespace-nowrap', 'line-through' => $withdrawn])>{{ $exemption->to_date?->format('j M Y') ?? 'Open-ended' }}</td>
                         <td @class(['tabular-nums', 'line-through' => $withdrawn])>{{ rtrim(rtrim(number_format($exemption->share, 2), '0'), '.') }}</td>

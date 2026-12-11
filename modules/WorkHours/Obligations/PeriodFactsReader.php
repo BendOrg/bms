@@ -6,12 +6,12 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use InvalidArgumentException;
+use Modules\Core\Models\Contact;
+use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Organisation;
-use Modules\Register\Models\Person;
 use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Obligations\Facts\ExemptionFact;
 use Modules\WorkHours\Obligations\Facts\LotFact;
@@ -47,7 +47,7 @@ final class PeriodFactsReader
             ->whereIn('household_id', $households->keys()->all())
             ->where('moved_in', '<=', $end)
             ->where(fn (Builder $q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $start))
-            ->orderBy('person_id')->orderBy('moved_in')->orderBy('id')
+            ->orderBy('contact_id')->orderBy('moved_in')->orderBy('id')
             ->get();
 
         $owners = LotOwner::current()
@@ -61,7 +61,7 @@ final class PeriodFactsReader
         $exemptions = Exemption::current()
             ->where('from_date', '<=', $end)
             ->where(fn (Builder $q) => $q->whereNull('to_date')->orWhere('to_date', '>=', $start))
-            ->orderBy('person_id')->orderBy('from_date')->orderBy('id')
+            ->orderBy('contact_id')->orderBy('from_date')->orderBy('id')
             ->get();
 
         $entries = PeriodEntries::query($p)
@@ -69,70 +69,79 @@ final class PeriodFactsReader
             ->orderBy('id')
             ->get();
 
-        $organisations = Organisation::current()
-            ->whereIn('id', $owners->pluck('organisation_id')->filter()->unique()->values()->all())
-            ->get()->keyBy('id');
-
-        $personIds = $occupancies->pluck('person_id')
-            ->merge($owners->pluck('person_id')->filter())
-            ->merge($exemptions->pluck('person_id'))
-            ->merge($entries->pluck('credit_person_id'))
+        $personIds = $occupancies->pluck('contact_id')
+            ->merge($owners->pluck('contact_id'))
+            ->merge($exemptions->pluck('contact_id'))
+            ->merge($entries->pluck('credit_contact_id'))
             ->unique()->values()->all();
-        $people = Person::current()->whereIn('id', $personIds)->get()->keyBy('id');
+        $contacts = Contact::current()->whereIn('id', $personIds)->get()->keyBy('id');
+        // An organisation owns lots but neither lives nor works anywhere.
+        $people = $contacts->reject(fn (Contact $c): bool => $c->isOrganisation());
 
         $lotFacts = [];
         foreach ($lots as $lot) {
             $workHourHouseholds = $households->where('lot_id', $lot->id)->where('does_work_hours', true)->count();
-            $lotFacts[$lot->id] = new LotFact($lot->id, $lot->lot_no, $lot->street_no, $workHourHouseholds);
+            $lotFacts[$lot->id] = new LotFact($lot->id, $lot->lot_no, $workHourHouseholds);
         }
 
         $personFacts = [];
         foreach ($people as $person) {
-            $personFacts[$person->id] = new PersonFact($person->id, $person->name(), $this->day($person->birth_date));
+            $personFacts[$person->id] = new PersonFact($person->id, $person->name, $this->day($person->birth_date));
         }
 
         $stays = [];
         foreach ($occupancies as $occupancy) {
-            if (! isset($personFacts[$occupancy->person_id])) {
+            if (! isset($personFacts[$occupancy->contact_id])) {
                 continue;
             }
             $household = $households[$occupancy->household_id];
             $stays[] = new StayFact(
-                $occupancy->person_id,
+                $occupancy->contact_id,
                 $household->lot_id,
                 $household->id,
                 $occupancy->role,
                 $this->day($occupancy->moved_in),
                 $this->lastDay($occupancy->moved_out),
+                (bool) $occupancy->receives_bills,
             );
         }
 
+        // Each owner's currency choice in force when the period starts, or on their first day as owner when later.
+        $choices = CurrencyChoice::current()->whereIn('lot_owner_id', $owners->pluck('id')->all())
+            ->where('effective_from', '<=', $end)
+            ->orderBy('effective_from')->orderBy('id')->get()->groupBy('lot_owner_id');
+        $currencyOf = function (LotOwner $owner) use ($choices, $start): ?string {
+            $on = max($start, $owner->owned_from->toDateString());
+            $inForce = ($choices[$owner->id] ?? collect())->filter(fn (CurrencyChoice $c) => $c->effective_from->toDateString() <= $on)->last();
+
+            return $inForce?->currency;
+        };
+
         $ownerships = [];
         foreach ($owners as $owner) {
-            $name = $owner->person_id !== null
-                ? ($personFacts[$owner->person_id] ?? null)?->name
-                : ($organisations[$owner->organisation_id] ?? null)?->name;
-            if ($name === null) {
+            $contact = $contacts[$owner->contact_id] ?? null;
+            if ($contact === null) {
                 continue;
             }
             $ownerships[] = new OwnershipFact(
                 $owner->lot_id,
-                $owner->person_id,
-                $owner->organisation_id,
-                $name,
+                $owner->contact_id,
+                $contact->isOrganisation(),
+                $contact->name,
                 (bool) $owner->receives_invoice,
                 $this->day($owner->owned_from),
                 $this->lastDay($owner->owned_to),
+                $currencyOf($owner),
             );
         }
 
         $exemptionFacts = [];
         foreach ($exemptions as $exemption) {
-            if (! isset($personFacts[$exemption->person_id])) {
+            if (! isset($personFacts[$exemption->contact_id])) {
                 continue;
             }
             $exemptionFacts[] = new ExemptionFact(
-                $exemption->person_id,
+                $exemption->contact_id,
                 $this->day($exemption->from_date),
                 $exemption->to_date === null ? null : $this->day($exemption->to_date),
                 (float) $exemption->share,
@@ -142,10 +151,10 @@ final class PeriodFactsReader
 
         $hoursDone = [];
         foreach ($entries as $entry) {
-            if ($entry->task === null || ! $entry->task->counts() || ! isset($personFacts[$entry->credit_person_id])) {
+            if ($entry->task === null || ! $entry->task->counts() || ! isset($personFacts[$entry->credit_contact_id])) {
                 continue;
             }
-            $hoursDone[$entry->credit_person_id] = ($hoursDone[$entry->credit_person_id] ?? 0.0) + (float) $entry->hours;
+            $hoursDone[$entry->credit_contact_id] = ($hoursDone[$entry->credit_contact_id] ?? 0.0) + (float) $entry->hours;
         }
         $hoursDone = array_map(fn (float $hours): float => round($hours, 2), $hoursDone);
 

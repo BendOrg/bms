@@ -10,7 +10,7 @@ use Modules\Register\Register\WhoLivesWhere;
 
 class ResidentsCsvController extends Controller
 {
-    private const HEADER = ['lot_no', 'street_no', 'household', 'first_name', 'last_name', 'role', 'moved_in', 'email', 'phone', 'postal_address'];
+    private const HEADER = ['lot_no', 'household', 'first_name', 'last_name', 'role', 'moved_in', 'email', 'phone', 'address'];
 
     public function __construct(private readonly WhoLivesWhere $where) {}
 
@@ -25,12 +25,12 @@ class ResidentsCsvController extends Controller
 
         $rows = [];
         foreach ($households as $household) {
-            foreach ($byHousehold[$household->id]->sortBy(fn ($o) => [$o->person->last_name, $o->person->first_name]) as $occupancy) {
-                $person = $occupancy->person;
+            foreach ($byHousehold[$household->id]->sortBy(fn ($o) => [$o->contact->last_name, $o->contact->first_name]) as $occupancy) {
+                $person = $occupancy->contact;
                 $rows[] = [
-                    $household->lot->lot_no, $household->lot->street_no, $household->label,
+                    $household->lot->lot_no, $household->label,
                     $person->first_name, $person->last_name, $occupancy->role,
-                    $occupancy->moved_in->toDateString(), $person->email, $person->phone, $person->postal_address,
+                    $occupancy->moved_in->toDateString(), $person->email, $person->phone, $person->address,
                 ];
             }
         }

@@ -62,7 +62,7 @@ it('uses the adult age from the rules in the notes', function () {
     expect($owed->notes)->toContain('turns 16 on 20 Oct 2026');
 
     $child = halfYear()->person(2, '2015-03-01')->stay(2, 10, 'family', '2015-03-01')->build();
-    expect(calculator(['adultAge' => 16])->owed($child, 2)->notes)->toBe(['under 16 (listed under their carer)']);
+    expect(calculator(['adultAge' => 16])->owed($child, 2)->notes)->toBe(['under 16']);
 });
 
 it('owes nothing for a child', function () {
@@ -72,7 +72,7 @@ it('owes nothing for a child', function () {
 
     expect($owed->hours)->toBe(0.0)
         ->and($owed->days)->toBe(0)
-        ->and($owed->notes)->toBe(['under 18 (listed under their carer)']);
+        ->and($owed->notes)->toBe(['under 18']);
 });
 
 it('counts a person with no birthdate as an adult', function () {

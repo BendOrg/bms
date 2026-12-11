@@ -28,5 +28,9 @@ final readonly class LotLine
         public float $passOn,
         public string $passOnTo,
         public array $notes,
+        /** @var array<int, string> who receives each household's bills, by household id, when each household is billed */
+        public array $householdPayers = [],
+        /** The currency the billed owner pays in (Dollars, the alternative's name or 'not recorded'); null when residents are billed. */
+        public ?string $payerCurrency = null,
     ) {}
 }

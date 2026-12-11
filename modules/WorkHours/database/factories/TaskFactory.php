@@ -2,8 +2,8 @@
 
 namespace Modules\WorkHours\Database\Factories;
 
-use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Modules\Core\Models\Contact;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 
@@ -18,8 +18,8 @@ class TaskFactory extends Factory
             'name' => 'Made-up task '.fake()->unique()->word(),
             'status' => 'listed',
             'is_board' => false,
-            'added_by' => User::factory(),
-            'approved_by' => User::factory(),
+            'added_by' => Contact::factory(),
+            'approved_by' => Contact::factory(),
             'approved_at' => now(),
         ];
     }
@@ -28,7 +28,7 @@ class TaskFactory extends Factory
     {
         return $this->state(fn () => [
             'status' => 'listed',
-            'approved_by' => User::factory(),
+            'approved_by' => Contact::factory(),
             'approved_at' => now(),
         ]);
     }
@@ -39,7 +39,7 @@ class TaskFactory extends Factory
             'status' => 'declined',
             'approved_by' => null,
             'approved_at' => null,
-            'declined_by' => User::factory(),
+            'declined_by' => Contact::factory(),
             'declined_at' => now(),
         ]);
     }
@@ -48,7 +48,7 @@ class TaskFactory extends Factory
     {
         return $this->state(fn () => [
             'status' => 'closed',
-            'closed_by' => User::factory(),
+            'closed_by' => Contact::factory(),
             'closed_at' => now(),
         ]);
     }

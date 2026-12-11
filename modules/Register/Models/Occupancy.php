@@ -2,12 +2,14 @@
 
 namespace Modules\Register\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Models\Contact;
 use Modules\Register\Database\Factories\OccupancyFactory;
 
 class Occupancy extends Model
@@ -46,6 +48,75 @@ class Occupancy extends Model
             if ($occupancy->moved_out !== null && $occupancy->moved_out->lt($occupancy->moved_in)) {
                 throw new InvalidArgumentException('The move-out date cannot be before the move-in date.');
             }
+
+            // The first resident to make their home in a household receives its bills (#72).
+            if (! $occupancy->exists && ! $occupancy->receives_bills && $occupancy->isCurrentHome()
+                && ! self::currentHomesIn($occupancy->household_id)->where('receives_bills', true)->exists()) {
+                $occupancy->receives_bills = true;
+            }
+        });
+
+        // When the ticked resident moves out or is withdrawn and others still live there, the tick passes on.
+        // The tick is always cleared, so a later resident is never ticked alongside someone who left.
+        // Only a home that has just ended passes it on: withdrawing an old, ended entry moves nothing.
+        static::saved(function (self $occupancy) {
+            $wasCurrentHome = $occupancy->getOriginal('moved_out') === null && $occupancy->getOriginal('withdrawn_at') === null;
+            if (! $occupancy->receives_bills || $occupancy->isCurrentHome()
+                || ! ($occupancy->wasChanged('moved_out') || $occupancy->wasChanged('withdrawn_at'))) {
+                return;
+            }
+
+            DB::transaction(function () use ($occupancy, $wasCurrentHome) {
+                // A separate instance, so the move-out's or withdrawal's own save does not hide this change from the trail.
+                $previous = self::findOrFail($occupancy->id);
+                $previous->receives_bills = false;
+                $previous->save();
+
+                $next = $wasCurrentHome
+                    ? self::currentHomesIn($occupancy->household_id)->where('id', '!=', $occupancy->id)
+                        ->orderBy('moved_in')->orderBy('id')->get()->first(fn (self $o) => ! $o->isStay())
+                    : null;
+                $alreadyTicked = self::currentHomesIn($occupancy->household_id)->where('receives_bills', true)->exists();
+                if ($next !== null && ! $alreadyTicked) {
+                    self::moveBillsTickTo($next);
+                }
+            });
+            $occupancy->setAttribute('receives_bills', false);
+            $occupancy->syncOriginalAttribute('receives_bills');
+        });
+    }
+
+    /**
+     * Occupancies of the household that have not ended and are not withdrawn. Stays are among them;
+     * isCurrentHome() tells a home from a stay.
+     *
+     * @return Builder<self>
+     */
+    public static function currentHomesIn(int $householdId)
+    {
+        return self::current()->where('household_id', $householdId)->whereNull('moved_out');
+    }
+
+    /** Living here as a home now: not withdrawn, not moved out, and not a visit or house-sit. */
+    public function isCurrentHome(): bool
+    {
+        return $this->withdrawn_at === null && $this->moved_out === null && ! $this->isStay();
+    }
+
+    /** The household's bills go to this resident: the tick is cleared on the others, each change audited. */
+    public static function moveBillsTickTo(self $occupancy): void
+    {
+        DB::transaction(function () use ($occupancy) {
+            $others = self::currentHomesIn($occupancy->household_id)->where('id', '!=', $occupancy->id)
+                ->where('receives_bills', true)->lockForUpdate()->get();
+            foreach ($others as $other) {
+                $other->receives_bills = false;
+                $other->save();
+            }
+            if (! $occupancy->receives_bills) {
+                $occupancy->receives_bills = true;
+                $occupancy->save();
+            }
         });
     }
 
@@ -55,6 +126,7 @@ class Occupancy extends Model
             'moved_in' => 'date',
             'moved_out' => 'date',
             'expected_until' => 'date',
+            'receives_bills' => 'boolean',
             'withdrawn_at' => 'datetime',
         ];
     }
@@ -93,10 +165,10 @@ class Occupancy extends Model
         });
     }
 
-    /** @return BelongsTo<Person, $this> */
-    public function person(): BelongsTo
+    /** @return BelongsTo<Contact, $this> */
+    public function contact(): BelongsTo
     {
-        return $this->belongsTo(Person::class);
+        return $this->belongsTo(Contact::class);
     }
 
     /** @return BelongsTo<Household, $this> */

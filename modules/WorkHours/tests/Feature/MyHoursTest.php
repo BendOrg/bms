@@ -1,14 +1,13 @@
 <?php
 
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicySetting;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Person;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
@@ -21,21 +20,21 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 
-/** @return array{0: User, 1: Person} */
+/** @return array{0: Contact, 1: Contact} */
 function mhTenant(array $person = [], string $since = '2020-01-01'): array
 {
-    $user = User::factory()->level(AccessLevel::Neighbour)->create();
-    $record = Person::factory()->create($person + ['user_id' => $user->id, 'email' => $user->email, 'details_confirmed_at' => now(), 'birth_date' => '1980-01-01']);
+    $user = Contact::factory()->level(AccessLevel::Neighbour)->create($person + ['details_confirmed_at' => now(), 'birth_date' => '1980-01-01']);
+    $record = $user;
     $household = Household::factory()->create(['lot_id' => Lot::factory()->create()->id]);
-    Occupancy::factory()->create(['person_id' => $record->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => $since]);
+    Occupancy::factory()->create(['contact_id' => $record->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => $since]);
 
     return [$user, $record];
 }
 
-function mhEntry(Person $credit, float $hours, array $attributes = [], ?Task $task = null): Entry
+function mhEntry(Contact $credit, float $hours, array $attributes = [], ?Task $task = null): Entry
 {
     return Entry::factory()->create($attributes + [
-        'worker_person_id' => $credit->id, 'credit_person_id' => $credit->id,
+        'worker_contact_id' => $credit->id, 'credit_contact_id' => $credit->id,
         'task_id' => ($task ?? Task::factory()->approved()->create())->id,
         'work_date' => '2027-01-12', 'hours' => $hours,
     ]);
@@ -62,8 +61,8 @@ it('explains a part-period figure in the notes', function () {
 it('lists entries credited to the person by someone else, and not another neighbour\'s', function () {
     [$user, $person] = mhTenant();
     [, $other] = mhTenant();
-    $typist = User::factory()->create(['name' => 'Tina Typist']);
-    mhEntry($person, 3, ['worker_person_id' => $other->id, 'entered_by' => $typist->id, 'note' => 'Helped with the mulch']);
+    $typist = Contact::factory()->create(['first_name' => 'Tina', 'last_name' => 'Typist']);
+    mhEntry($person, 3, ['worker_contact_id' => $other->id, 'entered_by' => $typist->id, 'note' => 'Helped with the mulch']);
     mhEntry($other, 4, ['note' => 'Neighbour only note']);
 
     $this->actingAs($user)->get('/work-hours')
@@ -77,7 +76,7 @@ it('lists entries credited to the person by someone else, and not another neighb
 it('shows who an entry is for when the person worked for someone else', function () {
     [$user, $person] = mhTenant();
     [, $other] = mhTenant(['first_name' => 'Zelda', 'last_name' => 'Madeup']);
-    mhEntry($other, 2, ['worker_person_id' => $person->id, 'entered_by' => $user->id]);
+    mhEntry($other, 2, ['worker_contact_id' => $person->id, 'entered_by' => $user->id]);
 
     $this->actingAs($user)->get('/work-hours')
         ->assertOk()
@@ -145,14 +144,6 @@ it('does not point to the job board when nothing is left', function () {
 
     mhEntry($person, 24);
     $this->actingAs($user)->get('/work-hours')->assertOk()->assertDontSee('job board');
-});
-
-it('tells a log-in with no person that there is nothing to show', function () {
-    $user = User::factory()->level(AccessLevel::Neighbour)->create();
-
-    $this->actingAs($user)->get('/work-hours')
-        ->assertOk()
-        ->assertSee('Your log-in is not linked to a person in the register, so there are no work hours to show.');
 });
 
 it('stops with a 503 naming the setting when hours per period is missing', function () {

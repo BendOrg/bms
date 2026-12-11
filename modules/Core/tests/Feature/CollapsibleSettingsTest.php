@@ -1,8 +1,8 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicySetting;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Core\Settings\SettingRegistry;
@@ -15,7 +15,7 @@ beforeEach(function () {
         new SettingDefinition('zz.two', 'zz', 'Made-up two', 'number'),
         new SettingDefinition('yy.only', 'yy', 'Made-up only', 'number'),
     );
-    $this->actingAs(User::factory()->level(AccessLevel::Treasurer)->create());
+    $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create());
 });
 
 it('shows each module as a closed section with its count and how many are not set', function () {

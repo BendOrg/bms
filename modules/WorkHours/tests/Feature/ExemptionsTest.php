@@ -1,13 +1,12 @@
 <?php
 
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Person;
 use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\tests\Feature\RulesFixture;
 
@@ -18,38 +17,38 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 
-/** @return array{0: User, 1: Person} */
+/** @return array{0: Contact, 1: Contact} */
 function exTenant(): array
 {
-    $user = User::factory()->level(AccessLevel::Neighbour)->create();
-    $record = Person::factory()->create(['user_id' => $user->id, 'email' => $user->email, 'details_confirmed_at' => now(), 'birth_date' => '1980-01-01']);
+    $user = Contact::factory()->level(AccessLevel::Neighbour)->create(['birth_date' => '1980-01-01']);
+    $record = $user;
     $household = Household::factory()->create(['lot_id' => Lot::factory()->create()->id]);
-    Occupancy::factory()->create(['person_id' => $record->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    Occupancy::factory()->create(['contact_id' => $record->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
 
     return [$user, $record];
 }
 
-function exPost(Person $person, array $over = []): array
+function exPost(Contact $person, array $over = []): array
 {
-    return $over + ['person_id' => $person->id, 'from' => '2027-01-01', 'to' => '', 'share' => '0.5', 'decision_ref' => 'CC 3 Mar 2027'];
+    return $over + ['contact_id' => $person->id, 'from' => '2027-01-01', 'to' => '', 'share' => '0.5', 'decision_ref' => 'CC 3 Mar 2027'];
 }
 
 it('lets the Secretary add a half exemption and the person\'s owed hours halve', function () {
     [$neighbour, $person] = exTenant();
-    $secretary = User::factory()->level(AccessLevel::Secretary)->create();
+    $secretary = Contact::factory()->level(AccessLevel::Secretary)->create();
 
     $this->actingAs($neighbour)->get('/work-hours')->assertSee('0 of 24');
 
     $this->actingAs($secretary)->post('/work-hours/exemptions', exPost($person))->assertRedirect('/work-hours/exemptions');
 
     $row = Exemption::first();
-    expect($row->person_id)->toBe($person->id)->and($row->share)->toBe(0.5)->and($row->decision_ref)->toBe('CC 3 Mar 2027');
+    expect($row->contact_id)->toBe($person->id)->and($row->share)->toBe(0.5)->and($row->decision_ref)->toBe('CC 3 Mar 2027');
     $this->actingAs($neighbour)->get('/work-hours')->assertSee('0 of 12');
 });
 
 it('refuses a share of 0 or 1.5, a missing or long decision, and a last day before the first', function (array $over, string $field) {
     [, $person] = exTenant();
-    $secretary = User::factory()->level(AccessLevel::Secretary)->create();
+    $secretary = Contact::factory()->level(AccessLevel::Secretary)->create();
 
     $this->actingAs($secretary)->post('/work-hours/exemptions', exPost($person, $over))->assertSessionHasErrors($field);
     expect(Exemption::count())->toBe(0);
@@ -66,7 +65,7 @@ it('refuses a share of 0 or 1.5, a missing or long decision, and a last day befo
 
 it('accepts a full exemption of one day and a decision of 80 characters', function () {
     [, $person] = exTenant();
-    $secretary = User::factory()->level(AccessLevel::Secretary)->create();
+    $secretary = Contact::factory()->level(AccessLevel::Secretary)->create();
 
     $this->actingAs($secretary)->post('/work-hours/exemptions', exPost($person, ['share' => '1', 'to' => '2027-01-01', 'decision_ref' => str_repeat('x', 80)]))
         ->assertSessionHasNoErrors();
@@ -75,8 +74,8 @@ it('accepts a full exemption of one day and a decision of 80 characters', functi
 
 it('lets the Auditor read the page but not add or withdraw', function () {
     [, $person] = exTenant();
-    $exemption = Exemption::factory()->create(['person_id' => $person->id]);
-    $auditor = User::factory()->level(AccessLevel::Auditor)->create();
+    $exemption = Exemption::factory()->create(['contact_id' => $person->id]);
+    $auditor = Contact::factory()->level(AccessLevel::Auditor)->create();
 
     $this->actingAs($auditor)->get('/work-hours/exemptions')->assertOk();
     $this->actingAs($auditor)->post('/work-hours/exemptions', exPost($person))->assertForbidden();
@@ -92,19 +91,19 @@ it('shows a Neighbour nothing', function () {
 
 it('lists the decision, escapes it, and hides the form from the Auditor', function () {
     [, $person] = exTenant();
-    Exemption::factory()->create(['person_id' => $person->id, 'decision_ref' => '<b>CC 9</b>']);
-    $auditor = User::factory()->level(AccessLevel::Auditor)->create();
-    $treasurer = User::factory()->level(AccessLevel::Treasurer)->create();
+    Exemption::factory()->create(['contact_id' => $person->id, 'decision_ref' => '<b>CC 9</b>']);
+    $auditor = Contact::factory()->level(AccessLevel::Auditor)->create();
+    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
 
     $this->actingAs($auditor)->get('/work-hours/exemptions')->assertOk()
-        ->assertSee($person->name())->assertSee('&lt;b&gt;CC 9&lt;/b&gt;', false)->assertDontSee('Add an exemption');
+        ->assertSee($person->name)->assertSee('&lt;b&gt;CC 9&lt;/b&gt;', false)->assertDontSee('Add an exemption');
     $this->actingAs($treasurer)->get('/work-hours/exemptions')->assertOk()->assertSee('Add an exemption')->assertSee('Never write the reason');
 });
 
 it('withdraws an exemption with a reason, keeps it listed struck through, and restores the owed hours', function () {
     [$neighbour, $person] = exTenant();
-    $treasurer = User::factory()->level(AccessLevel::Treasurer)->create();
-    $exemption = Exemption::factory()->create(['person_id' => $person->id, 'share' => 0.5]);
+    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
+    $exemption = Exemption::factory()->create(['contact_id' => $person->id, 'share' => 0.5]);
 
     $this->actingAs($neighbour)->get('/work-hours')->assertSee('0 of 12');
 
@@ -119,8 +118,8 @@ it('withdraws an exemption with a reason, keeps it listed struck through, and re
 
 it('refuses to withdraw twice without a server error', function () {
     [, $person] = exTenant();
-    $treasurer = User::factory()->level(AccessLevel::Treasurer)->create();
-    $exemption = Exemption::factory()->create(['person_id' => $person->id]);
+    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
+    $exemption = Exemption::factory()->create(['contact_id' => $person->id]);
     $exemption->withdraw('Wrong');
 
     $this->actingAs($treasurer)->post('/work-hours/exemptions/'.$exemption->id.'/withdraw', ['reason' => 'Again'])
@@ -129,7 +128,7 @@ it('refuses to withdraw twice without a server error', function () {
 
 it('asks for what was wrong with the entry, never the reason for the exemption, when withdrawing', function () {
     [, $person] = exTenant();
-    $secretary = User::factory()->level(AccessLevel::Secretary)->create();
+    $secretary = Contact::factory()->level(AccessLevel::Secretary)->create();
     $this->actingAs($secretary)->post('/work-hours/exemptions', exPost($person));
 
     $this->actingAs($secretary)->get('/work-hours/exemptions')
@@ -140,7 +139,7 @@ it('asks for what was wrong with the entry, never the reason for the exemption, 
 
 it('accepts a share of 0.01 and of 1, and says what a share must be', function () {
     [, $person] = exTenant();
-    $secretary = User::factory()->level(AccessLevel::Secretary)->create();
+    $secretary = Contact::factory()->level(AccessLevel::Secretary)->create();
 
     $this->actingAs($secretary)->post('/work-hours/exemptions', exPost($person, ['share' => '0.01']))->assertSessionHasNoErrors();
     $this->actingAs($secretary)->post('/work-hours/exemptions', exPost($person, ['share' => '1', 'from' => '2027-03-01']))->assertSessionHasNoErrors();

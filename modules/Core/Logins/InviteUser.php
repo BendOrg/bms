@@ -2,16 +2,17 @@
 
 namespace Modules\Core\Logins;
 
-use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Mail\Invitation;
+use Modules\Core\Models\Contact;
 
 /**
  * Creates a log-in with a random password, writes the audit entry, and sends
@@ -19,26 +20,41 @@ use Modules\Core\Mail\Invitation;
  */
 class InviteUser
 {
-    /** @return array{0: User, 1: bool} the new log-in, and whether the invitation mail went out */
-    public function __invoke(string $name, string $email, AccessLevel $level, User $inviter): array
+    /** @return array{0: Contact, 1: bool} the new log-in, and whether the invitation mail went out */
+    public function __invoke(string $firstName, string $lastName, string $email, AccessLevel $level, Contact $inviter): array
     {
-        $user = $this->create($name, $email, $level, $inviter);
+        $user = $this->create($firstName, $lastName, $email, $level, $inviter);
 
         return [$user, $this->send($user, $inviter)];
     }
 
     /**
-     * Creates the log-in and its audit entry, without sending anything. A caller that links the log-in
-     * to something else in its own transaction sends the invitation with send() once that has committed.
-     * An email another log-in took meanwhile is refused as a validation error, as the callers' checks are.
+     * Creates the contact with its log-in and the audit entry, without sending anything.
+     * An email another contact took meanwhile is refused as a validation error, as the callers' checks are.
      */
-    public function create(string $name, string $email, AccessLevel $level, User $inviter): User
+    public function create(string $firstName, string $lastName, string $email, AccessLevel $level, Contact $inviter): Contact
     {
+        $user = new Contact;
+        $user->first_name = $firstName;
+        $user->last_name = $lastName;
+        $user->email = $email;
+
+        return $this->giveLogin($user, $level, $inviter);
+    }
+
+    /**
+     * Gives a contact (new or existing, with an email) a log-in at the level and writes the audit entry,
+     * without sending anything. A caller sends the invitation with send() once its transaction has committed.
+     */
+    public function giveLogin(Contact $user, AccessLevel $level, Contact $inviter): Contact
+    {
+        if ($user->isOrganisation()) {
+            throw new InvalidArgumentException('An organisation contact cannot have a log-in.');
+        }
+        $email = (string) $user->email;
+
         try {
-            return DB::transaction(function () use ($name, $email, $level, $inviter) {
-                $user = new User;
-                $user->name = $name;
-                $user->email = $email;
+            return DB::transaction(function () use ($user, $level, $inviter) {
                 $user->password = Str::random(64);
                 $user->access_level = $level;
                 $user->active = true;
@@ -58,7 +74,7 @@ class InviteUser
     }
 
     /** Sends the one-time link now. A failure is audited, never thrown. */
-    public function send(User $user, User $inviter): bool
+    public function send(Contact $user, Contact $inviter): bool
     {
         try {
             $token = Password::createToken($user);

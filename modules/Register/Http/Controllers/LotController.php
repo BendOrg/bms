@@ -5,9 +5,12 @@ namespace Modules\Register\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Modules\Core\Settings\MissingPolicySetting;
+use Modules\Register\Models\CarerLink;
+use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -25,7 +28,7 @@ class LotController extends Controller
 
         $households = Household::current()
             ->where('lot_id', $lot->id)
-            ->with(['occupancies.person', 'electricityAgreements'])
+            ->with(['occupancies.contact', 'electricityAgreements.signer'])
             ->get()
             ->sortBy('label', SORT_NATURAL)
             ->values();
@@ -39,11 +42,25 @@ class LotController extends Controller
             $roleHelp = [];
         }
 
+        $owners = LotOwner::current()->where('lot_id', $lot->id)->with('contact')
+            ->orderByDesc('owned_from')->orderByDesc('id')->get();
+        // Each owner's currency choices for the work-hour bill, newest first, and the alternative's name.
+        $currencyChoices = CurrencyChoice::current()->whereIn('lot_owner_id', $owners->pluck('id'))
+            ->orderByDesc('effective_from')->orderByDesc('id')->get()->groupBy('lot_owner_id');
+        try {
+            $altCurrencyName = trim(setting('wh.alt_currency_name', $on)) ?: null;
+        } catch (MissingPolicySetting) {
+            $altCurrencyName = null;
+        }
+
         return view('register::lots.show', [
             'lot' => $lot,
-            'owners' => LotOwner::current()->where('lot_id', $lot->id)->with(['person', 'organisation.contact'])
-                ->orderByDesc('owned_from')->orderByDesc('id')->get(),
+            'owners' => $owners,
+            'currencyChoices' => $currencyChoices,
+            'altCurrencyName' => $altCurrencyName,
             'households' => $households,
+            // People looked after by a carer today, for the "looked after" badge.
+            'lookedAfter' => CarerLink::query()->inForce()->pluck('contact_id')->all(),
             'today' => $on->toDateString(),
             'owing' => $owing,
             'roleHelp' => $roleHelp,
@@ -61,12 +78,24 @@ class LotController extends Controller
     {
         Gate::authorize('edit-register');
         $data = $this->validated($request, null);
+        $label = $data['household_label'];
+        unset($data['household_label']);
 
-        $lot = new Lot;
-        $lot->fill($data);
-        $lot->save();
+        // Every lot has at least one household; an empty lot is one whose household has nobody living in it.
+        $lot = DB::transaction(function () use ($data, $label) {
+            $lot = new Lot;
+            $lot->fill($data);
+            $lot->save();
 
-        return redirect("/register/lots/{$lot->id}")->with('status', "Lot {$lot->lot_no} is added. Add its household next.");
+            $household = new Household;
+            $household->lot_id = $lot->id;
+            $household->label = trim($label);
+            $household->save();
+
+            return $lot;
+        });
+
+        return redirect("/register/lots/{$lot->id}")->with('status', "Lot {$lot->lot_no} is added, with its household.");
     }
 
     public function edit(int $lot)
@@ -93,21 +122,22 @@ class LotController extends Controller
     {
         $data = $request->validate([
             'lot_no' => ['required', 'string', 'max:20', Rule::unique('lots', 'lot_no')->ignore($lot?->id)],
-            'street_no' => ['required', 'string', 'max:20'],
             'unit_entitlement' => ['required', 'numeric', 'min:0', 'max:999999.99'],
-            'households_count' => ['required', 'integer', 'min:0', 'max:20'],
+            'households_count' => ['required', 'integer', 'min:1', 'max:20'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            // A new lot comes with its first household: every lot has at least one.
+            ...($lot === null ? ['household_label' => ['required', 'string', 'max:60']] : []),
         ], [
             'lot_no.required' => 'Give the lot number.',
             'lot_no.unique' => 'Another lot already has that number.',
-            'street_no.required' => 'Give the house number.',
             'unit_entitlement.required' => 'Give the unit entitlement as a number.',
             'unit_entitlement.numeric' => 'Give the unit entitlement as a number.',
-            'households_count.required' => 'Give how many households are registered (0 for a vacant lot).',
+            'households_count.required' => 'Give how many households are registered.',
+            'households_count.min' => 'A lot has at least one household. An empty lot is one whose household has nobody living in it.',
+            'household_label.required' => 'Give the first household a label, such as the house number or 4a.',
         ]);
 
         $data['lot_no'] = trim($data['lot_no']);
-        $data['street_no'] = trim($data['street_no']);
         // Written as the database holds it, so an unchanged value is not seen as a change.
         $data['unit_entitlement'] = number_format((float) $data['unit_entitlement'], 2, '.', '');
         $data['households_count'] = (int) $data['households_count'];

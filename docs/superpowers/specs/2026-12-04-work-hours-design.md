@@ -53,6 +53,7 @@ We follow two of Carsten's decisions where the prototype differs. Hours are set 
 | `wh.period_starts` | text, months 1–12 | 1,7 |
 | `wh.hours_per_period` | number | 24 |
 | `wh.hours_per_vacant_lot_period` | number | 24 |
+| `wh.vacant_lot_owners_owing` | choice: one, each | one |
 | `wh.rate_per_hour` | money | 25 |
 | `wh.adult_age` | number | 18 |
 | `wh.exempt_from_age` | number or empty | empty |
@@ -61,8 +62,9 @@ We follow two of Carsten's decisions where the prototype differs. Hours are set 
 | `wh.max_hours_per_day` | number | 16 |
 | `wh.carry_over` | choice: none, vacant_nonresident, everyone | vacant_nonresident |
 | `wh.household_offset` | yes/no | no |
-| `wh.bill_to` | choice: lot_owner, person | lot_owner |
+| `wh.bill_to` | choice: lot_owner, person, household | lot_owner |
 | `wh.org_billing` | choice: all_hours, shortfall, residents, none | all_hours |
+| `wh.alt_currency_name` | text | Sapphs |
 | `wh.org_rate` | money or empty (empty = the normal rate) | empty |
 | `wh.org_passon` | choice: worked, received, none | worked |
 | `wh.org_passon_to` | text | BENCH |
@@ -84,9 +86,9 @@ The overview goes lot by lot:
 
 1. Someone who owed hours on two lots in the period (a mover) has their owed and done hours split between the lots in proportion, so nothing is counted twice.
 2. Short is owed minus done, not below zero. With `wh.household_offset` on, short is worked out per household instead, so one adult's extra hours cover another's.
-3. Days on which nobody who owes hours lives on the lot make it vacant for that share of the period. A personal owner owes `wh.hours_per_vacant_lot_period` for that share, and their hours not already used on a home lot count there.
+3. Days on which nobody who owes hours lives on the lot make it vacant for that share of the period. A personal owner owes `wh.hours_per_vacant_lot_period` for that share, and their hours not already used on a home lot count there. When a lot has more than one owner, `wh.vacant_lot_owners_owing` says whether only the owner marked "receives invoice" owes these hours (`one`) or every owner does (`each`) (#72). A second household on a lot that stands empty while the first is lived in owes nothing.
 4. A lot owned by an organisation follows `wh.org_billing`: the organisation pays for all hours owed (the lot's households marked "does work hours" in the register × hours per period, at `wh.org_rate`), pays for hours not worked, each resident is billed, or nothing is billed. The pass-on (`wh.org_passon`) is the value of hours worked or everything received, shown as an amount to pass to `wh.org_passon_to`.
-5. Who is billed follows `wh.bill_to`: the lot owner (unpaid hours are a debt against the lot, and a private landlord is billed for their tenants) or each person. When a lot has several owners, usually a couple or a family living on the lot they own, the bill goes to the owner marked "receives invoice" in the register (see below).
+5. Who is billed follows `wh.bill_to`: the lot owner (unpaid hours are a debt against the lot, and a private landlord is billed for their tenants), each person, or each household (`household`: the resident marked "receives household bills" in the register gets the bill for their household; hours owed for an empty lot still go to the lot owner) (#72). When a lot has several owners, usually a couple or a family living on the lot they own, the bill goes to the owner marked "receives invoice" in the register (see below). That owner pays in Australian dollars or in the alternative currency named by `wh.alt_currency_name`. The register keeps each owner's choice with the date it starts, like a signed policy, and the choice in force on the period's first day (or on the owner's first day, for an owner who bought during the period) applies to the whole period. The overview and the shortfall list show it; amounts stay in dollars. Only a bill paid in the alternative currency needs `wh.alt_currency_name`; without it, everything else in work hours still works. The choice is dated, but the "receives invoice" tick is not: when the tick moves, an earlier period recalculated today is billed to the new recipient. Dating the tick is left for later.
 6. The amount is short × rate. With `wh.billing_on` off, amounts and the shortfall list are not shown.
 
 Every line carries plain notes saying why ("turns 18 on 20 Oct", "part of the period, 92 days", "owner of a vacant lot", "exempt (CC 3 Mar 2027)"), because a neighbour who disagrees with a figure needs to see where it came from.

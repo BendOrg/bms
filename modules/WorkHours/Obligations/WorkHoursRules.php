@@ -2,6 +2,8 @@
 
 namespace Modules\WorkHours\Obligations;
 
+use Carbon\CarbonImmutable;
+use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
 
 /**
@@ -15,6 +17,7 @@ final readonly class WorkHoursRules
     public function __construct(
         public float $hoursPerPeriod,
         public float $hoursPerVacantLotPeriod,
+        public string $vacantLotOwnersOwing,
         public float $ratePerHour,
         public int $adultAge,
         public ?int $exemptFromAge,
@@ -29,7 +32,18 @@ final readonly class WorkHoursRules
         public string $orgPassOn,
         public string $orgPassOnTo,
         public bool $billingOn,
+        /** Null when no setting is in force or it is blank: only a bill paid in the alternative currency needs it. */
+        public ?string $altCurrencyName,
     ) {}
+
+    private static function optionalText(PolicySettings $s, string $key, CarbonImmutable $on): ?string
+    {
+        try {
+            return trim($s->get($key, $on)) ?: null;
+        } catch (MissingPolicySetting) {
+            return null;
+        }
+    }
 
     public static function forPeriod(Period $p, PolicySettings $s): self
     {
@@ -45,6 +59,7 @@ final readonly class WorkHoursRules
         return new self(
             hoursPerPeriod: $s->number('wh.hours_per_period', $on),
             hoursPerVacantLotPeriod: $s->number('wh.hours_per_vacant_lot_period', $on),
+            vacantLotOwnersOwing: trim($s->get('wh.vacant_lot_owners_owing', $on)),
             ratePerHour: $s->number('wh.rate_per_hour', $on),
             adultAge: (int) $s->number('wh.adult_age', $on),
             exemptFromAge: $optionalInt('wh.exempt_from_age'),
@@ -59,6 +74,7 @@ final readonly class WorkHoursRules
             orgPassOn: trim($s->get('wh.org_passon', $on)),
             orgPassOnTo: trim($s->get('wh.org_passon_to', $on)),
             billingOn: $s->yes('wh.billing_on', $on),
+            altCurrencyName: self::optionalText($s, 'wh.alt_currency_name', $on),
         );
     }
 }

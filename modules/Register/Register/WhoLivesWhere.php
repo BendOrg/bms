@@ -2,15 +2,14 @@
 
 namespace Modules\Register\Register;
 
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Person;
 
 /**
  * Who lives where, and who owns what, on a given day. Dates are Bend local dates.
@@ -20,12 +19,12 @@ use Modules\Register\Models\Person;
 class WhoLivesWhere
 {
     /** @return Collection<int, Household> */
-    public function householdsOf(Person $person, CarbonInterface $on): Collection
+    public function householdsOf(Contact $person, CarbonInterface $on): Collection
     {
         $day = $this->day($on);
 
         $ids = Occupancy::current()
-            ->where('person_id', $person->id)
+            ->where('contact_id', $person->id)
             ->where('moved_in', '<=', $day)
             ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $day))
             ->pluck('household_id');
@@ -39,7 +38,7 @@ class WhoLivesWhere
         $day = $this->day($on);
 
         return Occupancy::current()
-            ->with('person')
+            ->with('contact')
             ->where('household_id', $household->id)
             ->where('moved_in', '<=', $day)
             ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $day))
@@ -53,7 +52,7 @@ class WhoLivesWhere
         $day = $this->day($on);
 
         return LotOwner::current()
-            ->with(['person', 'organisation.contact'])
+            ->with('contact')
             ->where('lot_id', $lot->id)
             ->where('owned_from', '<=', $day)
             ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $day))
@@ -71,7 +70,7 @@ class WhoLivesWhere
         $day = $this->day($on);
 
         return Occupancy::current()
-            ->with('person')
+            ->with('contact')
             ->where('moved_in', '<=', $day)
             ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $day))
             ->orderBy('id')
@@ -89,7 +88,7 @@ class WhoLivesWhere
         $day = $this->day($on);
 
         return LotOwner::current()
-            ->with(['person', 'organisation.contact'])
+            ->with('contact')
             ->where('owned_from', '<=', $day)
             ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $day))
             ->orderBy('id')
@@ -98,21 +97,20 @@ class WhoLivesWhere
     }
 
     /**
-     * Lots the user's person lives on, sits for or owns today.
+     * Lots the user lives on, sits for or owns today. A withdrawn contact sees none.
      *
      * @return list<int>
      */
-    public function visibleLotIds(User $user): array
+    public function visibleLotIds(Contact $person): array
     {
-        $person = $user->person;
-        if ($person === null || $person->withdrawn_at !== null) {
+        if ($person->withdrawn_at !== null) {
             return [];
         }
 
         $today = now()->timezone('Australia/Sydney')->toDateString();
 
         $lived = Occupancy::current()
-            ->where('person_id', $person->id)
+            ->where('contact_id', $person->id)
             ->where('moved_in', '<=', $today)
             ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today))
             ->pluck('household_id');
@@ -120,7 +118,7 @@ class WhoLivesWhere
         $livedLots = Household::current()->whereIn('id', $lived)->pluck('lot_id');
 
         $ownedLots = LotOwner::current()
-            ->where('person_id', $person->id)
+            ->where('contact_id', $person->id)
             ->where('owned_from', '<=', $today)
             ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $today))
             ->pluck('lot_id');

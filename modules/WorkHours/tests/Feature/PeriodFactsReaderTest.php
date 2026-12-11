@@ -3,14 +3,14 @@
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicySetting;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Organisation;
-use Modules\Register\Models\Person;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Models\Task;
@@ -41,22 +41,22 @@ function pfrDay(string $date): CarbonImmutable
     return CarbonImmutable::parse($date)->startOfDay();
 }
 
-function pfrPerson(string $first, ?string $birthDate = '1980-01-01'): Person
+function pfrPerson(string $first, ?string $birthDate = '1980-01-01'): Contact
 {
-    return Person::factory()->create(['first_name' => $first, 'last_name' => 'Madeup', 'birth_date' => $birthDate]);
+    return Contact::factory()->create(['first_name' => $first, 'last_name' => 'Madeup', 'birth_date' => $birthDate]);
 }
 
-function pfrStay(Person $person, Household $household, string $role, string $in, ?string $out = null): Occupancy
+function pfrStay(Contact $person, Household $household, string $role, string $in, ?string $out = null): Occupancy
 {
     return Occupancy::factory()->create([
-        'person_id' => $person->id, 'household_id' => $household->id, 'role' => $role, 'moved_in' => $in, 'moved_out' => $out,
+        'contact_id' => $person->id, 'household_id' => $household->id, 'role' => $role, 'moved_in' => $in, 'moved_out' => $out,
     ]);
 }
 
-function pfrEntry(Person $credit, Task $task, string $workDate, float $hours, ?string $countIn = null, ?Person $worker = null): Entry
+function pfrEntry(Contact $credit, Task $task, string $workDate, float $hours, ?string $countIn = null, ?Contact $worker = null): Entry
 {
     return Entry::factory()->create([
-        'worker_person_id' => ($worker ?? $credit)->id, 'credit_person_id' => $credit->id, 'task_id' => $task->id,
+        'worker_contact_id' => ($worker ?? $credit)->id, 'credit_contact_id' => $credit->id, 'task_id' => $task->id,
         'work_date' => $workDate, 'hours' => $hours, 'count_in_period' => $countIn,
     ]);
 }
@@ -79,10 +79,10 @@ function pfrLine(array $lines, int $lotId): LotLine
  */
 function pfrRegister(): array
 {
-    $lotA = Lot::factory()->create(['lot_no' => '9', 'street_no' => '19']);
-    $lotB = Lot::factory()->create(['lot_no' => '2', 'street_no' => '12']);
-    $lotC = Lot::factory()->create(['lot_no' => '10', 'street_no' => '30']);
-    $gone = Lot::factory()->create(['lot_no' => '4', 'street_no' => '14']);
+    $lotA = Lot::factory()->create(['lot_no' => '9']);
+    $lotB = Lot::factory()->create(['lot_no' => '2']);
+    $lotC = Lot::factory()->create(['lot_no' => '10']);
+    $gone = Lot::factory()->create(['lot_no' => '4']);
     $gone->withdraw('Entered by mistake');
 
     $hA = Household::factory()->create(['lot_id' => $lotA->id]);
@@ -99,7 +99,7 @@ function pfrRegister(): array
     $buyer = pfrPerson('Buyer');
     $ownerB = pfrPerson('Owner');
     $other = pfrPerson('Other');
-    $org = Organisation::factory()->create(['name' => 'Made-up Housing Co-op']);
+    $org = Contact::factory()->organisation('Made-up Housing Co-op')->create(['first_name' => 'Jane', 'last_name' => 'Smith']);
 
     // The mover: tenant on lot 9 until the end of September, then on lot 2.
     pfrStay($mover, $hA, 'tenant', '2026-01-01', '2026-10-01');
@@ -112,18 +112,23 @@ function pfrRegister(): array
     pfrStay($other, $hGone, 'owner', '2020-01-01');
 
     // Lot 9 sold on 1 Sep 2026; lot 2 owned throughout; lot 10 owned by the organisation.
-    LotOwner::factory()->create(['lot_id' => $lotA->id, 'person_id' => $seller->id, 'owned_from' => '2010-01-01', 'owned_to' => '2026-09-01']);
-    LotOwner::factory()->create(['lot_id' => $lotA->id, 'person_id' => $buyer->id, 'owned_from' => '2026-09-01']);
-    LotOwner::factory()->create(['lot_id' => $lotB->id, 'person_id' => $ownerB->id, 'owned_from' => '2015-01-01']);
-    LotOwner::factory()->forOrganisation($org)->create(['lot_id' => $lotC->id, 'owned_from' => '2010-01-01']);
+    LotOwner::factory()->create(['lot_id' => $lotA->id, 'contact_id' => $seller->id, 'owned_from' => '2010-01-01', 'owned_to' => '2026-09-01']);
+    $buyerOwns = LotOwner::factory()->create(['lot_id' => $lotA->id, 'contact_id' => $buyer->id, 'owned_from' => '2026-09-01']);
+    $ownerBOwns = LotOwner::factory()->create(['lot_id' => $lotB->id, 'contact_id' => $ownerB->id, 'owned_from' => '2015-01-01']);
+    // The buyer's choice starts with their ownership; owner B's in force at the period start wins over a withdrawn and a later one.
+    CurrencyChoice::factory()->create(['lot_owner_id' => $buyerOwns->id, 'currency' => 'dollars', 'effective_from' => '2026-09-01']);
+    CurrencyChoice::factory()->create(['lot_owner_id' => $ownerBOwns->id, 'currency' => 'alternative', 'effective_from' => '2026-01-01']);
+    CurrencyChoice::factory()->create(['lot_owner_id' => $ownerBOwns->id, 'currency' => 'dollars', 'effective_from' => '2026-08-01'])->withdraw('Wrong date');
+    CurrencyChoice::factory()->create(['lot_owner_id' => $ownerBOwns->id, 'currency' => 'dollars', 'effective_from' => '2027-01-01']);
+    LotOwner::factory()->create(['lot_id' => $lotC->id, 'contact_id' => $org->id, 'owned_from' => '2010-01-01']);
     // Left out: ended before the period, withdrawn.
-    LotOwner::factory()->create(['lot_id' => $lotB->id, 'person_id' => $other->id, 'owned_from' => '2005-01-01', 'owned_to' => '2015-01-01']);
-    LotOwner::factory()->create(['lot_id' => $lotB->id, 'person_id' => $other->id, 'owned_from' => '2016-01-01'])->withdraw('Wrong lot');
+    LotOwner::factory()->create(['lot_id' => $lotB->id, 'contact_id' => $other->id, 'owned_from' => '2005-01-01', 'owned_to' => '2015-01-01']);
+    LotOwner::factory()->create(['lot_id' => $lotB->id, 'contact_id' => $other->id, 'owned_from' => '2016-01-01'])->withdraw('Wrong lot');
 
-    Exemption::factory()->create(['person_id' => $tenant->id, 'from_date' => '2026-08-01', 'to_date' => '2026-12-31', 'share' => 0.5, 'decision_ref' => 'CC 3 Mar 2026']);
-    Exemption::factory()->create(['person_id' => $tenant->id, 'from_date' => '2026-01-01', 'to_date' => '2026-06-30', 'share' => 1, 'decision_ref' => 'Ended']);
-    Exemption::factory()->create(['person_id' => $tenant->id, 'from_date' => '2027-01-01', 'share' => 1, 'decision_ref' => 'Later']);
-    Exemption::factory()->create(['person_id' => $tenant->id, 'from_date' => '2026-01-01', 'share' => 1, 'decision_ref' => 'Gone'])->withdraw('Wrong person');
+    Exemption::factory()->create(['contact_id' => $tenant->id, 'from_date' => '2026-08-01', 'to_date' => '2026-12-31', 'share' => 0.5, 'decision_ref' => 'CC 3 Mar 2026']);
+    Exemption::factory()->create(['contact_id' => $tenant->id, 'from_date' => '2026-01-01', 'to_date' => '2026-06-30', 'share' => 1, 'decision_ref' => 'Ended']);
+    Exemption::factory()->create(['contact_id' => $tenant->id, 'from_date' => '2027-01-01', 'share' => 1, 'decision_ref' => 'Later']);
+    Exemption::factory()->create(['contact_id' => $tenant->id, 'from_date' => '2026-01-01', 'share' => 1, 'decision_ref' => 'Gone'])->withdraw('Wrong person');
 
     $listed = Task::factory()->approved()->create();
     $closed = Task::factory()->closed()->create();
@@ -161,7 +166,6 @@ it('reads the lots with their work-hour households, in lot-number order', functi
     expect($f->period->key())->toBe('2026-07-01')
         ->and(array_keys($f->lots))->toBe([$r['lotB']->id, $r['lotA']->id, $r['lotC']->id])
         ->and($f->lots[$r['lotA']->id]->lotNo)->toBe('9')
-        ->and($f->lots[$r['lotA']->id]->streetNo)->toBe('19')
         ->and(array_map(fn ($lot) => $lot->workHourHouseholds, array_values($f->lots)))->toBe([1, 1, 2]);
 });
 
@@ -172,8 +176,8 @@ it('reads the stays overlapping the period, with the last day lived there', func
 
     expect($f->stays)->toEqual([
         new StayFact($r['mover']->id, $r['lotA']->id, $household($r['lotA']), 'tenant', pfrDay('2026-01-01'), pfrDay('2026-09-30')),
-        new StayFact($r['mover']->id, $r['lotB']->id, $household($r['lotB']), 'tenant', pfrDay('2026-10-01'), null),
-        new StayFact($r['tenant']->id, $r['lotC']->id, $household($r['lotC']), 'tenant', pfrDay('2020-01-01'), null),
+        new StayFact($r['mover']->id, $r['lotB']->id, $household($r['lotB']), 'tenant', pfrDay('2026-10-01'), null, true),
+        new StayFact($r['tenant']->id, $r['lotC']->id, $household($r['lotC']), 'tenant', pfrDay('2020-01-01'), null, true),
     ]);
 });
 
@@ -182,10 +186,10 @@ it('reads the ownerships overlapping the period, with the invoice tick and the o
     $f = pfrRead();
 
     expect($f->ownerships)->toEqual([
-        new OwnershipFact($r['lotA']->id, $r['seller']->id, null, 'Seller Madeup', false, pfrDay('2010-01-01'), pfrDay('2026-08-31')),
-        new OwnershipFact($r['lotA']->id, $r['buyer']->id, null, 'Buyer Madeup', true, pfrDay('2026-09-01'), null),
-        new OwnershipFact($r['lotB']->id, $r['ownerB']->id, null, 'Owner Madeup', true, pfrDay('2015-01-01'), null),
-        new OwnershipFact($r['lotC']->id, null, $r['org']->id, 'Made-up Housing Co-op', true, pfrDay('2010-01-01'), null),
+        new OwnershipFact($r['lotA']->id, $r['seller']->id, false, 'Seller Madeup', false, pfrDay('2010-01-01'), pfrDay('2026-08-31')),
+        new OwnershipFact($r['lotA']->id, $r['buyer']->id, false, 'Buyer Madeup', true, pfrDay('2026-09-01'), null, 'dollars'),
+        new OwnershipFact($r['lotB']->id, $r['ownerB']->id, false, 'Owner Madeup', true, pfrDay('2015-01-01'), null, 'alternative'),
+        new OwnershipFact($r['lotC']->id, $r['org']->id, true, 'Made-up Housing Co-op (Jane Smith)', true, pfrDay('2010-01-01'), null),
     ]);
 });
 
@@ -243,7 +247,7 @@ it('gives the overview the mover split', function () {
         ->and($a->notes)->toContain('also owed hours in another lot this period')
         ->and(pfrLine($o->lots, $r['lotA']->id)->billTo)->toBe('Buyer Madeup')
         ->and($org->kind)->toBe('organisation')
-        ->and($org->billTo)->toBe('Made-up Housing Co-op')
+        ->and($org->billTo)->toBe('Made-up Housing Co-op (Jane Smith)')
         ->and($org->amount)->toBe(1200.0);
 });
 
@@ -261,7 +265,7 @@ it('reads one query per table', function () {
         array_values(array_filter($queries, fn (string $sql): bool => ! str_contains($sql, 'policy_settings'))));
 
     expect($tables)->toHaveCount(count(array_unique($tables)))
-        ->and($tables)->toContain('lots', 'households', 'occupancies', 'lot_owners', 'people', 'organisations', 'wh_exemptions', 'wh_entries', 'wh_tasks');
+        ->and($tables)->toContain('lots', 'households', 'occupancies', 'lot_owners', 'contacts', 'wh_exemptions', 'wh_entries', 'wh_tasks');
 });
 
 it('refuses a period that is not one of the calendar\'s', function () {

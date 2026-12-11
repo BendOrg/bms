@@ -1,14 +1,14 @@
 <?php
 
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
+use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Person;
 use Modules\WorkHours\tests\Feature\RulesFixture;
 
 uses(RefreshDatabase::class);
@@ -28,23 +28,23 @@ function ppRegister(): void
     $hB = Household::factory()->create(['lot_id' => $lotB->id]);
     $hC = Household::factory()->create(['lot_id' => $lotC->id]);
 
-    $mover = Person::factory()->create(['first_name' => 'Mover', 'last_name' => 'Madeup', 'birth_date' => '1980-01-01']);
-    $tenant = Person::factory()->create(['first_name' => 'Tess', 'last_name' => 'Tenant', 'birth_date' => '1980-01-01']);
-    $owner = Person::factory()->create(['first_name' => 'Olive', 'last_name' => 'Owner', 'birth_date' => '1960-01-01']);
-    $spare = Person::factory()->create(['first_name' => 'Sam', 'last_name' => 'Spare', 'birth_date' => '1960-01-01']);
+    $mover = Contact::factory()->create(['first_name' => 'Mover', 'last_name' => 'Madeup', 'birth_date' => '1980-01-01']);
+    $tenant = Contact::factory()->create(['first_name' => 'Tess', 'last_name' => 'Tenant', 'birth_date' => '1980-01-01']);
+    $owner = Contact::factory()->create(['first_name' => 'Olive', 'last_name' => 'Owner', 'birth_date' => '1960-01-01']);
+    $spare = Contact::factory()->create(['first_name' => 'Sam', 'last_name' => 'Spare', 'birth_date' => '1960-01-01']);
 
-    Occupancy::factory()->create(['person_id' => $mover->id, 'household_id' => $hA->id, 'role' => 'tenant', 'moved_in' => '2020-01-01', 'moved_out' => '2027-03-01']);
-    Occupancy::factory()->create(['person_id' => $mover->id, 'household_id' => $hB->id, 'role' => 'tenant', 'moved_in' => '2027-03-01']);
-    Occupancy::factory()->create(['person_id' => $tenant->id, 'household_id' => $hC->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    Occupancy::factory()->create(['contact_id' => $mover->id, 'household_id' => $hA->id, 'role' => 'tenant', 'moved_in' => '2020-01-01', 'moved_out' => '2027-03-01']);
+    Occupancy::factory()->create(['contact_id' => $mover->id, 'household_id' => $hB->id, 'role' => 'tenant', 'moved_in' => '2027-03-01']);
+    Occupancy::factory()->create(['contact_id' => $tenant->id, 'household_id' => $hC->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
 
-    LotOwner::factory()->create(['lot_id' => $lotA->id, 'person_id' => $spare->id, 'owned_from' => '2010-01-01']);
-    LotOwner::factory()->create(['lot_id' => $lotB->id, 'person_id' => $spare->id, 'owned_from' => '2010-01-01']);
-    LotOwner::factory()->create(['lot_id' => $lotC->id, 'person_id' => $owner->id, 'owned_from' => '2010-01-01']);
+    LotOwner::factory()->create(['lot_id' => $lotA->id, 'contact_id' => $spare->id, 'owned_from' => '2010-01-01']);
+    LotOwner::factory()->create(['lot_id' => $lotB->id, 'contact_id' => $spare->id, 'owned_from' => '2010-01-01']);
+    LotOwner::factory()->create(['lot_id' => $lotC->id, 'contact_id' => $owner->id, 'owned_from' => '2010-01-01']);
 }
 
-function ppUser(AccessLevel $level): User
+function ppUser(AccessLevel $level): Contact
 {
-    return User::factory()->level($level)->create();
+    return Contact::factory()->level($level)->create();
 }
 
 it('shows the Bookkeeper the overview with the mover on both lots', function () {
@@ -114,11 +114,24 @@ it('gives 404 for a start that is not a period', function (string $start) {
 
 it('has no csv link and escapes names', function () {
     ppRegister();
-    Person::query()->where('first_name', 'Olive')->first()->update(['first_name' => '<b>Olive</b>']);
+    Contact::query()->where('first_name', 'Olive')->first()->update(['first_name' => '<b>Olive</b>']);
     $user = ppUser(AccessLevel::Treasurer);
 
     foreach (['/work-hours/periods/2027-01-01', '/work-hours/periods/2027-01-01/shortfall'] as $url) {
         $this->actingAs($user)->get($url)->assertOk()->assertDontSee('csv', false)->assertDontSee('CSV', false);
     }
     $this->actingAs($user)->get('/work-hours/periods/2027-01-01/shortfall')->assertDontSee('<b>Olive</b>', false)->assertSee('&lt;b&gt;Olive&lt;/b&gt;', false);
+});
+
+it('shows the currency each billed owner pays in on the overview and the shortfall list', function () {
+    ppRegister();
+    $olive = LotOwner::query()->whereHas('contact', fn ($q) => $q->where('first_name', 'Olive'))->sole();
+    CurrencyChoice::factory()->create(['lot_owner_id' => $olive->id, 'currency' => 'alternative', 'effective_from' => '2026-01-01']);
+    $bookkeeper = ppUser(AccessLevel::Bookkeeper);
+
+    $this->actingAs($bookkeeper)->get('/work-hours/periods/2027-01-01')->assertOk()
+        ->assertSeeInOrder(['Olive Owner', 'pays in Sapphs'])
+        ->assertSeeText('pays in not recorded');
+    $this->actingAs($bookkeeper)->get('/work-hours/periods/2027-01-01/shortfall')->assertOk()
+        ->assertSeeInOrder(['Pays in', 'Olive Owner', 'Lot 3', 'Sapphs']);
 });

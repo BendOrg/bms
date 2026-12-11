@@ -13,7 +13,7 @@ use Modules\Register\Models\Occupancy;
 
 /**
  * A resident's stay at another house. Living in their own home (owner, tenant, family) is not here:
- * that affects who owes work hours, so it stays a correction to the Secretary.
+ * that affects who owes work hours, so the Secretary changes it.
  */
 class StayController extends Controller
 {
@@ -39,7 +39,7 @@ class StayController extends Controller
 
         DB::transaction(function () use ($person, $data, $today) {
             $household = Household::current()->findOrFail($data['household_id']);
-            $already = Occupancy::current()->where('person_id', $person->id)->where('household_id', $household->id)
+            $already = Occupancy::current()->where('contact_id', $person->id)->where('household_id', $household->id)
                 ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today))
                 ->lockForUpdate()->exists();
             if ($already) {
@@ -47,7 +47,7 @@ class StayController extends Controller
             }
 
             $stay = new Occupancy;
-            $stay->person_id = $person->id;
+            $stay->contact_id = $person->id;
             $stay->household_id = $household->id;
             $stay->role = $data['role'];
             $stay->moved_in = $today;
@@ -65,7 +65,7 @@ class StayController extends Controller
 
         DB::transaction(function () use ($person, $occupancy, $today) {
             $stay = Occupancy::current()->lockForUpdate()->findOrFail($occupancy);
-            abort_unless($stay->person_id === $person->id && in_array($stay->role, self::ROLES, true) && $stay->expected_until !== null, 403);
+            abort_unless($stay->contact_id === $person->id && in_array($stay->role, self::ROLES, true) && $stay->expected_until !== null, 403);
             abort_if($stay->moved_out !== null && $stay->moved_out->toDateString() <= $today, 404);
 
             // A stay raises no final account; the rule (ruling K) is the occupancy's own.
@@ -77,10 +77,7 @@ class StayController extends Controller
 
     private function own(Request $request)
     {
-        $own = $request->user()->person;
-        abort_if($own === null || $own->withdrawn_at !== null, 404);
-
-        return $own;
+        return $request->user();
     }
 
     private function today(): string

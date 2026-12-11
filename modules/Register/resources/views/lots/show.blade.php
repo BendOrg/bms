@@ -1,10 +1,10 @@
 @extends('layouts.app')
-@section('title', 'Lot '.$lot->lot_no.' · house '.$lot->street_no)
+@section('title', 'Lot '.$lot->lot_no)
 @section('content')
     @can('view-register')
-        <p class="text-sm text-bend-soft"><a href="/register" class="text-bend-teal underline">Who lives where</a> › Lot {{ $lot->lot_no }}</p>
+        <p class="text-sm text-bend-soft"><a href="/register" class="text-bend-teal underline">Residents</a> › Lot {{ $lot->lot_no }}</p>
     @endcan
-    <x-page-heading>Lot {{ $lot->lot_no }} · house {{ $lot->street_no }}</x-page-heading>
+    <x-page-heading>Lot {{ $lot->lot_no }}</x-page-heading>
 
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
@@ -16,7 +16,6 @@
     @endif
 
     <div class="flex flex-wrap gap-3">
-        <x-tile label="House number">{{ $lot->street_no }}</x-tile>
         <x-tile label="Unit entitlement">{{ $lot->unit_entitlement }}</x-tile>
         <x-tile label="Registered households">{{ $lot->households_count }}</x-tile>
     </div>
@@ -30,7 +29,14 @@
         </p>
     @endcan
 
-    <x-section-heading>Owners</x-section-heading>
+    <p class="mt-7 mb-3 text-sm print:hidden"><button type="button" data-sections-toggle class="text-bend-teal underline">Open all</button></p>
+    @php
+        $ownersNow = $owners->filter(fn ($o) => $o->owned_to === null || $o->owned_to->toDateString() > $today)->count();
+    @endphp
+    <x-collapsible-section tone="orange" id="owners"
+        :summary="$ownersNow === 0 ? 'no owner now' : $ownersNow.' '.Str::plural('owner', $ownersNow).' now'">
+    <x-slot:heading>Owners</x-slot:heading>
+    <x-card tone="orange">
     <x-table>
         <thead><tr><th>Owner</th><th>From</th><th>To</th><th></th></tr></thead>
         <tbody>
@@ -40,20 +46,11 @@
                 @endphp
                 <tr @class(['text-bend-soft' => $past]) @if ($past) data-past="true" @endif>
                     <td>
-                        @if ($owner->person)
-                            @can('see-person', $owner->person)
-                                <a href="/register/people/{{ $owner->person_id }}" class="text-bend-teal underline">{{ $owner->person->name() }}</a>
-                            @else
-                                {{ $owner->person->name() }}
-                            @endcan
+                        @can('see-person', $owner->contact)
+                            <a href="/contacts/{{ $owner->contact_id }}" class="text-bend-teal underline">{{ $owner->contact->name }}</a>
                         @else
-                            {{ $owner->organisation->name }}
-                            @if ($owner->organisation->contact)
-                                <span class="text-sm text-bend-soft">(contact: {{ $owner->organisation->contact->name() }})</span>
-                            @else
-                                <x-badge kind="warn">no contact person</x-badge>
-                            @endif
-                        @endif
+                            {{ $owner->contact->name }}
+                        @endcan
                     </td>
                     <td>{{ $owner->owned_from->format('j M Y') }}</td>
                     <td>{{ $owner->owned_to ? $owner->owned_to->format('j M Y') : 'now' }}</td>
@@ -70,6 +67,10 @@
                                 @endcan
                             @endif
                         @endif
+                        {{-- Every owner, past ones too: an earlier period's bill may still go to them. --}}
+                        @can('view-register')
+                            @include('register::partials.currency-choice', ['owner' => $owner, 'choices' => $currencyChoices[$owner->id] ?? collect()])
+                        @endcan
                         @can('edit-register')
                             @if ($owner->owned_to === null)
                                 <form method="POST" action="/register/lot-owners/{{ $owner->id }}/end" class="flex flex-wrap items-center gap-1">
@@ -87,22 +88,35 @@
             @endforelse
         </tbody>
     </x-table>
+    </x-card>
+    </x-collapsible-section>
 
     @foreach ($households as $household)
         @php
-            $agreement = $household->electricityAgreements->sortByDesc('signed_on')->first();
+            // The agreement in force is the latest one signed by whoever receives the bills now.
+            $payer = $household->occupancies->first(fn ($o) => $o->receives_bills && $o->isCurrentHome());
+            $agreement = $payer === null ? null : $household->electricityAgreements
+                ->where('contact_id', $payer->contact_id)->sortByDesc(fn ($a) => [$a->signed_on->toDateString(), $a->id])->first();
             $occupancies = $household->occupancies
                 ->sortBy(fn ($o) => [$o->moved_out !== null && $o->moved_out->toDateString() <= $today ? 1 : 0, $o->moved_in->toDateString(), $o->id])
                 ->values();
+            $livingNow = $occupancies->filter(fn ($o) => $o->moved_in->toDateString() <= $today
+                && ($o->moved_out === null || $o->moved_out->toDateString() > $today))->count();
+            $tone = ['teal', 'leaf'][$loop->index % 2];
         @endphp
-        <x-section-heading tone="teal">Household {{ $household->label }}</x-section-heading>
+        <x-collapsible-section :tone="$tone" id="household-{{ $household->id }}"
+            :summary="$livingNow === 0 ? 'nobody living here' : $livingNow.' living here'">
+        <x-slot:heading>Household {{ $household->label }}</x-slot:heading>
+        <x-card :tone="$tone">
         <p class="mb-2 flex flex-wrap items-center gap-2">
             @if ($household->pays_electricity)<x-badge>pays electricity</x-badge>@endif
             @if ($household->does_work_hours)<x-badge>does work hours</x-badge>@endif
             @if ($agreement)
-                <x-badge kind="signed">Electricity Agreement v{{ $agreement->version }}, signed {{ $agreement->signed_on->format('j M Y') }}</x-badge>
+                <x-badge kind="signed">Electricity Agreement v{{ $agreement->version }}, signed by {{ $payer->contact->name }} {{ $agreement->signed_on->format('j M Y') }}</x-badge>
+            @elseif ($payer)
+                <x-badge kind="warn">no Electricity Agreement signed by {{ $payer->contact->name }}</x-badge>
             @else
-                <x-badge kind="warn">no Electricity Agreement on file</x-badge>
+                <x-badge kind="warn">no Electricity Agreement: nobody receives the bills</x-badge>
             @endif
             @can('edit-register')
                 <a href="/register/households/{{ $household->id }}/edit" class="text-sm text-bend-teal underline">Edit the household</a>
@@ -119,12 +133,12 @@
                     @endphp
                     <tr @class(['text-bend-soft' => $past]) @if ($past) data-past="true" @endif>
                         <td>
-                            @can('see-person', $occupancy->person)
-                                <a href="/register/people/{{ $occupancy->person_id }}" class="text-bend-teal underline">{{ $occupancy->person->name() }}</a>
+                            @can('see-person', $occupancy->contact)
+                                <a href="/contacts/{{ $occupancy->contact_id }}" class="text-bend-teal underline">{{ $occupancy->contact->name }}</a>
                             @else
-                                {{ $occupancy->person->name() }}
+                                {{ $occupancy->contact->name }}
                             @endcan
-                            @if ($occupancy->person->carer_person_id)<x-badge>looked after</x-badge>@endif
+                            @if (in_array($occupancy->contact_id, $lookedAfter, true))<x-badge>looked after</x-badge>@endif
                         </td>
                         <td>
                             {{ \Modules\Register\Models\Occupancy::ROLES[$occupancy->role] }}
@@ -148,11 +162,21 @@
                             @endif
                         </td>
                         <td class="text-right">
+                            @if ($occupancy->receives_bills && $occupancy->isCurrentHome())
+                                <x-badge kind="signed">receives household bills</x-badge>
+                            @elseif ($occupancy->isCurrentHome())
+                                @can('edit-register')
+                                    <form method="POST" action="/register/occupancies/{{ $occupancy->id }}/receives-bills" class="mb-1 inline">
+                                        @csrf
+                                        <x-button variant="secondary" size="sm">Send the bills here</x-button>
+                                    </form>
+                                @endcan
+                            @endif
                             @can('edit-register')
                                 @if (! $past && $occupancy->moved_out === null)
                                     <a href="/register/occupancies/{{ $occupancy->id }}/move-out" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Moving out</a>
                                 @endif
-                                @include('register::partials.withdraw', ['action' => "/register/occupancies/{$occupancy->id}/withdraw", 'what' => 'this entry for '.$occupancy->person->name()])
+                                @include('register::partials.withdraw', ['action' => "/register/occupancies/{$occupancy->id}/withdraw", 'what' => 'this entry for '.$occupancy->contact->name])
                             @endcan
                         </td>
                     </tr>
@@ -167,7 +191,7 @@
                 <ul class="mt-3 flex flex-col gap-1 text-sm">
                     @foreach ($household->electricityAgreements->sortByDesc('signed_on') as $recorded)
                         <li class="flex flex-wrap items-center gap-2">
-                            <span>Electricity Agreement v{{ $recorded->version }}, signed {{ $recorded->signed_on->format('j M Y') }}@if ($recorded->info_pack_given_on), info pack given {{ $recorded->info_pack_given_on->format('j M Y') }}@endif</span>
+                            <span>Electricity Agreement v{{ $recorded->version }}, {{ $recorded->signer ? 'signed by '.$recorded->signer->name : 'signer not recorded,' }} {{ $recorded->signed_on->format('j M Y') }}@if ($recorded->info_pack_given_on), info pack given {{ $recorded->info_pack_given_on->format('j M Y') }}@endif</span>
                             @include('register::partials.withdraw', ['action' => "/register/agreements/{$recorded->id}/withdraw", 'what' => 'Electricity Agreement v'.$recorded->version])
                         </li>
                     @endforeach
@@ -179,6 +203,7 @@
                     <summary class="cursor-pointer font-semibold text-bend-teal">Record an Electricity Agreement</summary>
                     <form method="POST" action="/register/households/{{ $household->id }}/agreements" class="mt-2 flex flex-wrap items-end gap-2">
                         @csrf
+                        <p class="w-full text-sm text-bend-soft">{{ $payer ? 'Signed by '.$payer->contact->name.', who receives the household bills.' : 'Nobody here receives the household bills yet, so nobody can sign.' }}</p>
                         <x-input label="Version" name="version" required maxlength="20" />
                         <x-input label="Signed on" type="date" name="signed_on" required />
                         <x-input label="Info pack given on (optional)" type="date" name="info_pack_given_on" />
@@ -187,10 +212,13 @@
                 </details>
             </div>
         @endcan
+        </x-card>
+        </x-collapsible-section>
     @endforeach
 
     @can('edit-register')
-        <x-section-heading tone="amber">Add a household</x-section-heading>
+        <x-collapsible-section tone="amber" id="add-household">
+        <x-slot:heading>Add a household</x-slot:heading>
         <x-card tone="amber" class="max-w-2xl">
             <form method="POST" action="/register/lots/{{ $lot->id }}/households" class="flex flex-wrap items-end gap-3">
                 @csrf
@@ -202,5 +230,6 @@
                 <x-button>Add</x-button>
             </form>
         </x-card>
+        </x-collapsible-section>
     @endcan
 @endsection

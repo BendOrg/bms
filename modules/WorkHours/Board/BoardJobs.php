@@ -2,7 +2,6 @@
 
 namespace Modules\WorkHours\Board;
 
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
@@ -13,9 +12,9 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Group;
-use Modules\Register\Models\Person;
 use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Mail\BoardJobClaimed;
 use Modules\WorkHours\Models\BoardJob;
@@ -41,7 +40,7 @@ class BoardJobs
         private readonly PolicySettings $settings,
     ) {}
 
-    public function post(User $by, Group $g, ?Project $p, string $what, ?string $details, ?float $estHours, ?string $neededBy): BoardJob
+    public function post(Contact $by, Group $g, ?Project $p, string $what, ?string $details, ?float $estHours, ?string $neededBy): BoardJob
     {
         $this->person($by, 'Only people on the register can post a job.');
 
@@ -99,7 +98,7 @@ class BoardJobs
         return $job;
     }
 
-    public function take(User $by, BoardJob $job): void
+    public function take(Contact $by, BoardJob $job): void
     {
         $person = $this->person($by, 'Only people on the register can take a job.');
 
@@ -109,14 +108,14 @@ class BoardJobs
             $this->inState($locked, 'open', 'This job is no longer open.');
 
             $locked->state = 'taken';
-            $locked->taken_by_person_id = $person->id;
+            $locked->taken_by_contact_id = $person->id;
             $locked->taken_at = now();
             $this->clearCheck($locked);
             $locked->save();
         });
     }
 
-    public function giveBack(User $by, BoardJob $job): void
+    public function giveBack(Contact $by, BoardJob $job): void
     {
         $this->taker($by, $job, 'Only the person who took the job can give it back.');
 
@@ -126,7 +125,7 @@ class BoardJobs
             $this->inState($locked, 'taken', 'Only a job that is taken and not yet claimed can be given back.');
 
             $locked->state = 'open';
-            $locked->taken_by_person_id = null;
+            $locked->taken_by_contact_id = null;
             $locked->taken_at = null;
             $this->clearCheck($locked);
             $locked->save();
@@ -137,7 +136,7 @@ class BoardJobs
      * Records the claim as an entry on the job's task, through the same rules as the record form,
      * and tells the group's convenors. The photo, if any, goes to the private disk under a random name.
      */
-    public function claim(User $by, BoardJob $job, string $finishedOn, float $hours, ?UploadedFile $photo, ?string $note): Entry
+    public function claim(Contact $by, BoardJob $job, string $finishedOn, float $hours, ?UploadedFile $photo, ?string $note): Entry
     {
         $this->taker($by, $job, 'Only the person who took the job can claim it.');
         $this->inState($job, 'taken', 'Only a job you have taken can be claimed.');
@@ -178,7 +177,7 @@ class BoardJobs
         return $entry;
     }
 
-    public function markDone(User $by, BoardJob $job): void
+    public function markDone(Contact $by, BoardJob $job): void
     {
         $this->mayCheck($by, $job);
 
@@ -208,7 +207,7 @@ class BoardJobs
     }
 
     /** Withdraws the claim's entry with the note and gives the job back to the person who took it. */
-    public function notFinished(User $by, BoardJob $job, string $note): void
+    public function notFinished(Contact $by, BoardJob $job, string $note): void
     {
         $this->mayCheck($by, $job);
 
@@ -244,7 +243,7 @@ class BoardJobs
      * Withdraws a job that is open or taken, with its board task, so it leaves the board and takes no hours.
      * The poster or the group's managers may; a claimed job is checked first ("not finished" gives it back).
      */
-    public function withdraw(User $by, BoardJob $job, string $reason): void
+    public function withdraw(Contact $by, BoardJob $job, string $reason): void
     {
         if (Gate::forUser($by)->denies('withdraw-board-job', $job)) {
             throw new AuthorizationException('Only the person who posted the job, the group\'s convenors, the Treasurer and the Secretary can withdraw it.');
@@ -283,7 +282,7 @@ class BoardJobs
         $job->check_note = null;
     }
 
-    private function tellConvenors(User $by, BoardJob $job, Entry $entry): void
+    private function tellConvenors(Contact $by, BoardJob $job, Entry $entry): void
     {
         $job->loadMissing('task.project.group');
 
@@ -333,31 +332,29 @@ class BoardJobs
         return $date;
     }
 
-    private function person(User $by, string $refusal): Person
+    private function person(Contact $by, string $refusal): Contact
     {
-        $person = $by->person;
-        if ($by->access_level === AccessLevel::Auditor || $person === null || $person->withdrawn_at !== null) {
+        if ($by->access_level === AccessLevel::Auditor || $by->withdrawn_at !== null) {
             throw new AuthorizationException($refusal);
         }
 
-        return $person;
+        return $by;
     }
 
-    private function taker(User $by, BoardJob $job, string $refusal): void
+    private function taker(Contact $by, BoardJob $job, string $refusal): void
     {
         $person = $this->person($by, $refusal);
-        if ($job->taken_by_person_id === null || (int) $job->taken_by_person_id !== $person->id) {
+        if ($job->taken_by_contact_id === null || (int) $job->taken_by_contact_id !== $person->id) {
             throw new AuthorizationException($refusal);
         }
     }
 
-    private function mayCheck(User $by, BoardJob $job): void
+    private function mayCheck(Contact $by, BoardJob $job): void
     {
         if (Gate::forUser($by)->allows('check-board-job', $job)) {
             return;
         }
-        $person = $by->person;
-        if ($person !== null && $job->taken_by_person_id !== null && (int) $job->taken_by_person_id === $person->id) {
+        if ($job->taken_by_contact_id !== null && (int) $job->taken_by_contact_id === $by->id) {
             throw new AuthorizationException('You did this job, so someone else checks it.');
         }
         throw new AuthorizationException('Only the group\'s convenors, the Treasurer and the Secretary can check this job.');

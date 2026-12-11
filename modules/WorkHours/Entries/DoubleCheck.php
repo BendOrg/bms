@@ -29,7 +29,7 @@ class DoubleCheck
 
         $sameTaskAndDay = Entry::query()
             ->whereNull('withdrawn_at')
-            ->where('credit_person_id', $creditId)
+            ->where('credit_contact_id', $creditId)
             ->where('task_id', $taskId)
             ->whereDate('work_date', $date->toDateString())
             ->with('paperSheet')
@@ -39,7 +39,7 @@ class DoubleCheck
         foreach ($sameTaskAndDay as $entry) {
             $recorded = self::hours($entry->hours);
             $source = self::source($entry);
-            if ($entry->worker_person_id !== $workerId) {
+            if ($entry->worker_contact_id !== $workerId) {
                 $reasons[] = "Someone else already recorded {$recorded} h on the same task and day for this person ({$source}).";
             } elseif (round($entry->hours, 2) === round($hours, 2)) {
                 $reasons[] = "This exact line, {$recorded} h on the same task and day, is already recorded ({$source}).";
@@ -88,7 +88,7 @@ class DoubleCheck
     {
         return (float) Entry::query()
             ->whereNull('withdrawn_at')
-            ->where('worker_person_id', $workerId)
+            ->where('worker_contact_id', $workerId)
             ->whereDate('work_date', $date->toDateString())
             ->sum('hours');
     }
@@ -113,14 +113,14 @@ class DoubleCheck
         $max = WorkHoursRules::forPeriod($period, $this->settings)->maxHoursPerDay;
         $groups = [];
 
-        $same = $entries->groupBy(fn (Entry $e) => $e->credit_person_id.'|'.$e->work_date->toDateString().'|'.$e->task_id);
+        $same = $entries->groupBy(fn (Entry $e) => $e->credit_contact_id.'|'.$e->work_date->toDateString().'|'.$e->task_id);
         foreach ($same as $lines) {
             if ($lines->count() > 1 && $lines->contains(fn (Entry $e) => $e->double_kept_by === null)) {
                 $groups[] = ['kind' => 'same', 'date' => CarbonImmutable::parse($lines->first()->work_date), 'total' => round((float) $lines->sum('hours'), 2), 'entries' => $lines->values()];
             }
         }
 
-        $days = $entries->groupBy(fn (Entry $e) => $e->worker_person_id.'|'.$e->work_date->toDateString());
+        $days = $entries->groupBy(fn (Entry $e) => $e->worker_contact_id.'|'.$e->work_date->toDateString());
         foreach ($days as $lines) {
             $total = round((float) $lines->sum('hours'), 2);
             if ($total > $max && $lines->contains(fn (Entry $e) => $e->double_kept_by === null)) {

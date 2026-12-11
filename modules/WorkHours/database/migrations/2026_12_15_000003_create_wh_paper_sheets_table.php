@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('wh_paper_sheets', function (Blueprint $table) {
             $table->id();
             $table->string('ref', 20)->unique();
-            $table->foreignId('person_id')->nullable()->constrained('people');
+            $table->foreignId('contact_id')->nullable()->constrained('contacts');
             $table->date('received_date');
             $table->unsignedBigInteger('received_by');
             $table->decimal('hours_on_sheet', 6, 2)->nullable();

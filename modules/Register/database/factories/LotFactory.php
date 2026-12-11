@@ -18,7 +18,6 @@ class LotFactory extends Factory
 
         return [
             'lot_no' => (string) $n,
-            'street_no' => (string) $n,
             'unit_entitlement' => 10,
             'households_count' => 1,
         ];

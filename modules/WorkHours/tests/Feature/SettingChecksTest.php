@@ -1,9 +1,9 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicySetting;
 
 uses(RefreshDatabase::class);
@@ -16,7 +16,7 @@ function periodInForce(string $key, string $value, string $from = '2026-01-01'):
 
 function postPeriodLine(string $key, string $value, string $from): TestResponse
 {
-    test()->actingAs(User::factory()->level(AccessLevel::Treasurer)->create());
+    test()->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create());
 
     return test()->post('/settings', ['setting_key' => $key, 'value' => $value, 'effective_from' => $from, 'decision_ref' => 'AGM 2026']);
 }

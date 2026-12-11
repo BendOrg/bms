@@ -22,8 +22,8 @@ class OverviewController extends Controller
                 return redirect("/register/lots/{$own[0]}");
             }
 
-            // No house yet: My details if there is a person, otherwise the home page (there is no My details to show).
-            return redirect($request->user()->person === null ? '/' : '/me');
+            // No house yet: My details.
+            return redirect('/me');
         }
 
         $on = now()->timezone('Australia/Sydney');

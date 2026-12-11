@@ -2,12 +2,12 @@
 
 namespace Modules\WorkHours\Tasks;
 
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Models\Task;
 
@@ -22,7 +22,7 @@ class ReviewTask
         private readonly RecordingWindow $window,
     ) {}
 
-    public function approve(User $by, Task $task): void
+    public function approve(Contact $by, Task $task): void
     {
         $this->mayManage($by, $task);
         $this->notOwn($by, $task, 'approve');
@@ -37,7 +37,7 @@ class ReviewTask
         $task->save();
     }
 
-    public function decline(User $by, Task $task, string $note): void
+    public function decline(Contact $by, Task $task, string $note): void
     {
         $this->mayManage($by, $task);
         $this->notOwn($by, $task, 'decline');
@@ -67,7 +67,7 @@ class ReviewTask
         $this->notifier->declined($task);
     }
 
-    public function close(User $by, Task $task): void
+    public function close(Contact $by, Task $task): void
     {
         $this->mayManage($by, $task);
         $this->listed($task);
@@ -78,7 +78,7 @@ class ReviewTask
         $task->save();
     }
 
-    private function mayManage(User $by, Task $task): void
+    private function mayManage(Contact $by, Task $task): void
     {
         $task->loadMissing('project.group');
         if (Gate::forUser($by)->denies('manage-group-tasks', $task->project->group)) {
@@ -90,7 +90,7 @@ class ReviewTask
         }
     }
 
-    private function notOwn(User $by, Task $task, string $step): void
+    private function notOwn(Contact $by, Task $task, string $step): void
     {
         if ($task->added_by === $by->id) {
             throw new AuthorizationException("You added this task, so someone else has to {$step} it.");
@@ -104,7 +104,7 @@ class ReviewTask
         }
     }
 
-    private function is(User $user, AccessLevel ...$levels): bool
+    private function is(Contact $user, AccessLevel ...$levels): bool
     {
         return in_array($user->access_level, $levels, true);
     }

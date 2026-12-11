@@ -24,12 +24,12 @@ function allRulesLines(): void
 {
     foreach ([
         'wh.period_months' => '6', 'wh.period_starts' => '1,7',
-        'wh.hours_per_period' => '20', 'wh.hours_per_vacant_lot_period' => '10', 'wh.rate_per_hour' => '25',
+        'wh.hours_per_period' => '20', 'wh.hours_per_vacant_lot_period' => '10', 'wh.vacant_lot_owners_owing' => 'one', 'wh.rate_per_hour' => '25',
         'wh.adult_age' => '18', 'wh.exempt_from_age' => '', 'wh.roles_owing' => 'owner, tenant ,member',
         'wh.cutoff_days' => '', 'wh.max_hours_per_day' => '12', 'wh.carry_over' => 'none',
         'wh.household_offset' => 'yes', 'wh.bill_to' => 'lot_owner', 'wh.org_billing' => 'shortfall',
         'wh.org_rate' => '', 'wh.org_passon' => 'worked', 'wh.org_passon_to' => 'the group',
-        'wh.billing_on' => 'no',
+        'wh.billing_on' => 'no', 'wh.alt_currency_name' => ' Sapphs ',
     ] as $key => $value) {
         rulesLine($key, $value);
     }
@@ -82,7 +82,8 @@ it('reads every rule and splits the roles', function () {
         ->and($r->orgRate)->toBe(40.5)
         ->and($r->orgPassOn)->toBe('worked')
         ->and($r->orgPassOnTo)->toBe('the group')
-        ->and($r->billingOn)->toBeFalse();
+        ->and($r->billingOn)->toBeFalse()
+        ->and($r->altCurrencyName)->toBe('Sapphs');
 });
 
 it('throws MissingPolicySetting when a required setting has no line in force', function () {
@@ -134,4 +135,13 @@ it('shows a plain 503 naming both settings when they do not fit', function () {
         ->assertSee('The period settings do not fit together')
         ->assertDontSee('A policy setting is missing')
         ->assertDontSee('Stack trace');
+});
+
+it('reads no alternative currency name, without stopping, when the setting is missing or blank', function () {
+    allRulesLines();
+    PolicySetting::where('setting_key', 'wh.alt_currency_name')->delete();
+    expect(WorkHoursRules::forPeriod(periodStarting('2026-07-01'), app(PolicySettings::class))->altCurrencyName)->toBeNull();
+
+    rulesLine('wh.alt_currency_name', '  ');
+    expect(WorkHoursRules::forPeriod(periodStarting('2026-07-01'), app(PolicySettings::class))->altCurrencyName)->toBeNull();
 });

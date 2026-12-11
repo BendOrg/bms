@@ -10,19 +10,20 @@
     @unless ($hasAgreement)
         <x-flash warn>This household has no current Electricity Agreement on file. New residents get the information pack.</x-flash>
     @endunless
-    @if ($errors->any())
+    @php $otherErrors = collect($errors->getMessages())->except('lives_elsewhere')->flatten(); @endphp
+    @if ($otherErrors->isNotEmpty())
         <x-flash warn>
-            <ul class="list-disc pl-5">@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul>
+            <ul class="list-disc pl-5">@foreach ($otherErrors as $message)<li>{{ $message }}</li>@endforeach</ul>
         </x-flash>
     @endif
 
     <x-card tone="teal" class="max-w-2xl">
         <form method="POST" action="/register/households/{{ $household->id }}/move-in" class="flex flex-col gap-4">
             @csrf
-            <x-input label="Who" type="select" name="person_id" full>
+            <x-input label="Who" type="select" name="contact_id" full>
                 <option value="">New person (type below)</option>
                 @foreach ($people as $person)
-                    <option value="{{ $person->id }}" @selected((string) old('person_id') === (string) $person->id)>{{ $person->last_name }}, {{ $person->first_name }}</option>
+                    <option value="{{ $person->id }}" @selected((string) old('contact_id') === (string) $person->id)>{{ $person->last_name }}, {{ $person->first_name }}</option>
                 @endforeach
             </x-input>
 
@@ -58,10 +59,22 @@
                 <x-input label="Until about (visitors and house-sitters, optional)" type="date" name="expected_until" :value="old('expected_until')" />
             </div>
 
+            @if ($errors->has('lives_elsewhere'))
+                {{-- Someone who already has a home: the editor either moves them out of it or stops here. --}}
+                <div class="flex flex-col gap-2 rounded-lg border border-bend-amber bg-bend-butter p-3">
+                    <p>{{ $errors->first('lives_elsewhere') }}</p>
+                    <p class="text-sm">Do you want to move them out of there on the moving-in date? That ends their stay in the other household, and the finance team gets a final account for it.</p>
+                    <div class="flex gap-2">
+                        <x-button name="move_out_elsewhere" value="1">Move them out of there, and save</x-button>
+                        <a href="/register/lots/{{ $household->lot_id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Cancel</a>
+                    </div>
+                </div>
+            @else
             <div class="flex gap-2">
                 <x-button>Save</x-button>
                 <a href="/register/lots/{{ $household->lot_id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Cancel</a>
             </div>
+            @endif
         </form>
     </x-card>
 @endsection

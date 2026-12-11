@@ -1,38 +1,42 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\View\ViewException;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 
 uses(RefreshDatabase::class);
 
-it('shows the Log-ins menu link only to treasurer and secretary', function (AccessLevel $level, bool $sees) {
-    $response = $this->actingAs(User::factory()->level($level)->create())->get('/')->assertOk();
+it('shows the Contacts menu link to those who see contacts, and no Log-ins link', function (AccessLevel $level, bool $sees) {
+    $response = $this->actingAs(Contact::factory()->level($level)->create())->get('/')->assertOk();
 
-    $sees ? $response->assertSee('href="/logins"', false) : $response->assertDontSee('href="/logins"', false);
+    $sees ? $response->assertSee('href="/contacts"', false) : $response->assertDontSee('href="/contacts"', false);
+    $response->assertDontSee('href="/logins"', false);
 })->with([
     'treasurer' => [AccessLevel::Treasurer, true],
     'secretary' => [AccessLevel::Secretary, true],
-    'auditor' => [AccessLevel::Auditor, false],
-    'bookkeeper' => [AccessLevel::Bookkeeper, false],
+    'auditor' => [AccessLevel::Auditor, true],
+    'bookkeeper' => [AccessLevel::Bookkeeper, true],
+    'convenor' => [AccessLevel::Convenor, false],
+    'neighbour' => [AccessLevel::Neighbour, false],
 ]);
 
 it('marks the current page link in the menu', function () {
-    $user = User::factory()->level(AccessLevel::Treasurer)->create();
+    $user = Contact::factory()->level(AccessLevel::Treasurer)->create();
 
-    $html = $this->actingAs($user)->get('/logins')->assertOk()->getContent();
+    $html = $this->actingAs($user)->get("/contacts/{$user->id}")->assertOk()->getContent();
 
-    expect($html)->toMatch('/<a href="\/logins"[^>]*data-current="true"/')
+    expect($html)->toMatch('/<a href="\/contacts"[^>]*data-current="true"/')
         ->and($html)->not->toMatch('/<a href="\/audit"[^>]*data-current="true"/');
 });
 
 it('shows the audit trail line in the footer', function () {
-    $this->actingAs(User::factory()->create())->get('/')->assertSee('Every change is kept in the audit trail');
+    $this->actingAs(Contact::factory()->create())->get('/')->assertSee('Every change is kept in the audit trail');
 });
 
 it('shows the test-site line only on staging', function () {
-    $user = User::factory()->create();
+    $user = Contact::factory()->create();
 
     $this->actingAs($user)->get('/')->assertDontSee('Test site with made-up data');
 
@@ -66,7 +70,7 @@ it('gives the button a compact size without a conflicting base padding', functio
 
 it('rejects an unknown button size', function () {
     Blade::render('<x-button size="huge">Go</x-button>');
-})->throws(Illuminate\View\ViewException::class, "Unknown button size 'huge'");
+})->throws(ViewException::class, "Unknown button size 'huge'");
 
 it('gives the card a padding option without a conflicting base padding', function () {
     $sm = Blade::render('<x-card padding="sm">A</x-card>');
@@ -78,7 +82,7 @@ it('gives the card a padding option without a conflicting base padding', functio
 
 it('rejects an unknown card padding', function () {
     Blade::render('<x-card padding="huge">A</x-card>');
-})->throws(Illuminate\View\ViewException::class, "Unknown card padding 'huge'");
+})->throws(ViewException::class, "Unknown card padding 'huge'");
 
 it('renders a warn flash distinct from the status flash', function () {
     $status = Blade::render('<x-flash>Saved</x-flash>');

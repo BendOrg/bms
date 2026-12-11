@@ -17,18 +17,17 @@
             @auth
                 <nav class="flex flex-1 flex-wrap gap-1" aria-label="Pages">
                     @can('view-register')<x-nav-link href="/register">Register</x-nav-link>@endcan
+                    @can('view-contacts')<x-nav-link href="/contacts">Contacts</x-nav-link>@endcan
                     @cannot('view-register')
-                        @php $myLots = app(\Modules\Register\Register\WhoLivesWhere::class)->visibleLotIds(auth()->user()); @endphp
+                        @php $myLots = auth()->user()->isFormerResident() ? [] : app(\Modules\Register\Register\WhoLivesWhere::class)->visibleLotIds(auth()->user()); @endphp
                         @if ($myLots !== [])<x-nav-link :href="count($myLots) === 1 ? '/register/lots/'.$myLots[0] : '/register'">Where I live</x-nav-link>@endif
                     @endcannot
-                    @if (auth()->user()->person)<x-nav-link href="/me">My details</x-nav-link>@endif
-                    @if (auth()->user()->person)<x-nav-link href="/work-hours" pattern="work-hours*">Work hours</x-nav-link>@endif
-                    @if (! auth()->user()->person && auth()->user()->can('record-for-others'))<x-nav-link href="/work-hours/record">Record time</x-nav-link>@endif
+                    <x-nav-link href="/me">My details</x-nav-link>
+                    <x-nav-link href="/work-hours" pattern="work-hours*">Work hours</x-nav-link>
                     @can('view-wh-periods')<x-nav-link href="/work-hours/periods">Hours periods</x-nav-link>@endcan
                     @can('view-wh-reports')<x-nav-link href="/work-hours/reports" pattern="work-hours/periods/*/summary">GM reports</x-nav-link>@endcan
                     @can('view-exemptions')<x-nav-link href="/work-hours/exemptions">Exemptions</x-nav-link>@endcan
                     @can('manage-paper-sheets')<x-nav-link href="/work-hours/paper">Paper sheets</x-nav-link>@endcan
-                    @can('manage-logins')<x-nav-link href="/logins">Log-ins</x-nav-link>@endcan
                     @can('view-settings')<x-nav-link href="/settings">Policy settings</x-nav-link>@endcan
                     @can('view-audit')<x-nav-link href="/audit">Audit trail</x-nav-link>@endcan
                 </nav>

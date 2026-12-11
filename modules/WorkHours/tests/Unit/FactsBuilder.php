@@ -58,6 +58,7 @@ final class FactsBuilder
         return new WorkHoursRules(...array_merge([
             'hoursPerPeriod' => 24.0,
             'hoursPerVacantLotPeriod' => 12.0,
+            'vacantLotOwnersOwing' => 'one',
             'ratePerHour' => 30.0,
             'adultAge' => 18,
             'exemptFromAge' => null,
@@ -72,12 +73,13 @@ final class FactsBuilder
             'orgPassOn' => 'none',
             'orgPassOnTo' => '',
             'billingOn' => true,
+            'altCurrencyName' => 'Sapphs',
         ], $overrides));
     }
 
     public function lot(int $id, int $workHourHouseholds = 1): self
     {
-        $this->lots[$id] = new LotFact($id, (string) $id, (string) $id, $workHourHouseholds);
+        $this->lots[$id] = new LotFact($id, (string) $id, $workHourHouseholds);
 
         return $this;
     }
@@ -89,20 +91,20 @@ final class FactsBuilder
         return $this;
     }
 
-    public function stay(int $personId, int $lotId, string $role, string $from, ?string $to = null, ?int $householdId = null): self
+    public function stay(int $personId, int $lotId, string $role, string $from, ?string $to = null, ?int $householdId = null, bool $receivesBills = false): self
     {
         if (! isset($this->lots[$lotId])) {
             $this->lot($lotId);
         }
-        $this->stays[] = new StayFact($personId, $lotId, $householdId ?? $lotId, $role, self::day($from), $to === null ? null : self::day($to));
+        $this->stays[] = new StayFact($personId, $lotId, $householdId ?? $lotId, $role, self::day($from), $to === null ? null : self::day($to), $receivesBills);
 
         return $this;
     }
 
-    public function owner(int $lotId, ?int $personId, string $from, ?string $to = null, ?int $organisationId = null, bool $receivesInvoice = true): self
+    public function owner(int $lotId, int $contactId, string $from, ?string $to = null, bool $organisation = false, bool $receivesInvoice = true, ?string $currency = null): self
     {
-        $name = $personId !== null ? "Person {$personId}" : "Organisation {$organisationId}";
-        $this->ownerships[] = new OwnershipFact($lotId, $personId, $organisationId, $name, $receivesInvoice, self::day($from), $to === null ? null : self::day($to));
+        $name = $organisation ? "Organisation {$contactId}" : "Person {$contactId}";
+        $this->ownerships[] = new OwnershipFact($lotId, $contactId, $organisation, $name, $receivesInvoice, self::day($from), $to === null ? null : self::day($to), $currency);
 
         return $this;
     }

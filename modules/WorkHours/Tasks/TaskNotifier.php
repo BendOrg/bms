@@ -2,16 +2,15 @@
 
 namespace Modules\WorkHours\Tasks;
 
-use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Mail\Mailable;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
-use Modules\Register\Models\Person;
 use Modules\WorkHours\Mail\TaskAdded;
 use Modules\WorkHours\Mail\TaskDeclined;
 use Modules\WorkHours\Models\Task;
@@ -26,18 +25,18 @@ class TaskNotifier
      * The log-ins of the group's current convenors, leaving out $except; when that
      * leaves nobody, the Secretary's log-ins instead.
      *
-     * @return Collection<int, User>
+     * @return Collection<int, Contact>
      */
-    public function recipients(Group $group, User $except): Collection
+    public function recipients(Group $group, Contact $except): Collection
     {
         $convenors = GroupMembership::query()
-            ->select('person_id')
+            ->select('contact_id')
             ->where('group_id', $group->id)
             ->where('group_role', 'convenor')
             ->whereNull('withdrawn_at');
 
         $users = $this->reachable()
-            ->whereIn('id', Person::query()->select('user_id')->whereNotNull('user_id')->whereNull('withdrawn_at')->whereIn('id', $convenors))
+            ->whereIn('id', $convenors)
             ->where('id', '!=', $except->id)
             ->get();
 
@@ -60,33 +59,65 @@ class TaskNotifier
         }
     }
 
+    /**
+     * One mail per person, however many lines and roles they have on the task. Each says whose hours
+     * they were: the reader's own, ones they worked that counted for someone else, or those of someone
+     * they look after (whose notices come to their carers when they have no email).
+     */
     public function declined(Task $task): void
     {
         $task->loadMissing('project.group');
 
-        $people = $task->entries()->whereNull('withdrawn_at')->get(['worker_person_id', 'credit_person_id'])
-            ->flatMap(fn ($entry) => [$entry->worker_person_id, $entry->credit_person_id])
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
+        $entries = $task->entries()->whereNull('withdrawn_at')->get(['worker_contact_id', 'credit_contact_id']);
+        $ids = $entries->flatMap(fn ($entry) => [$entry->worker_contact_id, $entry->credit_contact_id])->filter()->unique()->values()->all();
+        // Having a log-in does not matter here; it does for convenors, who are asked to act in BMS.
+        $contacts = Contact::query()->whereIn('id', $ids)->whereNull('withdrawn_at')->get()->keyBy('id');
 
-        $users = $this->reachable()
-            ->whereIn('id', Person::query()->select('user_id')->whereNotNull('user_id')->whereNull('withdrawn_at')->whereIn('id', $people))
-            ->get();
+        /** @var array<int, array{to: Contact, own: bool, workedFor: array<int, Contact>, lookedAfter: array<int, Contact>}> $letters */
+        $letters = [];
+        $letter = function (Contact $to) use (&$letters): void {
+            $letters[$to->id] ??= ['to' => $to, 'own' => false, 'workedFor' => [], 'lookedAfter' => []];
+        };
 
-        foreach ($users as $user) {
-            $this->send($user, new TaskDeclined($task), $task);
+        foreach ($entries as $entry) {
+            $worker = $contacts->get($entry->worker_contact_id);
+            $credit = $contacts->get($entry->credit_contact_id ?? $entry->worker_contact_id);
+            foreach (array_filter([$worker, $credit]) as $person) {
+                foreach ($person->mailTo() as $to) {
+                    $letter($to);
+                    if ($credit !== null && $to->id === $credit->id) {
+                        // Hours that count for the reader, whoever worked them.
+                        $letters[$to->id]['own'] = true;
+                    } elseif ($credit !== null && $worker !== null && $to->id === $worker->id) {
+                        $letters[$to->id]['workedFor'][$credit->id] = $credit;
+                    } else {
+                        $letters[$to->id]['lookedAfter'][$person->id] = $person;
+                    }
+                }
+            }
+        }
+
+        foreach ($letters as $letter) {
+            $to = $letter['to'];
+            // Someone already named as having had the reader's work credited to them is not named twice.
+            $lookedAfter = array_diff_key($letter['lookedAfter'], $letter['workedFor']);
+            $pages = array_filter($letter['workedFor'] + $lookedAfter, fn (Contact $person) => $to->isCarerOf($person));
+            $this->send($to, new TaskDeclined($task, $letter['own'], array_values($letter['workedFor']), array_values($lookedAfter), array_values($pages)), $task);
         }
     }
 
-    /** @return Builder<User> log-ins that are switched on and not withdrawn */
+    /**
+     * Convenors and the Secretary are written to as themselves, and only while they can sign in to act.
+     *
+     * @return Builder<Contact> log-ins that are switched on and not withdrawn
+     */
     private function reachable(): Builder
     {
-        return User::query()->where('active', true)->whereNull('withdrawn_at')->orderBy('id');
+        return Contact::query()->where('active', true)->whereNull('withdrawn_at')
+            ->where('access_level', '!=', AccessLevel::None->value)->orderBy('id');
     }
 
-    private function send(User $user, Mailable $mail, Task $task): void
+    private function send(Contact $user, Mailable $mail, Task $task): void
     {
         try {
             Mail::to($user)->send($mail);

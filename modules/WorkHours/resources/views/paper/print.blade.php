@@ -10,7 +10,7 @@
                     <x-input type="select" name="person" label="Whose sheet">
                         <option value="">Blank, name filled in by hand</option>
                         @foreach ($people as $someone)
-                            <option value="{{ $someone->id }}" @selected($person?->id === $someone->id)>{{ $someone->name() }}</option>
+                            <option value="{{ $someone->id }}" @selected($person?->id === $someone->id)>{{ $someone->name }}</option>
                         @endforeach
                     </x-input>
                     <x-button variant="secondary">Show</x-button>
@@ -26,7 +26,7 @@
     <div class="rounded-xl border border-gray-200 bg-white p-6 print:border-0 print:p-0">
         <p class="text-xl font-bold">Bend work hours sheet</p>
         <div class="mt-3 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2 print:grid-cols-2">
-            <p>Name: @if ($person !== null)<b>{{ $person->name() }}</b>@else<span class="inline-block w-56 border-b border-gray-500">&nbsp;</span>@endif</p>
+            <p>Name: @if ($person !== null)<b>{{ $person->name }}</b>@else<span class="inline-block w-56 border-b border-gray-500">&nbsp;</span>@endif</p>
             <p>Period: <b>{{ $period->label() }}</b></p>
             <p>Sheet number (filled in when handed in): <span class="inline-block w-28 border-b border-gray-500">&nbsp;</span></p>
             <p>Handed in on: <span class="inline-block w-28 border-b border-gray-500">&nbsp;</span></p>

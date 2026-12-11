@@ -1,23 +1,22 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Person;
 use Modules\Register\Register\WhoLivesWhere;
 
 uses(RefreshDatabase::class);
 
-function mistakeEditor(AccessLevel $level = AccessLevel::Secretary): User
+function mistakeEditor(AccessLevel $level = AccessLevel::Secretary): Contact
 {
-    $user = User::factory()->level($level)->create();
+    $user = Contact::factory()->level($level)->create();
     test()->actingAs($user);
 
     return $user;
@@ -26,7 +25,7 @@ function mistakeEditor(AccessLevel $level = AccessLevel::Secretary): User
 function mistakeHousehold(): Household
 {
     return Household::factory()->create([
-        'lot_id' => Lot::factory()->create(['lot_no' => 'L42', 'street_no' => '42'])->id,
+        'lot_id' => Lot::factory()->create(['lot_no' => 'L42'])->id,
         'label' => '42a',
     ]);
 }
@@ -34,14 +33,14 @@ function mistakeHousehold(): Household
 it('withdraws a mistaken future move-in, after which the person can be withdrawn', function () {
     mistakeEditor();
     $household = mistakeHousehold();
-    $person = Person::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Typo']);
+    $person = Contact::factory()->withoutLogin()->create(['first_name' => 'Made-up', 'last_name' => 'Typo']);
     $occupancy = Occupancy::factory()->create([
-        'person_id' => $person->id, 'household_id' => $household->id, 'role' => 'tenant',
+        'contact_id' => $person->id, 'household_id' => $household->id, 'role' => 'tenant',
         'moved_in' => now()->timezone('Australia/Sydney')->addMonths(2)->toDateString(),
     ]);
 
     // Not moved in yet, so there is no move-out to give: the person cannot be withdrawn while it stands.
-    $this->post("/register/people/{$person->id}/withdraw", ['reason' => 'Typed twice'])->assertSessionHasErrors('reason');
+    $this->patch("/contacts/{$person->id}/withdraw", ['reason' => 'Typed twice'])->assertSessionHasErrors('reason');
 
     $this->post("/register/occupancies/{$occupancy->id}/withdraw", ['reason' => 'Wrong household'])
         ->assertRedirect("/register/lots/{$household->lot_id}")->assertSessionHasNoErrors();
@@ -50,7 +49,7 @@ it('withdraws a mistaken future move-in, after which the person can be withdrawn
     expect($occupancy->withdrawn_at)->not->toBeNull()->and($occupancy->withdrawal_reason)->toBe('Wrong household');
     expect(AuditEntry::where('action', 'withdraw')->where('subject_type', $occupancy->getMorphClass())->where('subject_id', $occupancy->id)->count())->toBe(1);
 
-    $this->post("/register/people/{$person->id}/withdraw", ['reason' => 'Typed twice'])->assertSessionHasNoErrors();
+    $this->patch("/contacts/{$person->id}/withdraw", ['reason' => 'Typed twice'])->assertSessionHasNoErrors();
     expect($person->fresh()->withdrawn_at)->not->toBeNull();
 });
 
@@ -122,11 +121,11 @@ it('shows the withdraw control on the lot page to editors only', function () {
 
 it('drops withdrawn entries from the lot page, the overview, the CSV and what a neighbour may see', function () {
     $household = mistakeHousehold();
-    $login = User::factory()->level(AccessLevel::Neighbour)->create();
-    $person = Person::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Mistaken', 'user_id' => $login->id]);
-    $occupancy = Occupancy::factory()->create(['person_id' => $person->id, 'household_id' => $household->id, 'role' => 'tenant']);
-    $ownerPerson = Person::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Wrongowner']);
-    $owner = LotOwner::factory()->create(['lot_id' => $household->lot_id, 'person_id' => $ownerPerson->id]);
+    $login = Contact::factory()->level(AccessLevel::Neighbour)->create(['first_name' => 'Made-up', 'last_name' => 'Mistaken']);
+    $person = $login;
+    $occupancy = Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $household->id, 'role' => 'tenant']);
+    $ownerPerson = Contact::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Wrongowner']);
+    $owner = LotOwner::factory()->create(['lot_id' => $household->lot_id, 'contact_id' => $ownerPerson->id]);
     $agreement = ElectricityAgreement::factory()->create(['household_id' => $household->id, 'version' => '9.9']);
     $where = app(WhoLivesWhere::class);
     expect($where->visibleLotIds($login))->toBe([$household->lot_id]);
@@ -142,7 +141,7 @@ it('drops withdrawn entries from the lot page, the overview, the CSV and what a 
 
     $this->get("/register/lots/{$household->lot_id}")->assertOk()
         ->assertDontSee('Mistaken')->assertDontSee('Wrongowner')->assertDontSee('v9.9')
-        ->assertSee('no Electricity Agreement on file');
+        ->assertSee('no Electricity Agreement: nobody receives the bills');
     $this->get('/register')->assertDontSee('Mistaken')->assertDontSee('Wrongowner');
     expect($this->get('/register/residents.csv')->streamedContent())->not->toContain('Mistaken');
     expect($where->visibleLotIds($login->fresh()))->toBe([]);

@@ -1,17 +1,15 @@
 <?php
 
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Models\Organisation;
-use Modules\Register\Models\Person;
 use Modules\WorkHours\Entries\CarryOver;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
@@ -27,11 +25,11 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 
-/** @return array{0: User, 1: Person} */
+/** @return array{0: Contact, 1: Contact} */
 function coResident(string $first): array
 {
-    $user = User::factory()->level(AccessLevel::Neighbour)->create();
-    $person = Person::factory()->create(['user_id' => $user->id, 'email' => $user->email, 'details_confirmed_at' => now(), 'first_name' => $first, 'last_name' => 'Madeup']);
+    $user = Contact::factory()->level(AccessLevel::Neighbour)->create(['first_name' => $first, 'last_name' => 'Madeup']);
+    $person = $user;
 
     return [$user, $person];
 }
@@ -40,9 +38,9 @@ function coResident(string $first): array
 function coVacantOwner(): array
 {
     [$user, $person] = coResident('Absentowner');
-    $lot = Lot::factory()->create(['lot_no' => '71', 'street_no' => '71']);
+    $lot = Lot::factory()->create(['lot_no' => '71']);
     Household::factory()->create(['lot_id' => $lot->id]);
-    LotOwner::factory()->create(['lot_id' => $lot->id, 'person_id' => $person->id, 'owned_from' => '2015-01-01']);
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $person->id, 'owned_from' => '2015-01-01']);
 
     return [$user, $person, $lot];
 }
@@ -51,9 +49,9 @@ function coVacantOwner(): array
 function coTenant(): array
 {
     [$user, $person] = coResident('Tenant');
-    $lot = Lot::factory()->create(['lot_no' => '72', 'street_no' => '72']);
+    $lot = Lot::factory()->create(['lot_no' => '72']);
     $household = Household::factory()->create(['lot_id' => $lot->id]);
-    Occupancy::factory()->create(['person_id' => $person->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01', 'moved_out' => null]);
+    Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01', 'moved_out' => null]);
 
     return [$user, $person, $lot];
 }
@@ -127,12 +125,12 @@ it('does not allow an owner who also stays on the lot, or an organisation owner'
     RulesFixture::save(['wh.carry_over' => 'vacant_nonresident'], '2026-06-01');
     [, $stayer, $lot] = coVacantOwner();
     $household = Household::factory()->create(['lot_id' => $lot->id]);
-    Occupancy::factory()->create(['person_id' => $stayer->id, 'household_id' => $household->id, 'role' => 'visitor', 'moved_in' => '2027-03-01', 'moved_out' => '2027-03-05']);
+    Occupancy::factory()->create(['contact_id' => $stayer->id, 'household_id' => $household->id, 'role' => 'visitor', 'moved_in' => '2027-03-01', 'moved_out' => '2027-03-05']);
     $carryOver = app(CarryOver::class);
 
-    $organisationLot = Lot::factory()->create(['lot_no' => '73', 'street_no' => '73']);
-    LotOwner::factory()->forOrganisation(Organisation::factory()->create())->create(['lot_id' => $organisationLot->id, 'owned_from' => '2015-01-01']);
-    $member = Person::factory()->create();
+    $organisationLot = Lot::factory()->create(['lot_no' => '73']);
+    LotOwner::factory()->create(['lot_id' => $organisationLot->id, 'contact_id' => Contact::factory()->organisation()->create()->id, 'owned_from' => '2015-01-01']);
+    $member = Contact::factory()->create();
 
     expect($carryOver->allowed($stayer->id, coPeriod()))->toBeFalse()
         ->and($carryOver->allowed($member->id, coPeriod()))->toBeFalse();
@@ -141,9 +139,9 @@ it('does not allow an owner who also stays on the lot, or an organisation owner'
 it('does not allow an owner whose lot is lived in all period', function () {
     RulesFixture::save(['wh.carry_over' => 'vacant_nonresident'], '2026-06-01');
     [, $person, $lot] = coVacantOwner();
-    $other = Person::factory()->create();
+    $other = Contact::factory()->create();
     $household = Household::factory()->create(['lot_id' => $lot->id]);
-    Occupancy::factory()->create(['person_id' => $other->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01', 'moved_out' => null]);
+    Occupancy::factory()->create(['contact_id' => $other->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01', 'moved_out' => null]);
 
     expect(app(CarryOver::class)->allowed($person->id, coPeriod()))->toBeFalse();
 });
@@ -190,14 +188,14 @@ it('judges the person the hours count for, not the worker', function () {
     RulesFixture::save(['wh.carry_over' => 'vacant_nonresident'], '2026-06-01');
     [$user, $worker, $lot] = coTenant();
     [, $owner] = coVacantOwner();
-    $treasurer = User::factory()->level(AccessLevel::Treasurer)->create();
+    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
     $task = Task::factory()->approved()->create();
 
     $this->actingAs($treasurer)->post('/work-hours/record', coInput($task, [
-        'worker_person_id' => $worker->id, 'credit_person_id' => $owner->id, 'count_in_period' => '2027-07-01',
+        'worker_contact_id' => $worker->id, 'credit_contact_id' => $owner->id, 'count_in_period' => '2027-07-01',
     ]))->assertSessionHasNoErrors();
     $this->actingAs($treasurer)->post('/work-hours/record', coInput($task, [
-        'worker_person_id' => $owner->id, 'credit_person_id' => $worker->id, 'count_in_period' => '2027-07-01', 'hours' => '1',
+        'worker_contact_id' => $owner->id, 'credit_contact_id' => $worker->id, 'count_in_period' => '2027-07-01', 'hours' => '1',
     ]))->assertSessionHasErrors('count_in_period');
 
     expect(Entry::query()->count())->toBe(1);

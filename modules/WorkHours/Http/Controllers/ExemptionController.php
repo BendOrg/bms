@@ -3,9 +3,10 @@
 namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Modules\Register\Models\Person;
+use Modules\Core\Models\Contact;
 use Modules\WorkHours\Models\Exemption;
 
 class ExemptionController extends Controller
@@ -15,8 +16,8 @@ class ExemptionController extends Controller
         Gate::authorize('view-exemptions');
 
         return view('workhours::exemptions.index', [
-            'exemptions' => Exemption::query()->with('person')->orderByRaw('withdrawn_at is not null')->orderByDesc('from_date')->orderByDesc('id')->get(),
-            'people' => Person::query()->whereNull('withdrawn_at')->orderBy('first_name')->orderBy('last_name')->get(),
+            'exemptions' => Exemption::query()->with('contact')->orderByRaw('withdrawn_at is not null')->orderByDesc('from_date')->orderByDesc('id')->get(),
+            'people' => Contact::query()->whereNull('withdrawn_at')->people()->orderBy('first_name')->orderBy('last_name')->get(),
         ]);
     }
 
@@ -25,15 +26,19 @@ class ExemptionController extends Controller
         Gate::authorize('manage-exemptions');
 
         $data = $request->validate([
-            'person_id' => ['required', 'integer', 'exists:people,id,withdrawn_at,NULL'],
+            'contact_id' => ['required', 'integer', 'exists:contacts,id,withdrawn_at,NULL', function (string $attribute, mixed $value, Closure $fail) {
+                if (Contact::query()->find((int) $value)?->isOrganisation()) {
+                    $fail('An organisation owes no hours, so it cannot be exempt. Pick a person.');
+                }
+            }],
             'from' => ['required', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
             // The column keeps two decimals, so a share below 0.01 would be stored as 0.
             'share' => ['required', 'numeric', 'decimal:0,2', 'gte:0.01', 'lte:1'],
             'decision_ref' => ['required', 'string', 'max:80'],
         ], [
-            'person_id.required' => 'Pick the person.',
-            'person_id.exists' => 'Pick a person from the list.',
+            'contact_id.required' => 'Pick the person.',
+            'contact_id.exists' => 'Pick a person from the list.',
             'from.required' => 'Give the first exempt day.',
             'to.after_or_equal' => 'The last exempt day cannot be before the first.',
             'share.*' => 'The share must be between 0.01 and 1, with at most two decimals.',
@@ -42,7 +47,7 @@ class ExemptionController extends Controller
         ]);
 
         (new Exemption([
-            'person_id' => $data['person_id'],
+            'contact_id' => $data['contact_id'],
             'from_date' => $data['from'],
             'to_date' => $data['to'] ?: null,
             'share' => $data['share'],

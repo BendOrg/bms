@@ -31,7 +31,7 @@ class BoardJobClaimed extends Mailable
         return new Content(markdown: 'workhours::mail.board-job-claimed', with: [
             'jobName' => $this->job->task->name,
             'group' => $this->job->task->project->group->label(),
-            'claimer' => $this->job->taker?->name() ?? 'Someone',
+            'claimer' => $this->job->taker?->name ?? 'Someone',
             'finished' => $entry?->work_date->format('j F Y'),
             'hours' => $entry === null ? null : RecordEntry::number($entry->hours),
             'estimate' => $this->job->est_hours === null ? null : RecordEntry::number($this->job->est_hours),

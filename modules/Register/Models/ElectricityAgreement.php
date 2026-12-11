@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Models\Contact;
 use Modules\Register\Database\Factories\ElectricityAgreementFactory;
 
 class ElectricityAgreement extends Model
@@ -37,5 +38,16 @@ class ElectricityAgreement extends Model
     public function household(): BelongsTo
     {
         return $this->belongsTo(Household::class);
+    }
+
+    /**
+     * The resident who signed it: whoever received the household's bills. Null for an agreement
+     * recorded before signers were kept.
+     *
+     * @return BelongsTo<Contact, $this>
+     */
+    public function signer(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class, 'contact_id');
     }
 }

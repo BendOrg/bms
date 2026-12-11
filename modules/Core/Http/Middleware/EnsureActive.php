@@ -6,23 +6,32 @@ use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Models\Contact;
 use Symfony\Component\HttpFoundation\Response;
 
-/** A user whose log-in is switched off or withdrawn is logged out on their next request. */
+/** A user whose log-in is switched off, withdrawn or taken away (level None) is logged out on their next request. */
 class EnsureActive
 {
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
 
-        if ($user !== null && (! $user->active || $user->withdrawn_at !== null)) {
-            $reason = $user->withdrawn_at !== null ? 'withdrawn' : 'switched off';
+        if ($user instanceof Contact && (! $user->active || $user->withdrawn_at !== null || ! $user->hasLogin())) {
+            $reason = match (true) {
+                $user->withdrawn_at !== null => 'withdrawn',
+                ! $user->hasLogin() => 'taken away',
+                default => 'switched off',
+            };
             AuditTrail::record('core', 'logout_forced', "{$user->name} was logged out because the log-in is {$reason}.", $user);
             Auth::guard()->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            return redirect('/login')->withErrors(['email' => 'This log-in has been switched off. Please ask the secretary.']);
+            $message = $user->withdrawn_at === null && ! $user->hasLogin()
+                ? 'This contact has no log-in.'
+                : 'This log-in has been switched off. Please ask the secretary.';
+
+            return redirect('/login')->withErrors(['email' => $message]);
         }
 
         return $next($request);

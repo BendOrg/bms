@@ -1,12 +1,12 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
 
 uses(RefreshDatabase::class);
 
@@ -17,24 +17,26 @@ $matrix = [
     'view-settings' => ['treasurer', 'bookkeeper', 'auditor'],
 ];
 
-it('has the eight levels with labels', function () {
+it('has the eight levels, None and Former resident, with labels', function () {
     expect(array_map(fn ($l) => $l->value, AccessLevel::cases()))->toBe([
-        'treasurer', 'bookkeeper', 'secretary', 'convenor', 'neighbour', 'house_sitter', 'auditor', 'sapphs_keeper',
+        'treasurer', 'bookkeeper', 'secretary', 'convenor', 'neighbour', 'house_sitter', 'auditor', 'sapphs_keeper', 'none', 'former_resident',
     ]);
+    expect(AccessLevel::logins())->not->toContain(AccessLevel::None)->toHaveCount(9);
+    expect(AccessLevel::invitable())->not->toContain(AccessLevel::FormerResident)->toHaveCount(8);
     foreach (AccessLevel::cases() as $level) {
         expect($level->label())->not->toBe('');
     }
 });
 
-it('defaults a new user to neighbour and active', function () {
-    $user = User::factory()->create();
+it('makes a factory contact an active neighbour', function () {
+    $user = Contact::factory()->create();
 
     expect($user->access_level)->toBe(AccessLevel::Neighbour)
         ->and($user->active)->toBeTrue();
 });
 
 it('audits user creation without the password', function () {
-    $user = User::factory()->create();
+    $user = Contact::factory()->create();
     $entry = AuditEntry::query()->latest('seq')->first();
 
     expect($entry->module)->toBe('core')
@@ -43,7 +45,7 @@ it('audits user creation without the password', function () {
 });
 
 it('never writes a password hash into the audit trail', function () {
-    $user = User::factory()->create();
+    $user = Contact::factory()->create();
     $user->password = 'a-long-enough-pass';
     $user->save();
     $hash = $user->fresh()->password;
@@ -58,7 +60,7 @@ foreach ($matrix as $gate => $allowed) {
     foreach (AccessLevel::cases() as $level) {
         $should = in_array($level->value, $allowed, true);
         it("gate {$gate} ".($should ? 'allows' : 'refuses')." {$level->value}", function () use ($gate, $level, $should) {
-            $user = User::factory()->level($level)->create();
+            $user = Contact::factory()->level($level)->create();
 
             expect(Gate::forUser($user)->allows($gate))->toBe($should);
         });
@@ -68,21 +70,21 @@ foreach ($matrix as $gate => $allowed) {
 foreach (AccessLevel::cases() as $level) {
     $should = in_array($level->value, ['treasurer', 'secretary'], true);
     it("gate change-level for {$level->value} on someone else is ".($should ? 'allowed' : 'refused'), function () use ($level, $should) {
-        $actor = User::factory()->level($level)->create();
-        $target = User::factory()->create();
+        $actor = Contact::factory()->level($level)->create();
+        $target = Contact::factory()->create();
 
         expect(Gate::forUser($actor)->allows('change-level', $target))->toBe($should);
     });
 }
 
 it('never lets anyone change their own level', function (AccessLevel $level) {
-    $user = User::factory()->level($level)->create();
+    $user = Contact::factory()->level($level)->create();
 
     expect(Gate::forUser($user)->allows('change-level', $user))->toBeFalse();
 })->with([AccessLevel::Treasurer, AccessLevel::Secretary]);
 
 it('does not make access_level mass assignable', function () {
-    $user = User::factory()->create();
+    $user = Contact::factory()->create();
     $user->update(['access_level' => 'treasurer']);
 
     expect($user->fresh()->access_level)->toBe(AccessLevel::Neighbour);
@@ -103,7 +105,7 @@ describe('auditor is read only', function () {
     });
 
     it('refuses every write method with 403 and runs nothing', function (string $method) {
-        $auditor = User::factory()->level(AccessLevel::Auditor)->create();
+        $auditor = Contact::factory()->level(AccessLevel::Auditor)->create();
 
         $this->actingAs($auditor)->call($method, '/_t/thing')->assertForbidden();
 
@@ -111,13 +113,13 @@ describe('auditor is read only', function () {
     })->with(['POST', 'PUT', 'PATCH', 'DELETE']);
 
     it('lets the auditor read', function () {
-        $auditor = User::factory()->level(AccessLevel::Auditor)->create();
+        $auditor = Contact::factory()->level(AccessLevel::Auditor)->create();
 
         $this->actingAs($auditor)->get('/_t/thing')->assertOk();
     });
 
     it('does not block a neighbour writing', function () {
-        $neighbour = User::factory()->level(AccessLevel::Neighbour)->create();
+        $neighbour = Contact::factory()->level(AccessLevel::Neighbour)->create();
 
         $this->actingAs($neighbour)->post('/_t/thing')->assertOk();
         expect($GLOBALS['writes'])->toBe(1);

@@ -1,5 +1,6 @@
 <?php
 
+use Modules\Core\Settings\MissingPolicySetting;
 use Modules\WorkHours\Obligations\LotLine;
 use Modules\WorkHours\Obligations\ObligationCalculator;
 use Modules\WorkHours\Obligations\PeriodOverview;
@@ -49,7 +50,7 @@ function ovOrgLot(float $doneA, float $doneB): FactsBuilder
         ->person(1)->person(2)
         ->stay(1, 10, 'tenant', '2020-01-01', null, 1)
         ->stay(2, 10, 'tenant', '2020-01-01', null, 2)
-        ->owner(10, null, '2010-01-01', null, 7)
+        ->owner(10, 7, '2010-01-01', null, true)
         ->done(1, $doneA)->done(2, $doneB);
 }
 
@@ -152,7 +153,7 @@ it('lets one adult\'s extra hours cover another\'s in the household when the rul
 it('bills the owner marked as receiving the invoice', function () {
     $f = FactsBuilder::halfYear()->person(1)->person(2)
         ->stay(1, 10, 'owner', '2020-01-01')
-        ->owner(10, 1, '2020-01-01', null, null, false)
+        ->owner(10, 1, '2020-01-01', null, false, false)
         ->owner(10, 2, '2020-01-01')
         ->build();
 
@@ -339,4 +340,124 @@ it('words the vacant-lot hours in the shortfall description', function () {
     expect(array_map(fn ($l) => [$l->payer, $l->lotNo, $l->description], $lines))->toBe([
         ['Person 5', '10', 'work hours short, '.$f->period->label().': vacant lot 14 h'],
     ]);
+});
+
+it('has only the owner who receives the invoice owe hours for an empty lot when the setting says one (#72)', function () {
+    $f = FactsBuilder::halfYear()->person(5)->person(6)
+        ->lot(10)->owner(10, 5, '2015-01-01', receivesInvoice: false)->owner(10, 6, '2016-01-01', receivesInvoice: true)
+        ->build();
+    $calculator = ovCalculator(['vacantLotOwnersOwing' => 'one']);
+
+    $line = ovLot($calculator->overview($f), 10);
+
+    expect(array_map(fn (PersonLine $p) => $p->personId, $line->people))->toBe([6])
+        ->and($calculator->myHours($f, 5)->hours)->toBe(0.0)
+        ->and($calculator->myHours($f, 6)->hours)->toBe(24.0);
+});
+
+it('has every owner owe hours for an empty lot when the setting says each (#72)', function () {
+    $f = FactsBuilder::halfYear()->person(5)->person(6)
+        ->lot(10)->owner(10, 5, '2015-01-01', receivesInvoice: false)->owner(10, 6, '2016-01-01', receivesInvoice: true)
+        ->build();
+    $calculator = ovCalculator(['vacantLotOwnersOwing' => 'each']);
+
+    $line = ovLot($calculator->overview($f), 10);
+
+    expect(array_map(fn (PersonLine $p) => $p->personId, $line->people))->toBe([5, 6])
+        ->and($line->owed)->toBe(48.0)
+        ->and($calculator->myHours($f, 5)->hours)->toBe(24.0)
+        ->and($calculator->myHours($f, 6)->hours)->toBe(24.0);
+});
+
+it('stops on an unknown value for the vacant-lot owners setting (#72)', function () {
+    $f = FactsBuilder::halfYear()->person(5)->lot(10)->owner(10, 5, '2015-01-01')->build();
+
+    ovCalculator(['vacantLotOwnersOwing' => 'some'])->overview($f);
+})->throws(UnexpectedValueException::class, "Unknown value 'some' for the policy setting 'wh.vacant_lot_owners_owing'.");
+
+it('bills each household\'s shortfall to the resident who receives its bills (#72)', function () {
+    $f = FactsBuilder::halfYear()
+        ->person(1, '1980-01-01', 'Ada Lane')->person(2, '1980-01-01', 'Bo Reed')->person(3, '1980-01-01', 'Cy Moss')
+        ->stay(1, 10, 'tenant', '2020-01-01', householdId: 101)
+        ->stay(2, 10, 'family', '2020-01-01', householdId: 101, receivesBills: true)
+        ->stay(3, 10, 'tenant', '2020-01-01', householdId: 102, receivesBills: true)
+        ->owner(10, 9, '2015-01-01')
+        ->done(1, 20)->done(3, 10)->build();
+    $calc = ovCalculator(['billTo' => 'household']);
+
+    $o = $calc->overview($f);
+
+    expect(ovLot($o, 10)->billTo)->toBe('each household')
+        ->and(ovLot($o, 10)->payerPersonId)->toBeNull()
+        ->and(array_map(fn ($l) => [$l->payer, $l->lotNo, $l->hours, $l->amount, $l->description], $calc->shortfall($o)))->toBe([
+            ['Bo Reed', '10', 28.0, 700.0, 'work hours short, '.$o->period->label().': Ada Lane 4 h, Bo Reed 24 h'],
+            ['Cy Moss', '10', 14.0, 350.0, 'work hours short, '.$o->period->label().': Cy Moss 14 h'],
+        ]);
+});
+
+it('bills a household with nobody ticked to its first resident (#72)', function () {
+    $f = FactsBuilder::halfYear()->person(1, '1980-01-01', 'Ada Lane')->person(2, '1980-01-01', 'Bo Reed')
+        ->stay(2, 10, 'tenant', '2021-01-01', householdId: 101)
+        ->stay(1, 10, 'tenant', '2020-01-01', householdId: 101)
+        ->owner(10, 9, '2015-01-01')->build();
+    $calc = ovCalculator(['billTo' => 'household']);
+
+    expect(array_map(fn ($l) => $l->payer, $calc->shortfall($calc->overview($f))))->toBe(['Ada Lane']);
+});
+
+it('bills the ticked resident still living there, not one who left with a stale tick (#72)', function () {
+    $f = FactsBuilder::halfYear()->person(1, '1980-01-01', 'Ada Lane')->person(3, '1980-01-01', 'Cy Moss')
+        ->stay(1, 10, 'tenant', '2020-01-01', '2026-08-31', householdId: 101, receivesBills: true)
+        ->stay(3, 10, 'tenant', '2026-09-01', householdId: 101, receivesBills: true)
+        ->owner(10, 9, '2015-01-01')->build();
+    $calc = ovCalculator(['billTo' => 'household']);
+
+    expect(array_map(fn ($l) => $l->payer, $calc->shortfall($calc->overview($f))))->toBe(['Cy Moss']);
+});
+
+it('names each owner on the invoice when several owe hours for an empty lot (#72)', function () {
+    $f = FactsBuilder::halfYear()->person(5, '1980-01-01', 'Eve Hart')->person(6, '1980-01-01', 'Finn Hart')
+        ->lot(10)->owner(10, 5, '2015-01-01', receivesInvoice: false)->owner(10, 6, '2016-01-01', receivesInvoice: true)
+        ->build();
+    $calc = ovCalculator(['vacantLotOwnersOwing' => 'each']);
+
+    $line = $calc->shortfall($calc->overview($f))[0];
+
+    expect($line->description)->toEndWith(': vacant lot (Eve Hart) 24 h, vacant lot (Finn Hart) 24 h');
+});
+
+it('shows the currency the billed owner pays in, by name (#72 follow-up)', function () {
+    $f = FactsBuilder::halfYear()->person(1)
+        ->stay(1, 10, 'tenant', '2020-01-01')->owner(10, 5, '2015-01-01', currency: 'alternative')
+        ->stay(1, 11, 'tenant', '2020-01-01')->owner(11, 6, '2015-01-01', currency: 'dollars')
+        ->lot(12)->owner(12, 7, '2015-01-01')
+        ->build();
+    $calc = ovCalculator();
+    $o = $calc->overview($f);
+
+    expect(ovLot($o, 10)->payerCurrency)->toBe('Sapphs')
+        ->and(ovLot($o, 11)->payerCurrency)->toBe('Dollars')
+        ->and(ovLot($o, 12)->payerCurrency)->toBe('not recorded')
+        ->and(array_map(fn ($l) => [$l->lotNo, $l->currency], $calc->shortfall($o)))->toBe([
+            ['10', 'Sapphs'], ['11', 'Dollars'], ['12', 'not recorded'],
+        ]);
+});
+
+it('has no payer currency when each person is billed (#72 follow-up)', function () {
+    $f = FactsBuilder::halfYear()->person(1)->stay(1, 10, 'tenant', '2020-01-01')->owner(10, 5, '2015-01-01', currency: 'alternative')->build();
+    $calc = ovCalculator(['billTo' => 'person']);
+    $o = $calc->overview($f);
+
+    expect(ovLot($o, 10)->payerCurrency)->toBeNull()
+        ->and(array_map(fn ($l) => $l->currency, $calc->shortfall($o)))->toBe(['']);
+});
+
+it('needs the alternative currency name only when an owner pays in it (#72 follow-up)', function () {
+    $dollars = FactsBuilder::halfYear()->person(1)->stay(1, 10, 'tenant', '2020-01-01')->owner(10, 5, '2015-01-01', currency: 'dollars')->build();
+    $alternative = FactsBuilder::halfYear()->person(1)->stay(1, 10, 'tenant', '2020-01-01')->owner(10, 5, '2015-01-01', currency: 'alternative')->build();
+    $calc = ovCalculator(['altCurrencyName' => null]);
+
+    expect(ovLot($calc->overview($dollars), 10)->payerCurrency)->toBe('Dollars');
+    expect(fn () => $calc->overview($alternative))
+        ->toThrow(MissingPolicySetting::class, "No policy setting 'wh.alt_currency_name' in force on 2026-07-01.");
 });

@@ -2,14 +2,15 @@
 
 namespace Modules\Core\Logins;
 
-use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Contacts\LoginEmailRule;
 use Modules\Core\Mail\LoginEmailChanged;
+use Modules\Core\Models\Contact;
 
 /**
  * Changes a log-in's email, audits it, and tells the old address once the change has committed. Refuses an email
@@ -17,14 +18,15 @@ use Modules\Core\Mail\LoginEmailChanged;
  */
 class ChangeLoginEmail
 {
-    public function __invoke(User $user, string $newEmail, User $actor): void
+    public function __invoke(Contact $user, string $newEmail, Contact $actor): void
     {
         $new = Str::lower(trim($newEmail));
         $old = $user->email;
         if (Str::lower($old) === $new) {
             return;
         }
-        if (User::query()->whereRaw('LOWER(email) = ?', [$new])->where('id', '!=', $user->id)->exists()) {
+        // Only another log-in counts: contacts without one may share the address.
+        if ($user->hasLogin() && LoginEmailRule::loginWithEmail($new, $user->id) !== null) {
             throw ValidationException::withMessages(['email' => "Another log-in already uses {$new}."]);
         }
 

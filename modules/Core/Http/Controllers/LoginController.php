@@ -3,15 +3,17 @@
 namespace Modules\Core\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Modules\Core\Access\AccessLevel;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Models\Contact;
 
 class LoginController extends Controller
 {
@@ -50,7 +52,8 @@ class LoginController extends Controller
             'email' => $credentials['email'],
             'password' => $credentials['password'],
             'active' => true,
-            fn ($query) => $query->whereNull('withdrawn_at'),
+            // Only a log-in signs in: contacts without one may share its email.
+            fn ($query) => $query->whereNull('withdrawn_at')->where('access_level', '!=', AccessLevel::None->value),
         ], false);
 
         if (! $ok) {
@@ -61,7 +64,9 @@ class LoginController extends Controller
             }
             $this->audit->record('core', 'login_failed', "Failed log-in for {$email}.");
 
-            throw ValidationException::withMessages(['email' => 'The email or password is wrong, or this log-in is switched off.']);
+            throw ValidationException::withMessages(['email' => $this->hasNoLogin($email, $credentials['password'])
+                ? 'This contact has no log-in.'
+                : 'The email or password is wrong, or this log-in is switched off.']);
         }
 
         RateLimiter::clear($key);
@@ -77,10 +82,25 @@ class LoginController extends Controller
         return redirect(str_starts_with($path, '/partials/') ? '/' : $intended);
     }
 
+    /**
+     * Whether the right password belongs to a contact without a log-in (one whose level was taken away
+     * keeps its old password). Only the right password says so, so a guess learns nothing.
+     */
+    private function hasNoLogin(string $email, string $password): bool
+    {
+        return Contact::query()
+            ->where('email', $email)
+            ->where('access_level', AccessLevel::None->value)
+            ->whereNull('withdrawn_at')
+            ->whereNotNull('password')
+            ->get()
+            ->contains(fn (Contact $contact) => Hash::check($password, $contact->password));
+    }
+
     public function logout(Request $request): RedirectResponse
     {
         $user = $request->user();
-        if ($user instanceof User) {
+        if ($user instanceof Contact) {
             $this->audit->record('core', 'logout', "{$user->name} logged out.", $user);
         }
 

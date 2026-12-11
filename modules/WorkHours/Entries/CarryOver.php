@@ -58,7 +58,7 @@ class CarryOver
         $calculator = new ObligationCalculator($rules);
 
         foreach ($facts->ownerships as $ownership) {
-            if ($ownership->personId !== $personId || $calculator->vacantDays($facts, $ownership->lotId) === 0) {
+            if ($ownership->contactId !== $personId || $ownership->isOrganisation || $calculator->vacantDays($facts, $ownership->lotId) === 0) {
                 continue;
             }
             $stays = array_filter($facts->stays, fn ($stay): bool => $stay->personId === $personId && $stay->lotId === $ownership->lotId);
