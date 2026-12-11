@@ -31,19 +31,19 @@ it('finds contacts by name, organisation and email', function () {
     Contact::factory()->withoutLogin()->create(['first_name' => 'Bruno', 'last_name' => 'Fakename', 'email' => 'quiet-one@example.test']);
     Contact::factory()->organisation('Made-up Housing Co-op')->create(['first_name' => 'Jane', 'last_name' => 'Smith']);
 
-    $this->get('/contacts?q=annab')->assertOk()->assertSee('Annabel Madeup')->assertDontSee('Bruno Fakename');
-    $this->get('/contacts?q=quiet-one@')->assertOk()->assertSee('Bruno Fakename')->assertDontSee('Annabel Madeup');
+    $this->get('/contacts?q=annab')->assertOk()->assertSee('Madeup, Annabel')->assertDontSee('Fakename, Bruno');
+    $this->get('/contacts?q=quiet-one@')->assertOk()->assertSee('Fakename, Bruno')->assertDontSee('Madeup, Annabel');
     $this->get('/contacts?q=housing')->assertOk()->assertSee('Made-up Housing Co-op (Jane Smith)')->assertSee('Organisation')
-        ->assertDontSee('Annabel Madeup');
-    $this->get('/contacts?q=Bruno Fake')->assertOk()->assertSee('Bruno Fakename');
+        ->assertDontSee('Madeup, Annabel');
+    $this->get('/contacts?q=Bruno Fake')->assertOk()->assertSee('Fakename, Bruno');
 
     // The level filter, and the htmx search that answers with the rows only.
-    $this->get('/contacts?level=none')->assertOk()->assertSee('Bruno Fakename')->assertDontSee('Annabel Madeup');
-    $this->get('/contacts?level=neighbour')->assertOk()->assertSee('Annabel Madeup')->assertDontSee('Bruno Fakename');
+    $this->get('/contacts?level=none')->assertOk()->assertSee('Fakename, Bruno')->assertDontSee('Madeup, Annabel');
+    $this->get('/contacts?level=neighbour')->assertOk()->assertSee('Madeup, Annabel')->assertDontSee('Fakename, Bruno');
     $this->get('/contacts/search?q=bruno', ['HX-Request' => 'true'])->assertOk()
-        ->assertSee('Bruno Fakename')->assertDontSee('Annabel Madeup')->assertDontSee('<html', false);
+        ->assertSee('Fakename, Bruno')->assertDontSee('Madeup, Annabel')->assertDontSee('<html', false);
     // A percent sign is a letter, not a wildcard.
-    $this->get('/contacts?q=%25')->assertOk()->assertDontSee('Annabel Madeup');
+    $this->get('/contacts?q=%25')->assertOk()->assertDontSee('Madeup, Annabel');
 });
 
 it('keeps the contacts list from those who may not see it, and shows the menu link to those who may', function (AccessLevel $level, bool $sees) {
@@ -218,7 +218,7 @@ it('lets the auditor read contacts and change nothing', function () {
     $child = Contact::factory()->withoutLogin()->create();
     $link = CarerLink::factory()->create(['contact_id' => $child->id, 'carer_contact_id' => $target->id, 'from' => '2020-01-01']);
 
-    $this->get('/contacts')->assertOk()->assertSee('Made-up Target')->assertDontSee('Add a contact')->assertDontSee('Add many');
+    $this->get('/contacts')->assertOk()->assertSee('Target, Made-up')->assertDontSee('Add a contact')->assertDontSee('Add many');
     $this->get("/contacts/{$target->id}")->assertOk()->assertSee('0400 111 222')
         ->assertDontSee('name="access_level"', false)->assertDontSee('Switch off')->assertDontSee('Send a new password link')
         ->assertDontSee('Edit details')->assertDontSee('Withdraw this contact');
@@ -589,4 +589,15 @@ it('refuses to make a contact with carer links or a stay an organisation', funct
     $moved = Contact::factory()->withoutLogin()->create();
     Occupancy::factory()->create(['contact_id' => $moved->id, 'role' => 'tenant', 'moved_in' => '2020-01-01', 'moved_out' => '2021-01-01']);
     $this->patch("/contacts/{$moved->id}/edit", ['organisation_name' => 'Made-up Trust', 'first_name' => 'Jo', 'last_name' => 'Madeup'])->assertSessionHasNoErrors();
+});
+
+it('lists people as last name, first name, with organisations sorted by their own name', function () {
+    contactStaff(AccessLevel::Bookkeeper);
+    Contact::factory()->create(['first_name' => 'Zoe', 'last_name' => 'Abbott']);
+    Contact::factory()->create(['first_name' => 'Adam', 'last_name' => 'Young']);
+    Contact::factory()->organisation('Made-up Housing Co-op')->create(['first_name' => 'Jane', 'last_name' => 'Aaron']);
+
+    $this->get('/contacts')->assertOk()
+        ->assertSeeInOrder(['Abbott, Zoe', 'Made-up Housing Co-op (Jane Aaron)', 'Young, Adam']);
+    $this->get('/contacts?q=Abbott, Z')->assertOk()->assertSee('Abbott, Zoe')->assertDontSee('Young, Adam');
 });

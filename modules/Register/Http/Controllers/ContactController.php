@@ -222,10 +222,12 @@ class ContactController extends Controller
         return Contact::current()
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $q) => $q
                 ->whereRaw('LOWER(CONCAT(first_name, \' \', last_name)) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(CONCAT(last_name, \', \', first_name)) LIKE ?', [$like])
                 ->orWhereRaw('LOWER(organisation_name) LIKE ?', [$like])
                 ->orWhereRaw('LOWER(email) LIKE ?', [$like])))
             ->when($level !== null, fn (Builder $q) => $q->where('access_level', $level->value))
-            ->orderBy('last_name')->orderBy('first_name')->orderBy('id')
+            // An organisation sorts under its own name, a person under their last name.
+            ->orderByRaw("COALESCE(NULLIF(TRIM(organisation_name), ''), last_name)")->orderBy('first_name')->orderBy('id')
             ->get();
     }
 

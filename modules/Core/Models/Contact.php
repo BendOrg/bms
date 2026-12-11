@@ -95,6 +95,24 @@ class Contact extends Authenticatable
         });
     }
 
+    /**
+     * The name as lists show it, so they read in alphabetical order: "Last, First" for a person, and
+     * the organisation's own name, with the person we write to, for an organisation.
+     */
+    protected function listName(): Attribute
+    {
+        return Attribute::get(function (mixed $value, array $attributes) {
+            $first = trim((string) ($attributes['first_name'] ?? ''));
+            $last = trim((string) ($attributes['last_name'] ?? ''));
+            $organisation = trim((string) ($attributes['organisation_name'] ?? ''));
+            if ($organisation !== '') {
+                return $this->name;
+            }
+
+            return $first === '' ? $last : ($last === '' ? $first : "{$last}, {$first}");
+        });
+    }
+
     /** Whether the contact has a log-in: any level but None. A switched-off log-in is still a log-in. */
     public function hasLogin(): bool
     {
