@@ -8,6 +8,7 @@ use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -82,7 +83,12 @@ class OccupancyController extends Controller
             throw ValidationException::withMessages(['setting' => $error]);
         }
 
-        $occupancy = DB::transaction(function () use ($data, $household) {
+        $moveOutElsewhere = $request->boolean('move_out_elsewhere');
+        $today = $this->today();
+
+        [$occupancy, $leftFrom, $raised] = DB::transaction(function () use ($data, $household, $moveOutElsewhere, $today) {
+            $leftFrom = collect();
+            $raised = false;
             if (! empty($data['contact_id'])) {
                 $person = Contact::current()->people()->findOrFail($data['contact_id']);
                 $alreadyHere = Occupancy::current()
@@ -94,6 +100,7 @@ class OccupancyController extends Controller
                 if ($alreadyHere) {
                     throw ValidationException::withMessages(['contact_id' => $person->name.' already lives here.']);
                 }
+                [$leftFrom, $raised] = $this->leaveOtherHomes($person, $household, $data, $moveOutElsewhere, $today);
             } else {
                 $person = new Contact;
                 $person->first_name = trim($data['first_name']);
@@ -114,11 +121,62 @@ class OccupancyController extends Controller
             $occupancy->expected_until = $this->blankToNull($data['expected_until'] ?? null);
             $occupancy->save();
 
-            return $occupancy->setRelation('contact', $person);
+            return [$occupancy->setRelation('contact', $person), $leftFrom, $raised];
         }, 3);
 
-        return redirect("/register/lots/{$household->lot_id}")
-            ->with('status', "{$occupancy->contact->name} now lives in {$household->label}.");
+        $status = "{$occupancy->contact->name} now lives in {$household->label}";
+        if ($leftFrom->isNotEmpty()) {
+            $status .= ', and has moved out of '.$leftFrom->implode(' and ');
+        }
+        $status .= '.'.($raised ? " A final account is now on the finance team's list." : '');
+
+        return redirect("/register/lots/{$household->lot_id}")->with('status', $status);
+    }
+
+    /**
+     * Someone who moves into a new home leaves the one they live in now. Without the editor's say-so
+     * this stops with a warning, so nobody lives in two homes by mistake; with it, each other home ends
+     * on the moving-in date, raising its final account as any move-out does. A visit or house-sit, on
+     * either side, is no reason to stop: people stay elsewhere while keeping their home.
+     *
+     * @return array{0: Collection<int, string>, 1: bool} the homes left, and whether a final account was raised
+     */
+    private function leaveOtherHomes(Contact $person, Household $household, array $data, bool $confirmed, string $today): array
+    {
+        $incoming = new Occupancy(['role' => $data['role'], 'expected_until' => $this->blankToNull($data['expected_until'] ?? null)]);
+        if ($incoming->isStay()) {
+            return [collect(), false];
+        }
+
+        $homes = Occupancy::current()->with('household.lot')
+            ->where('contact_id', $person->id)
+            ->where('household_id', '!=', $household->id)
+            ->whereNull('moved_out')
+            ->lockForUpdate()
+            ->get()
+            ->reject(fn (Occupancy $o) => $o->isStay());
+        if ($homes->isEmpty()) {
+            return [collect(), false];
+        }
+
+        $where = $homes->map(fn (Occupancy $o) => "{$o->household->label} (Lot {$o->household->lot->lot_no})")->implode(' and ');
+        if (! $confirmed) {
+            throw ValidationException::withMessages(['lives_elsewhere' => "{$person->name} already lives in {$where}."]);
+        }
+
+        $on = $data['moved_in'];
+        if ($on > $today) {
+            throw ValidationException::withMessages(['lives_elsewhere' => "{$person->name} already lives in {$where}. A move-out cannot be dated in the future, so record this move once they have moved."]);
+        }
+        $raised = false;
+        foreach ($homes as $home) {
+            if ($on < $home->moved_in->toDateString()) {
+                throw ValidationException::withMessages(['lives_elsewhere' => "{$person->name} moved into {$home->household->label} on {$home->moved_in->toDateString()}, after this moving-in date."]);
+            }
+            $raised = $home->endOn($on, $today, "Moved to {$household->label}.") || $raised;
+        }
+
+        return [$homes->map(fn (Occupancy $o) => $o->household->label)->values(), $raised];
     }
 
     public function moveOutForm(int $occupancy)

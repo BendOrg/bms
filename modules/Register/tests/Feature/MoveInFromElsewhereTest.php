@@ -1,0 +1,97 @@
+<?php
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
+use Modules\Core\Models\PolicySetting;
+use Modules\Register\Models\FinalAccount;
+use Modules\Register\Models\Household;
+use Modules\Register\Models\Lot;
+use Modules\Register\Models\Occupancy;
+
+uses(RefreshDatabase::class);
+
+/** @return array{0: Contact, 1: Occupancy, 2: Household} the person, their current home, and the new household */
+function livesElsewhere(string $role = 'tenant', array $home = []): array
+{
+    (new PolicySetting(['setting_key' => 'wh.roles_owing', 'value' => 'owner,tenant,family', 'effective_from' => '2020-01-01', 'decision_ref' => 'Test decision']))->save();
+    test()->actingAs(Contact::factory()->level(AccessLevel::Secretary)->create());
+
+    $person = Contact::factory()->withoutLogin()->create(['first_name' => 'Made-up', 'last_name' => 'Mover']);
+    $old = Household::factory()->create(['lot_id' => Lot::factory()->create(['lot_no' => '5'])->id, 'label' => 'House 5']);
+    $occupancy = Occupancy::factory()->create($home + [
+        'contact_id' => $person->id, 'household_id' => $old->id, 'role' => $role, 'moved_in' => '2024-01-01',
+    ]);
+    $new = Household::factory()->create(['lot_id' => Lot::factory()->create(['lot_no' => '1'])->id, 'label' => '1b']);
+
+    return [$person, $occupancy, $new];
+}
+
+function moveInForm(Contact $person, array $over = []): array
+{
+    return $over + ['contact_id' => (string) $person->id, 'role' => 'tenant', 'moved_in' => now()->timezone('Australia/Sydney')->toDateString()];
+}
+
+it('stops without saving when the person already lives in another household', function () {
+    [$person, $home, $new] = livesElsewhere();
+
+    $this->from("/register/households/{$new->id}/move-in")
+        ->post("/register/households/{$new->id}/move-in", moveInForm($person))
+        ->assertRedirect("/register/households/{$new->id}/move-in")
+        ->assertSessionHasErrors(['lives_elsewhere' => 'Made-up Mover already lives in House 5 (Lot 5).']);
+
+    expect(Occupancy::query()->where('household_id', $new->id)->exists())->toBeFalse()
+        ->and($home->fresh()->moved_out)->toBeNull();
+});
+
+it('shows the warning with a move-out button and a cancel link', function () {
+    [$person, $home, $new] = livesElsewhere();
+
+    $this->from("/register/households/{$new->id}/move-in")->followingRedirects()
+        ->post("/register/households/{$new->id}/move-in", moveInForm($person))->assertOk()
+        ->assertSeeText('Made-up Mover already lives in House 5 (Lot 5).')
+        ->assertSee('name="move_out_elsewhere"', false)->assertSee("/register/lots/{$new->lot_id}", false)
+        ->assertDontSee('>Save</button>', false);
+});
+
+it('moves them out of the other household on the moving-in date when asked', function () {
+    [$person, $home, $new] = livesElsewhere();
+    $today = now()->timezone('Australia/Sydney')->toDateString();
+
+    $this->post("/register/households/{$new->id}/move-in", moveInForm($person, ['move_out_elsewhere' => '1']))
+        ->assertRedirect("/register/lots/{$new->lot_id}")->assertSessionHasNoErrors()
+        ->assertSessionHas('status', 'Made-up Mover now lives in 1b, and has moved out of House 5. A final account is now on the finance team\'s list.');
+
+    expect($home->fresh()->moved_out->toDateString())->toBe($today)
+        ->and(FinalAccount::query()->where('occupancy_id', $home->id)->exists())->toBeTrue()
+        ->and(Occupancy::query()->where('household_id', $new->id)->whereNull('moved_out')->sole()->contact_id)->toBe($person->id);
+});
+
+it('does not warn about a visit or house-sit elsewhere', function () {
+    [$person, $stay, $new] = livesElsewhere('visitor', ['expected_until' => '2030-01-01']);
+
+    $this->post("/register/households/{$new->id}/move-in", moveInForm($person))->assertSessionHasNoErrors();
+
+    expect($stay->fresh()->moved_out)->toBeNull();
+});
+
+it('does not warn when they only come to stay as a visitor', function () {
+    [$person, $home, $new] = livesElsewhere();
+
+    $this->post("/register/households/{$new->id}/move-in", moveInForm($person, ['role' => 'visitor']))->assertSessionHasNoErrors();
+
+    expect($home->fresh()->moved_out)->toBeNull();
+});
+
+it('refuses to move them out on a future date or before they moved in there', function () {
+    [$person, $home, $new] = livesElsewhere();
+
+    $future = now()->timezone('Australia/Sydney')->addMonth()->toDateString();
+    $this->post("/register/households/{$new->id}/move-in", moveInForm($person, ['moved_in' => $future, 'move_out_elsewhere' => '1']))
+        ->assertSessionHasErrors('lives_elsewhere');
+    $this->post("/register/households/{$new->id}/move-in", moveInForm($person, ['moved_in' => '2023-06-01', 'move_out_elsewhere' => '1']))
+        ->assertSessionHasErrors('lives_elsewhere');
+
+    expect($home->fresh()->moved_out)->toBeNull()
+        ->and(Occupancy::query()->where('household_id', $new->id)->exists())->toBeFalse();
+});
