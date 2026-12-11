@@ -170,8 +170,8 @@ it('reads the stays overlapping the period, with the last day lived there', func
 
     expect($f->stays)->toEqual([
         new StayFact($r['mover']->id, $r['lotA']->id, $household($r['lotA']), 'tenant', pfrDay('2026-01-01'), pfrDay('2026-09-30')),
-        new StayFact($r['mover']->id, $r['lotB']->id, $household($r['lotB']), 'tenant', pfrDay('2026-10-01'), null),
-        new StayFact($r['tenant']->id, $r['lotC']->id, $household($r['lotC']), 'tenant', pfrDay('2020-01-01'), null),
+        new StayFact($r['mover']->id, $r['lotB']->id, $household($r['lotB']), 'tenant', pfrDay('2026-10-01'), null, true),
+        new StayFact($r['tenant']->id, $r['lotC']->id, $household($r['lotC']), 'tenant', pfrDay('2020-01-01'), null, true),
     ]);
 });
 

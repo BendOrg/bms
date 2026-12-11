@@ -5,6 +5,7 @@ namespace Modules\WorkHours\Obligations;
 use Carbon\CarbonImmutable;
 use Modules\WorkHours\Obligations\Facts\LotFact;
 use Modules\WorkHours\Obligations\Facts\OwnershipFact;
+use Modules\WorkHours\Obligations\Facts\StayFact;
 use UnexpectedValueException;
 
 /**
@@ -202,6 +203,11 @@ final class ObligationCalculator
             $organisation = $line->kind === 'organisation';
             $rate = $organisation ? $this->orgRate() : $this->rules->ratePerHour;
 
+            if ($line->billTo === 'each household') {
+                array_push($lines, ...$this->householdShortfall($line, $rate, $label));
+
+                continue;
+            }
             if ($line->billTo === 'each person') {
                 foreach ($line->people as $person) {
                     if ($person->billed > 0) {
@@ -250,7 +256,8 @@ final class ObligationCalculator
         $organisation = $payer !== null && $payer->isOrganisation;
         $orgBilling = $organisation ? $this->orgBilling() : null;
         $notBilled = $orgBilling === 'none';
-        $perPerson = $organisation ? $orgBilling === 'residents' : $this->billsEachPerson();
+        $perPerson = $organisation ? $orgBilling === 'residents' : $this->billing() === 'person';
+        $perHousehold = ! $organisation && $this->billing() === 'household';
 
         $people = $this->residentLines($f, $lot, $orgBilling === 'all_hours' || $notBilled);
 
@@ -286,12 +293,14 @@ final class ObligationCalculator
         $billTo = match (true) {
             $notBilled => 'not billed',
             $perPerson => 'each person',
+            $perHousehold => 'each household',
             $payer !== null => $payer->ownerName,
             default => 'no owner recorded',
         };
-        $payerPersonId = $notBilled || $perPerson || $organisation ? null : $payer?->contactId;
+        $payerPersonId = $notBilled || $perPerson || $perHousehold || $organisation ? null : $payer?->contactId;
+        $householdPayers = $perHousehold ? $this->householdPayers($f, $lot, $people, $payer) : [];
 
-        return new LotLine($lot, $kind, $billTo, $payerPersonId, $people, $owed, $done, $short, $amount, $passOn, $passOnTo, $notes);
+        return new LotLine($lot, $kind, $billTo, $payerPersonId, $people, $owed, $done, $short, $amount, $passOn, $passOnTo, $notes, $householdPayers);
     }
 
     /**
@@ -346,6 +355,7 @@ final class ObligationCalculator
 
         return array_map(fn (array $row): PersonLine => new PersonLine(
             $row['id'], $this->name($f, $row['id']), $row['owed'], $row['done'], $row['short'], $row['notes'], $row['billed'],
+            householdId: $row['household'],
         ), $rows);
     }
 
@@ -503,13 +513,74 @@ final class ObligationCalculator
         return rtrim(rtrim(number_format($hours, 2, '.', ''), '0'), '.');
     }
 
-    private function billsEachPerson(): bool
+    /** Who the bill for unworked hours goes to: the lot owner, each person, or each household's bill recipient. */
+    private function billing(): string
     {
-        return match ($this->rules->billTo) {
-            'lot_owner' => false,
-            'person' => true,
-            default => throw new UnexpectedValueException("Unknown value '{$this->rules->billTo}' for the policy setting 'wh.bill_to'."),
-        };
+        if (! in_array($this->rules->billTo, ['lot_owner', 'person', 'household'], true)) {
+            throw new UnexpectedValueException("Unknown value '{$this->rules->billTo}' for the policy setting 'wh.bill_to'.");
+        }
+
+        return $this->rules->billTo;
+    }
+
+    /**
+     * Who receives each household's bill (#72): the resident ticked "receives household bills", else the
+     * household's longest-standing resident in the period. A vacant-lot owner line goes to the lot's payer,
+     * under household id 0.
+     *
+     * @param  list<PersonLine>  $people
+     * @return array<int, string>
+     */
+    private function householdPayers(PeriodFacts $f, LotFact $lot, array $people, ?OwnershipFact $payer): array
+    {
+        $period = $f->period;
+        $stays = array_values(array_filter($f->stays, fn (StayFact $s): bool => $s->lotId === $lot->id
+            && $s->from <= $period->end && ($s->to === null || $s->to >= $period->start)));
+        usort($stays, fn (StayFact $a, StayFact $b): int => [$a->from, $a->personId] <=> [$b->from, $b->personId]);
+
+        $payers = [];
+        foreach ($people as $person) {
+            if ($person->vacantOwner) {
+                $payers[0] = $payer?->ownerName ?? 'no owner recorded';
+
+                continue;
+            }
+            $household = (int) $person->householdId;
+            if (isset($payers[$household])) {
+                continue;
+            }
+            $inHousehold = array_values(array_filter($stays, fn (StayFact $s): bool => $s->householdId === $household));
+            $ticked = array_values(array_filter($inHousehold, fn (StayFact $s): bool => $s->receivesBills));
+            $chosen = $ticked[0] ?? $inHousehold[0] ?? null;
+            $payers[$household] = $chosen === null ? $person->name : $this->name($f, $chosen->personId);
+        }
+
+        return $payers;
+    }
+
+    /**
+     * One bill line per household that is short, to whoever receives its bills.
+     *
+     * @return list<ShortfallLine>
+     */
+    private function householdShortfall(LotLine $line, float $rate, string $label): array
+    {
+        $groups = [];
+        foreach ($line->people as $person) {
+            if ($person->billed > 0) {
+                $groups[$person->vacantOwner ? 0 : (int) $person->householdId][] = $person;
+            }
+        }
+
+        $lines = [];
+        foreach ($groups as $household => $members) {
+            $hours = round(array_sum(array_map(fn (PersonLine $p): float => $p->billed, $members)), 2);
+            $whose = implode(', ', array_map(fn (PersonLine $p): string => ($p->vacantOwner ? 'vacant lot' : $p->name).' '.$this->hours($p->billed).' h', $members));
+            $lines[] = new ShortfallLine($line->householdPayers[$household] ?? 'no one recorded', $line->lot->lotNo, $hours,
+                round($hours * $rate, 2), "work hours short, {$label}: {$whose}");
+        }
+
+        return $lines;
     }
 
     private function orgBilling(): string

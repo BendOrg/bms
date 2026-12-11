@@ -90,12 +90,12 @@ final class FactsBuilder
         return $this;
     }
 
-    public function stay(int $personId, int $lotId, string $role, string $from, ?string $to = null, ?int $householdId = null): self
+    public function stay(int $personId, int $lotId, string $role, string $from, ?string $to = null, ?int $householdId = null, bool $receivesBills = false): self
     {
         if (! isset($this->lots[$lotId])) {
             $this->lot($lotId);
         }
-        $this->stays[] = new StayFact($personId, $lotId, $householdId ?? $lotId, $role, self::day($from), $to === null ? null : self::day($to));
+        $this->stays[] = new StayFact($personId, $lotId, $householdId ?? $lotId, $role, self::day($from), $to === null ? null : self::day($to), $receivesBills);
 
         return $this;
     }
@@ -103,7 +103,7 @@ final class FactsBuilder
     public function owner(int $lotId, int $contactId, string $from, ?string $to = null, bool $organisation = false, bool $receivesInvoice = true): self
     {
         $name = $organisation ? "Organisation {$contactId}" : "Person {$contactId}";
-        $this->ownerships[] = new OwnershipFact($lotId, $contactId, $organisation, $name, $receivesInvoice, self::day($from), $to === null ? null : self::day($to));
+        $this->ownerships[] = new OwnershipFact($lotId, $contactId, $organisation, $name, $receivesInvoice, self::day($from), $to === null ? null : self::day($to), $receivesBills);
 
         return $this;
     }

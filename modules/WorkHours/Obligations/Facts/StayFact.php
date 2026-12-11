@@ -16,5 +16,6 @@ final readonly class StayFact
         public string $role,
         public CarbonImmutable $from,
         public ?CarbonImmutable $to,
+        public bool $receivesBills = false,
     ) {}
 }

@@ -101,6 +101,7 @@ final class PeriodFactsReader
                 $occupancy->role,
                 $this->day($occupancy->moved_in),
                 $this->lastDay($occupancy->moved_out),
+                (bool) $occupancy->receives_bills,
             );
         }
 

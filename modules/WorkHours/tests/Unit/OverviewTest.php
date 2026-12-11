@@ -373,3 +373,33 @@ it('stops on an unknown value for the vacant-lot owners setting (#72)', function
 
     ovCalculator(['vacantLotOwnersOwing' => 'some'])->overview($f);
 })->throws(UnexpectedValueException::class, "Unknown value 'some' for the policy setting 'wh.vacant_lot_owners_owing'.");
+
+it('bills each household\'s shortfall to the resident who receives its bills (#72)', function () {
+    $f = FactsBuilder::halfYear()
+        ->person(1, '1980-01-01', 'Ada Lane')->person(2, '1980-01-01', 'Bo Reed')->person(3, '1980-01-01', 'Cy Moss')
+        ->stay(1, 10, 'tenant', '2020-01-01', householdId: 101)
+        ->stay(2, 10, 'family', '2020-01-01', householdId: 101, receivesBills: true)
+        ->stay(3, 10, 'tenant', '2020-01-01', householdId: 102, receivesBills: true)
+        ->owner(10, 9, '2015-01-01')
+        ->done(1, 20)->done(3, 10)->build();
+    $calc = ovCalculator(['billTo' => 'household']);
+
+    $o = $calc->overview($f);
+
+    expect(ovLot($o, 10)->billTo)->toBe('each household')
+        ->and(ovLot($o, 10)->payerPersonId)->toBeNull()
+        ->and(array_map(fn ($l) => [$l->payer, $l->lotNo, $l->hours, $l->amount, $l->description], $calc->shortfall($o)))->toBe([
+            ['Bo Reed', '10', 28.0, 700.0, 'work hours short, '.$o->period->label().': Ada Lane 4 h, Bo Reed 24 h'],
+            ['Cy Moss', '10', 14.0, 350.0, 'work hours short, '.$o->period->label().': Cy Moss 14 h'],
+        ]);
+});
+
+it('bills a household with nobody ticked to its first resident (#72)', function () {
+    $f = FactsBuilder::halfYear()->person(1, '1980-01-01', 'Ada Lane')->person(2, '1980-01-01', 'Bo Reed')
+        ->stay(2, 10, 'tenant', '2021-01-01', householdId: 101)
+        ->stay(1, 10, 'tenant', '2020-01-01', householdId: 101)
+        ->owner(10, 9, '2015-01-01')->build();
+    $calc = ovCalculator(['billTo' => 'household']);
+
+    expect(array_map(fn ($l) => $l->payer, $calc->shortfall($calc->overview($f))))->toBe(['Ada Lane']);
+});

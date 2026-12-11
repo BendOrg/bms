@@ -22,5 +22,6 @@ final readonly class PersonLine
         public array $notes,
         public float $billed,
         public bool $vacantOwner = false,
+        public ?int $householdId = null,
     ) {}
 }
