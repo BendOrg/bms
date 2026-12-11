@@ -5,6 +5,7 @@ namespace Modules\Register\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Modules\Core\Settings\MissingPolicySetting;
@@ -64,12 +65,24 @@ class LotController extends Controller
     {
         Gate::authorize('edit-register');
         $data = $this->validated($request, null);
+        $label = $data['household_label'];
+        unset($data['household_label']);
 
-        $lot = new Lot;
-        $lot->fill($data);
-        $lot->save();
+        // Every lot has at least one household; an empty lot is one whose household has nobody living in it.
+        $lot = DB::transaction(function () use ($data, $label) {
+            $lot = new Lot;
+            $lot->fill($data);
+            $lot->save();
 
-        return redirect("/register/lots/{$lot->id}")->with('status', "Lot {$lot->lot_no} is added. Add its household next.");
+            $household = new Household;
+            $household->lot_id = $lot->id;
+            $household->label = trim($label);
+            $household->save();
+
+            return $lot;
+        });
+
+        return redirect("/register/lots/{$lot->id}")->with('status', "Lot {$lot->lot_no} is added, with its household.");
     }
 
     public function edit(int $lot)
@@ -97,14 +110,18 @@ class LotController extends Controller
         $data = $request->validate([
             'lot_no' => ['required', 'string', 'max:20', Rule::unique('lots', 'lot_no')->ignore($lot?->id)],
             'unit_entitlement' => ['required', 'numeric', 'min:0', 'max:999999.99'],
-            'households_count' => ['required', 'integer', 'min:0', 'max:20'],
+            'households_count' => ['required', 'integer', 'min:1', 'max:20'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            // A new lot comes with its first household: every lot has at least one.
+            ...($lot === null ? ['household_label' => ['required', 'string', 'max:60']] : []),
         ], [
             'lot_no.required' => 'Give the lot number.',
             'lot_no.unique' => 'Another lot already has that number.',
             'unit_entitlement.required' => 'Give the unit entitlement as a number.',
             'unit_entitlement.numeric' => 'Give the unit entitlement as a number.',
-            'households_count.required' => 'Give how many households are registered (0 for a vacant lot).',
+            'households_count.required' => 'Give how many households are registered.',
+            'households_count.min' => 'A lot has at least one household. An empty lot is one whose household has nobody living in it.',
+            'household_label.required' => 'Give the first household a label, such as the house number or 4a.',
         ]);
 
         $data['lot_no'] = trim($data['lot_no']);

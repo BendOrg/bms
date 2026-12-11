@@ -246,10 +246,10 @@ it('adds a lot, and refuses a lot number that is already used', function () {
     Lot::factory()->create(['lot_no' => 'L01']);
 
     $this->get('/register/lots/create')->assertOk();
-    $this->post('/register/lots/create', ['lot_no' => 'L01', 'unit_entitlement' => '100', 'households_count' => 1])
+    $this->post('/register/lots/create', ['lot_no' => 'L01', 'unit_entitlement' => '100', 'households_count' => 1, 'household_label' => 'House 1'])
         ->assertSessionHasErrors('lot_no');
 
-    $this->post('/register/lots/create', ['lot_no' => 'L02', 'unit_entitlement' => '100', 'households_count' => 1])
+    $this->post('/register/lots/create', ['lot_no' => 'L02', 'unit_entitlement' => '100', 'households_count' => 1, 'household_label' => 'House 2'])
         ->assertSessionHasNoErrors();
     $lot = Lot::where('lot_no', 'L02')->sole();
     $this->get("/register/lots/{$lot->id}")->assertOk();
@@ -366,3 +366,23 @@ it('keeps ending an ownership to those who edit the register', function (AccessL
     $this->post("/register/lot-owners/{$a->id}/end", ['owned_to' => now()->timezone('Australia/Sydney')->toDateString()])->assertForbidden();
     expect($a->fresh()->owned_to)->toBeNull();
 })->with([AccessLevel::Auditor, AccessLevel::Convenor, AccessLevel::Bookkeeper, AccessLevel::Neighbour]);
+
+it('creates the first household with the lot, since every lot has one (#72)', function () {
+    lotUser(AccessLevel::Secretary);
+
+    $this->get('/register/lots/create')->assertOk()->assertSee('name="household_label"', false);
+    $this->post('/register/lots/create', ['lot_no' => 'L09', 'unit_entitlement' => '100', 'households_count' => 1, 'household_label' => ' House 9 '])
+        ->assertSessionHasNoErrors();
+
+    $lot = Lot::where('lot_no', 'L09')->sole();
+    expect(Household::current()->where('lot_id', $lot->id)->pluck('label')->all())->toBe(['House 9']);
+});
+
+it('refuses a lot without a first household or with no registered households (#72)', function () {
+    lotUser(AccessLevel::Secretary);
+
+    $this->post('/register/lots/create', ['lot_no' => 'L10', 'unit_entitlement' => '100', 'households_count' => 0, 'household_label' => ''])
+        ->assertSessionHasErrors(['households_count', 'household_label']);
+
+    expect(Lot::where('lot_no', 'L10')->exists())->toBeFalse();
+});
