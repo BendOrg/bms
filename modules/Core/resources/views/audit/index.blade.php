@@ -37,7 +37,7 @@
                 <tr data-entry="{{ $entry->seq }}">
                     <td>{{ $entry->seq }}</td>
                     <td class="whitespace-nowrap">{{ $entry->happened_at->format('Y-m-d H:i:s') }}</td>
-                    <td>{{ $entry->user_name ?? 'System' }}</td>
+                    <td>{{ $entry->user_name ?? 'System' }}@if ($entry->user_name !== null && $entry->current_name !== null && $entry->current_name !== $entry->user_name) <span class="text-bend-soft">(now {{ $entry->current_name }})</span>@endif</td>
                     <td>{{ $entry->module }}</td>
                     <td>{{ $entry->action }}</td>
                     <td>

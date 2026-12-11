@@ -125,7 +125,11 @@ class AuditTrailController extends Controller
     {
         return AuditEntry::query()
             ->leftJoin('contacts', 'contacts.id', '=', 'audit_entries.user_id')
-            ->select('audit_entries.*', DB::raw("CONCAT(contacts.first_name, ' ', contacts.last_name) as user_name"), 'contacts.email as user_email')
+            // The name at the time of the entry; older entries without one fall back to today's.
+            ->select('audit_entries.*',
+                DB::raw("COALESCE(audit_entries.actor_name, CONCAT(contacts.first_name, ' ', contacts.last_name)) as user_name"),
+                DB::raw('COALESCE(audit_entries.actor_email, contacts.email) as user_email'),
+                DB::raw("CONCAT(contacts.first_name, ' ', contacts.last_name) as current_name"))
             ->when($f['from'] !== '', fn ($q) => $q->where('audit_entries.happened_at', '>=', $f['from'].' 00:00:00'))
             ->when($f['to'] !== '', fn ($q) => $q->where('audit_entries.happened_at', '<=', $f['to'].' 23:59:59'))
             ->when($f['module'] !== '', fn ($q) => $q->where('audit_entries.module', $f['module']))

@@ -136,3 +136,44 @@ it('escapes markup in a summary on the page', function () {
 
     $this->get('/audit')->assertDontSee('<script>alert(1)</script>', false)->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false);
 });
+
+it('keeps the name and email a person had when the entry was written', function () {
+    $actor = Contact::factory()->level(AccessLevel::Treasurer)->create(['first_name' => 'Made-up', 'last_name' => 'Treasurer', 'email' => 'treasurer-then@example.test']);
+    $this->actingAs($actor);
+    $entry = AuditTrail::record('core', 'test', 'Before the rename');
+
+    expect($entry->actor_name)->toBe('Made-up Treasurer')->and($entry->actor_email)->toBe('treasurer-then@example.test');
+
+    $actor->update(['first_name' => 'Thomas', 'last_name' => 'Hardy']);
+    auditViewer();
+
+    $this->get('/audit')->assertOk()->assertSeeText('Made-up Treasurer (now Thomas Hardy)');
+    expect(ChainCheck::run()->intact)->toBeTrue();
+});
+
+it('shows a name once when the person has not changed it', function () {
+    $viewer = auditViewer();
+    AuditTrail::record('core', 'test', 'Same name');
+
+    $this->get('/audit')->assertOk()->assertSee('Vera Viewer')->assertDontSee('(now ');
+});
+
+it('breaks the chain when a stored name is changed', function () {
+    auditViewer();
+    AuditTrail::record('core', 'test', 'One');
+    DB::table('audit_entries')->where('seq', 1)->update(['actor_name' => 'Someone Else']);
+
+    expect(ChainCheck::run()->intact)->toBeFalse();
+});
+
+it('still checks an older entry that has no stored name', function () {
+    auditViewer();
+    $seq = AuditTrail::record('core', 'test', 'One')->seq;
+    $row = DB::table('audit_entries')->where('seq', $seq)->first();
+    $hash = AuditTrail::fingerprint($row->prev_hash, $seq, $row->happened_at, (int) $row->user_id, $row->ip, $row->module, $row->action, null, null, $row->summary, null, null);
+    DB::table('audit_entries')->where('seq', $seq)->update(['actor_name' => null, 'actor_email' => null, 'row_hash' => $hash]);
+    DB::table('audit_head')->where('id', 1)->update(['last_hash' => $hash]);
+
+    expect(ChainCheck::run()->intact)->toBeTrue();
+    $this->get('/audit')->assertOk()->assertSee('Vera Viewer');
+});

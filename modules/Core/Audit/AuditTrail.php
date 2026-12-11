@@ -38,10 +38,14 @@ class AuditTrail
         ?array $after = null,
     ): AuditEntry {
         $request = app()->bound('request') ? request() : null;
+        $actor = Auth::user();
 
         $fields = [
             'happened_at' => now()->format(self::DATE_FORMAT),
             'user_id' => Auth::id() === null ? null : (int) Auth::id(),
+            // The name and email as they are now: a later rename must not rewrite who acted.
+            'actor_name' => $actor === null ? null : Str::limit(trim($actor->first_name.' '.$actor->last_name), 201, ''),
+            'actor_email' => $actor?->email,
             'ip' => $request?->ip(),
             'module' => $module,
             'action' => $action,
@@ -74,12 +78,17 @@ class AuditTrail
         string $summary,
         ?array $before,
         ?array $after,
+        ?string $actorName = null,
+        ?string $actorEmail = null,
     ): string {
-        $payload = json_encode(
-            [$seq, $happenedAt, $userId, $ip, $module, $action, $subjectType, $subjectId, $summary,
-                self::sortKeys($before), self::sortKeys($after)],
-            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
-        );
+        $parts = [$seq, $happenedAt, $userId, $ip, $module, $action, $subjectType, $subjectId, $summary,
+            self::sortKeys($before), self::sortKeys($after)];
+        // Entries written before names were kept have neither, and keep their original fingerprint.
+        if ($actorName !== null || $actorEmail !== null) {
+            $parts[] = $actorName;
+            $parts[] = $actorEmail;
+        }
+        $payload = json_encode($parts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 
         return hash('sha256', $prevHash."\n".$payload);
     }
@@ -106,6 +115,7 @@ class AuditTrail
                     $prevHash, $seq, $fields['happened_at'], $fields['user_id'], $fields['ip'],
                     $fields['module'], $fields['action'], $fields['subject_type'], $fields['subject_id'],
                     $fields['summary'], $fields['before_values'], $fields['after_values'],
+                    $fields['actor_name'], $fields['actor_email'],
                 ),
             ]);
             $entry->save();
