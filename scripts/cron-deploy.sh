@@ -355,14 +355,16 @@ WARNING: public.pre-release-$stamp/.user.ini is no longer in use. If its PHP set
   # was live before this deploy, to go back to.
   local cur n=0 name
   cur=$(readlink -f "$app/current" || true)
-  while IFS= read -r name; do
+  # A plain loop: cron on the host runs without /dev/fd, so process substitution (< <(...)) fails there.
+  # Release names are deploy tokens, which have no spaces, so word splitting is safe.
+  for name in $(ls -1t "$releases"); do
     [[ "$name" =~ $token_re ]] || continue
     n=$((n + 1))
     if [ "$n" -gt "$keep_releases" ] && [ "$releases/$name" != "$cur" ] && [ "$releases/$name" != "$old" ]; then
       say "deleting old release $name"
       rm -rf "${releases:?}/$name"
     fi
-  done < <(ls -1t "$releases")
+  done
   for f in "$releases"/.tmp-*; do
     if [ -e "$f" ]; then rm -rf "$f"; fi
   done

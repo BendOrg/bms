@@ -307,6 +307,9 @@ expect "archive without artisan: current unchanged" "$(current)" "releases/$A"
 check "archive without artisan: no release folder" test ! -e "$app/releases/$C"
 
 echo "--- 9. retention"
+# The host runs cron without /dev/fd, so process substitution fails there ("/dev/fd/62: No such file").
+check "retention: no process substitution outside comments" \
+  bash -c "! grep -v '^[[:space:]]*#' '$here/cron-deploy.sh' | grep -q '<('"
 new_app 9
 tokens=()
 for i in 1 2 3 4 5; do
