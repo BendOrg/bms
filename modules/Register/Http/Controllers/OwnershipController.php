@@ -120,14 +120,16 @@ class OwnershipController extends Controller
     public function currency(Request $request, int $owner): RedirectResponse
     {
         Gate::authorize('edit-register');
-        // Ended ownerships too: an earlier period's bill may still go to that owner.
         $owner = LotOwner::current()->with('contact')->findOrFail($owner);
+        // Only the owner who pays the invoices chooses how they pay the work-hour bill.
+        if (! $owner->receives_invoice || $owner->owned_to !== null) {
+            throw ValidationException::withMessages(['currency' => 'Only the owner who receives the invoices chooses the work hours currency.']);
+        }
         $from = $owner->owned_from->toDateString();
-        $until = $owner->owned_to?->toDateString();
 
         $data = $request->validate([
             'currency' => ['required', Rule::in(CurrencyChoice::CURRENCIES)],
-            'effective_from' => ['required', 'date_format:Y-m-d', "after_or_equal:{$from}", ...($until === null ? [] : ["before:{$until}"]),
+            'effective_from' => ['required', 'date_format:Y-m-d', "after_or_equal:{$from}",
                 Rule::unique('currency_choices', 'effective_from')->where('lot_owner_id', $owner->id)->whereNull('withdrawn_at')],
             'notes' => ['nullable', 'string', 'max:500'],
         ], [
@@ -136,7 +138,6 @@ class OwnershipController extends Controller
             'effective_from.required' => 'Give the date the choice starts as year-month-day.',
             'effective_from.date_format' => 'Give the date the choice starts as year-month-day.',
             'effective_from.after_or_equal' => 'The choice cannot start before the ownership began ('.$owner->owned_from->format('j M Y').').',
-            'effective_from.before' => 'The choice must start before the ownership ended ('.$owner->owned_to?->format('j M Y').').',
             'effective_from.unique' => 'This owner already has a choice starting that day; withdraw it first.',
         ]);
 

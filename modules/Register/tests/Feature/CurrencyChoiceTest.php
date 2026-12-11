@@ -73,19 +73,24 @@ it('refuses an unknown currency, a date before the ownership, a second choice on
     expect(CurrencyChoice::query()->count())->toBe(1);
 });
 
-it('records a choice for a past owner, dated while they owned the lot, since an earlier bill may still go to them', function () {
+it('lets only the owner who receives the invoices choose the currency', function () {
     currencyEditor();
     altCurrencyNamed();
-    $owner = currencyOwner();
-    $owner->owned_to = '2026-01-01';
-    $owner->save();
+    $payer = currencyOwner();
+    $coOwner = LotOwner::factory()->create(['lot_id' => $payer->lot_id, 'owned_from' => '2021-01-01']);
+    $former = LotOwner::factory()->create(['lot_id' => $payer->lot_id, 'owned_from' => '2010-01-01', 'owned_to' => '2020-01-01']);
 
-    $this->post("/register/lot-owners/{$owner->id}/currency", ['currency' => 'dollars', 'effective_from' => '2026-01-01'])
-        ->assertSessionHasErrors(['effective_from' => 'The choice must start before the ownership ended (1 Jan 2026).']);
-    $this->post("/register/lot-owners/{$owner->id}/currency", ['currency' => 'dollars', 'effective_from' => '2025-07-01'])
-        ->assertSessionHasNoErrors();
+    foreach ([$coOwner, $former] as $other) {
+        $this->post("/register/lot-owners/{$other->id}/currency", ['currency' => 'dollars', 'effective_from' => '2025-01-01'])
+            ->assertSessionHasErrors(['currency' => 'Only the owner who receives the invoices chooses the work hours currency.']);
+    }
 
-    expect(CurrencyChoice::query()->sole()->effective_from->toDateString())->toBe('2025-07-01');
+    expect($coOwner->fresh()->receives_invoice)->toBeFalse()
+        ->and(CurrencyChoice::query()->count())->toBe(0);
+    $this->get("/register/lots/{$payer->lot_id}")->assertOk()
+        ->assertSee("/register/lot-owners/{$payer->id}/currency", false)
+        ->assertDontSee("/register/lot-owners/{$coOwner->id}/currency", false)
+        ->assertDontSee("/register/lot-owners/{$former->id}/currency", false);
 });
 
 it('shows the currency history of an owner who no longer receives the invoices, with its withdraw control', function () {
@@ -97,8 +102,8 @@ it('shows the currency history of an owner who no longer receives the invoices, 
     LotOwner::moveInvoiceTickTo($second->fresh());
 
     $this->get("/register/lots/{$first->lot_id}")->assertOk()
-        ->assertSeeText('Work hours paid in Sapphs since 1 Jan 2020')
-        ->assertSee("/register/currency-choices/{$choice->id}/withdraw", false);
+        ->assertSee("/register/currency-choices/{$choice->id}/withdraw", false)
+        ->assertDontSee("/register/lot-owners/{$first->id}/currency", false);
 });
 
 it('withdraws a mistaken choice with a reason', function () {

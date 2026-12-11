@@ -1,15 +1,20 @@
-{{-- The currency the owner who receives the invoices pays their work-hour bill in, dated like a signed policy. --}}
+{{-- The currency the owner who receives the invoices pays their work-hour bill in, dated like a signed policy.
+     Other owners only show the history they kept from when they received the invoices, so a mistake can be withdrawn. --}}
 @php
+    $chooses = $owner->receives_invoice && $owner->owned_to === null;
     $todayChoice = $choices->first(fn ($c) => $c->effective_from->toDateString() <= $today);
     $label = fn (string $currency) => \Modules\Register\Models\CurrencyChoice::label($currency, $altCurrencyName);
 @endphp
+@if ($chooses || $choices->isNotEmpty())
 <div class="mt-1 text-sm">
-    @if ($todayChoice)
-        <span>Work hours paid in {{ $label($todayChoice->currency) }} since {{ $todayChoice->effective_from->format('j M Y') }}</span>
-    @else
-        <span class="text-bend-soft">Work hours currency not recorded</span>
+    @if ($chooses)
+        @if ($todayChoice)
+            <span>Work hours paid in {{ $label($todayChoice->currency) }} since {{ $todayChoice->effective_from->format('j M Y') }}</span>
+        @else
+            <span class="text-bend-soft">Work hours currency not recorded</span>
+        @endif
     @endif
-    @if ($altCurrencyName === null)
+    @if ($chooses && $altCurrencyName === null)
         <span class="block text-bend-soft">The alternative currency has no name yet: set the policy setting wh.alt_currency_name.</span>
     @endif
     @if ($choices->isNotEmpty())
@@ -27,6 +32,7 @@
             </ul>
         </details>
     @endif
+    @if ($chooses)
     @can('edit-register')
         <details class="mt-1" @if ($errors->has('currency') || $errors->has('effective_from')) open @endif>
             <summary class="cursor-pointer text-bend-teal">Record a currency choice</summary>
@@ -36,11 +42,12 @@
                     <option value="dollars">Dollars</option>
                     <option value="alternative">{{ $altCurrencyName ?? 'The alternative currency' }}</option>
                 </x-input>
-                <x-input label="From" type="date" name="effective_from" required :min="$owner->owned_from->toDateString()"
-                    :max="$owner->owned_to?->subDay()->toDateString()" />
+                <x-input label="From" type="date" name="effective_from" required :min="$owner->owned_from->toDateString()" />
                 <x-input label="Notes (optional)" name="notes" maxlength="500" />
                 <x-button size="sm">Record</x-button>
             </form>
         </details>
     @endcan
+    @endif
 </div>
+@endif
