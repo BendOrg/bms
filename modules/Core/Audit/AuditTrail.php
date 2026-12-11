@@ -43,9 +43,12 @@ class AuditTrail
         $fields = [
             'happened_at' => now()->format(self::DATE_FORMAT),
             'user_id' => Auth::id() === null ? null : (int) Auth::id(),
-            // The name and email as they are now: a later rename must not rewrite who acted.
-            'actor_name' => $actor === null ? null : Str::limit(trim($actor->first_name.' '.$actor->last_name), 201, ''),
-            'actor_email' => $actor?->email,
+            // The name and email the person acted under, so a later rename does not rewrite who
+            // acted. getOriginal, because when someone renames themselves the logged-in contact is
+            // the model being saved, and it already holds the new name while its entry is written.
+            'actor_name' => $actor === null ? null
+                : Str::limit(trim($actor->getOriginal('first_name').' '.$actor->getOriginal('last_name')), 201, ''),
+            'actor_email' => $actor?->getOriginal('email'),
             'ip' => $request?->ip(),
             'module' => $module,
             'action' => $action,

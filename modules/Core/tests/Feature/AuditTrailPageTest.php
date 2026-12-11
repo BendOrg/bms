@@ -177,3 +177,16 @@ it('still checks an older entry that has no stored name', function () {
     expect(ChainCheck::run()->intact)->toBeTrue();
     $this->get('/audit')->assertOk()->assertSee('Vera Viewer');
 });
+
+it('records a self-rename under the name the person had before it', function () {
+    $me = Contact::factory()->level(AccessLevel::Treasurer)->create(['first_name' => 'Thomas', 'last_name' => 'Hardy', 'email' => 'hardy@example.test']);
+    $this->actingAs($me);
+
+    $me->update(['last_name' => 'Jefferson']);
+
+    $entry = AuditEntry::query()->where('subject_id', $me->id)->where('action', 'update')->latest('seq')->first();
+    expect($entry->actor_name)->toBe('Thomas Hardy')->and($entry->after_values)->toBe(['last_name' => 'Jefferson']);
+
+    // The next thing they do is under the new name.
+    expect(AuditTrail::record('core', 'test', 'After')->actor_name)->toBe('Thomas Jefferson');
+});
