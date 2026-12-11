@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicySetting;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -112,8 +113,13 @@ function pfrRegister(): array
 
     // Lot 9 sold on 1 Sep 2026; lot 2 owned throughout; lot 10 owned by the organisation.
     LotOwner::factory()->create(['lot_id' => $lotA->id, 'contact_id' => $seller->id, 'owned_from' => '2010-01-01', 'owned_to' => '2026-09-01']);
-    LotOwner::factory()->create(['lot_id' => $lotA->id, 'contact_id' => $buyer->id, 'owned_from' => '2026-09-01']);
-    LotOwner::factory()->create(['lot_id' => $lotB->id, 'contact_id' => $ownerB->id, 'owned_from' => '2015-01-01']);
+    $buyerOwns = LotOwner::factory()->create(['lot_id' => $lotA->id, 'contact_id' => $buyer->id, 'owned_from' => '2026-09-01']);
+    $ownerBOwns = LotOwner::factory()->create(['lot_id' => $lotB->id, 'contact_id' => $ownerB->id, 'owned_from' => '2015-01-01']);
+    // The buyer's choice starts with their ownership; owner B's in force at the period start wins over a withdrawn and a later one.
+    CurrencyChoice::factory()->create(['lot_owner_id' => $buyerOwns->id, 'currency' => 'dollars', 'effective_from' => '2026-09-01']);
+    CurrencyChoice::factory()->create(['lot_owner_id' => $ownerBOwns->id, 'currency' => 'alternative', 'effective_from' => '2026-01-01']);
+    CurrencyChoice::factory()->create(['lot_owner_id' => $ownerBOwns->id, 'currency' => 'dollars', 'effective_from' => '2026-08-01'])->withdraw('Wrong date');
+    CurrencyChoice::factory()->create(['lot_owner_id' => $ownerBOwns->id, 'currency' => 'dollars', 'effective_from' => '2027-01-01']);
     LotOwner::factory()->create(['lot_id' => $lotC->id, 'contact_id' => $org->id, 'owned_from' => '2010-01-01']);
     // Left out: ended before the period, withdrawn.
     LotOwner::factory()->create(['lot_id' => $lotB->id, 'contact_id' => $other->id, 'owned_from' => '2005-01-01', 'owned_to' => '2015-01-01']);
@@ -181,8 +187,8 @@ it('reads the ownerships overlapping the period, with the invoice tick and the o
 
     expect($f->ownerships)->toEqual([
         new OwnershipFact($r['lotA']->id, $r['seller']->id, false, 'Seller Madeup', false, pfrDay('2010-01-01'), pfrDay('2026-08-31')),
-        new OwnershipFact($r['lotA']->id, $r['buyer']->id, false, 'Buyer Madeup', true, pfrDay('2026-09-01'), null),
-        new OwnershipFact($r['lotB']->id, $r['ownerB']->id, false, 'Owner Madeup', true, pfrDay('2015-01-01'), null),
+        new OwnershipFact($r['lotA']->id, $r['buyer']->id, false, 'Buyer Madeup', true, pfrDay('2026-09-01'), null, 'dollars'),
+        new OwnershipFact($r['lotB']->id, $r['ownerB']->id, false, 'Owner Madeup', true, pfrDay('2015-01-01'), null, 'alternative'),
         new OwnershipFact($r['lotC']->id, $r['org']->id, true, 'Made-up Housing Co-op (Jane Smith)', true, pfrDay('2010-01-01'), null),
     ]);
 });

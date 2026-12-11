@@ -424,3 +424,29 @@ it('names each owner on the invoice when several owe hours for an empty lot (#72
 
     expect($line->description)->toEndWith(': vacant lot (Eve Hart) 24 h, vacant lot (Finn Hart) 24 h');
 });
+
+it('shows the currency the billed owner pays in, by name (#72 follow-up)', function () {
+    $f = FactsBuilder::halfYear()->person(1)
+        ->stay(1, 10, 'tenant', '2020-01-01')->owner(10, 5, '2015-01-01', currency: 'alternative')
+        ->stay(1, 11, 'tenant', '2020-01-01')->owner(11, 6, '2015-01-01', currency: 'dollars')
+        ->lot(12)->owner(12, 7, '2015-01-01')
+        ->build();
+    $calc = ovCalculator();
+    $o = $calc->overview($f);
+
+    expect(ovLot($o, 10)->payerCurrency)->toBe('Sapphs')
+        ->and(ovLot($o, 11)->payerCurrency)->toBe('Dollars')
+        ->and(ovLot($o, 12)->payerCurrency)->toBe('not recorded')
+        ->and(array_map(fn ($l) => [$l->lotNo, $l->currency], $calc->shortfall($o)))->toBe([
+            ['10', 'Sapphs'], ['11', 'Dollars'], ['12', 'not recorded'],
+        ]);
+});
+
+it('has no payer currency when each person is billed (#72 follow-up)', function () {
+    $f = FactsBuilder::halfYear()->person(1)->stay(1, 10, 'tenant', '2020-01-01')->owner(10, 5, '2015-01-01', currency: 'alternative')->build();
+    $calc = ovCalculator(['billTo' => 'person']);
+    $o = $calc->overview($f);
+
+    expect(ovLot($o, 10)->payerCurrency)->toBeNull()
+        ->and(array_map(fn ($l) => $l->currency, $calc->shortfall($o)))->toBe(['']);
+});

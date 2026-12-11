@@ -4,6 +4,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
+use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -120,4 +121,17 @@ it('has no csv link and escapes names', function () {
         $this->actingAs($user)->get($url)->assertOk()->assertDontSee('csv', false)->assertDontSee('CSV', false);
     }
     $this->actingAs($user)->get('/work-hours/periods/2027-01-01/shortfall')->assertDontSee('<b>Olive</b>', false)->assertSee('&lt;b&gt;Olive&lt;/b&gt;', false);
+});
+
+it('shows the currency each billed owner pays in on the overview and the shortfall list', function () {
+    ppRegister();
+    $olive = LotOwner::query()->whereHas('contact', fn ($q) => $q->where('first_name', 'Olive'))->sole();
+    CurrencyChoice::factory()->create(['lot_owner_id' => $olive->id, 'currency' => 'alternative', 'effective_from' => '2026-01-01']);
+    $bookkeeper = ppUser(AccessLevel::Bookkeeper);
+
+    $this->actingAs($bookkeeper)->get('/work-hours/periods/2027-01-01')->assertOk()
+        ->assertSeeInOrder(['Olive Owner', 'pays in Sapphs'])
+        ->assertSeeText('pays in not recorded');
+    $this->actingAs($bookkeeper)->get('/work-hours/periods/2027-01-01/shortfall')->assertOk()
+        ->assertSeeInOrder(['Pays in', 'Olive Owner', 'Lot 3', 'Sapphs']);
 });

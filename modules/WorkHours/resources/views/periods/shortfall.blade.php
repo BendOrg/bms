@@ -21,7 +21,7 @@
         <p class="mb-4 max-w-3xl text-sm text-bend-soft">Work from this list when entering invoices. Each line is one invoice.</p>
         <x-table>
             <thead>
-                <tr><th>Bill to</th><th>Lot</th><th class="text-right">Hours</th><th class="text-right">Amount</th><th>Description</th></tr>
+                <tr><th>Bill to</th><th>Lot</th><th class="text-right">Hours</th><th class="text-right">Amount</th><th>Pays in</th><th>Description</th></tr>
             </thead>
             <tbody>
                 @foreach ($lines as $line)
@@ -30,6 +30,7 @@
                         <td class="whitespace-nowrap">Lot {{ $line->lotNo }}</td>
                         <td class="text-right tabular-nums">{{ $number($line->hours) }}</td>
                         <td class="text-right font-semibold tabular-nums">{{ $money($line->amount) }}</td>
+                        <td @class(['text-bend-soft' => $line->currency === 'not recorded'])>{{ $line->currency }}</td>
                         <td>{{ $line->description }}</td>
                     </tr>
                 @endforeach
@@ -39,6 +40,7 @@
                     <td class="px-3 py-2" colspan="2">Total</td>
                     <td class="px-3 py-2 text-right tabular-nums">{{ $number($hours) }}</td>
                     <td class="px-3 py-2 text-right tabular-nums">{{ $money($amount) }}</td>
+                    <td></td>
                     <td></td>
                 </tr>
             </tfoot>

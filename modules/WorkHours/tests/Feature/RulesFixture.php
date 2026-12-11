@@ -23,6 +23,7 @@ final class RulesFixture
             'wh.household_offset' => 'yes', 'wh.bill_to' => 'lot_owner', 'wh.org_billing' => 'shortfall',
             'wh.org_rate' => '', 'wh.org_passon' => 'worked', 'wh.org_passon_to' => 'the group',
             'wh.billing_on' => 'no',
+            'wh.alt_currency_name' => 'Sapphs',
         ], $overrides);
 
         foreach ($lines as $key => $value) {

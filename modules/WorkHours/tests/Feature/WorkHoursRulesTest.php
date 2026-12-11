@@ -29,7 +29,7 @@ function allRulesLines(): void
         'wh.cutoff_days' => '', 'wh.max_hours_per_day' => '12', 'wh.carry_over' => 'none',
         'wh.household_offset' => 'yes', 'wh.bill_to' => 'lot_owner', 'wh.org_billing' => 'shortfall',
         'wh.org_rate' => '', 'wh.org_passon' => 'worked', 'wh.org_passon_to' => 'the group',
-        'wh.billing_on' => 'no',
+        'wh.billing_on' => 'no', 'wh.alt_currency_name' => ' Sapphs ',
     ] as $key => $value) {
         rulesLine($key, $value);
     }
@@ -82,7 +82,8 @@ it('reads every rule and splits the roles', function () {
         ->and($r->orgRate)->toBe(40.5)
         ->and($r->orgPassOn)->toBe('worked')
         ->and($r->orgPassOnTo)->toBe('the group')
-        ->and($r->billingOn)->toBeFalse();
+        ->and($r->billingOn)->toBeFalse()
+        ->and($r->altCurrencyName)->toBe('Sapphs');
 });
 
 it('throws MissingPolicySetting when a required setting has no line in force', function () {

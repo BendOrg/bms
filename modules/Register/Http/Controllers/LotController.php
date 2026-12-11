@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Models\CarerLink;
+use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -41,10 +42,22 @@ class LotController extends Controller
             $roleHelp = [];
         }
 
+        $owners = LotOwner::current()->where('lot_id', $lot->id)->with('contact')
+            ->orderByDesc('owned_from')->orderByDesc('id')->get();
+        // Each owner's currency choices for the work-hour bill, newest first, and the alternative's name.
+        $currencyChoices = CurrencyChoice::current()->whereIn('lot_owner_id', $owners->pluck('id'))
+            ->orderByDesc('effective_from')->orderByDesc('id')->get()->groupBy('lot_owner_id');
+        try {
+            $altCurrencyName = trim(setting('wh.alt_currency_name', $on)) ?: null;
+        } catch (MissingPolicySetting) {
+            $altCurrencyName = null;
+        }
+
         return view('register::lots.show', [
             'lot' => $lot,
-            'owners' => LotOwner::current()->where('lot_id', $lot->id)->with('contact')
-                ->orderByDesc('owned_from')->orderByDesc('id')->get(),
+            'owners' => $owners,
+            'currencyChoices' => $currencyChoices,
+            'altCurrencyName' => $altCurrencyName,
             'households' => $households,
             // People looked after by a carer today, for the "looked after" badge.
             'lookedAfter' => CarerLink::query()->inForce()->pluck('contact_id')->all(),

@@ -12,6 +12,8 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
+use Modules\Core\Settings\MissingPolicySetting;
+use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 
@@ -109,6 +111,54 @@ class OwnershipController extends Controller
         return redirect("/register/lots/{$lot->id}")->with('status', $data['mode'] === 'replace'
             ? 'The new owner is recorded. The earlier ownership ended on the same day.'
             : 'The co-owner is recorded.');
+    }
+
+    /**
+     * The currency this owner pays their work-hour bill in, from a date (#72 follow-up). Dated like a signed
+     * policy: a later choice takes over from its date, and a mistake is withdrawn rather than edited.
+     */
+    public function currency(Request $request, int $owner): RedirectResponse
+    {
+        Gate::authorize('edit-register');
+        $owner = LotOwner::current()->with('contact')->whereNull('owned_to')->findOrFail($owner);
+        $from = $owner->owned_from->toDateString();
+
+        $data = $request->validate([
+            'currency' => ['required', Rule::in(CurrencyChoice::CURRENCIES)],
+            'effective_from' => ['required', 'date_format:Y-m-d', "after_or_equal:{$from}",
+                Rule::unique('currency_choices', 'effective_from')->where('lot_owner_id', $owner->id)->whereNull('withdrawn_at')],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ], [
+            'currency.required' => 'Choose the currency.',
+            'currency.in' => 'Choose the currency.',
+            'effective_from.required' => 'Give the date the choice starts as year-month-day.',
+            'effective_from.date_format' => 'Give the date the choice starts as year-month-day.',
+            'effective_from.after_or_equal' => 'The choice cannot start before the ownership began ('.$owner->owned_from->format('j M Y').').',
+            'effective_from.unique' => 'This owner already has a choice starting that day; withdraw it first.',
+        ]);
+
+        $choice = new CurrencyChoice;
+        $choice->lot_owner_id = $owner->id;
+        $choice->currency = $data['currency'];
+        $choice->effective_from = $data['effective_from'];
+        $notes = trim((string) ($data['notes'] ?? ''));
+        $choice->notes = $notes === '' ? null : $notes;
+        $choice->save();
+
+        $name = CurrencyChoice::label($choice->currency, $this->alternativeName());
+
+        return redirect("/register/lots/{$owner->lot_id}")
+            ->with('status', "{$owner->contact->name} pays work hours in {$name} from {$choice->effective_from->format('j M Y')}.");
+    }
+
+    /** The alternative currency's name today, or null when the policy setting is missing. */
+    private function alternativeName(): ?string
+    {
+        try {
+            return trim(setting('wh.alt_currency_name', now()->timezone('Australia/Sydney'))) ?: null;
+        } catch (MissingPolicySetting) {
+            return null;
+        }
     }
 
     /** One ownership ends on a date; the other owners stay. */

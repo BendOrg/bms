@@ -18,5 +18,7 @@ final readonly class OwnershipFact
         public bool $receivesInvoice,
         public CarbonImmutable $from,
         public ?CarbonImmutable $to,
+        /** The currency the owner pays the work-hour bill in for this period: dollars, alternative, or null when not recorded. */
+        public ?string $currency = null,
     ) {}
 }

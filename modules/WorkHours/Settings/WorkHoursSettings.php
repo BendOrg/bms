@@ -62,6 +62,8 @@ final class WorkHoursSettings
                 help: 'The amount shown as to be passed on for an organisation lot, to whoever the next setting names. worked: the value of the hours its residents worked. received: everything the organisation was billed. none: nothing.'),
             new SettingDefinition('wh.org_passon_to', $m, 'Who organisation pass-on goes to', 'text',
                 help: 'The name the pass-on amount for organisation work is shown as going to, for example BENCH.'),
+            new SettingDefinition('wh.alt_currency_name', $m, 'Name of the alternative currency', 'text',
+                help: 'The name of the currency other than Australian dollars that a lot owner may choose to pay their work-hour bill in, for example Sapphs. Each owner\'s choice is recorded on the lot page, from a date.'),
             new SettingDefinition('wh.billing_on', $m, 'Bills for hours not worked are switched on', 'yesno',
                 help: 'yes: the overview shows amounts and the shortfall list is there to enter bills in MYOB. no: hours are still counted, but no amounts or shortfall list are shown.'),
         ];

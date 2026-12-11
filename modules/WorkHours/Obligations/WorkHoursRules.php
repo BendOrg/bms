@@ -30,6 +30,7 @@ final readonly class WorkHoursRules
         public string $orgPassOn,
         public string $orgPassOnTo,
         public bool $billingOn,
+        public string $altCurrencyName,
     ) {}
 
     public static function forPeriod(Period $p, PolicySettings $s): self
@@ -61,6 +62,7 @@ final readonly class WorkHoursRules
             orgPassOn: trim($s->get('wh.org_passon', $on)),
             orgPassOnTo: trim($s->get('wh.org_passon_to', $on)),
             billingOn: $s->yes('wh.billing_on', $on),
+            altCurrencyName: trim($s->get('wh.alt_currency_name', $on)),
         );
     }
 }

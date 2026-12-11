@@ -51,6 +51,9 @@
                         @if ($owner->owned_to === null)
                             @if ($owner->receives_invoice)
                                 <x-badge kind="signed">receives invoices</x-badge>
+                                @can('view-register')
+                                    @include('register::partials.currency-choice', ['owner' => $owner, 'choices' => $currencyChoices[$owner->id] ?? collect()])
+                                @endcan
                             @else
                                 @can('edit-register')
                                     <form method="POST" action="/register/lots/{{ $lot->id }}/owners/{{ $owner->id }}/receives-invoice" class="mb-1">

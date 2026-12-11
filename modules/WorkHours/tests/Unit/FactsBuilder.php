@@ -73,6 +73,7 @@ final class FactsBuilder
             'orgPassOn' => 'none',
             'orgPassOnTo' => '',
             'billingOn' => true,
+            'altCurrencyName' => 'Sapphs',
         ], $overrides));
     }
 
@@ -100,10 +101,10 @@ final class FactsBuilder
         return $this;
     }
 
-    public function owner(int $lotId, int $contactId, string $from, ?string $to = null, bool $organisation = false, bool $receivesInvoice = true): self
+    public function owner(int $lotId, int $contactId, string $from, ?string $to = null, bool $organisation = false, bool $receivesInvoice = true, ?string $currency = null): self
     {
         $name = $organisation ? "Organisation {$contactId}" : "Person {$contactId}";
-        $this->ownerships[] = new OwnershipFact($lotId, $contactId, $organisation, $name, $receivesInvoice, self::day($from), $to === null ? null : self::day($to), $receivesBills);
+        $this->ownerships[] = new OwnershipFact($lotId, $contactId, $organisation, $name, $receivesInvoice, self::day($from), $to === null ? null : self::day($to), $currency);
 
         return $this;
     }

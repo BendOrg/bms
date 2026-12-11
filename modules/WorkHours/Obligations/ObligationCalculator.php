@@ -228,10 +228,21 @@ final class ObligationCalculator
                 $hours = $line->short;
                 $description = "work hours short, {$label}".$this->whose($line);
             }
-            $lines[] = new ShortfallLine($line->billTo, $line->lot->lotNo, $hours, $line->amount, $description);
+            $lines[] = new ShortfallLine($line->billTo, $line->lot->lotNo, $hours, $line->amount, $description, $line->payerCurrency ?? '');
         }
 
         return $lines;
+    }
+
+    /** The name a currency choice is shown under: Dollars, the alternative currency's name, or 'not recorded'. */
+    private function currencyName(?string $currency): string
+    {
+        return match ($currency) {
+            null => 'not recorded',
+            'dollars' => 'Dollars',
+            'alternative' => $this->rules->altCurrencyName,
+            default => throw new UnexpectedValueException("Unknown currency '{$currency}' in an owner's currency choice."),
+        };
     }
 
     /** How a person appears on the invoice: their name, or "vacant lot", naming the owner when several owe it. */
@@ -310,8 +321,11 @@ final class ObligationCalculator
         };
         $payerPersonId = $notBilled || $perPerson || $perHousehold || $organisation ? null : $payer?->contactId;
         $householdPayers = $perHousehold ? $this->householdPayers($f, $lot, $people, $payer) : [];
+        // The owner's currency matters wherever an owner gets a bill: the whole lot's, or the empty-lot hours under household billing.
+        $payerCurrency = $notBilled || $perPerson || $payer === null ? null : $this->currencyName($payer->currency);
 
-        return new LotLine($lot, $kind, $billTo, $payerPersonId, $people, $owed, $done, $short, $amount, $passOn, $passOnTo, $notes, $householdPayers);
+        return new LotLine($lot, $kind, $billTo, $payerPersonId, $people, $owed, $done, $short, $amount, $passOn, $passOnTo, $notes,
+            $householdPayers, $payerCurrency);
     }
 
     /**
@@ -590,7 +604,7 @@ final class ObligationCalculator
             $hours = round(array_sum(array_map(fn (PersonLine $p): float => $p->billed, $members)), 2);
             $whose = implode(', ', array_map(fn (PersonLine $p): string => $this->billedName($line, $p).' '.$this->hours($p->billed).' h', $members));
             $lines[] = new ShortfallLine($line->householdPayers[$household] ?? 'no one recorded', $line->lot->lotNo, $hours,
-                round($hours * $rate, 2), "work hours short, {$label}: {$whose}");
+                round($hours * $rate, 2), "work hours short, {$label}: {$whose}", $household === 0 ? ($line->payerCurrency ?? '') : '');
         }
 
         return $lines;

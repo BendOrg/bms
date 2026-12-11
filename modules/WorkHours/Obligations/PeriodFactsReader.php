@@ -7,6 +7,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use InvalidArgumentException;
 use Modules\Core\Models\Contact;
+use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -105,6 +106,17 @@ final class PeriodFactsReader
             );
         }
 
+        // Each owner's currency choice in force when the period starts, or on their first day as owner when later.
+        $choices = CurrencyChoice::current()->whereIn('lot_owner_id', $owners->pluck('id')->all())
+            ->where('effective_from', '<=', $end)
+            ->orderBy('effective_from')->orderBy('id')->get()->groupBy('lot_owner_id');
+        $currencyOf = function (LotOwner $owner) use ($choices, $start): ?string {
+            $on = max($start, $owner->owned_from->toDateString());
+            $inForce = ($choices[$owner->id] ?? collect())->filter(fn (CurrencyChoice $c) => $c->effective_from->toDateString() <= $on)->last();
+
+            return $inForce?->currency;
+        };
+
         $ownerships = [];
         foreach ($owners as $owner) {
             $contact = $contacts[$owner->contact_id] ?? null;
@@ -119,6 +131,7 @@ final class PeriodFactsReader
                 (bool) $owner->receives_invoice,
                 $this->day($owner->owned_from),
                 $this->lastDay($owner->owned_to),
+                $currencyOf($owner),
             );
         }
 

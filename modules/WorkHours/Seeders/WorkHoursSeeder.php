@@ -85,6 +85,7 @@ class WorkHoursSeeder extends Seeder
             'wh.household_offset' => 'no', 'wh.bill_to' => 'lot_owner', 'wh.org_billing' => 'all_hours',
             'wh.org_rate' => '', 'wh.org_passon' => 'worked', 'wh.org_passon_to' => 'BENCH',
             'wh.billing_on' => 'yes',
+            'wh.alt_currency_name' => 'Sapphs',
         ];
 
         foreach ($lines as $key => $value) {
