@@ -12,6 +12,7 @@ use Modules\Core\Access\Abilities;
 use Modules\Core\Console\Backup;
 use Modules\Core\Console\CheckAuditTrail;
 use Modules\Core\Console\FirstLogin;
+use Modules\Core\Console\LiftIpBlock;
 use Modules\Core\Settings\SettingRegistry;
 
 /**
@@ -32,7 +33,7 @@ class CoreServiceProvider extends ServiceProvider
         Markdown::withSecuredEncoding();
 
         if ($this->app->runningInConsole()) {
-            $this->commands([CheckAuditTrail::class, Backup::class, FirstLogin::class]);
+            $this->commands([CheckAuditTrail::class, Backup::class, FirstLogin::class, LiftIpBlock::class]);
         }
 
         // Coarse per-IP cap on log-in posts, so rotating emails cannot grow the audit trail without bound.

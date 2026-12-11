@@ -99,8 +99,12 @@ Then create `APP_ROOT/.env` from `.env.example` and set at least these values. M
 | `SESSION_SECURE_COOKIE` | `true` | `true` |
 | `SEED_PASSWORD` | 12 characters or more, made up, used for every made-up log-in | leave out |
 | `BACKUP_MYSQLDUMP` | only if `mysqldump` is not on cron's path: its full path | the same |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | the site's Cloudflare Turnstile keys (see below) | its own keys |
+| `BMS_IP_WHITELIST` | addresses or ranges never blocked after failed log-ins, comma-separated; may stay empty | the same |
 
 The rest of `.env.example` (time zone `Australia/Sydney`, database sessions and cache) is right as it is.
+
+The log-in and password pages ask Cloudflare Turnstile whether the visitor is a person, and refuse every log-in while the secret key is missing. Create a widget for the site in the Cloudflare dashboard (Turnstile, "Add widget", managed mode, with the site's host name) and put its site key and secret key into `.env`. Cloudflare's published test keys in `.env.example` always pass, which is fine on your own machine and acceptable on staging for a while, but production needs real keys.
 
 Never change `APP_KEY` once the environment is in use: it ends every session and makes anything encrypted with it unreadable.
 
@@ -171,7 +175,7 @@ Then add these environment secrets. The deploy workflow (`deploy.yml`) uses all 
 
 Nothing else goes into GitHub. The database, mail and app key live only in the server's `.env`, and the deploy never writes or reads `.env`.
 
-When the log-in hardening (#78) is built, the Cloudflare Turnstile site key and secret will go into the server's `.env` as well; that issue will name the keys.
+The Cloudflare Turnstile keys also live only in the server's `.env` (step 6).
 
 ## 12. Run the first deploy
 

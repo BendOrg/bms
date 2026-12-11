@@ -30,6 +30,11 @@
                     @can('manage-paper-sheets')<x-nav-link href="/work-hours/paper">Paper sheets</x-nav-link>@endcan
                     @can('view-settings')<x-nav-link href="/settings">Policy settings</x-nav-link>@endcan
                     @can('view-audit')<x-nav-link href="/audit">Audit trail</x-nav-link>@endcan
+                    {{-- Shown only while an address is blocked, so officers notice it (#78). --}}
+                    @can('manage-logins')
+                        @php $blockedNow = \Modules\Core\Models\IpBlock::query()->inForce()->count(); @endphp
+                        @if ($blockedNow > 0)<x-nav-link href="/ip-blocks">Blocked addresses ({{ $blockedNow }})</x-nav-link>@endif
+                    @endcan
                 </nav>
                 <div class="flex items-center gap-3 text-sm">
                     <span>{{ auth()->user()->name }} <span class="opacity-80">({{ auth()->user()->access_level->label() }})</span></span>

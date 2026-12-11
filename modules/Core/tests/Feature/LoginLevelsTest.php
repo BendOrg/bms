@@ -40,10 +40,10 @@ it('refuses to sign in a contact with level None', function () {
     $contact = Contact::factory()->withoutLogin()->create(['email' => 'none@example.test', 'password' => levelsPassword()]);
 
     $this->post('/login', ['email' => 'none@example.test', 'password' => levelsPassword()])
-        ->assertSessionHasErrors(['email' => 'This contact has no log-in.']);
+        ->assertSessionHasErrors(['email' => 'The email or password is wrong, or this log-in is switched off.']);
     $this->assertGuest();
 
-    // A wrong password says nothing about the contact.
+    // A wrong password gives the same message: the page never tells which emails BMS knows (#78).
     $this->post('/login', ['email' => 'none@example.test', 'password' => 'not-the-password'])
         ->assertSessionHasErrors(['email' => 'The email or password is wrong, or this log-in is switched off.']);
     $this->assertGuest();

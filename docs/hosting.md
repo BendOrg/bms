@@ -181,7 +181,25 @@ After the deploy:
 
 1. Run *Reset staging data* (see "Resetting staging data").
 2. Log in once as each access level, using `<level>@example.test` (for example `treasurer@example.test`) and `SEED_PASSWORD`.
-3. Check once that the log-in throttle sees each visitor's real IP address. The app has no trusted-proxy setting, so if the host puts a proxy in front of PHP, everyone shares the limit of 30 log-in attempts per minute. A pause after failed attempts still hits only one email address. To check: make one failed log-in, open the Audit trail as an administrator, and compare the IP in that entry with your own public IP (search "what is my IP"). If they differ, stop and tell the other developer; the app needs a trusted-proxy setting before production.
+3. Check once that the log-in throttle sees each visitor's real IP address. The app has no trusted-proxy setting, so if the host puts a proxy in front of PHP, everyone shares the limit of 30 log-in attempts per minute and, since #78, one IP block: ten failed log-ins by anyone would lock everybody out for 24 hours. A pause after failed attempts still hits only one email address. To check: make one failed log-in, open the Audit trail as an administrator, and compare the IP in that entry with your own public IP (search "what is my IP"). If they differ, stop and tell the other developer; the app needs a trusted-proxy setting before production.
+
+## Deploying the log-in hardening (#78)
+
+Before the deploy that carries #78, add `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` to the environment's `.env`, or every log-in is refused with an error naming the missing key. On staging, Cloudflare's test keys from `.env.example` will do until real ones exist. Add `BMS_IP_WHITELIST` if some addresses must never be blocked.
+
+From then on, 10 failed log-ins from one address within any 15 minutes, across any accounts, block that address from the log-in and password pages for 24 hours. An IPv6 address is counted with the rest of its /64 range, which is what one household normally gets. The Secretary and the Treasurer see a "Blocked addresses" link while a block is in force and can lift it there, with a reason.
+
+Everyone behind one shared public address shares its count. If the neighbourhood's own internet connection gives all of Bend one address, ten typos by different residents block all of them, officers included, for a day. Find that address (log in from the community connection and look at the audit trail) and put it in `BMS_IP_WHITELIST`.
+
+If the officers are blocked themselves and nobody logged in can lift the block, lift it over SSH, in the current release's folder:
+
+```bash
+php artisan bms:lift-ip-block <address> "<reason>"
+```
+
+The address is the one on the block, as the audit trail shows it (for IPv6, the `/64` range or any address in it). The command writes an audit entry like the page does.
+
+The breached-password check asks Have I Been Pwned for the first five characters of the password's SHA-1 hash, never the password itself. If the service cannot be reached, Laravel lets the password through rather than stopping the resident; the length rule still applies.
 
 ## Setting up a new environment
 
@@ -206,6 +224,8 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
    - `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` for that environment's database (from step 2).
    - Mail (invitations are sent by email). In cPanel, Email Accounts, create a mailbox such as `bms@bend.org.au` and set its password there; keep the password out of this file. Then set `MAIL_MAILER=smtp`, `MAIL_HOST` to the mail host cPanel shows for that mailbox (its "Configure Mail Client" settings), `MAIL_PORT=465`, `MAIL_SCHEME=smtps` (SSL, port 465), `MAIL_USERNAME` to the full mailbox address, `MAIL_PASSWORD` to the mailbox password, and `MAIL_FROM_ADDRESS` to the same mailbox address.
    - `SESSION_SECURE_COOKIE=true`
+   - `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, the site's Cloudflare Turnstile keys. Log-ins are refused while the secret is missing. `docs/new-cpanel-account.md` (step 6) says how to create them.
+   - `BMS_IP_WHITELIST`, optional: addresses or ranges that are never blocked after failed log-ins, comma-separated.
 
    **Warning:** never regenerate `APP_KEY` once an environment is live. It breaks every session and anything encrypted with it.
 5. Put `scripts/cron-deploy.sh` from the repository into `$APP_ROOT/scripts/` by hand (cPanel file manager or `scp` from your machine). Later deploys keep it up to date.
