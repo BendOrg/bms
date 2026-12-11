@@ -43,7 +43,9 @@
         </p>
     @endcan
 
-    <x-section-heading tone="leaf">Details</x-section-heading>
+    <x-collapsible-section tone="leaf" open class="mt-7">
+    <x-slot:heading>Details</x-slot:heading>
+    <x-card tone="leaf">
     @if ($showContacts)
         <div class="flex flex-wrap gap-3">
             <x-tile label="Email">{{ $contact->email ?? 'none' }}</x-tile>
@@ -60,13 +62,21 @@
     @if ($showStaff && $contact->notes)
         <p class="mt-3 text-sm"><span class="text-bend-soft">Notes for staff:</span> {{ $contact->notes }}</p>
     @endif
+    </x-card>
+    </x-collapsible-section>
 
     @if ($showStaff)
-        <x-section-heading>Log-in</x-section-heading>
+        <x-collapsible-section tone="orange" open>
+        <x-slot:heading>Log-in</x-slot:heading>
+        <x-card tone="orange">
         @include('register::contacts._login', ['contact' => $contact, 'error' => null])
+        </x-card>
+        </x-collapsible-section>
     @endif
 
-    <x-section-heading>Where they live or lived</x-section-heading>
+    <x-collapsible-section tone="orange" open>
+    <x-slot:heading>Where they live or lived</x-slot:heading>
+    <x-card tone="orange">
     <x-table>
         <thead><tr><th>Household</th><th>As</th><th>Moved in</th><th>Moved out</th></tr></thead>
         <tbody>
@@ -92,9 +102,13 @@
             @endforelse
         </tbody>
     </x-table>
+    </x-card>
+    </x-collapsible-section>
 
     @if ($owned->isNotEmpty())
-        <x-section-heading tone="teal">Owns</x-section-heading>
+        <x-collapsible-section tone="teal" open>
+        <x-slot:heading>Owns</x-slot:heading>
+        <x-card tone="teal">
         <ul class="list-disc pl-5 text-sm">
             @foreach ($owned as $owner)
                 <li>
@@ -104,9 +118,13 @@
                 </li>
             @endforeach
         </ul>
+        </x-card>
+        </x-collapsible-section>
     @endif
 
-    <x-section-heading tone="amber">Groups</x-section-heading>
+    <x-collapsible-section tone="amber" open>
+    <x-slot:heading>Groups</x-slot:heading>
+    <x-card tone="amber">
     @if ($memberships->isEmpty())
         <p class="text-sm text-bend-soft">None yet.</p>
     @else
@@ -116,9 +134,13 @@
             @endforeach
         </p>
     @endif
+    </x-card>
+    </x-collapsible-section>
 
     @can('edit-register')
-        <x-section-heading tone="teal">Carers and parents</x-section-heading>
+        <x-collapsible-section tone="teal" open>
+        <x-slot:heading>Carers and parents</x-slot:heading>
+        <x-card tone="teal">
         @if ($carerLinks->isEmpty())
             <p class="text-sm text-bend-soft">Nobody looks after them.</p>
         @else
@@ -155,7 +177,7 @@
         @if ($contact->isOrganisation())
             <p class="mt-2 text-sm text-bend-soft">An organisation has no carers and looks after nobody.</p>
         @else
-            <x-card tone="teal" class="mt-3 max-w-2xl">
+            <div class="mt-4 max-w-2xl border-t border-bend-line pt-4">
                 <form method="POST" action="/contacts/{{ $contact->id }}/carers" class="flex flex-wrap items-end gap-3">
                     @csrf
                     <x-input label="Carer or parent" type="select" name="carer_contact_id" required>
@@ -167,11 +189,14 @@
                     <x-input label="From" type="date" name="from" required :value="old('from', $today)" />
                     <x-button>Add a carer or parent</x-button>
                 </form>
-            </x-card>
+            </div>
         @endif
+        </x-card>
+        </x-collapsible-section>
 
         @unless ($contact->is(auth()->user()))
-            <x-section-heading tone="amber">Withdraw</x-section-heading>
+            <x-collapsible-section tone="amber" :open="$errors->has('reason')">
+            <x-slot:heading>Withdraw</x-slot:heading>
             <x-card tone="amber" class="max-w-2xl">
                 <p class="mb-2 text-sm text-bend-soft">For a contact entered by mistake. Someone who lives or owns here now, or is due to move in or take over a lot, cannot be withdrawn: move them out or end the ownership first.</p>
                 <form method="POST" action="/contacts/{{ $contact->id }}/withdraw" class="flex flex-wrap items-end gap-3">
@@ -181,6 +206,7 @@
                     <x-button variant="danger">Withdraw this contact</x-button>
                 </form>
             </x-card>
+            </x-collapsible-section>
         @endunless
     @endcan
 @endsection
