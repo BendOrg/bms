@@ -10,6 +10,7 @@ use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
+use Modules\Register\Models\Occupancy;
 
 /** What the overview page shows: a row per lot as it stands on a day, the search over those rows, and the tiles. */
 class LotOverview
@@ -31,7 +32,11 @@ class LotOverview
 
         $owners = $this->where->ownersByLot($on);
         $residents = $this->where->residentsByHousehold($on);
-        $agreed = ElectricityAgreement::current()->pluck('household_id')->flip();
+        // A household has an agreement when whoever receives its bills now has signed one.
+        $payers = Occupancy::current()->whereNull('moved_out')->where('receives_bills', true)->pluck('contact_id', 'household_id');
+        $agreed = ElectricityAgreement::current()->whereNotNull('contact_id')->get(['household_id', 'contact_id'])
+            ->filter(fn (ElectricityAgreement $a) => ($payers[$a->household_id] ?? null) === $a->contact_id)
+            ->pluck('household_id')->flip();
 
         $rows = $lots->map(function (Lot $lot) use ($owners, $residents, $agreed) {
             $households = $lot->households->sortBy('label', SORT_NATURAL)->values()->map(fn (Household $household) => [

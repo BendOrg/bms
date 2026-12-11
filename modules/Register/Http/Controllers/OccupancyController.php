@@ -38,7 +38,7 @@ class OccupancyController extends Controller
             'household' => $household,
             'people' => Contact::current()->people()->orderBy('last_name')->orderBy('first_name')->get(),
             'roles' => Occupancy::ROLES,
-            'hasAgreement' => $household->electricityAgreements()->exists(),
+            'hasAgreement' => $household->agreementInForce() !== null,
             'settingError' => $settingError,
             'roleHelp' => $settingError === null ? RoleHelp::for($role, $on) : null,
             'selectedRole' => $role,

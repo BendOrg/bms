@@ -93,7 +93,10 @@
 
     @foreach ($households as $household)
         @php
-            $agreement = $household->electricityAgreements->sortByDesc('signed_on')->first();
+            // The agreement in force is the latest one signed by whoever receives the bills now.
+            $payer = $household->occupancies->first(fn ($o) => $o->receives_bills && $o->isCurrentHome());
+            $agreement = $payer === null ? null : $household->electricityAgreements
+                ->where('contact_id', $payer->contact_id)->sortByDesc(fn ($a) => [$a->signed_on->toDateString(), $a->id])->first();
             $occupancies = $household->occupancies
                 ->sortBy(fn ($o) => [$o->moved_out !== null && $o->moved_out->toDateString() <= $today ? 1 : 0, $o->moved_in->toDateString(), $o->id])
                 ->values();
@@ -109,9 +112,11 @@
             @if ($household->pays_electricity)<x-badge>pays electricity</x-badge>@endif
             @if ($household->does_work_hours)<x-badge>does work hours</x-badge>@endif
             @if ($agreement)
-                <x-badge kind="signed">Electricity Agreement v{{ $agreement->version }}, signed {{ $agreement->signed_on->format('j M Y') }}</x-badge>
+                <x-badge kind="signed">Electricity Agreement v{{ $agreement->version }}, signed by {{ $payer->contact->name }} {{ $agreement->signed_on->format('j M Y') }}</x-badge>
+            @elseif ($payer)
+                <x-badge kind="warn">no Electricity Agreement signed by {{ $payer->contact->name }}</x-badge>
             @else
-                <x-badge kind="warn">no Electricity Agreement on file</x-badge>
+                <x-badge kind="warn">no Electricity Agreement: nobody receives the bills</x-badge>
             @endif
             @can('edit-register')
                 <a href="/register/households/{{ $household->id }}/edit" class="text-sm text-bend-teal underline">Edit the household</a>
@@ -186,7 +191,7 @@
                 <ul class="mt-3 flex flex-col gap-1 text-sm">
                     @foreach ($household->electricityAgreements->sortByDesc('signed_on') as $recorded)
                         <li class="flex flex-wrap items-center gap-2">
-                            <span>Electricity Agreement v{{ $recorded->version }}, signed {{ $recorded->signed_on->format('j M Y') }}@if ($recorded->info_pack_given_on), info pack given {{ $recorded->info_pack_given_on->format('j M Y') }}@endif</span>
+                            <span>Electricity Agreement v{{ $recorded->version }}, {{ $recorded->signer ? 'signed by '.$recorded->signer->name : 'signer not recorded,' }} {{ $recorded->signed_on->format('j M Y') }}@if ($recorded->info_pack_given_on), info pack given {{ $recorded->info_pack_given_on->format('j M Y') }}@endif</span>
                             @include('register::partials.withdraw', ['action' => "/register/agreements/{$recorded->id}/withdraw", 'what' => 'Electricity Agreement v'.$recorded->version])
                         </li>
                     @endforeach
@@ -198,6 +203,7 @@
                     <summary class="cursor-pointer font-semibold text-bend-teal">Record an Electricity Agreement</summary>
                     <form method="POST" action="/register/households/{{ $household->id }}/agreements" class="mt-2 flex flex-wrap items-end gap-2">
                         @csrf
+                        <p class="w-full text-sm text-bend-soft">{{ $payer ? 'Signed by '.$payer->contact->name.', who receives the household bills.' : 'Nobody here receives the household bills yet, so nobody can sign.' }}</p>
                         <x-input label="Version" name="version" required maxlength="20" />
                         <x-input label="Signed on" type="date" name="signed_on" required />
                         <x-input label="Info pack given on (optional)" type="date" name="info_pack_given_on" />

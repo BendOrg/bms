@@ -7,6 +7,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -61,14 +62,20 @@ class HouseholdController extends Controller
             'info_pack_given_on.date_format' => 'Give the date as year-month-day.',
         ]);
 
+        $payer = $household->billRecipient();
+        if ($payer === null) {
+            throw ValidationException::withMessages(['version' => 'Nobody living here receives the household bills, so nobody can sign the Electricity Agreement yet.']);
+        }
+
         $agreement = new ElectricityAgreement;
         $agreement->household_id = $household->id;
+        $agreement->contact_id = $payer->contact_id;
         $agreement->version = trim($data['version']);
         $agreement->signed_on = $data['signed_on'];
         $agreement->info_pack_given_on = ($data['info_pack_given_on'] ?? '') === '' ? null : $data['info_pack_given_on'];
         $agreement->save();
 
-        return redirect("/register/lots/{$household->lot_id}")->with('status', "Electricity Agreement v{$agreement->version} is recorded for {$household->label}.");
+        return redirect("/register/lots/{$household->lot_id}")->with('status', "Electricity Agreement v{$agreement->version} is recorded for {$household->label}, signed by {$payer->contact->name}.");
     }
 
     /** @return array<string, mixed> */

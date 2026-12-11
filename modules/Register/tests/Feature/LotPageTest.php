@@ -90,17 +90,20 @@ it('warns about a household with no Electricity Agreement and shows one that has
     lotUser(AccessLevel::Secretary);
     $lot = Lot::factory()->create();
     $household = Household::factory()->create(['lot_id' => $lot->id]);
+    $payer = Contact::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Payer']);
+    Occupancy::factory()->create(['contact_id' => $payer->id, 'household_id' => $household->id, 'role' => 'tenant']);
 
-    $this->get("/register/lots/{$lot->id}")->assertSee('no Electricity Agreement on file');
+    $this->get("/register/lots/{$lot->id}")->assertSee('no Electricity Agreement signed by Made-up Payer');
 
-    ElectricityAgreement::factory()->create(['household_id' => $household->id, 'version' => '2024.1', 'signed_on' => '2024-03-03']);
-    $this->get("/register/lots/{$lot->id}")->assertDontSee('no Electricity Agreement on file')
-        ->assertSee('Electricity Agreement v2024.1, signed 3 Mar 2024');
+    ElectricityAgreement::factory()->create(['household_id' => $household->id, 'contact_id' => $payer->id, 'version' => '2024.1', 'signed_on' => '2024-03-03']);
+    $this->get("/register/lots/{$lot->id}")->assertDontSee('no Electricity Agreement signed by')
+        ->assertSee('Electricity Agreement v2024.1, signed by Made-up Payer 3 Mar 2024');
 });
 
 it('records an Electricity Agreement with an audit entry', function () {
     lotUser(AccessLevel::Secretary);
     $household = Household::factory()->create();
+    Occupancy::factory()->create(['household_id' => $household->id, 'role' => 'tenant']);
 
     $this->post("/register/households/{$household->id}/agreements", ['version' => '2024.1', 'signed_on' => '2024-03-03', 'info_pack_given_on' => ''])
         ->assertRedirect("/register/lots/{$household->lot_id}")->assertSessionHasNoErrors();

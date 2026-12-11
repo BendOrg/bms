@@ -47,7 +47,8 @@ it('shows owners, residents per household and the agreement on each row', functi
     [$lot, $household] = overviewLot('5', 'Resident', 'Landlordson');
     $org = Contact::factory()->organisation('Made-up Housing Co')->create();
     LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $org->id]);
-    ElectricityAgreement::factory()->create(['household_id' => $household->id]);
+    $payer = Occupancy::query()->where('household_id', $household->id)->value('contact_id');
+    ElectricityAgreement::factory()->create(['household_id' => $household->id, 'contact_id' => $payer]);
 
     $this->get('/register')->assertOk()
         ->assertSee('Landlordson')->assertSee('Made-up Housing Co')->assertSee('Made-up Resident')

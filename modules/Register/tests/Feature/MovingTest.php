@@ -107,7 +107,9 @@ it('warns when the household has no Electricity Agreement, and not when it has o
 
     $this->get("/register/households/{$household->id}/move-in")->assertOk()->assertSee('no current Electricity Agreement');
 
-    ElectricityAgreement::factory()->create(['household_id' => $household->id]);
+    // Signed by the resident who receives the household's bills.
+    $payer = Occupancy::factory()->create(['household_id' => $household->id, 'role' => 'tenant']);
+    ElectricityAgreement::factory()->create(['household_id' => $household->id, 'contact_id' => $payer->contact_id]);
     $this->get("/register/households/{$household->id}/move-in")->assertOk()->assertDontSee('no current Electricity Agreement');
 });
 

@@ -167,8 +167,14 @@ class RegisterSeeder extends Seeder
             if (in_array($key, ['21Main', '23Main'], true)) {
                 continue;
             }
+            // Signed by whoever receives the household's bills.
+            $payer = Occupancy::currentHomesIn($household->id)->where('receives_bills', true)->value('contact_id');
+            if ($payer === null) {
+                continue;
+            }
             $agreement = new ElectricityAgreement;
             $agreement->household_id = $household->id;
+            $agreement->contact_id = $payer;
             $agreement->version = '1.0';
             $agreement->signed_on = '2023-02-01';
             $agreement->info_pack_given_on = '2023-02-01';
