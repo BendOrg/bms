@@ -21,7 +21,7 @@
     </div>
 
     <form method="GET" action="/register" class="mb-4 flex flex-wrap items-center gap-2" role="search">
-        <input type="search" name="q" value="{{ $search }}" placeholder="Search a name or house number" aria-label="Search a name or house number"
+        <input type="search" name="q" value="{{ $search }}" placeholder="Search a name, lot or household" aria-label="Search a name, lot or household"
             class="min-w-60 flex-1 rounded-lg border border-bend-line bg-white px-3 py-1.5"
             hx-get="/register/search" hx-trigger="input changed delay:250ms, search" hx-target="#lot-rows" hx-swap="innerHTML">
         <x-button>Search</x-button>

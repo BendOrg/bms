@@ -47,7 +47,7 @@ it('shows a neighbour the lot but no edit buttons', function () {
 
 it('shows owners over time, with an organisation and the person we write to', function () {
     lotUser(AccessLevel::Secretary);
-    $lot = Lot::factory()->create(['lot_no' => 'L11', 'street_no' => '11', 'unit_entitlement' => '154.00']);
+    $lot = Lot::factory()->create(['lot_no' => 'L11', 'unit_entitlement' => '154.00']);
     $old = Contact::factory()->create(['first_name' => 'Old', 'last_name' => 'Owner']);
     LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $old->id, 'owned_from' => '2009-03-01', 'owned_to' => '2021-07-01']);
     $org = Contact::factory()->organisation('Made-up Housing Co')->create(['first_name' => 'Contact', 'last_name' => 'Person']);
@@ -221,7 +221,7 @@ it('edits a lot in place and audits the before and after', function () {
     $this->travel(1)->minutes();
 
     $this->patch("/register/lots/{$lot->id}/edit", [
-        'lot_no' => $lot->lot_no, 'street_no' => $lot->street_no, 'unit_entitlement' => '170', 'households_count' => 1, 'notes' => '',
+        'lot_no' => $lot->lot_no, 'unit_entitlement' => '170', 'households_count' => 1, 'notes' => '',
     ])->assertRedirect("/register/lots/{$lot->id}")->assertSessionHasNoErrors();
 
     $entry = AuditEntry::where('action', 'update')->where('subject_type', Lot::class)->sole();
@@ -235,7 +235,7 @@ it('writes no audit entry when a lot is saved unchanged', function () {
     $lot = Lot::factory()->create(['unit_entitlement' => '160.00']);
 
     $this->patch("/register/lots/{$lot->id}/edit", [
-        'lot_no' => $lot->lot_no, 'street_no' => $lot->street_no, 'unit_entitlement' => '160', 'households_count' => 1, 'notes' => '',
+        'lot_no' => $lot->lot_no, 'unit_entitlement' => '160', 'households_count' => 1, 'notes' => '',
     ])->assertSessionHasNoErrors();
 
     expect(AuditEntry::where('action', 'update')->count())->toBe(0);
@@ -246,10 +246,10 @@ it('adds a lot, and refuses a lot number that is already used', function () {
     Lot::factory()->create(['lot_no' => 'L01']);
 
     $this->get('/register/lots/create')->assertOk();
-    $this->post('/register/lots/create', ['lot_no' => 'L01', 'street_no' => '1', 'unit_entitlement' => '100', 'households_count' => 1])
+    $this->post('/register/lots/create', ['lot_no' => 'L01', 'unit_entitlement' => '100', 'households_count' => 1])
         ->assertSessionHasErrors('lot_no');
 
-    $this->post('/register/lots/create', ['lot_no' => 'L02', 'street_no' => '2', 'unit_entitlement' => '100', 'households_count' => 1])
+    $this->post('/register/lots/create', ['lot_no' => 'L02', 'unit_entitlement' => '100', 'households_count' => 1])
         ->assertSessionHasNoErrors();
     $lot = Lot::where('lot_no', 'L02')->sole();
     $this->get("/register/lots/{$lot->id}")->assertOk();

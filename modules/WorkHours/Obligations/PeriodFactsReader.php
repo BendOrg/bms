@@ -80,7 +80,7 @@ final class PeriodFactsReader
         $lotFacts = [];
         foreach ($lots as $lot) {
             $workHourHouseholds = $households->where('lot_id', $lot->id)->where('does_work_hours', true)->count();
-            $lotFacts[$lot->id] = new LotFact($lot->id, $lot->lot_no, $lot->street_no, $workHourHouseholds);
+            $lotFacts[$lot->id] = new LotFact($lot->id, $lot->lot_no, $workHourHouseholds);
         }
 
         $personFacts = [];

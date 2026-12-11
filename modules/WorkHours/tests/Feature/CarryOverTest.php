@@ -38,7 +38,7 @@ function coResident(string $first): array
 function coVacantOwner(): array
 {
     [$user, $person] = coResident('Absentowner');
-    $lot = Lot::factory()->create(['lot_no' => '71', 'street_no' => '71']);
+    $lot = Lot::factory()->create(['lot_no' => '71']);
     Household::factory()->create(['lot_id' => $lot->id]);
     LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $person->id, 'owned_from' => '2015-01-01']);
 
@@ -49,7 +49,7 @@ function coVacantOwner(): array
 function coTenant(): array
 {
     [$user, $person] = coResident('Tenant');
-    $lot = Lot::factory()->create(['lot_no' => '72', 'street_no' => '72']);
+    $lot = Lot::factory()->create(['lot_no' => '72']);
     $household = Household::factory()->create(['lot_id' => $lot->id]);
     Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01', 'moved_out' => null]);
 
@@ -128,7 +128,7 @@ it('does not allow an owner who also stays on the lot, or an organisation owner'
     Occupancy::factory()->create(['contact_id' => $stayer->id, 'household_id' => $household->id, 'role' => 'visitor', 'moved_in' => '2027-03-01', 'moved_out' => '2027-03-05']);
     $carryOver = app(CarryOver::class);
 
-    $organisationLot = Lot::factory()->create(['lot_no' => '73', 'street_no' => '73']);
+    $organisationLot = Lot::factory()->create(['lot_no' => '73']);
     LotOwner::factory()->create(['lot_id' => $organisationLot->id, 'contact_id' => Contact::factory()->organisation()->create()->id, 'owned_from' => '2015-01-01']);
     $member = Contact::factory()->create();
 

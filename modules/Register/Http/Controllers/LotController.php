@@ -96,21 +96,18 @@ class LotController extends Controller
     {
         $data = $request->validate([
             'lot_no' => ['required', 'string', 'max:20', Rule::unique('lots', 'lot_no')->ignore($lot?->id)],
-            'street_no' => ['required', 'string', 'max:20'],
             'unit_entitlement' => ['required', 'numeric', 'min:0', 'max:999999.99'],
             'households_count' => ['required', 'integer', 'min:0', 'max:20'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ], [
             'lot_no.required' => 'Give the lot number.',
             'lot_no.unique' => 'Another lot already has that number.',
-            'street_no.required' => 'Give the house number.',
             'unit_entitlement.required' => 'Give the unit entitlement as a number.',
             'unit_entitlement.numeric' => 'Give the unit entitlement as a number.',
             'households_count.required' => 'Give how many households are registered (0 for a vacant lot).',
         ]);
 
         $data['lot_no'] = trim($data['lot_no']);
-        $data['street_no'] = trim($data['street_no']);
         // Written as the database holds it, so an unchanged value is not seen as a change.
         $data['unit_entitlement'] = number_format((float) $data['unit_entitlement'], 2, '.', '');
         $data['households_count'] = (int) $data['households_count'];

@@ -78,10 +78,10 @@ function pfrLine(array $lines, int $lotId): LotLine
  */
 function pfrRegister(): array
 {
-    $lotA = Lot::factory()->create(['lot_no' => '9', 'street_no' => '19']);
-    $lotB = Lot::factory()->create(['lot_no' => '2', 'street_no' => '12']);
-    $lotC = Lot::factory()->create(['lot_no' => '10', 'street_no' => '30']);
-    $gone = Lot::factory()->create(['lot_no' => '4', 'street_no' => '14']);
+    $lotA = Lot::factory()->create(['lot_no' => '9']);
+    $lotB = Lot::factory()->create(['lot_no' => '2']);
+    $lotC = Lot::factory()->create(['lot_no' => '10']);
+    $gone = Lot::factory()->create(['lot_no' => '4']);
     $gone->withdraw('Entered by mistake');
 
     $hA = Household::factory()->create(['lot_id' => $lotA->id]);
@@ -160,7 +160,6 @@ it('reads the lots with their work-hour households, in lot-number order', functi
     expect($f->period->key())->toBe('2026-07-01')
         ->and(array_keys($f->lots))->toBe([$r['lotB']->id, $r['lotA']->id, $r['lotC']->id])
         ->and($f->lots[$r['lotA']->id]->lotNo)->toBe('9')
-        ->and($f->lots[$r['lotA']->id]->streetNo)->toBe('19')
         ->and(array_map(fn ($lot) => $lot->workHourHouseholds, array_values($f->lots)))->toBe([1, 1, 2]);
 });
 

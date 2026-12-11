@@ -37,13 +37,13 @@ it('downloads current residents only, with the header row', function () {
     expect($response->headers->get('Content-Disposition'))->toContain('attachment')->toContain('residents-'.now()->timezone('Australia/Sydney')->toDateString().'.csv');
 
     $rows = csvRows($response->streamedContent());
-    expect($rows[0])->toBe(['lot_no', 'street_no', 'household', 'first_name', 'last_name', 'role', 'moved_in', 'email', 'phone', 'address'])
+    expect($rows[0])->toBe(['lot_no', 'household', 'first_name', 'last_name', 'role', 'moved_in', 'email', 'phone', 'address'])
         ->and($rows)->toHaveCount(2)
-        ->and($rows[1][2])->toBe('The Made-ups')
-        ->and($rows[1][4])->toBe('Stays')
-        ->and($rows[1][5])->toBe('owner')
-        ->and($rows[1][6])->toBe('2020-01-01')
-        ->and($rows[1][7])->toBe('stays@example.test');
+        ->and($rows[1][1])->toBe('The Made-ups')
+        ->and($rows[1][3])->toBe('Stays')
+        ->and($rows[1][4])->toBe('owner')
+        ->and($rows[1][5])->toBe('2020-01-01')
+        ->and($rows[1][6])->toBe('stays@example.test');
 });
 
 it('writes one export audit entry with the row count', function () {
@@ -65,8 +65,8 @@ it('guards against spreadsheet formulas', function () {
 
     $rows = csvRows($this->actingAs($user)->get('/register/residents.csv')->streamedContent());
 
-    expect($rows[1][3])->toBe("'+1")->and($rows[1][4])->toBe("'=cmd()")->and($rows[1][7])->toBe("'@x")
-        ->and($rows[1][8])->toBe("'-5")->and($rows[1][9])->toBe('Plain, with "quotes"');
+    expect($rows[1][2])->toBe("'+1")->and($rows[1][3])->toBe("'=cmd()")->and($rows[1][6])->toBe("'@x")
+        ->and($rows[1][7])->toBe("'-5")->and($rows[1][8])->toBe('Plain, with "quotes"');
 });
 
 it('lets the auditor download and keeps neighbours and the convenor out', function () {

@@ -77,7 +77,7 @@ final class FactsBuilder
 
     public function lot(int $id, int $workHourHouseholds = 1): self
     {
-        $this->lots[$id] = new LotFact($id, (string) $id, (string) $id, $workHourHouseholds);
+        $this->lots[$id] = new LotFact($id, (string) $id, $workHourHouseholds);
 
         return $this;
     }

@@ -56,13 +56,12 @@ class RegisterSeeder extends Seeder
         }
         $users = Contact::query()->orderBy('id')->get()->keyBy('email');
 
-        // Lots: house numbers 1 to 24, odd ones only. 19 has two households,
+        // Lots: numbers 1 to 24, odd ones only. 19 has two households,
         // 21 belongs to a housing co-op and 23 stands empty.
         $lots = [];
         foreach (['1', '3', '5', '7', '9', '11', '13', '15', '17', '19', '21', '23'] as $n) {
             $lot = new Lot;
             $lot->lot_no = $n;
-            $lot->street_no = $n;
             $lot->unit_entitlement = 10 + ((int) $n % 5);
             $lot->households_count = $n === '19' ? 2 : 1;
             $lot->save();

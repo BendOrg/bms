@@ -1,10 +1,10 @@
 @extends('layouts.app')
-@section('title', 'Lot '.$lot->lot_no.' · house '.$lot->street_no)
+@section('title', 'Lot '.$lot->lot_no)
 @section('content')
     @can('view-register')
         <p class="text-sm text-bend-soft"><a href="/register" class="text-bend-teal underline">Residents</a> › Lot {{ $lot->lot_no }}</p>
     @endcan
-    <x-page-heading>Lot {{ $lot->lot_no }} · house {{ $lot->street_no }}</x-page-heading>
+    <x-page-heading>Lot {{ $lot->lot_no }}</x-page-heading>
 
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
@@ -16,7 +16,6 @@
     @endif
 
     <div class="flex flex-wrap gap-3">
-        <x-tile label="House number">{{ $lot->street_no }}</x-tile>
         <x-tile label="Unit entitlement">{{ $lot->unit_entitlement }}</x-tile>
         <x-tile label="Registered households">{{ $lot->households_count }}</x-tile>
     </div>

@@ -23,7 +23,7 @@ function overviewUser(AccessLevel $level): Contact
 /** A lot with one household, one owner and one resident, all made up. */
 function overviewLot(string $street, string $resident = 'Resident', ?string $owner = null): array
 {
-    $lot = Lot::factory()->create(['lot_no' => 'L'.$street, 'street_no' => $street]);
+    $lot = Lot::factory()->create(['lot_no' => 'L'.$street]);
     $household = Household::factory()->create(['lot_id' => $lot->id, 'label' => $street]);
     $person = Contact::factory()->create(['first_name' => 'Made-up', 'last_name' => $resident]);
     Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $household->id, 'role' => 'tenant']);
@@ -33,7 +33,7 @@ function overviewLot(string $street, string $resident = 'Resident', ?string $own
     return [$lot, $household, $person];
 }
 
-it('lists lots by house number, numerically', function () {
+it('lists lots by lot number, in natural order', function () {
     overviewUser(AccessLevel::Secretary);
     overviewLot('10', 'Tenth');
     overviewLot('2', 'Second');
@@ -76,7 +76,7 @@ it('searches by resident last name and returns only that lot', function () {
         ->assertDontSee('<html', false);
 });
 
-it('searches by lot number, house number, owner and household label, ignoring case', function (string $q) {
+it('searches by lot number, owner and household label, ignoring case', function (string $q) {
     overviewUser(AccessLevel::Secretary);
     [$lot, $household] = overviewLot('12', 'Wanted', 'Zebra');
     $household->update(['label' => '12 Back']);

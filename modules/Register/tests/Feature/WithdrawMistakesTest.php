@@ -25,7 +25,7 @@ function mistakeEditor(AccessLevel $level = AccessLevel::Secretary): Contact
 function mistakeHousehold(): Household
 {
     return Household::factory()->create([
-        'lot_id' => Lot::factory()->create(['lot_no' => 'L42', 'street_no' => '42'])->id,
+        'lot_id' => Lot::factory()->create(['lot_no' => 'L42'])->id,
         'label' => '42a',
     ]);
 }

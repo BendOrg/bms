@@ -17,7 +17,7 @@ class LotOverview
     public function __construct(private readonly WhoLivesWhere $where) {}
 
     /**
-     * Lots by house number (numerically), each with its owners, households and residents on the day.
+     * Lots by lot number, in natural order (2 before 10), each with its owners, households and residents on the day.
      *
      * @return Collection<int, array{lot: Lot, owners: Collection, households: Collection<int, array{household: Household, residents: Collection, agreement: bool}>, agreements_signed: int}>
      */
@@ -25,8 +25,9 @@ class LotOverview
     {
         $lots = Lot::current()
             ->with('households')
-            ->orderByRaw('CAST(street_no AS UNSIGNED), street_no, lot_no')
-            ->get();
+            ->get()
+            ->sort(fn (Lot $a, Lot $b): int => strnatcmp($a->lot_no, $b->lot_no) ?: $a->id <=> $b->id)
+            ->values();
 
         $owners = $this->where->ownersByLot($on);
         $residents = $this->where->residentsByHousehold($on);
@@ -79,7 +80,7 @@ class LotOverview
 
     private function matches(array $row, string $needle): bool
     {
-        $texts = [$row['lot']->lot_no, $row['lot']->street_no];
+        $texts = [$row['lot']->lot_no];
         foreach ($row['owners'] as $owner) {
             $texts[] = $owner->contact?->name;
         }

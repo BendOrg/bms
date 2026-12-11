@@ -43,7 +43,7 @@
         <tbody>
             @foreach ($overview->lots as $line)
                 <tr class="break-inside-avoid">
-                    <td class="whitespace-nowrap font-semibold">Lot {{ $line->lot->lotNo }}<span class="block text-xs font-normal text-bend-soft">{{ $line->lot->streetNo }}</span></td>
+                    <td class="whitespace-nowrap font-semibold">Lot {{ $line->lot->lotNo }}</td>
                     <td>
                         @if ($line->people === [])
                             <span class="text-bend-soft">{{ $line->kind === 'organisation' ? 'Owned by an organisation' : 'Nobody' }}</span>

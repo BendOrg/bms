@@ -33,7 +33,7 @@ it('bills an organisation-owned lot to its contact', function () {
     foreach (['wh.period_months' => '6', 'wh.period_starts' => '1,7'] as $key => $value) {
         (new PolicySetting(['setting_key' => $key, 'value' => $value, 'effective_from' => '2016-11-19', 'decision_ref' => 'Test']))->save();
     }
-    $lot = Lot::factory()->create(['lot_no' => '10', 'street_no' => '30']);
+    $lot = Lot::factory()->create(['lot_no' => '10']);
     foreach (['Tenantone', 'Tenanttwo'] as $first) {
         $household = Household::factory()->create(['lot_id' => $lot->id]);
         $tenant = Contact::factory()->create(['first_name' => $first, 'last_name' => 'Madeup', 'birth_date' => '1980-01-01']);

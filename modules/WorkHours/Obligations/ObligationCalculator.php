@@ -174,7 +174,7 @@ final class ObligationCalculator
                 continue;
             }
             $hours += $this->vacantHours($f, $vacant);
-            $notes[] = 'owner of lot '.$lot->streetNo.($vacant < $f->period->days()
+            $notes[] = 'owner of lot '.$lot->lotNo.($vacant < $f->period->days()
                 ? ', without residents for '.$vacant.' days'
                 : ', which has no residents');
         }
