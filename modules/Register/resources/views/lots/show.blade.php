@@ -82,14 +82,20 @@
         </tbody>
     </x-table>
 
+    <div class="mt-7"></div>
     @foreach ($households as $household)
         @php
             $agreement = $household->electricityAgreements->sortByDesc('signed_on')->first();
             $occupancies = $household->occupancies
                 ->sortBy(fn ($o) => [$o->moved_out !== null && $o->moved_out->toDateString() <= $today ? 1 : 0, $o->moved_in->toDateString(), $o->id])
                 ->values();
+            $livingNow = $occupancies->filter(fn ($o) => $o->moved_in->toDateString() <= $today
+                && ($o->moved_out === null || $o->moved_out->toDateString() > $today))->count();
         @endphp
-        <x-section-heading tone="teal">Household {{ $household->label }}</x-section-heading>
+        {{-- Open by default: a lot has only a few households, and these are what the page is for. --}}
+        <x-collapsible-section :tone="['teal', 'leaf'][$loop->index % 2]" open id="household-{{ $household->id }}"
+            :summary="$livingNow === 0 ? 'nobody living here' : $livingNow.' living here'">
+        <x-slot:heading>Household {{ $household->label }}</x-slot:heading>
         <p class="mb-2 flex flex-wrap items-center gap-2">
             @if ($household->pays_electricity)<x-badge>pays electricity</x-badge>@endif
             @if ($household->does_work_hours)<x-badge>does work hours</x-badge>@endif
@@ -191,10 +197,12 @@
                 </details>
             </div>
         @endcan
+        </x-collapsible-section>
     @endforeach
 
     @can('edit-register')
-        <x-section-heading tone="amber">Add a household</x-section-heading>
+        <x-collapsible-section tone="amber" :open="$errors->has('label')" class="mt-7">
+        <x-slot:heading>Add a household</x-slot:heading>
         <x-card tone="amber" class="max-w-2xl">
             <form method="POST" action="/register/lots/{{ $lot->id }}/households" class="flex flex-wrap items-end gap-3">
                 @csrf
@@ -206,5 +214,6 @@
                 <x-button>Add</x-button>
             </form>
         </x-card>
+        </x-collapsible-section>
     @endcan
 @endsection
