@@ -29,7 +29,13 @@
         </p>
     @endcan
 
-    <x-section-heading>Owners</x-section-heading>
+    @php
+        $ownersNow = $owners->filter(fn ($o) => $o->owned_to === null || $o->owned_to->toDateString() > $today)->count();
+    @endphp
+    <x-collapsible-section tone="orange" open id="owners" class="mt-7"
+        :summary="$ownersNow === 0 ? 'no owner now' : $ownersNow.' '.Str::plural('owner', $ownersNow).' now'">
+    <x-slot:heading>Owners</x-slot:heading>
+    <x-card tone="orange">
     <x-table>
         <thead><tr><th>Owner</th><th>From</th><th>To</th><th></th></tr></thead>
         <tbody>
@@ -81,8 +87,9 @@
             @endforelse
         </tbody>
     </x-table>
+    </x-card>
+    </x-collapsible-section>
 
-    <div class="mt-7"></div>
     @foreach ($households as $household)
         @php
             $agreement = $household->electricityAgreements->sortByDesc('signed_on')->first();
