@@ -35,7 +35,7 @@
 
     <x-table>
         <thead>
-            <tr><th>Lot</th><th>House</th><th>Unit ent.</th><th>Households</th><th>Owner</th><th>Living there now</th><th>Agreement</th></tr>
+            <tr><th>Lot</th><th>Unit ent.</th><th>Households</th><th>Owner</th><th>Living there now</th><th>Agreement</th></tr>
         </thead>
         <tbody id="lot-rows">
             @include('register::partials.lot-rows')

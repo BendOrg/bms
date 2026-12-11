@@ -4,7 +4,6 @@
     @endphp
     <tr>
         <td><a href="/register/lots/{{ $lot->id }}" class="text-bend-teal underline">{{ $lot->lot_no }}</a></td>
-        <td>{{ $lot->street_no }}</td>
         <td class="tabular-nums">{{ $lot->unit_entitlement }}</td>
         <td class="tabular-nums">{{ $lot->households_count }}</td>
         <td>
@@ -40,5 +39,5 @@
         </td>
     </tr>
 @empty
-    <tr><td colspan="7" class="text-bend-soft">No lot matches.</td></tr>
+    <tr><td colspan="6" class="text-bend-soft">No lot matches.</td></tr>
 @endforelse

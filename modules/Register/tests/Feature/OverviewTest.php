@@ -147,3 +147,10 @@ it('keeps the search for those who see the roll', function () {
     overviewUser(AccessLevel::Neighbour);
     $this->get('/register/search?q=a')->assertForbidden();
 });
+
+it('has no house-number column, since each household carries its own label', function () {
+    $this->actingAs(Contact::factory()->level(AccessLevel::Secretary)->create());
+    overviewLot('77');
+
+    $this->get('/register')->assertOk()->assertDontSee('<th>House</th>', false)->assertSee('<th>Lot</th><th>Unit ent.</th>', false);
+});
