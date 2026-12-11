@@ -93,3 +93,28 @@ it('shows who receives the bills on the lot page, with a button for the others',
         ->assertSee('receives household bills')
         ->assertSee("/register/occupancies/{$second->id}/receives-bills", false);
 });
+
+it('clears the tick when the only ticked resident leaves, so the next one in is the only one ticked', function () {
+    billsEditor();
+    $household = Household::factory()->create();
+    $alone = livesIn($household, 'Alone');
+
+    $alone->fresh()->endOn('2024-01-01', '2024-01-01');
+    expect($alone->fresh()->receives_bills)->toBeFalse();
+
+    $next = livesIn($household, 'Next', 'tenant', '2024-02-01');
+    expect(Occupancy::where('household_id', $household->id)->where('receives_bills', true)->pluck('id')->all())->toBe([$next->id]);
+});
+
+it('leaves the tick where staff put it when an old, ended entry is withdrawn', function () {
+    billsEditor();
+    $household = Household::factory()->create();
+    $old = livesIn($household, 'Old', over: ['moved_out' => '2021-01-01', 'receives_bills' => true]);
+    $first = livesIn($household, 'First', 'tenant', '2022-01-01');
+    $chosen = livesIn($household, 'Chosen', 'family', '2022-02-01');
+    Occupancy::moveBillsTickTo($chosen->fresh());
+
+    $old->fresh()->withdraw('Entered twice');
+
+    expect(billsTicked($household))->toBe([$chosen->id]);
+});

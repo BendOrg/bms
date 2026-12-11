@@ -234,13 +234,24 @@ final class ObligationCalculator
         return $lines;
     }
 
+    /** How a person appears on the invoice: their name, or "vacant lot", naming the owner when several owe it. */
+    private function billedName(LotLine $line, PersonLine $person): string
+    {
+        if (! $person->vacantOwner) {
+            return $person->name;
+        }
+        $owners = count(array_filter($line->people, fn (PersonLine $p): bool => $p->vacantOwner));
+
+        return $owners > 1 ? "vacant lot ({$person->name})" : 'vacant lot';
+    }
+
     /** Whose hours a lot's payer is billed for, for the invoice: ": Alex Smith 4 h, vacant lot 12 h". */
     private function whose(LotLine $line): string
     {
         $parts = [];
         foreach ($line->people as $person) {
             if ($person->billed > 0) {
-                $parts[] = ($person->vacantOwner ? 'vacant lot' : $person->name).' '.$this->hours($person->billed).' h';
+                $parts[] = $this->billedName($line, $person).' '.$this->hours($person->billed).' h';
             }
         }
 
@@ -550,7 +561,9 @@ final class ObligationCalculator
                 continue;
             }
             $inHousehold = array_values(array_filter($stays, fn (StayFact $s): bool => $s->householdId === $household));
+            // The ticked resident who stayed latest: someone who left keeps no claim on the bill.
             $ticked = array_values(array_filter($inHousehold, fn (StayFact $s): bool => $s->receivesBills));
+            usort($ticked, fn (StayFact $a, StayFact $b): int => [$b->to === null, $b->to, $b->from] <=> [$a->to === null, $a->to, $a->from]);
             $chosen = $ticked[0] ?? $inHousehold[0] ?? null;
             $payers[$household] = $chosen === null ? $person->name : $this->name($f, $chosen->personId);
         }
@@ -575,7 +588,7 @@ final class ObligationCalculator
         $lines = [];
         foreach ($groups as $household => $members) {
             $hours = round(array_sum(array_map(fn (PersonLine $p): float => $p->billed, $members)), 2);
-            $whose = implode(', ', array_map(fn (PersonLine $p): string => ($p->vacantOwner ? 'vacant lot' : $p->name).' '.$this->hours($p->billed).' h', $members));
+            $whose = implode(', ', array_map(fn (PersonLine $p): string => $this->billedName($line, $p).' '.$this->hours($p->billed).' h', $members));
             $lines[] = new ShortfallLine($line->householdPayers[$household] ?? 'no one recorded', $line->lot->lotNo, $hours,
                 round($hours * $rate, 2), "work hours short, {$label}: {$whose}");
         }

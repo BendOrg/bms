@@ -403,3 +403,24 @@ it('bills a household with nobody ticked to its first resident (#72)', function 
 
     expect(array_map(fn ($l) => $l->payer, $calc->shortfall($calc->overview($f))))->toBe(['Ada Lane']);
 });
+
+it('bills the ticked resident still living there, not one who left with a stale tick (#72)', function () {
+    $f = FactsBuilder::halfYear()->person(1, '1980-01-01', 'Ada Lane')->person(3, '1980-01-01', 'Cy Moss')
+        ->stay(1, 10, 'tenant', '2020-01-01', '2026-08-31', householdId: 101, receivesBills: true)
+        ->stay(3, 10, 'tenant', '2026-09-01', householdId: 101, receivesBills: true)
+        ->owner(10, 9, '2015-01-01')->build();
+    $calc = ovCalculator(['billTo' => 'household']);
+
+    expect(array_map(fn ($l) => $l->payer, $calc->shortfall($calc->overview($f))))->toBe(['Cy Moss']);
+});
+
+it('names each owner on the invoice when several owe hours for an empty lot (#72)', function () {
+    $f = FactsBuilder::halfYear()->person(5, '1980-01-01', 'Eve Hart')->person(6, '1980-01-01', 'Finn Hart')
+        ->lot(10)->owner(10, 5, '2015-01-01', receivesInvoice: false)->owner(10, 6, '2016-01-01', receivesInvoice: true)
+        ->build();
+    $calc = ovCalculator(['vacantLotOwnersOwing' => 'each']);
+
+    $line = $calc->shortfall($calc->overview($f))[0];
+
+    expect($line->description)->toEndWith(': vacant lot (Eve Hart) 24 h, vacant lot (Finn Hart) 24 h');
+});

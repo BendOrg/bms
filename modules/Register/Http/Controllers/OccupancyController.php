@@ -87,6 +87,8 @@ class OccupancyController extends Controller
         $today = $this->today();
 
         [$occupancy, $leftFrom, $raised] = DB::transaction(function () use ($data, $household, $moveOutElsewhere, $today) {
+            // One move-in per household at a time, so two at once cannot both take the bill tick.
+            Household::query()->lockForUpdate()->find($household->id);
             $leftFrom = collect();
             $raised = false;
             if (! empty($data['contact_id'])) {

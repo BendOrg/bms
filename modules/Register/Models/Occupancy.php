@@ -57,25 +57,29 @@ class Occupancy extends Model
         });
 
         // When the ticked resident moves out or is withdrawn and others still live there, the tick passes on.
+        // The tick is always cleared, so a later resident is never ticked alongside someone who left.
+        // Only a home that has just ended passes it on: withdrawing an old, ended entry moves nothing.
         static::saved(function (self $occupancy) {
+            $wasCurrentHome = $occupancy->getOriginal('moved_out') === null && $occupancy->getOriginal('withdrawn_at') === null;
             if (! $occupancy->receives_bills || $occupancy->isCurrentHome()
                 || ! ($occupancy->wasChanged('moved_out') || $occupancy->wasChanged('withdrawn_at'))) {
                 return;
             }
 
-            $next = self::currentHomesIn($occupancy->household_id)->where('id', '!=', $occupancy->id)
-                ->orderBy('moved_in')->orderBy('id')->get()->first(fn (self $o) => ! $o->isStay());
-            if ($next === null) {
-                return;
-            }
-
-            DB::transaction(function () use ($occupancy, $next) {
+            DB::transaction(function () use ($occupancy, $wasCurrentHome) {
                 // A separate instance, so the move-out's or withdrawal's own save does not hide this change from the trail.
                 $previous = self::findOrFail($occupancy->id);
                 $previous->receives_bills = false;
                 $previous->save();
 
-                self::moveBillsTickTo($next);
+                $next = $wasCurrentHome
+                    ? self::currentHomesIn($occupancy->household_id)->where('id', '!=', $occupancy->id)
+                        ->orderBy('moved_in')->orderBy('id')->get()->first(fn (self $o) => ! $o->isStay())
+                    : null;
+                $alreadyTicked = self::currentHomesIn($occupancy->household_id)->where('receives_bills', true)->exists();
+                if ($next !== null && ! $alreadyTicked) {
+                    self::moveBillsTickTo($next);
+                }
             });
             $occupancy->setAttribute('receives_bills', false);
             $occupancy->syncOriginalAttribute('receives_bills');
