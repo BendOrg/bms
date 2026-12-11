@@ -5,6 +5,15 @@ return [
     'password_min_length' => 12,
     'login_max_attempts' => 5,
     'login_lockout_minutes' => 15,
+    // Failed log-ins from one address, across any accounts, within the window block that address (#78).
+    'ip_block_failures' => 10,
+    'ip_block_window_minutes' => 15,
+    'ip_block_hours' => 24,
+    // Addresses and ranges (203.0.113.0/24) that are never blocked, comma-separated in .env.
+    'ip_whitelist' => array_values(array_filter(array_map('trim', explode(',', (string) env('BMS_IP_WHITELIST', ''))))),
+    // Cloudflare Turnstile on the log-in and password pages. Both are required; .env.example has Cloudflare's test keys.
+    'turnstile_site_key' => env('TURNSTILE_SITE_KEY'),
+    'turnstile_secret_key' => env('TURNSTILE_SECRET_KEY'),
     'password_link_days' => 7,
     'backup_keep_days' => 30,
     'backup_dir' => storage_path('backups'),

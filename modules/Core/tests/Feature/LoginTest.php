@@ -199,6 +199,8 @@ it('writes login_paused once per lockout, not on every refused request', functio
 });
 
 it('limits POST /login per IP so rotating emails get stopped', function () {
+    // The address is whitelisted, so the 24-hour IP block (#78) stays out of the way of this per-minute limit.
+    config(['bms.ip_whitelist' => ['127.0.0.1']]);
     foreach (range(1, 30) as $i) {
         $this->post('/login', ['email' => "n{$i}@example.com", 'password' => 'wrong-wrong-wrong'])->assertSessionHasErrors('email');
     }
