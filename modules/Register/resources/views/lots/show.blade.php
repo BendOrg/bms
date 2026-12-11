@@ -29,10 +29,11 @@
         </p>
     @endcan
 
+    <p class="mt-7 mb-3 text-sm print:hidden"><button type="button" data-sections-toggle class="text-bend-teal underline">Open all</button></p>
     @php
         $ownersNow = $owners->filter(fn ($o) => $o->owned_to === null || $o->owned_to->toDateString() > $today)->count();
     @endphp
-    <x-collapsible-section tone="orange" open id="owners" class="mt-7"
+    <x-collapsible-section tone="orange" id="owners"
         :summary="$ownersNow === 0 ? 'no owner now' : $ownersNow.' '.Str::plural('owner', $ownersNow).' now'">
     <x-slot:heading>Owners</x-slot:heading>
     <x-card tone="orange">
@@ -100,8 +101,7 @@
                 && ($o->moved_out === null || $o->moved_out->toDateString() > $today))->count();
             $tone = ['teal', 'leaf'][$loop->index % 2];
         @endphp
-        {{-- Open by default: a lot has only a few households, and these are what the page is for. --}}
-        <x-collapsible-section :tone="$tone" open id="household-{{ $household->id }}"
+        <x-collapsible-section :tone="$tone" id="household-{{ $household->id }}"
             :summary="$livingNow === 0 ? 'nobody living here' : $livingNow.' living here'">
         <x-slot:heading>Household {{ $household->label }}</x-slot:heading>
         <x-card :tone="$tone">
@@ -211,7 +211,7 @@
     @endforeach
 
     @can('edit-register')
-        <x-collapsible-section tone="amber" :open="$errors->has('label')" class="mt-7">
+        <x-collapsible-section tone="amber" id="add-household">
         <x-slot:heading>Add a household</x-slot:heading>
         <x-card tone="amber" class="max-w-2xl">
             <form method="POST" action="/register/lots/{{ $lot->id }}/households" class="flex flex-wrap items-end gap-3">

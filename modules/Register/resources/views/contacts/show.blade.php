@@ -43,7 +43,8 @@
         </p>
     @endcan
 
-    <x-collapsible-section tone="leaf" open class="mt-7">
+    <p class="mt-7 mb-3 text-sm print:hidden"><button type="button" data-sections-toggle class="text-bend-teal underline">Open all</button></p>
+    <x-collapsible-section tone="leaf" id="details">
     <x-slot:heading>Details</x-slot:heading>
     <x-card tone="leaf">
     @if ($showContacts)
@@ -66,7 +67,7 @@
     </x-collapsible-section>
 
     @if ($showStaff)
-        <x-collapsible-section tone="orange" open>
+        <x-collapsible-section tone="orange" id="login">
         <x-slot:heading>Log-in</x-slot:heading>
         <x-card tone="orange">
         @include('register::contacts._login', ['contact' => $contact, 'error' => null])
@@ -74,7 +75,7 @@
         </x-collapsible-section>
     @endif
 
-    <x-collapsible-section tone="orange" open>
+    <x-collapsible-section tone="orange" id="homes">
     <x-slot:heading>Where they live or lived</x-slot:heading>
     <x-card tone="orange">
     <x-table>
@@ -106,7 +107,7 @@
     </x-collapsible-section>
 
     @if ($owned->isNotEmpty())
-        <x-collapsible-section tone="teal" open>
+        <x-collapsible-section tone="teal" id="owns">
         <x-slot:heading>Owns</x-slot:heading>
         <x-card tone="teal">
         <ul class="list-disc pl-5 text-sm">
@@ -122,7 +123,7 @@
         </x-collapsible-section>
     @endif
 
-    <x-collapsible-section tone="amber" open>
+    <x-collapsible-section tone="amber" id="groups">
     <x-slot:heading>Groups</x-slot:heading>
     <x-card tone="amber">
     @if ($memberships->isEmpty())
@@ -138,7 +139,7 @@
     </x-collapsible-section>
 
     @can('edit-register')
-        <x-collapsible-section tone="teal" open>
+        <x-collapsible-section tone="teal" id="carers">
         <x-slot:heading>Carers and parents</x-slot:heading>
         <x-card tone="teal">
         @if ($carerLinks->isEmpty())
@@ -195,7 +196,7 @@
         </x-collapsible-section>
 
         @unless ($contact->is(auth()->user()))
-            <x-collapsible-section tone="amber" :open="$errors->has('reason')">
+            <x-collapsible-section tone="amber" id="withdraw">
             <x-slot:heading>Withdraw</x-slot:heading>
             <x-card tone="amber" class="max-w-2xl">
                 <p class="mb-2 text-sm text-bend-soft">For a contact entered by mistake. Someone who lives or owns here now, or is due to move in or take over a lot, cannot be withdrawn: move them out or end the ownership first.</p>

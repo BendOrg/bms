@@ -46,5 +46,92 @@ window.addEventListener('beforeprint', () => {
     });
 });
 
+// After a form inside a section is sent, the page that comes back (the same page, after a save or a
+// refused one) opens that section, and any fold around the form, and scrolls to the form.
+const RETURN_KEY = 'bms.return-to-form';
+const RETURN_WITHIN_MS = 60_000;
+
+interface ReturnSpot {
+    path: string;
+    section: string;
+    action: string;
+    form: number;
+    at: number;
+}
+
+function sectionKey(section: HTMLDetailsElement): string {
+    return section.id !== '' ? `#${section.id}` : String(sections().indexOf(section));
+}
+
+function findSection(key: string): HTMLDetailsElement | undefined {
+    if (key.startsWith('#')) {
+        const found = document.getElementById(key.slice(1));
+        return found instanceof HTMLDetailsElement && found.matches('[data-section]') ? found : undefined;
+    }
+    return sections()[Number(key)];
+}
+
+document.addEventListener(
+    'submit',
+    (event) => {
+        const form = event.target;
+        // htmx forms do not reload the page, so there is nothing to return to.
+        if (!(form instanceof HTMLFormElement) || [...form.attributes].some((a) => a.name.startsWith('hx-'))) {
+            return;
+        }
+        const section = form.closest<HTMLDetailsElement>('details[data-section]');
+        if (!section) {
+            return;
+        }
+        const spot: ReturnSpot = {
+            path: window.location.pathname,
+            section: sectionKey(section),
+            action: form.getAttribute('action') ?? '',
+            form: Array.from(section.querySelectorAll('form')).indexOf(form),
+            at: Date.now(),
+        };
+        sessionStorage.setItem(RETURN_KEY, JSON.stringify(spot));
+    },
+    true,
+);
+
+function readSpot(): ReturnSpot | null {
+    const saved = sessionStorage.getItem(RETURN_KEY);
+    sessionStorage.removeItem(RETURN_KEY);
+    if (saved === null) {
+        return null;
+    }
+    try {
+        const spot = JSON.parse(saved) as Partial<ReturnSpot>;
+        if (typeof spot.path !== 'string' || typeof spot.section !== 'string' || typeof spot.action !== 'string'
+            || typeof spot.form !== 'number' || typeof spot.at !== 'number') {
+            return null;
+        }
+        return spot as ReturnSpot;
+    } catch {
+        return null;
+    }
+}
+
+function returnToForm(): void {
+    const spot = readSpot();
+    if (spot === null || spot.path !== window.location.pathname || Date.now() - spot.at > RETURN_WITHIN_MS) {
+        return;
+    }
+    const section = findSection(spot.section);
+    if (!section) {
+        return;
+    }
+    const forms = Array.from(section.querySelectorAll('form'));
+    // The same action first; a form that is gone (its row was withdrawn) falls back to the section itself.
+    const form = forms.find((f) => spot.action !== '' && f.getAttribute('action') === spot.action) ?? forms[spot.form];
+    const target: Element = form ?? section;
+    for (let fold = target.closest('details'); fold; fold = fold.parentElement?.closest('details') ?? null) {
+        fold.open = true;
+    }
+    target.scrollIntoView({ block: 'center' });
+}
+
 openForHash();
+returnToForm();
 updateToggles();
