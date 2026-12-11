@@ -58,6 +58,7 @@ final class FactsBuilder
         return new WorkHoursRules(...array_merge([
             'hoursPerPeriod' => 24.0,
             'hoursPerVacantLotPeriod' => 12.0,
+            'vacantLotOwnersOwing' => 'one',
             'ratePerHour' => 30.0,
             'adultAge' => 18,
             'exemptFromAge' => null,

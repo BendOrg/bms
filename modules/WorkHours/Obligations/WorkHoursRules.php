@@ -15,6 +15,7 @@ final readonly class WorkHoursRules
     public function __construct(
         public float $hoursPerPeriod,
         public float $hoursPerVacantLotPeriod,
+        public string $vacantLotOwnersOwing,
         public float $ratePerHour,
         public int $adultAge,
         public ?int $exemptFromAge,
@@ -45,6 +46,7 @@ final readonly class WorkHoursRules
         return new self(
             hoursPerPeriod: $s->number('wh.hours_per_period', $on),
             hoursPerVacantLotPeriod: $s->number('wh.hours_per_vacant_lot_period', $on),
+            vacantLotOwnersOwing: trim($s->get('wh.vacant_lot_owners_owing', $on)),
             ratePerHour: $s->number('wh.rate_per_hour', $on),
             adultAge: (int) $s->number('wh.adult_age', $on),
             exemptFromAge: $optionalInt('wh.exempt_from_age'),

@@ -165,8 +165,8 @@ final class ObligationCalculator
         $notes = $owed->notes;
 
         foreach ($f->lots as $lot) {
-            $payer = $this->payer($f, $lot->id);
-            if ($payer === null || $payer->isOrganisation || $payer->contactId !== $personId) {
+            $owes = array_filter($this->vacantOwners($f, $lot->id), fn (OwnershipFact $o): bool => $o->contactId === $personId);
+            if ($owes === []) {
                 continue;
             }
             $vacant = $this->vacantDays($f, $lot->id);
@@ -258,7 +258,9 @@ final class ObligationCalculator
         if (! $organisation && $payer !== null) {
             $vacant = $this->vacantDays($f, $lot->id);
             if ($vacant > 0) {
-                $people[] = $this->vacantOwnerLine($f, $payer, $vacant, $spare);
+                foreach ($this->vacantOwners($f, $lot->id) as $owner) {
+                    $people[] = $this->vacantOwnerLine($f, $owner, $vacant, $spare);
+                }
                 if ($vacant === $f->period->days()) {
                     $kind = 'vacant';
                 }
@@ -425,11 +427,24 @@ final class ObligationCalculator
      * The owner billed for the lot: of those owning it on the last day of the period,
      * the one marked as receiving the invoice, else the longest-standing.
      */
-    private function payer(PeriodFacts $f, int $lotId): ?OwnershipFact
+    /**
+     * The lot's owners at the end of the period, oldest first.
+     *
+     * @return list<OwnershipFact>
+     */
+    private function currentOwners(PeriodFacts $f, int $lotId): array
     {
         $end = $f->period->end;
         $current = array_values(array_filter($f->ownerships, fn (OwnershipFact $o): bool => $o->lotId === $lotId
             && $o->from <= $end && ($o->to === null || $o->to >= $end)));
+        usort($current, fn (OwnershipFact $a, OwnershipFact $b): int => $a->from <=> $b->from);
+
+        return $current;
+    }
+
+    private function payer(PeriodFacts $f, int $lotId): ?OwnershipFact
+    {
+        $current = $this->currentOwners($f, $lotId);
         if ($current === []) {
             return null;
         }
@@ -438,9 +453,29 @@ final class ObligationCalculator
                 return $owner;
             }
         }
-        usort($current, fn (OwnershipFact $a, OwnershipFact $b): int => $a->from <=> $b->from);
 
         return $current[0];
+    }
+
+    /**
+     * The owners who owe the vacant-lot hours (#72): the owner who receives the invoice, or every
+     * current owner, as wh.vacant_lot_owners_owing says. None for a lot an organisation owns, which
+     * wh.org_billing decides instead.
+     *
+     * @return list<OwnershipFact>
+     */
+    private function vacantOwners(PeriodFacts $f, int $lotId): array
+    {
+        $payer = $this->payer($f, $lotId);
+        if ($payer === null || $payer->isOrganisation) {
+            return [];
+        }
+
+        return match ($this->rules->vacantLotOwnersOwing) {
+            'one' => [$payer],
+            'each' => array_values(array_filter($this->currentOwners($f, $lotId), fn (OwnershipFact $o): bool => ! $o->isOrganisation)),
+            default => throw new UnexpectedValueException("Unknown value '{$this->rules->vacantLotOwnersOwing}' for the policy setting 'wh.vacant_lot_owners_owing'."),
+        };
     }
 
     private function vacantHours(PeriodFacts $f, int $vacantDays): float

@@ -340,3 +340,36 @@ it('words the vacant-lot hours in the shortfall description', function () {
         ['Person 5', '10', 'work hours short, '.$f->period->label().': vacant lot 14 h'],
     ]);
 });
+
+it('has only the owner who receives the invoice owe hours for an empty lot when the setting says one (#72)', function () {
+    $f = FactsBuilder::halfYear()->person(5)->person(6)
+        ->lot(10)->owner(10, 5, '2015-01-01', receivesInvoice: false)->owner(10, 6, '2016-01-01', receivesInvoice: true)
+        ->build();
+    $calculator = ovCalculator(['vacantLotOwnersOwing' => 'one']);
+
+    $line = ovLot($calculator->overview($f), 10);
+
+    expect(array_map(fn (PersonLine $p) => $p->personId, $line->people))->toBe([6])
+        ->and($calculator->myHours($f, 5)->hours)->toBe(0.0)
+        ->and($calculator->myHours($f, 6)->hours)->toBe(24.0);
+});
+
+it('has every owner owe hours for an empty lot when the setting says each (#72)', function () {
+    $f = FactsBuilder::halfYear()->person(5)->person(6)
+        ->lot(10)->owner(10, 5, '2015-01-01', receivesInvoice: false)->owner(10, 6, '2016-01-01', receivesInvoice: true)
+        ->build();
+    $calculator = ovCalculator(['vacantLotOwnersOwing' => 'each']);
+
+    $line = ovLot($calculator->overview($f), 10);
+
+    expect(array_map(fn (PersonLine $p) => $p->personId, $line->people))->toBe([5, 6])
+        ->and($line->owed)->toBe(48.0)
+        ->and($calculator->myHours($f, 5)->hours)->toBe(24.0)
+        ->and($calculator->myHours($f, 6)->hours)->toBe(24.0);
+});
+
+it('stops on an unknown value for the vacant-lot owners setting (#72)', function () {
+    $f = FactsBuilder::halfYear()->person(5)->lot(10)->owner(10, 5, '2015-01-01')->build();
+
+    ovCalculator(['vacantLotOwnersOwing' => 'some'])->overview($f);
+})->throws(UnexpectedValueException::class, "Unknown value 'some' for the policy setting 'wh.vacant_lot_owners_owing'.");

@@ -79,7 +79,7 @@ class WorkHoursSeeder extends Seeder
     {
         $lines = [
             'wh.period_months' => '6', 'wh.period_starts' => '1,7',
-            'wh.hours_per_period' => '24', 'wh.hours_per_vacant_lot_period' => '24', 'wh.rate_per_hour' => '25',
+            'wh.hours_per_period' => '24', 'wh.hours_per_vacant_lot_period' => '24', 'wh.vacant_lot_owners_owing' => 'one', 'wh.rate_per_hour' => '25',
             'wh.adult_age' => '18', 'wh.exempt_from_age' => '', 'wh.roles_owing' => 'owner,tenant,family,other',
             'wh.cutoff_days' => '', 'wh.max_hours_per_day' => '16', 'wh.carry_over' => 'vacant_nonresident',
             'wh.household_offset' => 'no', 'wh.bill_to' => 'lot_owner', 'wh.org_billing' => 'all_hours',
