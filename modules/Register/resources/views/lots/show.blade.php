@@ -91,11 +91,13 @@
                 ->values();
             $livingNow = $occupancies->filter(fn ($o) => $o->moved_in->toDateString() <= $today
                 && ($o->moved_out === null || $o->moved_out->toDateString() > $today))->count();
+            $tone = ['teal', 'leaf'][$loop->index % 2];
         @endphp
         {{-- Open by default: a lot has only a few households, and these are what the page is for. --}}
-        <x-collapsible-section :tone="['teal', 'leaf'][$loop->index % 2]" open id="household-{{ $household->id }}"
+        <x-collapsible-section :tone="$tone" open id="household-{{ $household->id }}"
             :summary="$livingNow === 0 ? 'nobody living here' : $livingNow.' living here'">
         <x-slot:heading>Household {{ $household->label }}</x-slot:heading>
+        <x-card :tone="$tone">
         <p class="mb-2 flex flex-wrap items-center gap-2">
             @if ($household->pays_electricity)<x-badge>pays electricity</x-badge>@endif
             @if ($household->does_work_hours)<x-badge>does work hours</x-badge>@endif
@@ -197,6 +199,7 @@
                 </details>
             </div>
         @endcan
+        </x-card>
         </x-collapsible-section>
     @endforeach
 
