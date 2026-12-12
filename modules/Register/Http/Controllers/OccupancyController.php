@@ -31,7 +31,7 @@ class OccupancyController extends Controller
         $today = $this->today();
 
         // After a refused save the form comes back with what was sent: show the help for that role and date.
-        $on = $this->day(old('moved_in'));
+        $on = RoleHelp::dayFor($this->day(old('moved_in')));
         $role = array_key_exists((string) old('role'), Occupancy::ROLES) ? old('role') : 'tenant';
         $workHoursOn = app(ModuleRegistry::class)->isOn('workhours');
         $settingError = $workHoursOn ? $this->settingError($on) : null;
@@ -81,7 +81,7 @@ class OccupancyController extends Controller
         ]);
 
         // Moving in is stopped, never defaulted, when the setting behind the role help is missing.
-        if (app(ModuleRegistry::class)->isOn('workhours') && ($error = $this->settingError($this->day($data['moved_in']))) !== null) {
+        if (app(ModuleRegistry::class)->isOn('workhours') && ($error = $this->settingError(RoleHelp::dayFor($this->day($data['moved_in'])))) !== null) {
             throw ValidationException::withMessages(['setting' => $error]);
         }
 
@@ -256,7 +256,7 @@ class OccupancyController extends Controller
         }
 
         try {
-            $text = RoleHelp::for($role, $this->day($movedIn));
+            $text = RoleHelp::for($role, RoleHelp::dayFor($this->day($movedIn)));
             $missing = false;
         } catch (MissingPolicySetting $e) {
             $text = $e->getMessage();

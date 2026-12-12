@@ -286,29 +286,37 @@ it('turns away an unknown role in the role help', function () {
 
 it('builds the role help from the move-in date, not today', function () {
     movingUser(AccessLevel::Neighbour);
+    movingRolesOwing('owner', '2027-01-01');
     movingRolesOwing('owner,tenant', '2027-06-01');
 
-    $this->get('/register/role-help?role=tenant&moved_in='.bendToday())->assertOk()->assertSee("No policy setting 'wh.roles_owing'");
-    $this->get('/register/role-help?role=tenant&moved_in=2027-06-01')->assertOk()->assertSee('is responsible for work hours');
-    $this->get('/register/role-help?role=tenant&moved_in=2028-01-01')->assertOk()->assertSee('is responsible for work hours');
-    // No date yet: today is used.
-    $this->get('/register/role-help?role=tenant&moved_in=')->assertOk()->assertSee("No policy setting 'wh.roles_owing'");
+    $this->get('/register/role-help?role=tenant&moved_in=2027-03-01')->assertOk()->assertSee('is not responsible for work hours');
+    $this->get('/register/role-help?role=tenant&moved_in=2027-06-01')->assertOk()->assertSee('is responsible for work hours')->assertDontSee('is not responsible');
+    $this->get('/register/role-help?role=tenant&moved_in=2028-01-01')->assertOk()->assertSee('is responsible for work hours')->assertDontSee('is not responsible');
+    // Before the first version, and with no date (today), the first version's roles apply.
+    $this->get('/register/role-help?role=tenant&moved_in=2019-03-15')->assertOk()->assertSee('is not responsible for work hours');
+    $this->get('/register/role-help?role=tenant&moved_in=')->assertOk()->assertSee('is not responsible for work hours');
     $this->get('/register/role-help?role=tenant&moved_in=not-a-date')->assertStatus(422);
 });
 
-it('checks the move-in setting on the move-in date', function () {
+it('records a move-in from before the first Work Contributions version, reading the roles on its start', function () {
     movingUser(AccessLevel::Secretary);
-    movingRolesOwing('owner,tenant', '2027-06-01');
+    movingRolesOwing('owner,tenant', '2027-07-01');
     $household = Household::factory()->create();
 
-    $this->from("/register/households/{$household->id}/move-in")
-        ->post("/register/households/{$household->id}/move-in", newPersonForm(['moved_in' => bendToday()]))
-        ->assertSessionHasErrors('setting');
-    expect(Occupancy::query()->count())->toBe(0);
+    $this->get("/register/households/{$household->id}/move-in")->assertOk()->assertDontSee('No policy setting');
 
-    $this->post("/register/households/{$household->id}/move-in", newPersonForm(['moved_in' => '2027-06-01']))
+    $this->post("/register/households/{$household->id}/move-in", newPersonForm(['moved_in' => '2019-03-15']))
         ->assertSessionHasNoErrors();
-    expect(Occupancy::query()->count())->toBe(1);
+    expect(Occupancy::query()->sole()->moved_in->toDateString())->toBe('2019-03-15');
+});
+
+it('still stops a move-in when no Work Contributions version exists at all', function () {
+    movingUser(AccessLevel::Secretary);
+    $household = Household::factory()->create();
+
+    $this->post("/register/households/{$household->id}/move-in", newPersonForm(['moved_in' => '2019-03-15']))
+        ->assertSessionHasErrors(['setting' => "No policy setting 'wh.roles_owing' in force on 2019-03-15. Add it in a version of its policy under Policies."]);
+    expect(Occupancy::query()->count())->toBe(0);
 });
 
 it('pre-renders the role help for the role that was submitted, after an error', function () {

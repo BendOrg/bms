@@ -45,6 +45,21 @@ class PolicySettings
         return (string) $value;
     }
 
+    /**
+     * The "in effect from" of the first accepted version of the setting's policy, or null when there is none.
+     * A record dated before it (a resident who moved in years ago) reads the setting on this date instead.
+     */
+    public function firstInEffectFrom(string $key): ?string
+    {
+        $first = PolicyVersion::query()
+            ->join('policies', 'policies.id', '=', 'policy_versions.policy_id')
+            ->where('policies.key', $this->registry->find($key)->policy)
+            ->where('policy_versions.status', PolicyVersion::ACCEPTED)
+            ->min('policy_versions.in_effect_from');
+
+        return $first === null ? null : substr((string) $first, 0, 10);
+    }
+
     public function versionInForce(string $policyKey, CarbonInterface|string|null $on = null): ?PolicyVersion
     {
         return PolicyVersion::inForce($this->policies->row($policyKey), $this->dateOf($on));

@@ -3,7 +3,9 @@
 namespace Modules\Register\Register;
 
 use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
 use Modules\Core\Settings\MissingPolicySetting;
+use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Occupancy;
 
 /** The little (i) text beside the role choice, built from the policy setting in force. */
@@ -27,6 +29,21 @@ class RoleHelp
     public static function owing(CarbonInterface $on): array
     {
         return array_values(array_filter(array_map('trim', explode(',', setting('wh.roles_owing', $on)))));
+    }
+
+    /**
+     * The day to read the roles on for a move-in: the move-in date, or the start of the first version of the
+     * Work Contributions Policy when the move-in is earlier, so the roll can hold people who moved in years ago.
+     * With no version at all the move-in date stays, and reading it stops with the usual message.
+     */
+    public static function dayFor(CarbonInterface $movedIn): CarbonInterface
+    {
+        $first = app(PolicySettings::class)->firstInEffectFrom('wh.roles_owing');
+        if ($first === null || $movedIn->toDateString() >= $first) {
+            return $movedIn;
+        }
+
+        return Carbon::createFromFormat('Y-m-d', $first, 'Australia/Sydney')->startOfDay();
     }
 
     /** @throws MissingPolicySetting when no line is in force on the day. */
