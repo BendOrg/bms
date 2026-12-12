@@ -108,6 +108,12 @@ final class WorkHoursSettings
                 return 'The period starts must be distinct months, evenly spaced by the period length: 6 months with 1,7; 3 months with 1,4,7,10; 12 months with 1.';
             }
 
+            // A stored period keeps the version it was minted with, so a version may only start after the latest one.
+            $latest = app(LatestPeriodStart::class)();
+            if ($latest !== null && $inEffectFrom <= $latest) {
+                return "A period starting on {$latest} already uses the version in force then. Choose a start date after {$latest}.";
+            }
+
             if ($inForce !== null) {
                 $oldMonths = trim((string) ($inForce->values()['wh.period_months'] ?? ''));
                 $oldStarts = self::parseStarts((string) ($inForce->values()['wh.period_starts'] ?? ''));
@@ -115,10 +121,6 @@ final class WorkHoursSettings
                 if ($changed && $oldStarts !== null) {
                     if (! self::startsAPeriod($inEffectFrom, $starts) || ! self::startsAPeriod($inEffectFrom, $oldStarts)) {
                         return 'A change of the period pattern must take effect on the first day of a period under both the old and the new pattern.';
-                    }
-                    $latest = app(LatestPeriodStart::class)();
-                    if ($latest !== null && $inEffectFrom <= $latest) {
-                        return "A change of the period pattern must take effect after the start of the latest period ({$latest}).";
                     }
                 }
             }

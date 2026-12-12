@@ -60,7 +60,7 @@ it('refuses a pattern change dated on or before the latest stored period start',
         }
     });
 
-    expect(patternCheck('3', '1,4,7,10', '2027-07-01', $old))->toContain('latest period')
+    expect(patternCheck('3', '1,4,7,10', '2027-07-01', $old))->toBe('A period starting on 2027-07-01 already uses the version in force then. Choose a start date after 2027-07-01.')
         ->and(patternCheck('3', '1,4,7,10', '2028-01-01', $old))->toBeNull();
 });
 
@@ -137,4 +137,36 @@ it('checks the next version again on accept', function () {
     PolicyFixture::accept('work-contributions', wcValues('6', '1,7'), '2027-07-01');
 
     expect(fn () => $drafts->accept($v, $reviewer))->toThrow(Illuminate\Validation\ValidationException::class);
+});
+
+it('refuses any draft, pattern changed or not, starting on or before the latest stored period, on draft and on accept', function () {
+    $this->travelTo('2026-12-12 10:00:00');
+    $drafts = app(Modules\Core\Policies\PolicyDrafts::class);
+    $author = Modules\Core\Models\Contact::factory()->level(Modules\Core\Access\AccessLevel::Treasurer)->create();
+    $reviewer = Modules\Core\Models\Contact::factory()->level(Modules\Core\Access\AccessLevel::Secretary)->create();
+    $policy = app(PolicyRegistry::class)->row('work-contributions');
+    $v1 = PolicyFixture::accept('work-contributions', wcValues('6', '1,7'), '2026-07-01');
+
+    // Entered before the period was stored, accepted after.
+    $early = $drafts->draft($policy, wcFields('2027-07-01'), wcValues('6', '1,7'), null, $author);
+    Modules\WorkHours\Models\WhPeriod::query()->create(['starts_on' => '2027-07-01', 'ends_on' => '2027-12-31', 'policy_version_id' => $v1->id]);
+    $message = 'A period starting on 2027-07-01 already uses the version in force then. Choose a start date after 2027-07-01.';
+    try {
+        $drafts->accept($early, $reviewer);
+        $this->fail('Expected a refusal.');
+    } catch (Illuminate\Validation\ValidationException $e) {
+        expect($e->errors()['draft'][0])->toBe($message);
+    }
+    $drafts->withdraw($early, $author, 'Superseded');
+
+    try {
+        $drafts->draft($policy, wcFields('2027-07-01'), wcValues('6', '1,7'), null, $author);
+        $this->fail('Expected a refusal.');
+    } catch (Illuminate\Validation\ValidationException $e) {
+        expect($e->errors()['draft'][0])->toBe($message);
+    }
+
+    $later = $drafts->draft($policy, wcFields('2027-07-02'), wcValues('6', '1,7'), null, $author);
+    $drafts->accept($later, $reviewer);
+    expect($later->fresh()->status)->toBe(Modules\Core\Models\PolicyVersion::ACCEPTED);
 });
