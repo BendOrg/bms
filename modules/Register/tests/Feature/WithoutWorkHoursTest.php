@@ -93,3 +93,17 @@ it('the lot page still shows the currency line while work hours is on', function
 
     $this->get("/register/lots/{$lot->id}")->assertOk()->assertSee('Work hours currency not recorded');
 });
+
+it('My details shows no work-hours notice or wording while off', function () {
+    [, , $household] = offLot();
+    $me = Contact::factory()->level(AccessLevel::Neighbour)->create();
+    Occupancy::factory()->create(['household_id' => $household->id, 'contact_id' => $me->id, 'role' => 'tenant', 'moved_in' => '2024-01-01', 'moved_out' => null]);
+    $this->actingAs($me);
+    workHoursOff();
+
+    $this->get('/me')->assertOk()
+        ->assertSee('Where you live')
+        ->assertDontSee('Work-hours roles')
+        ->assertDontSee('owes work hours')
+        ->assertDontSee('owe work hours');
+});
