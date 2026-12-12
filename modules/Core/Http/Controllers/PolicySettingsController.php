@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\PolicySetting;
+use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Settings\SettingDefinition;
@@ -18,7 +19,7 @@ use Modules\Core\Settings\SettingRegistry;
 
 class PolicySettingsController extends Controller
 {
-    public function __construct(private readonly SettingRegistry $registry, private readonly PolicySettings $settings) {}
+    public function __construct(private readonly SettingRegistry $registry, private readonly PolicySettings $settings, private readonly ModuleRegistry $modules) {}
 
     public function index()
     {
@@ -28,6 +29,9 @@ class PolicySettingsController extends Controller
 
         $groups = [];
         foreach ($this->registry->byModule() as $module => $definitions) {
+            if (! $this->modules->isOn($module)) {
+                continue;
+            }
             foreach ($definitions as $definition) {
                 try {
                     $now = $this->settings->get($definition->key);
@@ -51,6 +55,7 @@ class PolicySettingsController extends Controller
             throw new ValidationException($base);
         }
         $definition = $this->registry->find($request->string('setting_key')->toString());
+        abort_unless($this->modules->isOn($definition->module), 404);
 
         $data = $request->validate([
             'setting_key' => ['required'],
@@ -96,6 +101,7 @@ class PolicySettingsController extends Controller
     public function withdraw(Request $request, PolicySetting $setting)
     {
         Gate::authorize('manage-settings');
+        abort_unless($this->modules->isOn($this->registry->find($setting->setting_key)->module), 404);
         abort_if($setting->withdrawn_at !== null, 422, 'This line is already withdrawn.');
 
         $data = $request->validate(['reason' => ['required', 'string', 'max:200', fn ($a, $v, $fail) => trim((string) $v) === '' ? $fail('Give a reason for withdrawing this line.') : null]],

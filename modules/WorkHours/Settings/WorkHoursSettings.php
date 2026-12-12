@@ -40,6 +40,8 @@ final class WorkHoursSettings
                 help: 'From the day a person reaches this age they owe hours, counted by days for the rest of that period. Someone with no birthdate counts as an adult.'),
             new SettingDefinition('wh.exempt_from_age', $m, 'Age from which hours are no longer owed', 'number',
                 help: 'From the day a person reaches this age they no longer owe hours. Leave empty for no upper age.'),
+            new SettingDefinition('wh.roles_owing', $m, 'Roles that owe work hours', 'text',
+                help: 'People who live on a lot in one of these roles owe work hours. Comma list of: owner, tenant, family, visitor, house_sitter, other.'),
             new SettingDefinition('wh.cutoff_days', $m, 'Days after a period ends that it stays open', 'number',
                 help: 'How many days after a period ends people can still record hours in it. After that the earliest date that can be recorded is the start of the current period. Leave empty to keep the previous period open.'),
             new SettingDefinition('wh.max_hours_per_day', $m, 'Most hours that can be recorded for one person in a day', 'number',

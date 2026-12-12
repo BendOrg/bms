@@ -11,7 +11,7 @@ it('registers the Register migrations path', function () {
 it('defines the wh.roles_owing policy setting', function () {
     $definition = app(Modules\Core\Settings\SettingRegistry::class)->find('wh.roles_owing');
 
-    expect($definition->module)->toBe('register')
+    expect($definition->module)->toBe('workhours')
         ->and($definition->kind)->toBe('text')
         ->and($definition->label)->toBe('Roles that owe work hours');
 });
