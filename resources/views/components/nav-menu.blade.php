@@ -1,0 +1,24 @@
+@props(['label', 'items' => []])
+@if ($items !== [])
+@php
+    $current = false;
+    foreach ($items as $item) {
+        $href = ltrim($item['href'], '/');
+        if (request()->is($item['pattern'] ?? $href, ...(($item['pattern'] ?? null) === null ? [$href.'/*'] : []))) {
+            $current = true;
+        }
+    }
+@endphp
+<details data-menu class="relative">
+    <summary @if ($current) data-current="true" @endif @class([
+        'flex cursor-pointer list-none items-center gap-1 rounded-lg px-3 py-1.5 text-sm [&::-webkit-details-marker]:hidden',
+        'bg-bend-butter font-semibold text-bend-ink shadow-sm' => $current,
+        'text-white hover:bg-white/15' => ! $current,
+    ])>{{ $label }} <span aria-hidden="true">&#9662;</span></summary>
+    <div class="absolute left-0 top-full z-20 mt-1 flex min-w-48 flex-col gap-0.5 rounded-lg bg-bend-orange p-1 shadow-lg ring-1 ring-white/30">
+        @foreach ($items as $item)
+            <x-nav-link :href="$item['href']" :pattern="$item['pattern'] ?? null" class="block whitespace-nowrap">{{ $item['label'] }}</x-nav-link>
+        @endforeach
+    </div>
+</details>
+@endif

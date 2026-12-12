@@ -1,4 +1,5 @@
 import htmx from 'htmx.org';
+import './menu';
 import './print';
 import './sections';
 import './setting-lines';
