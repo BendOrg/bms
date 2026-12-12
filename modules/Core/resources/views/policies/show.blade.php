@@ -30,18 +30,14 @@
             <form method="POST" action="/policies/{{ $policy->key }}" @if ($editFailed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
                 @csrf @method('PATCH')
                 <input type="hidden" name="form" value="edit">
-                @if ($policy->kind === 'document')
-                    <x-input name="title" label="Title" required maxlength="80" full :value="$editFailed ? old('title') : $policy->title" :error="$editFailed ? $errors->first('title') : null" />
-                @endif
+                <x-input name="title" label="Title" required maxlength="80" full :value="$editFailed ? old('title') : $policy->title" :error="$editFailed ? $errors->first('title') : null" />
                 <x-input name="description" type="textarea" label="Description" maxlength="1000" rows="3" full :error="$editFailed ? $errors->first('description') : null">{{ $editFailed ? old('description') : $policy->description }}</x-input>
-                @if ($policy->kind === 'document')
-                    @php($signedNow = $editFailed ? old('signed_by') : $policy->signed_by)
+                @php($signedNow = $editFailed ? old('signed_by') : $policy->signed_by)
                     <x-input name="signed_by" type="select" label="Who signs it" :error="$editFailed ? $errors->first('signed_by') : null">
                         @foreach (['nobody' => 'Nobody signs it', 'everyone' => 'Every resident and carer', 'invoice_recipients' => 'The person who receives a household\'s bills'] as $value => $label)
                             <option value="{{ $value }}" @selected($signedNow === $value)>{{ $label }}</option>
                         @endforeach
                     </x-input>
-                @endif
                 <div><x-button>Save</x-button></div>
             </form>
         </x-collapsible-section>

@@ -215,3 +215,41 @@ it('stores a document draft file and lists it', function () {
     Storage::disk('local')->assertExists('policies/doc-pet-policy/version-1.pdf');
     $this->get('/policies/doc-pet-policy')->assertSee('/policies/doc-pet-policy/versions/1/file', false);
 });
+
+it('lets the Treasurer retitle a settings policy and change who signs it, and keeps it when the row is read again', function () {
+    $this->actingAs(policy_user(AccessLevel::Treasurer));
+
+    $this->patch('/policies/work-contributions', ['title' => 'Work Hours Policy', 'description' => 'Hours owed', 'signed_by' => 'everyone'])
+        ->assertRedirect('/policies/work-contributions');
+    $this->patch('/policies/bms-application', ['title' => 'BMS Application Policy', 'description' => '', 'signed_by' => 'invoice_recipients'])
+        ->assertRedirect('/policies/bms-application');
+
+    $registry = app(PolicyRegistry::class);
+    expect($registry->row('work-contributions')->title)->toBe('Work Hours Policy')
+        ->and($registry->row('work-contributions')->signed_by)->toBe('everyone')
+        ->and($registry->row('bms-application')->signed_by)->toBe('invoice_recipients');
+
+    $this->patch('/policies/bms-application', ['title' => str_repeat('x', 81), 'description' => '', 'signed_by' => 'bogus'])
+        ->assertSessionHasErrors(['title', 'signed_by']);
+});
+
+it('pins the gate on every policy route', function (string $level, string $method, string $path, array $data) {
+    $treasurer = policy_user(AccessLevel::Treasurer);
+    app(PolicyDrafts::class)->draft(app(PolicyRegistry::class)->row('bms-application'),
+        ['adopted_on' => '2026-12-01', 'adopted_by' => 'CC', 'in_effect_from' => '2027-01-01', 'note' => 'D'],
+        ['core.former_resident_months' => '5', 'core.levels_not_leaving' => ''], null, $treasurer);
+
+    $this->actingAs(policy_user(AccessLevel::from($level)))->call($method, $path, $data)->assertForbidden();
+})->with([
+    'resident index' => ['neighbour', 'GET', '/policies', []],
+    'resident show' => ['neighbour', 'GET', '/policies/bms-application', []],
+    'resident version' => ['neighbour', 'GET', '/policies/bms-application/versions/1', []],
+    'secretary create' => ['secretary', 'POST', '/policies', ['title' => 'Pets', 'description' => '', 'signed_by' => 'nobody']],
+    'secretary edit' => ['secretary', 'PATCH', '/policies/bms-application', ['title' => 'T', 'description' => '', 'signed_by' => 'nobody']],
+    'secretary draft' => ['secretary', 'POST', '/policies/bms-application/drafts', ['adopted_on' => '2026-12-01']],
+    'bookkeeper accept' => ['bookkeeper', 'POST', '/policies/bms-application/versions/1/accept', []],
+    'bookkeeper reject' => ['bookkeeper', 'POST', '/policies/bms-application/versions/1/reject', ['reason' => 'No']],
+    'resident accept' => ['neighbour', 'POST', '/policies/bms-application/versions/1/accept', []],
+    'resident reject' => ['neighbour', 'POST', '/policies/bms-application/versions/1/reject', ['reason' => 'No']],
+    'resident withdraw' => ['neighbour', 'POST', '/policies/bms-application/versions/1/withdraw', ['reason' => 'No']],
+]);

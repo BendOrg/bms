@@ -105,24 +105,22 @@ class PoliciesController extends Controller
         Gate::authorize('draft-policies');
         $policy = $this->lookup->find($key);
 
-        $rules = ['description' => ['nullable', 'string', 'max:1000']];
-        if ($policy->kind === Policy::DOCUMENT) {
-            $rules['title'] = ['required', 'string', 'max:80'];
-            $rules['signed_by'] = ['required', Rule::in(PolicyDefinition::SIGNED_BY)];
-        }
-        $data = $request->validate($rules, [
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:80'],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'signed_by' => ['required', Rule::in(PolicyDefinition::SIGNED_BY)],
+        ], [
             'title.required' => 'Give the policy a title.',
             'title.max' => 'The title can be at most 80 characters.',
+            'signed_by.required' => 'Say who signs it.',
             'signed_by.in' => 'Choose who signs it from the list.',
         ]);
 
+        // The declaration in code only gives the starting values; from here the row is ours to change.
         $policy = $this->lookup->save($policy);
-        // A settings policy keeps the title and signing its module declared; only the description is ours to write.
-        if ($policy->kind === Policy::DOCUMENT) {
-            $policy->title = trim($data['title']);
-            $policy->signed_by = $data['signed_by'];
-        }
+        $policy->title = trim($data['title']);
         $policy->description = trim((string) ($data['description'] ?? ''));
+        $policy->signed_by = $data['signed_by'];
         $policy->save();
 
         return redirect("/policies/{$policy->key}")->with('status', 'The policy details were saved.');
