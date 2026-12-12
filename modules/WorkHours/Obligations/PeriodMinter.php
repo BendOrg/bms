@@ -30,6 +30,9 @@ class PeriodMinter
 {
     public const POLICY = 'work-contributions';
 
+    /** How far ahead periods are worked out; a technical bound, so a far-off date costs nothing. */
+    public const MONTHS_AHEAD = 24;
+
     public function __construct(
         private readonly PolicySettings $settings,
         private readonly PolicyRegistry $policies,
@@ -40,6 +43,9 @@ class PeriodMinter
         $day = $this->day($date);
         $today = CarbonImmutable::today(config('app.timezone'));
 
+        if ($day > $today->addMonthsNoOverflow(self::MONTHS_AHEAD)) {
+            throw PeriodTooFarAhead::on($day, self::MONTHS_AHEAD);
+        }
         if ($day > $today) {
             return $this->future($day, $today);
         }

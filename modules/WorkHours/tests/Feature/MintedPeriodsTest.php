@@ -12,6 +12,7 @@ use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Models\WhPeriod;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodMinter;
+use Modules\WorkHours\Obligations\PeriodTooFarAhead;
 use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\tests\Feature\RulesFixture;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -187,4 +188,24 @@ it('shows no previous link on the first period', function () {
     $this->actingAs($treasurer)->get('/work-hours')
         ->assertOk()
         ->assertDontSee('period=2016-01-01');
+});
+
+it('has no period more than 24 months ahead, and answers that quickly', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-02-10 09:00'));
+    $calendar = app(PeriodCalendar::class);
+
+    $started = microtime(true);
+    expect(fn () => $calendar->fromKey('2037-01-01'))->toThrow(NotFoundHttpException::class)
+        ->and(fn () => $calendar->containing('9999-01-01'))->toThrow(PeriodTooFarAhead::class, 'at most 24 months ahead')
+        ->and(microtime(true) - $started)->toBeLessThan(2.0);
+
+    $next = $calendar->next($calendar->containing('2027-02-10'));
+    expect($next->key())->toBe('2027-07-01')->and($next->id)->toBeNull();
+});
+
+it('answers 404 for a period page far ahead', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-02-10 09:00'));
+    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create(['details_confirmed_at' => now()]);
+
+    $this->actingAs($treasurer)->get('/work-hours/periods/9999-01-01')->assertNotFound();
 });

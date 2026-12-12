@@ -20,7 +20,10 @@ class PeriodCalendar
         $this->minter = new PeriodMinter($settings, app(PolicyRegistry::class));
     }
 
-    /** @throws NoPeriodBefore for a date before the first version of the Work Contributions Policy */
+    /**
+     * @throws NoPeriodBefore for a date before the first version of the Work Contributions Policy
+     * @throws PeriodTooFarAhead (a 404) for a date more than PeriodMinter::MONTHS_AHEAD months after today
+     */
     public function containing(CarbonImmutable|string $date): Period
     {
         return $this->minter->periodFor($this->day($date));

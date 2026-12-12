@@ -5,6 +5,8 @@ namespace Modules\WorkHours\Console;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Modules\Core\Modules\ModuleRegistry;
+use Modules\Core\Settings\MissingPolicySetting;
+use Modules\WorkHours\Obligations\NoPeriodBefore;
 use Modules\WorkHours\Obligations\PeriodMinter;
 
 /**
@@ -26,7 +28,14 @@ class MintPeriods extends Command
             return self::SUCCESS;
         }
 
-        $period = $minter->periodFor(CarbonImmutable::today(config('app.timezone')));
+        try {
+            $period = $minter->periodFor(CarbonImmutable::today(config('app.timezone')));
+        } catch (MissingPolicySetting|NoPeriodBefore $e) {
+            // Expected before the first Work Contributions version: one line, no stack trace.
+            $this->error($e->getMessage());
+
+            return self::FAILURE;
+        }
 
         $this->info('Work-hours periods are stored through '.$period->end->toDateString().'.');
 
