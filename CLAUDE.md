@@ -21,7 +21,7 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 - `sail pest` runs the tests. Feature tests that render `@vite` need `sail npm run build` first (they need the manifest).
 - `sail npm run dev` runs Vite; `sail npm run build` builds assets.
 - `sail npm run typecheck` runs the TypeScript check. It must pass before you commit.
-- `sail artisan migrate:fresh --seed` rebuilds the local database with eight made-up log-ins, one for each access level except Former resident, and nothing else.
+- `sail artisan migrate:fresh --seed` rebuilds the local database with eight made-up log-ins, one for each access level except Former resident, and an accepted first version of the two settings policies (BMS Application, Work Contributions), in effect from 1 July 2016.
 - `sail artisan db:seed --class=DemoSeeder` adds the made-up contacts, register and work hours on top.
 
 ## Workflow
@@ -38,7 +38,7 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 
 ## Rules every module follows
 
-1. **No rule values in code.** Hours owed, rates, pay-by days, approval limits and the like are dated policy settings, each with a start date and the decision that set it. A missing setting stops with a clear message; never fall back to a default.
+1. **No rule values in code.** Hours owed, rates, pay-by days, approval limits and the like are settings in a policy version. A version holds every setting of its policy, is reviewed by a second person, and records its dates (adopted, accepted, in effect from) and the decision behind it. Only a policy's first version may start in the past. A missing setting stops with a clear message; never fall back to a default.
 2. **Every change writes an audit entry.** The audit trail is append-only. Each entry carries a SHA-256 fingerprint of itself and the previous entry. Updating or deleting an entry throws.
 3. **Never delete.** Withdraw a record with a reason instead.
 4. **No database triggers**, anywhere. Shared hosting may not allow them. The application keeps the trail unchangeable.
@@ -54,7 +54,7 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 
 ## Code layout
 
-Each module keeps its models, controllers, views, migrations and tests together, so people on different modules rarely touch the same files. Shared parts (log-ins and access levels, policy settings, audit trail) sit in their own area that every module uses. Each module lives in `modules/<Name>/` with these folders: `Models`, `Http/Controllers`, `Http/Middleware`, `Console`, `Mail`, `Policies`, `Settings`, `Seeders`, `database/migrations`, `database/factories`, `resources/views`, `routes/web.php` and `tests/{Unit,Feature}`. The namespace is `Modules\<Name>\` and views are used as `<name>::view`. Each module has one service provider, registered in `bootstrap/providers.php`; copy it from `modules/Core/CoreServiceProvider.php`. Do not invent a second layout.
+Each module keeps its models, controllers, views, migrations and tests together, so people on different modules rarely touch the same files. Shared parts (log-ins and access levels, policies and their versions, audit trail) sit in their own area that every module uses. Each module lives in `modules/<Name>/` with these folders: `Models`, `Http/Controllers`, `Http/Middleware`, `Console`, `Mail`, `Policies`, `Settings`, `Seeders`, `database/migrations`, `database/factories`, `resources/views`, `routes/web.php` and `tests/{Unit,Feature}`. The namespace is `Modules\<Name>\` and views are used as `<name>::view`. Each module has one service provider, registered in `bootstrap/providers.php`; copy it from `modules/Core/CoreServiceProvider.php`. Do not invent a second layout.
 
 ## Front end
 
