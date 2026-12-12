@@ -201,6 +201,14 @@ The address is the one on the block, as the audit trail shows it (for IPv6, the 
 
 The breached-password check asks Have I Been Pwned for the first five characters of the password's SHA-1 hash, never the password itself. If the service cannot be reached, Laravel lets the password through rather than stopping the resident; the length rule still applies.
 
+## Switching modules (#75)
+
+A new installation starts with every module on. The Treasurer switches an optional module (work hours today) off or on under Admin, then Modules (`/modules`), with a short note such as the general meeting's decision. Core and Register are always on.
+
+Switching a module off hides it everywhere: its pages answer "not found", and its menu entry, permissions, policy settings and the parts other pages show for it disappear. Nothing is deleted. Switching it back on shows everything again as it was, records made before the switch included. Every switch is a new row in `module_switches` and an entry in the audit trail; rows are never edited.
+
+The deploy runs the `module_switches` migration; no setting or seeder is needed, because a module with no switch row is on.
+
 ## Setting up a new environment
 
 Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/bms-staging.bend.org.au/public`) and production (`bms.bend.org.au`, document root `~/bms-production.bend.org.au/public`). Until the secrets are set, the deploy fails at its first step and names the missing ones. `APP_ROOT` below means `~/bms-staging.bend.org.au` or `~/bms-production.bend.org.au`.
