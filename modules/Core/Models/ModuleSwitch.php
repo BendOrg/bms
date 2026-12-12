@@ -1,0 +1,37 @@
+<?php
+
+namespace Modules\Core\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use LogicException;
+use Modules\Core\Models\Concerns\RecordsAudit;
+
+/**
+ * One switch of a module, on or off, with the reason. Rows are only added: the next switch
+ * supersedes the last, and the highest id for a module decides its state (#75).
+ */
+class ModuleSwitch extends Model
+{
+    use RecordsAudit;
+
+    protected $table = 'module_switches';
+
+    protected $guarded = [];
+
+    protected string $auditModule = 'core';
+
+    /** The module's name for the audit summary; set by the registry when it makes the row. */
+    public ?string $moduleName = null;
+
+    protected static function booted(): void
+    {
+        static::updating(function () {
+            throw new LogicException('Module switches are never edited; switch the module again.');
+        });
+    }
+
+    public function auditSummary(string $action): string
+    {
+        return ($this->moduleName ?? $this->module).' switched '.$this->state.': '.$this->note;
+    }
+}

@@ -1,0 +1,79 @@
+<?php
+
+namespace Modules\Core\Modules;
+
+use Illuminate\Support\Facades\Auth;
+use InvalidArgumentException;
+use Modules\Core\Models\ModuleSwitch;
+
+/**
+ * Knows which modules exist and whether each is switched on. A module with no switch row is on.
+ */
+class ModuleRegistry
+{
+    /** @var array<string, ModuleDefinition> */
+    private array $definitions = [];
+
+    /** @var array<string, string>|null newest state per module, loaded once per request */
+    private ?array $states = null;
+
+    public function define(ModuleDefinition $definition): void
+    {
+        $this->definitions[$definition->key] = $definition;
+    }
+
+    /** @return array<string, ModuleDefinition> */
+    public function all(): array
+    {
+        return $this->definitions;
+    }
+
+    /** True for a key nobody defined, so checks for Core and Register are harmless. */
+    public function isOn(string $key): bool
+    {
+        if (! isset($this->definitions[$key])) {
+            return true;
+        }
+
+        return ($this->states()[$key] ?? 'on') === 'on';
+    }
+
+    public function switchTo(string $key, bool $on, string $note): ModuleSwitch
+    {
+        $definition = $this->definitions[$key] ?? throw new InvalidArgumentException("There is no module \"{$key}\".");
+        $note = trim($note);
+        if ($note === '') {
+            throw new InvalidArgumentException('Say why the module is being switched.');
+        }
+
+        $switch = new ModuleSwitch;
+        $switch->forceFill([
+            'module' => $key,
+            'state' => $on ? 'on' : 'off',
+            'note' => $note,
+            'created_by' => Auth::id(),
+        ]);
+        $switch->moduleName = $definition->name;
+        $switch->save();
+
+        $this->forget();
+
+        return $switch;
+    }
+
+    public function forget(): void
+    {
+        $this->states = null;
+    }
+
+    /** @return array<string, string> */
+    private function states(): array
+    {
+        if ($this->states === null) {
+            $newest = ModuleSwitch::query()->selectRaw('max(id)')->groupBy('module');
+            $this->states = ModuleSwitch::query()->whereIn('id', $newest)->pluck('state', 'module')->all();
+        }
+
+        return $this->states;
+    }
+}
