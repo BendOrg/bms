@@ -1,0 +1,217 @@
+<?php
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\Contact;
+use Modules\Core\Models\Policy;
+use Modules\Core\Models\PolicyVersion;
+use Modules\Core\Modules\ModuleRegistry;
+use Modules\Core\Policies\PolicyDrafts;
+use Modules\Core\Policies\PolicyRegistry;
+use Tests\Support\PolicyFixture;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    $this->travelTo('2026-12-12 10:00:00');
+    Storage::fake('local');
+});
+
+function policy_user(AccessLevel $level): Contact
+{
+    return Contact::factory()->level($level)->create();
+}
+
+function policy_draft_post(array $over = []): array
+{
+    return array_merge([
+        'form' => 'draft',
+        'adopted_on' => '2026-12-01',
+        'adopted_by' => 'Community Council',
+        'in_effect_from' => '2027-01-01',
+        'note' => 'Decision 12',
+        'values' => ['core.former_resident_months' => '6', 'core.levels_not_leaving' => 'auditor'],
+    ], $over);
+}
+
+it('lets the Secretary see the index and the Admin entry, and refuses a resident', function () {
+    $this->actingAs(policy_user(AccessLevel::Secretary))->get('/policies')->assertOk()
+        ->assertSee('BMS Application Policy')->assertSee('href="/policies"', false);
+    $this->actingAs(policy_user(AccessLevel::Secretary))->get('/me')->assertSee('href="/policies"', false)->assertDontSee('href="/settings"', false);
+
+    $this->actingAs(policy_user(AccessLevel::Neighbour))->get('/policies')->assertForbidden();
+});
+
+it('answers 404 on the old settings page', function () {
+    $this->actingAs(policy_user(AccessLevel::Treasurer))->get('/settings')->assertNotFound();
+});
+
+it('creates a document policy with a key from its title and refuses a duplicate', function () {
+    $this->actingAs(policy_user(AccessLevel::Treasurer));
+
+    $this->post('/policies', ['title' => 'Pet Policy', 'description' => 'Pets at Bend', 'signed_by' => 'everyone'])
+        ->assertRedirect('/policies/doc-pet-policy');
+
+    $policy = Policy::query()->where('key', 'doc-pet-policy')->firstOrFail();
+    expect($policy->kind)->toBe(Policy::DOCUMENT)->and($policy->signed_by)->toBe('everyone')->and($policy->module)->toBeNull()
+        ->and($policy->versions()->count())->toBe(0);
+
+    $this->post('/policies', ['title' => 'Pet policy', 'description' => '', 'signed_by' => 'nobody'])
+        ->assertSessionHasErrors('title');
+    expect(Policy::query()->where('kind', Policy::DOCUMENT)->count())->toBe(1);
+
+    $this->get('/policies')->assertSee('Pet Policy');
+});
+
+it('does not let someone who cannot draft create a policy', function () {
+    $this->actingAs(policy_user(AccessLevel::Secretary))
+        ->post('/policies', ['title' => 'Pet Policy', 'description' => '', 'signed_by' => 'nobody'])->assertForbidden();
+    expect(Policy::query()->count())->toBe(0);
+});
+
+it('offers New policy only to someone who may draft', function () {
+    $this->actingAs(policy_user(AccessLevel::Treasurer))->get('/policies')->assertSee('New policy');
+    $this->actingAs(policy_user(AccessLevel::Auditor))->get('/policies')->assertDontSee('New policy');
+});
+
+it('lets the author edit the title, description and signing of a document policy', function () {
+    $this->actingAs(policy_user(AccessLevel::Treasurer));
+    $this->post('/policies', ['title' => 'Pet Policy', 'description' => '', 'signed_by' => 'nobody']);
+
+    $this->patch('/policies/doc-pet-policy', ['title' => 'Pets at Bend', 'description' => 'New text', 'signed_by' => 'invoice_recipients'])
+        ->assertRedirect('/policies/doc-pet-policy');
+
+    $policy = Policy::query()->where('key', 'doc-pet-policy')->firstOrFail();
+    expect($policy->title)->toBe('Pets at Bend')->and($policy->signed_by)->toBe('invoice_recipients');
+});
+
+it('downloads a version file for the Auditor and refuses a resident', function () {
+    $treasurer = policy_user(AccessLevel::Treasurer);
+    $policy = Policy::create(['key' => 'doc-pets', 'kind' => Policy::DOCUMENT, 'title' => 'Pets', 'description' => '', 'signed_by' => 'nobody']);
+    app(PolicyDrafts::class)->draft($policy, ['adopted_on' => '2026-12-01', 'adopted_by' => 'CC', 'in_effect_from' => '2027-01-01', 'note' => 'D1'], [],
+        UploadedFile::fake()->create('pets.pdf', 100, 'application/pdf'), $treasurer);
+
+    $this->actingAs(policy_user(AccessLevel::Neighbour))->get('/policies/doc-pets/versions/1/file')->assertForbidden();
+    $this->actingAs(policy_user(AccessLevel::Auditor))->get('/policies/doc-pets/versions/1/file')->assertOk()
+        ->assertHeader('content-type', 'application/pdf');
+});
+
+it('answers 404 for a file that does not exist', function () {
+    $policy = Policy::create(['key' => 'doc-pets', 'kind' => Policy::DOCUMENT, 'title' => 'Pets', 'description' => '', 'signed_by' => 'nobody']);
+    PolicyFixture::accept('bms-application', ['core.former_resident_months' => '6', 'core.levels_not_leaving' => ''], '2016-07-01');
+
+    $this->actingAs(policy_user(AccessLevel::Auditor))->get('/policies/bms-application/versions/1/file')->assertNotFound();
+    $this->get('/policies/doc-pets/versions/9')->assertNotFound();
+    $this->get('/policies/nothing')->assertNotFound();
+});
+
+it('hides the policy of a module that is switched off, and answers 404 on all its routes', function () {
+    $this->actingAs(policy_user(AccessLevel::Treasurer));
+    PolicyFixture::accept('work-contributions', ['wh.hours_per_period' => '10'], '2016-07-01');
+
+    $this->get('/policies')->assertSee('Work Contributions Policy');
+    $this->get('/policies/work-contributions')->assertOk();
+
+    app(ModuleRegistry::class)->switchTo('workhours', false, 'Test');
+
+    $this->get('/policies')->assertDontSee('Work Contributions Policy')->assertSee('BMS Application Policy');
+    $this->get('/policies/work-contributions')->assertNotFound();
+    $this->get('/policies/work-contributions/versions/1')->assertNotFound();
+    $this->get('/policies/work-contributions/versions/1/file')->assertNotFound();
+    $this->post('/policies/work-contributions/drafts', policy_draft_post())->assertNotFound();
+    $this->patch('/policies/work-contributions', ['description' => 'x'])->assertNotFound();
+    $this->post('/policies/work-contributions/versions/1/accept')->assertNotFound();
+    $this->post('/policies/work-contributions/versions/1/reject', ['reason' => 'x'])->assertNotFound();
+    $this->post('/policies/work-contributions/versions/1/withdraw', ['reason' => 'x'])->assertNotFound();
+});
+
+it('prefills the new draft form from the version in force', function () {
+    PolicyFixture::accept('bms-application', ['core.former_resident_months' => '7', 'core.levels_not_leaving' => 'auditor,bookkeeper'], '2016-07-01');
+
+    $html = $this->actingAs(policy_user(AccessLevel::Treasurer))->get('/policies/bms-application')->assertOk()->getContent();
+
+    expect($html)->toMatch('/name="values\[core\.former_resident_months\]"[^>]*value="7"/')
+        ->and($html)->toMatch('/name="values\[core\.levels_not_leaving\]"[^>]*value="auditor,bookkeeper"/')
+        ->and($html)->toContain('New draft');
+});
+
+it('shows a settings policy list with the version in force, a waiting version and an open draft', function () {
+    PolicyFixture::accept('bms-application', ['core.former_resident_months' => '3', 'core.levels_not_leaving' => ''], '2016-07-01');
+    PolicyFixture::accept('bms-application', ['core.former_resident_months' => '4', 'core.levels_not_leaving' => ''], '2027-03-01');
+    app(PolicyDrafts::class)->draft(app(PolicyRegistry::class)->row('bms-application'),
+        ['adopted_on' => '2026-12-01', 'adopted_by' => 'CC', 'in_effect_from' => '2027-06-01', 'note' => 'D'],
+        ['core.former_resident_months' => '5', 'core.levels_not_leaving' => ''], null, policy_user(AccessLevel::Treasurer));
+
+    $this->actingAs(policy_user(AccessLevel::Auditor))->get('/policies')->assertOk()
+        ->assertSee('Version 1')->assertSee('1 Jul 2016')
+        ->assertSee('Version 2 takes effect 1 Mar 2027')
+        ->assertSee('Draft: version 3');
+});
+
+it('lets the Treasurer draft and the Secretary accept, and the page shows Accepted with today\'s date', function () {
+    $this->actingAs(policy_user(AccessLevel::Treasurer))->post('/policies/bms-application/drafts', policy_draft_post())
+        ->assertRedirect('/policies/bms-application/versions/1');
+
+    $version = PolicyVersion::query()->firstOrFail();
+    expect($version->status)->toBe(PolicyVersion::DRAFT)->and($version->values())->toBe(['core.former_resident_months' => '6', 'core.levels_not_leaving' => 'auditor']);
+
+    $this->get('/policies/bms-application/versions/1')->assertOk()->assertDontSee('>Accept<', false)->assertSee('Withdraw draft');
+
+    $this->actingAs(policy_user(AccessLevel::Secretary))->get('/policies/bms-application/versions/1')->assertSee('>Accept<', false)->assertSee('Reject');
+    $this->post('/policies/bms-application/versions/1/accept')->assertRedirect('/policies/bms-application/versions/1');
+
+    $this->get('/policies/bms-application/versions/1')->assertSee('Accepted')->assertSee('12 Dec 2026');
+    expect($version->fresh()->status)->toBe(PolicyVersion::ACCEPTED);
+});
+
+it('sends a bad draft back with its errors and keeps what was typed', function () {
+    $this->actingAs(policy_user(AccessLevel::Treasurer))->from('/policies/bms-application')
+        ->post('/policies/bms-application/drafts', policy_draft_post(['in_effect_from' => '2020-01-01', 'values' => ['core.former_resident_months' => 'abc', 'core.levels_not_leaving' => '']]))
+        ->assertRedirect('/policies/bms-application')->assertSessionHasErrors(['in_effect_from', 'values.core.former_resident_months']);
+
+    $html = $this->actingAs(policy_user(AccessLevel::Treasurer))->followingRedirects()->from('/policies/bms-application')
+        ->post('/policies/bms-application/drafts', policy_draft_post(['in_effect_from' => '2020-01-01', 'values' => ['core.former_resident_months' => 'abc', 'core.levels_not_leaving' => '']]))
+        ->getContent();
+    expect($html)->toContain('value="abc"')->and($html)->toContain('data-return-here')
+        ->and($html)->toMatch('/<details data-section open[^>]*id="new-draft"/');
+});
+
+it('rejects with a reason and shows it; the author cannot reject their own draft', function () {
+    $treasurer = policy_user(AccessLevel::Treasurer);
+    $this->actingAs($treasurer)->post('/policies/bms-application/drafts', policy_draft_post());
+
+    $this->post('/policies/bms-application/versions/1/reject', ['reason' => 'Nope'])->assertSessionHasErrors('draft');
+
+    $this->actingAs(policy_user(AccessLevel::Secretary))->from('/policies/bms-application/versions/1')
+        ->post('/policies/bms-application/versions/1/reject', ['reason' => ''])->assertSessionHasErrors('reason');
+    $this->post('/policies/bms-application/versions/1/reject', ['reason' => 'Wrong months'])->assertRedirect();
+
+    $this->get('/policies/bms-application/versions/1')->assertSee('Rejected')->assertSee('Wrong months');
+});
+
+it('lets the author withdraw a draft with a reason', function () {
+    $this->actingAs(policy_user(AccessLevel::Treasurer))->post('/policies/bms-application/drafts', policy_draft_post());
+    $this->post('/policies/bms-application/versions/1/withdraw', ['reason' => 'Changed our mind'])->assertRedirect();
+
+    expect(PolicyVersion::query()->firstOrFail()->status)->toBe(PolicyVersion::WITHDRAWN);
+});
+
+it('shows a settings version\'s values with labels, keys and help', function () {
+    PolicyFixture::accept('bms-application', ['core.former_resident_months' => '3', 'core.levels_not_leaving' => ''], '2016-07-01');
+
+    $this->actingAs(policy_user(AccessLevel::Auditor))->get('/policies/bms-application/versions/1')->assertOk()
+        ->assertSee('core.former_resident_months')->assertSee('Test decision')->assertDontSee('Accept<', false);
+});
+
+it('stores a document draft file and lists it', function () {
+    $this->actingAs(policy_user(AccessLevel::Treasurer));
+    $this->post('/policies', ['title' => 'Pet Policy', 'description' => '', 'signed_by' => 'nobody']);
+
+    $this->post('/policies/doc-pet-policy/drafts', array_merge(policy_draft_post(), ['values' => [], 'file' => UploadedFile::fake()->create('p.pdf', 50, 'application/pdf')]))
+        ->assertRedirect('/policies/doc-pet-policy/versions/1');
+
+    Storage::disk('local')->assertExists('policies/doc-pet-policy/version-1.pdf');
+    $this->get('/policies/doc-pet-policy')->assertSee('/policies/doc-pet-policy/versions/1/file', false);
+});

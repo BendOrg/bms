@@ -5,7 +5,8 @@ use Modules\Core\Http\Controllers\AuditTrailController;
 use Modules\Core\Http\Controllers\IpBlockController;
 use Modules\Core\Http\Controllers\LoginController;
 use Modules\Core\Http\Controllers\ModulesController;
-use Modules\Core\Http\Controllers\PolicySettingsController;
+use Modules\Core\Http\Controllers\PoliciesController;
+use Modules\Core\Http\Controllers\PolicyVersionsController;
 use Modules\Core\Http\Controllers\SetPasswordController;
 use Modules\Core\Http\Middleware\RefuseBlockedIp;
 
@@ -18,9 +19,16 @@ Route::middleware(RefuseBlockedIp::class)->group(function () {
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
 Route::middleware('auth')->group(function () {
-    Route::get('/settings', [PolicySettingsController::class, 'index']);
-    Route::post('/settings', [PolicySettingsController::class, 'store']);
-    Route::patch('/settings/{setting}/withdraw', [PolicySettingsController::class, 'withdraw']);
+    Route::get('/policies', [PoliciesController::class, 'index']);
+    Route::post('/policies', [PoliciesController::class, 'store']);
+    Route::get('/policies/{key}', [PoliciesController::class, 'show']);
+    Route::patch('/policies/{key}', [PoliciesController::class, 'update']);
+    Route::post('/policies/{key}/drafts', [PolicyVersionsController::class, 'draft']);
+    Route::get('/policies/{key}/versions/{number}', [PolicyVersionsController::class, 'show'])->whereNumber('number');
+    Route::post('/policies/{key}/versions/{number}/accept', [PolicyVersionsController::class, 'accept'])->whereNumber('number');
+    Route::post('/policies/{key}/versions/{number}/reject', [PolicyVersionsController::class, 'reject'])->whereNumber('number');
+    Route::post('/policies/{key}/versions/{number}/withdraw', [PolicyVersionsController::class, 'withdraw'])->whereNumber('number');
+    Route::get('/policies/{key}/versions/{number}/file', [PolicyVersionsController::class, 'file'])->whereNumber('number');
 
     Route::get('/modules', [ModulesController::class, 'index']);
     Route::post('/modules/{key}/switch', [ModulesController::class, 'switch']);

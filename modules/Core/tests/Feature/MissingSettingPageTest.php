@@ -12,7 +12,7 @@ it('shows a plain page, not a stack trace, when a setting is missing', function 
         ->assertStatus(503)
         ->assertSee('wh.hours_per_period')
         ->assertSee('2027-01-01')
-        ->assertSee('Policy settings')
+        ->assertSee('Policies')
         ->assertDontSee('Stack trace')
         ->assertDontSee('MissingPolicySetting');
 });

@@ -130,7 +130,7 @@ it('shows a plain 503 naming both settings when they do not fit', function () {
         ->assertSee('wh.period_months')
         ->assertSee('wh.period_starts')
         ->assertSee('2027-02-01')
-        ->assertSee('Policy settings')
+        ->assertSee('under Policies')
         ->assertSee('The period settings do not fit together')
         ->assertDontSee('A policy setting is missing')
         ->assertDontSee('Stack trace');

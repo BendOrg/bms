@@ -63,9 +63,8 @@ it('stops, naming the keys, when a line has a setting no policy defines', functi
 });
 
 it('keeps old PolicySetting lines out of seeders and tests', function () {
-    // Allowed: this file (feeds the move), PolicySettingsTest (tests the old model), ModuleOffTest (old page, until Task 4),
-    // PolicySettingsPageTest and SupersedeSettingTest (tests of the old page, removed with it in Task 4).
-    $allowed = ['MoveSettingLinesTest.php', 'PolicySettingsTest.php', 'ModuleOffTest.php', 'PolicySettingsPageTest.php', 'SupersedeSettingTest.php'];
+    // Allowed: this file (feeds the move) and PolicySettingsTest (tests the old model).
+    $allowed = ['MoveSettingLinesTest.php', 'PolicySettingsTest.php'];
     $found = [];
     foreach (array_merge(glob(base_path('modules/*/Seeders/*.php')), glob(base_path('modules/*/tests/*/*.php'))) as $file) {
         if (str_contains(file_get_contents($file), 'new PolicySetting') && ! in_array(basename($file), $allowed, true)) {

@@ -9,7 +9,7 @@ use Modules\WorkHours\Obligations\LatestPeriodStart;
 
 /**
  * The dated policy settings the work-hours module reads. They hold no values:
- * the values are dated lines the Treasurer adds under Policy settings.
+ * the values sit in the versions of the policy, entered under Policies.
  */
 final class WorkHoursSettings
 {
