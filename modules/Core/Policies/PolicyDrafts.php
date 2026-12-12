@@ -33,9 +33,14 @@ class PolicyDrafts
         $today = now()->toDateString();
         $errors = $this->checkFields($fields, $file, $policy, $today);
 
-        return DB::transaction(function () use ($policy, $fields, $values, $file, $author, $errors) {
+        return DB::transaction(function () use ($policy, $fields, $values, $file, $author, $errors, $today) {
             // Lock the policy so two drafts cannot be saved at once.
             $locked = Policy::query()->lockForUpdate()->findOrFail($policy->id);
+
+            $start = (string) ($fields['in_effect_from'] ?? '');
+            if (! isset($errors['in_effect_from']) && $start < $today && ! self::mayStartInPast($locked)) {
+                $errors['in_effect_from'][] = 'The start date must be today or later. Only the first version of a policy may start in the past.';
+            }
 
             if ($locked->versions()->where('status', PolicyVersion::DRAFT)->exists()) {
                 $errors['draft'][] = 'This policy already has a draft. Withdraw or review it before entering another.';
@@ -97,7 +102,7 @@ class PolicyDrafts
 
             $today = now()->toDateString();
             $from = $locked->in_effect_from->toDateString();
-            if ($from < $today) {
+            if ($from < $today && ! self::mayStartInPast($locked->policy)) {
                 throw ValidationException::withMessages(['draft' => "This draft's start date has passed. Reject it and enter a new draft with a later date."]);
             }
 
@@ -167,6 +172,16 @@ class PolicyDrafts
         }, 3);
     }
 
+    /**
+     * The first version of a policy may start in the past: nothing has been
+     * in force before it, so no period, bill or signature can change. Once a
+     * version is accepted, every later one starts today or later.
+     */
+    public static function mayStartInPast(Policy $policy): bool
+    {
+        return ! $policy->versions()->where('status', PolicyVersion::ACCEPTED)->exists();
+    }
+
     private function checkFields(array $fields, ?UploadedFile $file, Policy $policy, string $today): array
     {
         $validator = Validator::make(
@@ -174,7 +189,7 @@ class PolicyDrafts
             [
                 'adopted_on' => ['required', 'date_format:Y-m-d'],
                 'adopted_by' => ['required', 'string', 'max:120'],
-                'in_effect_from' => ['required', 'date_format:Y-m-d', "after_or_equal:{$today}"],
+                'in_effect_from' => ['required', 'date_format:Y-m-d'],
                 'note' => ['required', 'string', 'max:500'],
                 'file' => [$policy->kind === Policy::DOCUMENT ? 'required' : 'nullable', 'mimes:pdf', 'max:20480'],
             ],
@@ -184,7 +199,6 @@ class PolicyDrafts
                 'adopted_by.required' => 'Say which body adopted it.',
                 'in_effect_from.required' => 'Give the date the policy takes effect.',
                 'in_effect_from.date_format' => 'Give the start date as year-month-day.',
-                'in_effect_from.after_or_equal' => 'The start date must be today or later.',
                 'note.required' => 'Name the decision this comes from.',
                 'file.required' => 'A document policy needs its file.',
                 'file.mimes' => 'The file must be a PDF.',

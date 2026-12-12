@@ -51,7 +51,7 @@ final class PolicyFixture
     /**
      * Adds or overrides some values from a date, keeping whatever the version in force already holds.
      *
-     * @param array<string, string> $values
+     * @param  array<string, string>  $values
      */
     public static function set(string $policyKey, array $values, string $inEffectFrom = '2016-07-01'): PolicyVersion
     {

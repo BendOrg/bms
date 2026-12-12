@@ -2,6 +2,7 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Settings\MissingPolicySetting;
@@ -68,5 +69,5 @@ it('returns the same policy row when asked twice', function () {
     $a = app(PolicyRegistry::class)->row('work-contributions');
     $b = app(PolicyRegistry::class)->row('work-contributions');
     expect($a->id)->toBe($b->id)
-        ->and(Modules\Core\Models\Policy::query()->where('key', 'work-contributions')->count())->toBe(1);
+        ->and(Policy::query()->where('key', 'work-contributions')->count())->toBe(1);
 });

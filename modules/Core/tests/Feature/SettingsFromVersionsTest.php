@@ -2,7 +2,6 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\PolicyVersion;
-use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
 use Tests\Support\PolicyFixture;

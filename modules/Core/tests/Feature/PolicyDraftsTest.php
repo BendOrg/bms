@@ -2,13 +2,16 @@
 
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Testing\File;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
+use Modules\Core\Policies\PolicyDefinition;
 use Modules\Core\Policies\PolicyDrafts;
 use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Settings\SettingDefinition;
@@ -90,10 +93,37 @@ it('refuses a value that fails its own check', function () {
         ->toHaveKey('values.core.test_cap');
 });
 
-it('refuses an in-effect date before today', function () {
-    expect(errorsOf(fn () => drafts()->draft(appPolicy(), fields(['in_effect_from' => '2026-12-11']), goodValues(), null, treasurer())))
-        ->toHaveKey('in_effect_from');
-    expect(PolicyVersion::query()->count())->toBe(0);
+function acceptFirstVersion(): PolicyVersion
+{
+    $v = drafts()->draft(appPolicy(), fields(['in_effect_from' => '2026-12-12']), goodValues(), null, treasurer());
+    drafts()->accept($v, secretary());
+
+    return $v->fresh();
+}
+
+it('refuses an in-effect date before today once a version has been accepted', function () {
+    acceptFirstVersion();
+
+    $errors = errorsOf(fn () => drafts()->draft(appPolicy(), fields(['in_effect_from' => '2026-12-11']), goodValues(), null, treasurer()));
+    expect($errors['in_effect_from'][0])->toBe('The start date must be today or later. Only the first version of a policy may start in the past.');
+    expect(PolicyVersion::query()->count())->toBe(1);
+});
+
+it('lets the first version of a policy start in the past, and accepts it', function () {
+    $v = drafts()->draft(appPolicy(), fields(['in_effect_from' => '2026-01-01']), goodValues(), null, treasurer());
+    drafts()->accept($v, secretary());
+
+    expect($v->fresh()->status)->toBe(PolicyVersion::ACCEPTED)
+        ->and($v->fresh()->in_effect_from->toDateString())->toBe('2026-01-01');
+});
+
+it('still counts a version as first when the only earlier one was withdrawn before it took effect', function () {
+    $early = drafts()->draft(appPolicy(), fields(), goodValues(), null, treasurer());
+    drafts()->accept($early, secretary());
+    drafts()->withdraw($early->fresh(), treasurer(), 'Wrong values');
+
+    $v = drafts()->draft(appPolicy(), fields(['in_effect_from' => '2026-07-01', 'note' => 'Decision 2']), goodValues(), null, treasurer());
+    expect($v->in_effect_from->toDateString())->toBe('2026-07-01');
 });
 
 it('allows an in-effect date of today', function () {
@@ -142,12 +172,21 @@ it('needs a reason to reject, and stores it', function () {
     expect($v->fresh()->status)->toBe(PolicyVersion::REJECTED)->and($v->fresh()->status_reason)->toBe('Wrong figure');
 });
 
-it('cannot accept a draft whose date has passed', function () {
+it('cannot accept a later draft whose date has passed', function () {
+    acceptFirstVersion();
     $v = drafts()->draft(appPolicy(), fields(), goodValues(), null, treasurer());
     $this->travelTo('2027-01-02 09:00:00');
 
     $errors = errorsOf(fn () => drafts()->accept($v, secretary()));
     expect($errors['draft'][0])->toBe("This draft's start date has passed. Reject it and enter a new draft with a later date.");
+});
+
+it('can still accept a first draft whose date has passed', function () {
+    $v = drafts()->draft(appPolicy(), fields(), goodValues(), null, treasurer());
+    $this->travelTo('2027-01-08 09:00:00');
+
+    drafts()->accept($v, secretary());
+    expect($v->fresh()->status)->toBe(PolicyVersion::ACCEPTED);
 });
 
 it('refuses accepting a clash of in-effect date, naming the other version', function () {
@@ -211,7 +250,7 @@ it('lets a settings policy take an optional file', function () {
 });
 
 it('runs the policy draft check on the whole draft', function () {
-    app(PolicyRegistry::class)->declare(new Modules\Core\Policies\PolicyDefinition(
+    app(PolicyRegistry::class)->declare(new PolicyDefinition(
         'bms-application', 'core', 'BMS Application Policy',
         draftCheck: fn (array $values, string $from, ?PolicyVersion $inForce, bool $isFirst) => $isFirst ? 'First must be checked.' : null,
     ));
@@ -223,7 +262,7 @@ it('writes audit entries for the draft and its review', function () {
     $v = drafts()->draft(appPolicy(), fields(), goodValues(), null, treasurer());
     drafts()->accept($v, secretary());
 
-    expect(Modules\Core\Models\AuditEntry::query()->where('subject_type', $v->getMorphClass())->where('subject_id', $v->id)->count())->toBe(2);
+    expect(AuditEntry::query()->where('subject_type', $v->getMorphClass())->where('subject_id', $v->id)->count())->toBe(2);
 });
 
 it('refuses a draft by someone without the right to draft', function () {
@@ -235,7 +274,7 @@ it('refuses a draft by someone without the right to draft', function () {
 it('records nothing when the file cannot be stored', function () {
     $policy = docPolicy();
     $fake = UploadedFile::fake()->create('p.pdf', 1, 'application/pdf');
-    $failing = new class($fake->name, $fake->tempFile) extends Illuminate\Http\Testing\File
+    $failing = new class($fake->name, $fake->tempFile) extends File
     {
         public function storeAs($path, $name = null, $options = [])
         {

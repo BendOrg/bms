@@ -168,11 +168,11 @@ it('lets the Treasurer draft and the Secretary accept, and the page shows Accept
 
 it('sends a bad draft back with its errors and keeps what was typed', function () {
     $this->actingAs(policy_user(AccessLevel::Treasurer))->from('/policies/bms-application')
-        ->post('/policies/bms-application/drafts', policy_draft_post(['in_effect_from' => '2020-01-01', 'values' => ['core.former_resident_months' => 'abc', 'core.levels_not_leaving' => '']]))
+        ->post('/policies/bms-application/drafts', policy_draft_post(['in_effect_from' => '1 Jan 2020', 'values' => ['core.former_resident_months' => 'abc', 'core.levels_not_leaving' => '']]))
         ->assertRedirect('/policies/bms-application')->assertSessionHasErrors(['in_effect_from', 'values.core.former_resident_months']);
 
     $html = $this->actingAs(policy_user(AccessLevel::Treasurer))->followingRedirects()->from('/policies/bms-application')
-        ->post('/policies/bms-application/drafts', policy_draft_post(['in_effect_from' => '2020-01-01', 'values' => ['core.former_resident_months' => 'abc', 'core.levels_not_leaving' => '']]))
+        ->post('/policies/bms-application/drafts', policy_draft_post(['in_effect_from' => '1 Jan 2020', 'values' => ['core.former_resident_months' => 'abc', 'core.levels_not_leaving' => '']]))
         ->getContent();
     expect($html)->toContain('value="abc"')->and($html)->toContain('data-return-here')
         ->and($html)->toMatch('/<details data-section open[^>]*id="new-draft"/');

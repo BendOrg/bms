@@ -2,6 +2,7 @@
 
 use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Settings\SettingDefinition;
+use Modules\Core\Settings\SettingRegistry;
 use Tests\TestCase;
 
 uses(TestCase::class);
@@ -10,7 +11,7 @@ it('refuses a setting without a policy', fn () => new SettingDefinition('x.y', '
     ->throws(InvalidArgumentException::class);
 
 it('refuses a setting whose policy is not declared', function () {
-    app(Modules\Core\Settings\SettingRegistry::class)->define(new SettingDefinition('x.y', 'core', 'X', 'text', policy: 'nope'));
+    app(SettingRegistry::class)->define(new SettingDefinition('x.y', 'core', 'X', 'text', policy: 'nope'));
 })->throws(InvalidArgumentException::class, 'not declared');
 
 it('declares the two settings policies with all their settings', function () {

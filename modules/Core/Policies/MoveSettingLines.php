@@ -6,11 +6,11 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Modules\Core\Models\PolicySetting;
-use Modules\Core\Settings\SettingRegistry;
-use RuntimeException;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Models\PolicyVersionSetting;
 use Modules\Core\Settings\SettingDefinition;
+use Modules\Core\Settings\SettingRegistry;
+use RuntimeException;
 
 /**
  * Turns the old dated lines in policy_settings into accepted policy versions.
