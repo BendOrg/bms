@@ -25,11 +25,11 @@ function validLine(array $over = []): array
 
 beforeEach(function () {
     app(SettingRegistry::class)->define(
-        new SettingDefinition('wh.rate_dollars', 'wh', 'Rate in dollars', 'money'),
-        new SettingDefinition('wh.start_months', 'wh', 'Start months', 'months'),
-        new SettingDefinition('wh.billing', 'wh', 'Who is billed', 'choice', ['owner', 'resident']),
-        new SettingDefinition('wh.hours', 'wh', 'Hours per month', 'number'),
-        new SettingDefinition('wh.sharing', 'wh', 'Share hours', 'yesno'),
+        new SettingDefinition('wh.rate_dollars', 'wh', 'Rate in dollars', 'money', policy: 'work-contributions'),
+        new SettingDefinition('wh.start_months', 'wh', 'Start months', 'months', policy: 'work-contributions'),
+        new SettingDefinition('wh.billing', 'wh', 'Who is billed', 'choice', ['owner', 'resident'], policy: 'work-contributions'),
+        new SettingDefinition('wh.hours', 'wh', 'Hours per month', 'number', policy: 'work-contributions'),
+        new SettingDefinition('wh.sharing', 'wh', 'Share hours', 'yesno', policy: 'work-contributions'),
     );
 });
 

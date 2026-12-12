@@ -3,6 +3,7 @@
 namespace Modules\Core\Settings;
 
 use InvalidArgumentException;
+use Modules\Core\Policies\PolicyRegistry;
 
 /**
  * Every module registers the settings it owns here, from its service provider.
@@ -12,9 +13,14 @@ class SettingRegistry
     /** @var array<string, SettingDefinition> */
     private array $definitions = [];
 
+    public function __construct(private readonly PolicyRegistry $policies) {}
+
     public function define(SettingDefinition ...$definitions): void
     {
         foreach ($definitions as $definition) {
+            if (! $this->policies->has($definition->policy)) {
+                throw new InvalidArgumentException("Setting '{$definition->key}' names policy '{$definition->policy}', which is not declared.");
+            }
             $this->definitions[$definition->key] = $definition;
         }
     }

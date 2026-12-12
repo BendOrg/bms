@@ -11,8 +11,8 @@ uses(RefreshDatabase::class);
 
 beforeEach(function () {
     app(SettingRegistry::class)->define(
-        new SettingDefinition('zz.rate', 'zz', 'Made-up rate', 'number'),
-        new SettingDefinition('zz.empty', 'zz', 'Made-up empty', 'number'),
+        new SettingDefinition('zz.rate', 'zz', 'Made-up rate', 'number', policy: 'work-contributions'),
+        new SettingDefinition('zz.empty', 'zz', 'Made-up empty', 'number', policy: 'work-contributions'),
     );
 });
 

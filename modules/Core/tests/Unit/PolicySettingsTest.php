@@ -25,10 +25,10 @@ function addLine(string $key, string $value, string $from, string $ref = 'Test d
 
 beforeEach(function () {
     app(SettingRegistry::class)->define(
-        new SettingDefinition('wh.rate_dollars', 'wh', 'Rate in dollars', 'money'),
-        new SettingDefinition('wh.start_months', 'wh', 'Start months', 'months'),
-        new SettingDefinition('wh.sharing', 'wh', 'Share hours', 'yesno'),
-        new SettingDefinition('wh.age_max', 'wh', 'Upper age', 'number'),
+        new SettingDefinition('wh.rate_dollars', 'wh', 'Rate in dollars', 'money', policy: 'work-contributions'),
+        new SettingDefinition('wh.start_months', 'wh', 'Start months', 'months', policy: 'work-contributions'),
+        new SettingDefinition('wh.sharing', 'wh', 'Share hours', 'yesno', policy: 'work-contributions'),
+        new SettingDefinition('wh.age_max', 'wh', 'Upper age', 'number', policy: 'work-contributions'),
     );
     $this->settings = app(PolicySettings::class);
 });

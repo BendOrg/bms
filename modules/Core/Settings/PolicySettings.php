@@ -5,7 +5,6 @@ namespace Modules\Core\Settings;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Modules\Core\Models\PolicySetting;
-use UnexpectedValueException;
 
 /**
  * Reads the value in force on a date. The line with the latest effective_from
@@ -14,6 +13,8 @@ use UnexpectedValueException;
  */
 class PolicySettings
 {
+    use ReadsSettingValues;
+
     public function __construct(private readonly SettingRegistry $registry) {}
 
     public function get(string $key, CarbonInterface|string|null $on = null): string
@@ -37,46 +38,17 @@ class PolicySettings
 
     public function number(string $key, CarbonInterface|string|null $on = null): float
     {
-        $value = trim($this->get($key, $on));
-        if ($value === '') {
-            throw new UnexpectedValueException("Policy setting '{$key}' is empty (no limit); read it with get() to check first.");
-        }
-        if (! is_numeric($value)) {
-            throw new UnexpectedValueException("Policy setting '{$key}' is not a number: '{$value}'.");
-        }
-
-        return (float) $value;
+        return $this->parseNumber($key, $this->get($key, $on));
     }
 
     public function yes(string $key, CarbonInterface|string|null $on = null): bool
     {
-        return match (strtolower(trim($this->get($key, $on)))) {
-            'yes' => true,
-            'no' => false,
-            default => throw new UnexpectedValueException("Policy setting '{$key}' is not yes or no."),
-        };
+        return $this->parseYes($key, $this->get($key, $on));
     }
 
-    /**
-     * @return list<int>
-     */
     public function months(string $key, CarbonInterface|string|null $on = null): array
     {
-        $value = trim($this->get($key, $on));
-        if ($value === '') {
-            return [];
-        }
-
-        $months = [];
-        foreach (explode(',', $value) as $part) {
-            $part = trim($part);
-            if (! ctype_digit($part) || (int) $part < 1 || (int) $part > 12) {
-                throw new UnexpectedValueException("Policy setting '{$key}' is not a list of months 1 to 12: '{$value}'.");
-            }
-            $months[] = (int) $part;
-        }
-
-        return $months;
+        return $this->parseMonths($key, $this->get($key, $on));
     }
 
     private function dateOf(CarbonInterface|string|null $on): string

@@ -11,9 +11,9 @@ uses(RefreshDatabase::class);
 
 beforeEach(function () {
     app(SettingRegistry::class)->define(
-        new SettingDefinition('zz.one', 'zz', 'Made-up one', 'number'),
-        new SettingDefinition('zz.two', 'zz', 'Made-up two', 'number'),
-        new SettingDefinition('yy.only', 'yy', 'Made-up only', 'number'),
+        new SettingDefinition('zz.one', 'zz', 'Made-up one', 'number', policy: 'work-contributions'),
+        new SettingDefinition('zz.two', 'zz', 'Made-up two', 'number', policy: 'work-contributions'),
+        new SettingDefinition('yy.only', 'yy', 'Made-up only', 'number', policy: 'work-contributions'),
     );
     $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create());
 });

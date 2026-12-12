@@ -6,6 +6,8 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleRegistry;
+use Modules\Core\Policies\PolicyDefinition;
+use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Settings\SettingRegistry;
 use Modules\WorkHours\Access\WorkHoursAbilities;
@@ -50,6 +52,10 @@ class WorkHoursServiceProvider extends ServiceProvider
                 ['label' => 'Paper sheets', 'href' => '/work-hours/paper', 'ability' => 'manage-paper-sheets', 'pattern' => null],
             ],
         ));
+
+        $this->app->make(PolicyRegistry::class)->declare(
+            new PolicyDefinition('work-contributions', 'workhours', 'Work Contributions Policy'),
+        );
 
         $this->app->make(SettingRegistry::class)->define(...WorkHoursSettings::definitions());
 

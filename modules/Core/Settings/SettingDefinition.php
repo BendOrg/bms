@@ -25,7 +25,11 @@ final class SettingDefinition
         public readonly array $choices = [],
         public readonly string $help = '',
         public readonly ?Closure $check = null,
+        public readonly string $policy = '',
     ) {
+        if ($policy === '') {
+            throw new InvalidArgumentException("Setting '{$key}' must name the policy it belongs to.");
+        }
         if (! in_array($kind, self::KINDS, true)) {
             throw new InvalidArgumentException("Setting '{$key}' has unknown kind '{$kind}'.");
         }

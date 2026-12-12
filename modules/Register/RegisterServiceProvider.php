@@ -20,6 +20,7 @@ class RegisterServiceProvider extends ServiceProvider
             new SettingDefinition(
                 key: 'core.former_resident_months',
                 module: 'core',
+                policy: 'bms-application',
                 label: 'Months a former resident can still sign in',
                 kind: 'number',
                 help: 'When someone stops owning, living on a lot or caring for someone who does, their log-in becomes Former resident. This many whole months after their last day here it is switched off.',
@@ -28,6 +29,7 @@ class RegisterServiceProvider extends ServiceProvider
             new SettingDefinition(
                 key: 'core.levels_not_leaving',
                 module: 'core',
+                policy: 'bms-application',
                 label: 'Log-in levels that never count as having left',
                 kind: 'text',
                 help: 'Log-ins at these levels belong to people from outside Bend by the nature of the job, and are never made former residents. Comma list of level names, for example auditor,bookkeeper. Leave empty for none.',
