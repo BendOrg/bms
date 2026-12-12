@@ -231,3 +231,20 @@ it('refuses a draft by someone without the right to draft', function () {
 
     expect(fn () => drafts()->draft(appPolicy(), fields(), goodValues(), null, $bookkeeper))->toThrow(AuthorizationException::class);
 });
+
+it('records nothing when the file cannot be stored', function () {
+    $policy = docPolicy();
+    $fake = UploadedFile::fake()->create('p.pdf', 1, 'application/pdf');
+    $failing = new class($fake->name, $fake->tempFile) extends Illuminate\Http\Testing\File
+    {
+        public function storeAs($path, $name = null, $options = [])
+        {
+            return false;
+        }
+    };
+    $failing->size(1)->mimeType('application/pdf');
+
+    expect(fn () => drafts()->draft($policy, fields(), [], $failing, treasurer()))
+        ->toThrow(RuntimeException::class, 'could not be saved');
+    expect(PolicyVersion::query()->where('policy_id', $policy->id)->count())->toBe(0);
+});

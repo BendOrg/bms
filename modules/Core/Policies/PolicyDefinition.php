@@ -9,10 +9,6 @@ use InvalidArgumentException;
  * A settings policy declared in code by Core or a module. What was decided
  * (title, description, versions) lives in the database.
  *
- * $draftCheck is fn (array $values, string $inEffectFrom, ?PolicyVersion $inForce, bool $isFirst): ?string,
- * returning an error message or null.
- */
-/**
  * `$draftCheck` checks a whole draft of a settings policy:
  * `fn (array $values, string $inEffectFrom, ?PolicyVersion $inForce, bool $isFirst, ?PolicyVersion $next): ?string`
  * where `$inForce` is the accepted version in force on the draft's date and `$next` the accepted version

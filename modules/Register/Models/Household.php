@@ -60,10 +60,9 @@ class Household extends Model
     }
 
     /**
-     * The household's agreement in force: the latest one signed by whoever receives its bills now.
-     * When the bills move to someone else, they sign a new one.
+     * The bill recipient's signature of the Electricity Agreement version in force on the day (default today),
+     * if given. When the bills move to someone else, they sign anew.
      */
-    /** The bill recipient's signature of the Electricity Agreement version in force today, if given. */
     public function agreementInForce(?string $ymd = null): ?PolicySignature
     {
         $payer = $this->billRecipient();

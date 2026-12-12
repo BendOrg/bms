@@ -10,9 +10,9 @@ use Modules\Register\Models\PolicySignature;
  * Turns the electricity agreement records into signatures of the Electricity Agreement policy.
  *
  * One accepted version per distinct version text among the not withdrawn rows, numbered by the earliest
- * signing date and in effect from it, without a file; one signature per row that has a signer. Rows with no signer are skipped, and a version no signature
-points at is not created. The rows
- * stay, for the "info pack given on" date.
+ * signing date and in effect from it, without a file; one signature per row that has a signer. Rows with
+ * no signer are skipped, and a version no signature points at is not created. The rows stay, for the
+ * "info pack given on" date.
  */
 class MoveElectricityAgreements
 {

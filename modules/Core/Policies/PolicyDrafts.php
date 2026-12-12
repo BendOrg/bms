@@ -12,6 +12,7 @@ use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Models\PolicyVersionSetting;
 use Modules\Core\Settings\SettingValueRules;
+use RuntimeException;
 
 /**
  * Creates drafts of a policy, checks them, and lets a second person accept or reject them.
@@ -77,8 +78,9 @@ class PolicyDrafts
                 $line->save();
             }
 
-            if ($file !== null) {
-                $file->storeAs("policies/{$locked->key}", "version-{$number}.pdf", 'local');
+            // A failed store throws, so the transaction rolls back and no version points at a missing file.
+            if ($file !== null && $file->storeAs("policies/{$locked->key}", "version-{$number}.pdf", 'local') === false) {
+                throw new RuntimeException("The policy file could not be saved to {$path}. Nothing was recorded; try again.");
             }
 
             return $version;

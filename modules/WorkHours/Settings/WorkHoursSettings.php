@@ -8,7 +8,7 @@ use Modules\Core\Settings\SettingDefinition;
 use Modules\WorkHours\Obligations\LatestPeriodStart;
 
 /**
- * The dated policy settings the work-hours module reads. They hold no values:
+ * The settings of the Work Contributions Policy that the work-hours module reads. They hold no values:
  * the values sit in the versions of the policy, entered under Policies.
  */
 final class WorkHoursSettings
@@ -90,10 +90,9 @@ final class WorkHoursSettings
     }
 
     /**
-     * @return Closure(string, string): ?string
-     */
-    /**
      * The checks that need several settings or the history, run on a whole draft of the Work Contributions Policy.
+     *
+     * @return Closure(array<string, string>, string, ?PolicyVersion, bool, ?PolicyVersion): ?string
      */
     public static function draftCheck(): Closure
     {
@@ -143,6 +142,11 @@ final class WorkHoursSettings
         };
     }
 
+    /**
+     * The start months, sorted, or null when one is not a month or a month repeats.
+     *
+     * @return list<int>|null
+     */
     private static function parseStarts(string $value): ?array
     {
         $months = [];
@@ -190,8 +194,4 @@ final class WorkHoursSettings
     {
         return (bool) preg_match('/^\d{4}-(\d{2})-01$/', $date, $match) && in_array((int) $match[1], $starts, true);
     }
-
-    /**
-     * @return list<int>|null
-     */
 }

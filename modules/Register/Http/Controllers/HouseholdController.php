@@ -55,15 +55,17 @@ class HouseholdController extends Controller
     {
         Gate::authorize('record-signatures');
         $household = Household::current()->findOrFail($household);
+        $today = now()->timezone('Australia/Sydney')->toDateString();
 
         $data = $request->validate([
             'policy_version_id' => ['required', 'integer'],
-            'signed_on' => ['required', 'date_format:Y-m-d'],
+            'signed_on' => ['required', 'date_format:Y-m-d', "before_or_equal:{$today}"],
         ], [
             'policy_version_id.required' => 'Choose which version was signed.',
             'policy_version_id.integer' => 'Choose which version was signed.',
             'signed_on.required' => 'Give the date it was signed as year-month-day.',
             'signed_on.date_format' => 'Give the date it was signed as year-month-day.',
+            'signed_on.before_or_equal' => "The signing date cannot be after today ({$today}).",
         ]);
 
         $version = PolicyVersion::query()->with('policy')->whereKey($data['policy_version_id'])

@@ -166,3 +166,18 @@ it('shows the record-a-signature form only to those who may record signatures', 
     $this->actingAs(Contact::factory()->level(AccessLevel::Bookkeeper)->create());
     $this->get("/register/lots/{$household->lot_id}")->assertOk()->assertDontSee('Record a signature');
 });
+
+it('refuses a signing date after today', function () {
+    $this->travelTo('2026-12-12 10:00:00');
+    $this->actingAs(Contact::factory()->level(AccessLevel::Secretary)->create());
+    [$household] = signHousehold('10a');
+    $version = PolicySignatures::firstElectricityVersion('2020-01-01');
+
+    $this->post("/register/households/{$household->id}/signatures", ['policy_version_id' => $version->id, 'signed_on' => '2026-12-13'])
+        ->assertSessionHasErrors(['signed_on' => 'The signing date cannot be after today (2026-12-12).']);
+    expect(PolicySignature::count())->toBe(0);
+
+    $this->post("/register/households/{$household->id}/signatures", ['policy_version_id' => $version->id, 'signed_on' => '2026-12-12'])
+        ->assertSessionHasNoErrors();
+    expect(PolicySignature::count())->toBe(1);
+});

@@ -40,7 +40,7 @@
     <div class="grid max-w-xl gap-3 sm:grid-cols-2">
         <x-input name="adopted_on" type="date" label="Adopted on" required :value="$failed ? old('adopted_on') : ''" :error="$failed ? $errors->first('adopted_on') : null" />
         <x-input name="in_effect_from" type="date" label="In effect from" required min="{{ now()->toDateString() }}" :value="$failed ? old('in_effect_from') : ''" :error="$failed ? $errors->first('in_effect_from') : null" />
-        <x-input name="adopted_by" label="Adopted by" required maxlength="120" placeholder="For example Community Council" :value="$failed ? old('adopted_by') : ''" :error="$failed ? $errors->first('adopted_by') : null" />
+        <x-input name="adopted_by" label="Adopted by" required maxlength="120" placeholder="For example NA at the GM of 3 March 2027" :value="$failed ? old('adopted_by') : ''" :error="$failed ? $errors->first('adopted_by') : null" />
         <x-input name="note" label="Decision" required maxlength="500" placeholder="For example CC 2026/12 item 4" :value="$failed ? old('note') : ''" :error="$failed ? $errors->first('note') : null" />
     </div>
     <div class="max-w-xl">

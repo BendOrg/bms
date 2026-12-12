@@ -178,6 +178,19 @@ it('names the version on the period page', function () {
         ->assertSee('/policies/work-contributions/versions/1');
 });
 
+it('names the policy by its current title on the period page', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-02-10 09:00'));
+    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create(['details_confirmed_at' => now()]);
+    $policy = firstWcVersion()->policy;
+    $policy->title = 'Made-up Work Policy';
+    $policy->save();
+
+    $this->actingAs($treasurer)->get('/work-hours/periods/2027-01-01')
+        ->assertOk()
+        ->assertSee('Made-up Work Policy, version 1, in effect from 1 July 2016')
+        ->assertDontSee('Work Contributions Policy, version 1');
+});
+
 it('shows no previous link on the first period', function () {
     $this->travelTo(CarbonImmutable::parse('2016-08-10 09:00'));
     $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create(['details_confirmed_at' => now()]);
@@ -208,4 +221,14 @@ it('answers 404 for a period page far ahead', function () {
     $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create(['details_confirmed_at' => now()]);
 
     $this->actingAs($treasurer)->get('/work-hours/periods/9999-01-01')->assertNotFound();
+});
+
+it('makes no promise about Policies on a page that a policy version cannot mend', function () {
+    Illuminate\Support\Facades\Route::middleware('web')->get('/test-no-period', fn () => throw new Modules\WorkHours\Obligations\NoPeriodBefore('Made-up: no period yet.'));
+
+    $this->get('/test-no-period')
+        ->assertStatus(503)
+        ->assertSee('There is no work-hours period yet')
+        ->assertDontSee('Officers enter policy versions')
+        ->assertDontSee('this page will work');
 });

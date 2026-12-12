@@ -30,17 +30,13 @@ class LotOverview
 
         $owners = $this->where->ownersByLot($on);
         $residents = $this->where->residentsByHousehold($on);
-        // A household has an agreement when whoever receives its bills now has signed one.
-        $policy = PolicySignatures::findElectricityAgreement();
-        $agreed = $policy === null ? collect() : PolicySignatures::owed($policy, $on->toDateString())
-            ->filter(fn (array $o) => PolicySignatures::isSigned($policy, $o['contact_id'], $o['household_id'], $on->toDateString()))
-            ->pluck('household_id')->flip();
+        $ymd = $on->toDateString();
 
-        $rows = $lots->map(function (Lot $lot) use ($owners, $residents, $agreed) {
+        $rows = $lots->map(function (Lot $lot) use ($owners, $residents, $ymd) {
             $households = $lot->households->sortBy('label', SORT_NATURAL)->values()->map(fn (Household $household) => [
                 'household' => $household,
                 'residents' => $residents->get($household->id, collect()),
-                'agreement' => $agreed->has($household->id),
+                'agreement' => $this->signedAll($household, $ymd),
             ]);
 
             return [
@@ -79,6 +75,17 @@ class LotOverview
             // People looked after by someone are not asked to confirm their own details.
             'unconfirmed' => $now->filter(fn ($p) => $p->withdrawn_at === null && $p->details_confirmed_at === null && ! in_array($p->id, $lookedAfter, true))->count(),
         ];
+    }
+
+    /**
+     * The same rule as the lot page: whoever receives the household's bills has signed the version in force of
+     * every policy signed by invoice recipients. With no such policy there is nothing signed.
+     */
+    private function signedAll(Household $household, string $ymd): bool
+    {
+        $status = PolicySignatures::statusFor($household, $ymd);
+
+        return $status !== [] && collect($status)->every(fn (array $entry) => $entry['signature'] !== null);
     }
 
     private function matches(array $row, string $needle): bool

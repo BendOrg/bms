@@ -155,3 +155,23 @@ it('has no house-number column, since each household carries its own label', fun
 
     $this->get('/register')->assertOk()->assertDontSee('<th>House</th>', false)->assertSee('<th>Lot</th><th>Unit ent.</th>', false);
 });
+
+it('counts a household as signed only when every policy for invoice recipients is signed, as the lot page does', function () {
+    overviewUser(AccessLevel::Treasurer);
+    [$lot, $household] = overviewLot('6');
+    $payer = Occupancy::query()->where('household_id', $household->id)->value('contact_id');
+    PolicySignature::factory()->create(['household_id' => $household->id, 'contact_id' => $payer]);
+
+    $water = Modules\Core\Models\Policy::create([
+        'key' => 'doc-water-agreement', 'kind' => Modules\Core\Models\Policy::DOCUMENT, 'title' => 'Made-up Water Agreement',
+        'description' => '', 'signed_by' => 'invoice_recipients', 'module' => null,
+    ]);
+    $waterVersion = Modules\Register\Register\PolicySignatures::takenOverVersion($water, 1, '2020-01-01', 'Version 1');
+
+    $this->get("/register/lots/{$lot->id}")->assertOk()->assertSee('no Made-up Water Agreement signed by');
+    $this->get('/register')->assertOk()->assertSee('no agreement');
+
+    PolicySignature::factory()->create(['household_id' => $household->id, 'contact_id' => $payer, 'policy_version_id' => $waterVersion->id]);
+    $this->get("/register/lots/{$lot->id}")->assertOk()->assertDontSee('no Made-up Water Agreement');
+    $this->get('/register')->assertOk()->assertDontSee('no agreement');
+});

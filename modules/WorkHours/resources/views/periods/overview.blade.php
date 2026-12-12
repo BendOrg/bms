@@ -11,9 +11,9 @@
     @if ($version !== null)
         <p class="mb-2 text-sm text-bend-soft">
             @can('see-policies')
-                <a href="/policies/work-contributions/versions/{{ $version->number }}">Work Contributions Policy, version {{ $version->number }}, in effect from {{ $version->in_effect_from->format('j F Y') }}</a>
+                <a href="/policies/{{ $version->policy->key }}/versions/{{ $version->number }}">{{ $version->policy->title }}, version {{ $version->number }}, in effect from {{ $version->in_effect_from->format('j F Y') }}</a>
             @else
-                Work Contributions Policy, version {{ $version->number }}, in effect from {{ $version->in_effect_from->format('j F Y') }}
+                {{ $version->policy->title }}, version {{ $version->number }}, in effect from {{ $version->in_effect_from->format('j F Y') }}
             @endcan
             @unless ($period->isStored()) (not started yet) @endunless
         </p>
