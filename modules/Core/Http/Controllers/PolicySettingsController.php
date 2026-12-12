@@ -101,7 +101,8 @@ class PolicySettingsController extends Controller
     public function withdraw(Request $request, PolicySetting $setting)
     {
         Gate::authorize('manage-settings');
-        abort_unless($this->modules->isOn($this->registry->find($setting->setting_key)->module), 404);
+        // A stored line whose key is no longer defined has no module to be off; it can still be withdrawn.
+        abort_if($this->registry->has($setting->setting_key) && ! $this->modules->isOn($this->registry->find($setting->setting_key)->module), 404);
         abort_if($setting->withdrawn_at !== null, 422, 'This line is already withdrawn.');
 
         $data = $request->validate(['reason' => ['required', 'string', 'max:200', fn ($a, $v, $fail) => trim((string) $v) === '' ? $fail('Give a reason for withdrawing this line.') : null]],

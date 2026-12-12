@@ -30,7 +30,7 @@
                             $items,
                             fn (array $item) => ($item['ability'] ?? null) === null || $user->can($item['ability']),
                         ));
-                        // Shown only while an address is blocked, so officers notice it (#78).
+                        // While an address is blocked, the count also shows as a badge on the closed Admin fold-out, so officers notice it (#78).
                         $blockedNow = $user->can('manage-logins') ? \Modules\Core\Models\IpBlock::query()->inForce()->count() : 0;
                         $adminItems = $permitted([
                             ['label' => 'Policy settings', 'href' => '/settings', 'ability' => 'view-settings', 'pattern' => null],
@@ -44,7 +44,7 @@
                             <x-nav-menu :label="$module->name" :items="$permitted($module->menu)" />
                         @endif
                     @endforeach
-                    <x-nav-menu label="Admin" :items="$adminItems" />
+                    <x-nav-menu label="Admin" :items="$adminItems" :badge="$blockedNow" :badge-label="$blockedNow.' blocked '.\Illuminate\Support\Str::plural('address', $blockedNow)" />
                 </nav>
                 <div class="flex items-center gap-3 text-sm">
                     <span>{{ auth()->user()->name }} <span class="opacity-80">({{ auth()->user()->access_level->label() }})</span></span>

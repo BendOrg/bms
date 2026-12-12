@@ -68,3 +68,10 @@ it('drops the Work hours fold-out while the module is off', function () {
         ->assertDontSee('href="/work-hours/periods"', false)
         ->assertSee('href="/settings"', false);
 });
+
+it('shows a count badge on the Admin label while a block is in force, and none otherwise', function () {
+    menu_page(AccessLevel::Secretary)->assertDontSee('blocked address');
+
+    block_an_address();
+    menu_page(AccessLevel::Secretary)->assertSee('1 blocked address', false);
+});

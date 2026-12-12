@@ -34,6 +34,7 @@ it('answers 404 on every work-hours route while the module is off', function () 
         if (! str_starts_with($route->uri(), 'work-hours')) {
             continue;
         }
+        expect($route->gatherMiddleware())->toContain('module:workhours');
         $uri = '/'.preg_replace('/\{[^}]+\}/', '1', $route->uri());
         $method = in_array('GET', $route->methods(), true) ? 'get' : 'post';
         $this->$method($uri)->assertNotFound();

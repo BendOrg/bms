@@ -187,7 +187,7 @@ After the deploy:
 
 Before the deploy that carries #78, add `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` to the environment's `.env`, or every log-in is refused with an error naming the missing key. On staging, Cloudflare's test keys from `.env.example` will do until real ones exist. Add `BMS_IP_WHITELIST` if some addresses must never be blocked.
 
-From then on, 10 failed log-ins from one address within any 15 minutes, across any accounts, block that address from the log-in and password pages for 24 hours. An IPv6 address is counted with the rest of its /64 range, which is what one household normally gets. The Secretary and the Treasurer see a "Blocked addresses" link while a block is in force and can lift it there, with a reason.
+From then on, 10 failed log-ins from one address within any 15 minutes, across any accounts, block that address from the log-in and password pages for 24 hours. An IPv6 address is counted with the rest of its /64 range, which is what one household normally gets. The Secretary and the Treasurer find "Blocked addresses" under Admin in the top bar, where they can lift a block with a reason; while a block is in force, Admin carries a red count badge so they notice it.
 
 Everyone behind one shared public address shares its count. If the neighbourhood's own internet connection gives all of Bend one address, ten typos by different residents block all of them, officers included, for a day. Find that address (log in from the community connection and look at the audit trail) and put it in `BMS_IP_WHITELIST`.
 

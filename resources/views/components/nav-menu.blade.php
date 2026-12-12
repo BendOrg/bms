@@ -1,4 +1,4 @@
-@props(['label', 'items' => []])
+@props(['label', 'items' => [], 'badge' => 0, 'badgeLabel' => null])
 @if ($items !== [])
 @php
     $current = false;
@@ -14,8 +14,8 @@
         'flex cursor-pointer list-none items-center gap-1 rounded-lg px-3 py-1.5 text-sm [&::-webkit-details-marker]:hidden',
         'bg-bend-butter font-semibold text-bend-ink shadow-sm' => $current,
         'text-white hover:bg-white/15' => ! $current,
-    ])>{{ $label }} <span aria-hidden="true">&#9662;</span></summary>
-    <div class="absolute left-0 top-full z-20 mt-1 flex min-w-48 flex-col gap-0.5 rounded-lg bg-bend-orange p-1 shadow-lg ring-1 ring-white/30">
+    ])>{{ $label }}@if ($badge > 0) <span class="rounded-full bg-red-700 px-1.5 text-xs font-bold leading-5 text-white" role="img" aria-label="{{ $badgeLabel ?? $badge }}">{{ $badge }}</span>@endif <span aria-hidden="true">&#9662;</span></summary>
+    <div class="absolute left-0 top-full z-20 mt-1 flex min-w-48 max-w-[calc(100vw-2rem)] flex-col gap-0.5 rounded-lg bg-bend-orange p-1 shadow-lg ring-1 ring-white/30">
         @foreach ($items as $item)
             <x-nav-link :href="$item['href']" :pattern="$item['pattern'] ?? null" class="block whitespace-nowrap">{{ $item['label'] }}</x-nav-link>
         @endforeach
