@@ -19,7 +19,8 @@ uses(RefreshDatabase::class);
 
 function contactStaff(AccessLevel $level = AccessLevel::Secretary): Contact
 {
-    $user = Contact::factory()->level($level)->create();
+    // A fixed, unusual last name: a random one is sometimes Smith, which the namesake tests count.
+    $user = Contact::factory()->level($level)->create(['last_name' => 'Staffington-Quill']);
     test()->actingAs($user);
 
     return $user;
