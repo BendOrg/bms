@@ -2,6 +2,7 @@
 
 namespace Modules\Core\Policies;
 
+use Illuminate\Database\UniqueConstraintViolationException;
 use InvalidArgumentException;
 use Modules\Core\Models\Policy;
 use Modules\Core\Settings\SettingDefinition;
@@ -49,8 +50,13 @@ class PolicyRegistry
     {
         $definition = $this->find($key);
 
-        return Policy::query()->where('key', $key)->first()
-            ?? Policy::create([
+        $existing = Policy::query()->where('key', $key)->first();
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        try {
+            return Policy::create([
                 'key' => $key,
                 'kind' => Policy::SETTINGS,
                 'title' => $definition->title,
@@ -58,5 +64,9 @@ class PolicyRegistry
                 'signed_by' => $definition->signedBy,
                 'module' => $definition->module,
             ]);
+        } catch (UniqueConstraintViolationException) {
+            // Another request created the row first.
+            return Policy::query()->where('key', $key)->firstOrFail();
+        }
     }
 }

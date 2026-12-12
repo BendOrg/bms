@@ -32,7 +32,7 @@ return new class extends Migration
             $table->string('file_path')->nullable();
             $table->unsignedBigInteger('created_by')->nullable();
             $table->unsignedBigInteger('reviewed_by')->nullable();
-            $table->string('status_reason', 500)->nullable();
+            $table->string('status_reason', 255)->nullable();
             $table->timestamps();
 
             $table->unique(['policy_id', 'number']);
