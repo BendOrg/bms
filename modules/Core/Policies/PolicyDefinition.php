@@ -12,6 +12,12 @@ use InvalidArgumentException;
  * $draftCheck is fn (array $values, string $inEffectFrom, ?PolicyVersion $inForce, bool $isFirst): ?string,
  * returning an error message or null.
  */
+/**
+ * `$draftCheck` checks a whole draft of a settings policy:
+ * `fn (array $values, string $inEffectFrom, ?PolicyVersion $inForce, bool $isFirst, ?PolicyVersion $next): ?string`
+ * where `$inForce` is the accepted version in force on the draft's date and `$next` the accepted version
+ * with the earliest start after it. It returns a message, or null when the draft passes.
+ */
 final class PolicyDefinition
 {
     public const SIGNED_BY = ['nobody', 'everyone', 'invoice_recipients'];

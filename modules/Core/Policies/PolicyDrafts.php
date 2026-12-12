@@ -27,6 +27,8 @@ class PolicyDrafts
      */
     public function draft(Policy $policy, array $fields, array $values, ?UploadedFile $file, Contact $author): PolicyVersion
     {
+        Gate::forUser($author)->authorize('draft-policies');
+
         $today = now()->toDateString();
         $errors = $this->checkFields($fields, $file, $policy, $today);
 
@@ -144,6 +146,7 @@ class PolicyDrafts
             $locked = PolicyVersion::query()->lockForUpdate()->findOrFail($version->id);
 
             if ($locked->status === PolicyVersion::DRAFT) {
+                Gate::forUser($actor)->authorize('draft-policies');
                 if ($locked->created_by !== $actor->id) {
                     throw ValidationException::withMessages(['draft' => 'Only the author can withdraw a draft.']);
                 }
@@ -248,7 +251,14 @@ class PolicyDrafts
         }
         $inForce = PolicyVersion::inForce($policy, $inEffectFrom);
 
-        return $check($values, $inEffectFrom, $inForce, $inForce === null);
+        $next = PolicyVersion::query()
+            ->where('policy_id', $policy->id)
+            ->where('status', PolicyVersion::ACCEPTED)
+            ->whereDate('in_effect_from', '>', $inEffectFrom)
+            ->orderBy('in_effect_from')
+            ->first();
+
+        return $check($values, $inEffectFrom, $inForce, $inForce === null, $next);
     }
 
     private function lockDraft(PolicyVersion $version): PolicyVersion
@@ -272,7 +282,7 @@ class PolicyDrafts
     private function reason(string $reason, string $message): string
     {
         $reason = trim($reason);
-        if ($reason === '' || strlen($reason) > 255) {
+        if ($reason === '' || mb_strlen($reason) > 255) {
             throw ValidationException::withMessages(['reason' => $reason === '' ? $message : 'The reason may be at most 255 characters.']);
         }
 

@@ -13,7 +13,6 @@ use Modules\Core\Policies\PolicyDrafts;
 use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Core\Settings\SettingRegistry;
-use Tests\Support\PolicyFixture;
 
 uses(RefreshDatabase::class);
 
@@ -225,4 +224,10 @@ it('writes audit entries for the draft and its review', function () {
     drafts()->accept($v, secretary());
 
     expect(Modules\Core\Models\AuditEntry::query()->where('subject_type', $v->getMorphClass())->where('subject_id', $v->id)->count())->toBe(2);
+});
+
+it('refuses a draft by someone without the right to draft', function () {
+    $bookkeeper = Contact::factory()->level(AccessLevel::Bookkeeper)->create();
+
+    expect(fn () => drafts()->draft(appPolicy(), fields(), goodValues(), null, $bookkeeper))->toThrow(AuthorizationException::class);
 });

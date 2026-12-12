@@ -97,7 +97,7 @@ final class WorkHoursSettings
      */
     public static function draftCheck(): Closure
     {
-        return function (array $values, string $inEffectFrom, ?PolicyVersion $inForce, bool $isFirst): ?string {
+        return function (array $values, string $inEffectFrom, ?PolicyVersion $inForce, bool $isFirst, ?PolicyVersion $next = null): ?string {
             $months = trim((string) ($values['wh.period_months'] ?? ''));
             $starts = self::parseStarts((string) ($values['wh.period_starts'] ?? ''));
 
@@ -120,6 +120,16 @@ final class WorkHoursSettings
                     if ($latest !== null && $inEffectFrom <= $latest) {
                         return "A change of the period pattern must take effect after the start of the latest period ({$latest}).";
                     }
+                }
+            }
+
+            if ($next !== null) {
+                $nextStarts = self::parseStarts((string) ($next->values()['wh.period_starts'] ?? ''));
+                $nextMonths = trim((string) ($next->values()['wh.period_months'] ?? ''));
+                $nextFrom = $next->in_effect_from->toDateString();
+                if ($nextStarts !== null && ($nextMonths !== $months || $nextStarts !== $starts)
+                    && (! self::startsAPeriod($nextFrom, $starts) || ! self::startsAPeriod($nextFrom, $nextStarts))) {
+                    return "Version {$next->number} takes effect on {$nextFrom} with a different period pattern. That date must be the first day of a period under both patterns, and it is not under this draft's.";
                 }
             }
 
