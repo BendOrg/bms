@@ -54,7 +54,7 @@ class WorkHoursServiceProvider extends ServiceProvider
         ));
 
         $this->app->make(PolicyRegistry::class)->declare(
-            new PolicyDefinition('work-contributions', 'workhours', 'Work Contributions Policy'),
+            new PolicyDefinition('work-contributions', 'workhours', 'Work Contributions Policy', draftCheck: WorkHoursSettings::draftCheck()),
         );
 
         $this->app->make(SettingRegistry::class)->define(...WorkHoursSettings::definitions());

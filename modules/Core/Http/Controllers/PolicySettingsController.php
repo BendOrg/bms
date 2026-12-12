@@ -16,6 +16,7 @@ use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Core\Settings\SettingRegistry;
+use Modules\Core\Settings\SettingValueRules;
 
 class PolicySettingsController extends Controller
 {
@@ -59,7 +60,7 @@ class PolicySettingsController extends Controller
 
         $data = $request->validate([
             'setting_key' => ['required'],
-            'value' => $this->valueRules($definition),
+            'value' => SettingValueRules::rules($definition),
             'effective_from' => ['required', 'date_format:Y-m-d'],
             'decision_ref' => ['required', 'string', 'max:255', fn ($a, $v, $fail) => trim((string) $v) === '' ? $fail('Name the decision that set this.') : null],
         ], [
@@ -68,7 +69,7 @@ class PolicySettingsController extends Controller
         ]);
 
         if ($definition->check !== null) {
-            $problem = ($definition->check)($this->normalise($definition, (string) ($data['value'] ?? '')), $data['effective_from']);
+            $problem = ($definition->check)(SettingValueRules::normalise($definition, (string) ($data['value'] ?? '')), $data['effective_from']);
             if ($problem !== null) {
                 throw ValidationException::withMessages(['value' => $problem]);
             }
@@ -88,7 +89,7 @@ class PolicySettingsController extends Controller
 
             $line = new PolicySetting;
             $line->setting_key = $definition->key;
-            $line->value = $this->normalise($definition, (string) ($data['value'] ?? ''));
+            $line->value = SettingValueRules::normalise($definition, (string) ($data['value'] ?? ''));
             $line->effective_from = $data['effective_from'];
             $line->decision_ref = trim($data['decision_ref']);
             $line->created_by = $request->user()->id;
@@ -125,40 +126,4 @@ class PolicySettingsController extends Controller
     /**
      * @return list<mixed>
      */
-    private function valueRules(SettingDefinition $definition): array
-    {
-        $empty = ['nullable', 'string', 'max:255'];
-
-        return match ($definition->kind) {
-            'number' => [...$empty, 'numeric'],
-            'money' => [...$empty, 'regex:/^\d+(\.\d{1,2})?$/'],
-            'yesno' => ['required', Rule::in(['yes', 'no'])],
-            'choice' => ['required', Rule::in($definition->choices)],
-            'months' => [...$empty, function ($attribute, $value, $fail) {
-                $seen = [];
-                foreach (explode(',', (string) $value) as $part) {
-                    $part = trim($part);
-                    if (in_array((int) $part, $seen, true)) {
-                        $fail('Each month may appear only once.');
-
-                        return;
-                    }
-                    $seen[] = (int) $part;
-                    if (! ctype_digit($part) || (int) $part < 1 || (int) $part > 12) {
-                        $fail('Give months as numbers from 1 to 12, separated by commas.');
-
-                        return;
-                    }
-                }
-            }],
-            default => $empty,
-        };
-    }
-
-    private function normalise(SettingDefinition $definition, string $value): string
-    {
-        $value = trim($value);
-
-        return $definition->kind === 'months' ? preg_replace('/\s+/', '', $value) : $value;
-    }
 }

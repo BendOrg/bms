@@ -3,9 +3,9 @@
 namespace Modules\WorkHours\Settings;
 
 use Closure;
-use Modules\Core\Settings\MissingPolicySetting;
-use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Settings\SettingDefinition;
+use Modules\WorkHours\Obligations\LatestPeriodStart;
 
 /**
  * The dated policy settings the work-hours module reads. They hold no values:
@@ -23,12 +23,10 @@ final class WorkHoursSettings
         return [
             new SettingDefinition('wh.period_months', $m, 'Months in a work-hours period', 'number',
                 policy: 'work-contributions',
-                help: 'A whole number of months that divides 12, starting on the first day of a period. It must match the period starts: for example 6 months with starts 1,7.',
-                check: self::periodMonthsCheck()),
+                help: 'A whole number of months that divides 12, starting on the first day of a period. It must match the period starts: for example 6 months with starts 1,7.'),
             new SettingDefinition('wh.period_starts', $m, 'Months a period starts in', 'months',
                 policy: 'work-contributions',
-                help: 'Comma list of the months in which a period begins, evenly spaced round the year, for example 1,7 for January and July.',
-                check: self::periodStartsCheck()),
+                help: 'Comma list of the months in which a period begins, evenly spaced round the year, for example 1,7 for January and July.'),
             new SettingDefinition('wh.hours_per_period', $m, 'Hours owed per adult each period', 'number',
                 policy: 'work-contributions',
                 help: 'Hours each adult in an owing role owes for a whole period. Someone who lives here for part of a period, or turns adult during it, owes a share by days.'),
@@ -94,45 +92,45 @@ final class WorkHoursSettings
     /**
      * @return Closure(string, string): ?string
      */
-    private static function periodStartsCheck(): Closure
+    /**
+     * The checks that need several settings or the history, run on a whole draft of the Work Contributions Policy.
+     */
+    public static function draftCheck(): Closure
     {
-        return function (string $value, string $effectiveFrom): ?string {
-            $starts = self::parseStarts($value);
-            if ($starts === null || self::spacing($starts) === null) {
-                return 'Period starts must be evenly spaced round the year, for example 1,7 or 1,4,7,10.';
+        return function (array $values, string $inEffectFrom, ?PolicyVersion $inForce, bool $isFirst): ?string {
+            $months = trim((string) ($values['wh.period_months'] ?? ''));
+            $starts = self::parseStarts((string) ($values['wh.period_starts'] ?? ''));
+
+            if (! ctype_digit($months) || (int) $months < 1 || 12 % (int) $months !== 0) {
+                return 'Give the period length as a whole number of months that divides the year: 1, 2, 3, 4, 6 or 12.';
             }
-            if (! self::startsAPeriod($effectiveFrom, $starts)) {
-                return 'A period setting must start on the first day of a period: the first of one of these months.';
+            if ($starts === null || self::spacing($starts) !== (int) $months) {
+                return 'The period starts must be distinct months, evenly spaced by the period length: 6 months with 1,7; 3 months with 1,4,7,10; 12 months with 1.';
+            }
+
+            if ($inForce !== null) {
+                $oldMonths = trim((string) ($inForce->values()['wh.period_months'] ?? ''));
+                $oldStarts = self::parseStarts((string) ($inForce->values()['wh.period_starts'] ?? ''));
+                $changed = $oldMonths !== $months || $oldStarts !== $starts;
+                if ($changed && $oldStarts !== null) {
+                    if (! self::startsAPeriod($inEffectFrom, $starts) || ! self::startsAPeriod($inEffectFrom, $oldStarts)) {
+                        return 'A change of the period pattern must take effect on the first day of a period under both the old and the new pattern.';
+                    }
+                    $latest = app(LatestPeriodStart::class)();
+                    if ($latest !== null && $inEffectFrom <= $latest) {
+                        return "A change of the period pattern must take effect after the start of the latest period ({$latest}).";
+                    }
+                }
+            }
+
+            if ($isFirst && ! self::startsAPeriod($inEffectFrom, $starts)) {
+                return 'The first version of the Work Contributions Policy must take effect on the first day of a period: the first of one of the start months.';
             }
 
             return null;
         };
     }
 
-    /**
-     * @return Closure(string, string): ?string
-     */
-    private static function periodMonthsCheck(): Closure
-    {
-        return function (string $value, string $effectiveFrom): ?string {
-            if (! ctype_digit(trim($value)) || (int) $value < 1) {
-                return 'Give the period length as a whole number of months: 1, 2, 3, 4, 6 or 12.';
-            }
-            if (12 % (int) $value !== 0) {
-                return 'The period length must divide the year evenly: 1, 2, 3, 4, 6 or 12 months.';
-            }
-            $starts = self::otherStarts($effectiveFrom);
-            if ($starts !== null && ! self::startsAPeriod($effectiveFrom, $starts)) {
-                return 'A period setting must start on the first day of a period: the first of one of the months '.implode(',', $starts).'.';
-            }
-
-            return null;
-        };
-    }
-
-    /**
-     * @return list<int>|null sorted, or null when not a list of distinct months
-     */
     private static function parseStarts(string $value): ?array
     {
         $months = [];
@@ -184,21 +182,4 @@ final class WorkHoursSettings
     /**
      * @return list<int>|null
      */
-    private static function otherStarts(string $on): ?array
-    {
-        $raw = self::other('wh.period_starts', $on);
-
-        return $raw === null ? null : self::parseStarts($raw);
-    }
-
-    private static function other(string $key, string $on): ?string
-    {
-        try {
-            $raw = trim(app(PolicySettings::class)->get($key, $on));
-        } catch (MissingPolicySetting) {
-            return null;
-        }
-
-        return $raw === '' ? null : $raw;
-    }
 }

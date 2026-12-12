@@ -20,6 +20,13 @@ class Abilities
         Gate::define('view-audit', fn (Contact $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Auditor));
 
         Gate::define('view-settings', fn (Contact $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Auditor));
+
+        // Temporary mapping until the roles design: it lives here and nowhere else, so the roles design can replace it.
+        Gate::define('see-policies', fn (Contact $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Auditor, AccessLevel::Secretary));
+
+        Gate::define('draft-policies', fn (Contact $user) => self::is($user, AccessLevel::Treasurer));
+
+        Gate::define('review-policies', fn (Contact $user) => self::is($user, AccessLevel::Secretary, AccessLevel::Treasurer));
     }
 
     private static function is(Contact $user, AccessLevel ...$levels): bool
