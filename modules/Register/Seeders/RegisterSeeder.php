@@ -16,7 +16,6 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-use Modules\WorkHours\Seeders\WorkHoursSeeder;
 use RuntimeException;
 
 /**
@@ -200,7 +199,6 @@ class RegisterSeeder extends Seeder
             'core.former_resident_months' => '3',
             'core.levels_not_leaving' => 'auditor,bookkeeper',
         ]);
-        PolicySeeding::acceptOnce('work-contributions', WorkHoursSeeder::policyValues());
     }
 
     private function household(Lot $lot, string $label): Household

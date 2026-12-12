@@ -6,6 +6,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Modules\Core\Models\PolicySetting;
+use Modules\Core\Settings\SettingRegistry;
+use RuntimeException;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Models\PolicyVersionSetting;
 use Modules\Core\Settings\SettingDefinition;
@@ -26,6 +28,12 @@ class MoveSettingLines
         $lines = PolicySetting::query()->current()->orderBy('id')->get();
         if ($lines->isEmpty()) {
             return;
+        }
+
+        $known = array_keys(app(SettingRegistry::class)->all());
+        $unknown = $lines->pluck('setting_key')->unique()->diff($known)->values()->all();
+        if ($unknown !== []) {
+            throw new RuntimeException('Cannot move the old policy settings into versions: no policy defines '.implode(', ', $unknown).'. Nothing was changed.');
         }
 
         DB::transaction(function () use ($lines) {

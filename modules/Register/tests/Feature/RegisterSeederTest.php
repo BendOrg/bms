@@ -90,9 +90,8 @@ it('seeds the lots, owners, groups, agreements and open work', function () {
         ->and(CarerLink::current()->where('contact_id', Contact::where('first_name', 'Made-up Child')->value('id'))->count())->toBe(2);
 
     $core = PolicyVersion::inForce(app(PolicyRegistry::class)->row('bms-application'), '2026-12-01');
-    $wh = PolicyVersion::inForce(app(PolicyRegistry::class)->row('work-contributions'), '2026-12-01');
-    expect($wh->values()['wh.roles_owing'])->toBe('owner,tenant,family')
-        ->and($wh->in_effect_from->toDateString())->toBe('2016-07-01')
+    expect($core->in_effect_from->toDateString())->toBe('2016-07-01')
+        ->and(PolicyVersion::query()->count())->toBe(1)
         ->and($core->values()['core.former_resident_months'])->toBe('3')
         ->and($core->values()['core.levels_not_leaving'])->toBe('auditor,bookkeeper');
 });

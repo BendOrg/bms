@@ -53,3 +53,25 @@ it('is a no-op on an empty table', function () {
 
     expect(PolicyVersion::query()->count())->toBe(0);
 });
+
+it('stops, naming the keys, when a line has a setting no policy defines', function () {
+    oldLine('core.former_resident_months', '6', '2020-01-01');
+    oldLine('zz.mystery', '1', '2020-01-01');
+
+    expect(fn () => app(MoveSettingLines::class)())->toThrow(RuntimeException::class, 'zz.mystery')
+        ->and(PolicyVersion::query()->count())->toBe(0);
+});
+
+it('keeps old PolicySetting lines out of seeders and tests', function () {
+    // Allowed: this file (feeds the move), PolicySettingsTest (tests the old model), ModuleOffTest (old page, until Task 4),
+    // PolicySettingsPageTest and SupersedeSettingTest (tests of the old page, removed with it in Task 4).
+    $allowed = ['MoveSettingLinesTest.php', 'PolicySettingsTest.php', 'ModuleOffTest.php', 'PolicySettingsPageTest.php', 'SupersedeSettingTest.php'];
+    $found = [];
+    foreach (array_merge(glob(base_path('modules/*/Seeders/*.php')), glob(base_path('modules/*/tests/*/*.php'))) as $file) {
+        if (str_contains(file_get_contents($file), 'new PolicySetting') && ! in_array(basename($file), $allowed, true)) {
+            $found[] = $file;
+        }
+    }
+
+    expect($found)->toBe([]);
+});

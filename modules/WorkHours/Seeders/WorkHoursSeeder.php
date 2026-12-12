@@ -73,8 +73,8 @@ class WorkHoursSeeder extends Seeder
         $this->boardJobs($groups, $others[2], $today, $current->start);
     }
 
-    /** The made-up Work Contributions Policy; the register seeder uses it too, so one version holds every value. */
-    public static function policyValues(): array
+    /** The made-up Work Contributions Policy: one version holding every value. */
+    private static function policyValues(): array
     {
         return [
             'wh.period_months' => '6', 'wh.period_starts' => '1,7',
