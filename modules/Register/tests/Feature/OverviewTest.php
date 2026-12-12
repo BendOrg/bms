@@ -3,12 +3,12 @@
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
-use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\PolicySignature;
 
 uses(RefreshDatabase::class);
 
@@ -48,13 +48,13 @@ it('shows owners, residents per household and the agreement on each row', functi
     $org = Contact::factory()->organisation('Made-up Housing Co')->create();
     LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $org->id]);
     $payer = Occupancy::query()->where('household_id', $household->id)->value('contact_id');
-    ElectricityAgreement::factory()->create(['household_id' => $household->id, 'contact_id' => $payer]);
+    PolicySignature::factory()->create(['household_id' => $household->id, 'contact_id' => $payer]);
 
     $this->get('/register')->assertOk()
         ->assertSee('Landlordson')->assertSee('Made-up Housing Co')->assertSee('Made-up Resident')
         ->assertSee('10.00')->assertDontSee('no agreement');
 
-    ElectricityAgreement::query()->each(fn ($a) => $a->withdraw('Test'));
+    PolicySignature::query()->each(fn ($a) => $a->withdraw('Test'));
     $this->get('/register')->assertSee('no agreement');
 });
 

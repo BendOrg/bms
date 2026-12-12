@@ -11,6 +11,7 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\PolicySignature;
 
 uses(RefreshDatabase::class);
 
@@ -37,6 +38,7 @@ it('writes an audit entry for each model and refuses deletes', function (string 
     Household::class,
     Occupancy::class,
     ElectricityAgreement::class,
+    PolicySignature::class,
 ]);
 
 it('withdraws an occupancy and hides it from current()', function () {

@@ -9,10 +9,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Modules\Register\Models\CurrencyChoice;
-use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\PolicySignature;
 
 /**
  * Wrong entries are withdrawn with a reason (ruling 1), never deleted. An occupancy, an ownership or an
@@ -57,19 +57,22 @@ class WithdrawController extends Controller
         return redirect("/register/lots/{$withdrawn->lot_id}")->with('status', 'The ownership is withdrawn.');
     }
 
-    public function agreement(Request $request, int $agreement): RedirectResponse
+    public function signature(Request $request, int $signature): RedirectResponse
     {
-        Gate::authorize('edit-register');
+        Gate::authorize('record-signatures');
         $reason = $this->reason($request);
 
-        $withdrawn = DB::transaction(function () use ($agreement, $reason) {
-            $fresh = ElectricityAgreement::current()->with('household')->lockForUpdate()->findOrFail($agreement);
+        $withdrawn = DB::transaction(function () use ($signature, $reason) {
+            $fresh = PolicySignature::current()->with(['household', 'version.policy'])->lockForUpdate()->findOrFail($signature);
             $fresh->withdraw($reason);
 
             return $fresh;
         }, 3);
 
-        return redirect("/register/lots/{$withdrawn->household->lot_id}")->with('status', 'The Electricity Agreement is withdrawn.');
+        $title = $withdrawn->version->policy->title;
+
+        return redirect($withdrawn->household ? "/register/lots/{$withdrawn->household->lot_id}" : '/register')
+            ->with('status', "The signature of the {$title} is withdrawn.");
     }
 
     public function currencyChoice(Request $request, int $choice): RedirectResponse

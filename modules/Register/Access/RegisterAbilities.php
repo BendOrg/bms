@@ -17,6 +17,9 @@ class RegisterAbilities
 
         Gate::define('edit-register', fn (Contact $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Secretary));
 
+        // Until residents sign for themselves (#73), whoever edits the register records paper signatures.
+        Gate::define('record-signatures', fn (Contact $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Secretary));
+
         Gate::define('view-contacts', fn (Contact $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Secretary, AccessLevel::Auditor));
 
         Gate::define('final-accounts', fn (Contact $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Auditor));

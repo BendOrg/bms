@@ -16,6 +16,8 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\PolicySignature;
+use Modules\Register\Register\PolicySignatures;
 use RuntimeException;
 
 /**
@@ -162,6 +164,9 @@ class RegisterSeeder extends Seeder
         $done->notes = 'Made-up seed data.';
         $done->save();
 
+        // Version 1 of the Electricity Agreement, in effect from before the first signature.
+        $version = PolicySignatures::firstElectricityVersion('2023-02-01');
+
         // Agreements on most households (not the co-op's, not the empty lot's).
         foreach ($households as $key => $household) {
             if (in_array($key, ['21Main', '23Main'], true)) {
@@ -172,13 +177,17 @@ class RegisterSeeder extends Seeder
             if ($payer === null) {
                 continue;
             }
-            $agreement = new ElectricityAgreement;
-            $agreement->household_id = $household->id;
-            $agreement->contact_id = $payer;
-            $agreement->version = '1.0';
-            $agreement->signed_on = '2023-02-01';
-            $agreement->info_pack_given_on = '2023-02-01';
-            $agreement->save();
+            $signature = new PolicySignature;
+            $signature->policy_version_id = $version->id;
+            $signature->contact_id = $payer;
+            $signature->household_id = $household->id;
+            $signature->signed_on = '2023-02-01';
+            $signature->save();
+
+            $infoPack = new ElectricityAgreement;
+            $infoPack->household_id = $household->id;
+            $infoPack->info_pack_given_on = '2023-02-01';
+            $infoPack->save();
         }
 
         // Groups.

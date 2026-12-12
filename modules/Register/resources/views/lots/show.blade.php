@@ -95,10 +95,12 @@
 
     @foreach ($households as $household)
         @php
-            // The agreement in force is the latest one signed by whoever receives the bills now.
+            // For each policy the bill recipient owes a signature of, whether the version in force is signed.
             $payer = $household->occupancies->first(fn ($o) => $o->receives_bills && $o->isCurrentHome());
-            $agreement = $payer === null ? null : $household->electricityAgreements
-                ->where('contact_id', $payer->contact_id)->sortByDesc(fn ($a) => [$a->signed_on->toDateString(), $a->id])->first();
+            $owed = \Modules\Register\Register\PolicySignatures::statusFor($household, $today);
+            $recorded = \Modules\Register\Models\PolicySignature::current()->where('household_id', $household->id)
+                ->with(['contact', 'version.policy'])->orderByDesc('signed_on')->orderByDesc('id')->get();
+            $infoPack = $household->electricityAgreements->whereNotNull('info_pack_given_on')->sortByDesc('info_pack_given_on')->first();
             $occupancies = $household->occupancies
                 ->sortBy(fn ($o) => [$o->moved_out !== null && $o->moved_out->toDateString() <= $today ? 1 : 0, $o->moved_in->toDateString(), $o->id])
                 ->values();
@@ -115,13 +117,15 @@
             @module('workhours')
                 @if ($household->does_work_hours)<x-badge>does work hours</x-badge>@endif
             @endmodule
-            @if ($agreement)
-                <x-badge kind="signed">Electricity Agreement v{{ $agreement->version }}, signed by {{ $payer->contact->name }} {{ $agreement->signed_on->format('j M Y') }}</x-badge>
-            @elseif ($payer)
-                <x-badge kind="warn">no Electricity Agreement signed by {{ $payer->contact->name }}</x-badge>
-            @else
-                <x-badge kind="warn">no Electricity Agreement: nobody receives the bills</x-badge>
-            @endif
+            @foreach ($owed as $entry)
+                @if ($entry['signature'])
+                    <x-badge kind="signed">{{ $entry['policy']->title }} v{{ $entry['version']->number }}, signed by {{ $entry['payer']->contact->name }} {{ $entry['signature']->signed_on->format('j M Y') }}</x-badge>
+                @elseif ($entry['payer'])
+                    <x-badge kind="warn">no {{ $entry['policy']->title }} signed by {{ $entry['payer']->contact->name }}</x-badge>
+                @else
+                    <x-badge kind="warn">no {{ $entry['policy']->title }}: nobody receives the bills</x-badge>
+                @endif
+            @endforeach
             @can('edit-register')
                 <a href="/register/households/{{ $household->id }}/edit" class="text-sm text-bend-teal underline">Edit the household</a>
             @endcan
@@ -190,27 +194,48 @@
             </tbody>
         </x-table>
 
-        @can('edit-register')
-            @if ($household->electricityAgreements->isNotEmpty())
+        @can('record-signatures')
+            @if ($recorded->isNotEmpty())
                 <ul class="mt-3 flex flex-col gap-1 text-sm">
-                    @foreach ($household->electricityAgreements->sortByDesc('signed_on') as $recorded)
+                    @foreach ($recorded as $signature)
                         <li class="flex flex-wrap items-center gap-2">
-                            <span>Electricity Agreement v{{ $recorded->version }}, {{ $recorded->signer ? 'signed by '.$recorded->signer->name : 'signer not recorded,' }} {{ $recorded->signed_on->format('j M Y') }}@if ($recorded->info_pack_given_on), info pack given {{ $recorded->info_pack_given_on->format('j M Y') }}@endif</span>
-                            @include('register::partials.withdraw', ['action' => "/register/agreements/{$recorded->id}/withdraw", 'what' => 'Electricity Agreement v'.$recorded->version])
+                            <span>{{ $signature->version->policy->title }} v{{ $signature->version->number }}, signed by {{ $signature->contact->name }} {{ $signature->signed_on->format('j M Y') }}</span>
+                            @include('register::partials.withdraw', ['action' => "/register/signatures/{$signature->id}/withdraw", 'what' => $signature->version->policy->title.' v'.$signature->version->number])
                         </li>
                     @endforeach
                 </ul>
             @endif
+        @endcan
+        @can('edit-register')
+            @if ($infoPack)
+                <p class="mt-3 text-sm">Info pack given {{ $infoPack->info_pack_given_on->format('j M Y') }}.</p>
+            @endif
             <div class="mt-3 flex flex-wrap items-start gap-3">
                 <a href="/register/households/{{ $household->id }}/move-in" class="inline-flex items-center rounded-lg border border-transparent bg-bend-orange px-3 py-1.5 text-sm font-semibold text-white hover:bg-bend-orange-bright">Someone is moving in</a>
+                @can('record-signatures')
+                    @php($signable = \Modules\Core\Models\PolicyVersion::query()->with('policy')->where('status', 'accepted')
+                        ->whereIn('policy_id', \Modules\Core\Models\Policy::query()->where('signed_by', 'invoice_recipients')->select('id'))
+                        ->get()->sortBy(fn ($v) => [$v->policy->title, -$v->number]))
+                    <details class="rounded-lg border border-bend-line bg-white px-3 py-1.5 text-sm">
+                        <summary class="cursor-pointer font-semibold text-bend-teal">Record a signature</summary>
+                        <form method="POST" action="/register/households/{{ $household->id }}/signatures" class="mt-2 flex flex-wrap items-end gap-2">
+                            @csrf
+                            <p class="w-full text-sm text-bend-soft">{{ $payer ? 'Signed by '.$payer->contact->name.', who receives the household bills.' : 'Nobody here receives the household bills yet, so nobody can sign.' }}</p>
+                            <x-input label="Version signed" type="select" name="policy_version_id" required>
+                                @foreach ($signable as $version)
+                                    <option value="{{ $version->id }}">{{ $version->policy->title }} v{{ $version->number }}, in effect from {{ $version->in_effect_from->format('j M Y') }}</option>
+                                @endforeach
+                            </x-input>
+                            <x-input label="Signed on" type="date" name="signed_on" required />
+                            <x-button size="sm">Record</x-button>
+                        </form>
+                    </details>
+                @endcan
                 <details class="rounded-lg border border-bend-line bg-white px-3 py-1.5 text-sm">
-                    <summary class="cursor-pointer font-semibold text-bend-teal">Record an Electricity Agreement</summary>
-                    <form method="POST" action="/register/households/{{ $household->id }}/agreements" class="mt-2 flex flex-wrap items-end gap-2">
+                    <summary class="cursor-pointer font-semibold text-bend-teal">Info pack given</summary>
+                    <form method="POST" action="/register/households/{{ $household->id }}/info-pack" class="mt-2 flex flex-wrap items-end gap-2">
                         @csrf
-                        <p class="w-full text-sm text-bend-soft">{{ $payer ? 'Signed by '.$payer->contact->name.', who receives the household bills.' : 'Nobody here receives the household bills yet, so nobody can sign.' }}</p>
-                        <x-input label="Version" name="version" required maxlength="20" />
-                        <x-input label="Signed on" type="date" name="signed_on" required />
-                        <x-input label="Info pack given on (optional)" type="date" name="info_pack_given_on" />
+                        <x-input label="Info pack given on" type="date" name="info_pack_given_on" required />
                         <x-button size="sm">Record</x-button>
                     </form>
                 </details>

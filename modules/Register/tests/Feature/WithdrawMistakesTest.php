@@ -4,12 +4,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
-use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\PolicySignature;
 use Modules\Register\Register\WhoLivesWhere;
 
 uses(RefreshDatabase::class);
@@ -76,11 +76,11 @@ it('needs a reason to withdraw', function () {
     mistakeEditor();
     $occupancy = Occupancy::factory()->create();
     $owner = LotOwner::factory()->create();
-    $agreement = ElectricityAgreement::factory()->create();
+    $agreement = PolicySignature::factory()->create();
 
     $this->post("/register/occupancies/{$occupancy->id}/withdraw", ['reason' => '  '])->assertSessionHasErrors('reason');
     $this->post("/register/lot-owners/{$owner->id}/withdraw", [])->assertSessionHasErrors('reason');
-    $this->post("/register/agreements/{$agreement->id}/withdraw", [])->assertSessionHasErrors('reason');
+    $this->post("/register/signatures/{$agreement->id}/withdraw", [])->assertSessionHasErrors('reason');
 
     expect($occupancy->fresh()->withdrawn_at)->toBeNull()
         ->and($owner->fresh()->withdrawn_at)->toBeNull()
@@ -91,11 +91,11 @@ it('keeps those who do not edit the register from withdrawing entries (403)', fu
     mistakeEditor($level);
     $occupancy = Occupancy::factory()->create();
     $owner = LotOwner::factory()->create();
-    $agreement = ElectricityAgreement::factory()->create();
+    $agreement = PolicySignature::factory()->create();
 
     $this->post("/register/occupancies/{$occupancy->id}/withdraw", ['reason' => 'x'])->assertForbidden();
     $this->post("/register/lot-owners/{$owner->id}/withdraw", ['reason' => 'x'])->assertForbidden();
-    $this->post("/register/agreements/{$agreement->id}/withdraw", ['reason' => 'x'])->assertForbidden();
+    $this->post("/register/signatures/{$agreement->id}/withdraw", ['reason' => 'x'])->assertForbidden();
 
     expect($occupancy->fresh()->withdrawn_at)->toBeNull()
         ->and($owner->fresh()->withdrawn_at)->toBeNull()
@@ -106,14 +106,14 @@ it('shows the withdraw control on the lot page to editors only', function () {
     $household = mistakeHousehold();
     $occupancy = Occupancy::factory()->create(['household_id' => $household->id]);
     $owner = LotOwner::factory()->create(['lot_id' => $household->lot_id]);
-    $agreement = ElectricityAgreement::factory()->create(['household_id' => $household->id]);
+    $agreement = PolicySignature::factory()->create(['household_id' => $household->id]);
 
     mistakeEditor();
     $this->get("/register/lots/{$household->lot_id}")->assertOk()
         ->assertSee('Withdraw (a mistake)')
         ->assertSee("/register/occupancies/{$occupancy->id}/withdraw")
         ->assertSee("/register/lot-owners/{$owner->id}/withdraw")
-        ->assertSee("/register/agreements/{$agreement->id}/withdraw");
+        ->assertSee("/register/signatures/{$agreement->id}/withdraw");
 
     mistakeEditor(AccessLevel::Bookkeeper);
     $this->get("/register/lots/{$household->lot_id}")->assertOk()->assertDontSee('Withdraw (a mistake)');
@@ -126,21 +126,21 @@ it('drops withdrawn entries from the lot page, the overview, the CSV and what a 
     $occupancy = Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $household->id, 'role' => 'tenant']);
     $ownerPerson = Contact::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Wrongowner']);
     $owner = LotOwner::factory()->create(['lot_id' => $household->lot_id, 'contact_id' => $ownerPerson->id]);
-    $agreement = ElectricityAgreement::factory()->create(['household_id' => $household->id, 'version' => '9.9']);
+    $agreement = PolicySignature::factory()->create(['household_id' => $household->id]);
     $where = app(WhoLivesWhere::class);
     expect($where->visibleLotIds($login))->toBe([$household->lot_id]);
 
     mistakeEditor();
-    $this->get("/register/lots/{$household->lot_id}")->assertSee('Mistaken')->assertSee('Wrongowner')->assertSee('v9.9');
+    $this->get("/register/lots/{$household->lot_id}")->assertSee('Mistaken')->assertSee('Wrongowner')->assertSee('Electricity Agreement v1, signed by');
     $this->get('/register')->assertSee('Mistaken')->assertSee('Wrongowner');
     expect($this->get('/register/residents.csv')->streamedContent())->toContain('Mistaken');
 
     $this->post("/register/occupancies/{$occupancy->id}/withdraw", ['reason' => 'Wrong lot'])->assertSessionHasNoErrors();
     $this->post("/register/lot-owners/{$owner->id}/withdraw", ['reason' => 'Wrong lot'])->assertSessionHasNoErrors();
-    $this->post("/register/agreements/{$agreement->id}/withdraw", ['reason' => 'Wrong household'])->assertSessionHasNoErrors();
+    $this->post("/register/signatures/{$agreement->id}/withdraw", ['reason' => 'Wrong household'])->assertSessionHasNoErrors();
 
     $this->get("/register/lots/{$household->lot_id}")->assertOk()
-        ->assertDontSee('Mistaken')->assertDontSee('Wrongowner')->assertDontSee('v9.9')
+        ->assertDontSee('Mistaken')->assertDontSee('Wrongowner')->assertDontSee('Electricity Agreement v1, signed by')
         ->assertSee('no Electricity Agreement: nobody receives the bills');
     $this->get('/register')->assertDontSee('Mistaken')->assertDontSee('Wrongowner');
     expect($this->get('/register/residents.csv')->streamedContent())->not->toContain('Mistaken');

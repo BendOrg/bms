@@ -7,13 +7,13 @@ use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Seeders\CoreSeeder;
 use Modules\Register\Models\CarerLink;
-use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\PolicySignature;
 use Modules\Register\Seeders\RegisterSeeder;
 
 uses(RefreshDatabase::class);
@@ -83,7 +83,7 @@ it('seeds the lots, owners, groups, agreements and open work', function () {
         ->and(Lot::whereIn('id', Household::query()->select('lot_id')->groupBy('lot_id')->havingRaw('count(*) > 1'))->count())->toBe(1)
         ->and(Contact::where('organisation_name', 'Made-up Housing Co-op')->where('access_level', 'none')->whereIn('id', LotOwner::query()->select('contact_id'))->count())->toBe(1)
         ->and(Group::count())->toBe(2)
-        ->and(ElectricityAgreement::count())->toBeGreaterThan(Household::count() / 2)
+        ->and(PolicySignature::count())->toBeGreaterThan(Household::count() / 2)
         ->and(FinalAccount::whereNull('done_on')->count())->toBe(1)
         ->and(Contact::count())->toBeGreaterThanOrEqual(25)
         // The made-up child has two parents, one of them living off Bend.
@@ -91,7 +91,9 @@ it('seeds the lots, owners, groups, agreements and open work', function () {
 
     $core = PolicyVersion::inForce(app(PolicyRegistry::class)->row('bms-application'), '2026-12-01');
     expect($core->in_effect_from->toDateString())->toBe('2016-07-01')
-        ->and(PolicyVersion::query()->count())->toBe(1)
+        ->and(PolicyVersion::query()->where('policy_id', $core->policy_id)->count())->toBe(1)
+        // The Electricity Agreement has one version, which every seeded signature is for.
+        ->and(PolicyVersion::query()->count())->toBe(2)
         ->and($core->values()['core.former_resident_months'])->toBe('3')
         ->and($core->values()['core.levels_not_leaving'])->toBe('auditor,bookkeeper');
 });

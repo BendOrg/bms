@@ -4,10 +4,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
-use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\PolicySignature;
 use Modules\Register\Register\WhoLivesWhere;
 use Tests\Support\PolicyFixture;
 
@@ -106,7 +106,7 @@ it('warns when the household has no Electricity Agreement, and not when it has o
 
     // Signed by the resident who receives the household's bills.
     $payer = Occupancy::factory()->create(['household_id' => $household->id, 'role' => 'tenant']);
-    ElectricityAgreement::factory()->create(['household_id' => $household->id, 'contact_id' => $payer->contact_id]);
+    PolicySignature::factory()->create(['household_id' => $household->id, 'contact_id' => $payer->contact_id]);
     $this->get("/register/households/{$household->id}/move-in")->assertOk()->assertDontSee('no current Electricity Agreement');
 });
 

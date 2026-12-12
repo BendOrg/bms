@@ -5,13 +5,17 @@ namespace Modules\Register\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Modules\Core\Models\Policy;
+use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
+use Modules\Register\Models\PolicySignature;
 
 class HouseholdController extends Controller
 {
@@ -47,36 +51,67 @@ class HouseholdController extends Controller
         return redirect("/register/lots/{$household->lot_id}")->with('status', "Household {$household->label} is saved.");
     }
 
-    public function agreement(Request $request, int $household): RedirectResponse
+    public function signature(Request $request, int $household): RedirectResponse
+    {
+        Gate::authorize('record-signatures');
+        $household = Household::current()->findOrFail($household);
+
+        $data = $request->validate([
+            'policy_version_id' => ['required', 'integer'],
+            'signed_on' => ['required', 'date_format:Y-m-d'],
+        ], [
+            'policy_version_id.required' => 'Choose which version was signed.',
+            'policy_version_id.integer' => 'Choose which version was signed.',
+            'signed_on.required' => 'Give the date it was signed as year-month-day.',
+            'signed_on.date_format' => 'Give the date it was signed as year-month-day.',
+        ]);
+
+        $version = PolicyVersion::query()->with('policy')->whereKey($data['policy_version_id'])
+            ->where('status', PolicyVersion::ACCEPTED)
+            ->whereIn('policy_id', Policy::query()->where('signed_by', 'invoice_recipients')->select('id'))
+            ->first();
+        if ($version === null) {
+            throw ValidationException::withMessages(['policy_version_id' => 'Choose an accepted version from the list.']);
+        }
+
+        $payer = $household->billRecipient();
+        if ($payer === null) {
+            throw ValidationException::withMessages(['policy_version_id' => 'Nobody living here receives the household bills, so nobody can sign yet.']);
+        }
+
+        $title = $version->policy->title;
+        $already = PolicySignature::current()->where('policy_version_id', $version->id)
+            ->where('contact_id', $payer->contact_id)->where('household_id', $household->id)->exists();
+        if ($already) {
+            throw ValidationException::withMessages(['policy_version_id' => "{$payer->contact->name} has already signed version {$version->number} of the {$title} for this household."]);
+        }
+
+        $signature = new PolicySignature;
+        $signature->policy_version_id = $version->id;
+        $signature->contact_id = $payer->contact_id;
+        $signature->household_id = $household->id;
+        $signature->signed_on = $data['signed_on'];
+        $signature->recorded_by = Auth::id();
+        $signature->save();
+
+        return redirect("/register/lots/{$household->lot_id}")->with('status', "The {$title} v{$version->number} is recorded for {$household->label}, signed by {$payer->contact->name}.");
+    }
+
+    public function infoPack(Request $request, int $household): RedirectResponse
     {
         Gate::authorize('edit-register');
         $household = Household::current()->findOrFail($household);
 
-        $data = $request->validate([
-            'version' => ['required', 'string', 'max:20'],
-            'signed_on' => ['required', 'date_format:Y-m-d'],
-            'info_pack_given_on' => ['nullable', 'date_format:Y-m-d'],
-        ], [
-            'version.required' => 'Give the version of the Electricity Agreement.',
-            'signed_on.required' => 'Give the date it was signed as year-month-day.',
-            'signed_on.date_format' => 'Give the date it was signed as year-month-day.',
+        $data = $request->validate(['info_pack_given_on' => ['required', 'date_format:Y-m-d']], [
+            'info_pack_given_on.required' => 'Give the date as year-month-day.',
             'info_pack_given_on.date_format' => 'Give the date as year-month-day.',
         ]);
 
-        $payer = $household->billRecipient();
-        if ($payer === null) {
-            throw ValidationException::withMessages(['version' => 'Nobody living here receives the household bills, so nobody can sign the Electricity Agreement yet.']);
-        }
+        $row = $household->electricityAgreements()->orderByDesc('id')->first() ?? new ElectricityAgreement(['household_id' => $household->id]);
+        $row->info_pack_given_on = $data['info_pack_given_on'];
+        $row->save();
 
-        $agreement = new ElectricityAgreement;
-        $agreement->household_id = $household->id;
-        $agreement->contact_id = $payer->contact_id;
-        $agreement->version = trim($data['version']);
-        $agreement->signed_on = $data['signed_on'];
-        $agreement->info_pack_given_on = ($data['info_pack_given_on'] ?? '') === '' ? null : $data['info_pack_given_on'];
-        $agreement->save();
-
-        return redirect("/register/lots/{$household->lot_id}")->with('status', "Electricity Agreement v{$agreement->version} is recorded for {$household->label}, signed by {$payer->contact->name}.");
+        return redirect("/register/lots/{$household->lot_id}")->with('status', "The information pack is recorded as given to {$household->label}.");
     }
 
     /** @return array<string, mixed> */
