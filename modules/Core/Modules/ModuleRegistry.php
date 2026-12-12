@@ -45,6 +45,9 @@ class ModuleRegistry
         if ($note === '') {
             throw new InvalidArgumentException('Say why the module is being switched.');
         }
+        if (mb_strlen($note) > 200) {
+            throw new InvalidArgumentException('The note can be at most 200 characters.');
+        }
 
         $switch = new ModuleSwitch;
         $switch->forceFill([

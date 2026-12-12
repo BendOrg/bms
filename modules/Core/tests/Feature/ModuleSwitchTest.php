@@ -109,3 +109,22 @@ it('renders the module directive only while on', function () {
     $registry->switchTo('test', false, 'Why');
     expect(trim(Blade::render($template)))->toBe('');
 });
+
+it('refuses a note over 200 characters', function () {
+    $registry = testModule();
+
+    expect(fn () => $registry->switchTo('test', false, str_repeat('a', 201)))->toThrow(InvalidArgumentException::class)
+        ->and(ModuleSwitch::query()->count())->toBe(0);
+
+    $registry->switchTo('test', false, str_repeat('a', 200));
+    expect(ModuleSwitch::query()->count())->toBe(1);
+});
+
+it('refuses a guest an off module\'s ability', function () {
+    $registry = testModule();
+    Gate::define('test-ability', fn ($user = null) => true);
+
+    $registry->switchTo('test', false, 'Why');
+
+    expect(Gate::allows('test-ability'))->toBeFalse();
+});

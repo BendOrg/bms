@@ -3,6 +3,7 @@
 namespace Modules\Core;
 
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\Blade;
@@ -35,7 +36,7 @@ class CoreServiceProvider extends ServiceProvider
         Abilities::register();
 
         // A switched-off module refuses its own abilities; everything else is left to the other gates.
-        Gate::before(function ($user, string $ability) {
+        Gate::before(function (?Authenticatable $user, string $ability) {
             foreach (app(ModuleRegistry::class)->all() as $module) {
                 if (in_array($ability, $module->abilities, true) && ! app(ModuleRegistry::class)->isOn($module->key)) {
                     return false;
