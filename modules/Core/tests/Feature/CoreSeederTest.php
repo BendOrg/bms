@@ -6,8 +6,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
+use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicySetting;
+use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Seeders\CoreSeeder;
+use Modules\Core\Seeders\PolicySeeding;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -23,7 +26,7 @@ function seedPassword(): string
 
 beforeEach(fn () => config(['bms.seed_password' => seedPassword()]));
 
-it('makes one log-in for each access level except Former resident, and nothing else', function () {
+it('makes one log-in for each access level except Former resident, and no other contacts', function () {
     $this->seed(CoreSeeder::class);
 
     // Nobody starts as a former resident: the nightly job sets that level when someone leaves.
@@ -34,13 +37,44 @@ it('makes one log-in for each access level except Former resident, and nothing e
     expect(Contact::count())->toBe(count(AccessLevel::invitable()));
 });
 
-it('leaves the register, settings and work hours empty by default', function () {
+it('seeds an accepted version of each settings policy, and leaves the register and work hours empty', function () {
     $this->seed(DatabaseSeeder::class);
 
     expect(Contact::count())->toBe(count(AccessLevel::invitable()));
     expect(Lot::count())->toBe(0);
     expect(PolicySetting::count())->toBe(0);
     expect(Project::count())->toBe(0);
+
+    foreach (['bms-application', 'work-contributions'] as $key) {
+        $version = Policy::query()->where('key', $key)->sole()->versions()->sole();
+        expect($version->status)->toBe(PolicyVersion::ACCEPTED)
+            ->and($version->in_effect_from->toDateString())->toBe('2016-07-01')
+            ->and($version->values())->toBe(PolicySeeding::VALUES[$key]);
+    }
+    // The Electricity Agreement comes only with the demo data.
+    expect(Policy::query()->where('kind', Policy::DOCUMENT)->count())->toBe(0);
+    expect(setting('wh.hours_per_period'))->toBe('24');
+});
+
+it('shows a seeded log-in the work-hours page straight after the default seed', function () {
+    $this->seed(DatabaseSeeder::class);
+
+    $this->actingAs(Contact::where('email', 'neighbour@example.test')->firstOrFail())
+        ->get('/work-hours')->assertOk()->assertDontSee('No policy setting');
+});
+
+it('seeds the same policy versions once, whichever seeder runs first', function () {
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(DemoSeeder::class);
+
+    expect(PolicyVersion::query()->whereHas('policy', fn ($q) => $q->where('kind', Policy::SETTINGS))->count())->toBe(2);
+});
+
+it('refuses production in the policy seeding itself, and writes nothing', function () {
+    app()->detectEnvironment(fn () => 'production');
+
+    expect(fn () => PolicySeeding::seed('work-contributions'))->toThrow(RuntimeException::class, 'APP_ENV is production');
+    expect(PolicyVersion::count())->toBe(0);
 });
 
 it('builds the made-up register and work hours on request', function () {
@@ -135,8 +169,8 @@ it('shows the right links on the home page', function () {
     $this->seed(CoreSeeder::class);
 
     $this->actingAs(Contact::where('email', 'treasurer@example.test')->first())->get('/')
-        ->assertSee('href="/contacts"', false)->assertDontSee('Log-ins')->assertSee('Policy settings')->assertSee('Audit trail');
+        ->assertSee('href="/contacts"', false)->assertDontSee('Log-ins')->assertSee('Policies')->assertSee('Audit trail');
 
     $this->actingAs(Contact::where('email', 'house-sitter@example.test')->first())->get('/')
-        ->assertDontSee('href="/contacts"', false)->assertDontSee('Policy settings')->assertDontSee('Audit trail');
+        ->assertDontSee('href="/contacts"', false)->assertDontSee('Policies')->assertDontSee('Audit trail');
 });

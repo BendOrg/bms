@@ -5,8 +5,8 @@ namespace Modules\Register\Seeders;
 use Illuminate\Database\Seeder;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
-use Modules\Core\Models\PolicySetting;
 use Modules\Core\Seeders\CoreSeeder;
+use Modules\Core\Seeders\PolicySeeding;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
@@ -16,6 +16,8 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\PolicySignature;
+use Modules\Register\Register\PolicySignatures;
 use RuntimeException;
 
 /**
@@ -162,6 +164,9 @@ class RegisterSeeder extends Seeder
         $done->notes = 'Made-up seed data.';
         $done->save();
 
+        // Version 1 of the Electricity Agreement, in effect from before the first signature.
+        $version = PolicySignatures::firstElectricityVersion('2023-02-01');
+
         // Agreements on most households (not the co-op's, not the empty lot's).
         foreach ($households as $key => $household) {
             if (in_array($key, ['21Main', '23Main'], true)) {
@@ -172,13 +177,17 @@ class RegisterSeeder extends Seeder
             if ($payer === null) {
                 continue;
             }
-            $agreement = new ElectricityAgreement;
-            $agreement->household_id = $household->id;
-            $agreement->contact_id = $payer;
-            $agreement->version = '1.0';
-            $agreement->signed_on = '2023-02-01';
-            $agreement->info_pack_given_on = '2023-02-01';
-            $agreement->save();
+            $signature = new PolicySignature;
+            $signature->policy_version_id = $version->id;
+            $signature->contact_id = $payer;
+            $signature->household_id = $household->id;
+            $signature->signed_on = '2023-02-01';
+            $signature->save();
+
+            $infoPack = new ElectricityAgreement;
+            $infoPack->household_id = $household->id;
+            $infoPack->info_pack_given_on = '2023-02-01';
+            $infoPack->save();
         }
 
         // Groups.
@@ -192,26 +201,10 @@ class RegisterSeeder extends Seeder
         }
     }
 
-    /** The register's settings (roles that owe work hours, leaving Bend): each only if no line exists, so a re-run adds nothing. */
+    /** The BMS Application Policy (leaving Bend), the same version CoreSeeder accepts; nothing if it has one already. */
     private function policySetting(): void
     {
-        $values = [
-            'wh.roles_owing' => 'owner,tenant,family',
-            'core.former_resident_months' => '3',
-            'core.levels_not_leaving' => 'auditor,bookkeeper',
-        ];
-        foreach ($values as $key => $value) {
-            if (PolicySetting::query()->where('setting_key', $key)->exists()) {
-                continue;
-            }
-
-            $line = new PolicySetting;
-            $line->setting_key = $key;
-            $line->value = $value;
-            $line->effective_from = '2026-01-01';
-            $line->decision_ref = 'Made-up seed data';
-            $line->save();
-        }
+        PolicySeeding::seed('bms-application');
     }
 
     private function household(Lot $lot, string $label): Household

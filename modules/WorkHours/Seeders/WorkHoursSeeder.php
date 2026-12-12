@@ -5,7 +5,7 @@ namespace Modules\WorkHours\Seeders;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Modules\Core\Models\Contact;
-use Modules\Core\Models\PolicySetting;
+use Modules\Core\Seeders\PolicySeeding;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\Occupancy;
@@ -20,8 +20,6 @@ use RuntimeException;
 
 class WorkHoursSeeder extends Seeder
 {
-    private const FROM = '2016-11-19';
-
     private Contact $treasurer;
 
     private Contact $secretary;
@@ -58,6 +56,7 @@ class WorkHoursSeeder extends Seeder
         $today = CarbonImmutable::now()->startOfDay();
         $calendar = new PeriodCalendar(app(PolicySettings::class));
         $current = $calendar->containing($today);
+        // With no period before the current one, the made-up history starts with the current period.
         $previous = $calendar->previous($current);
 
         [$approved, $unapproved] = $this->projectsAndTasks($groups);
@@ -67,42 +66,22 @@ class WorkHoursSeeder extends Seeder
         $workers = $adults->values()->filter(fn (Contact $p, int $i) => $i % 2 === 0)->values();
         $others = $adults->values()->filter(fn (Contact $p, int $i) => $i % 2 === 1)->values();
 
-        $this->entries($workers, $approved, $unapproved, $previous->start, $previous->end, 0);
+        if ($previous !== null) {
+            $this->entries($workers, $approved, $unapproved, $previous->start, $previous->end, 0);
+        }
         $this->entries($workers, $approved, $unapproved, $current->start, $today, 1);
 
-        $this->exemption($others[0], $previous->start);
+        $this->exemption($others[0], ($previous ?? $current)->start);
         $this->paperSheet($others[1], $approved[0], $today, $current->start);
         $this->boardJobs($groups, $others[2], $today, $current->start);
     }
 
+    /** The made-up Work Contributions Policy, the same version CoreSeeder accepts. */
     private function settings(): void
     {
-        $lines = [
-            'wh.period_months' => '6', 'wh.period_starts' => '1,7',
-            'wh.hours_per_period' => '24', 'wh.hours_per_vacant_lot_period' => '24', 'wh.vacant_lot_owners_owing' => 'one', 'wh.rate_per_hour' => '25',
-            'wh.adult_age' => '18', 'wh.exempt_from_age' => '', 'wh.roles_owing' => 'owner,tenant,family,other',
-            'wh.cutoff_days' => '', 'wh.max_hours_per_day' => '16', 'wh.carry_over' => 'vacant_nonresident',
-            'wh.household_offset' => 'no', 'wh.bill_to' => 'lot_owner', 'wh.org_billing' => 'all_hours',
-            'wh.org_rate' => '', 'wh.org_passon' => 'worked', 'wh.org_passon_to' => 'BENCH',
-            'wh.billing_on' => 'yes',
-            'wh.alt_currency_name' => 'Sapphs',
-        ];
-
-        foreach ($lines as $key => $value) {
-            // The register seeder may already have set the roles owing; keep its line.
-            if ($key === 'wh.roles_owing' && PolicySetting::query()->where('setting_key', $key)->exists()) {
-                continue;
-            }
-            $setting = new PolicySetting;
-            $setting->setting_key = $key;
-            $setting->value = $value;
-            $setting->effective_from = self::FROM;
-            $setting->decision_ref = 'Made-up seed data';
-            $setting->save();
-        }
+        PolicySeeding::seed('work-contributions');
     }
 
-    /** People on the register who are adults and live somewhere now. */
     private function adults()
     {
         $cutoff = CarbonImmutable::now()->subYears(18)->toDateString();

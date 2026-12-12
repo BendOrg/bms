@@ -4,79 +4,80 @@ namespace Modules\Core\Settings;
 
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
-use Modules\Core\Models\PolicySetting;
-use UnexpectedValueException;
+use Modules\Core\Models\PolicyVersion;
+use Modules\Core\Models\PolicyVersionSetting;
+use Modules\Core\Policies\PolicyRegistry;
 
 /**
- * Reads the value in force on a date. The line with the latest effective_from
- * on or before the date wins; insertion order does not matter. There is no
+ * Reads the value in force on a date, from the accepted version of the setting's
+ * policy with the latest "in effect from" on or before the date. There is no
  * default: a missing setting stops with MissingPolicySetting.
  */
 class PolicySettings
 {
-    public function __construct(private readonly SettingRegistry $registry) {}
+    use ReadsSettingValues;
+
+    public function __construct(private readonly SettingRegistry $registry, private readonly PolicyRegistry $policies) {}
 
     public function get(string $key, CarbonInterface|string|null $on = null): string
     {
-        $this->registry->find($key);
+        $policyKey = $this->registry->find($key)->policy;
         $date = $this->dateOf($on);
 
-        $line = PolicySetting::query()->current()
+        // One query: the value in the accepted version of the policy with the latest start on or before the date.
+        $value = PolicyVersionSetting::query()
             ->where('setting_key', $key)
-            ->where('effective_from', '<=', $date)
-            ->orderByDesc('effective_from')
-            ->orderByDesc('id')
-            ->first();
+            ->where('policy_version_id', PolicyVersion::query()
+                ->select('policy_versions.id')
+                ->join('policies', 'policies.id', '=', 'policy_versions.policy_id')
+                ->where('policies.key', $policyKey)
+                ->where('policy_versions.status', PolicyVersion::ACCEPTED)
+                ->where('policy_versions.in_effect_from', '<=', $date)
+                ->orderByDesc('policy_versions.in_effect_from')
+                ->orderByDesc('policy_versions.id')
+                ->limit(1))
+            ->value('value');
 
-        if ($line === null) {
+        if ($value === null) {
             throw MissingPolicySetting::for($key, $date);
         }
 
-        return (string) $line->getRawOriginal('value');
+        return (string) $value;
+    }
+
+    /**
+     * The "in effect from" of the first accepted version of the setting's policy, or null when there is none.
+     * A record dated before it (a resident who moved in years ago) reads the setting on this date instead.
+     */
+    public function firstInEffectFrom(string $key): ?string
+    {
+        $first = PolicyVersion::query()
+            ->join('policies', 'policies.id', '=', 'policy_versions.policy_id')
+            ->where('policies.key', $this->registry->find($key)->policy)
+            ->where('policy_versions.status', PolicyVersion::ACCEPTED)
+            ->min('policy_versions.in_effect_from');
+
+        return $first === null ? null : substr((string) $first, 0, 10);
+    }
+
+    public function versionInForce(string $policyKey, CarbonInterface|string|null $on = null): ?PolicyVersion
+    {
+        return PolicyVersion::inForce($this->policies->row($policyKey), $this->dateOf($on));
     }
 
     public function number(string $key, CarbonInterface|string|null $on = null): float
     {
-        $value = trim($this->get($key, $on));
-        if ($value === '') {
-            throw new UnexpectedValueException("Policy setting '{$key}' is empty (no limit); read it with get() to check first.");
-        }
-        if (! is_numeric($value)) {
-            throw new UnexpectedValueException("Policy setting '{$key}' is not a number: '{$value}'.");
-        }
-
-        return (float) $value;
+        return $this->parseNumber($key, $this->get($key, $on));
     }
 
     public function yes(string $key, CarbonInterface|string|null $on = null): bool
     {
-        return match (strtolower(trim($this->get($key, $on)))) {
-            'yes' => true,
-            'no' => false,
-            default => throw new UnexpectedValueException("Policy setting '{$key}' is not yes or no."),
-        };
+        return $this->parseYes($key, $this->get($key, $on));
     }
 
-    /**
-     * @return list<int>
-     */
     public function months(string $key, CarbonInterface|string|null $on = null): array
     {
-        $value = trim($this->get($key, $on));
-        if ($value === '') {
-            return [];
-        }
-
-        $months = [];
-        foreach (explode(',', $value) as $part) {
-            $part = trim($part);
-            if (! ctype_digit($part) || (int) $part < 1 || (int) $part > 12) {
-                throw new UnexpectedValueException("Policy setting '{$key}' is not a list of months 1 to 12: '{$value}'.");
-            }
-            $months[] = (int) $part;
-        }
-
-        return $months;
+        return $this->parseMonths($key, $this->get($key, $on));
     }
 
     private function dateOf(CarbonInterface|string|null $on): string

@@ -6,7 +6,6 @@ use Modules\Core\Access\AccessLevel;
 use Modules\Core\Logins\InviteUser;
 use Modules\Core\Mail\Invitation;
 use Modules\Core\Models\Contact;
-use Modules\Core\Models\PolicySetting;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -16,6 +15,7 @@ use Modules\WorkHours\Obligations\ObligationCalculator;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodFactsReader;
 use Modules\WorkHours\tests\Unit\FactsBuilder;
+use Tests\Support\PolicyFixture;
 
 uses(RefreshDatabase::class);
 
@@ -30,9 +30,7 @@ it('names an organisation contact by organisation and person', function () {
 
 it('bills an organisation-owned lot to its contact', function () {
     // The work-hours case "an organisation lot with two work-hour households and two tenants", from the register.
-    foreach (['wh.period_months' => '6', 'wh.period_starts' => '1,7'] as $key => $value) {
-        (new PolicySetting(['setting_key' => $key, 'value' => $value, 'effective_from' => '2016-11-19', 'decision_ref' => 'Test']))->save();
-    }
+    PolicyFixture::set('work-contributions', ['wh.period_months' => '6', 'wh.period_starts' => '1,7']);
     $lot = Lot::factory()->create(['lot_no' => '10']);
     foreach (['Tenantone', 'Tenanttwo'] as $first) {
         $household = Household::factory()->create(['lot_id' => $lot->id]);
@@ -87,7 +85,7 @@ it('refuses giving an organisation contact a level on its page', function () {
 });
 
 it('leaves organisations out of the move-in list and refuses to move one in', function () {
-    (new PolicySetting(['setting_key' => 'wh.roles_owing', 'value' => 'owner,tenant,family', 'effective_from' => '2026-01-01', 'decision_ref' => 'Test']))->save();
+    PolicyFixture::set('work-contributions', ['wh.roles_owing' => 'owner,tenant,family'], '2026-01-01');
     $this->actingAs(Contact::factory()->level(AccessLevel::Secretary)->create());
     $household = Household::factory()->create();
     $organisation = Contact::factory()->organisation('Made-up Bench Trust')->create(['first_name' => 'Jane', 'last_name' => 'Smith']);

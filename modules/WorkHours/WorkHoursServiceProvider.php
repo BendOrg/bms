@@ -6,9 +6,12 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleRegistry;
+use Modules\Core\Policies\PolicyDefinition;
+use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Settings\SettingRegistry;
 use Modules\WorkHours\Access\WorkHoursAbilities;
+use Modules\WorkHours\Console\MintPeriods;
 use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Settings\WorkHoursSettings;
 
@@ -51,7 +54,15 @@ class WorkHoursServiceProvider extends ServiceProvider
             ],
         ));
 
+        $this->app->make(PolicyRegistry::class)->declare(
+            new PolicyDefinition('work-contributions', 'workhours', 'Work Contributions Policy', draftCheck: WorkHoursSettings::draftCheck()),
+        );
+
         $this->app->make(SettingRegistry::class)->define(...WorkHoursSettings::definitions());
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([MintPeriods::class]);
+        }
 
         $this->loadMigrationsFrom(__DIR__.'/database/migrations');
         $this->loadViewsFrom(__DIR__.'/resources/views', 'workhours');

@@ -17,6 +17,7 @@ use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Obligations\NoPeriodBefore;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\Tasks\AddTask;
@@ -224,6 +225,11 @@ class RecordEntry
         $today = CarbonImmutable::now()->startOfDay();
         if ($date > $today) {
             throw ValidationException::withMessages(['work_date' => 'Hours can be recorded only for today or earlier.']);
+        }
+        try {
+            (new PeriodCalendar($this->settings))->containing($date);
+        } catch (NoPeriodBefore $e) {
+            throw ValidationException::withMessages(['work_date' => $e->getMessage()]);
         }
         if ($sheet !== null) {
             $received = CarbonImmutable::parse($sheet->received_date->toDateString());

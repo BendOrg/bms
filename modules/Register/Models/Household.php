@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Register\Database\Factories\HouseholdFactory;
+use Modules\Register\Register\PolicySignatures;
 
 class Household extends Model
 {
@@ -59,14 +60,19 @@ class Household extends Model
     }
 
     /**
-     * The household's agreement in force: the latest one signed by whoever receives its bills now.
-     * When the bills move to someone else, they sign a new one.
+     * The bill recipient's signature of the Electricity Agreement version in force on the day (default today),
+     * if given. When the bills move to someone else, they sign anew.
      */
-    public function agreementInForce(): ?ElectricityAgreement
+    public function agreementInForce(?string $ymd = null): ?PolicySignature
     {
         $payer = $this->billRecipient();
+        $policy = PolicySignatures::findElectricityAgreement();
 
-        return $payer === null ? null : $this->electricityAgreements()->where('contact_id', $payer->contact_id)
-            ->orderByDesc('signed_on')->orderByDesc('id')->first();
+        return $payer === null || $policy === null ? null : PolicySignatures::signature(
+            $policy,
+            $payer->contact_id,
+            $this->id,
+            $ymd ?? now()->timezone('Australia/Sydney')->toDateString(),
+        );
     }
 }

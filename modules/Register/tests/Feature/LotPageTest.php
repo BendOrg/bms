@@ -9,6 +9,8 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\PolicySignature;
+use Modules\Register\Register\PolicySignatures;
 
 uses(RefreshDatabase::class);
 
@@ -92,34 +94,69 @@ it('warns about a household with no Electricity Agreement and shows one that has
     $household = Household::factory()->create(['lot_id' => $lot->id]);
     $payer = Contact::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Payer']);
     Occupancy::factory()->create(['contact_id' => $payer->id, 'household_id' => $household->id, 'role' => 'tenant']);
+    $version = PolicySignatures::firstElectricityVersion('2020-01-01');
 
     $this->get("/register/lots/{$lot->id}")->assertSee('no Electricity Agreement signed by Made-up Payer');
 
-    ElectricityAgreement::factory()->create(['household_id' => $household->id, 'contact_id' => $payer->id, 'version' => '2024.1', 'signed_on' => '2024-03-03']);
+    PolicySignature::factory()->create(['household_id' => $household->id, 'contact_id' => $payer->id, 'policy_version_id' => $version->id, 'signed_on' => '2024-03-03']);
     $this->get("/register/lots/{$lot->id}")->assertDontSee('no Electricity Agreement signed by')
-        ->assertSee('Electricity Agreement v2024.1, signed by Made-up Payer 3 Mar 2024');
+        ->assertSee('Electricity Agreement v1, signed by Made-up Payer 3 Mar 2024');
 });
 
-it('records an Electricity Agreement with an audit entry', function () {
+it('records a signature with an audit entry', function () {
     lotUser(AccessLevel::Secretary);
     $household = Household::factory()->create();
     Occupancy::factory()->create(['household_id' => $household->id, 'role' => 'tenant']);
+    $version = PolicySignatures::firstElectricityVersion('2020-01-01');
 
-    $this->post("/register/households/{$household->id}/agreements", ['version' => '2024.1', 'signed_on' => '2024-03-03', 'info_pack_given_on' => ''])
+    $this->post("/register/households/{$household->id}/signatures", ['policy_version_id' => $version->id, 'signed_on' => '2024-03-03'])
         ->assertRedirect("/register/lots/{$household->lot_id}")->assertSessionHasNoErrors();
 
-    $agreement = ElectricityAgreement::sole();
-    expect($agreement->household_id)->toBe($household->id)->and($agreement->info_pack_given_on)->toBeNull();
-    expect(AuditEntry::where('subject_type', ElectricityAgreement::class)->count())->toBe(1);
+    $signature = PolicySignature::sole();
+    expect($signature->household_id)->toBe($household->id)->and($signature->recorded_by)->not->toBeNull();
+    expect(AuditEntry::where('subject_type', PolicySignature::class)->count())->toBe(1);
 });
 
-it('refuses an agreement with no version or a bad date', function () {
+it('shows a hint instead of an empty select when there is no version to sign', function () {
     lotUser(AccessLevel::Secretary);
     $household = Household::factory()->create();
 
-    $this->post("/register/households/{$household->id}/agreements", ['version' => '', 'signed_on' => 'yesterday'])
-        ->assertSessionHasErrors(['version', 'signed_on']);
-    expect(ElectricityAgreement::count())->toBe(0);
+    $this->get("/register/lots/{$household->lot_id}")->assertOk()
+        ->assertSee('There is no accepted version of the Electricity Agreement to sign yet.')
+        ->assertSee('href="/policies"', false)
+        ->assertDontSee('name="policy_version_id"', false);
+
+    lotUser(AccessLevel::Convenor);
+    $this->get("/register/lots/{$household->lot_id}")->assertDontSee('Record a signature');
+});
+
+it('refuses a signature with no version or a bad date', function () {
+    lotUser(AccessLevel::Secretary);
+    $household = Household::factory()->create();
+
+    $this->post("/register/households/{$household->id}/signatures", ['policy_version_id' => '', 'signed_on' => 'yesterday'])
+        ->assertSessionHasErrors(['policy_version_id', 'signed_on']);
+    expect(PolicySignature::count())->toBe(0);
+});
+
+it('records when the info pack was given, on the household\'s agreement row', function () {
+    lotUser(AccessLevel::Secretary);
+    $household = Household::factory()->create();
+
+    $this->post("/register/households/{$household->id}/info-pack", ['info_pack_given_on' => '2024-03-03'])->assertSessionHasNoErrors();
+    $this->post("/register/households/{$household->id}/info-pack", ['info_pack_given_on' => '2024-04-04'])->assertSessionHasNoErrors();
+
+    expect(ElectricityAgreement::count())->toBe(2)
+        ->and(ElectricityAgreement::pluck('version')->filter()->all())->toBe([])
+        ->and(ElectricityAgreement::pluck('signed_on')->filter()->all())->toBe([]);
+    $this->get("/register/lots/{$household->lot_id}")->assertSee('Info pack given 4 Apr 2024');
+
+    $newer = ElectricityAgreement::orderByDesc('id')->first();
+    $this->post("/register/info-packs/{$newer->id}/withdraw", [])->assertSessionHasErrors('reason');
+    $this->post("/register/info-packs/{$newer->id}/withdraw", ['reason' => 'Wrong date'])->assertSessionHasNoErrors();
+    expect($newer->fresh()->withdrawal_reason)->toBe('Wrong date');
+    $this->get("/register/lots/{$household->lot_id}")->assertSee('Info pack given 3 Mar 2024');
+    $this->post("/register/households/{$household->id}/info-pack", ['info_pack_given_on' => 'soon'])->assertSessionHasErrors('info_pack_given_on');
 });
 
 it('asks for the new owner when an owner on record is posted without one', function () {
@@ -290,9 +327,10 @@ it('keeps every write to those who edit the register', function (AccessLevel $le
     $this->patch("/register/households/{$household->id}/edit", [])->assertForbidden();
     $this->get("/register/lots/{$lot->id}/owners")->assertForbidden();
     $this->post("/register/lots/{$lot->id}/owners", ['mode' => 'replace', 'owner_kind' => 'existing', 'contact_id' => $person->id, 'owned_from' => '2026-01-01'])->assertForbidden();
-    $this->post("/register/households/{$household->id}/agreements", ['version' => '1', 'signed_on' => '2026-01-01'])->assertForbidden();
+    $this->post("/register/households/{$household->id}/signatures", ['policy_version_id' => 1, 'signed_on' => '2026-01-01'])->assertForbidden();
+    $this->post("/register/households/{$household->id}/info-pack", ['info_pack_given_on' => '2026-01-01'])->assertForbidden();
 
-    expect(LotOwner::count())->toBe(0)->and(ElectricityAgreement::count())->toBe(0);
+    expect(LotOwner::count())->toBe(0)->and(PolicySignature::count())->toBe(0)->and(ElectricityAgreement::count())->toBe(0);
 })->with([AccessLevel::Auditor, AccessLevel::Convenor, AccessLevel::Bookkeeper, AccessLevel::Neighbour]);
 
 it('does not mistake /register/lots/create for a lot', function () {

@@ -10,6 +10,7 @@ uses(RefreshDatabase::class);
 $matrix = [
     'view-register' => ['treasurer', 'bookkeeper', 'secretary', 'convenor', 'auditor'],
     'edit-register' => ['treasurer', 'secretary'],
+    'record-signatures' => ['treasurer', 'secretary'],
     'view-contacts' => ['treasurer', 'bookkeeper', 'secretary', 'auditor'],
     'final-accounts' => ['treasurer', 'bookkeeper', 'auditor'],
     'view-birthdates' => ['treasurer', 'bookkeeper', 'secretary', 'auditor'],

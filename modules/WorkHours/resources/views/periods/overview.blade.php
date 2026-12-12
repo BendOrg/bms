@@ -8,8 +8,19 @@
 
     <x-page-heading>Work hours: {{ $period->label() }}</x-page-heading>
 
+    @if ($version !== null)
+        <p class="mb-2 text-sm text-bend-soft">
+            @can('see-policies')
+                <a href="/policies/{{ $version->policy->key }}/versions/{{ $version->number }}">{{ $version->policy->title }}, version {{ $version->number }}, in effect from {{ $version->in_effect_from->format('j F Y') }}</a>
+            @else
+                {{ $version->policy->title }}, version {{ $version->number }}, in effect from {{ $version->in_effect_from->format('j F Y') }}
+            @endcan
+            @unless ($period->isStored()) (not started yet) @endunless
+        </p>
+    @endif
+
     <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
-        <a href="/work-hours/periods/{{ $previous->key() }}">&larr; {{ $previous->label() }}</a>
+        @if ($previous !== null)<a href="/work-hours/periods/{{ $previous->key() }}">&larr; {{ $previous->label() }}</a>@endif
         <a href="/work-hours/periods/{{ $next->key() }}">{{ $next->label() }} &rarr;</a>
         @if ($billingOn)<a href="/work-hours/periods/{{ $period->key() }}/shortfall" class="font-semibold">Shortfall list</a>@endif
         @can('view-wh-reports')

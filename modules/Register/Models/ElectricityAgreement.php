@@ -9,6 +9,10 @@ use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
 use Modules\Register\Database\Factories\ElectricityAgreementFactory;
 
+/**
+ * Today this row only keeps "info pack given on" for a household. Signatures live in policy_signatures;
+ * the version, signer and signed-on columns are from before that and are no longer written.
+ */
 class ElectricityAgreement extends Model
 {
     /** @use HasFactory<ElectricityAgreementFactory> */

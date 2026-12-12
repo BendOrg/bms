@@ -5,6 +5,7 @@ namespace Modules\WorkHours\Entries;
 use Carbon\CarbonImmutable;
 use Closure;
 use Modules\Core\Settings\PolicySettings;
+use Modules\WorkHours\Obligations\NoPeriodBefore;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\WorkHoursRules;
@@ -48,7 +49,12 @@ final class RecordingWindow
     private function earliestFor(CarbonImmutable $today): CarbonImmutable
     {
         $current = ($this->periodOf)($today);
-        $previous = ($this->periodOf)($current->start->subDay());
+        try {
+            $previous = ($this->periodOf)($current->start->subDay());
+        } catch (NoPeriodBefore) {
+            // The first period: nothing before it is open.
+            return $current->start;
+        }
         $cutoffDays = ($this->rulesFor)($previous)->cutoffDays;
 
         if ($cutoffDays === null || $today <= $previous->end->addDays($cutoffDays)) {

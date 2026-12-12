@@ -10,7 +10,7 @@ use Modules\Core\Http\Middleware\FormerResidentLimits;
 use Modules\Core\Security\TurnstileNotConfigured;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Http\Middleware\WelcomeFirst;
-use Modules\WorkHours\Obligations\PeriodSettingsMismatch;
+use Modules\WorkHours\Obligations\NoPeriodBefore;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -29,7 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
-        $exceptions->render(fn (MissingPolicySetting $e) => response()->view('core::errors.missing-setting', ['message' => $e->getMessage()], 503));
+        $exceptions->render(fn (MissingPolicySetting $e) => response()->view('core::errors.missing-setting', ['message' => $e->getMessage(), 'policyHint' => true], 503));
         $exceptions->render(fn (TurnstileNotConfigured $e) => response()->view('core::errors.missing-setting', ['message' => $e->getMessage(), 'heading' => 'Log-in is switched off'], 503));
-        $exceptions->render(fn (PeriodSettingsMismatch $e) => response()->view('core::errors.missing-setting', ['message' => $e->getMessage(), 'heading' => 'The period settings do not fit together'], 503));
+        $exceptions->render(fn (NoPeriodBefore $e) => response()->view('core::errors.missing-setting', ['message' => $e->getMessage(), 'heading' => 'There is no work-hours period yet'], 503));
     })->create();

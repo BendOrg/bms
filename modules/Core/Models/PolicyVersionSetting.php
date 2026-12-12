@@ -1,0 +1,35 @@
+<?php
+
+namespace Modules\Core\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
+use LogicException;
+use Modules\Core\Models\Concerns\RecordsAudit;
+
+class PolicyVersionSetting extends Model
+{
+    use RecordsAudit;
+
+    protected string $auditModule = 'core';
+
+    protected $guarded = [];
+
+    protected static function booted(): void
+    {
+        static::updating(function () {
+            throw new LogicException('The settings of a policy version are written once and never changed.');
+        });
+    }
+
+    public function version(): BelongsTo
+    {
+        return $this->belongsTo(PolicyVersion::class, 'policy_version_id');
+    }
+
+    public function auditSummary(string $action): string
+    {
+        return Str::limit("Policy version #{$this->policy_version_id} setting {$this->setting_key} = '{$this->value}' ({$action}).", 255, '');
+    }
+}

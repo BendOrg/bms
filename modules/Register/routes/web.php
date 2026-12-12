@@ -40,10 +40,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/register/lot-owners/{owner}/currency', [OwnershipController::class, 'currency'])->whereNumber('owner')->middleware('module:workhours');
     Route::post('/register/currency-choices/{choice}/withdraw', [WithdrawController::class, 'currencyChoice'])->whereNumber('choice')->middleware('module:workhours');
     Route::post('/register/lot-owners/{owner}/withdraw', [WithdrawController::class, 'owner'])->whereNumber('owner');
-    Route::post('/register/agreements/{agreement}/withdraw', [WithdrawController::class, 'agreement'])->whereNumber('agreement');
+    Route::post('/register/info-packs/{row}/withdraw', [WithdrawController::class, 'infoPack'])->whereNumber('row');
+    Route::post('/register/signatures/{signature}/withdraw', [WithdrawController::class, 'signature'])->whereNumber('signature');
     Route::get('/register/households/{household}/edit', [HouseholdController::class, 'edit'])->whereNumber('household');
     Route::patch('/register/households/{household}/edit', [HouseholdController::class, 'update'])->whereNumber('household');
-    Route::post('/register/households/{household}/agreements', [HouseholdController::class, 'agreement'])->whereNumber('household');
+    Route::post('/register/households/{household}/signatures', [HouseholdController::class, 'signature'])->whereNumber('household');
+    Route::post('/register/households/{household}/info-pack', [HouseholdController::class, 'infoPack'])->whereNumber('household');
 
     Route::get('/register/households/{household}/move-in', [OccupancyController::class, 'moveInForm'])->whereNumber('household');
     Route::post('/register/households/{household}/move-in', [OccupancyController::class, 'moveIn'])->whereNumber('household');

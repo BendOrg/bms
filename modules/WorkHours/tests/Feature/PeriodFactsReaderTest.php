@@ -4,7 +4,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Contact;
-use Modules\Core\Models\PolicySetting;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\Household;
@@ -24,14 +23,13 @@ use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodFacts;
 use Modules\WorkHours\Obligations\PeriodFactsReader;
 use Modules\WorkHours\tests\Unit\FactsBuilder;
+use Tests\Support\PolicyFixture;
 
 uses(RefreshDatabase::class);
 
 function pfrCalendar(): PeriodCalendar
 {
-    foreach (['wh.period_months' => '6', 'wh.period_starts' => '1,7'] as $key => $value) {
-        (new PolicySetting(['setting_key' => $key, 'value' => $value, 'effective_from' => '2016-11-19', 'decision_ref' => 'Test']))->save();
-    }
+    PolicyFixture::set('work-contributions', ['wh.period_months' => '6', 'wh.period_starts' => '1,7']);
 
     return new PeriodCalendar(app(PolicySettings::class));
 }
@@ -262,7 +260,7 @@ it('reads one query per table', function () {
     DB::disableQueryLog();
 
     $tables = array_map(fn (string $sql): string => preg_match('/from [`"]?(\w+)/i', $sql, $m) ? $m[1] : $sql,
-        array_values(array_filter($queries, fn (string $sql): bool => ! str_contains($sql, 'policy_settings'))));
+        array_values(array_filter($queries, fn (string $sql): bool => ! str_contains($sql, 'policies') && ! str_contains($sql, 'policy_version'))));
 
     expect($tables)->toHaveCount(count(array_unique($tables)))
         ->and($tables)->toContain('lots', 'households', 'occupancies', 'lot_owners', 'contacts', 'wh_exemptions', 'wh_entries', 'wh_tasks');

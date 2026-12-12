@@ -3,18 +3,18 @@
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
-use Modules\Core\Models\PolicySetting;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
+use Tests\Support\PolicyFixture;
 
 uses(RefreshDatabase::class);
 
 /** @return array{0: Contact, 1: Occupancy, 2: Household} the person, their current home, and the new household */
 function livesElsewhere(string $role = 'tenant', array $home = []): array
 {
-    (new PolicySetting(['setting_key' => 'wh.roles_owing', 'value' => 'owner,tenant,family', 'effective_from' => '2020-01-01', 'decision_ref' => 'Test decision']))->save();
+    PolicyFixture::set('work-contributions', ['wh.roles_owing' => 'owner,tenant,family'], '2020-01-01');
     test()->actingAs(Contact::factory()->level(AccessLevel::Secretary)->create());
 
     $person = Contact::factory()->withoutLogin()->create(['first_name' => 'Made-up', 'last_name' => 'Mover']);

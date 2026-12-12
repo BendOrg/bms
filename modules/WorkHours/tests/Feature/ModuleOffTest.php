@@ -6,7 +6,6 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
-use Modules\Core\Models\PolicySetting;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Settings\SettingRegistry;
 use Modules\WorkHours\Models\Entry;
@@ -53,32 +52,19 @@ it('still serves work-hours routes while the module is on', function () {
     $this->get('/work-hours/exemptions')->assertOk();
 });
 
-it('shows no wh. setting on the settings page while off and shows them again when on', function () {
+it('hides the Work Contributions Policy while off and shows it again when on', function () {
     $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
     $this->actingAs($treasurer);
 
-    $this->get('/settings')->assertSee('wh.hours_per_period')->assertSee('wh.roles_owing');
+    $this->get('/policies')->assertSee('Work Contributions Policy');
+    $this->get('/policies/work-contributions')->assertOk()->assertSee('wh.hours_per_period');
 
     switchWorkHours(false);
-    $this->get('/settings')->assertDontSee('wh.hours_per_period')->assertDontSee('wh.roles_owing');
+    $this->get('/policies')->assertDontSee('Work Contributions Policy');
+    $this->get('/policies/work-contributions')->assertNotFound();
 
     switchWorkHours(true);
-    $this->get('/settings')->assertSee('wh.hours_per_period');
-});
-
-it('refuses adding or withdrawing a wh. setting line while off', function () {
-    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
-    $this->actingAs($treasurer);
-    $line = PolicySetting::query()->where('setting_key', 'wh.rate_per_hour')->firstOrFail();
-    switchWorkHours(false);
-
-    $this->post('/settings', ['setting_key' => 'wh.rate_per_hour', 'value' => '30', 'effective_from' => '2027-02-01', 'decision_ref' => 'GM 1'])->assertNotFound();
-    $this->patch("/settings/{$line->id}/withdraw", ['reason' => 'Mistake'])->assertNotFound();
-
-    expect(PolicySetting::query()->where('setting_key', 'wh.rate_per_hour')->current()->count())->toBe(1);
-
-    switchWorkHours(true);
-    $this->post('/settings', ['setting_key' => 'wh.rate_per_hour', 'value' => '30', 'effective_from' => '2027-02-01', 'decision_ref' => 'GM 1'])->assertRedirect();
+    $this->get('/policies/work-contributions')->assertOk();
 });
 
 it('refuses view-wh-periods while off', function () {

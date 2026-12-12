@@ -3,7 +3,7 @@
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
-use Modules\Core\Models\PolicySetting;
+use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\Household;
@@ -30,7 +30,7 @@ function offLot(): array
 function workHoursOff(): void
 {
     app(ModuleRegistry::class)->switchTo('workhours', false, 'Test');
-    expect(PolicySetting::query()->where('setting_key', 'like', 'wh.%')->count())->toBe(0);
+    expect(PolicyVersion::query()->count())->toBe(0);
 }
 
 it('the lot page renders without currency, work-hours badge or tick', function () {

@@ -95,7 +95,7 @@ it('keeps a former resident to their own pages', function (string $method, strin
     'recording time' => ['GET', '/work-hours/record', 403],
     'posting time' => ['POST', '/work-hours/record', 403],
     'a paper sheet' => ['GET', '/work-hours/paper/print', 403],
-    'policy settings' => ['GET', '/settings', 403],
+    'policies' => ['GET', '/policies', 403],
     'declaring a stay' => ['POST', '/me/stays', 403],
     'the contacts list' => ['GET', '/contacts', 403],
     'a contact page' => ['GET', '/contacts/1', 403],

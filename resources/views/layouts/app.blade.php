@@ -33,7 +33,7 @@
                         // While an address is blocked, the count also shows as a badge on the closed Admin fold-out, so officers notice it (#78).
                         $blockedNow = $user->can('manage-logins') ? \Modules\Core\Models\IpBlock::query()->inForce()->count() : 0;
                         $adminItems = $permitted([
-                            ['label' => 'Policy settings', 'href' => '/settings', 'ability' => 'view-settings', 'pattern' => null],
+                            ['label' => 'Policies', 'href' => '/policies', 'ability' => 'see-policies', 'pattern' => 'policies*'],
                             ['label' => 'Audit trail', 'href' => '/audit', 'ability' => 'view-audit', 'pattern' => null],
                             ['label' => 'Modules', 'href' => '/modules', 'ability' => 'view-settings', 'pattern' => null],
                             ['label' => 'Blocked addresses'.($blockedNow > 0 ? " ({$blockedNow})" : ''), 'href' => '/ip-blocks', 'ability' => 'manage-logins', 'pattern' => null],

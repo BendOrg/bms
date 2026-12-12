@@ -24,6 +24,7 @@ Check these with the host before you start; BMS cannot run without them.
 - PHP 8.3 for the web and on the command line (cron runs the command-line PHP).
 - MariaDB 11.4 or a compatible MySQL.
 - Cron jobs that run every minute.
+- PHP upload limits that allow 20 MB policy PDFs (see step 6a below).
 - FTP with explicit TLS (FTPS). GitHub Actions only ever talks to the server over FTPS: the host allows SSH only from listed IP addresses, so the workflow cannot log in.
 - SSH from your own machine, for the one-off steps and for recovering a stuck deploy.
 - AutoSSL (or another way to get a certificate) and an SMTP mailbox.
@@ -108,6 +109,10 @@ The log-in and password pages ask Cloudflare Turnstile whether the visitor is a 
 
 Never change `APP_KEY` once the environment is in use: it ends every session and makes anything encrypted with it unreadable.
 
+## 6a. Allow 20 MB policy uploads
+
+Policy PDFs can be up to 20 MB. In cPanel, MultiPHP INI Editor, choose the domain and set `upload_max_filesize` and `post_max_size` to at least 25M, which leaves headroom for the rest of the form. Without this, uploads fail before BMS sees them.
+
 ## 7. Put the deploy script in place
 
 The deploy is done by `scripts/cron-deploy.sh`, run by cron on the server. Every deploy installs the release's copy of it, but the very first one has to be put there by hand. Copy `scripts/cron-deploy.sh` from the repository's `develop` branch to `APP_ROOT/scripts/cron-deploy.sh` (File Manager, SFTP or `scp`).
@@ -187,13 +192,14 @@ If it fails at "Wait for the server to deploy", the cron job did not answer: che
 
 ## 13. Give the environment its first data
 
-**Staging** holds made-up data only. In GitHub, Actions, run "reset staging data" on `develop`. It rebuilds the database and makes eight made-up log-ins, one per access level except Former resident, as `<level>@example.test` with the `SEED_PASSWORD` from `.env`. The policy settings start empty; enter the ones the pages ask for on the Policy settings page.
+**Staging** holds made-up data only. In GitHub, Actions, run "reset staging data" on `develop`. It rebuilds the database and makes eight made-up log-ins, one per access level except Former resident, as `<level>@example.test` with the `SEED_PASSWORD` from `.env`. It also creates a made-up first version of the two settings policies (the BMS Application Policy and the Work Contributions Policy), in effect from 1 July 2016, so the leaving job and the work-hours pages work without entering anything. The register and work hours start empty, and there is no Electricity Agreement: an officer enters that document policy by hand, with a made-up PDF, as for production below.
 
 **Production** has no reset and every seeder refuses to run there. Over SSH, in `APP_ROOT/current`, while production holds no real data:
 
 1. `php artisan migrate:fresh --force` (with the PHP binary from step 8). Never run this again once real data is in.
 2. `php artisan bms:first-login <email> <first name> <last name>` makes a Treasurer log-in and emails the invitation; add `secretary` at the end to make a Secretary instead. It only works while nobody has a log-in.
-3. The officer chooses a password from the email, signs in, and enters the policy settings, starting with the two the nightly leavers job needs: `core.former_resident_months` and `core.levels_not_leaving`. "Releasing the contacts rebuild" in `docs/hosting.md` explains both.
+3. The officer chooses a password from the email and signs in. Production starts with no policy versions. Before go-live, an officer with the right to draft enters, and a different officer with the right to review accepts, the first versions of the BMS Application Policy and the Work Contributions Policy (Admin, Policies). The Application Policy carries the two settings the nightly leavers job needs, `core.former_resident_months` and `core.levels_not_leaving`. The Work Contributions Policy must be in effect from the first day of a work-hours period under its own period pattern. A policy's first version may start in the past; every later one starts today or later. Until it exists the nightly `wh:mint-periods` job prints a one-line message and fails harmlessly.
+4. To record electricity agreement signatures, an officer creates a document policy titled exactly "Electricity Agreement" (key `doc-electricity-agreement`), signed by "invoice recipients", enters its first version with the adopted PDF, and a second officer accepts it. Until then the household page shows a hint instead of the signature form. "Releasing the contacts rebuild" in `docs/hosting.md` has the details.
 
 ## 14. Check it once
 

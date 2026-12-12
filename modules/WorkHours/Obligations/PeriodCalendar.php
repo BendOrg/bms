@@ -3,35 +3,40 @@
 namespace Modules\WorkHours\Obligations;
 
 use Carbon\CarbonImmutable;
+use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Settings\PolicySettings;
 use Throwable;
 
 /**
- * Finds work-hours periods using the length and starts in force on the date asked about.
+ * Every lookup of a work-hours period. Periods on or before today are stored (minted) when first
+ * asked for; later ones are worked out from the version that will be in force, and not stored.
  */
 class PeriodCalendar
 {
-    public function __construct(private readonly PolicySettings $settings) {}
+    private readonly PeriodMinter $minter;
 
-    public function containing(CarbonImmutable|string $date): Period
+    public function __construct(PolicySettings $settings)
     {
-        $date = $this->day($date);
-        $on = $date->toDateString();
-
-        $rawMonths = trim($this->settings->get('wh.period_months', $on));
-        $starts = $this->settings->months('wh.period_starts', $on);
-        sort($starts);
-
-        if (! ctype_digit($rawMonths) || ! $this->tiles((int) $rawMonths, $starts)) {
-            throw PeriodSettingsMismatch::for($rawMonths, $starts, $on);
-        }
-
-        return Period::containing($date, (int) $rawMonths, $starts);
+        $this->minter = new PeriodMinter($settings, app(PolicyRegistry::class));
     }
 
-    public function previous(Period $period): Period
+    /**
+     * @throws NoPeriodBefore for a date before the first version of the Work Contributions Policy
+     * @throws PeriodTooFarAhead (a 404) for a date more than PeriodMinter::MONTHS_AHEAD months after today
+     */
+    public function containing(CarbonImmutable|string $date): Period
     {
-        return $this->containing($period->start->subDay());
+        return $this->minter->periodFor($this->day($date));
+    }
+
+    /** The period before, or null for the first period. */
+    public function previous(Period $period): ?Period
+    {
+        try {
+            return $this->containing($period->start->subDay());
+        } catch (NoPeriodBefore) {
+            return null;
+        }
     }
 
     public function next(Period $period): Period
@@ -53,7 +58,11 @@ class PeriodCalendar
             abort(404);
         }
 
-        $period = $this->containing($date);
+        try {
+            $period = $this->containing($date);
+        } catch (NoPeriodBefore) {
+            abort(404);
+        }
         if ($period->key() !== $ymd) {
             abort(404);
         }
@@ -66,27 +75,5 @@ class PeriodCalendar
         return $date instanceof CarbonImmutable
             ? $date->startOfDay()
             : CarbonImmutable::parse($date, config('app.timezone'))->startOfDay();
-    }
-
-    /**
-     * @param  list<int>  $starts  sorted
-     */
-    private function tiles(int $months, array $starts): bool
-    {
-        $count = count($starts);
-        if ($months < 1 || $count === 0 || 12 % $count !== 0 || intdiv(12, $count) !== $months) {
-            return false;
-        }
-        if (count(array_unique($starts)) !== $count) {
-            return false;
-        }
-        foreach ($starts as $i => $month) {
-            $next = $starts[($i + 1) % $count];
-            if ((($next - $month + 12 - 1) % 12) + 1 !== $months) {
-                return false;
-            }
-        }
-
-        return true;
     }
 }

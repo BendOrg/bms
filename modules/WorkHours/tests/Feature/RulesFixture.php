@@ -2,7 +2,7 @@
 
 namespace Modules\WorkHours\tests\Feature;
 
-use Modules\Core\Models\PolicySetting;
+use Tests\Support\PolicyFixture;
 
 /**
  * Saves every work-hours rule from one date, for feature tests that need the
@@ -13,7 +13,7 @@ final class RulesFixture
     /**
      * @param  array<string, string>  $overrides  setting key => value
      */
-    public static function save(array $overrides = [], string $from = '2016-11-19'): void
+    public static function save(array $overrides = [], string $from = '2016-07-01'): void
     {
         $lines = array_merge([
             'wh.period_months' => '6', 'wh.period_starts' => '1,7',
@@ -26,8 +26,6 @@ final class RulesFixture
             'wh.alt_currency_name' => 'Sapphs',
         ], $overrides);
 
-        foreach ($lines as $key => $value) {
-            (new PolicySetting(['setting_key' => $key, 'value' => $value, 'effective_from' => $from, 'decision_ref' => 'Test']))->save();
-        }
+        PolicyFixture::accept('work-contributions', $lines, $from);
     }
 }

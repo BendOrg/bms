@@ -4,10 +4,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
-use Modules\Core\Models\PolicySetting;
 use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
+use Tests\Support\PolicyFixture;
 
 uses(RefreshDatabase::class);
 
@@ -21,7 +21,7 @@ function currencyEditor(AccessLevel $level = AccessLevel::Treasurer): Contact
 
 function altCurrencyNamed(string $name = 'Sapphs'): void
 {
-    (new PolicySetting(['setting_key' => 'wh.alt_currency_name', 'value' => $name, 'effective_from' => '2016-01-01', 'decision_ref' => 'Test decision']))->save();
+    PolicyFixture::set('work-contributions', ['wh.alt_currency_name' => $name], '2016-01-01');
 }
 
 function currencyOwner(): LotOwner

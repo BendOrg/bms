@@ -2,27 +2,24 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Route;
-use Modules\Core\Models\PolicySetting;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
-use Modules\WorkHours\Obligations\PeriodSettingsMismatch;
 use Modules\WorkHours\Obligations\WorkHoursRules;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Tests\Support\PolicyFixture;
 
 uses(RefreshDatabase::class);
 
-function rulesLine(string $key, string $value, string $from = '2016-11-19'): void
+function rulesLine(string $key, string $value, string $from = '2016-07-01'): void
 {
-    $line = new PolicySetting(['setting_key' => $key, 'value' => $value, 'effective_from' => $from, 'decision_ref' => 'Test']);
-    $line->save();
+    PolicyFixture::set('work-contributions', [$key => $value], $from);
 }
 
-function allRulesLines(): void
+function allRulesLines(array $except = []): void
 {
-    foreach ([
+    $values = [
         'wh.period_months' => '6', 'wh.period_starts' => '1,7',
         'wh.hours_per_period' => '20', 'wh.hours_per_vacant_lot_period' => '10', 'wh.vacant_lot_owners_owing' => 'one', 'wh.rate_per_hour' => '25',
         'wh.adult_age' => '18', 'wh.exempt_from_age' => '', 'wh.roles_owing' => 'owner, tenant ,member',
@@ -30,9 +27,9 @@ function allRulesLines(): void
         'wh.household_offset' => 'yes', 'wh.bill_to' => 'lot_owner', 'wh.org_billing' => 'shortfall',
         'wh.org_rate' => '', 'wh.org_passon' => 'worked', 'wh.org_passon_to' => 'the group',
         'wh.billing_on' => 'no', 'wh.alt_currency_name' => ' Sapphs ',
-    ] as $key => $value) {
-        rulesLine($key, $value);
-    }
+    ];
+
+    PolicyFixture::accept('work-contributions', array_diff_key($values, array_flip($except)));
 }
 
 function periodStarting(string $date): Period
@@ -113,33 +110,8 @@ it('answers 404 for a key that is not a period start', function (string $key) {
     app(PeriodCalendar::class)->fromKey($key);
 })->with(['2027-02-01', '2027-01-15', 'nonsense'])->throws(NotFoundHttpException::class);
 
-it('refuses starts and length that do not fit together', function () {
-    rulesLine('wh.period_months', '6');
-    rulesLine('wh.period_starts', '1,4,7,10');
-
-    expect(fn () => app(PeriodCalendar::class)->containing('2027-02-01'))
-        ->toThrow(PeriodSettingsMismatch::class, 'wh.period_months');
-});
-
-it('shows a plain 503 naming both settings when they do not fit', function () {
-    rulesLine('wh.period_months', '6');
-    rulesLine('wh.period_starts', '1,4,7,10');
-    Route::middleware('web')->get('/test-period-mismatch', fn () => app(PeriodCalendar::class)->containing('2027-02-01')->key());
-
-    $this->get('/test-period-mismatch')
-        ->assertStatus(503)
-        ->assertSee('wh.period_months')
-        ->assertSee('wh.period_starts')
-        ->assertSee('2027-02-01')
-        ->assertSee('Policy settings')
-        ->assertSee('The period settings do not fit together')
-        ->assertDontSee('A policy setting is missing')
-        ->assertDontSee('Stack trace');
-});
-
 it('reads no alternative currency name, without stopping, when the setting is missing or blank', function () {
-    allRulesLines();
-    PolicySetting::where('setting_key', 'wh.alt_currency_name')->delete();
+    allRulesLines(['wh.alt_currency_name']);
     expect(WorkHoursRules::forPeriod(periodStarting('2026-07-01'), app(PolicySettings::class))->altCurrencyName)->toBeNull();
 
     rulesLine('wh.alt_currency_name', '  ');

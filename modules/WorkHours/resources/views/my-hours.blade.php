@@ -22,7 +22,7 @@
         @endif
 
         <p class="mb-4 flex flex-wrap items-center gap-3 text-sm">
-            <a href="/work-hours?{{ $whose }}period={{ $previous->key() }}">&larr; {{ $previous->label() }}</a>
+            @if ($previous !== null)<a href="/work-hours?{{ $whose }}period={{ $previous->key() }}">&larr; {{ $previous->label() }}</a>@endif
             <b>{{ $period->label() }}</b>
             @if ($next !== null)<a href="/work-hours?{{ $whose }}period={{ $next->key() }}">{{ $next->label() }} &rarr;</a>@endif
             {{-- A former resident reads their own hours and records none. --}}

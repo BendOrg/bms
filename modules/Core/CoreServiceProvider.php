@@ -18,6 +18,8 @@ use Modules\Core\Console\FirstLogin;
 use Modules\Core\Console\LiftIpBlock;
 use Modules\Core\Http\Middleware\ModuleOn;
 use Modules\Core\Modules\ModuleRegistry;
+use Modules\Core\Policies\PolicyDefinition;
+use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Settings\SettingRegistry;
 
 /**
@@ -27,6 +29,7 @@ class CoreServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->singleton(PolicyRegistry::class);
         $this->app->singleton(SettingRegistry::class);
         $this->app->singleton(ModuleRegistry::class);
     }
@@ -34,6 +37,10 @@ class CoreServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Abilities::register();
+
+        $this->app->make(PolicyRegistry::class)->declare(
+            new PolicyDefinition('bms-application', 'core', 'BMS Application Policy'),
+        );
 
         // A switched-off module refuses its own abilities; everything else is left to the other gates.
         Gate::before(function (?Authenticatable $user, string $ability) {
