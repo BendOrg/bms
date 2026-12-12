@@ -1,0 +1,49 @@
+<?php
+
+namespace Modules\Core\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Modules\Core\Models\Contact;
+use Modules\Core\Models\ModuleSwitch;
+use Modules\Core\Modules\ModuleRegistry;
+
+class ModulesController extends Controller
+{
+    public function __construct(private readonly ModuleRegistry $modules) {}
+
+    public function index()
+    {
+        Gate::authorize('view-settings');
+
+        $history = ModuleSwitch::query()->orderByDesc('id')->get();
+        $people = Contact::query()->whereIn('id', $history->pluck('created_by')->filter()->unique())->get()->keyBy('id');
+
+        return view('core::modules.index', [
+            'modules' => $this->modules->all(),
+            'history' => $history,
+            'people' => $people,
+        ]);
+    }
+
+    public function switch(Request $request, string $key): RedirectResponse
+    {
+        Gate::authorize('manage-settings');
+        $definition = $this->modules->all()[$key] ?? abort(404);
+
+        $data = $request->validate([
+            'state' => ['required', 'in:on,off'],
+            'note' => ['required', 'string', 'max:200', fn ($a, $v, $fail) => trim((string) $v) === '' ? $fail('Say why the module is being switched.') : null],
+        ], [
+            'note.required' => 'Say why the module is being switched.',
+            'note.max' => 'The note can be at most 200 characters.',
+        ]);
+
+        $on = $data['state'] === 'on';
+        $this->modules->switchTo($key, $on, $data['note']);
+
+        return redirect('/modules')->with('status', "{$definition->name} switched ".($on ? 'on' : 'off').'.');
+    }
+}
