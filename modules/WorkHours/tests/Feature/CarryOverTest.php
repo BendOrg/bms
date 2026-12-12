@@ -146,15 +146,20 @@ it('does not allow an owner whose lot is lived in all period', function () {
     expect(app(CarryOver::class)->allowed($person->id, coPeriod()))->toBeFalse();
 });
 
-it('lets everyone choose when the setting says everyone, and nobody when it says none', function () {
-    [$tenantUser, $tenant] = coTenant();
+it('lets nobody choose when the setting says none', function () {
+    [, $tenant] = coTenant();
     [, $owner] = coVacantOwner();
-    $task = Task::factory()->approved()->create();
 
     expect(app(CarryOver::class)->allowed($tenant->id, coPeriod()))->toBeFalse()
         ->and(app(CarryOver::class)->allowed($owner->id, coPeriod()))->toBeFalse();
+});
 
+it('lets everyone choose when the setting says everyone', function () {
+    [$tenantUser, $tenant] = coTenant();
+    $task = Task::factory()->approved()->create();
+    // Before any period is minted: a minted period keeps the version it was minted with.
     RulesFixture::save(['wh.carry_over' => 'everyone'], '2026-06-01');
+
     expect(app(CarryOver::class)->allowed($tenant->id, coPeriod()))->toBeTrue();
 
     $this->actingAs($tenantUser)->get('/work-hours/record')->assertSee('Count these hours in');

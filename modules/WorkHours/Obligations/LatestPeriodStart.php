@@ -2,14 +2,17 @@
 
 namespace Modules\WorkHours\Obligations;
 
+use Modules\WorkHours\Models\WhPeriod;
+
 /**
- * The start date of the latest stored work-hours period, or null when none is stored.
- * Task 5 fills this in from the stored periods.
+ * The start of the latest stored work-hours period, or null when none is stored.
  */
 class LatestPeriodStart
 {
     public function __invoke(): ?string
     {
-        return null;
+        $latest = WhPeriod::query()->max('starts_on');
+
+        return $latest === null ? null : substr((string) $latest, 0, 10);
     }
 }

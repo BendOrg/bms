@@ -7,9 +7,23 @@ use Carbon\CarbonImmutable;
 /**
  * A stretch of whole months that work hours are counted over.
  */
+/**
+ * A work-hours period. A stored (minted) one carries its id and the id of the Work Contributions
+ * Policy version it runs under; one not started yet has neither.
+ */
 final readonly class Period
 {
-    public function __construct(public CarbonImmutable $start, public CarbonImmutable $end) {}
+    public function __construct(
+        public CarbonImmutable $start,
+        public CarbonImmutable $end,
+        public ?int $id = null,
+        public ?int $versionId = null,
+    ) {}
+
+    public function isStored(): bool
+    {
+        return $this->id !== null;
+    }
 
     /**
      * @param  list<int>  $starts  months a period starts in

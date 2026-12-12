@@ -2,12 +2,13 @@
 
 namespace Modules\WorkHours\Obligations;
 
-use Carbon\CarbonImmutable;
+use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Settings\VersionValues;
 
 /**
- * Every rule value in force on the first day of a period. Nothing is defaulted.
+ * Every rule value of the Work Contributions Policy version a period runs under. Nothing is defaulted.
  */
 final readonly class WorkHoursRules
 {
@@ -36,45 +37,55 @@ final readonly class WorkHoursRules
         public ?string $altCurrencyName,
     ) {}
 
-    private static function optionalText(PolicySettings $s, string $key, CarbonImmutable $on): ?string
+    private static function optionalText(VersionValues $v, string $key): ?string
     {
         try {
-            return trim($s->get($key, $on)) ?: null;
+            return trim($v->get($key)) ?: null;
         } catch (MissingPolicySetting) {
             return null;
         }
     }
 
+    /**
+     * The rules of a period: those of the version it was minted with, or for a period not
+     * stored yet, of the version in force on its start date as far as is known today.
+     */
     public static function forPeriod(Period $p, PolicySettings $s): self
     {
-        $on = $p->start;
+        $version = $p->versionId !== null
+            ? PolicyVersion::query()->with('policy')->findOrFail($p->versionId)
+            : $s->versionInForce(PeriodMinter::POLICY, $p->start);
+        if ($version === null) {
+            throw MissingPolicySetting::for('wh.hours_per_period', $p->start->toDateString());
+        }
+        $v = new VersionValues($version);
 
-        $optionalInt = fn (string $key): ?int => trim($s->get($key, $on)) === '' ? null : (int) $s->number($key, $on);
+        $optionalInt = fn (string $key): ?int => trim($v->get($key)) === '' ? null : (int) $v->number($key);
 
         $roles = array_values(array_filter(
-            array_map('trim', explode(',', $s->get('wh.roles_owing', $on))),
+            array_map('trim', explode(',', $v->get('wh.roles_owing'))),
             fn (string $role): bool => $role !== '',
         ));
 
         return new self(
-            hoursPerPeriod: $s->number('wh.hours_per_period', $on),
-            hoursPerVacantLotPeriod: $s->number('wh.hours_per_vacant_lot_period', $on),
-            vacantLotOwnersOwing: trim($s->get('wh.vacant_lot_owners_owing', $on)),
-            ratePerHour: $s->number('wh.rate_per_hour', $on),
-            adultAge: (int) $s->number('wh.adult_age', $on),
+            hoursPerPeriod: $v->number('wh.hours_per_period'),
+            hoursPerVacantLotPeriod: $v->number('wh.hours_per_vacant_lot_period'),
+            vacantLotOwnersOwing: trim($v->get('wh.vacant_lot_owners_owing')),
+            ratePerHour: $v->number('wh.rate_per_hour'),
+            adultAge: (int) $v->number('wh.adult_age'),
             exemptFromAge: $optionalInt('wh.exempt_from_age'),
             rolesOwing: $roles,
             cutoffDays: $optionalInt('wh.cutoff_days'),
-            maxHoursPerDay: $s->number('wh.max_hours_per_day', $on),
-            carryOver: trim($s->get('wh.carry_over', $on)),
-            householdOffset: $s->yes('wh.household_offset', $on),
-            billTo: trim($s->get('wh.bill_to', $on)),
-            orgBilling: trim($s->get('wh.org_billing', $on)),
-            orgRate: trim($s->get('wh.org_rate', $on)) === '' ? null : $s->number('wh.org_rate', $on),
-            orgPassOn: trim($s->get('wh.org_passon', $on)),
-            orgPassOnTo: trim($s->get('wh.org_passon_to', $on)),
-            billingOn: $s->yes('wh.billing_on', $on),
-            altCurrencyName: self::optionalText($s, 'wh.alt_currency_name', $on),
+            maxHoursPerDay: $v->number('wh.max_hours_per_day'),
+            carryOver: trim($v->get('wh.carry_over')),
+            householdOffset: $v->yes('wh.household_offset'),
+            billTo: trim($v->get('wh.bill_to')),
+            orgBilling: trim($v->get('wh.org_billing')),
+            orgRate: trim($v->get('wh.org_rate')) === '' ? null : $v->number('wh.org_rate'),
+            orgPassOn: trim($v->get('wh.org_passon')),
+            orgPassOnTo: trim($v->get('wh.org_passon_to')),
+            billingOn: $v->yes('wh.billing_on'),
+            altCurrencyName: self::optionalText($v, 'wh.alt_currency_name'),
         );
     }
 }

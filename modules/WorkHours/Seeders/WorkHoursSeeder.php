@@ -56,6 +56,7 @@ class WorkHoursSeeder extends Seeder
         $today = CarbonImmutable::now()->startOfDay();
         $calendar = new PeriodCalendar(app(PolicySettings::class));
         $current = $calendar->containing($today);
+        // With no period before the current one, the made-up history starts with the current period.
         $previous = $calendar->previous($current);
 
         [$approved, $unapproved] = $this->projectsAndTasks($groups);
@@ -65,10 +66,12 @@ class WorkHoursSeeder extends Seeder
         $workers = $adults->values()->filter(fn (Contact $p, int $i) => $i % 2 === 0)->values();
         $others = $adults->values()->filter(fn (Contact $p, int $i) => $i % 2 === 1)->values();
 
-        $this->entries($workers, $approved, $unapproved, $previous->start, $previous->end, 0);
+        if ($previous !== null) {
+            $this->entries($workers, $approved, $unapproved, $previous->start, $previous->end, 0);
+        }
         $this->entries($workers, $approved, $unapproved, $current->start, $today, 1);
 
-        $this->exemption($others[0], $previous->start);
+        $this->exemption($others[0], ($previous ?? $current)->start);
         $this->paperSheet($others[1], $approved[0], $today, $current->start);
         $this->boardJobs($groups, $others[2], $today, $current->start);
     }

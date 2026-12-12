@@ -37,7 +37,8 @@ class CarryOver
     }
 
     /**
-     * The periods hours worked in $worked may be counted in: the previous, this and the next.
+     * The periods hours worked in $worked may be counted in: the previous (none before the
+     * first period), this and the next.
      *
      * @return list<Period>
      */
@@ -45,7 +46,7 @@ class CarryOver
     {
         $calendar = new PeriodCalendar($this->settings);
 
-        return [$calendar->previous($worked), $worked, $calendar->next($worked)];
+        return array_values(array_filter([$calendar->previous($worked), $worked, $calendar->next($worked)]));
     }
 
     /**

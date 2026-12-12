@@ -2,12 +2,10 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Route;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
-use Modules\WorkHours\Obligations\PeriodSettingsMismatch;
 use Modules\WorkHours\Obligations\WorkHoursRules;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\PolicyFixture;
@@ -111,30 +109,6 @@ it('answers 404 for a key that is not a period start', function (string $key) {
 
     app(PeriodCalendar::class)->fromKey($key);
 })->with(['2027-02-01', '2027-01-15', 'nonsense'])->throws(NotFoundHttpException::class);
-
-it('refuses starts and length that do not fit together', function () {
-    rulesLine('wh.period_months', '6');
-    rulesLine('wh.period_starts', '1,4,7,10');
-
-    expect(fn () => app(PeriodCalendar::class)->containing('2027-02-01'))
-        ->toThrow(PeriodSettingsMismatch::class, 'wh.period_months');
-});
-
-it('shows a plain 503 naming both settings when they do not fit', function () {
-    rulesLine('wh.period_months', '6');
-    rulesLine('wh.period_starts', '1,4,7,10');
-    Route::middleware('web')->get('/test-period-mismatch', fn () => app(PeriodCalendar::class)->containing('2027-02-01')->key());
-
-    $this->get('/test-period-mismatch')
-        ->assertStatus(503)
-        ->assertSee('wh.period_months')
-        ->assertSee('wh.period_starts')
-        ->assertSee('2027-02-01')
-        ->assertSee('under Policies')
-        ->assertSee('The period settings do not fit together')
-        ->assertDontSee('A policy setting is missing')
-        ->assertDontSee('Stack trace');
-});
 
 it('reads no alternative currency name, without stopping, when the setting is missing or blank', function () {
     allRulesLines(['wh.alt_currency_name']);

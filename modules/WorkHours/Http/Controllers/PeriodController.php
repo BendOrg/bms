@@ -5,6 +5,7 @@ namespace Modules\WorkHours\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
+use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Settings\PolicySettings;
 use Modules\WorkHours\Entries\DoubleCheck;
 use Modules\WorkHours\Models\Entry;
@@ -12,6 +13,7 @@ use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\ObligationCalculator;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodFactsReader;
+use Modules\WorkHours\Obligations\PeriodMinter;
 use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\Reports\PeriodEntries;
 use Modules\WorkHours\Reports\UnapprovedTasks;
@@ -37,6 +39,10 @@ class PeriodController extends Controller
             'period' => $period,
             'previous' => $calendar->previous($period),
             'next' => $calendar->next($period),
+            // The version the period runs under; for one not started yet, the one that will be in force on its start.
+            'version' => $period->versionId !== null
+                ? PolicyVersion::query()->find($period->versionId)
+                : $settings->versionInForce(PeriodMinter::POLICY, $period->start),
             'billingOn' => $rules->billingOn,
             'overview' => $overview,
             'totals' => $overview->totals(),

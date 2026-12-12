@@ -25,6 +25,28 @@ class AuditTrail
 
     public const DATE_FORMAT = 'Y-m-d H:i:s';
 
+    /** Above zero while BMS itself acts, so entries show no person even during someone's request. */
+    private static int $system = 0;
+
+    /**
+     * Runs $work with BMS as the actor of every entry it writes, as for the nightly jobs, even
+     * when someone's request caused it. The person stays logged in.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $work
+     * @return T
+     */
+    public static function asSystem(callable $work): mixed
+    {
+        self::$system++;
+        try {
+            return $work();
+        } finally {
+            self::$system--;
+        }
+    }
+
     /**
      * @param  array<array-key, mixed>|null  $before
      * @param  array<array-key, mixed>|null  $after
@@ -37,12 +59,13 @@ class AuditTrail
         ?array $before = null,
         ?array $after = null,
     ): AuditEntry {
-        $request = app()->bound('request') ? request() : null;
-        $actor = Auth::user();
+        $system = self::$system > 0;
+        $request = ! $system && app()->bound('request') ? request() : null;
+        $actor = $system ? null : Auth::user();
 
         $fields = [
             'happened_at' => now()->format(self::DATE_FORMAT),
-            'user_id' => Auth::id() === null ? null : (int) Auth::id(),
+            'user_id' => $actor === null ? null : (int) $actor->getAuthIdentifier(),
             // The name and email the person acted under, so a later rename does not rewrite who
             // acted. getOriginal, because when someone renames themselves the logged-in contact is
             // the model being saved, and it already holds the new name while its entry is written.
