@@ -4,12 +4,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
-use Modules\Core\Models\PolicySetting;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Register\WhoLivesWhere;
+use Tests\Support\PolicyFixture;
 
 uses(RefreshDatabase::class);
 
@@ -21,12 +21,9 @@ function movingUser(AccessLevel $level): Contact
     return $user;
 }
 
-function movingRolesOwing(string $value = 'owner,tenant,family', string $from = '2026-01-01'): PolicySetting
+function movingRolesOwing(string $value = 'owner,tenant,family', string $from = '2026-01-01'): void
 {
-    $line = new PolicySetting(['setting_key' => 'wh.roles_owing', 'value' => $value, 'effective_from' => $from, 'decision_ref' => 'Test decision']);
-    $line->save();
-
-    return $line;
+    PolicyFixture::set('work-contributions', ['wh.roles_owing' => $value], $from);
 }
 
 function bendToday(): string

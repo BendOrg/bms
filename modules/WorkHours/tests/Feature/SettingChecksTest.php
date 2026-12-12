@@ -5,13 +5,13 @@ use Illuminate\Testing\TestResponse;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicySetting;
+use Tests\Support\PolicyFixture;
 
 uses(RefreshDatabase::class);
 
 function periodInForce(string $key, string $value, string $from = '2026-01-01'): void
 {
-    $line = new PolicySetting(['setting_key' => $key, 'value' => $value, 'effective_from' => $from, 'decision_ref' => 'Test']);
-    $line->save();
+    PolicyFixture::set('work-contributions', [$key => $value], $from);
 }
 
 function postPeriodLine(string $key, string $value, string $from): TestResponse

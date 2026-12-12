@@ -4,7 +4,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
-use Modules\Core\Models\PolicySetting;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
@@ -12,6 +11,9 @@ use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\tests\Feature\RulesFixture;
+use Modules\Core\Models\PolicyVersion;
+use Modules\Core\Policies\PolicyRegistry;
+use Tests\Support\PolicyFixture;
 
 uses(RefreshDatabase::class);
 
@@ -147,7 +149,8 @@ it('does not point to the job board when nothing is left', function () {
 });
 
 it('stops with a 503 naming the setting when hours per period is missing', function () {
-    PolicySetting::query()->where('setting_key', 'wh.hours_per_period')->get()->each->withdraw('Test');
+    $inForce = PolicyVersion::inForce(app(PolicyRegistry::class)->row('work-contributions'), '2020-01-01');
+    PolicyFixture::accept('work-contributions', array_diff_key($inForce->values(), ['wh.hours_per_period' => 1]), '2020-01-01');
     [$user] = mhTenant();
 
     $this->actingAs($user)->get('/work-hours')

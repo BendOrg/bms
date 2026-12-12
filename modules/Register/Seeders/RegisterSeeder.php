@@ -5,8 +5,8 @@ namespace Modules\Register\Seeders;
 use Illuminate\Database\Seeder;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
-use Modules\Core\Models\PolicySetting;
 use Modules\Core\Seeders\CoreSeeder;
+use Modules\Core\Seeders\PolicySeeding;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
@@ -16,6 +16,7 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Modules\WorkHours\Seeders\WorkHoursSeeder;
 use RuntimeException;
 
 /**
@@ -195,23 +196,11 @@ class RegisterSeeder extends Seeder
     /** The register's settings (roles that owe work hours, leaving Bend): each only if no line exists, so a re-run adds nothing. */
     private function policySetting(): void
     {
-        $values = [
-            'wh.roles_owing' => 'owner,tenant,family',
+        PolicySeeding::acceptOnce('bms-application', [
             'core.former_resident_months' => '3',
             'core.levels_not_leaving' => 'auditor,bookkeeper',
-        ];
-        foreach ($values as $key => $value) {
-            if (PolicySetting::query()->where('setting_key', $key)->exists()) {
-                continue;
-            }
-
-            $line = new PolicySetting;
-            $line->setting_key = $key;
-            $line->value = $value;
-            $line->effective_from = '2026-01-01';
-            $line->decision_ref = 'Made-up seed data';
-            $line->save();
-        }
+        ]);
+        PolicySeeding::acceptOnce('work-contributions', WorkHoursSeeder::policyValues());
     }
 
     private function household(Lot $lot, string $label): Household

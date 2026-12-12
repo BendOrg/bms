@@ -69,7 +69,9 @@ it('shows no wh. setting on the settings page while off and shows them again whe
 it('refuses adding or withdrawing a wh. setting line while off', function () {
     $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
     $this->actingAs($treasurer);
-    $line = PolicySetting::query()->where('setting_key', 'wh.rate_per_hour')->firstOrFail();
+    // The old page still writes dated lines until it goes (Task 4, #86), so this test makes its own.
+    $line = new PolicySetting(['setting_key' => 'wh.rate_per_hour', 'value' => '25', 'effective_from' => '2016-07-01', 'decision_ref' => 'Test']);
+    $line->save();
     switchWorkHours(false);
 
     $this->post('/settings', ['setting_key' => 'wh.rate_per_hour', 'value' => '30', 'effective_from' => '2027-02-01', 'decision_ref' => 'GM 1'])->assertNotFound();

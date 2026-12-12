@@ -3,7 +3,8 @@
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
-use Modules\Core\Models\PolicySetting;
+use Modules\Core\Models\PolicyVersion;
+use Modules\Core\Models\PolicyVersionSetting;
 use Modules\Core\Seeders\CoreSeeder;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Seeders\RegisterSeeder;
@@ -40,8 +41,8 @@ it('adds every work-hours setting from the design table, with the cut-off empty'
     expect($settings->get('wh.hours_per_period', '2026-12-05'))->toBe('24')
         ->and($settings->get('wh.org_passon_to', '2026-12-05'))->toBe('BENCH')
         ->and(trim($settings->get('wh.cutoff_days', '2026-12-05')))->toBe('')
-        ->and(PolicySetting::where('setting_key', 'like', 'wh.%')->distinct()->count('setting_key'))->toBe(20)
-        ->and(PolicySetting::where('setting_key', 'wh.rate_per_hour')->value('decision_ref'))->toBe('Made-up seed data');
+        ->and(PolicyVersionSetting::where('setting_key', 'like', 'wh.%')->distinct()->count('setting_key'))->toBe(20)
+        ->and(PolicyVersion::query()->where('adopted_by', 'Made-up seed data')->firstOrFail()->in_effect_from->toDateString())->toBe('2016-07-01');
 });
 
 it('seeds tasks, entries, an exemption, a paper sheet and two board jobs', function () {
@@ -91,9 +92,9 @@ it('renders the overview for the Treasurer and has unapproved hours to report', 
 
 it('adds nothing when run a second time', function () {
     $this->seed(WorkHoursSeeder::class);
-    $counts = [Project::count(), Task::count(), Entry::count(), PolicySetting::count(), BoardJob::count()];
+    $counts = [Project::count(), Task::count(), Entry::count(), PolicyVersionSetting::count(), BoardJob::count()];
 
     $this->seed(WorkHoursSeeder::class);
 
-    expect([Project::count(), Task::count(), Entry::count(), PolicySetting::count(), BoardJob::count()])->toBe($counts);
+    expect([Project::count(), Task::count(), Entry::count(), PolicyVersionSetting::count(), BoardJob::count()])->toBe($counts);
 });

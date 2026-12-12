@@ -13,6 +13,6 @@ class MissingPolicySetting extends RuntimeException
 
     public static function for(string $key, string $date): self
     {
-        return new self("No policy setting '{$key}' in force on {$date}. Add it under Policy settings.");
+        return new self("No policy setting '{$key}' in force on {$date}. Add it in a version of its policy under Policies.");
     }
 }

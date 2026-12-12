@@ -47,4 +47,17 @@ final class PolicyFixture
 
         return self::accept($policyKey, array_merge($current->values(), $overrides), $inEffectFrom);
     }
+
+    /**
+     * Adds or overrides some values from a date, keeping whatever the version in force already holds.
+     *
+     * @param array<string, string> $values
+     */
+    public static function set(string $policyKey, array $values, string $inEffectFrom = '2016-07-01'): PolicyVersion
+    {
+        $policy = app(PolicyRegistry::class)->row($policyKey);
+        $current = PolicyVersion::inForce($policy, $inEffectFrom);
+
+        return self::accept($policyKey, array_merge($current?->values() ?? [], $values), $inEffectFrom);
+    }
 }

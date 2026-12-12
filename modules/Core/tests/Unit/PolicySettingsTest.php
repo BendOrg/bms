@@ -3,15 +3,22 @@
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\PolicySetting;
+use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Core\Settings\SettingRegistry;
+use Tests\Support\PolicyFixture;
 use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
 
-function addLine(string $key, string $value, string $from, string $ref = 'Test decision'): PolicySetting
+function addLine(string $key, string $value, string $from): PolicyVersion
+{
+    return PolicyFixture::set('work-contributions', [$key => $value], $from);
+}
+
+function oldPolicyLine(string $key, string $value, string $from, string $ref = 'Test decision'): PolicySetting
 {
     $line = new PolicySetting;
     $line->setting_key = $key;
@@ -33,7 +40,7 @@ beforeEach(function () {
     $this->settings = app(PolicySettings::class);
 });
 
-it('returns the line in force on a date', function () {
+it('returns the value in force on a date', function () {
     addLine('wh.rate_dollars', '20', '2016-11-19');
     addLine('wh.rate_dollars', '25', '2022-07-01');
 
@@ -43,7 +50,7 @@ it('returns the line in force on a date', function () {
         ->and(setting('wh.rate_dollars', '2017-01-01'))->toBe('20');
 });
 
-it('honours a line added later with an earlier date', function () {
+it('honours a version added later with an earlier date', function () {
     addLine('wh.rate_dollars', '20', '2016-11-19');
     addLine('wh.rate_dollars', '25', '2022-07-01');
     addLine('wh.rate_dollars', '22', '2020-01-01');
@@ -52,10 +59,11 @@ it('honours a line added later with an earlier date', function () {
         ->and($this->settings->get('wh.rate_dollars', '2022-07-01'))->toBe('25');
 });
 
-it('ignores a withdrawn line', function () {
+it('ignores a withdrawn version', function () {
     addLine('wh.rate_dollars', '20', '2016-11-19');
     $wrong = addLine('wh.rate_dollars', '99', '2022-07-01');
-    $wrong->withdraw('Typing mistake');
+    $wrong->status = PolicyVersion::WITHDRAWN;
+    $wrong->save();
 
     expect($this->settings->get('wh.rate_dollars', '2023-01-01'))->toBe('20');
 });
@@ -71,12 +79,12 @@ it('throws with the key and date when nothing is in force', function () {
     addLine('wh.rate_dollars', '20', '2016-11-19');
 
     expect(fn () => $this->settings->get('wh.rate_dollars', '2016-11-18'))
-        ->toThrow(MissingPolicySetting::class, "No policy setting 'wh.rate_dollars' in force on 2016-11-18. Add it under Policy settings.");
+        ->toThrow(MissingPolicySetting::class, "No policy setting 'wh.rate_dollars' in force on 2016-11-18. Add it in a version of its policy under Policies.");
     expect(fn () => $this->settings->get('wh.sharing', '2027-01-01'))
         ->toThrow(MissingPolicySetting::class, "No policy setting 'wh.sharing' in force on 2027-01-01.");
 });
 
-it('refuses a key that is not defined, even when lines exist', function () {
+it('refuses a key that is not defined, even when versions hold it', function () {
     addLine('wh.mystery', '1', '2016-11-19');
 
     expect(fn () => $this->settings->get('wh.mystery', '2027-01-01'))->toThrow(InvalidArgumentException::class);
@@ -101,13 +109,13 @@ it('does not turn an empty number into zero', function () {
 });
 
 it('never deletes a line', function () {
-    $line = addLine('wh.rate_dollars', '20', '2016-11-19');
+    $line = oldPolicyLine('wh.rate_dollars', '20', '2016-11-19');
 
     expect(fn () => $line->delete())->toThrow(LogicException::class);
 });
 
 it('refuses to edit a line, but allows withdrawing it', function () {
-    $line = addLine('wh.rate_dollars', '20', '2016-11-19');
+    $line = oldPolicyLine('wh.rate_dollars', '20', '2016-11-19');
 
     $line->value = '21';
     expect(fn () => $line->save())->toThrow(LogicException::class, 'Policy setting lines are never edited; withdraw and add a new line');

@@ -3,9 +3,9 @@
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
-use Modules\Core\Models\PolicySetting;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Core\Settings\SettingRegistry;
+use Tests\Support\PolicyFixture;
 
 uses(RefreshDatabase::class);
 
@@ -19,8 +19,7 @@ beforeEach(function () {
 });
 
 it('shows each module as a closed section with its count and how many are not set', function () {
-    $line = new PolicySetting(['setting_key' => 'zz.one', 'value' => '5', 'effective_from' => '2020-01-01', 'decision_ref' => 'Made-up decision']);
-    $line->save();
+    PolicyFixture::set('work-contributions', ['zz.one' => '5'], '2020-01-01');
 
     $html = $this->get('/settings')->assertOk()->getContent();
 

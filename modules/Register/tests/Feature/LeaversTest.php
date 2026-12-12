@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
-use Modules\Core\Models\PolicySetting;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\SettingRegistry;
 use Modules\Register\Contacts\Connection;
@@ -16,6 +15,7 @@ use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Tests\Support\PolicyFixture;
 
 uses(RefreshDatabase::class);
 
@@ -27,9 +27,7 @@ beforeEach(function () {
 function leavingSettings(array $except = []): void
 {
     $lines = ['core.former_resident_months' => '3', 'core.levels_not_leaving' => 'auditor,bookkeeper'];
-    foreach (array_diff_key($lines, array_flip($except)) as $key => $value) {
-        (new PolicySetting(['setting_key' => $key, 'value' => $value, 'effective_from' => '2026-01-01', 'decision_ref' => 'Test']))->save();
-    }
+    PolicyFixture::accept('bms-application', array_diff_key($lines, array_flip($except)), '2026-01-01');
 }
 
 /** A stay from 2020 that ends (first day not living there) on the given date, or never. */

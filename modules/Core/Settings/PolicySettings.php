@@ -4,36 +4,50 @@ namespace Modules\Core\Settings;
 
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
-use Modules\Core\Models\PolicySetting;
+use Modules\Core\Models\PolicyVersion;
+use Modules\Core\Models\PolicyVersionSetting;
+use Modules\Core\Policies\PolicyRegistry;
 
 /**
- * Reads the value in force on a date. The line with the latest effective_from
- * on or before the date wins; insertion order does not matter. There is no
+ * Reads the value in force on a date, from the accepted version of the setting's
+ * policy with the latest "in effect from" on or before the date. There is no
  * default: a missing setting stops with MissingPolicySetting.
  */
 class PolicySettings
 {
     use ReadsSettingValues;
 
-    public function __construct(private readonly SettingRegistry $registry) {}
+    public function __construct(private readonly SettingRegistry $registry, private readonly PolicyRegistry $policies) {}
 
     public function get(string $key, CarbonInterface|string|null $on = null): string
     {
-        $this->registry->find($key);
+        $policyKey = $this->registry->find($key)->policy;
         $date = $this->dateOf($on);
 
-        $line = PolicySetting::query()->current()
+        // One query: the value in the accepted version of the policy with the latest start on or before the date.
+        $value = PolicyVersionSetting::query()
             ->where('setting_key', $key)
-            ->where('effective_from', '<=', $date)
-            ->orderByDesc('effective_from')
-            ->orderByDesc('id')
-            ->first();
+            ->where('policy_version_id', PolicyVersion::query()
+                ->select('policy_versions.id')
+                ->join('policies', 'policies.id', '=', 'policy_versions.policy_id')
+                ->where('policies.key', $policyKey)
+                ->where('policy_versions.status', PolicyVersion::ACCEPTED)
+                ->where('policy_versions.in_effect_from', '<=', $date)
+                ->orderByDesc('policy_versions.in_effect_from')
+                ->orderByDesc('policy_versions.id')
+                ->limit(1))
+            ->value('value');
 
-        if ($line === null) {
+        if ($value === null) {
             throw MissingPolicySetting::for($key, $date);
         }
 
-        return (string) $line->getRawOriginal('value');
+        return (string) $value;
+    }
+
+    public function versionInForce(string $policyKey, CarbonInterface|string|null $on = null): ?PolicyVersion
+    {
+        return PolicyVersion::inForce($this->policies->row($policyKey), $this->dateOf($on));
     }
 
     public function number(string $key, CarbonInterface|string|null $on = null): float
