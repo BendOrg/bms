@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Modules\Core\Modules\ModuleRegistry;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -81,20 +82,26 @@ class HouseholdController extends Controller
     /** @return array<string, mixed> */
     private function validated(Request $request, int $lotId, ?Household $household): array
     {
-        $data = $request->validate([
+        $workHoursOn = app(ModuleRegistry::class)->isOn('workhours');
+        $rules = [
             'label' => ['required', 'string', 'max:60', Rule::unique('households', 'label')
                 ->where('lot_id', $lotId)->whereNull('withdrawn_at')->ignore($household?->id)],
             'pays_electricity' => ['nullable', 'boolean'],
-            'does_work_hours' => ['nullable', 'boolean'],
-        ], [
+        ] + ($workHoursOn ? ['does_work_hours' => ['nullable', 'boolean']] : []);
+        $data = $request->validate($rules, [
             'label.required' => 'Give the household a label, such as the house number or 4a.',
             'label.unique' => 'This lot already has a household with that label.',
         ]);
 
-        return [
+        $values = [
             'label' => trim($data['label']),
             'pays_electricity' => $request->boolean('pays_electricity'),
-            'does_work_hours' => $request->boolean('does_work_hours'),
         ];
+        // While work hours is off the stored value stays as it is; nothing is written for it.
+        if ($workHoursOn) {
+            $values['does_work_hours'] = $request->boolean('does_work_hours');
+        }
+
+        return $values;
     }
 }

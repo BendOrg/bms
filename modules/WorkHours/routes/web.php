@@ -14,7 +14,7 @@ use Modules\WorkHours\Http\Controllers\ReportController;
 use Modules\WorkHours\Http\Controllers\TaskListController;
 use Modules\WorkHours\Http\Controllers\UploadController;
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'module:workhours'])->group(function () {
     Route::get('/work-hours', MyHoursController::class);
     Route::get('/work-hours/record', [RecordController::class, 'create']);
     Route::post('/work-hours/record', [RecordController::class, 'store']);

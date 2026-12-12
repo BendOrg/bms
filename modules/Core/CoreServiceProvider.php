@@ -3,8 +3,11 @@
 namespace Modules\Core;
 
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Markdown;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -13,6 +16,8 @@ use Modules\Core\Console\Backup;
 use Modules\Core\Console\CheckAuditTrail;
 use Modules\Core\Console\FirstLogin;
 use Modules\Core\Console\LiftIpBlock;
+use Modules\Core\Http\Middleware\ModuleOn;
+use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Settings\SettingRegistry;
 
 /**
@@ -23,11 +28,25 @@ class CoreServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(SettingRegistry::class);
+        $this->app->singleton(ModuleRegistry::class);
     }
 
     public function boot(): void
     {
         Abilities::register();
+
+        // A switched-off module refuses its own abilities; everything else is left to the other gates.
+        Gate::before(function (?Authenticatable $user, string $ability) {
+            foreach (app(ModuleRegistry::class)->all() as $module) {
+                if (in_array($ability, $module->abilities, true) && ! app(ModuleRegistry::class)->isOn($module->key)) {
+                    return false;
+                }
+            }
+
+            return null;
+        });
+        Blade::if('module', fn (string $key) => app(ModuleRegistry::class)->isOn($key));
+        Route::aliasMiddleware('module', ModuleOn::class);
 
         // Text people type (task names, notes) goes into markdown mails: escape it so it cannot add links or images.
         Markdown::withSecuredEncoding();

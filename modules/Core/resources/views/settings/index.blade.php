@@ -18,7 +18,7 @@
         @endphp
         <x-collapsible-section :tone="['orange', 'teal', 'amber', 'leaf'][$loop->index % 4]" :open="$hasError"
             :summary="$count.' '.Str::plural('setting', $count).($notSet > 0 ? ', '.$notSet.' not set' : '')">
-            <x-slot:heading class="uppercase tracking-wide">{{ ['workhours' => 'Work hours'][$module] ?? $module }}</x-slot:heading>
+            <x-slot:heading class="uppercase tracking-wide">{{ app(\Modules\Core\Modules\ModuleRegistry::class)->all()[$module]->name ?? $module }}</x-slot:heading>
             @foreach ($entries as $entry)
                 @php($def = $entry['definition'])
                 <x-card tone="teal" class="mb-4" id="setting-{{ $def->key }}">

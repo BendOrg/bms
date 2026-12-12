@@ -18,13 +18,6 @@ class RegisterServiceProvider extends ServiceProvider
 
         $this->app->make(SettingRegistry::class)->define(
             new SettingDefinition(
-                key: 'wh.roles_owing',
-                module: 'register',
-                label: 'Roles that owe work hours',
-                kind: 'text',
-                help: 'People who live on a lot in one of these roles owe work hours. Comma list of: owner, tenant, family, visitor, house_sitter, other.',
-            ),
-            new SettingDefinition(
                 key: 'core.former_resident_months',
                 module: 'core',
                 label: 'Months a former resident can still sign in',

@@ -84,7 +84,9 @@
                         @if ($home['help'])
                             <span class="block rounded-lg bg-bend-teal-light px-2 py-1 text-sm text-bend-teal-dark">{{ $home['help'] }}</span>
                         @else
-                            <span class="block rounded-lg bg-bend-butter px-2 py-1 text-sm text-bend-ink">Work-hours roles are not set yet; ask the treasurer.</span>
+                            @module('workhours')
+                                <span class="block rounded-lg bg-bend-butter px-2 py-1 text-sm text-bend-ink">Work-hours roles are not set yet; ask the treasurer.</span>
+                            @endmodule
                         @endif
                         @if ($home['occupancy']->expected_until)<span class="block text-sm text-bend-soft">Staying until about {{ $home['occupancy']->expected_until->format('j M Y') }}</span>@endif
                         @if ($isSelf && ! $readOnly && ! auth()->user()->isFormerResident() && $stays->contains('id', $home['occupancy']->id))
@@ -99,9 +101,9 @@
                 @endforelse
             </ul>
             @if ($isSelf)
-                <p class="mb-3 text-sm text-bend-soft">If this is not right, ask the Secretary in person or by email. Changing how you live in your own home affects who owes work hours, so the Secretary changes it.</p>
+                <p class="mb-3 text-sm text-bend-soft">If this is not right, ask the Secretary in person or by email. Changing how you live in your own home is the Secretary's job.</p>
             @else
-                <p class="mb-3 text-sm text-bend-soft">If this is not right, ask the Secretary in person or by email. Where {{ $person->first_name }} lives affects who owes work hours, so the Secretary changes it.</p>
+                <p class="mb-3 text-sm text-bend-soft">If this is not right, ask the Secretary in person or by email. The Secretary changes where {{ $person->first_name }} lives.</p>
             @endif
 
             {{-- A former resident records no stays, and the auditor changes nothing. --}}

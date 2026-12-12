@@ -14,6 +14,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Models\Contact;
+use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\Household;
@@ -39,11 +40,16 @@ class MyDetailsController extends Controller
         $welcome = ! $readOnly && $isSelf && $person->details_confirmed_at === null && $person->carers()->isEmpty() && ! $request->has('person');
         $today = now()->timezone('Australia/Sydney');
 
+        $workHoursOn = app(ModuleRegistry::class)->isOn('workhours');
         $homes = Occupancy::current()->where('contact_id', $person->id)
             ->where('moved_in', '<=', $today->toDateString())
             ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today->toDateString()))
             ->with('household.lot')->orderBy('moved_in')->orderBy('id')->get()
-            ->map(function (Occupancy $o) use ($today) {
+            ->map(function (Occupancy $o) use ($today, $workHoursOn) {
+                if (! $workHoursOn) {
+                    return ['occupancy' => $o, 'help' => null];
+                }
+
                 try {
                     $help = RoleHelp::for($o->role, $today);
                 } catch (MissingPolicySetting) {

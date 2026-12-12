@@ -68,9 +68,11 @@
                             @endif
                         @endif
                         {{-- Every owner, past ones too: an earlier period's bill may still go to them. --}}
-                        @can('view-register')
-                            @include('register::partials.currency-choice', ['owner' => $owner, 'choices' => $currencyChoices[$owner->id] ?? collect()])
-                        @endcan
+                        @module('workhours')
+                            @can('view-register')
+                                @include('register::partials.currency-choice', ['owner' => $owner, 'choices' => $currencyChoices[$owner->id] ?? collect()])
+                            @endcan
+                        @endmodule
                         @can('edit-register')
                             @if ($owner->owned_to === null)
                                 <form method="POST" action="/register/lot-owners/{{ $owner->id }}/end" class="flex flex-wrap items-center gap-1">
@@ -110,7 +112,9 @@
         <x-card :tone="$tone">
         <p class="mb-2 flex flex-wrap items-center gap-2">
             @if ($household->pays_electricity)<x-badge>pays electricity</x-badge>@endif
-            @if ($household->does_work_hours)<x-badge>does work hours</x-badge>@endif
+            @module('workhours')
+                @if ($household->does_work_hours)<x-badge>does work hours</x-badge>@endif
+            @endmodule
             @if ($agreement)
                 <x-badge kind="signed">Electricity Agreement v{{ $agreement->version }}, signed by {{ $payer->contact->name }} {{ $agreement->signed_on->format('j M Y') }}</x-badge>
             @elseif ($payer)
@@ -225,8 +229,10 @@
                 <x-input label="Label (such as 4a)" name="label" required maxlength="60" />
                 <input type="hidden" name="pays_electricity" value="0">
                 <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="pays_electricity" value="1" checked> Pays electricity</label>
-                <input type="hidden" name="does_work_hours" value="0">
-                <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="does_work_hours" value="1" checked> Does work hours</label>
+                @module('workhours')
+                    <input type="hidden" name="does_work_hours" value="0">
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="does_work_hours" value="1" checked> Does work hours</label>
+                @endmodule
                 <x-button>Add</x-button>
             </form>
         </x-card>

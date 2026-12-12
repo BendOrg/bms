@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\CurrencyChoice;
@@ -25,6 +26,7 @@ class LotController extends Controller
         Gate::authorize('see-lot', $lot);
 
         $on = now()->timezone('Australia/Sydney');
+        $workHoursOn = app(ModuleRegistry::class)->isOn('workhours');
 
         $households = Household::current()
             ->where('lot_id', $lot->id)
@@ -33,24 +35,33 @@ class LotController extends Controller
             ->sortBy('label', SORT_NATURAL)
             ->values();
 
-        // The (i) help and the "no work hours" note follow the policy setting; without one they are left out.
-        try {
-            $owing = RoleHelp::owing($on);
-            $roleHelp = collect(array_keys(Occupancy::ROLES))->mapWithKeys(fn (string $role) => [$role => RoleHelp::for($role, $on)])->all();
-        } catch (MissingPolicySetting) {
-            $owing = null;
-            $roleHelp = [];
+        // The (i) help and the "no work hours" note follow the policy setting; without one, or with the
+        // work hours module off, they are left out.
+        $owing = null;
+        $roleHelp = [];
+        if ($workHoursOn) {
+            try {
+                $owing = RoleHelp::owing($on);
+                $roleHelp = collect(array_keys(Occupancy::ROLES))->mapWithKeys(fn (string $role) => [$role => RoleHelp::for($role, $on)])->all();
+            } catch (MissingPolicySetting) {
+                $owing = null;
+                $roleHelp = [];
+            }
         }
 
         $owners = LotOwner::current()->where('lot_id', $lot->id)->with('contact')
             ->orderByDesc('owned_from')->orderByDesc('id')->get();
         // Each owner's currency choices for the work-hour bill, newest first, and the alternative's name.
-        $currencyChoices = CurrencyChoice::current()->whereIn('lot_owner_id', $owners->pluck('id'))
-            ->orderByDesc('effective_from')->orderByDesc('id')->get()->groupBy('lot_owner_id');
-        try {
-            $altCurrencyName = trim(setting('wh.alt_currency_name', $on)) ?: null;
-        } catch (MissingPolicySetting) {
-            $altCurrencyName = null;
+        $currencyChoices = collect();
+        $altCurrencyName = null;
+        if ($workHoursOn) {
+            $currencyChoices = CurrencyChoice::current()->whereIn('lot_owner_id', $owners->pluck('id'))
+                ->orderByDesc('effective_from')->orderByDesc('id')->get()->groupBy('lot_owner_id');
+            try {
+                $altCurrencyName = trim(setting('wh.alt_currency_name', $on)) ?: null;
+            } catch (MissingPolicySetting) {
+                $altCurrencyName = null;
+            }
         }
 
         return view('register::lots.show', [
