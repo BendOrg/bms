@@ -16,6 +16,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
+use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
@@ -32,7 +33,8 @@ class OccupancyController extends Controller
         // After a refused save the form comes back with what was sent: show the help for that role and date.
         $on = $this->day(old('moved_in'));
         $role = array_key_exists((string) old('role'), Occupancy::ROLES) ? old('role') : 'tenant';
-        $settingError = $this->settingError($on);
+        $workHoursOn = app(ModuleRegistry::class)->isOn('workhours');
+        $settingError = $workHoursOn ? $this->settingError($on) : null;
 
         return view('register::occupancies.move-in', [
             'household' => $household,
@@ -40,7 +42,7 @@ class OccupancyController extends Controller
             'roles' => Occupancy::ROLES,
             'hasAgreement' => $household->agreementInForce() !== null,
             'settingError' => $settingError,
-            'roleHelp' => $settingError === null ? RoleHelp::for($role, $on) : null,
+            'roleHelp' => $workHoursOn && $settingError === null ? RoleHelp::for($role, $on) : null,
             'selectedRole' => $role,
             'today' => $today,
             'latest' => $this->latestMoveIn(),
@@ -79,7 +81,7 @@ class OccupancyController extends Controller
         ]);
 
         // Moving in is stopped, never defaulted, when the setting behind the role help is missing.
-        if (($error = $this->settingError($this->day($data['moved_in']))) !== null) {
+        if (app(ModuleRegistry::class)->isOn('workhours') && ($error = $this->settingError($this->day($data['moved_in']))) !== null) {
             throw ValidationException::withMessages(['setting' => $error]);
         }
 
@@ -248,6 +250,10 @@ class OccupancyController extends Controller
         // The help follows the move-in date being typed; with no date yet it is today's.
         $movedIn = trim((string) $request->query('moved_in'));
         abort_unless($movedIn === '' || $this->isDate($movedIn), 422, 'Give the moving-in date as year-month-day.');
+
+        if (! app(ModuleRegistry::class)->isOn('workhours')) {
+            return view('register::partials.role-help-empty');
+        }
 
         try {
             $text = RoleHelp::for($role, $this->day($movedIn));
