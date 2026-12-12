@@ -40,6 +40,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/register/lot-owners/{owner}/currency', [OwnershipController::class, 'currency'])->whereNumber('owner')->middleware('module:workhours');
     Route::post('/register/currency-choices/{choice}/withdraw', [WithdrawController::class, 'currencyChoice'])->whereNumber('choice')->middleware('module:workhours');
     Route::post('/register/lot-owners/{owner}/withdraw', [WithdrawController::class, 'owner'])->whereNumber('owner');
+    Route::post('/register/info-packs/{row}/withdraw', [WithdrawController::class, 'infoPack'])->whereNumber('row');
     Route::post('/register/signatures/{signature}/withdraw', [WithdrawController::class, 'signature'])->whereNumber('signature');
     Route::get('/register/households/{household}/edit', [HouseholdController::class, 'edit'])->whereNumber('household');
     Route::patch('/register/households/{household}/edit', [HouseholdController::class, 'update'])->whereNumber('household');

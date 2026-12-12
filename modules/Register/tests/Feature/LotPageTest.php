@@ -117,6 +117,19 @@ it('records a signature with an audit entry', function () {
     expect(AuditEntry::where('subject_type', PolicySignature::class)->count())->toBe(1);
 });
 
+it('shows a hint instead of an empty select when there is no version to sign', function () {
+    lotUser(AccessLevel::Secretary);
+    $household = Household::factory()->create();
+
+    $this->get("/register/lots/{$household->lot_id}")->assertOk()
+        ->assertSee('There is no accepted version of the Electricity Agreement to sign yet.')
+        ->assertSee('href="/policies"', false)
+        ->assertDontSee('name="policy_version_id"', false);
+
+    lotUser(AccessLevel::Convenor);
+    $this->get("/register/lots/{$household->lot_id}")->assertDontSee('Record a signature');
+});
+
 it('refuses a signature with no version or a bad date', function () {
     lotUser(AccessLevel::Secretary);
     $household = Household::factory()->create();
@@ -133,8 +146,16 @@ it('records when the info pack was given, on the household\'s agreement row', fu
     $this->post("/register/households/{$household->id}/info-pack", ['info_pack_given_on' => '2024-03-03'])->assertSessionHasNoErrors();
     $this->post("/register/households/{$household->id}/info-pack", ['info_pack_given_on' => '2024-04-04'])->assertSessionHasNoErrors();
 
-    expect(ElectricityAgreement::sole()->info_pack_given_on->toDateString())->toBe('2024-04-04')
-        ->and(ElectricityAgreement::sole()->version)->toBeNull();
+    expect(ElectricityAgreement::count())->toBe(2)
+        ->and(ElectricityAgreement::pluck('version')->filter()->all())->toBe([])
+        ->and(ElectricityAgreement::pluck('signed_on')->filter()->all())->toBe([]);
+    $this->get("/register/lots/{$household->lot_id}")->assertSee('Info pack given 4 Apr 2024');
+
+    $newer = ElectricityAgreement::orderByDesc('id')->first();
+    $this->post("/register/info-packs/{$newer->id}/withdraw", [])->assertSessionHasErrors('reason');
+    $this->post("/register/info-packs/{$newer->id}/withdraw", ['reason' => 'Wrong date'])->assertSessionHasNoErrors();
+    expect($newer->fresh()->withdrawal_reason)->toBe('Wrong date');
+    $this->get("/register/lots/{$household->lot_id}")->assertSee('Info pack given 3 Mar 2024');
     $this->post("/register/households/{$household->id}/info-pack", ['info_pack_given_on' => 'soon'])->assertSessionHasErrors('info_pack_given_on');
 });
 

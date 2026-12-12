@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Modules\Register\Models\CurrencyChoice;
+use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
@@ -73,6 +74,21 @@ class WithdrawController extends Controller
 
         return redirect($withdrawn->household ? "/register/lots/{$withdrawn->household->lot_id}" : '/register')
             ->with('status', "The signature of the {$title} is withdrawn.");
+    }
+
+    public function infoPack(Request $request, int $row): RedirectResponse
+    {
+        Gate::authorize('edit-register');
+        $reason = $this->reason($request);
+
+        $withdrawn = DB::transaction(function () use ($row, $reason) {
+            $fresh = ElectricityAgreement::current()->with('household')->lockForUpdate()->findOrFail($row);
+            $fresh->withdraw($reason);
+
+            return $fresh;
+        }, 3);
+
+        return redirect("/register/lots/{$withdrawn->household->lot_id}")->with('status', 'The info pack date is withdrawn.');
     }
 
     public function currencyChoice(Request $request, int $choice): RedirectResponse

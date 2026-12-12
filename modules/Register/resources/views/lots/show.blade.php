@@ -100,7 +100,7 @@
             $owed = \Modules\Register\Register\PolicySignatures::statusFor($household, $today);
             $recorded = \Modules\Register\Models\PolicySignature::current()->where('household_id', $household->id)
                 ->with(['contact', 'version.policy'])->orderByDesc('signed_on')->orderByDesc('id')->get();
-            $infoPack = $household->electricityAgreements->whereNotNull('info_pack_given_on')->sortByDesc('info_pack_given_on')->first();
+            $infoPack = $household->electricityAgreements->whereNotNull('info_pack_given_on')->sortByDesc(fn ($r) => [$r->info_pack_given_on->toDateString(), $r->id])->first();
             $occupancies = $household->occupancies
                 ->sortBy(fn ($o) => [$o->moved_out !== null && $o->moved_out->toDateString() <= $today ? 1 : 0, $o->moved_in->toDateString(), $o->id])
                 ->values();
@@ -208,7 +208,10 @@
         @endcan
         @can('edit-register')
             @if ($infoPack)
-                <p class="mt-3 text-sm">Info pack given {{ $infoPack->info_pack_given_on->format('j M Y') }}.</p>
+                <p class="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                    <span>Info pack given {{ $infoPack->info_pack_given_on->format('j M Y') }}.</span>
+                    @include('register::partials.withdraw', ['action' => "/register/info-packs/{$infoPack->id}/withdraw", 'what' => 'the info pack date'])
+                </p>
             @endif
             <div class="mt-3 flex flex-wrap items-start gap-3">
                 <a href="/register/households/{{ $household->id }}/move-in" class="inline-flex items-center rounded-lg border border-transparent bg-bend-orange px-3 py-1.5 text-sm font-semibold text-white hover:bg-bend-orange-bright">Someone is moving in</a>
@@ -218,6 +221,10 @@
                         ->get()->sortBy(fn ($v) => [$v->policy->title, -$v->number]))
                     <details class="rounded-lg border border-bend-line bg-white px-3 py-1.5 text-sm">
                         <summary class="cursor-pointer font-semibold text-bend-teal">Record a signature</summary>
+                        @if ($signable->isEmpty())
+                            <p class="mt-2 text-sm text-bend-soft">There is no accepted version of the Electricity Agreement to sign yet.
+                                An officer enters it under @can('see-policies')<a href="/policies" class="text-bend-teal underline">Policies</a>@else Policies @endcan.</p>
+                        @else
                         <form method="POST" action="/register/households/{{ $household->id }}/signatures" class="mt-2 flex flex-wrap items-end gap-2">
                             @csrf
                             <p class="w-full text-sm text-bend-soft">{{ $payer ? 'Signed by '.$payer->contact->name.', who receives the household bills.' : 'Nobody here receives the household bills yet, so nobody can sign.' }}</p>
@@ -229,6 +236,7 @@
                             <x-input label="Signed on" type="date" name="signed_on" required />
                             <x-button size="sm">Record</x-button>
                         </form>
+                        @endif
                     </details>
                 @endcan
                 <details class="rounded-lg border border-bend-line bg-white px-3 py-1.5 text-sm">

@@ -70,3 +70,16 @@ it('writes nothing when there are no agreements, so a fresh database keeps an em
 
     expect(Policy::count())->toBe(0)->and(PolicyVersion::count())->toBe(0)->and(PolicySignature::count())->toBe(0);
 });
+
+it('skips rows with no signer and creates no version that nobody signed', function () {
+    $a = oldAgreementHousehold('A', [['1.0', '2023-02-01']]);
+    $b = oldAgreementHousehold('B', []);
+    ElectricityAgreement::factory()->create(['household_id' => $b->id, 'contact_id' => null, 'version' => '2.0', 'signed_on' => '2025-05-01']);
+
+    (new MoveElectricityAgreements)();
+
+    $policy = Policy::where('key', 'doc-electricity-agreement')->sole();
+    expect($policy->versions()->pluck('number')->all())->toBe([1])
+        ->and(PolicySignature::count())->toBe(1)
+        ->and(signedStates())->toBe(['A' => true, 'B' => false]);
+});

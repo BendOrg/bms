@@ -107,7 +107,8 @@ class HouseholdController extends Controller
             'info_pack_given_on.date_format' => 'Give the date as year-month-day.',
         ]);
 
-        $row = $household->electricityAgreements()->orderByDesc('id')->first() ?? new ElectricityAgreement(['household_id' => $household->id]);
+        // Each date is a row of its own, withdrawn with a reason if wrong; a recorded date is never overwritten.
+        $row = new ElectricityAgreement(['household_id' => $household->id]);
         $row->info_pack_given_on = $data['info_pack_given_on'];
         $row->save();
 
