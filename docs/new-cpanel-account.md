@@ -192,7 +192,7 @@ If it fails at "Wait for the server to deploy", the cron job did not answer: che
 
 ## 13. Give the environment its first data
 
-**Staging** holds made-up data only. In GitHub, Actions, run "reset staging data" on `develop`. It rebuilds the database and makes eight made-up log-ins, one per access level except Former resident, as `<level>@example.test` with the `SEED_PASSWORD` from `.env`. The seeders create accepted versions of the policies, in effect from 1 July 2016, so there is nothing to enter by hand.
+**Staging** holds made-up data only. In GitHub, Actions, run "reset staging data" on `develop`. It rebuilds the database and makes eight made-up log-ins, one per access level except Former resident, as `<level>@example.test` with the `SEED_PASSWORD` from `.env`. It also creates a made-up first version of the two settings policies (the BMS Application Policy and the Work Contributions Policy), in effect from 1 July 2016, so the leaving job and the work-hours pages work without entering anything. The register and work hours start empty, and there is no Electricity Agreement: an officer enters that document policy by hand, with a made-up PDF, as for production below.
 
 **Production** has no reset and every seeder refuses to run there. Over SSH, in `APP_ROOT/current`, while production holds no real data:
 

@@ -92,8 +92,8 @@ it('seeds the lots, owners, groups, agreements and open work', function () {
     $core = PolicyVersion::inForce(app(PolicyRegistry::class)->row('bms-application'), '2026-12-01');
     expect($core->in_effect_from->toDateString())->toBe('2016-07-01')
         ->and(PolicyVersion::query()->where('policy_id', $core->policy_id)->count())->toBe(1)
-        // The Electricity Agreement has one version, which every seeded signature is for.
-        ->and(PolicyVersion::query()->count())->toBe(2)
+        // CoreSeeder's two settings policies, and one version of the Electricity Agreement, which every seeded signature is for.
+        ->and(PolicyVersion::query()->count())->toBe(3)
         ->and($core->values()['core.former_resident_months'])->toBe('3')
         ->and($core->values()['core.levels_not_leaving'])->toBe('auditor,bookkeeper');
 });

@@ -201,13 +201,10 @@ class RegisterSeeder extends Seeder
         }
     }
 
-    /** The register's settings (roles that owe work hours, leaving Bend): each only if no line exists, so a re-run adds nothing. */
+    /** The BMS Application Policy (leaving Bend), the same version CoreSeeder accepts; nothing if it has one already. */
     private function policySetting(): void
     {
-        PolicySeeding::acceptOnce('bms-application', [
-            'core.former_resident_months' => '3',
-            'core.levels_not_leaving' => 'auditor,bookkeeper',
-        ]);
+        PolicySeeding::seed('bms-application');
     }
 
     private function household(Lot $lot, string $label): Household

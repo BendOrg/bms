@@ -9,9 +9,10 @@ use RuntimeException;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * One made-up log-in per access level and nothing else, so the register
-     * and work hours can be built up by hand. DemoSeeder adds the made-up
-     * register and work hours on request.
+     * One made-up log-in per access level and a made-up accepted version of
+     * each settings policy, so the register and work hours can be built up by
+     * hand. DemoSeeder adds the made-up register, the Electricity Agreement
+     * and work hours on request.
      */
     public function run(): void
     {

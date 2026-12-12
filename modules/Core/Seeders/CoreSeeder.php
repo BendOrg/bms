@@ -8,7 +8,8 @@ use Modules\Core\Models\Contact;
 use RuntimeException;
 
 /**
- * Made-up log-ins, one for each access level except Former resident (eight), and nothing else.
+ * Made-up log-ins, one for each access level except Former resident (eight), and an accepted, made-up
+ * version of each settings policy (BMS Application and Work Contributions, in effect from 2016-07-01).
  * Nobody starts as a former resident: the register's demo data adds one.
  * Every address ends in @example.test. All share the password in SEED_PASSWORD.
  */
@@ -24,6 +25,10 @@ class CoreSeeder extends Seeder
 
         foreach (AccessLevel::invitable() as $level) {
             self::makeUser('Made-up', $level->label(), str_replace('_', '-', $level->value).'@example.test', $level, $password);
+        }
+
+        foreach (array_keys(PolicySeeding::VALUES) as $policyKey) {
+            PolicySeeding::seed($policyKey);
         }
     }
 

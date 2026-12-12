@@ -76,24 +76,10 @@ class WorkHoursSeeder extends Seeder
         $this->boardJobs($groups, $others[2], $today, $current->start);
     }
 
-    /** The made-up Work Contributions Policy: one version holding every value. */
-    private static function policyValues(): array
-    {
-        return [
-            'wh.period_months' => '6', 'wh.period_starts' => '1,7',
-            'wh.hours_per_period' => '24', 'wh.hours_per_vacant_lot_period' => '24', 'wh.vacant_lot_owners_owing' => 'one', 'wh.rate_per_hour' => '25',
-            'wh.adult_age' => '18', 'wh.exempt_from_age' => '', 'wh.roles_owing' => 'owner,tenant,family',
-            'wh.cutoff_days' => '', 'wh.max_hours_per_day' => '16', 'wh.carry_over' => 'vacant_nonresident',
-            'wh.household_offset' => 'no', 'wh.bill_to' => 'lot_owner', 'wh.org_billing' => 'all_hours',
-            'wh.org_rate' => '', 'wh.org_passon' => 'worked', 'wh.org_passon_to' => 'BENCH',
-            'wh.billing_on' => 'yes',
-            'wh.alt_currency_name' => 'Sapphs',
-        ];
-    }
-
+    /** The made-up Work Contributions Policy, the same version CoreSeeder accepts. */
     private function settings(): void
     {
-        PolicySeeding::acceptOnce('work-contributions', self::policyValues());
+        PolicySeeding::seed('work-contributions');
     }
 
     private function adults()
