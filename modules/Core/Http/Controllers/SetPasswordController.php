@@ -58,7 +58,7 @@ class SetPasswordController extends Controller
             $this->ipGuard->recordFailure((string) $request->ip());
 
             throw ValidationException::withMessages([
-                'email' => 'This link has already been used, has expired, or is not valid. Ask a system admin for a new one.',
+                'email' => 'This link has already been used, has expired, or is not valid. Ask for a new one with Forgot your password?',
             ]);
         }
 

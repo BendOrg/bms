@@ -64,11 +64,11 @@ it('sets the password of the log-in, not of a contact without one that shares th
         ->and($organisation->fresh()->password)->toBeNull();
 });
 
-it('sends people to a system admin when their link fails or their log-in is switched off', function () {
+it('sends people to Forgot your password? when their link fails, and to a system admin when their log-in is switched off', function () {
     $jane = Contact::factory()->inGroup('residents')->create(['email' => 'jane@example.test', 'password_set_at' => null]);
 
     $this->post('/password/set', ['token' => 'not-a-token', 'email' => 'jane@example.test', 'password' => loginsPassword(), 'password_confirmation' => loginsPassword()])
-        ->assertSessionHasErrors(['email' => 'This link has already been used, has expired, or is not valid. Ask a system admin for a new one.']);
+        ->assertSessionHasErrors(['email' => 'This link has already been used, has expired, or is not valid. Ask for a new one with Forgot your password?']);
 
     $this->actingAs($jane)->get('/me')->assertOk();
     $jane->active = false;

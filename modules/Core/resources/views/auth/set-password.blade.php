@@ -12,4 +12,5 @@
         @include('core::auth.turnstile')
         <x-button class="w-full">Set password</x-button>
     </form>
+    <p class="mt-4 text-center text-sm"><a href="/password/forgot" class="text-bend-teal underline">Forgot your password?</a></p>
 @endsection
