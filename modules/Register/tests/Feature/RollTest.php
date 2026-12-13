@@ -111,3 +111,12 @@ it('does not offer the roll link to someone who sees the register but not the ro
 
     $this->get('/register')->assertOk()->assertDontSee('href="/register/roll"', false);
 });
+
+it('lists the new owner and not the old one on the day the ownership changes', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    $lot = Lot::factory()->create();
+    rollOwner($lot, Contact::factory()->create(['first_name' => 'Oldowner', 'last_name' => 'Madeup']), ['owned_to' => '2027-01-20']);
+    rollOwner($lot, Contact::factory()->create(['first_name' => 'Newowner', 'last_name' => 'Madeup']), ['owned_from' => '2027-01-20']);
+
+    $this->get('/register/roll')->assertOk()->assertSee('Newowner')->assertDontSee('Oldowner');
+});

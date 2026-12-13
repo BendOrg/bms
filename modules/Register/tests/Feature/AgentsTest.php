@@ -99,3 +99,19 @@ it('gives an editor forms to change both agents', function () {
         ->assertSee("/register/lot-owners/{$owner->id}/agent", false)
         ->assertSee("/register/occupancies/{$stay->id}/managing-agent", false);
 });
+
+it('shows the managing agent field only for the tenant role, on the form and when the role changes', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    $household = Household::factory()->create();
+
+    // The form starts on tenant, so it has the field; after a refused post with another role it does not.
+    $this->get("/register/households/{$household->id}/move-in")->assertOk()->assertSee('name="managing_agent"', false);
+    $this->withSession(['_old_input' => ['role' => 'family']])->get("/register/households/{$household->id}/move-in")
+        ->assertOk()->assertDontSee('name="managing_agent"', false);
+    $this->withSession(['_old_input' => ['role' => 'tenant']])->get("/register/households/{$household->id}/move-in")
+        ->assertOk()->assertSee('name="managing_agent"', false);
+
+    // Choosing a role swaps the field in or out beside the role help.
+    $this->get('/register/role-help?role=tenant')->assertOk()->assertSee('id="managing-agent"', false)->assertSee('name="managing_agent"', false);
+    $this->get('/register/role-help?role=family')->assertOk()->assertSee('id="managing-agent"', false)->assertDontSee('name="managing_agent"', false);
+});

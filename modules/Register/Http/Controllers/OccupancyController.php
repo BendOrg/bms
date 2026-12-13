@@ -273,8 +273,11 @@ class OccupancyController extends Controller
         $movedIn = trim((string) $request->query('moved_in'));
         abort_unless($movedIn === '' || $this->isDate($movedIn), 422, 'Give the moving-in date as year-month-day.');
 
+        // The managing agent field comes along, out of band, for the tenant role only.
+        $agentField = view('register::partials.managing-agent', ['show' => $role === 'tenant', 'oob' => true])->render();
+
         if (! app(ModuleRegistry::class)->isOn('workhours')) {
-            return view('register::partials.role-help-empty');
+            return view('register::partials.role-help-empty').$agentField;
         }
 
         try {
@@ -285,7 +288,7 @@ class OccupancyController extends Controller
             $missing = true;
         }
 
-        return view('register::partials.role-help', ['text' => $text, 'missing' => $missing]);
+        return view('register::partials.role-help', ['text' => $text, 'missing' => $missing]).$agentField;
     }
 
     private function openOccupancy(int $id): Occupancy
