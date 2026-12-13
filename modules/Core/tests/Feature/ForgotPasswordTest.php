@@ -210,6 +210,7 @@ it('sends a logged-in person away', function () {
     $this->actingAs($login)->post('/password/forgot', ['email' => $login->email])->assertRedirect();
 
     Queue::assertNothingPushed();
+    expect(AuditEntry::query()->where('action', 'like', 'password_forgot%')->exists())->toBeFalse();
 });
 
 it('lands a new log-in on My details after a forgot reset', function () {
@@ -230,4 +231,11 @@ it('points a refused link to the forgot page', function () {
     $this->post('/password/set', ['token' => 'not-a-token', 'email' => 'nobody@example.test', 'password' => 'a-long-enough-pass', 'password_confirmation' => 'a-long-enough-pass'])
         ->assertSessionHasErrors(['email' => 'This link has already been used, has expired, or is not valid. Ask for a new one with Forgot your password?']);
     $this->get('/password/set/x')->assertOk()->assertSee('href="/password/forgot"', false);
+});
+
+it('shows the answer on the forgot page even without a referrer', function () {
+    Queue::fake();
+
+    $this->post('/password/forgot', ['email' => 'nobody@example.test'])
+        ->assertRedirect('/password/forgot')->assertSessionHas('status', FORGOT_ANSWER);
 });
