@@ -178,6 +178,6 @@ Moves the move-in, move-out, withdraw-stay and managing-agent rules into one cla
 
 - [ ] **Step 3: Implement** the controller, view, routes and menu item.
 
-- [ ] **Step 4: Run** `OwnerChangesTest` and the menu test in Core (`modules/Core/tests/Feature/MenuTest.php`). Expected: PASS.
+- [ ] **Step 4: Run** `OwnerChangesTest` and the menu test (`tests/Feature/MenuTest.php`). Expected: PASS.
 
 - [ ] **Step 5: Full suite, typecheck, Pint, `migrate:fresh --seed` plus `db:seed --class=DemoSeeder`, commit** `Show the Admin Team the changes owners make (#99)`.
