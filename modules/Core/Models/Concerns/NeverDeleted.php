@@ -59,10 +59,12 @@ trait NeverDeleted
                 $this->withdrawing = false;
             }
 
+            // The reason is typed text: its braces must not read as slots in the summary.
+            $typed = AuditTrail::freeText($reason);
             AuditTrail::record(
                 $this->auditModuleName(),
                 'withdraw',
-                Str::limit(method_exists($this, 'withdrawalSummary') ? $this->withdrawalSummary($reason) : class_basename($this).' #'.$this->getKey().' withdrawn: '.$reason, 255, ''),
+                Str::limit(method_exists($this, 'withdrawalSummary') ? $this->withdrawalSummary($typed) : class_basename($this).' #'.$this->getKey().' withdrawn: '.$typed, 255, ''),
                 $this,
                 ['withdrawn_at' => null, 'withdrawn_by' => null, 'withdrawal_reason' => null],
                 [

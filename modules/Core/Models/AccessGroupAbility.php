@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
 use Modules\Core\Access\AbilityRegistry;
+use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Database\Factories\AccessGroupAbilityFactory;
 use Modules\Core\Models\Concerns\RecordsAudit;
 
@@ -59,7 +60,7 @@ class AccessGroupAbility extends Model
 
     public function auditSummary(string $action): string
     {
-        $group = $this->group?->name ?? "Group #{$this->access_group_id}";
+        $group = AuditTrail::freeText($this->group?->name ?? "Group #{$this->access_group_id}");
         $label = app(AbilityRegistry::class)->get($this->ability)?->label ?? $this->ability;
 
         return "{$group} was given '{$label}' by ".($this->granted_by === null ? 'BMS' : "{contact:{$this->granted_by}}").'.';
@@ -76,6 +77,6 @@ class AccessGroupAbility extends Model
     {
         $label = app(AbilityRegistry::class)->get($this->ability)?->label ?? $this->ability;
 
-        return "{$this->group->name} lost '{$label}' by ".($this->actor?->auditRef() ?? 'BMS').": {$reason}";
+        return AuditTrail::freeText((string) $this->group->name)." lost '{$label}' by ".($this->actor?->auditRef() ?? 'BMS').": {$reason}";
     }
 }

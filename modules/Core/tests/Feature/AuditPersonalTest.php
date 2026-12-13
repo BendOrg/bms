@@ -6,6 +6,8 @@ use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Audit\AuditTrailIsAppendOnly;
 use Modules\Core\Audit\ChainCheck;
 use Modules\Core\Audit\PersonalText;
+use Modules\Core\Models\AccessGroup;
+use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\AuditPersonal;
 use Modules\Core\Models\Contact;
@@ -173,3 +175,29 @@ it('refuses to update or delete audit_personal rows except by wiping', function 
 it('refuses a slot it keeps for the actor', function () {
     AuditTrail::record('core', 'test', '{ip}', personal: ['ip' => ['contact' => null, 'value' => '1.2.3.4']]);
 })->throws(InvalidArgumentException::class, 'ip');
+
+it('takes braces typed into a reason as text, not as slots', function () {
+    $actor = personalActor();
+    $named = Contact::factory()->create(['first_name' => 'Hidden', 'last_name' => 'Namesake']);
+    $group = AccessGroup::query()->forceCreate(['key' => 'made-up-team', 'name' => 'Made-up team', 'description' => 'Made-up']);
+    $member = Contact::factory()->create();
+    $group->addMember($member, $actor);
+    $reason = "Made-up: {contact:999999} and {contact:{$named->id}} from {ip} {email}";
+
+    AccessGroupMember::query()->current()->where('contact_id', $member->id)->where('access_group_id', $group->id)->sole()
+        ->withdrawBy($actor, $reason);
+    $entry = AuditEntry::query()->where('action', 'withdraw')->latest('id')->firstOrFail();
+
+    expect($entry->text())->toContain('(contact:999999)')
+        ->and($entry->text())->toContain('(ip) (email)')
+        ->and($entry->text())->not->toContain('Hidden Namesake')
+        ->and($entry->text())->not->toContain('127.0.0.1')
+        ->and(ChainCheck::run()->intact)->toBeTrue();
+});
+
+it('takes braces in a typed group name as text', function () {
+    personalActor();
+    AccessGroup::query()->forceCreate(['key' => 'made-up', 'name' => 'Made-up {ip}', 'description' => 'Made-up']);
+
+    expect(AuditEntry::query()->latest('id')->firstOrFail()->text())->toContain('Made-up (ip)')->not->toContain('127.0.0.1');
+});

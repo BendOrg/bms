@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 use LogicException;
+use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Concerns\RecordsAudit;
 
 class PolicyVersionSetting extends Model
@@ -30,6 +31,6 @@ class PolicyVersionSetting extends Model
 
     public function auditSummary(string $action): string
     {
-        return Str::limit("Policy version #{$this->policy_version_id} setting {$this->setting_key} = '{$this->value}' ({$action}).", 255, '');
+        return Str::limit("Policy version #{$this->policy_version_id} setting {$this->setting_key} = '".AuditTrail::freeText((string) $this->value)."' ({$action}).", 255, '');
     }
 }

@@ -130,6 +130,15 @@ class AuditTrail
     }
 
     /**
+     * Text someone typed (a reason, a name), made safe to put in a summary: its braces become round
+     * brackets, so "{contact:12}" or "{ip}" typed by an officer is never filled in from a slot (#76).
+     */
+    public static function freeText(string $text): string
+    {
+        return strtr($text, ['{' => '(', '}' => ')']);
+    }
+
+    /**
      * The slot for an email typed by someone (a log-in form, a password request), belonging to
      * $contactId, else the contact whose log-in or email it is, so it is wiped with them.
      *

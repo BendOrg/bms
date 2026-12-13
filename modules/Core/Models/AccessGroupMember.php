@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
+use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Database\Factories\AccessGroupMemberFactory;
 use Modules\Core\Models\Concerns\RecordsAudit;
 
@@ -64,7 +65,7 @@ class AccessGroupMember extends Model
 
     public function auditSummary(string $action): string
     {
-        $group = $this->group?->name ?? "Group #{$this->access_group_id}";
+        $group = AuditTrail::freeText($this->group?->name ?? "Group #{$this->access_group_id}");
 
         return "{contact:{$this->contact_id}} was added to {$group} by ".($this->added_by === null ? 'BMS' : "{contact:{$this->added_by}}").'.';
     }
@@ -78,6 +79,6 @@ class AccessGroupMember extends Model
 
     public function withdrawalSummary(string $reason): string
     {
-        return "{contact:{$this->contact_id}} was removed from {$this->group->name} by ".($this->actor?->auditRef() ?? 'BMS').": {$reason}";
+        return "{contact:{$this->contact_id}} was removed from ".AuditTrail::freeText((string) $this->group->name).' by '.($this->actor?->auditRef() ?? 'BMS').": {$reason}";
     }
 }

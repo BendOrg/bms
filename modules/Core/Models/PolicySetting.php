@@ -5,6 +5,7 @@ namespace Modules\Core\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Concerns\RecordsAudit;
 
 /**
@@ -49,6 +50,6 @@ class PolicySetting extends Model
 
     public function auditSummary(string $action): string
     {
-        return Str::limit("Policy setting {$this->setting_key} = '{$this->value}' from {$this->effective_from->toDateString()} ({$action}).", 255, '');
+        return Str::limit("Policy setting {$this->setting_key} = '".AuditTrail::freeText((string) $this->value)."' from {$this->effective_from->toDateString()} ({$action}).", 255, '');
     }
 }

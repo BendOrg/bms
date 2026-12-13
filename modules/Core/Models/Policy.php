@@ -4,6 +4,7 @@ namespace Modules\Core\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Concerns\RecordsAudit;
 
 class Policy extends Model
@@ -25,6 +26,6 @@ class Policy extends Model
 
     public function auditSummary(string $action): string
     {
-        return "Policy {$this->key} ({$this->title}) {$action}d";
+        return "Policy {$this->key} (".AuditTrail::freeText((string) $this->title).") {$action}d";
     }
 }

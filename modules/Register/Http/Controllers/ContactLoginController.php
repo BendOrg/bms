@@ -146,7 +146,7 @@ class ContactLoginController extends Controller
                     }
                     $contact->active = false;
                     $contact->save();
-                    AuditTrail::record('core', 'switch_off', Str::limit("{$request->user()->auditRef()} switched off {$contact->auditRef()}'s log-in: {$reason}", 255, ''), $contact,
+                    AuditTrail::record('core', 'switch_off', Str::limit("{$request->user()->auditRef()} switched off {$contact->auditRef()}'s log-in: ".AuditTrail::freeText($reason), 255, ''), $contact,
                         ['active' => true], ['active' => false, 'reason' => $reason]);
                 }, 3);
             } catch (LastSystemAdmin $e) {
