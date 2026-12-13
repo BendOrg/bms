@@ -2,7 +2,7 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Logins\InviteUser;
 use Modules\Core\Mail\Invitation;
 use Modules\Core\Models\Contact;
@@ -24,7 +24,7 @@ it('names an organisation contact by organisation and person', function () {
 
     expect($contact->name)->toBe('Made-up Trust (Jane Smith)')
         ->and($contact->isOrganisation())->toBeTrue()
-        ->and($contact->access_level)->toBe(AccessLevel::None)
+        ->and($contact->login)->toBe(LoginKind::None)
         ->and(Contact::factory()->create(['first_name' => 'Jane', 'last_name' => 'Smith'])->isOrganisation())->toBeFalse();
 });
 
@@ -50,38 +50,38 @@ it('bills an organisation-owned lot to its contact', function () {
         ->and($lines[0]->hours)->toBe(48.0);
 });
 
-it('never saves an organisation contact with a log-in level', function () {
+it('never saves an organisation contact with a log-in', function () {
     $org = Contact::factory()->organisation()->create();
-    $org->access_level = AccessLevel::Neighbour;
+    $org->login = LoginKind::User;
 
     expect(fn () => $org->save())->toThrow(InvalidArgumentException::class, 'An organisation contact cannot have a log-in.')
-        ->and($org->fresh()->access_level)->toBe(AccessLevel::None)
-        ->and(fn () => Contact::factory()->organisation()->inGroup('finance-team')->create())->toThrow(InvalidArgumentException::class);
+        ->and($org->fresh()->login)->toBe(LoginKind::None)
+        ->and(fn () => Contact::factory()->organisation()->systemAdmin()->create())->toThrow(InvalidArgumentException::class);
 });
 
 it('refuses to invite an organisation contact, leaving it without a log-in', function () {
     Mail::fake();
-    $secretary = Contact::factory()->inGroup('admin-team')->create();
+    $admin = Contact::factory()->systemAdmin()->create();
     $org = Contact::factory()->organisation()->create(['email' => 'trust@example.test']);
 
-    $this->actingAs($secretary)->get("/contacts/{$org->id}")->assertOk()->assertDontSee('Give a log-in');
-    $this->patch("/contacts/{$org->id}/level", ['access_level' => 'neighbour'])->assertSessionHasErrors(['access_level' => 'An organisation contact cannot have a log-in.']);
+    $this->actingAs($admin)->get("/contacts/{$org->id}")->assertOk()->assertDontSee('Give a log-in');
+    $this->patch("/contacts/{$org->id}/login", ['login' => 'user'])->assertSessionHasErrors(['login' => 'An organisation contact cannot have a log-in.']);
 
-    expect(fn () => app(InviteUser::class)->giveLogin($org->fresh(), AccessLevel::Neighbour, $secretary))
+    expect(fn () => app(InviteUser::class)->giveLogin($org->fresh(), $admin))
         ->toThrow(InvalidArgumentException::class);
     $org->refresh();
-    expect($org->access_level)->toBe(AccessLevel::None)->and($org->password)->toBeNull()->and($org->invited_at)->toBeNull();
+    expect($org->login)->toBe(LoginKind::None)->and($org->password)->toBeNull()->and($org->invited_at)->toBeNull();
     Mail::assertNothingSent();
     Mail::assertNotSent(Invitation::class);
 });
 
-it('refuses giving an organisation contact a level on its page', function () {
-    $admin = Contact::factory()->inGroup('admin-team')->create();
+it('refuses giving an organisation contact a log-in on its page', function () {
+    $admin = Contact::factory()->systemAdmin()->create();
     $org = Contact::factory()->organisation()->create();
 
-    $this->actingAs($admin)->patch("/contacts/{$org->id}/level", ['access_level' => 'neighbour'])
-        ->assertSessionHasErrors(['access_level' => 'An organisation contact cannot have a log-in.']);
-    expect($org->fresh()->access_level)->toBe(AccessLevel::None);
+    $this->actingAs($admin)->patch("/contacts/{$org->id}/login", ['login' => 'system_admin'])
+        ->assertSessionHasErrors(['login' => 'An organisation contact cannot have a log-in.']);
+    expect($org->fresh()->login)->toBe(LoginKind::None);
 });
 
 it('leaves organisations out of the move-in list and refuses to move one in', function () {

@@ -19,7 +19,7 @@
                     @can('view-register')<x-nav-link href="/register">Register</x-nav-link>@endcan
                     @can('view-contacts')<x-nav-link href="/contacts">Contacts</x-nav-link>@endcan
                     @cannot('view-register')
-                        @php $myLots = auth()->user()->isFormerResident() ? [] : app(\Modules\Register\Register\WhoLivesWhere::class)->visibleLotIds(auth()->user()); @endphp
+                        @php $myLots = auth()->user()->isLeavingUser() ? [] : app(\Modules\Register\Register\WhoLivesWhere::class)->visibleLotIds(auth()->user()); @endphp
                         @if ($myLots !== [])<x-nav-link :href="count($myLots) === 1 ? '/register/lots/'.$myLots[0] : '/register'">Where I live</x-nav-link>@endif
                     @endcannot
                     <x-nav-link href="/me">My details</x-nav-link>
@@ -31,12 +31,12 @@
                             fn (array $item) => ($item['ability'] ?? null) === null || $user->can($item['ability']),
                         ));
                         // While an address is blocked, the count also shows as a badge on the closed Admin fold-out, so officers notice it (#78).
-                        $blockedNow = $user->can('manage-logins') ? \Modules\Core\Models\IpBlock::query()->inForce()->count() : 0;
+                        $blockedNow = $user->can('manage-ip-blocks') ? \Modules\Core\Models\IpBlock::query()->inForce()->count() : 0;
                         $adminItems = $permitted([
                             ['label' => 'Policies', 'href' => '/policies', 'ability' => 'see-policies', 'pattern' => 'policies*'],
                             ['label' => 'Audit trail', 'href' => '/audit', 'ability' => 'view-audit', 'pattern' => null],
-                            ['label' => 'Modules', 'href' => '/modules', 'ability' => 'view-settings', 'pattern' => null],
-                            ['label' => 'Blocked addresses'.($blockedNow > 0 ? " ({$blockedNow})" : ''), 'href' => '/ip-blocks', 'ability' => 'manage-logins', 'pattern' => null],
+                            ['label' => 'Modules', 'href' => '/modules', 'ability' => 'view-modules', 'pattern' => null],
+                            ['label' => 'Blocked addresses'.($blockedNow > 0 ? " ({$blockedNow})" : ''), 'href' => '/ip-blocks', 'ability' => 'manage-ip-blocks', 'pattern' => null],
                         ]);
                     @endphp
                     @foreach ($registry->all() as $module)
@@ -47,7 +47,7 @@
                     <x-nav-menu label="Admin" :items="$adminItems" :badge="$blockedNow" :badge-label="$blockedNow.' blocked '.\Illuminate\Support\Str::plural('address', $blockedNow)" />
                 </nav>
                 <div class="flex items-center gap-3 text-sm">
-                    <span>{{ auth()->user()->name }} <span class="opacity-80">({{ auth()->user()->access_level->label() }})</span></span>
+                    <span>{{ auth()->user()->name }}@if (auth()->user()->login !== \Modules\Core\Access\LoginKind::User) <span class="opacity-80">({{ auth()->user()->login->label() }})</span>@endif</span>
                     <form method="POST" action="/logout">
                         @csrf
                         <button type="submit" class="cursor-pointer rounded-lg border border-white/70 px-2.5 py-1 text-white hover:bg-white/15">Log out</button>

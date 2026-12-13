@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Register\Models\Household;
@@ -21,6 +22,7 @@ class StayController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        Gate::authorize('edit-my-details');
         $person = $this->own($request);
         $today = $this->today();
 
@@ -60,6 +62,7 @@ class StayController extends Controller
 
     public function leave(Request $request, int $occupancy): RedirectResponse
     {
+        Gate::authorize('edit-my-details');
         $person = $this->own($request);
         $today = $this->today();
 

@@ -3,15 +3,16 @@
 namespace Modules\Core\Seeders;
 
 use Illuminate\Database\Seeder;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
+use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\Contact;
 use RuntimeException;
 
 /**
- * Made-up log-ins, one for each access level except Former resident (eight), and an accepted, made-up
- * version of each settings policy (BMS Application and Work Contributions, in effect from 2016-07-01).
- * Nobody starts as a former resident: the register's demo data adds one.
- * Every address ends in @example.test. All share the password in SEED_PASSWORD.
+ * The seven starter access groups, seven made-up log-ins, one in each group (the Finance Team's is also
+ * a system admin), and an accepted, made-up version of each settings policy (BMS Application and Work
+ * Contributions, in effect from 2016-07-01). Nobody starts as a leaving user: the register's demo data
+ * adds one. Every address is the group's key at example.test. All share the password in SEED_PASSWORD.
  */
 class CoreSeeder extends Seeder
 {
@@ -23,8 +24,11 @@ class CoreSeeder extends Seeder
 
         $password = self::seedPassword();
 
-        foreach (AccessLevel::invitable() as $level) {
-            self::makeUser('Made-up', $level->label(), str_replace('_', '-', $level->value).'@example.test', $level, $password);
+        StarterGroups::ensureAll();
+        foreach (StarterGroups::all() as $group) {
+            $kind = $group['key'] === 'finance-team' ? LoginKind::SystemAdmin : LoginKind::User;
+            $user = self::makeUser('Made-up', $group['name'], "{$group['key']}@example.test", $kind, $password);
+            StarterGroups::ensure($group['key'])->addMember($user, null);
         }
 
         foreach (array_keys(PolicySeeding::VALUES) as $policyKey) {
@@ -48,11 +52,11 @@ class CoreSeeder extends Seeder
         return $password;
     }
 
-    public static function makeUser(string $firstName, string $lastName, string $email, AccessLevel $level, string $password): Contact
+    public static function makeUser(string $firstName, string $lastName, string $email, LoginKind $kind, string $password): Contact
     {
         $user = new Contact(['first_name' => $firstName, 'last_name' => $lastName, 'email' => $email, 'password' => $password]);
         $user->forceFill([
-            'access_level' => $level->value,
+            'login' => $kind->value,
             'active' => true,
             'password_set_at' => now(),
             'details_confirmed_at' => now(),

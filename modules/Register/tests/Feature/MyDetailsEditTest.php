@@ -2,7 +2,7 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -103,16 +103,16 @@ it('lets a resident clear a wrong date of birth', function () {
     expect($me->fresh()->birth_date)->toBeNull();
 });
 
-it('ignores level, notes and organisation name in a self-edit', function () {
+it('ignores log-in, notes and organisation name in a self-edit', function () {
     $me = editSelf(attributes: ['organisation_name' => null]);
     $crafted = [
-        'access_level' => 'secretary', 'notes' => 'Changed note', 'organisation_name' => 'Made-up Trust',
+        'login' => 'system_admin', 'notes' => 'Changed note', 'organisation_name' => 'Made-up Trust',
         'phone' => '0400 999 000', 'email' => 'self@example.test',
     ];
 
     $this->actingAs($me)->patch('/me', $crafted)->assertSessionHasNoErrors();
     $me->refresh();
-    expect($me->access_level)->toBe(AccessLevel::Neighbour)->and($me->notes)->toBe('A made-up note')
+    expect($me->login)->toBe(LoginKind::User)->and($me->notes)->toBe('A made-up note')
         ->and($me->organisation_name)->toBeNull()->and($me->phone)->toBe('0400 999 000')
         ->and($me->first_name)->toBe('Made-up')->and($me->birth_date->toDateString())->toBe('1980-01-02');
 
@@ -120,7 +120,7 @@ it('ignores level, notes and organisation name in a self-edit', function () {
     $new = editSelf(attributes: ['email' => 'new@example.test', 'details_confirmed_at' => null]);
     $this->actingAs($new)->post('/me/confirm', ['email' => 'new@example.test'] + $crafted)->assertRedirect('/');
     $new->refresh();
-    expect($new->access_level)->toBe(AccessLevel::Neighbour)->and($new->notes)->toBe('A made-up note')
+    expect($new->login)->toBe(LoginKind::User)->and($new->notes)->toBe('A made-up note')
         ->and($new->details_confirmed_at)->not->toBeNull();
 });
 
@@ -129,13 +129,13 @@ it('lets a carer change the name and date of birth of the person they look after
     $child = Contact::factory()->child($carer)->create(['first_name' => 'Little', 'last_name' => 'One', 'birth_date' => '2018-03-04']);
 
     $this->actingAs($carer)->patch("/me?person={$child->id}", [
-        'first_name' => 'Lily', 'last_name' => 'One', 'birth_date' => '2018-04-03', 'access_level' => 'neighbour', 'notes' => 'Changed',
+        'first_name' => 'Lily', 'last_name' => 'One', 'birth_date' => '2018-04-03', 'login' => 'user', 'notes' => 'Changed',
         'phone' => '0400 000 001',
     ])->assertSessionHasNoErrors();
 
     $child->refresh();
     expect($child->first_name)->toBe('Lily')->and($child->birth_date->toDateString())->toBe('2018-04-03')
-        ->and($child->access_level)->toBe(AccessLevel::None)->and($child->notes)->toBeNull()
+        ->and($child->login)->toBe(LoginKind::None)->and($child->notes)->toBeNull()
         ->and($child->phone)->toBe('0400 000 001');
 });
 

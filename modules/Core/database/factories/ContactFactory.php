@@ -7,11 +7,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\CarerLink;
-use Tests\Support\AbilityFixture;
 
 /**
  * @extends Factory<Contact>
@@ -24,17 +23,6 @@ class ContactFactory extends Factory
      * The current password being used by the factory.
      */
     protected static ?string $password;
-
-    /** Temporary (until the log-in flag replaces access_level): starter group key => the level it stands in for. */
-    private const LEVEL_OF_GROUP = [
-        'finance-team' => 'treasurer',
-        'admin-team' => 'secretary',
-        'bookkeepers' => 'bookkeeper',
-        'convenors' => 'convenor',
-        'residents' => 'neighbour',
-        'house-sitters' => 'house_sitter',
-        'auditors' => 'auditor',
-    ];
 
     /** @var list<string> the starter groups the made contact joins */
     private array $groupKeys = [];
@@ -63,7 +51,6 @@ class ContactFactory extends Factory
             return;
         }
 
-        AbilityFixture::registerMissing();
         $instances->each(function (Contact $contact) use ($keys) {
             foreach (array_unique($keys) as $key) {
                 StarterGroups::ensure($key)->addMember($contact, null);
@@ -81,7 +68,7 @@ class ContactFactory extends Factory
         return [
             'first_name' => fake()->firstName(),
             'last_name' => fake()->lastName(),
-            'access_level' => AccessLevel::Neighbour->value,
+            'login' => LoginKind::User->value,
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
@@ -101,11 +88,11 @@ class ContactFactory extends Factory
         ]);
     }
 
-    /** A contact with no log-in: level None and no password. The email stays. */
+    /** A contact with no log-in: kind None and no password. The email stays. */
     public function withoutLogin(): static
     {
         $factory = $this->state(fn (array $attributes) => [
-            'access_level' => AccessLevel::None->value,
+            'login' => LoginKind::None->value,
             'password' => null,
             'remember_token' => null,
         ]);
@@ -145,19 +132,21 @@ class ContactFactory extends Factory
         ]);
     }
 
-    public function level(AccessLevel $level): static
+    /** A system admin, in no group unless inGroup() adds some. */
+    public function systemAdmin(): static
     {
-        return $this->state(fn (array $attributes) => [
-            'access_level' => $level->value,
+        $factory = $this->state(fn (array $attributes) => [
+            'login' => LoginKind::SystemAdmin->value,
         ]);
+        $factory->joinsResidents = false;
+
+        return $factory;
     }
 
     /** Joins the given starter groups (and only those, not Residents as well). */
     public function inGroup(string ...$keys): static
     {
-        $factory = $this->state(fn (array $attributes) => [
-            'access_level' => self::LEVEL_OF_GROUP[$keys[0]] ?? throw new \InvalidArgumentException("'{$keys[0]}' is not a starter group."),
-        ]);
+        $factory = $this->newInstance();
         $factory->groupKeys = [...$this->groupKeys, ...$keys];
 
         return $factory;
@@ -172,11 +161,11 @@ class ContactFactory extends Factory
         return $factory;
     }
 
-    /** A leaving user: a former resident, in no group. */
+    /** A leaving user: someone who left Bend, in no group. */
     public function leavingUser(): static
     {
         $factory = $this->state(fn (array $attributes) => [
-            'access_level' => AccessLevel::FormerResident->value,
+            'login' => LoginKind::LeavingUser->value,
         ]);
         $factory->joinsResidents = false;
 

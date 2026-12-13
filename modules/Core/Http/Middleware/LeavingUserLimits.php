@@ -8,13 +8,13 @@ use Modules\Core\Models\Contact;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * A former resident sees only their own details and their own work hours (and, once billing exists, their
+ * A leaving user sees only their own details and their own work hours (and, once billing exists, their
  * own bills). Every other page is refused, whatever a module's own gates say. The list names routes, not
  * paths, so a new page is closed to them until someone adds it here.
  */
-class FormerResidentLimits
+class LeavingUserLimits
 {
-    /** Method and route URI pairs a former resident may reach. HEAD counts as GET. */
+    /** Method and route URI pairs a leaving user may reach. HEAD counts as GET. */
     private const ALLOWED = [
         ['GET', '/'],
         ['GET', 'me'],
@@ -32,8 +32,8 @@ class FormerResidentLimits
     {
         $user = $request->user();
 
-        if ($user instanceof Contact && $user->isFormerResident() && ! $this->allowed($request)) {
-            abort(403, 'A former resident sees only their own details and work hours.');
+        if ($user instanceof Contact && $user->isLeavingUser() && ! $this->allowed($request)) {
+            abort(403, 'A leaving user sees only their own details and work hours.');
         }
 
         return $next($request);

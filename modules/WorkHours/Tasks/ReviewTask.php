@@ -6,7 +6,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Models\Task;
@@ -51,7 +50,7 @@ class ReviewTask
         }
         $this->listed($task);
 
-        if (! $this->is($by, AccessLevel::Treasurer, AccessLevel::Secretary)) {
+        if (Gate::forUser($by)->denies('review-tasks')) {
             $latest = $task->entries()->whereNull('withdrawn_at')->max('work_date');
             if ($latest !== null && CarbonImmutable::parse($latest)->startOfDay() < $this->window->earliest(CarbonImmutable::today())) {
                 throw ValidationException::withMessages(['task' => 'Hours on this task can no longer be recorded, so only the Treasurer or the Secretary can decline it now.']);
@@ -102,10 +101,5 @@ class ReviewTask
         if ($task->status !== 'listed' || $task->withdrawn_at !== null) {
             throw ValidationException::withMessages(['task' => 'This task is already '.($task->withdrawn_at !== null ? 'withdrawn' : $task->status).'.']);
         }
-    }
-
-    private function is(Contact $user, AccessLevel ...$levels): bool
-    {
-        return in_array($user->access_level, $levels, true);
     }
 }

@@ -2,7 +2,7 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Mail\Invitation;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -11,7 +11,7 @@ uses(RefreshDatabase::class);
 
 // The first log-in on an empty production database: nothing else can make one there.
 
-it('creates one invited log-in on an empty system and sends the invitation', function () {
+it('creates one invited system admin on an empty system and sends the invitation', function () {
     Mail::fake();
 
     $this->artisan('bms:first-login', ['email' => 'First.Officer@Example.test', 'first_name' => 'Made-up', 'last_name' => 'Officer'])
@@ -20,21 +20,12 @@ it('creates one invited log-in on an empty system and sends the invitation', fun
 
     $contact = Contact::query()->sole();
     expect($contact->email)->toBe('first.officer@example.test')
-        ->and($contact->access_level)->toBe(AccessLevel::Treasurer)
+        ->and($contact->login)->toBe(LoginKind::SystemAdmin)
         ->and($contact->invited_at)->not->toBeNull()
         ->and($contact->password_set_at)->toBeNull();
     Mail::assertSent(Invitation::class, fn (Invitation $mail) => $mail->hasTo('first.officer@example.test') && str_contains($mail->url, '/password/set/'));
     expect(AuditEntry::query()->where('action', 'create')->where('subject_id', $contact->id)->count())->toBe(1)
         ->and(AuditEntry::query()->where('action', 'invite')->where('subject_id', $contact->id)->count())->toBe(1);
-});
-
-it('gives the secretary level when asked', function () {
-    Mail::fake();
-
-    $this->artisan('bms:first-login', ['email' => 'secretary@example.test', 'first_name' => 'Made-up', 'last_name' => 'Secretary', 'level' => 'secretary'])
-        ->assertSuccessful();
-
-    expect(Contact::query()->sole()->access_level)->toBe(AccessLevel::Secretary);
 });
 
 it('refuses once any log-in exists', function () {
@@ -49,7 +40,7 @@ it('refuses once any log-in exists', function () {
     Mail::assertNothingSent();
 });
 
-it('refuses other levels and a bad email', function (array $arguments) {
+it('refuses a bad email', function (array $arguments) {
     Mail::fake();
 
     $this->artisan('bms:first-login', $arguments + ['email' => 'first@example.test', 'first_name' => 'Made-up', 'last_name' => 'Officer'])
@@ -58,9 +49,6 @@ it('refuses other levels and a bad email', function (array $arguments) {
     expect(Contact::query()->count())->toBe(0);
     Mail::assertNothingSent();
 })->with([
-    'neighbour' => [['level' => 'neighbour']],
-    'auditor' => [['level' => 'auditor']],
-    'unknown level' => [['level' => 'king']],
     'bad email' => [['email' => 'not-an-email']],
 ]);
 

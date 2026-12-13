@@ -6,7 +6,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Mail\Mailable;
 use Illuminate\Support\Facades\Mail;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\Access;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Group;
@@ -22,8 +23,9 @@ use Modules\WorkHours\Models\Task;
 class TaskNotifier
 {
     /**
-     * The log-ins of the group's current convenors, leaving out $except; when that
-     * leaves nobody, the Secretary's log-ins instead.
+     * The log-ins of the group's current convenors, leaving out $except; when that leaves
+     * nobody, those who hold receive-task-review-emails instead (group members, never a
+     * system admin as such).
      *
      * @return Collection<int, Contact>
      */
@@ -45,7 +47,7 @@ class TaskNotifier
         }
 
         return $this->reachable()
-            ->where('access_level', AccessLevel::Secretary->value)
+            ->whereIn('id', app(Access::class)->holders('receive-task-review-emails')->modelKeys())
             ->where('id', '!=', $except->id)
             ->get();
     }
@@ -107,14 +109,14 @@ class TaskNotifier
     }
 
     /**
-     * Convenors and the Secretary are written to as themselves, and only while they can sign in to act.
+     * Convenors and the task reviewers are written to as themselves, and only while they can sign in to act.
      *
      * @return Builder<Contact> log-ins that are switched on and not withdrawn
      */
     private function reachable(): Builder
     {
         return Contact::query()->where('active', true)->whereNull('withdrawn_at')
-            ->where('access_level', '!=', AccessLevel::None->value)->orderBy('id');
+            ->where('login', '!=', LoginKind::None->value)->orderBy('id');
     }
 
     private function send(Contact $user, Mailable $mail, Task $task): void

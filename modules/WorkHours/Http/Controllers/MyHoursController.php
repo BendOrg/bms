@@ -47,8 +47,8 @@ class MyHoursController extends Controller
             ->get()->mapWithKeys(fn (Contact $c) => [$c->id => $c->name]);
 
         $jobs = null;
-        // A former resident cannot take a job, so is not pointed at the board.
-        if ($left > 0 && ! $viewer->isFormerResident()) {
+        // A leaving user cannot take a job, so is not pointed at the board.
+        if ($left > 0 && ! $viewer->isLeavingUser()) {
             $open = BoardJob::query()->live()->where('state', 'open')->get();
             if ($open->isNotEmpty()) {
                 $jobs = ['count' => $open->count(), 'hours' => round((float) $open->sum('est_hours'), 2)];
@@ -61,8 +61,8 @@ class MyHoursController extends Controller
             'person' => $person,
             'viewer' => $viewer,
             'heading' => $person->id === $viewer->id ? 'My hours' : $person->name.'’s hours',
-            // A former resident sees only their own hours, so they get no switch.
-            'caredFor' => $viewer->isFormerResident() ? collect() : $viewer->caredFor(),
+            // A leaving user sees only their own hours, so they get no switch.
+            'caredFor' => $viewer->isLeavingUser() ? collect() : $viewer->caredFor(),
             'period' => $period,
             'previous' => $calendar->previous($period),
             'next' => $next->start <= $today ? $next : null,
@@ -77,7 +77,7 @@ class MyHoursController extends Controller
 
     /**
      * Whose hours: one's own, or (with ?person=) those of someone one currently looks after. Anyone else,
-     * a link that has ended or was withdrawn, or a former resident asking for someone else, is refused.
+     * a link that has ended or was withdrawn, or a leaving user asking for someone else, is refused.
      */
     private function whose(Request $request, Contact $viewer): Contact
     {
@@ -86,7 +86,7 @@ class MyHoursController extends Controller
             return $viewer;
         }
 
-        abort_if($viewer->isFormerResident() || ! is_string($asked) || ! ctype_digit($asked), 403);
+        abort_if($viewer->isLeavingUser() || ! is_string($asked) || ! ctype_digit($asked), 403);
         $person = Contact::current()->find((int) $asked);
         abort_unless($person !== null && $viewer->isCarerOf($person), 403);
 

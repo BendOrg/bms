@@ -8,10 +8,10 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleRegistry;
@@ -35,8 +35,9 @@ class MyDetailsController extends Controller
         $person = $this->target($request);
         $viewer = $request->user();
         $isSelf = $person->id === $viewer->id;
-        // The auditor reads and never changes, so sees their details without a form and is never welcomed.
-        $readOnly = $viewer->access_level === AccessLevel::Auditor;
+        // Without edit-my-details (the auditor, a log-in in no group) the details are shown without a form,
+        // and nobody is welcomed. A leaving user keeps the form, as their own page.
+        $readOnly = self::readOnly($viewer);
         $welcome = ! $readOnly && $isSelf && $person->details_confirmed_at === null && $person->carers()->isEmpty() && ! $request->has('person');
         $today = now()->timezone('Australia/Sydney');
 
@@ -69,18 +70,19 @@ class MyDetailsController extends Controller
             'stayHouseholds' => $isSelf ? $this->stayHouseholds($person, $today) : collect(),
             'homes' => $homes,
             'homeText' => $this->homeText($person),
-            // A former resident sees no group.
-            'showGroups' => ! $viewer->isFormerResident(),
+            // A leaving user sees no group.
+            'showGroups' => ! $viewer->isLeavingUser(),
             'groups' => Group::current()->with('parent')->get()->sortBy(fn (Group $g) => $g->label())->values(),
             'memberOf' => $person->memberships()->pluck('group_id')->all(),
-            // A former resident cannot open the people they looked after, so they are not listed.
-            'looksAfter' => $isSelf && ! $viewer->isFormerResident() ? $person->caredFor() : collect(),
+            // A leaving user cannot open the people they looked after, so they are not listed.
+            'looksAfter' => $isSelf && ! $viewer->isLeavingUser() ? $person->caredFor() : collect(),
             'carer' => $isSelf ? null : $viewer,
         ]);
     }
 
     public function update(Request $request, ChangeLoginEmail $changeEmail): RedirectResponse
     {
+        abort_if(self::readOnly($request->user()), 403, 'You can read your details but not change them.');
         $person = $this->target($request);
         $this->save($request, $person, $changeEmail);
 
@@ -92,6 +94,7 @@ class MyDetailsController extends Controller
     /** Saving the welcome: the details are checked, so the screen does not come back. */
     public function confirm(Request $request, ChangeLoginEmail $changeEmail): RedirectResponse
     {
+        abort_if(self::readOnly($request->user()), 403, 'You can read your details but not change them.');
         $person = $this->own($request);
 
         DB::transaction(function () use ($request, $person, $changeEmail) {
@@ -127,8 +130,8 @@ class MyDetailsController extends Controller
 
         $person = Contact::current()->find((int) $asked);
         abort_if($person === null, 404);
-        // A former resident sees only their own details.
-        abort_if($own->isFormerResident() && $person->id !== $own->id, 403);
+        // A leaving user sees only their own details.
+        abort_if($own->isLeavingUser() && $person->id !== $own->id, 403);
         $allowed = $person->id === $own->id || $own->isCarerOf($person);
         abort_unless($allowed, 403);
 
@@ -154,7 +157,7 @@ class MyDetailsController extends Controller
 
     /**
      * Saves what people change for themselves, or a carer for the person they look after: name,
-     * date of birth, email, phone, mobile and address, plus group ticks. Level, notes and
+     * date of birth, email, phone, mobile and address, plus group ticks. Log-in, notes and
      * organisation name stay with the Secretary and are ignored here, whatever the form sends. A
      * field the form did not send is left alone.
      */
@@ -213,8 +216,8 @@ class MyDetailsController extends Controller
             }
         }
 
-        // A former resident sees and changes no group, whatever the form sends.
-        $groupIds = $request->boolean('groups_sent') && ! $viewer->isFormerResident()
+        // A leaving user sees and changes no group, whatever the form sends.
+        $groupIds = $request->boolean('groups_sent') && ! $viewer->isLeavingUser()
             ? array_map('intval', array_unique($input['groups'] ?? [])) : null;
 
         DB::transaction(function () use ($person, $data, $groupIds, $newLoginEmail, $changeEmail, $viewer) {
@@ -227,6 +230,15 @@ class MyDetailsController extends Controller
                 $person->syncGroups($groupIds);
             }
         });
+    }
+
+    /**
+     * Whether My details are only shown, not changed: the user lacks edit-my-details. A leaving user keeps
+     * the form and the welcome, which LeavingUserLimits allows them, as former residents always could.
+     */
+    public static function readOnly(Contact $viewer): bool
+    {
+        return ! $viewer->isLeavingUser() && Gate::forUser($viewer)->denies('edit-my-details');
     }
 
     /** People change their own email; a carer changes it only for someone without a log-in. */

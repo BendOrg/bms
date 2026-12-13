@@ -7,28 +7,29 @@ use Modules\Core\Models\Contact;
 uses(RefreshDatabase::class);
 
 $matrix = [
-    'view-register' => ['treasurer', 'bookkeeper', 'secretary', 'convenor', 'auditor'],
-    'edit-register' => ['treasurer', 'secretary'],
-    'record-signatures' => ['treasurer', 'secretary'],
-    'view-contacts' => ['treasurer', 'bookkeeper', 'secretary', 'auditor'],
-    'final-accounts' => ['treasurer', 'bookkeeper', 'auditor'],
-    'view-birthdates' => ['treasurer', 'bookkeeper', 'secretary', 'auditor'],
+    'view-register' => ['finance-team', 'bookkeepers', 'admin-team', 'convenors', 'auditors'],
+    'edit-register' => ['finance-team', 'admin-team'],
+    'record-signatures' => ['finance-team', 'admin-team'],
+    'view-contacts' => ['finance-team', 'bookkeepers', 'admin-team', 'auditors'],
+    'add-contacts' => ['finance-team', 'admin-team'],
+    'view-final-accounts' => ['finance-team', 'bookkeepers', 'auditors'],
+    'mark-final-accounts' => ['finance-team', 'bookkeepers'],
+    'view-birthdates' => ['finance-team', 'bookkeepers', 'admin-team', 'auditors'],
 ];
 
-it('gives each gate to exactly the levels the ruling names', function () use ($matrix) {
+it('gives each register ability to exactly the starter groups the map names, and every one to a system admin', function () use ($matrix) {
+    // Each starter group, a system admin in no group, a leaving user and a contact with no log-in.
+    $people = [
+        ...array_map(fn (string $group) => [$group, Contact::factory()->inGroup($group)->create()],
+            ['finance-team', 'admin-team', 'bookkeepers', 'convenors', 'residents', 'house-sitters', 'auditors']),
+        ['system-admin', Contact::factory()->systemAdmin()->create()],
+        ['leaving-user', Contact::factory()->leavingUser()->create()],
+        ['none', Contact::factory()->withoutLogin()->create(['email' => 'none@example.test'])],
+    ];
     foreach ($matrix as $gate => $allowed) {
-        // Each stand-in group, plus a leaving user and a contact with no log-in (in no group).
-        $people = [
-            ...array_map(fn (string $group) => [$group, Contact::factory()->inGroup($group)->create()],
-                array_keys(['finance-team' => 'treasurer', 'admin-team' => 'secretary', 'bookkeepers' => 'bookkeeper', 'convenors' => 'convenor', 'residents' => 'neighbour', 'house-sitters' => 'house_sitter', 'auditors' => 'auditor'])),
-            ['former_resident', Contact::factory()->leavingUser()->create()],
-            ['none', Contact::factory()->withoutLogin()->create(['email' => 'none@example.test'])],
-        ];
         foreach ($people as [$who, $user]) {
-            $level = ['finance-team' => 'treasurer', 'admin-team' => 'secretary', 'bookkeepers' => 'bookkeeper', 'convenors' => 'convenor', 'residents' => 'neighbour', 'house-sitters' => 'house_sitter', 'auditors' => 'auditor'][$who] ?? $who;
-
             expect(Gate::forUser($user)->allows($gate))
-                ->toBe(in_array($level, $allowed, true), "$gate for {$level}");
+                ->toBe($who === 'system-admin' || in_array($who, $allowed, true), "$gate for {$who}");
         }
     }
 });

@@ -23,8 +23,8 @@ final class PolicySeeding
      */
     public const VALUES = [
         'bms-application' => [
-            'core.former_resident_months' => '3',
-            'core.levels_not_leaving' => 'auditor,bookkeeper',
+            'core.groups_not_leaving' => 'auditors,bookkeepers',
+            'core.leaving_user_months' => '3',
         ],
         'work-contributions' => [
             'wh.period_months' => '6', 'wh.period_starts' => '1,7',

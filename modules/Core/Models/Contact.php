@@ -13,9 +13,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\Access;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Database\Factories\ContactFactory;
 use Modules\Core\Models\Concerns\RecordsAudit;
@@ -24,7 +26,7 @@ use Modules\Register\Models\GroupMembership;
 
 /**
  * A person known to Bend, with or without a log-in. The log-in is a property of the
- * contact: a contact with level None has no password and cannot sign in.
+ * contact: a contact whose log-in kind is None cannot sign in.
  */
 #[Fillable(['first_name', 'last_name', 'email', 'password', 'birth_date', 'address', 'phone', 'mobile', 'notes'])]
 #[Hidden(['password', 'remember_token'])]
@@ -35,8 +37,8 @@ class Contact extends Authenticatable
         RecordsAudit::withdraw as private withdrawRecord;
     }
 
-    /** As the database: a new contact has no log-in until someone gives it a level. */
-    protected $attributes = ['active' => true, 'access_level' => 'none'];
+    /** As the database: a new contact has no log-in until a system admin gives it one. */
+    protected $attributes = ['active' => true, 'login' => 'none'];
 
     protected $table = 'contacts';
 
@@ -56,7 +58,7 @@ class Contact extends Authenticatable
     {
         // The person behind an organisation logs in as themselves.
         static::saving(function (self $contact) {
-            if ($contact->isOrganisation() && $contact->access_level !== AccessLevel::None) {
+            if ($contact->isOrganisation() && $contact->login !== LoginKind::None) {
                 throw new InvalidArgumentException('An organisation contact cannot have a log-in.');
             }
         });
@@ -72,7 +74,7 @@ class Contact extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
-            'access_level' => AccessLevel::class,
+            'login' => LoginKind::class,
             'active' => 'boolean',
             'birth_date' => 'date',
             'details_confirmed_at' => 'datetime',
@@ -113,34 +115,58 @@ class Contact extends Authenticatable
         });
     }
 
-    /** Whether the contact has a log-in: any level but None. A switched-off log-in is still a log-in. */
+    /** Whether the contact has a log-in: any kind but None. A switched-off log-in is still a log-in. */
     public function hasLogin(): bool
     {
-        return $this->access_level !== AccessLevel::None;
+        return $this->login !== LoginKind::None;
+    }
+
+    /** A system admin passes every ability check, but never an object rule or a switched-off module. */
+    public function isSystemAdmin(): bool
+    {
+        return $this->login === LoginKind::SystemAdmin;
     }
 
     /** A log-in kept for someone who left Bend: their own details and hours only. */
-    public function isFormerResident(): bool
+    public function isLeavingUser(): bool
     {
-        return $this->access_level === AccessLevel::FormerResident;
+        return $this->login === LoginKind::LeavingUser;
     }
 
     /**
-     * Withdraws the contact. One that has a log-in loses it first (level None), so a withdrawn
-     * contact never holds a log-in and its email no longer counts against another log-in's.
+     * Withdraws the contact. One that has a log-in loses it first (kind None), so a withdrawn contact
+     * never holds a log-in and its email no longer counts against another log-in's. Every access-group
+     * membership is withdrawn in the same step.
      */
     public function withdraw(string $reason): void
     {
         DB::transaction(function () use ($reason) {
             if ($this->hasLogin()) {
-                $old = $this->access_level;
-                $this->access_level = AccessLevel::None;
+                $old = $this->login;
+                $this->login = LoginKind::None;
                 $this->save();
-                AuditTrail::record('core', 'level_change', "{$this->name}'s log-in ({$old->label()}) was removed because the contact is withdrawn.", $this,
-                    ['access_level' => $old->value], ['access_level' => AccessLevel::None->value]);
+                AuditTrail::record('core', 'login_change', "{$this->name}'s log-in ({$old->label()}) was removed because the contact is withdrawn.", $this,
+                    ['login' => $old->value], ['login' => LoginKind::None->value]);
             }
+            $by = Auth::user();
+            $this->leaveAccessGroups('The contact is withdrawn', $by instanceof self ? $by : null);
             $this->withdrawRecord($reason);
         });
+    }
+
+    /**
+     * Withdraws every current access-group membership ($by null: BMS did it), and forgets the
+     * abilities worked out for this contact, so the next check already says no.
+     */
+    public function leaveAccessGroups(string $reason, ?self $by = null): void
+    {
+        DB::transaction(function () use ($reason, $by) {
+            $rows = AccessGroupMember::query()->current()->where('contact_id', $this->id)->lockForUpdate()->get();
+            foreach ($rows as $row) {
+                $row->withdrawBy($by, $reason);
+            }
+        });
+        app(Access::class)->forget($this);
     }
 
     /** An organisation, such as a trust that owns a lot. It never has a log-in. */
@@ -194,7 +220,7 @@ class Contact extends Authenticatable
     /**
      * Who gets the general notices meant for this contact: the contact itself when it has an email,
      * otherwise each current carer with an email (each gets a copy), otherwise nobody. A withdrawn
-     * contact gets nothing. The log-in level plays no part. Log-in mails (invitations, password links,
+     * contact gets nothing. The kind of log-in plays no part. Log-in mails (invitations, password links,
      * the email-change notice) never come through here: they go to the log-in's own address.
      *
      * @return Collection<int, Contact>

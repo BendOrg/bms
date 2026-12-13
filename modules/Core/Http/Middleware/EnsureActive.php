@@ -9,7 +9,7 @@ use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Contact;
 use Symfony\Component\HttpFoundation\Response;
 
-/** A user whose log-in is switched off, withdrawn or taken away (level None) is logged out on their next request. */
+/** A user whose log-in is switched off, withdrawn or taken away (kind None) is logged out on their next request. */
 class EnsureActive
 {
     public function handle(Request $request, Closure $next): Response

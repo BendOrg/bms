@@ -13,7 +13,7 @@
                 <h3 class="text-lg font-semibold text-bend-teal-dark">Core</h3>
                 <x-badge kind="muted">always on</x-badge>
             </div>
-            <p class="mt-1 text-sm text-bend-soft">Log-ins, access levels, settings, audit trail</p>
+            <p class="mt-1 text-sm text-bend-soft">Log-ins, access groups, settings, audit trail</p>
         </x-card>
         <x-card tone="leaf">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
@@ -36,7 +36,7 @@
                 </div>
                 <p class="mt-1 text-sm text-bend-soft">{{ $module->description }}</p>
 
-                @can('manage-settings')
+                @can('switch-modules')
                     @if ($on)
                         <details data-section data-switch-off @if ($failed) open @endif class="mt-3 rounded-lg border border-bend-line bg-white/60 print:hidden">
                             <summary class="cursor-pointer px-3 py-2 text-sm font-semibold text-bend-teal focus-visible:outline-2 focus-visible:outline-bend-teal">Switch off…</summary>

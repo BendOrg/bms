@@ -2,35 +2,24 @@
 
 namespace Modules\Core\Access;
 
-use Illuminate\Support\Facades\Gate;
-use Modules\Core\Models\Contact;
-
+/**
+ * Core's abilities. Which access groups hold them is kept in BMS, not here.
+ */
 class Abilities
 {
-    public static function register(): void
+    public static function register(AbilityRegistry $registry): void
     {
-        // Treasurer and secretary have equal rights over people and access.
-        Gate::define('manage-logins', fn (Contact $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Secretary));
-
-        Gate::define('change-level', fn (Contact $actor, Contact $target) => self::is($actor, AccessLevel::Treasurer, AccessLevel::Secretary)
-            && $actor->id !== $target->id);
-
-        Gate::define('manage-settings', fn (Contact $user) => self::is($user, AccessLevel::Treasurer));
-
-        Gate::define('view-audit', fn (Contact $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Auditor));
-
-        Gate::define('view-settings', fn (Contact $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Auditor));
-
-        // Temporary mapping until the roles design: it lives here and nowhere else, so the roles design can replace it.
-        Gate::define('see-policies', fn (Contact $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Auditor, AccessLevel::Secretary));
-
-        Gate::define('draft-policies', fn (Contact $user) => self::is($user, AccessLevel::Treasurer));
-
-        Gate::define('review-policies', fn (Contact $user) => self::is($user, AccessLevel::Secretary, AccessLevel::Treasurer));
-    }
-
-    private static function is(Contact $user, AccessLevel ...$levels): bool
-    {
-        return in_array($user->access_level, $levels, true);
+        $registry->add(
+            new AbilityDefinition('view-audit', 'core', 'See the audit trail', 'Read every change BMS has recorded, who made it and when.', false),
+            new AbilityDefinition('view-modules', 'core', 'See the modules', 'See which modules are switched on, and the history of switching them.', false),
+            new AbilityDefinition('switch-modules', 'core', 'Switch modules on and off', 'Switch a whole module, such as work hours, on or off for everyone.', true),
+            new AbilityDefinition('see-policies', 'core', 'See the policies', 'Read the policies, their versions and their settings.', false),
+            new AbilityDefinition('draft-policies', 'core', 'Draft policy versions', 'Write a new version of a policy, with its settings, for someone else to review.', true),
+            new AbilityDefinition('review-policies', 'core', 'Review policy versions', 'Accept or reject a draft version someone else wrote.', true),
+            new AbilityDefinition('manage-ip-blocks', 'core', 'Lift blocked addresses', 'See the internet addresses blocked after failed log-ins, and lift a block early.', true),
+            new AbilityDefinition('view-access-groups', 'core', 'See the access groups', 'See the access groups, what each may do, and who is in them.', false),
+            new AbilityDefinition('manage-group-members', 'core', 'Add and remove group members', 'Put people into any access group, or take them out of one.', true),
+            new AbilityDefinition('edit-my-details', 'core', 'Change my own details', 'Change one\'s own details, groups and stays on My details, and those of a person one looks after.', true),
+        );
     }
 }

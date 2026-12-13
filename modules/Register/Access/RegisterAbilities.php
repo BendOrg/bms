@@ -3,28 +3,29 @@
 namespace Modules\Register\Access;
 
 use Illuminate\Support\Facades\Gate;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\AbilityDefinition;
+use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Lot;
 use Modules\Register\Register\WhoLivesWhere;
 
 class RegisterAbilities
 {
-    public static function register(): void
+    public static function register(AbilityRegistry $registry): void
     {
-        // Treasurer and secretary are equal over the register.
-        Gate::define('view-register', fn (Contact $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Secretary, AccessLevel::Convenor, AccessLevel::Auditor));
-
-        Gate::define('edit-register', fn (Contact $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Secretary));
-
-        // Until residents sign for themselves (#73), whoever edits the register records paper signatures.
-        Gate::define('record-signatures', fn (Contact $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Secretary));
-
-        Gate::define('view-contacts', fn (Contact $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Secretary, AccessLevel::Auditor));
-
-        Gate::define('final-accounts', fn (Contact $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Auditor));
-
-        Gate::define('view-birthdates', fn (Contact $user) => self::is($user, AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Secretary, AccessLevel::Auditor));
+        $registry->add(
+            new AbilityDefinition('view-register', 'register', 'See the register', 'See every lot, household and who lives where.', false),
+            new AbilityDefinition('edit-register', 'register', 'Change the register', 'Add and change lots, households, owners, moves in and out, carers and contacts.', true),
+            // Until residents sign for themselves (#73), whoever edits the register records paper signatures.
+            new AbilityDefinition('record-signatures', 'register', 'Record signatures', 'Record that a household signed an agreement on paper, or withdraw that record.', true),
+            new AbilityDefinition('view-contacts', 'register', 'See the contacts', 'See the list of contacts, their contact details and their log-ins.', false),
+            new AbilityDefinition('add-contacts', 'register', 'Add many contacts', 'Add many contacts at once from a list (giving them log-ins also needs a system admin).', true),
+            new AbilityDefinition('view-final-accounts', 'register', 'See final accounts', 'See the final accounts owed by people who moved out.', false),
+            new AbilityDefinition('mark-final-accounts', 'register', 'Mark final accounts done', 'Mark a final account as done, with a note.', true),
+            new AbilityDefinition('view-birthdates', 'register', 'See birth dates', 'See the birth date of anyone on the register.', false),
+            new AbilityDefinition('see-person', 'register', 'See a person', 'Whoever sees the register, the person themselves, or someone who looks after them.', false, objectRule: true),
+            new AbilityDefinition('see-lot', 'register', 'See a lot', 'Whoever sees the register, or someone who lives on, sits for or owns the lot.', false, objectRule: true),
+        );
 
         // Whoever sees the roll, the person themselves, or the person they look after.
         Gate::define('see-person', function (Contact $user, Contact $person) {
@@ -42,10 +43,5 @@ class RegisterAbilities
         // Whoever sees the roll, or a lot the user lives on, sits for or owns.
         Gate::define('see-lot', fn (Contact $user, Lot $lot) => Gate::forUser($user)->allows('view-register')
             || in_array($lot->id, (new WhoLivesWhere)->visibleLotIds($user), true));
-    }
-
-    private static function is(Contact $user, AccessLevel ...$levels): bool
-    {
-        return in_array($user->access_level, $levels, true);
     }
 }

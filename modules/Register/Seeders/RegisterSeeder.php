@@ -3,7 +3,8 @@
 namespace Modules\Register\Seeders;
 
 use Illuminate\Database\Seeder;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
+use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\Contact;
 use Modules\Core\Seeders\CoreSeeder;
 use Modules\Core\Seeders\PolicySeeding;
@@ -22,9 +23,9 @@ use RuntimeException;
 
 /**
  * A made-up register: 12 lots, about 30 contacts, households, current and past
- * occupancies, two groups, agreements and one open final account. It adds 20 made-up neighbour log-ins and gives them and some of
- * Core's seeded log-ins a phone and a home, so every access level can be tried.
- * It also adds a tenant with no email and an off-site carer, an organisation sharing its contact person's email, and a former resident.
+ * occupancies, two groups, agreements and one open final account. It adds 20 made-up resident log-ins and gives them and some of
+ * Core's seeded log-ins a phone and a home, so every starter access group can be tried.
+ * It also adds a tenant with no email and an off-site carer, an organisation sharing its contact person's email, and a leaving user.
  * Run CoreSeeder first. Skips when lots already exist.
  */
 class RegisterSeeder extends Seeder
@@ -46,15 +47,16 @@ class RegisterSeeder extends Seeder
         }
 
         $users = Contact::query()->orderBy('id')->get()->keyBy('email');
-        foreach (['neighbour', 'house-sitter', 'secretary', 'treasurer'] as $name) {
+        foreach (['residents', 'house-sitters', 'admin-team', 'finance-team'] as $name) {
             if (! $users->has("{$name}@example.test")) {
                 throw new RuntimeException("Run CoreSeeder first: {$name}@example.test is missing.");
             }
         }
 
         $password = CoreSeeder::seedPassword();
+        $neighbours = [];
         for ($i = 0; $i < 20; $i++) {
-            CoreSeeder::makeUser(fake()->firstName(), fake()->lastName(), fake()->unique()->userName().'@example.test', AccessLevel::Neighbour, $password);
+            $neighbours[] = $this->residentLogin(fake()->firstName(), fake()->lastName(), fake()->unique()->userName().'@example.test', $password);
         }
         $users = Contact::query()->orderBy('id')->get()->keyBy('email');
 
@@ -82,13 +84,11 @@ class RegisterSeeder extends Seeder
         // Residents with log-ins, spread over ten households (lots 1 to 19).
         $homes = array_values(array_filter($households, fn (Household $h) => ! in_array($h->lot->lot_no, ['21', '23'], true)));
         $linked = [];
-        $linked[] = $this->resident($users['treasurer@example.test'], true);
-        $linked[] = $this->resident($users['secretary@example.test'], true);
-        $linked[] = $this->resident($users['neighbour@example.test'], false);
-        foreach ($users as $email => $user) {
-            if ($user->access_level === AccessLevel::Neighbour && ! str_ends_with($email, 'neighbour@example.test')) {
-                $linked[] = $this->resident($user, true);
-            }
+        $linked[] = $this->resident($users['finance-team@example.test'], true);
+        $linked[] = $this->resident($users['admin-team@example.test'], true);
+        $linked[] = $this->resident($users['residents@example.test'], false);
+        foreach ($neighbours as $user) {
+            $linked[] = $this->resident($user, true);
         }
 
         $first = [];
@@ -119,7 +119,7 @@ class RegisterSeeder extends Seeder
         // and keeps a log-in because of it.
         $tenant = $this->made('Tenant', 'Example', noEmail: true);
         $this->occupy($tenant, $homes[5], 'tenant', '2024-07-01');
-        $offSiteCarer = CoreSeeder::makeUser('Made-up Carer', 'Elsewhere', 'carer.elsewhere@example.test', AccessLevel::Neighbour, $password);
+        $offSiteCarer = $this->residentLogin('Made-up Carer', 'Elsewhere', 'carer.elsewhere@example.test', $password);
         $offSiteCarer->phone = $this->nextPhone();
         $offSiteCarer->save();
         $this->cares($tenant, $offSiteCarer, '2024-07-01');
@@ -136,7 +136,7 @@ class RegisterSeeder extends Seeder
         $visitor = $this->made('Visitor', 'Fiction');
         $this->occupy($visitor, $homes[1], 'visitor', '2026-11-20', expectedUntil: '2026-12-20');
 
-        $sitter = $this->resident($users['house-sitter@example.test'], true);
+        $sitter = $this->resident($users['house-sitters@example.test'], true);
         $this->occupy($sitter, $homes[4], 'house_sitter', '2026-09-01', expectedUntil: '2027-03-01');
 
         // Past residents. One moved out of the empty lot and still owes a final account.
@@ -148,8 +148,8 @@ class RegisterSeeder extends Seeder
         $account->raised_on = '2026-11-16';
         $account->save();
 
-        // A former resident who left recently: still able to sign in, switched off three months on.
-        $former = CoreSeeder::makeUser('Made-up Former', 'Resident', 'former-resident@example.test', AccessLevel::FormerResident, $password);
+        // A leaving user who left recently: still able to sign in, switched off three months on.
+        $former = CoreSeeder::makeUser('Made-up Former', 'Resident', 'leaving-user@example.test', LoginKind::LeavingUser, $password);
         $former->phone = $this->nextPhone();
         $former->left_on = '2026-11-30';
         $former->save();
@@ -227,6 +227,15 @@ class RegisterSeeder extends Seeder
         return $user;
     }
 
+    /** A made-up user log-in in the Residents access group. */
+    private function residentLogin(string $first, string $last, string $email, string $password): Contact
+    {
+        $user = CoreSeeder::makeUser($first, $last, $email, LoginKind::User, $password);
+        StarterGroups::ensure('residents')->addMember($user, null);
+
+        return $user;
+    }
+
     /** A made-up contact with no log-in. */
     private function made(string $first, string $last, ?string $birth = null, ?string $email = null, bool $noEmail = false): Contact
     {
@@ -235,7 +244,7 @@ class RegisterSeeder extends Seeder
         $contact->last_name = $last;
         $contact->email = $noEmail ? null : ($email ?? strtolower("{$first}.{$last}").'@example.test');
         $contact->password = null;
-        $contact->access_level = AccessLevel::None;
+        $contact->login = LoginKind::None;
         $contact->phone = $this->nextPhone();
         $contact->birth_date = $birth;
         $contact->details_confirmed_at = now();

@@ -6,7 +6,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Contacts\LoginEmailRule;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -16,30 +16,22 @@ use Modules\WorkHours\tests\Feature\RulesFixture;
 
 uses(RefreshDatabase::class);
 
-function levelsPassword(): string
+function loginsPassword(): string
 {
     return 'a-long-enough-pass';
 }
 
 it('starts a new contact with no log-in', function () {
-    expect((new Contact)->access_level)->toBe(AccessLevel::None)
+    expect((new Contact)->login)->toBe(LoginKind::None)
         ->and((new Contact)->hasLogin())->toBeFalse()
         ->and(Contact::factory()->make()->hasLogin())->toBeTrue();
 });
 
-it('names the two new levels in plain words', function () {
-    expect(AccessLevel::None->label())->toBe('No log-in')
-        ->and(AccessLevel::FormerResident->label())->toBe('Former resident')
-        ->and(AccessLevel::FormerResident->value)->toBe('former_resident')
-        ->and(AccessLevel::logins())->toContain(AccessLevel::FormerResident)->not->toContain(AccessLevel::None)
-        ->and(AccessLevel::invitable())->not->toContain(AccessLevel::FormerResident)->not->toContain(AccessLevel::None);
-});
-
-it('refuses to sign in a contact with level None', function () {
+it('refuses to sign in a contact without a log-in', function () {
     // A demoted contact may still hold a password from before.
-    $contact = Contact::factory()->withoutLogin()->create(['email' => 'none@example.test', 'password' => levelsPassword()]);
+    $contact = Contact::factory()->withoutLogin()->create(['email' => 'none@example.test', 'password' => loginsPassword()]);
 
-    $this->post('/login', ['email' => 'none@example.test', 'password' => levelsPassword()])
+    $this->post('/login', ['email' => 'none@example.test', 'password' => loginsPassword()])
         ->assertSessionHasErrors(['email' => 'The email or password is wrong, or this log-in is switched off.']);
     $this->assertGuest();
 
@@ -53,9 +45,9 @@ it('refuses to sign in a contact with level None', function () {
 it('signs in the log-in when a contact without a log-in shares its email', function () {
     // The contact without a log-in comes first, so a plain lookup by email would find it.
     Contact::factory()->organisation('Made-up Trust')->create(['email' => 'jane@example.test', 'password' => null]);
-    $jane = Contact::factory()->inGroup('residents')->create(['email' => 'jane@example.test', 'password' => levelsPassword()]);
+    $jane = Contact::factory()->inGroup('residents')->create(['email' => 'jane@example.test', 'password' => loginsPassword()]);
 
-    $this->post('/login', ['email' => 'Jane@Example.test', 'password' => levelsPassword()])->assertRedirect('/');
+    $this->post('/login', ['email' => 'Jane@Example.test', 'password' => loginsPassword()])->assertRedirect('/');
     $this->assertAuthenticatedAs($jane);
 });
 
@@ -64,25 +56,25 @@ it('sets the password of the log-in, not of a contact without one that shares th
     $jane = Contact::factory()->inGroup('residents')->create(['email' => 'jane@example.test', 'password_set_at' => null]);
     $token = Password::createToken($jane);
 
-    $this->post('/password/set', ['token' => $token, 'email' => 'jane@example.test', 'password' => levelsPassword(), 'password_confirmation' => levelsPassword()])
+    $this->post('/password/set', ['token' => $token, 'email' => 'jane@example.test', 'password' => loginsPassword(), 'password_confirmation' => loginsPassword()])
         ->assertRedirect('/login');
 
     expect($jane->fresh()->password_set_at)->not->toBeNull()
         ->and($organisation->fresh()->password)->toBeNull();
 });
 
-it('logs out a signed-in contact whose level becomes None', function () {
+it('logs out a signed-in contact whose log-in ends', function () {
     $contact = Contact::factory()->inGroup('residents')->create();
     $this->actingAs($contact)->get('/me')->assertOk();
 
-    $contact->access_level = AccessLevel::None;
+    $contact->login = LoginKind::None;
     $contact->save();
 
     $this->get('/me')->assertRedirect('/login')->assertSessionHasErrors(['email' => 'This contact has no log-in.']);
     $this->assertGuest();
 });
 
-it('keeps a former resident to their own pages', function (string $method, string $path, int $status) {
+it('keeps a leaving user to their own pages', function (string $method, string $path, int $status) {
     RulesFixture::save();
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
     $former = Contact::factory()->leavingUser()->create(['birth_date' => '1980-01-01']);
@@ -104,14 +96,14 @@ it('keeps a former resident to their own pages', function (string $method, strin
     'my hours' => ['GET', '/work-hours', 200],
 ]);
 
-it('lets a former resident log out', function () {
+it('lets a leaving user log out', function () {
     $former = Contact::factory()->leavingUser()->create();
 
     $this->actingAs($former)->post('/logout')->assertRedirect('/login');
     $this->assertGuest();
 });
 
-it('shows a former resident no links to pages they cannot reach', function () {
+it('shows a leaving user no links to pages they cannot reach', function () {
     RulesFixture::save();
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
     $former = Contact::factory()->leavingUser()->create(['birth_date' => '1980-01-01']);
@@ -126,12 +118,12 @@ it('refuses a second log-in with the same email', function () {
     Contact::factory()->inGroup('residents')->create(['email' => 'taken@example.test']);
     $other = Contact::factory()->withoutLogin()->create(['email' => 'TAKEN@example.test']);
 
-    $v = Validator::make(['email' => 'Taken@Example.test', 'access_level' => 'neighbour'], ['email' => [new LoginEmailRule($other)]]);
+    $v = Validator::make(['email' => 'Taken@Example.test', 'login' => 'user'], ['email' => [new LoginEmailRule($other)]]);
     expect($v->fails())->toBeTrue()->and($v->errors()->first('email'))->toBe('Another log-in already uses this email.');
 
-    $other->access_level = AccessLevel::Neighbour;
+    $other->login = LoginKind::User;
     expect(fn () => $other->save())->toThrow(UniqueConstraintViolationException::class);
-    expect($other->fresh()->access_level)->toBe(AccessLevel::None);
+    expect($other->fresh()->login)->toBe(LoginKind::None);
 });
 
 it('lets a log-in keep its own email under the rule', function () {
@@ -142,14 +134,14 @@ it('lets a log-in keep its own email under the rule', function () {
 });
 
 it('refuses a log-in without an email, and a log-in for an organisation', function () {
-    $v = Validator::make(['email' => '', 'access_level' => 'neighbour'], ['email' => ['nullable', new LoginEmailRule]]);
+    $v = Validator::make(['email' => '', 'login' => 'user'], ['email' => ['nullable', new LoginEmailRule]]);
     expect($v->errors()->first('email'))->toBe('A log-in needs an email.');
 
     $organisation = Contact::factory()->organisation()->create(['email' => 'trust@example.test']);
-    $v = Validator::make(['access_level' => 'neighbour'], ['access_level' => [new LoginEmailRule($organisation)]]);
-    expect($v->errors()->first('access_level'))->toBe('An organisation contact cannot have a log-in.');
+    $v = Validator::make(['login' => 'user'], ['login' => [new LoginEmailRule($organisation)]]);
+    expect($v->errors()->first('login'))->toBe('An organisation contact cannot have a log-in.');
 
-    $v = Validator::make(['email' => '', 'access_level' => 'none'], ['email' => ['nullable', new LoginEmailRule]]);
+    $v = Validator::make(['email' => '', 'login' => 'none'], ['email' => ['nullable', new LoginEmailRule]]);
     expect($v->passes())->toBeTrue();
 });
 
@@ -168,11 +160,11 @@ it('clears the log-in when a contact is withdrawn', function () {
     $contact->withdraw('Added twice');
 
     $fresh = $contact->fresh();
-    expect($fresh->access_level)->toBe(AccessLevel::None)
+    expect($fresh->login)->toBe(LoginKind::None)
         ->and($fresh->withdrawn_at)->not->toBeNull()
         ->and($fresh->login_email)->toBeNull();
-    $change = AuditEntry::where('action', 'level_change')->where('subject_id', $contact->id)->sole();
-    expect($change->before_values)->toBe(['access_level' => 'neighbour'])->and($change->after_values)->toBe(['access_level' => 'none']);
+    $change = AuditEntry::where('action', 'login_change')->where('subject_id', $contact->id)->sole();
+    expect($change->before_values)->toBe(['login' => 'user'])->and($change->after_values)->toBe(['login' => 'none']);
 
     // The email no longer counts against another log-in's.
     Contact::factory()->inGroup('residents')->create(['email' => 'gone@example.test']);
@@ -181,7 +173,7 @@ it('clears the log-in when a contact is withdrawn', function () {
 
 it('gives a contact without a log-in no password link and does not switch it on or off', function () {
     Mail::fake();
-    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    $this->actingAs(Contact::factory()->systemAdmin()->create());
     $none = Contact::factory()->withoutLogin()->create(['active' => false]);
 
     $this->post("/contacts/{$none->id}/password-link")->assertStatus(422);
@@ -192,26 +184,27 @@ it('gives a contact without a log-in no password link and does not switch it on 
     Mail::assertNothingSent();
 });
 
-it('tells the Treasurer an email in the bulk add belongs to a contact without a log-in', function () {
+it('tells a system admin an email in the bulk add belongs to a contact without a log-in', function () {
     Mail::fake();
-    $this->actingAs(Contact::factory()->inGroup('finance-team')->create());
+    $this->actingAs(Contact::factory()->systemAdmin()->create());
     Contact::factory()->withoutLogin()->create(['first_name' => 'Ann', 'last_name' => 'Lee', 'email' => 'ann@example.test']);
     Contact::factory()->inGroup('residents')->create(['email' => 'bob@example.test']);
 
-    $this->post('/contacts/add-many', ['batch' => "Ann, Lee, ann@example.test, neighbour\nBob, Day, bob@example.test, neighbour"])
+    $this->post('/contacts/add-many', ['batch' => "Ann, Lee, ann@example.test, yes\nBob, Day, bob@example.test, yes"])
         ->assertSessionHasErrors('batch');
 
     $errors = session('errors')->get('batch');
-    expect($errors[0])->toBe('Line 1: ann@example.test belongs to Ann Lee, who has no log-in: give them a level on their page instead.')
+    expect($errors[0])->toBe('Line 1: ann@example.test belongs to Ann Lee, who has no log-in: give them a log-in on their page instead.')
         ->and($errors[1])->toBe('Line 2: another log-in already uses bob@example.test.');
     Mail::assertNothingSent();
 });
 
-it('refuses a former resident level in the bulk add', function () {
+it('refuses a log-in column other than yes or no in the bulk add', function () {
     Mail::fake();
-    $this->actingAs(Contact::factory()->inGroup('finance-team')->create());
+    $this->actingAs(Contact::factory()->systemAdmin()->create());
 
-    $this->post('/contacts/add-many', ['batch' => 'Ann, Lee, ann@example.test, former resident'])->assertSessionHasErrors('batch');
+    $this->post('/contacts/add-many', ['batch' => 'Ann, Lee, ann@example.test, leaving user'])
+        ->assertSessionHasErrors(['batch' => "Line 1: the log-in 'leaving user' is not yes or no."]);
     expect(Contact::where('email', 'ann@example.test')->exists())->toBeFalse();
 });
 
@@ -249,7 +242,7 @@ it('lets the Secretary add a contact whose email another contact already uses', 
     expect($added->email)->toBe('jane@example.test')->and($added->hasLogin())->toBeFalse();
 });
 
-it('shows a former resident no groups and ignores groups they send', function () {
+it('shows a leaving user no groups and ignores groups they send', function () {
     $former = Contact::factory()->leavingUser()->create();
     $kept = Group::factory()->create(['name' => 'Made-up kept group']);
     $other = Group::factory()->create(['name' => 'Made-up other group']);
@@ -268,7 +261,7 @@ it('shows a former resident no groups and ignores groups they send', function ()
         ->and(GroupMembership::where('contact_id', $former->id)->where('group_id', $other->id)->exists())->toBeFalse();
 });
 
-it('keeps a former resident to their own details, not those of someone they looked after', function () {
+it('keeps a leaving user to their own details, not those of someone they looked after', function () {
     $former = Contact::factory()->leavingUser()->create();
     $child = Contact::factory()->child($former)->create(['phone' => '0400 000 111']);
 
@@ -279,12 +272,12 @@ it('keeps a former resident to their own details, not those of someone they look
     $this->get("/me?person={$former->id}")->assertOk();
 });
 
-it('refuses to give a withdrawn contact a log-in level', function () {
-    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+it('refuses to give a withdrawn contact a log-in', function () {
+    $this->actingAs(Contact::factory()->systemAdmin()->create());
     $gone = Contact::factory()->withoutLogin()->create(['email' => 'gone@example.test']);
     $gone->withdraw('Added twice');
 
-    $this->patch("/contacts/{$gone->id}/level", ['access_level' => 'neighbour'])->assertStatus(422);
+    $this->patch("/contacts/{$gone->id}/login", ['login' => 'user'])->assertStatus(422);
 
-    expect($gone->fresh()->access_level)->toBe(AccessLevel::None);
+    expect($gone->fresh()->login)->toBe(LoginKind::None);
 });

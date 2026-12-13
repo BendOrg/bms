@@ -234,8 +234,8 @@ class PaperSheetController extends Controller
             $person = is_numeric($requested) ? Contact::query()->whereNull('withdrawn_at')->people()->find((int) $requested) : null;
             abort_if($person === null, 404);
             $own = $user->id === $person->id;
-            // A current carer prints the sheet of the person they look after; a former resident only their own.
-            $carer = ! $user->isFormerResident() && $user->isCarerOf($person);
+            // A current carer prints the sheet of the person they look after; a leaving user only their own.
+            $carer = ! $user->isLeavingUser() && $user->isCarerOf($person);
             abort_unless($own || $carer || Gate::forUser($user)->allows('manage-paper-sheets'), 403);
         }
 

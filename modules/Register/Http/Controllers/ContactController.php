@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Contacts\LoginEmailRule;
 use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Models\Contact;
@@ -31,13 +31,13 @@ class ContactController extends Controller
     public function index(Request $request)
     {
         Gate::authorize('view-contacts');
-        [$search, $level] = $this->filters($request);
+        [$search, $login] = $this->filters($request);
 
         return view('register::contacts.index', [
-            'contacts' => $this->found($search, $level),
+            'contacts' => $this->found($search, $login),
             'search' => $search,
-            'level' => $level,
-            'levels' => AccessLevel::cases(),
+            'login' => $login,
+            'logins' => LoginKind::cases(),
         ]);
     }
 
@@ -45,9 +45,9 @@ class ContactController extends Controller
     public function search(Request $request)
     {
         Gate::authorize('view-contacts');
-        [$search, $level] = $this->filters($request);
+        [$search, $login] = $this->filters($request);
 
-        return view('register::contacts._rows', ['contacts' => $this->found($search, $level)]);
+        return view('register::contacts._rows', ['contacts' => $this->found($search, $login)]);
     }
 
     public function show(Request $request, int $contact)
@@ -104,10 +104,10 @@ class ContactController extends Controller
             }
         }
 
-        // A contact added here has no log-in; the Secretary or Treasurer gives it a level on its page.
+        // A contact added here has no log-in; a system admin gives it one on its page.
         $contact = new Contact;
         $contact->forceFill($data);
-        $contact->access_level = AccessLevel::None;
+        $contact->login = LoginKind::None;
         $contact->save();
 
         return redirect("/contacts/{$contact->id}")->with('status', $contact->isOrganisation()
@@ -173,8 +173,9 @@ class ContactController extends Controller
     {
         Gate::authorize('edit-register');
         $contact = Contact::current()->findOrFail($contact);
-        // Withdrawing removes the log-in, and nobody changes their own level.
+        // Withdrawing ends the log-in, which only a system admin does, and nobody changes their own log-in.
         abort_if($contact->is($request->user()), 403, 'You cannot withdraw your own contact.');
+        abort_if($contact->hasLogin() && ! $request->user()->isSystemAdmin(), 403, 'Only a system admin can withdraw a contact who has a log-in.');
 
         $message = 'Give a reason for withdrawing this contact.';
         $data = $request->validate(['reason' => ['required', 'string', 'max:200']], ['reason.required' => $message]);
@@ -202,20 +203,20 @@ class ContactController extends Controller
         return redirect('/contacts')->with('status', "{$contact->name} is withdrawn.");
     }
 
-    /** @return array{0: string, 1: ?AccessLevel} the search text and the level filter */
+    /** @return array{0: string, 1: ?LoginKind} the search text and the log-in filter */
     private function filters(Request $request): array
     {
-        $level = $request->query('level');
+        $login = $request->query('login');
 
-        return [trim((string) $request->query('q')), is_string($level) ? AccessLevel::tryFrom($level) : null];
+        return [trim((string) $request->query('q')), is_string($login) ? LoginKind::tryFrom($login) : null];
     }
 
     /**
-     * Current contacts whose name, organisation or email holds the search text, at the level if one is given.
+     * Current contacts whose name, organisation or email holds the search text, with the log-in kind if one is given.
      *
      * @return Collection<int, Contact>
      */
-    private function found(string $search, ?AccessLevel $level): Collection
+    private function found(string $search, ?LoginKind $login): Collection
     {
         $like = '%'.addcslashes(mb_strtolower($search), '\\%_').'%';
 
@@ -225,7 +226,7 @@ class ContactController extends Controller
                 ->orWhereRaw('LOWER(CONCAT(last_name, \', \', first_name)) LIKE ?', [$like])
                 ->orWhereRaw('LOWER(organisation_name) LIKE ?', [$like])
                 ->orWhereRaw('LOWER(email) LIKE ?', [$like])))
-            ->when($level !== null, fn (Builder $q) => $q->where('access_level', $level->value))
+            ->when($login !== null, fn (Builder $q) => $q->where('login', $login->value))
             // An organisation sorts under its own name, a person under their last name.
             ->orderByRaw("COALESCE(NULLIF(TRIM(organisation_name), ''), last_name)")->orderBy('first_name')->orderBy('id')
             ->get();

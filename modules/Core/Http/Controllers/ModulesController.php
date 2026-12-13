@@ -16,7 +16,7 @@ class ModulesController extends Controller
 
     public function index()
     {
-        Gate::authorize('view-settings');
+        Gate::authorize('view-modules');
 
         $history = ModuleSwitch::query()->orderByDesc('id')->get();
         $people = Contact::query()->whereIn('id', $history->pluck('created_by')->filter()->unique())->get()->keyBy('id');
@@ -30,7 +30,7 @@ class ModulesController extends Controller
 
     public function switch(Request $request, string $key): RedirectResponse
     {
-        Gate::authorize('manage-settings');
+        Gate::authorize('switch-modules');
         $definition = $this->modules->all()[$key] ?? abort(404);
 
         $data = $request->validate([

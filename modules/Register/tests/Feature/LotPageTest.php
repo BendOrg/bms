@@ -1,7 +1,7 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\ElectricityAgreement;
@@ -232,7 +232,7 @@ it('makes a new organisation the owner, as a contact with no log-in', function (
     $org = Contact::where('organisation_name', 'Made-up Trust')->sole();
     expect($org->name)->toBe('Made-up Trust (Jane Smith)')
         ->and($org->email)->toBe('trust@example.test')
-        ->and($org->access_level)->toBe(AccessLevel::None)
+        ->and($org->login)->toBe(LoginKind::None)
         ->and($org->password)->toBeNull()
         ->and(LotOwner::sole()->contact_id)->toBe($org->id)
         ->and(AuditEntry::where('module', 'core')->where('subject_id', $org->id)->where('action', 'create')->exists())->toBeTrue();

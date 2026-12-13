@@ -44,27 +44,28 @@ function tlUnapproved(Project $project, Contact $addedBy, array $attributes = []
     ] + $attributes);
 }
 
-it('gives each work-hours gate to exactly the levels the brief names', function () {
+it('gives each work-hours ability to exactly the starter groups the map names, and every one to a system admin', function () {
     $matrix = [
-        'record-for-others' => ['treasurer', 'bookkeeper', 'secretary'],
-        'view-wh-periods' => ['treasurer', 'bookkeeper', 'auditor'],
-        'view-wh-reports' => ['treasurer', 'bookkeeper', 'secretary', 'auditor'],
-        'manage-exemptions' => ['treasurer', 'secretary'],
-        'view-exemptions' => ['treasurer', 'secretary', 'auditor'],
-        'manage-paper-sheets' => ['treasurer', 'bookkeeper', 'secretary'],
-        'withdraw-any-entry' => ['treasurer', 'secretary'],
+        'record-for-others' => ['finance-team', 'bookkeepers', 'admin-team'],
+        'view-wh-periods' => ['finance-team', 'bookkeepers', 'auditors'],
+        'view-wh-reports' => ['finance-team', 'bookkeepers', 'admin-team', 'auditors'],
+        'manage-exemptions' => ['finance-team', 'admin-team'],
+        'view-exemptions' => ['finance-team', 'admin-team', 'auditors'],
+        'manage-paper-sheets' => ['finance-team', 'bookkeepers', 'admin-team'],
+        'withdraw-any-entry' => ['finance-team', 'admin-team'],
+        'review-tasks' => ['finance-team', 'admin-team'],
     ];
 
     $people = [
         ...array_map(fn (string $group) => [$group, Contact::factory()->inGroup($group)->create()],
-            array_keys(['finance-team' => 'treasurer', 'admin-team' => 'secretary', 'bookkeepers' => 'bookkeeper', 'convenors' => 'convenor', 'residents' => 'neighbour', 'house-sitters' => 'house_sitter', 'auditors' => 'auditor'])),
-        ['former_resident', Contact::factory()->leavingUser()->create()],
+            ['finance-team', 'admin-team', 'bookkeepers', 'convenors', 'residents', 'house-sitters', 'auditors']),
+        ['system-admin', Contact::factory()->systemAdmin()->create()],
+        ['leaving-user', Contact::factory()->leavingUser()->create()],
         ['none', Contact::factory()->withoutLogin()->create(['email' => 'none@example.test'])],
     ];
     foreach ($people as [$who, $user]) {
-        $level = ['finance-team' => 'treasurer', 'admin-team' => 'secretary', 'bookkeepers' => 'bookkeeper', 'convenors' => 'convenor', 'residents' => 'neighbour', 'house-sitters' => 'house_sitter', 'auditors' => 'auditor'][$who] ?? $who;
         foreach ($matrix as $gate => $allowed) {
-            expect(Gate::forUser($user)->allows($gate))->toBe(in_array($level, $allowed, true), "$gate for {$level}");
+            expect(Gate::forUser($user)->allows($gate))->toBe($who === 'system-admin' || in_array($who, $allowed, true), "$gate for {$who}");
         }
     }
 });

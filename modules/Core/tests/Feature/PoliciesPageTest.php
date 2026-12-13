@@ -3,6 +3,7 @@
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
@@ -16,6 +17,8 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     $this->travelTo('2026-12-12 10:00:00');
     Storage::fake('local');
+    // core.groups_not_leaving names access groups, so they must exist for a draft to pass its checks.
+    StarterGroups::ensureAll();
 });
 
 function policy_user(string $level): Contact
@@ -31,7 +34,7 @@ function policy_draft_post(array $over = []): array
         'adopted_by' => 'Community Council',
         'in_effect_from' => '2027-01-01',
         'note' => 'Decision 12',
-        'values' => ['core.former_resident_months' => '6', 'core.levels_not_leaving' => 'auditor'],
+        'values' => ['core.leaving_user_months' => '6', 'core.groups_not_leaving' => 'auditors'],
     ], $over);
 }
 
@@ -99,7 +102,7 @@ it('downloads a version file for the Auditor and refuses a resident', function (
 
 it('answers 404 for a file that does not exist', function () {
     $policy = Policy::create(['key' => 'doc-pets', 'kind' => Policy::DOCUMENT, 'title' => 'Pets', 'description' => '', 'signed_by' => 'nobody']);
-    PolicyFixture::accept('bms-application', ['core.former_resident_months' => '6', 'core.levels_not_leaving' => ''], '2016-07-01');
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '6', 'core.groups_not_leaving' => ''], '2016-07-01');
 
     $this->actingAs(policy_user('auditors'))->get('/policies/bms-application/versions/1/file')->assertNotFound();
     $this->get('/policies/doc-pets/versions/9')->assertNotFound();
@@ -127,21 +130,21 @@ it('hides the policy of a module that is switched off, and answers 404 on all it
 });
 
 it('prefills the new draft form from the version in force', function () {
-    PolicyFixture::accept('bms-application', ['core.former_resident_months' => '7', 'core.levels_not_leaving' => 'auditor,bookkeeper'], '2016-07-01');
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '7', 'core.groups_not_leaving' => 'auditors,bookkeepers'], '2016-07-01');
 
     $html = $this->actingAs(policy_user('finance-team'))->get('/policies/bms-application')->assertOk()->getContent();
 
-    expect($html)->toMatch('/name="values\[core\.former_resident_months\]"[^>]*value="7"/')
-        ->and($html)->toMatch('/name="values\[core\.levels_not_leaving\]"[^>]*value="auditor,bookkeeper"/')
+    expect($html)->toMatch('/name="values\[core\.leaving_user_months\]"[^>]*value="7"/')
+        ->and($html)->toMatch('/name="values\[core\.groups_not_leaving\]"[^>]*value="auditors,bookkeepers"/')
         ->and($html)->toContain('New draft');
 });
 
 it('shows a settings policy list with the version in force, a waiting version and an open draft', function () {
-    PolicyFixture::accept('bms-application', ['core.former_resident_months' => '3', 'core.levels_not_leaving' => ''], '2016-07-01');
-    PolicyFixture::accept('bms-application', ['core.former_resident_months' => '4', 'core.levels_not_leaving' => ''], '2027-03-01');
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => ''], '2016-07-01');
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '4', 'core.groups_not_leaving' => ''], '2027-03-01');
     app(PolicyDrafts::class)->draft(app(PolicyRegistry::class)->row('bms-application'),
         ['adopted_on' => '2026-12-01', 'adopted_by' => 'CC', 'in_effect_from' => '2027-06-01', 'note' => 'D'],
-        ['core.former_resident_months' => '5', 'core.levels_not_leaving' => ''], null, policy_user('finance-team'));
+        ['core.leaving_user_months' => '5', 'core.groups_not_leaving' => ''], null, policy_user('finance-team'));
 
     $this->actingAs(policy_user('auditors'))->get('/policies')->assertOk()
         ->assertSee('Version 1')->assertSee('1 Jul 2016')
@@ -154,7 +157,7 @@ it('lets the Treasurer draft and the Secretary accept, and the page shows Accept
         ->assertRedirect('/policies/bms-application/versions/1');
 
     $version = PolicyVersion::query()->firstOrFail();
-    expect($version->status)->toBe(PolicyVersion::DRAFT)->and($version->values())->toBe(['core.former_resident_months' => '6', 'core.levels_not_leaving' => 'auditor']);
+    expect($version->status)->toBe(PolicyVersion::DRAFT)->and($version->values())->toBe(['core.groups_not_leaving' => 'auditors', 'core.leaving_user_months' => '6']);
 
     $this->get('/policies/bms-application/versions/1')->assertOk()->assertDontSee('>Accept<', false)->assertSee('Withdraw draft');
 
@@ -167,11 +170,11 @@ it('lets the Treasurer draft and the Secretary accept, and the page shows Accept
 
 it('sends a bad draft back with its errors and keeps what was typed', function () {
     $this->actingAs(policy_user('finance-team'))->from('/policies/bms-application')
-        ->post('/policies/bms-application/drafts', policy_draft_post(['in_effect_from' => '1 Jan 2020', 'values' => ['core.former_resident_months' => 'abc', 'core.levels_not_leaving' => '']]))
-        ->assertRedirect('/policies/bms-application')->assertSessionHasErrors(['in_effect_from', 'values.core.former_resident_months']);
+        ->post('/policies/bms-application/drafts', policy_draft_post(['in_effect_from' => '1 Jan 2020', 'values' => ['core.leaving_user_months' => 'abc', 'core.groups_not_leaving' => '']]))
+        ->assertRedirect('/policies/bms-application')->assertSessionHasErrors(['in_effect_from', 'values.core.leaving_user_months']);
 
     $html = $this->actingAs(policy_user('finance-team'))->followingRedirects()->from('/policies/bms-application')
-        ->post('/policies/bms-application/drafts', policy_draft_post(['in_effect_from' => '1 Jan 2020', 'values' => ['core.former_resident_months' => 'abc', 'core.levels_not_leaving' => '']]))
+        ->post('/policies/bms-application/drafts', policy_draft_post(['in_effect_from' => '1 Jan 2020', 'values' => ['core.leaving_user_months' => 'abc', 'core.groups_not_leaving' => '']]))
         ->getContent();
     expect($html)->toContain('value="abc"')->and($html)->toContain('data-return-here')
         ->and($html)->toMatch('/<details data-section open[^>]*id="new-draft"/');
@@ -198,10 +201,10 @@ it('lets the author withdraw a draft with a reason', function () {
 });
 
 it('shows a settings version\'s values with labels, keys and help', function () {
-    PolicyFixture::accept('bms-application', ['core.former_resident_months' => '3', 'core.levels_not_leaving' => ''], '2016-07-01');
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => ''], '2016-07-01');
 
     $this->actingAs(policy_user('auditors'))->get('/policies/bms-application/versions/1')->assertOk()
-        ->assertSee('core.former_resident_months')->assertSee('Test decision')->assertDontSee('Accept<', false);
+        ->assertSee('core.leaving_user_months')->assertSee('Test decision')->assertDontSee('Accept<', false);
 });
 
 it('stores a document draft file and lists it', function () {
@@ -236,7 +239,7 @@ it('pins the gate on every policy route', function (string $level, string $metho
     $treasurer = policy_user('finance-team');
     app(PolicyDrafts::class)->draft(app(PolicyRegistry::class)->row('bms-application'),
         ['adopted_on' => '2026-12-01', 'adopted_by' => 'CC', 'in_effect_from' => '2027-01-01', 'note' => 'D'],
-        ['core.former_resident_months' => '5', 'core.levels_not_leaving' => ''], null, $treasurer);
+        ['core.leaving_user_months' => '5', 'core.groups_not_leaving' => ''], null, $treasurer);
 
     $this->actingAs(policy_user($level))->call($method, $path, $data)->assertForbidden();
 })->with([

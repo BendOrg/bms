@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
@@ -334,7 +333,7 @@ class BoardJobs
 
     private function person(Contact $by, string $refusal): Contact
     {
-        if ($by->access_level === AccessLevel::Auditor || $by->withdrawn_at !== null) {
+        if ($by->withdrawn_at !== null || Gate::forUser($by)->denies('use-board')) {
             throw new AuthorizationException($refusal);
         }
 

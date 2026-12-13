@@ -4,6 +4,7 @@ namespace Modules\WorkHours;
 
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Policies\PolicyDefinition;
@@ -25,7 +26,7 @@ class WorkHoursServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        WorkHoursAbilities::register();
+        WorkHoursAbilities::register($this->app->make(AbilityRegistry::class));
 
         $this->app->make(ModuleRegistry::class)->define(new ModuleDefinition(
             key: 'workhours',
@@ -39,11 +40,6 @@ class WorkHoursServiceProvider extends ServiceProvider
                 'Projects, tasks and the job board',
                 'The wh. policy settings',
                 'Task emails and the nightly work-hours jobs',
-            ],
-            abilities: [
-                'record-for-others', 'manage-group-tasks', 'view-wh-periods', 'keep-doubles', 'view-wh-reports',
-                'manage-exemptions', 'view-exemptions', 'manage-paper-sheets', 'withdraw-any-entry', 'withdraw-entry',
-                'check-board-job', 'withdraw-board-job', 'view-board-photo',
             ],
             menu: [
                 ['label' => 'My hours', 'href' => '/work-hours', 'ability' => null, 'pattern' => 'work-hours*'],

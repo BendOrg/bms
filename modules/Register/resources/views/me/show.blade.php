@@ -89,7 +89,7 @@
                             @endmodule
                         @endif
                         @if ($home['occupancy']->expected_until)<span class="block text-sm text-bend-soft">Staying until about {{ $home['occupancy']->expected_until->format('j M Y') }}</span>@endif
-                        @if ($isSelf && ! $readOnly && ! auth()->user()->isFormerResident() && $stays->contains('id', $home['occupancy']->id))
+                        @if ($isSelf && ! $readOnly && ! auth()->user()->isLeavingUser() && $stays->contains('id', $home['occupancy']->id))
                             <form method="POST" action="/me/stays/{{ $home['occupancy']->id }}/leave" class="mt-1">
                                 @csrf
                                 <x-button variant="secondary" size="sm">I've left</x-button>
@@ -106,8 +106,8 @@
                 <p class="mb-3 text-sm text-bend-soft">If this is not right, ask the Secretary in person or by email. The Secretary changes where {{ $person->first_name }} lives.</p>
             @endif
 
-            {{-- A former resident records no stays, and the auditor changes nothing. --}}
-            @if ($isSelf && ! $readOnly && ! auth()->user()->isFormerResident())
+            {{-- A leaving user records no stays, and nobody without edit-my-details changes anything. --}}
+            @if ($isSelf && ! $readOnly && ! auth()->user()->isLeavingUser())
                 <details class="mt-4" @if ($errors->has('household_id') || $errors->has('role') || $errors->has('expected_until')) open @endif>
                     <summary class="w-fit cursor-pointer rounded-lg border border-bend-teal px-2 py-1 text-sm text-bend-teal">Staying at another house for a while?</summary>
                     <form method="POST" action="/me/stays" class="mt-2 flex flex-col gap-2">

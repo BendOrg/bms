@@ -4,6 +4,7 @@ namespace Modules\Register;
 
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Core\Settings\SettingRegistry;
 use Modules\Register\Access\RegisterAbilities;
@@ -14,26 +15,26 @@ class RegisterServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
-        RegisterAbilities::register();
+        RegisterAbilities::register($this->app->make(AbilityRegistry::class));
 
         $this->app->make(SettingRegistry::class)->define(
             new SettingDefinition(
-                key: 'core.former_resident_months',
+                key: 'core.leaving_user_months',
                 module: 'core',
                 policy: 'bms-application',
-                label: 'Months a former resident can still sign in',
+                label: 'Months a leaving user can still sign in',
                 kind: 'number',
-                help: 'When someone stops owning, living on a lot or caring for someone who does, their log-in becomes Former resident. This many whole months after their last day here it is switched off.',
+                help: 'When someone stops owning, living on a lot or caring for someone who does, their log-in becomes a leaving user. This many whole months after their last day here it is switched off.',
                 check: self::checked(Leavers::months(...)),
             ),
             new SettingDefinition(
-                key: 'core.levels_not_leaving',
+                key: 'core.groups_not_leaving',
                 module: 'core',
                 policy: 'bms-application',
-                label: 'Log-in levels that never count as having left',
+                label: 'Access groups whose members never count as having left',
                 kind: 'text',
-                help: 'Log-ins at these levels belong to people from outside Bend by the nature of the job, and are never made former residents. Comma list of level names, for example auditor,bookkeeper. Leave empty for none.',
-                check: self::checked(Leavers::levels(...)),
+                help: 'Members of these access groups belong to people from outside Bend by the nature of the job, and are never made leaving users. Comma list of access-group keys, for example auditors,bookkeepers. Leave empty for none.',
+                check: self::checked(Leavers::groups(...)),
             ),
         );
 

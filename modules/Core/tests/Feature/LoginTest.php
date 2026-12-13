@@ -116,7 +116,8 @@ it('lets an auditor log out but still refuses their other writes', function () {
     $this->actingAs($auditor)->post('/logout')->assertRedirect('/login');
     $this->assertGuest();
 
-    $this->actingAs($auditor)->post('/password/set', [])->assertForbidden();
+    $this->actingAs($auditor)->patch('/me', ['first_name' => 'Changed'])->assertForbidden();
+    expect($auditor->fresh()->first_name)->not->toBe('Changed');
 });
 
 it('refuses a password shorter than 12 characters on the set-password form', function () {

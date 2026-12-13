@@ -3,7 +3,8 @@
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
+use Modules\Core\Access\StarterGroups;
 use Modules\Core\Mail\Invitation;
 use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Mail\PasswordLink;
@@ -111,9 +112,9 @@ it('refuses the hours once the carer link has ended or was withdrawn', function 
     $this->actingAs($carer)->get('/work-hours')->assertOk()->assertDontSee("person={$tenant->id}", false);
 })->with(['ended', 'withdrawn']);
 
-it('lets a former resident see only their own hours', function () {
+it('lets a leaving user see only their own hours', function () {
     [$carer, $tenant] = caLookedAfter();
-    $carer->access_level = AccessLevel::FormerResident;
+    $carer->login = LoginKind::LeavingUser;
     $carer->save();
 
     $this->actingAs($carer)->get("/work-hours?person={$tenant->id}")->assertForbidden();
@@ -153,11 +154,12 @@ it('sends log-in mails to the contact\'s own address, never to their carers', fu
     Mail::fake();
     $carer = Contact::factory()->inGroup('residents')->create(['email' => 'made-up-carer@example.test']);
     $teen = Contact::factory()->withoutLogin()->caredForBy($carer)->create(['email' => 'made-up-teen@example.test', 'birth_date' => '2010-01-01']);
-    $secretary = Contact::factory()->inGroup('admin-team')->create();
+    $secretary = Contact::factory()->systemAdmin()->create();
 
-    $this->actingAs($secretary)->patch("/contacts/{$teen->id}/level", ['access_level' => 'neighbour'])->assertSessionHasNoErrors();
+    $this->actingAs($secretary)->patch("/contacts/{$teen->id}/login", ['login' => 'user'])->assertSessionHasNoErrors();
     $teen->refresh()->password_set_at = now();
     $teen->save();
+    StarterGroups::ensure('residents')->addMember($teen, $secretary);
     $this->actingAs($secretary)->post("/contacts/{$teen->id}/password-link")->assertSessionHasNoErrors();
     // A carer cannot move a log-in's email, so the teen changes it themselves.
     $this->actingAs($teen->fresh())->patch('/me', ['email' => 'made-up-teen-new@example.test'])->assertSessionHasNoErrors();
@@ -175,8 +177,8 @@ it('lets a current carer print the pre-filled paper sheet of the person they loo
 
     $this->actingAs($carer)->get('/work-hours/paper/print?person='.$tenant->id)->assertOk()->assertSee('Terry Tenant');
 
-    // A former resident prints only their own, even for someone they still look after.
-    $carer->access_level = AccessLevel::FormerResident;
+    // A leaving user prints only their own, even for someone they still look after.
+    $carer->login = LoginKind::LeavingUser;
     $carer->save();
     $this->actingAs($carer->fresh())->get('/work-hours/paper/print?person='.$tenant->id)->assertForbidden();
 

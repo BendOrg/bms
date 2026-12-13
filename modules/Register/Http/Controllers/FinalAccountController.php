@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\FinalAccount;
 
@@ -14,7 +13,7 @@ class FinalAccountController extends Controller
 {
     public function index(Request $request)
     {
-        Gate::authorize('final-accounts');
+        Gate::authorize('view-final-accounts');
 
         $accounts = FinalAccount::current()
             ->with(['occupancy.contact', 'occupancy.household.lot'])
@@ -23,7 +22,7 @@ class FinalAccountController extends Controller
             ->get();
 
         return view('register::final-accounts.index', [
-            'canMark' => $request->user()->access_level !== AccessLevel::Auditor,
+            'canMark' => Gate::allows('mark-final-accounts'),
             'open' => $accounts->whereNull('done_on')->values(),
             'done' => $accounts->whereNotNull('done_on')->sortByDesc('done_on')->values(),
             'doers' => Contact::query()
@@ -34,7 +33,7 @@ class FinalAccountController extends Controller
 
     public function done(Request $request, FinalAccount $finalAccount)
     {
-        Gate::authorize('final-accounts');
+        Gate::authorize('mark-final-accounts');
 
         $data = $request->validate(['notes' => ['nullable', 'string', 'max:1000']]);
         $note = trim((string) ($data['notes'] ?? ''));

@@ -1,7 +1,7 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\CurrencyChoice;
@@ -150,7 +150,7 @@ it('says when an owner has not chosen yet, and when the currency has no name', f
 it('keeps the currency choice off the lot page for a resident', function () {
     altCurrencyNamed();
     $owner = currencyOwner();
-    $owner->contact->update(['access_level' => AccessLevel::Neighbour]);
+    $owner->contact->forceFill(['login' => LoginKind::User])->save();
     CurrencyChoice::factory()->create(['lot_owner_id' => $owner->id, 'currency' => 'alternative']);
     $this->actingAs($owner->contact->fresh());
 

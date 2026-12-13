@@ -6,7 +6,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
@@ -21,7 +20,7 @@ class AddTask
 
     public function handle(Contact $by, Project $project, string $name, ?string $scope): Task
     {
-        if ($by->access_level === AccessLevel::Auditor || $by->withdrawn_at !== null) {
+        if ($by->withdrawn_at !== null || Gate::forUser($by)->denies('add-task')) {
             throw new AuthorizationException('Only people on the register can add a task.');
         }
 

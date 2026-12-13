@@ -7,7 +7,7 @@
         </td>
         <td>{{ $contact->email }}</td>
         <td>
-            {{ $contact->access_level->label() }}
+            {{ $contact->login->label() }}
             @if ($contact->hasLogin() && ! $contact->active)<x-badge kind="warn">switched off</x-badge>@endif
         </td>
     </tr>

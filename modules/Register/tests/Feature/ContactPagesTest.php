@@ -2,9 +2,10 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Mail\Invitation;
 use Modules\Core\Mail\LoginEmailChanged;
+use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\CarerLink;
@@ -38,9 +39,9 @@ it('finds contacts by name, organisation and email', function () {
         ->assertDontSee('Madeup, Annabel');
     $this->get('/contacts?q=Bruno Fake')->assertOk()->assertSee('Fakename, Bruno');
 
-    // The level filter, and the htmx search that answers with the rows only.
-    $this->get('/contacts?level=none')->assertOk()->assertSee('Fakename, Bruno')->assertDontSee('Madeup, Annabel');
-    $this->get('/contacts?level=neighbour')->assertOk()->assertSee('Madeup, Annabel')->assertDontSee('Fakename, Bruno');
+    // The log-in filter, and the htmx search that answers with the rows only.
+    $this->get('/contacts?login=none')->assertOk()->assertSee('Fakename, Bruno')->assertDontSee('Madeup, Annabel');
+    $this->get('/contacts?login=user')->assertOk()->assertSee('Madeup, Annabel')->assertDontSee('Fakename, Bruno');
     $this->get('/contacts/search?q=bruno', ['HX-Request' => 'true'])->assertOk()
         ->assertSee('Fakename, Bruno')->assertDontSee('Madeup, Annabel')->assertDontSee('<html', false);
     // A percent sign is a letter, not a wildcard.
@@ -48,7 +49,7 @@ it('finds contacts by name, organisation and email', function () {
 });
 
 it('keeps the contacts list from those who may not see it, and shows the menu link to those who may', function (string $level, bool $sees) {
-    $this->actingAs(Contact::factory()->inGroup($level)->create());
+    $this->actingAs($level === '' ? Contact::factory()->inNoGroup()->create() : Contact::factory()->inGroup($level)->create());
 
     $this->get('/contacts')->assertStatus($sees ? 200 : 403);
     $this->get('/contacts/search?q=a')->assertStatus($sees ? 200 : 403);
@@ -62,10 +63,11 @@ it('keeps the contacts list from those who may not see it, and shows the menu li
     'convenor' => ['convenors', false],
     'neighbour' => ['residents', false],
     'house-sitter' => ['house-sitters', false],
+    'in no group' => ['', false],
 ]);
 
 it('shows a contact with their log-in, carers, people they care for and lots', function () {
-    contactStaff('finance-team');
+    test()->actingAs(Contact::factory()->systemAdmin()->create(['last_name' => 'Staffington-Quill']));
     $lot = Lot::factory()->create(['lot_no' => 'L7']);
     $household = Household::factory()->create(['lot_id' => $lot->id, 'label' => '7a']);
     $owned = Lot::factory()->create(['lot_no' => 'L9']);
@@ -80,7 +82,7 @@ it('shows a contact with their log-in, carers, people they care for and lots', f
 
     $this->get("/contacts/{$person->id}")->assertOk()
         ->assertSee('Made-up Neighbour')->assertSee('neighbour@example.test')
-        ->assertSee('Convenor')->assertSee('Send a new password link')->assertSee('Switch off')
+        ->assertSee('Log-in: User')->assertSee('Send a new password link')->assertSee('Switch off')
         ->assertSee('Made-up Parent')->assertSee("/contacts/{$parent->id}", false)
         ->assertSee('Little One')->assertSee("/contacts/{$child->id}", false)
         ->assertSee('Add a carer or parent')
@@ -96,7 +98,7 @@ it('labels an organisation and shows it no log-in controls', function () {
     $this->get('/contacts')->assertOk()->assertSee('Made-up Trust (Jane Smith)')->assertSee('Organisation');
     $this->get("/contacts/{$org->id}")->assertOk()->assertSee('Organisation')
         ->assertDontSee('Give a log-in')->assertDontSee('Send a new password link')->assertDontSee('Switch off')
-        ->assertDontSee('name="access_level"', false);
+        ->assertDontSee('name="login"', false);
 });
 
 it('keeps notes for staff from the convenor and the person', function () {
@@ -109,52 +111,53 @@ it('keeps notes for staff from the convenor and the person', function () {
     $this->get("/contacts/{$person->id}")->assertOk()->assertSee('Staff-only made-up note');
 });
 
-it('sends an invitation when a contact is given a log-in level', function () {
+it('sends an invitation when a system admin gives a contact a log-in', function () {
     Mail::fake();
-    $actor = contactStaff();
+    $actor = Contact::factory()->systemAdmin()->create();
+    $this->actingAs($actor);
     $person = Contact::factory()->withoutLogin()->create(['first_name' => 'Ann', 'last_name' => 'Lee', 'email' => 'Ann@Example.test']);
 
     $this->get("/contacts/{$person->id}")->assertOk()->assertSee('Give a log-in');
-    $this->patch("/contacts/{$person->id}/level", ['access_level' => 'house_sitter'])
+    $this->patch("/contacts/{$person->id}/login", ['login' => 'user'])
         ->assertRedirect("/contacts/{$person->id}")->assertSessionHasNoErrors();
 
     $user = $person->fresh();
-    expect($user->access_level)->toBe(AccessLevel::HouseSitter)->and($user->email)->toBe('ann@example.test')
+    expect($user->login)->toBe(LoginKind::User)->and($user->email)->toBe('ann@example.test')
         ->and($user->password)->not->toBeNull()->and($user->invited_at)->not->toBeNull()->and($user->active)->toBeTrue();
     Mail::assertSent(Invitation::class, fn ($m) => $m->hasTo('ann@example.test'));
     Mail::assertSent(Invitation::class, 1);
     $entry = AuditEntry::where('action', 'invite')->sole();
-    expect($entry->user_id)->toBe($actor->id)->and($entry->after_values)->toMatchArray(['access_level' => 'house_sitter']);
+    expect($entry->user_id)->toBe($actor->id)->and($entry->after_values)->toMatchArray(['login' => 'user']);
     expect(session('status'))->toContain('ann@example.test');
 
-    // A level change on an existing log-in sends nothing more.
-    $this->patch("/contacts/{$person->id}/level", ['access_level' => 'neighbour'])->assertSessionHasNoErrors();
+    // A change of kind on an existing log-in sends nothing more.
+    $this->patch("/contacts/{$person->id}/login", ['login' => 'system_admin'])->assertSessionHasNoErrors();
     Mail::assertSent(Invitation::class, 1);
 });
 
-it('refuses a log-in without an email, a new log-in as a former resident, and an email another log-in uses', function () {
+it('refuses a log-in without an email, a new log-in as a leaving user, and an email another log-in uses', function () {
     Mail::fake();
-    contactStaff();
+    $this->actingAs(Contact::factory()->systemAdmin()->create());
     $none = Contact::factory()->withoutLogin()->create(['email' => null]);
     Contact::factory()->inGroup('residents')->create(['email' => 'taken@example.test']);
     $shared = Contact::factory()->withoutLogin()->create(['email' => 'taken@example.test']);
     $fresh = Contact::factory()->withoutLogin()->create(['email' => 'fresh@example.test']);
 
-    $this->patch("/contacts/{$none->id}/level", ['access_level' => 'neighbour'])->assertSessionHasErrors(['access_level' => 'A log-in needs an email.']);
-    $this->patch("/contacts/{$shared->id}/level", ['access_level' => 'neighbour'])
-        ->assertSessionHasErrors(['access_level' => 'Another log-in already uses this email.']);
-    $this->patch("/contacts/{$fresh->id}/level", ['access_level' => 'former_resident'])->assertSessionHasErrors('access_level');
-    $this->patch("/contacts/{$fresh->id}/level", ['access_level' => 'none'])->assertSessionHasErrors('access_level');
+    $this->patch("/contacts/{$none->id}/login", ['login' => 'user'])->assertSessionHasErrors(['login' => 'A log-in needs an email.']);
+    $this->patch("/contacts/{$shared->id}/login", ['login' => 'user'])
+        ->assertSessionHasErrors(['login' => 'Another log-in already uses this email.']);
+    $this->patch("/contacts/{$fresh->id}/login", ['login' => 'leaving_user'])->assertSessionHasErrors('login');
+    $this->patch("/contacts/{$fresh->id}/login", ['login' => 'treasurer'])->assertSessionHasErrors('login');
 
     foreach ([$none, $shared, $fresh] as $contact) {
-        expect($contact->fresh()->access_level)->toBe(AccessLevel::None);
+        expect($contact->fresh()->login)->toBe(LoginKind::None);
     }
     Mail::assertNothingSent();
 });
 
 it('sends nothing when giving the log-in fails', function () {
     Mail::fake();
-    contactStaff();
+    $this->actingAs(Contact::factory()->systemAdmin()->create());
     $person = Contact::factory()->withoutLogin()->create(['email' => 'atomic@example.test']);
     Contact::saving(function (Contact $p) {
         if ($p->isDirty('invited_at')) {
@@ -162,9 +165,9 @@ it('sends nothing when giving the log-in fails', function () {
         }
     });
 
-    $this->patch("/contacts/{$person->id}/level", ['access_level' => 'neighbour'])->assertServerError();
+    $this->patch("/contacts/{$person->id}/login", ['login' => 'user'])->assertServerError();
 
-    expect($person->fresh()->access_level)->toBe(AccessLevel::None)
+    expect($person->fresh()->login)->toBe(LoginKind::None)
         ->and($person->fresh()->password)->toBeNull()
         ->and(AuditEntry::where('action', 'invite')->count())->toBe(0);
     Mail::assertNothingSent();
@@ -172,43 +175,45 @@ it('sends nothing when giving the log-in fails', function () {
 
 it('adds many contacts at once, or none when a line is wrong', function () {
     Mail::fake();
-    contactStaff('finance-team');
+    $this->actingAs(Contact::factory()->systemAdmin()->create());
     $before = Contact::count();
 
-    $this->get('/contacts/add-many')->assertOk()->assertSee('first name, last name, email, level');
+    $this->get('/contacts/add-many')->assertOk()->assertSee('first name, last name, email, log-in');
 
-    $this->post('/contacts/add-many', ['batch' => "Ann, Lee, ann@example.test, neighbour\nBob, Ray, bob@example.test, wizard\nCy, Dee, cy@example.test, neighbour\nDi, Dee, di@example.test"])
+    $this->post('/contacts/add-many', ['batch' => "Ann, Lee, ann@example.test, yes\nBob, Ray, bob@example.test, wizard\nCy, Dee, cy@example.test, yes\nDi, Dee, di@example.test"])
         ->assertSessionHasErrors('batch');
     $errors = session('errors')->get('batch');
     expect(implode(' ', $errors))->toContain('Line 2')->toContain('Line 4')->not->toContain('Line 1')->not->toContain('Line 3');
     expect(Contact::count())->toBe($before);
     Mail::assertNothingSent();
 
-    $this->post('/contacts/add-many', ['batch' => "Ann, Lee, Ann@Example.test, neighbour\nBob, Ray, bob@example.test, Convenor\n\nKid, Lee, , none"])
+    $this->post('/contacts/add-many', ['batch' => "Ann, Lee, Ann@Example.test, yes\nBob, Ray, bob@example.test, Yes\n\nKid, Lee, , no"])
         ->assertRedirect('/contacts')->assertSessionHasNoErrors();
 
     expect(Contact::count())->toBe($before + 3);
     $ann = Contact::where('email', 'ann@example.test')->sole();
-    expect($ann->first_name)->toBe('Ann')->and($ann->last_name)->toBe('Lee')->and($ann->access_level)->toBe(AccessLevel::Neighbour);
-    expect(Contact::where('email', 'bob@example.test')->sole()->access_level)->toBe(AccessLevel::Convenor);
+    expect($ann->first_name)->toBe('Ann')->and($ann->last_name)->toBe('Lee')->and($ann->login)->toBe(LoginKind::User);
+    expect(Contact::where('email', 'bob@example.test')->sole()->login)->toBe(LoginKind::User);
     $kid = Contact::where('first_name', 'Kid')->sole();
-    expect($kid->access_level)->toBe(AccessLevel::None)->and($kid->email)->toBeNull()->and($kid->password)->toBeNull();
-    // Only a log-in level sends the invitation.
+    expect($kid->login)->toBe(LoginKind::None)->and($kid->email)->toBeNull()->and($kid->password)->toBeNull();
+    // Only a log-in sends the invitation.
     Mail::assertSent(Invitation::class, 2);
     expect(AuditEntry::where('action', 'invite')->count())->toBe(2);
 });
 
-it('refuses changing your own level', function (string $level) {
-    $actor = contactStaff($level);
+it('refuses changing your own log-in', function () {
+    $actor = Contact::factory()->systemAdmin()->inGroup('admin-team')->create();
+    $this->actingAs($actor);
 
-    $this->patch("/contacts/{$actor->id}/level", ['access_level' => 'auditor'])->assertForbidden();
-    $this->patch("/contacts/{$actor->id}/level", ['access_level' => 'auditor'], ['HX-Request' => 'true'])->assertForbidden();
-    $this->patch("/contacts/{$actor->id}/edit", ['first_name' => $actor->first_name, 'last_name' => $actor->last_name, 'access_level' => 'auditor'])
+    $this->patch("/contacts/{$actor->id}/login", ['login' => 'user'])->assertForbidden();
+    $this->patch("/contacts/{$actor->id}/login", ['login' => 'none'], ['HX-Request' => 'true'])->assertForbidden();
+    $this->patch("/contacts/{$actor->id}/edit", ['first_name' => $actor->first_name, 'last_name' => $actor->last_name, 'login' => 'user'])
         ->assertSessionHasNoErrors();
-    expect($actor->fresh()->access_level)->toBe($level === 'finance-team' ? AccessLevel::Treasurer : AccessLevel::Secretary);
-    // Their own page shows the level, not a control to change it.
-    $this->get("/contacts/{$actor->id}")->assertOk()->assertDontSee('name="access_level"', false);
-})->with(['finance-team', 'admin-team']);
+    expect($actor->fresh()->login)->toBe(LoginKind::SystemAdmin);
+    // Their own page shows the log-in, not a control to change it.
+    $this->get("/contacts/{$actor->id}")->assertOk()->assertSee('Log-in: System admin')
+        ->assertDontSee('Make a user')->assertDontSee('End the log-in');
+});
 
 it('lets the auditor read contacts and change nothing', function () {
     Mail::fake();
@@ -220,7 +225,7 @@ it('lets the auditor read contacts and change nothing', function () {
 
     $this->get('/contacts')->assertOk()->assertSee('Target, Made-up')->assertDontSee('Add a contact')->assertDontSee('Add many');
     $this->get("/contacts/{$target->id}")->assertOk()->assertSee('0400 111 222')
-        ->assertDontSee('name="access_level"', false)->assertDontSee('Switch off')->assertDontSee('Send a new password link')
+        ->assertDontSee('Make a system admin')->assertDontSee('Switch off')->assertDontSee('Send a new password link')
         ->assertDontSee('Edit details')->assertDontSee('Withdraw this contact');
     $this->get("/contacts/{$none->id}")->assertOk()->assertDontSee('Give a log-in');
     $this->get("/contacts/{$child->id}")->assertOk()->assertDontSee('Add a carer or parent');
@@ -229,11 +234,11 @@ it('lets the auditor read contacts and change nothing', function () {
     $this->get('/contacts/add-many')->assertForbidden();
     $this->get("/contacts/{$target->id}/edit")->assertForbidden();
     $this->post('/contacts', ['first_name' => 'X', 'last_name' => 'Y'])->assertForbidden();
-    $this->post('/contacts/add-many', ['batch' => 'X, Y, x@example.test, neighbour'])->assertForbidden();
+    $this->post('/contacts/add-many', ['batch' => 'X, Y, x@example.test, no'])->assertForbidden();
     $this->patch("/contacts/{$target->id}/edit", ['first_name' => 'X', 'last_name' => 'Y'])->assertForbidden();
     $this->patch("/contacts/{$target->id}/withdraw", ['reason' => 'x'])->assertForbidden();
-    $this->patch("/contacts/{$target->id}/level", ['access_level' => 'treasurer'])->assertForbidden();
-    $this->patch("/contacts/{$none->id}/level", ['access_level' => 'neighbour'])->assertForbidden();
+    $this->patch("/contacts/{$target->id}/login", ['login' => 'system_admin'])->assertForbidden();
+    $this->patch("/contacts/{$none->id}/login", ['login' => 'user'])->assertForbidden();
     $this->patch("/contacts/{$target->id}/switch-off", ['reason' => 'x'])->assertForbidden();
     $this->patch("/contacts/{$target->id}/switch-on")->assertForbidden();
     $this->post("/contacts/{$target->id}/password-link")->assertForbidden();
@@ -241,8 +246,8 @@ it('lets the auditor read contacts and change nothing', function () {
     $this->post("/register/carer-links/{$link->id}/end", ['to' => '2027-01-20'])->assertForbidden();
 
     $target->refresh();
-    expect($target->first_name)->toBe('Made-up')->and($target->access_level)->toBe(AccessLevel::Neighbour)->and($target->active)->toBeTrue()
-        ->and($target->withdrawn_at)->toBeNull()->and($none->fresh()->access_level)->toBe(AccessLevel::None)
+    expect($target->first_name)->toBe('Made-up')->and($target->login)->toBe(LoginKind::User)->and($target->active)->toBeTrue()
+        ->and($target->withdrawn_at)->toBeNull()->and($none->fresh()->login)->toBe(LoginKind::None)
         ->and(Contact::where('first_name', 'X')->exists())->toBeFalse()->and(CarerLink::count())->toBe(1);
     Mail::assertNothingSent();
 });
@@ -259,7 +264,7 @@ it('turns a neighbour away from a contact who is not theirs (403) and shows them
     $this->get("/contacts/{$me->id}/edit")->assertForbidden();
     $this->get('/contacts/create')->assertForbidden();
     $this->patch("/contacts/{$other->id}/withdraw", ['reason' => 'x'])->assertForbidden();
-    $this->patch("/contacts/{$other->id}/level", ['access_level' => 'neighbour'])->assertForbidden();
+    $this->patch("/contacts/{$other->id}/login", ['login' => 'user'])->assertForbidden();
 });
 
 it('shows a contact to whoever looks after them', function () {
@@ -321,6 +326,9 @@ it('shows the edit, log-in and withdraw controls only to those who edit the regi
     $this->get("/contacts/{$person->id}")->assertOk()->assertDontSee('Give a log-in')->assertDontSee('Withdraw this contact')->assertDontSee('Edit details');
 
     contactStaff('admin-team');
+    $this->get("/contacts/{$person->id}")->assertOk()->assertDontSee('Give a log-in')->assertSee('Withdraw this contact')->assertSee('Edit details');
+
+    $this->actingAs(Contact::factory()->systemAdmin()->create());
     $this->get("/contacts/{$person->id}")->assertOk()->assertSee('Give a log-in')->assertSee('Withdraw this contact')->assertSee('Edit details');
 });
 
@@ -471,14 +479,20 @@ it('withdraws current group memberships with the contact', function () {
     expect($m->fresh()->withdrawn_at)->not->toBeNull()->and($m->fresh()->withdrawal_reason)->toBe('Person withdrawn: Typed twice');
 });
 
-it('withdraws a contact whose log-in is still on, taking the log-in away in the same step', function () {
+it('lets only a system admin withdraw a contact whose log-in is on, ending the log-in in the same step', function () {
     contactStaff();
     $person = Contact::factory()->inGroup('residents')->create(['active' => true]);
 
+    $this->get("/contacts/{$person->id}")->assertOk()->assertDontSee('Withdraw this contact')->assertSee('a system admin withdraws them');
+    $this->patch("/contacts/{$person->id}/withdraw", ['reason' => 'Mistake'])->assertForbidden();
+    expect($person->fresh()->withdrawn_at)->toBeNull();
+
+    $this->actingAs(Contact::factory()->systemAdmin()->create());
     $this->patch("/contacts/{$person->id}/withdraw", ['reason' => 'Mistake'])->assertSessionHasNoErrors();
 
-    expect($person->fresh()->withdrawn_at)->not->toBeNull()->and($person->fresh()->access_level)->toBe(AccessLevel::None)
-        ->and(AuditEntry::where('action', 'level_change')->where('subject_id', $person->id)->count())->toBe(1);
+    expect($person->fresh()->withdrawn_at)->not->toBeNull()->and($person->fresh()->login)->toBe(LoginKind::None)
+        ->and(AuditEntry::where('action', 'login_change')->where('subject_id', $person->id)->count())->toBe(1)
+        ->and(AccessGroupMember::query()->current()->where('contact_id', $person->id)->exists())->toBeFalse();
 });
 
 it('changes the log-in email with the contact email, and refuses one in use', function () {
@@ -528,10 +542,10 @@ it('moves an unused invitation with the contact email, at any level, and tells t
 it('does not let a demoted officer log-in be taken over by changing the contact email', function () {
     Mail::fake();
     contactStaff();
-    $login = Contact::factory()->inGroup('finance-team')->create(['email' => 'treasurer@example.test', 'password_set_at' => now()]);
+    $login = Contact::factory()->systemAdmin()->create(['email' => 'treasurer@example.test', 'password_set_at' => now()]);
 
-    // The level drops to neighbour (by whoever may change levels); the address still is not the editor's to move.
-    $login->access_level = AccessLevel::Neighbour;
+    // The log-in drops to a user (by a system admin); the address still is not the editor's to move.
+    $login->login = LoginKind::User;
     $login->save();
 
     $this->patch("/contacts/{$login->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => 'attacker@example.test'])
@@ -542,10 +556,10 @@ it('does not let a demoted officer log-in be taken over by changing the contact 
 
 it('lets the bulk add give a log-in to someone whose email their organisation shares', function () {
     Mail::fake();
-    contactStaff('finance-team');
+    $this->actingAs(Contact::factory()->systemAdmin()->create());
     Contact::factory()->organisation('Made-up Trust')->create(['first_name' => 'Jane', 'last_name' => 'Smith', 'email' => 'jane@example.test']);
 
-    $this->post('/contacts/add-many', ['batch' => 'Jane, Smith, jane@example.test, neighbour'])->assertSessionHasNoErrors();
+    $this->post('/contacts/add-many', ['batch' => 'Jane, Smith, jane@example.test, yes'])->assertSessionHasNoErrors();
 
     expect(Contact::where('email', 'jane@example.test')->count())->toBe(2)
         ->and(Contact::where('login_email', 'jane@example.test')->sole()->isOrganisation())->toBeFalse();
@@ -559,10 +573,10 @@ it('never lets staff withdraw their own contact, and hides the control on their 
     $this->patch("/contacts/{$user->id}/withdraw", ['reason' => 'Typed twice'])->assertForbidden();
 
     $user->refresh();
-    expect($user->withdrawn_at)->toBeNull()->and($user->access_level)->toBe(AccessLevel::Treasurer);
+    expect($user->withdrawn_at)->toBeNull()->and($user->login)->toBe(LoginKind::User);
 
     // Someone else's page still has it.
-    $other = Contact::factory()->create();
+    $other = Contact::factory()->withoutLogin()->create();
     $this->get("/contacts/{$other->id}")->assertOk()->assertSee('Withdraw this contact');
 });
 
