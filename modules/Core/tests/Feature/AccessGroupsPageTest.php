@@ -159,6 +159,14 @@ it('lets nobody add or remove themselves, a system admin included', function (st
     expect(StarterGroups::ensure('finance-team')->members()->where('contact_id', $actor->id)->exists())->toBeFalse();
 })->with(['systemAdmin', 'admin-team']);
 
+it('offers only switched-on log-ins as new members', function () {
+    $this->actingAs(Contact::factory()->systemAdmin()->create());
+    Contact::factory()->inNoGroup()->create(['first_name' => 'Onna', 'last_name' => 'Madeup']);
+    Contact::factory()->inNoGroup()->create(['first_name' => 'Offra', 'last_name' => 'Madeup', 'active' => false]);
+
+    $this->get('/access-groups/auditors')->assertOk()->assertSee('Madeup, Onna')->assertDontSee('Offra');
+});
+
 it('adds only people who have a log-in, and changes nothing in a withdrawn group', function () {
     $this->actingAs(Contact::factory()->systemAdmin()->create());
     $none = Contact::factory()->withoutLogin()->create();
