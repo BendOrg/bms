@@ -5,6 +5,7 @@ namespace Modules\Register\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
 
@@ -47,15 +48,18 @@ class OwnerChange extends Model
         return $change;
     }
 
-    /** The first check stands; a second does nothing. */
+    /** The first check stands; a second does nothing, even from a stale copy of the row. */
     public function markChecked(Contact $by): void
     {
-        if ($this->checked_at !== null) {
-            return;
-        }
-        $this->checked_by = $by->id;
-        $this->checked_at = now();
-        $this->save();
+        DB::transaction(function () use ($by) {
+            $row = self::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+            if ($row->checked_at === null) {
+                $row->checked_by = $by->id;
+                $row->checked_at = now();
+                $row->save();
+            }
+            $this->setRawAttributes($row->getAttributes(), true);
+        });
     }
 
     /** @param Builder<self> $query */

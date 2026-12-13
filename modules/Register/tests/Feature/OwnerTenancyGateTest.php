@@ -115,3 +115,35 @@ it('records an owner change and marks it checked once, audited without names', f
         expect($summary)->not->toContain('Olive')->not->toContain('Tessa')->not->toContain('Ownerton')->not->toContain('Tenantson');
     }
 });
+
+it('keeps the first check when two stale copies are checked', function () {
+    $owner = Contact::factory()->inGroup('residents')->create();
+    $first = Contact::factory()->inGroup('admin-team')->create();
+    $second = Contact::factory()->inGroup('admin-team')->create();
+    $change = OwnerChange::record($this->lot, $owner, 'moved_in');
+
+    $a = OwnerChange::find($change->id);
+    $b = OwnerChange::find($change->id);
+    $a->markChecked($first);
+    $b->markChecked($second);
+
+    expect($change->fresh()->checked_by)->toBe($first->id)
+        ->and($b->checked_by)->toBe($first->id)
+        ->and(DB::table('audit_entries')->where('subject_type', $change->getMorphClass())->where('summary', "Owner change #{$change->id} checked")->count())->toBe(1);
+});
+
+it('counts an ownership that starts today', function () {
+    $owner = Contact::factory()->inGroup('residents')->create();
+    owns($owner, $this->lot, ['owned_from' => '2027-01-20']);
+
+    expect(app(OwnerTenancies::class)->mayManage($owner, $this->lot))->toBeTrue();
+});
+
+it('does not overlap a stay that ends the day the ownership starts', function () {
+    $owner = Contact::factory()->inGroup('residents')->create();
+    owns($owner, $this->lot, ['owned_from' => '2023-01-01']);
+    $household = Household::factory()->create(['lot_id' => $this->lot->id]);
+    $stay = Occupancy::factory()->create(['household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2022-01-01', 'moved_out' => '2023-01-01']);
+
+    expect(app(OwnerTenancies::class)->overlapsOwnership($owner, $stay))->toBeFalse();
+});
