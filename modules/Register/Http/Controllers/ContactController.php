@@ -15,6 +15,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Contacts\LoginEmailRule;
+use Modules\Core\Http\Controllers\RemovalController;
 use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Logins\LastSystemAdmin;
 use Modules\Core\Models\AccessGroup;
@@ -57,6 +58,19 @@ class ContactController extends Controller
 
     public function show(Request $request, int $contact)
     {
+        $found = Contact::query()->findOrFail($contact);
+        // A removed person keeps a bare page for those who see the register, so links in history still open (#76).
+        if ($found->isRemoved()) {
+            abort_unless(Gate::allows('view-contacts'), 404);
+
+            return view('register::contacts.removed', ['contact' => $found]);
+        }
+        // A withdrawn contact is gone from the register, but its data may still be asked to go (#76).
+        if ($found->withdrawn_at !== null) {
+            abort_unless(Gate::allows('remove-personal-data'), 404);
+
+            return view('register::contacts.withdrawn', ['contact' => $found, 'removalPanel' => RemovalController::panel($found, $request->user())]);
+        }
         $contact = Contact::current()->findOrFail($contact);
         // Whoever sees the register, the person themselves, or someone who looks after them.
         Gate::authorize('see-person', $contact);
@@ -84,6 +98,7 @@ class ContactController extends Controller
             'showBirthDate' => $isSelf || Gate::allows('view-birthdates'),
             // The log-in and the notes are for staff.
             'showStaff' => Gate::allows('view-contacts'),
+            'removalPanel' => RemovalController::panel($contact, $viewer),
         ]);
     }
 
@@ -124,6 +139,7 @@ class ContactController extends Controller
     {
         Gate::authorize('edit-register');
         $contact = Contact::current()->findOrFail($contact);
+        abort_if($contact->isRemovalWaiting(), 422, Contact::REMOVAL_WAITING);
 
         return view('register::contacts.edit', [
             'contact' => $contact,
@@ -136,6 +152,8 @@ class ContactController extends Controller
     {
         Gate::authorize('edit-register');
         $contact = Contact::current()->findOrFail($contact);
+        // Phones, notes and group memberships of someone being removed are not typed back in (#76).
+        abort_if($contact->isRemovalWaiting(), 422, Contact::REMOVAL_WAITING);
 
         $data = $this->validated($request, $contact);
         $groups = $request->validate([
@@ -264,7 +282,7 @@ class ContactController extends Controller
      */
     private function carerChoices(Contact $contact): Collection
     {
-        return Contact::current()->where('id', '!=', $contact->id)
+        return Contact::offerable()->where('id', '!=', $contact->id)
             ->where(fn ($q) => $q->whereNull('organisation_name')->orWhere('organisation_name', ''))
             ->orderBy('last_name')->orderBy('first_name')->get();
     }

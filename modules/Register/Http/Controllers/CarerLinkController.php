@@ -22,9 +22,10 @@ class CarerLinkController extends Controller
     {
         Gate::authorize('edit-register');
         $person = Contact::current()->findOrFail($contact);
+        abort_if($person->isRemovalWaiting(), 422, Contact::REMOVAL_WAITING);
 
         $data = $request->validate([
-            'carer_contact_id' => ['required', 'integer', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')],
+            'carer_contact_id' => ['required', 'integer', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')->whereNull('removed_at')->whereNotIn('id', Contact::waitingRemovalIds())],
             'from' => ['required', 'date_format:Y-m-d'],
         ], [
             'carer_contact_id.required' => 'Pick the carer or parent.',

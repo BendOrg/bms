@@ -8,6 +8,7 @@ use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\IpBlock;
+use Modules\Core\Models\RemovalRequest;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\ElectricityAgreement;
@@ -34,6 +35,9 @@ uses(RefreshDatabase::class);
  * later is walked too, so it cannot be forgotten.
  */
 
+/** Anyone may ask for their own data to be removed (#76): the one change a read-only log-in may make, and only about themself. */
+const SWEEP_OWN_REQUEST = ['POST me/removal'];
+
 /** Routes either may use, with the reason. They are still walked, and must change nothing. */
 const SWEEP_ALLOWED = [
     // Everyone signs out.
@@ -57,6 +61,9 @@ function sweepParameters(Contact $actor): array
     $block = new IpBlock;
     $block->forceFill(['ip_address' => '203.0.113.9', 'failures' => 10, 'blocked_until' => now()->addHour()])->save();
     $signature = PolicySignature::factory()->create(['household_id' => $household->id]);
+    $removalPerson = Contact::factory()->create();
+    $removal = new RemovalRequest;
+    $removal->forceFill(['contact_id' => $removalPerson->id, 'asked_at' => now(), 'asked_how' => 'on_page', 'asked_by' => $removalPerson->id, 'status' => 'asked'])->save();
     $project = Project::factory()->create();
     $task = Task::factory()->create(['project_id' => $project->id, 'approved_by' => null, 'approved_at' => null]);
     // The actor's own board job and entry: object rules that say "the poster" or "the worker" still need the ability.
@@ -67,6 +74,7 @@ function sweepParameters(Contact $actor): array
         'group' => StarterGroups::ensure('residents')->key,
         'contact' => Contact::factory()->create()->id,
         'block' => $block->id,
+        'removal' => $removal->id,
         'key' => null, // set per route: a policy key or a module key
         'number' => 1,
         'link' => CarerLink::factory()->create()->id,
@@ -127,7 +135,12 @@ it('refuses every change to an Auditors member and to a log-in in no access grou
         // hide a route that checks nothing once the form is right.
         $label = "{$method} {$uri}";
         $status = $response->status();
-        if ($changed) {
+        if (in_array($label, SWEEP_OWN_REQUEST, true)) {
+            // Allowed to change, but only the actor's own request.
+            if ($response->status() >= 400 || AuditEntry::query()->where('action', '!=', 'logout')->count() - $before !== 1) {
+                $problems[] = "{$label} did not record exactly the actor's own request";
+            }
+        } elseif ($changed) {
             $problems[] = "{$label} answered {$status} and wrote an audit entry";
         } elseif ($status !== 403 && ! array_key_exists($label, SWEEP_ALLOWED)) {
             $problems[] = "{$label} answered {$status}, not 403";

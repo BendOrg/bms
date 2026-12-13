@@ -37,16 +37,19 @@
                 <tr data-entry="{{ $entry->seq }}">
                     <td>{{ $entry->seq }}</td>
                     <td class="whitespace-nowrap">{{ $entry->happened_at->format('Y-m-d H:i:s') }}</td>
-                    <td>{{ $entry->user_name ?? 'System' }}@if ($entry->user_name !== null && $entry->current_name !== null && $entry->current_name !== $entry->user_name) <span class="text-bend-soft">(now {{ $entry->current_name }})</span>@endif</td>
+                    @php($actor = $entry->actorShown() ?? $entry->current_name)
+                    <td>{{ $actor ?? 'System' }}@if ($actor !== null && $entry->current_name !== null && $entry->current_name !== $actor) <span class="text-bend-soft">(now {{ $entry->current_name }})</span>@endif</td>
                     <td>{{ $entry->module }}</td>
                     <td>{{ $entry->action }}</td>
                     <td>
-                        {{ $entry->summary }}
-                        @if ($entry->before_values !== null || $entry->after_values !== null)
+                        {{ $entry->text() }}
+                        @php($before = $entry->beforeShown())
+                        @php($after = $entry->afterShown())
+                        @if ($before !== null || $after !== null)
                             <details class="mt-1 text-xs text-bend-soft">
                                 <summary class="cursor-pointer">Before and after</summary>
-                                @if ($entry->before_values !== null)<div>Before: <code class="break-all">{{ json_encode($entry->before_values, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</code></div>@endif
-                                @if ($entry->after_values !== null)<div>After: <code class="break-all">{{ json_encode($entry->after_values, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</code></div>@endif
+                                @if ($before !== null)<div>Before: <code class="break-all">{{ json_encode($before, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</code></div>@endif
+                                @if ($after !== null)<div>After: <code class="break-all">{{ json_encode($after, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</code></div>@endif
                             </details>
                         @endif
                     </td>

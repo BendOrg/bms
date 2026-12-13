@@ -21,6 +21,9 @@ class PaperSheet extends Model
 
     protected string $auditModule = 'workhours';
 
+    /** Set while the files are wiped on a removal, so the entry says why the path went. */
+    public bool $removedWithPersonalData = false;
+
     protected static function newFactory(): PaperSheetFactory
     {
         return PaperSheetFactory::new();
@@ -44,5 +47,10 @@ class PaperSheet extends Model
     public function entries(): HasMany
     {
         return $this->hasMany(Entry::class);
+    }
+
+    public function auditSummary(string $action): string
+    {
+        return $this->removedWithPersonalData ? 'Paper sheet #'.$this->getKey().' removed with personal data' : class_basename($this).' #'.$this->getKey().' '.($action === 'create' ? 'created' : 'changed');
     }
 }

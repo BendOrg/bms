@@ -19,6 +19,9 @@ class Abilities
             new AbilityDefinition('manage-ip-blocks', 'core', 'Lift blocked addresses', 'See the internet addresses blocked after failed log-ins, and lift a block early.', true),
             new AbilityDefinition('view-access-groups', 'core', 'See the access groups', 'See the access groups, what each may do, and who is in them.', false),
             new AbilityDefinition('manage-group-members', 'core', 'Add and remove group members', 'Put people into any access group, or take them out of one.', true),
+            new AbilityDefinition('remove-personal-data', 'core', 'Remove a person\'s data', 'Record a request to remove a person\'s data, prepare it, or confirm one someone else prepared.', true),
+            new AbilityDefinition('confirm-bills-settled', 'core', 'Say a person\'s bills are settled', 'Record that every bill of a person whose data is to be removed is paid or written off.', true),
+            new AbilityDefinition('view-removals', 'core', 'See the removal requests', 'See the requests to remove people\'s data and where each stands.', false),
             new AbilityDefinition('edit-my-details', 'core', 'Change my own details', 'Change one\'s own details, groups and stays on My details, and those of a person one looks after.', true),
         );
     }

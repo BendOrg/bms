@@ -54,7 +54,7 @@ class PaperSheetController extends Controller
         Gate::authorize('manage-paper-sheets');
 
         $data = $request->validate([
-            'contact_id' => ['required', Rule::exists('contacts', 'id')->whereNull('withdrawn_at'), function (string $attribute, mixed $value, Closure $fail) {
+            'contact_id' => ['required', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')->whereNull('removed_at')->whereNotIn('id', Contact::waitingRemovalIds()), function (string $attribute, mixed $value, Closure $fail) {
                 if (Contact::query()->find((int) $value)?->isOrganisation()) {
                     $fail('A paper sheet belongs to a person, not an organisation.');
                 }
@@ -231,7 +231,7 @@ class PaperSheetController extends Controller
         $person = null;
         $requested = $request->query('person');
         if (is_string($requested) && $requested !== '') {
-            $person = is_numeric($requested) ? Contact::query()->whereNull('withdrawn_at')->people()->find((int) $requested) : null;
+            $person = is_numeric($requested) ? Contact::current()->people()->find((int) $requested) : null;
             abort_if($person === null, 404);
             $own = $user->id === $person->id;
             // A current carer prints the sheet of the person they look after; a leaving user only their own.
@@ -263,6 +263,6 @@ class PaperSheetController extends Controller
     /** @return Collection<int, Contact> */
     private function people(): Collection
     {
-        return Contact::query()->whereNull('withdrawn_at')->people()->orderBy('first_name')->orderBy('last_name')->get();
+        return Contact::offerable()->people()->orderBy('first_name')->orderBy('last_name')->get();
     }
 }

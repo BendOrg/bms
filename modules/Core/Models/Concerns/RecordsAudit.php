@@ -15,6 +15,10 @@ use Modules\Core\Audit\AuditTrail;
  * never written to the trail, and `protected array $auditMasked` with
  * attributes (birth dates) whose value is never written but whose presence is:
  * the trail records the string `set` when there is a value, `null` when not.
+ * `protected array $auditPersonal` lists attributes (names, emails, addresses)
+ * whose values are personal text: the entry holds `{before.<field>}` or
+ * `{after.<field>}` and the value goes to the audit side table, belonging to
+ * auditPersonOwner(), so it can be wiped when that person is removed.
  *
  * @mixin Model
  */
@@ -25,13 +29,16 @@ trait RecordsAudit
     public static function bootRecordsAudit(): void
     {
         static::created(function (self $model) {
+            $personal = [];
+            $after = $model->auditPersonalSlots($model->auditable($model->getAttributes()), 'after', $personal);
             AuditTrail::record(
                 $model->auditModuleName(),
                 'create',
                 $model->auditSummary('create'),
                 $model,
                 null,
-                $model->auditable($model->getAttributes()),
+                $after,
+                $personal,
             );
         });
 
@@ -59,6 +66,10 @@ trait RecordsAudit
             }
             $before = $model->auditable($before);
 
+            $personal = [];
+            $before = $model->auditPersonalSlots($before, 'before', $personal);
+            $after = $model->auditPersonalSlots($after, 'after', $personal);
+
             AuditTrail::record(
                 $model->auditModuleName(),
                 'update',
@@ -66,6 +77,7 @@ trait RecordsAudit
                 $model,
                 $before,
                 $after,
+                $personal,
             );
         });
     }
@@ -92,6 +104,41 @@ trait RecordsAudit
         };
 
         return class_basename($this).' #'.$this->getKey().' '.$verb;
+    }
+
+    /** Whose personal text this record holds, for wiping it when they are removed. */
+    public function auditPersonOwner(): ?int
+    {
+        $id = $this->getAttribute('contact_id');
+
+        return $id === null ? null : (int) $id;
+    }
+
+    /**
+     * Moves the personal fields among $values into slots ("{$side}.<field>"), leaving the
+     * placeholder in their place. An empty value is not personal and stays.
+     *
+     * @param  array<string, mixed>  $values
+     * @param  array<string, array{contact: ?int, value: string}>  $personal
+     * @return array<string, mixed>
+     */
+    protected function auditPersonalSlots(array $values, string $side, array &$personal): array
+    {
+        $fields = property_exists($this, 'auditPersonal') ? $this->auditPersonal : [];
+        foreach ($fields as $key) {
+            if (! array_key_exists($key, $values) || $values[$key] === null || $values[$key] === '') {
+                continue;
+            }
+            $value = $values[$key];
+            $slot = "{$side}.{$key}";
+            $personal[$slot] = [
+                'contact' => $this->auditPersonOwner(),
+                'value' => is_scalar($value) || $value instanceof \Stringable ? (string) $value : json_encode($value, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            ];
+            $values[$key] = '{'.$slot.'}';
+        }
+
+        return $values;
     }
 
     /**

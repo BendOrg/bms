@@ -9,11 +9,13 @@ use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Policies\PolicyDefinition;
 use Modules\Core\Policies\PolicyRegistry;
+use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Settings\SettingRegistry;
 use Modules\WorkHours\Access\WorkHoursAbilities;
 use Modules\WorkHours\Console\MintPeriods;
 use Modules\WorkHours\Entries\RecordingWindow;
+use Modules\WorkHours\Privacy\WorkHoursPersonalData;
 use Modules\WorkHours\Settings\WorkHoursSettings;
 
 class WorkHoursServiceProvider extends ServiceProvider
@@ -27,6 +29,7 @@ class WorkHoursServiceProvider extends ServiceProvider
     public function boot(): void
     {
         WorkHoursAbilities::register($this->app->make(AbilityRegistry::class));
+        $this->app->make(PersonalDataRegistry::class)->add(new WorkHoursPersonalData);
 
         $this->app->make(ModuleRegistry::class)->define(new ModuleDefinition(
             key: 'workhours',

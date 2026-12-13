@@ -27,7 +27,7 @@ class OwnershipController extends Controller
         return view('register::ownership.create', [
             'lot' => $lot,
             'owners' => LotOwner::current()->where('lot_id', $lot->id)->whereNull('owned_to')->with('contact')->get(),
-            'contacts' => Contact::current()->orderByRaw('coalesce(organisation_name, last_name)')->orderBy('last_name')->orderBy('first_name')->get(),
+            'contacts' => Contact::offerable()->orderByRaw('coalesce(organisation_name, last_name)')->orderBy('last_name')->orderBy('first_name')->get(),
             'today' => now()->timezone('Australia/Sydney')->toDateString(),
         ]);
     }
@@ -44,7 +44,7 @@ class OwnershipController extends Controller
         $data = $request->validate([
             'mode' => ['required', Rule::in(['replace', 'add'])],
             'owner_kind' => ['required', Rule::in(['existing', 'new_organisation'])],
-            'contact_id' => ['required_if:owner_kind,existing', 'nullable', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')],
+            'contact_id' => ['required_if:owner_kind,existing', 'nullable', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')->whereNull('removed_at')->whereNotIn('id', Contact::waitingRemovalIds())],
             'organisation_name' => ['required_if:owner_kind,new_organisation', 'nullable', 'string', 'max:120'],
             'first_name' => ['required_if:owner_kind,new_organisation', 'nullable', 'string', 'max:100'],
             'last_name' => ['required_if:owner_kind,new_organisation', 'nullable', 'string', 'max:100'],
@@ -196,6 +196,8 @@ class OwnershipController extends Controller
 
         $chosen = DB::transaction(function () use ($lot, $owner) {
             $chosen = LotOwner::currentOwnersOf($lot->id)->with('contact')->lockForUpdate()->findOrFail($owner);
+            // Someone being removed receives no more invoices (#76).
+            abort_if($chosen->contact->isRemovalWaiting(), 422, Contact::REMOVAL_WAITING);
             LotOwner::moveInvoiceTickTo($chosen);
 
             return $chosen;

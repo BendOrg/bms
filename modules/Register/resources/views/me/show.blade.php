@@ -132,6 +132,32 @@
         </x-card>
     </div>
 
+    {{-- Anyone may ask for their own data to go, the read-only auditor included. --}}
+        <x-collapsible-section tone="amber" id="removal" :open="$errors->has('removal') || $errors->has('reason')">
+        <x-slot:heading>{{ $isSelf ? 'Remove my data' : 'Remove '.$person->name."'s data" }}</x-slot:heading>
+        <x-card tone="amber">
+            <div class="flex flex-col gap-3 text-sm">
+                @if ($removalRequest)
+                    <p>{{ $isSelf ? 'Your' : 'The' }} request is number {{ $removalRequest->id }}. @if ($removalRequest->status === 'waiting') It is confirmed; the rest is wiped when the bills are settled and the roll keeping period has passed. @else An officer will deal with it. @endif</p>
+                    @if ($mayWithdrawRemoval && in_array($removalRequest->status, ['asked', 'prepared'], true))
+                        <form method="POST" action="/removals/{{ $removalRequest->id }}/withdraw" class="flex flex-wrap items-end gap-2">
+                            @csrf
+                            <x-input name="reason" label="Changed your mind? Say why" required maxlength="200" :error="$errors->first('reason')" />
+                            <x-button variant="secondary">Withdraw the request</x-button>
+                        </form>
+                    @endif
+                @else
+                    <p>If you ask, two officers of Bend check that nothing stops it and carry it out. Your log-in, phones, birth date and notes go at once. Your name, email and address go when every bill is settled, and once Bend has no duty to keep your roll data. Bend must keep the roll data (who lived and owned here, and when) for some years after you leave the NA Roll. Bills come first: anything you owe is settled before your data goes. It cannot be undone.</p>
+                    <form method="POST" action="{{ $isSelf ? '/me/removal' : '/contacts/'.$person->id.'/removal' }}" class="flex flex-wrap items-end gap-3">
+                        @csrf
+                        <label class="flex items-center gap-2"><input type="checkbox" required> I understand, and I want {{ $isSelf ? 'my' : $person->first_name."'s" }} data removed.</label>
+                        <x-button variant="danger">Ask Bend to remove {{ $isSelf ? 'my' : $person->first_name."'s" }} data</x-button>
+                    </form>
+                @endif
+            </div>
+        </x-card>
+        </x-collapsible-section>
+
     @if ($looksAfter->isNotEmpty())
         <x-section-heading tone="teal">People you look after</x-section-heading>
         <ul class="mt-2 list-disc pl-5">

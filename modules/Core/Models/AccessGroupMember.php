@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
+use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Database\Factories\AccessGroupMemberFactory;
 use Modules\Core\Models\Concerns\RecordsAudit;
 
@@ -64,10 +65,9 @@ class AccessGroupMember extends Model
 
     public function auditSummary(string $action): string
     {
-        $group = $this->group?->name ?? "Group #{$this->access_group_id}";
-        $person = Contact::find($this->contact_id)?->name ?? "contact #{$this->contact_id}";
+        $group = AuditTrail::freeText($this->group?->name ?? "Group #{$this->access_group_id}");
 
-        return "{$person} was added to {$group} by ".($this->added_by === null ? 'BMS' : Contact::find($this->added_by)?->name).'.';
+        return "{contact:{$this->contact_id}} was added to {$group} by ".($this->added_by === null ? 'BMS' : "{contact:{$this->added_by}}").'.';
     }
 
     /** Withdraws the membership, saying who did it (null: BMS). */
@@ -79,6 +79,6 @@ class AccessGroupMember extends Model
 
     public function withdrawalSummary(string $reason): string
     {
-        return "{$this->contact->name} was removed from {$this->group->name} by ".($this->actor?->name ?? 'BMS').": {$reason}";
+        return "{contact:{$this->contact_id}} was removed from ".AuditTrail::freeText((string) $this->group->name).' by '.($this->actor?->auditRef() ?? 'BMS').": {$reason}";
     }
 }

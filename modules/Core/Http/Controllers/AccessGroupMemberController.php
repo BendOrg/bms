@@ -22,6 +22,9 @@ class AccessGroupMemberController extends Controller
     public function add(Request $request, string $group): RedirectResponse
     {
         [$group, $person] = $this->checked($request, $group);
+        if ($person->isRemovalWaiting()) {
+            throw ValidationException::withMessages(['contact_id' => Contact::REMOVAL_WAITING]);
+        }
         // Only a log-in can use what a group gives; a leaving user is in no group.
         if (! in_array($person->login, [LoginKind::User, LoginKind::SystemAdmin], true)) {
             throw ValidationException::withMessages(['contact_id' => "{$person->name} has no log-in, so they cannot join an access group."]);

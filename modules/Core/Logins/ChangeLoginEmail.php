@@ -39,7 +39,8 @@ class ChangeLoginEmail
             DB::transaction(function () use ($user, $new, $old, $actor) {
                 $user->email = $new;
                 $user->save();
-                AuditTrail::record('core', 'email_change', "{$actor->name} changed {$user->name}'s log-in email.", $user, ['email' => $old], ['email' => $new]);
+                AuditTrail::record('core', 'email_change', "{$actor->auditRef()} changed {$user->auditRef()}'s log-in email.", $user, ['email' => '{old}'], ['email' => '{new}'],
+                    AuditTrail::contactEmailSlot($user, 'old', (string) $old) + AuditTrail::contactEmailSlot($user, 'new', $new));
             });
         } catch (UniqueConstraintViolationException) {
             // Another log-in took the address between the check and the save.
@@ -52,7 +53,8 @@ class ChangeLoginEmail
             try {
                 Mail::to($old)->send(new LoginEmailChanged($user->name, $new));
             } catch (\Throwable $e) {
-                AuditTrail::record('core', 'email_notice_failed', "Email-change notice to {$old} failed (".$e::class.').', $user);
+                AuditTrail::record('core', 'email_notice_failed', 'Email-change notice to {old} failed ('.$e::class.').', $user,
+                    personal: AuditTrail::contactEmailSlot($user, 'old', (string) $old));
             }
 
             // An invitation that went to a mistyped address is sent again to the corrected one.
@@ -60,7 +62,8 @@ class ChangeLoginEmail
                 if (app(InviteUser::class)->send($user, $actor)) {
                     $user->invited_at = now();
                     $user->save();
-                    AuditTrail::record('core', 'invite_resent', "{$actor->name} sent {$user->name} ({$user->email}) a new invitation.", $user);
+                    AuditTrail::record('core', 'invite_resent', "{$actor->auditRef()} sent {$user->auditRef()} ({email}) a new invitation.", $user,
+                        personal: AuditTrail::contactEmailSlot($user));
                 } else {
                     $this->resendFailed = true;
                 }

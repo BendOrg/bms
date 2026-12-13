@@ -21,6 +21,9 @@ class BoardJob extends Model
 
     protected string $auditModule = 'workhours';
 
+    /** Set while the files are wiped on a removal, so the entry says why the path went. */
+    public bool $removedWithPersonalData = false;
+
     protected static function newFactory(): BoardJobFactory
     {
         return BoardJobFactory::new();
@@ -73,5 +76,10 @@ class BoardJob extends Model
         $hours = $this->claimEntry?->hours;
 
         return $this->est_hours !== null && $hours !== null && $hours > $this->est_hours;
+    }
+
+    public function auditSummary(string $action): string
+    {
+        return $this->removedWithPersonalData ? 'Board job #'.$this->getKey().' removed with personal data' : class_basename($this).' #'.$this->getKey().' '.($action === 'create' ? 'created' : 'changed');
     }
 }

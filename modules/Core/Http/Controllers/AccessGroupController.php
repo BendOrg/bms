@@ -60,7 +60,7 @@ class AccessGroupController extends Controller
             'isAdmin' => $request->user()->isSystemAdmin(),
             'canManage' => $canManage,
             // Anyone with a log-in that is switched on who is not already in the group, and never the viewer themselves.
-            'candidates' => $canManage ? Contact::current()
+            'candidates' => $canManage ? Contact::offerable()
                 ->whereIn('login', [LoginKind::User->value, LoginKind::SystemAdmin->value])
                 ->where('active', true)
                 ->whereNotIn('id', $members->pluck('contact_id'))

@@ -22,7 +22,7 @@ class EnsureActive
                 ! $user->hasLogin() => 'taken away',
                 default => 'switched off',
             };
-            AuditTrail::record('core', 'logout_forced', "{$user->name} was logged out because the log-in is {$reason}.", $user);
+            AuditTrail::record('core', 'logout_forced', "{$user->auditRef()} was logged out because the log-in is {$reason}.", $user);
             Auth::guard()->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

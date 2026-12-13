@@ -64,7 +64,7 @@ A person's abilities are worked out once per request and kept for the rest of it
 
 `contacts.access_level` is replaced by `contacts.login`, with four values: `none` (no log-in), `user`, `system_admin` and `leaving_user`. Today's "Former resident" is renamed `leaving_user`, so that the name says what it is: a log-in that will soon be switched off. A leaving user signs in to their own pages only, as former residents do today, and is in no access groups. An organisation can still never have a log-in.
 
-Only a system admin sets the log-in flag: giving someone a log-in, making them a system admin or a user, and ending a log-in. The one exception is `leaving_user`, which the nightly leavers job also sets (see "Leaving users" below). Nobody can change their own log-in flag. BMS refuses to remove the last system admin, so nobody can lock everyone out.
+Only a system admin sets the log-in flag: giving someone a log-in, making them a system admin or a user, and ending a log-in. There are two exceptions. The nightly leavers job also sets `leaving_user` (see "Leaving users" below). And a confirmed removal of a person's data ends that person's log-in, which BMS does itself. Nobody can change their own log-in flag. BMS refuses to remove the last system admin, so nobody can lock everyone out.
 
 ### What if the system admins are locked out?
 

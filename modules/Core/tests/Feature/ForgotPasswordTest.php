@@ -36,7 +36,7 @@ it('sends a link that sets the password', function () {
 
     $this->post('/password/set', ['token' => $token, 'email' => $query['email'], 'password' => 'a-long-enough-pass', 'password_confirmation' => 'a-long-enough-pass'])
         ->assertRedirect('/login');
-    expect(AuditEntry::query()->where('action', 'password_forgot_sent')->sole()->summary)->toBe("A forgot-password link was sent to {$user->email}.");
+    expect(AuditEntry::query()->where('action', 'password_forgot_sent')->sole()->text())->toBe("A forgot-password link was sent to {$user->email}.");
 });
 
 it('frees the window and audits when the job fails outside its own handling', function () {
@@ -115,7 +115,7 @@ it('queues a link for each kind of working log-in', function (string $state) {
 
     Queue::assertPushed(SendForgotLink::class, fn ($job) => $job->contactId === $login->id);
     $entry = AuditEntry::query()->where('action', 'password_forgot_requested')->sole();
-    expect($entry->summary)->toBe("Forgot-password link requested for {$login->email}.");
+    expect($entry->text())->toBe("Forgot-password link requested for {$login->email}.");
 })->with(['user' => '', 'system admin' => 'systemAdmin', 'leaving user' => 'leavingUser']);
 
 it('matches the email in other letters and spaces', function () {
@@ -139,7 +139,7 @@ it('gives the same answer and queues nothing for an email without a working log-
 
     Queue::assertNothingPushed();
     expect(forgotAudits('password_forgot_unknown'))->toBe(4)
-        ->and(AuditEntry::query()->where('action', 'password_forgot_unknown')->first()->summary)
+        ->and(AuditEntry::query()->where('action', 'password_forgot_unknown')->first()->text())
         ->toBe('Forgot-password request for nobody@example.test: no log-in.');
 });
 
@@ -163,7 +163,7 @@ it('queues one link per log-in in 15 minutes', function () {
 
     Queue::assertPushedTimes(SendForgotLink::class, 1);
     expect(forgotAudits('password_forgot_throttled'))->toBe(1)
-        ->and(AuditEntry::query()->where('action', 'password_forgot_throttled')->sole()->summary)
+        ->and(AuditEntry::query()->where('action', 'password_forgot_throttled')->sole()->text())
         ->toBe("Forgot-password request for {$login->email} within 15 minutes of the last one: no mail sent.");
 
     $this->travel(16)->minutes();

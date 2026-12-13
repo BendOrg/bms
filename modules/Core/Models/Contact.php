@@ -51,6 +51,9 @@ class Contact extends Authenticatable
     /** The audit trail records only that a birth date is set, never the date. */
     protected array $auditMasked = ['birth_date'];
 
+    /** Kept beside the audit trail, so they can be wiped when the person is removed. */
+    protected array $auditPersonal = ['first_name', 'last_name', 'organisation_name', 'email', 'login_email', 'address', 'phone', 'mobile', 'notes'];
+
     protected static function newFactory(): ContactFactory
     {
         return ContactFactory::new();
@@ -82,6 +85,7 @@ class Contact extends Authenticatable
             'details_confirmed_at' => 'datetime',
             'withdrawn_at' => 'datetime',
             'left_on' => 'date',
+            'removed_at' => 'datetime',
         ];
     }
 
@@ -92,6 +96,9 @@ class Contact extends Authenticatable
     protected function name(): Attribute
     {
         return Attribute::get(function (mixed $value, array $attributes) {
+            if (($attributes['removed_at'] ?? null) !== null) {
+                return $this->removedName();
+            }
             $person = trim(($attributes['first_name'] ?? '').' '.($attributes['last_name'] ?? ''));
             $organisation = trim((string) ($attributes['organisation_name'] ?? ''));
 
@@ -106,6 +113,9 @@ class Contact extends Authenticatable
     protected function listName(): Attribute
     {
         return Attribute::get(function (mixed $value, array $attributes) {
+            if (($attributes['removed_at'] ?? null) !== null) {
+                return $this->removedName();
+            }
             $first = trim((string) ($attributes['first_name'] ?? ''));
             $last = trim((string) ($attributes['last_name'] ?? ''));
             $organisation = trim((string) ($attributes['organisation_name'] ?? ''));
@@ -115,6 +125,59 @@ class Contact extends Authenticatable
 
             return $first === '' ? $last : ($last === '' ? $first : "{$last}, {$first}");
         });
+    }
+
+    /** Whether the person's data was removed on their request: the record stays, de-identified. */
+    public function isRemoved(): bool
+    {
+        return $this->removed_at !== null;
+    }
+
+    /** What every list and history shows in place of a removed person's name. */
+    private function removedName(): string
+    {
+        return 'Removed person '.$this->getKey();
+    }
+
+    /**
+     * Only contacts that are neither withdrawn nor removed: what pickers, searches and the contacts list
+     * offer. History reaches a removed contact through its own links and shows "Removed person 123".
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeCurrent(Builder $query): void
+    {
+        $query->whereNull($this->qualifyColumn('withdrawn_at'))->whereNull($this->qualifyColumn('removed_at'));
+    }
+
+    /**
+     * Current contacts that may be offered for a new link, hours entry or sheet: not someone whose removal
+     * is confirmed and only waiting for the roll period or the bills (#76). They stay visible in records.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeOfferable(Builder $query): void
+    {
+        $query->current()->whereNotIn($this->qualifyColumn('id'), self::waitingRemovalIds());
+    }
+
+    /**
+     * The contacts whose removal is confirmed but waiting.
+     *
+     * @return list<int>
+     */
+    public static function waitingRemovalIds(): array
+    {
+        return RemovalRequest::query()->where('status', RemovalRequest::WAITING)->pluck('contact_id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    /** What a page says when it refuses to change someone whose removal is confirmed and waiting. */
+    public const REMOVAL_WAITING = 'This person\'s data is being removed, so nothing more can be added to their record.';
+
+    /** Whether the contact's removal is confirmed and waiting for the bills or the roll keeping period (#76). */
+    public function isRemovalWaiting(): bool
+    {
+        return RemovalRequest::query()->where('contact_id', $this->id)->where('status', RemovalRequest::WAITING)->exists();
     }
 
     /** Whether the contact has a log-in: any kind but None. A switched-off log-in is still a log-in. */
@@ -135,6 +198,18 @@ class Contact extends Authenticatable
         return $this->login === LoginKind::LeavingUser;
     }
 
+    /** The contact's own text in the audit trail is theirs. */
+    public function auditPersonOwner(): ?int
+    {
+        return $this->id;
+    }
+
+    /** A token for audit summaries: the trail shows the contact's name at the time, until they are removed. */
+    public function auditRef(): string
+    {
+        return '{contact:'.$this->id.'}';
+    }
+
     /**
      * Withdraws the contact. One that has a log-in loses it first (kind None), so a withdrawn contact
      * never holds a log-in and its email no longer counts against another log-in's. Every access-group
@@ -150,7 +225,7 @@ class Contact extends Authenticatable
                 $old = $this->login;
                 $this->login = LoginKind::None;
                 $this->save();
-                AuditTrail::record('core', 'login_change', "{$this->name}'s log-in ({$old->label()}) was removed because the contact is withdrawn.", $this,
+                AuditTrail::record('core', 'login_change', "{$this->auditRef()}'s log-in ({$old->label()}) was removed because the contact is withdrawn.", $this,
                     ['login' => $old->value], ['login' => LoginKind::None->value]);
             }
             $by = Auth::user();

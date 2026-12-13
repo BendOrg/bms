@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Models\Exemption;
 
@@ -17,7 +18,7 @@ class ExemptionController extends Controller
 
         return view('workhours::exemptions.index', [
             'exemptions' => Exemption::query()->with('contact')->orderByRaw('withdrawn_at is not null')->orderByDesc('from_date')->orderByDesc('id')->get(),
-            'people' => Contact::query()->whereNull('withdrawn_at')->people()->orderBy('first_name')->orderBy('last_name')->get(),
+            'people' => Contact::offerable()->people()->orderBy('first_name')->orderBy('last_name')->get(),
         ]);
     }
 
@@ -26,7 +27,7 @@ class ExemptionController extends Controller
         Gate::authorize('manage-exemptions');
 
         $data = $request->validate([
-            'contact_id' => ['required', 'integer', 'exists:contacts,id,withdrawn_at,NULL', function (string $attribute, mixed $value, Closure $fail) {
+            'contact_id' => ['required', 'integer', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')->whereNull('removed_at')->whereNotIn('id', Contact::waitingRemovalIds()), function (string $attribute, mixed $value, Closure $fail) {
                 if (Contact::query()->find((int) $value)?->isOrganisation()) {
                     $fail('An organisation owes no hours, so it cannot be exempt. Pick a person.');
                 }

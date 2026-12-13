@@ -129,6 +129,18 @@ The same cron job sends the "Forgot your password?" mail. The page puts a job on
 
 The database user needs no special privileges beyond reading its own database (the dump runs with `--no-tablespaces`, because shared hosting users lack the PROCESS privilege). If `mysqldump` is not on the cron job's path, set `BACKUP_MYSQLDUMP` in the environment's `.env` to its full path. To check it works, run `php artisan bms:backup` over SSH once and look at `storage/backups/`.
 
+### Removing a person's data
+
+When someone asks for their data to be removed and two officers confirm the request, BMS wipes at once what may go at once: the log-in, phones, birth date, notes and files, and in the audit trail the phones, notes and IP addresses. Someone who was never on the NA Roll and never received bills is wiped completely there and then. For everyone else the name, email and address wait, and `php artisan core:finish-removals`, which the scheduler runs every day at 02:30, wipes them. It finishes a request only when its waits are over: Finance Team has said the bills are settled (and said so after the last work-hours period the person was in closed and after their final account was done), and the years the roll is kept have passed since the person left the roll. It works the keeping period out again each night from the setting in force, so raising the setting makes a request wait longer. A request still waiting is left alone.
+
+The scheduler cron job sends its output to `/dev/null`, so nobody sees what the job prints. What matters goes to the log, `storage/logs/laravel.log`, as well: a request the job cannot finish (`Removal request could not be finished`, with the request's number and the kind of error, never its message, which may hold the person's data) and the missing keeping period. The other requests still go on, and the command exits with a failure. A database error on a page is logged the same way, with its query but without the values in it.
+
+The keeping period is the setting `core.roll_keep_years` in the BMS Application Policy, a whole number of years from 1 to 100. It starts blank in production. A blank setting is never read as zero: the job leaves that request waiting and logs that the setting is not set. Someone with the right to settle policies must set it in an accepted version of the policy before any roll data is ever wiped.
+
+The log keeps what it is given until the file is deleted. So that it ages out like the backups, set `LOG_STACK=daily` and `LOG_DAILY_DAYS=30` in `.env`: the log then starts a new file each day and deletes files older than 30 days.
+
+Backups keep removed data until they age out. A person removed today is still in every backup made before today, and those backups are deleted after 30 days (`backup_keep_days`). Copies taken off the server (see below) are ours to delete by hand. If we restore a backup, we must check it for people removed since it was made and remove them again.
+
 ### Copy backups off the server
 
 A backup on the same server does not help if the server is lost. Copy `storage/backups/` somewhere else regularly: for example, download the folder over FTP or SFTP once a month, and keep the copies somewhere only the committee can reach. Backups hold real personal data on production, so treat them like the database itself.
@@ -220,7 +232,7 @@ If the officers are blocked themselves and nobody logged in can lift the block, 
 php artisan bms:lift-ip-block <address> "<reason>"
 ```
 
-The address is the one on the block, as the audit trail shows it (for IPv6, the `/64` range or any address in it). The command writes an audit entry like the page does.
+The address is the one on the block, as the audit trail shows it (for IPv6, the `/64` range or any address in it). The command writes an audit entry like the page does. Removing a person's data leaves blocks alone: the block keeps its address and stays in force, because once the person's sessions and the trail's links to them are wiped, nothing ties the address to them.
 
 The breached-password check asks Have I Been Pwned for the first five characters of the password's SHA-1 hash, never the password itself. If the service cannot be reached, Laravel lets the password through rather than stopping the resident; the length rule still applies.
 
@@ -251,6 +263,7 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
    - `APP_URL=https://phoenix.bend.org.au` (staging) or `https://bms.bend.org.au` (production). The forgot-password mail is built in the queue, where there is no browser request to take the address from, so its link uses `APP_URL`. If `APP_URL` is wrong, every forgot link points nowhere.
    - `APP_KEY` to the key from step 3.
    - `LOG_LEVEL=error`
+   - `LOG_STACK=daily` and `LOG_DAILY_DAYS=30`, so the log starts a file a day and deletes files older than 30 days, as the backups age out (see "Removing a person's data").
    - `DB_CONNECTION=mariadb` and `DB_HOST=localhost`
    - `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` for that environment's database (from step 2).
    - Mail (invitations are sent by email). In cPanel, Email Accounts, create a mailbox such as `bms@bend.org.au` and set its password there; keep the password out of this file. Then set `MAIL_MAILER=smtp`, `MAIL_HOST` to the mail host cPanel shows for that mailbox (its "Configure Mail Client" settings), `MAIL_PORT=465`, `MAIL_SCHEME=smtps` (SSL, port 465), `MAIL_USERNAME` to the full mailbox address, `MAIL_PASSWORD` to the mailbox password, and `MAIL_FROM_ADDRESS` to the same mailbox address.

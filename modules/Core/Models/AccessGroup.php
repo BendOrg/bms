@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use LogicException;
 use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Access\Access;
+use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Database\Factories\AccessGroupFactory;
 use Modules\Core\Models\Concerns\RecordsAudit;
 
@@ -161,18 +162,20 @@ class AccessGroup extends Model
 
     public function auditSummary(string $action): string
     {
+        // A group's name is typed text: its braces must not read as slots.
+        $name = AuditTrail::freeText((string) $this->name);
         if ($action !== 'update') {
-            return "Access group {$this->name} was made.";
+            return "Access group {$name} was made.";
         }
         $old = (string) $this->getRawOriginal('name');
 
         return $old === $this->name
-            ? "Access group {$this->name} has a new description."
-            : "Access group {$old} is now called {$this->name}.";
+            ? "Access group {$name} has a new description."
+            : 'Access group '.AuditTrail::freeText($old)." is now called {$name}.";
     }
 
     public function withdrawalSummary(string $reason): string
     {
-        return "Access group {$this->name} was withdrawn: {$reason}";
+        return 'Access group '.AuditTrail::freeText((string) $this->name)." was withdrawn: {$reason}";
     }
 }

@@ -402,7 +402,7 @@ it('edits a contact in place and keeps the old and new value in the audit trail'
     $person->refresh();
     expect($person->first_name)->toBe('New')->and($person->birth_date->toDateString())->toBe('1981-02-03')->and($person->notes)->toBe('Changed');
     $entry = AuditEntry::where('subject_id', $person->id)->where('action', 'update')->sole();
-    expect($entry->before_values['phone'])->toBe('111')->and($entry->after_values['phone'])->toBe('222');
+    expect($entry->beforeShown()['phone'])->toBe('111')->and($entry->afterShown()['phone'])->toBe('222');
 });
 
 it('renames an organisation, and refuses to make a contact with a log-in an organisation', function () {
@@ -446,7 +446,8 @@ it('withdraws a contact with a reason, never deletes', function () {
 
     $this->patch("/contacts/{$person->id}/withdraw", ['reason' => 'Added twice'])->assertRedirect('/contacts');
     expect($person->fresh()->withdrawn_at)->not->toBeNull()->and($person->fresh()->withdrawal_reason)->toBe('Added twice');
-    $this->get("/contacts/{$person->id}")->assertNotFound();
+    // Only an officer who removes personal data still opens it, and only for that (#76).
+    $this->get("/contacts/{$person->id}")->assertOk()->assertSee('Only their data can still be removed here.');
     $this->get("/contacts/{$person->id}/edit")->assertNotFound();
 });
 

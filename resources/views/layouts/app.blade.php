@@ -37,6 +37,7 @@
                             ['label' => 'Audit trail', 'href' => '/audit', 'ability' => 'view-audit', 'pattern' => null],
                             ['label' => 'Modules', 'href' => '/modules', 'ability' => 'view-modules', 'pattern' => null],
                             ['label' => 'Blocked addresses'.($blockedNow > 0 ? " ({$blockedNow})" : ''), 'href' => '/ip-blocks', 'ability' => 'manage-ip-blocks', 'pattern' => null],
+                            ['label' => 'Removals', 'href' => '/removals', 'ability' => 'view-removals', 'pattern' => null],
                             ['label' => 'Access groups', 'href' => '/access-groups', 'ability' => 'view-access-groups', 'pattern' => null],
                         ]);
                     @endphp
@@ -62,7 +63,7 @@
     <main class="mx-auto w-full max-w-[1180px] flex-1 px-4 py-6 sm:px-6">
         {{-- Every Admin page warns the system admins while they are only one, so that nobody is locked out. --}}
         @if (auth()->user()?->isSystemAdmin()
-            && request()->is('policies', 'policies/*', 'audit', 'audit/*', 'modules', 'modules/*', 'ip-blocks', 'ip-blocks/*', 'access-groups', 'access-groups/*')
+            && request()->is('policies', 'policies/*', 'audit', 'audit/*', 'modules', 'modules/*', 'ip-blocks', 'ip-blocks/*', 'access-groups', 'access-groups/*', 'removals')
             && \Modules\Core\Logins\LastSystemAdmin::count() === 1)
             <x-flash warn role="alert">BMS has only one system admin. Make a second one so that nobody is locked out.</x-flash>
         @endif

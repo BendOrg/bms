@@ -16,6 +16,7 @@ use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Access\Access;
 use Modules\Core\Console\Backup;
 use Modules\Core\Console\CheckAuditTrail;
+use Modules\Core\Console\FinishRemovals;
 use Modules\Core\Console\FirstLogin;
 use Modules\Core\Console\LiftIpBlock;
 use Modules\Core\Console\MakeSystemAdmin;
@@ -24,6 +25,9 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Policies\PolicyDefinition;
 use Modules\Core\Policies\PolicyRegistry;
+use Modules\Core\Privacy\CorePersonalData;
+use Modules\Core\Privacy\PersonalDataRegistry;
+use Modules\Core\Settings\SettingDefinition;
 use Modules\Core\Settings\SettingRegistry;
 
 /**
@@ -38,14 +42,29 @@ class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(PolicyRegistry::class);
         $this->app->singleton(SettingRegistry::class);
         $this->app->singleton(ModuleRegistry::class);
+        $this->app->singleton(PersonalDataRegistry::class);
     }
 
     public function boot(): void
     {
         Abilities::register($this->app->make(AbilityRegistry::class));
+        $this->app->make(PersonalDataRegistry::class)->add(new CorePersonalData);
 
         $this->app->make(PolicyRegistry::class)->declare(
             new PolicyDefinition('bms-application', 'core', 'BMS Application Policy'),
+        );
+        $this->app->make(SettingRegistry::class)->define(
+            new SettingDefinition(
+                key: 'core.roll_keep_years',
+                module: 'core',
+                policy: 'bms-application',
+                label: "Years to keep a person's roll data after they leave the NA Roll",
+                kind: 'number',
+                help: 'When someone on the NA Roll asks for their data to be removed, their name, email and address stay this many years after they leave the roll. Leave empty until Bend has checked what the Act requires: roll data then waits.',
+                // Checked when the draft is saved, so the nightly job never meets a value it cannot read.
+                check: fn (string $value): ?string => $value === '' || (preg_match('/^\d{1,3}$/', $value) === 1 && (int) $value >= 1 && (int) $value <= 100)
+                    ? null : 'Give a whole number of years from 1 to 100, or leave it empty.',
+            ),
         );
 
         // The one central check. A switched-off module refuses its abilities and object rules to everyone;
@@ -75,7 +94,7 @@ class CoreServiceProvider extends ServiceProvider
         Markdown::withSecuredEncoding();
 
         if ($this->app->runningInConsole()) {
-            $this->commands([CheckAuditTrail::class, Backup::class, FirstLogin::class, LiftIpBlock::class, MakeSystemAdmin::class]);
+            $this->commands([CheckAuditTrail::class, Backup::class, FinishRemovals::class, FirstLogin::class, LiftIpBlock::class, MakeSystemAdmin::class]);
         }
 
         // Coarse per-IP cap on log-in posts, so rotating emails cannot grow the audit trail without bound.

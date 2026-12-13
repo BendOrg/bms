@@ -69,12 +69,12 @@ class ForgotPasswordController extends Controller
             ->first();
 
         if ($login === null) {
-            $this->audit->record('core', 'password_forgot_unknown', "Forgot-password request for {$email}: no log-in.");
+            $this->audit->record('core', 'password_forgot_unknown', 'Forgot-password request for {email}: no log-in.', personal: AuditTrail::emailSlot($email));
         } elseif (! Cache::add(SendForgotLink::windowKey($login->id), true, (int) config('bms.forgot_link_minutes') * 60)) {
             $minutes = (int) config('bms.forgot_link_minutes');
-            $this->audit->record('core', 'password_forgot_throttled', "Forgot-password request for {$email} within {$minutes} minutes of the last one: no mail sent.", $login);
+            $this->audit->record('core', 'password_forgot_throttled', "Forgot-password request for {email} within {$minutes} minutes of the last one: no mail sent.", $login, personal: AuditTrail::emailSlot($email, $login->id));
         } else {
-            $this->audit->record('core', 'password_forgot_requested', "Forgot-password link requested for {$email}.", $login);
+            $this->audit->record('core', 'password_forgot_requested', 'Forgot-password link requested for {email}.', $login, personal: AuditTrail::emailSlot($email, $login->id));
             SendForgotLink::dispatch($login->id);
         }
 

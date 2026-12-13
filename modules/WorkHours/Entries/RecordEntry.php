@@ -114,8 +114,7 @@ class RecordEntry
         // Any current carer may record hours that count for the person they look after.
         $caredFor = CarerLink::query()->inForce()->where('carer_contact_id', $person->id)->select('contact_id');
 
-        return Contact::query()
-            ->whereNull('withdrawn_at')
+        return Contact::offerable()
             ->people()
             ->where('id', '!=', $person->id)
             ->where(fn ($q) => $q->whereIn('id', $housemates)->orWhereIn('id', $caredFor))
@@ -129,7 +128,7 @@ class RecordEntry
             if (! Gate::forUser($by)->allows('record-for-others')) {
                 throw new AuthorizationException('You may not record hours for someone else.');
             }
-            $worker = Contact::query()->whereNull('withdrawn_at')->find((int) $workerId);
+            $worker = Contact::offerable()->find((int) $workerId);
             if ($worker === null) {
                 throw ValidationException::withMessages(['worker_contact_id' => 'Pick the person who did the work.']);
             }
@@ -157,7 +156,7 @@ class RecordEntry
         }
 
         $credit = Gate::forUser($by)->allows('record-for-others')
-            ? Contact::query()->whereNull('withdrawn_at')->find((int) $creditId)
+            ? Contact::offerable()->find((int) $creditId)
             : self::countsFor($worker)->firstWhere('id', (int) $creditId);
 
         if ($credit === null) {
@@ -193,7 +192,7 @@ class RecordEntry
 
     private function sheetPerson(PaperSheet $sheet): Contact
     {
-        $person = $sheet->contact_id === null ? null : Contact::query()->whereNull('withdrawn_at')->people()->find($sheet->contact_id);
+        $person = $sheet->contact_id === null ? null : Contact::current()->people()->find($sheet->contact_id);
         if ($person === null) {
             throw ValidationException::withMessages(['paper_sheet_id' => 'The person this sheet belongs to is not on the register.']);
         }

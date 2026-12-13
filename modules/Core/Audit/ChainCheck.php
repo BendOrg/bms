@@ -36,28 +36,37 @@ class ChainCheck
             $lastSeq = $fromSeq - 1;
         }
 
-        $rows = DB::table('audit_entries')
+        $chunks = DB::table('audit_entries')
             ->where('seq', '>=', $fromSeq)
-            ->lazyById(500, 'seq');
+            ->lazyById(500, 'seq')
+            ->chunk(500);
 
-        foreach ($rows as $row) {
-            $seq = (int) $row->seq;
+        foreach ($chunks as $chunk) {
+            $personal = DB::table('audit_personal')
+                ->whereIn('audit_entry_id', $chunk->pluck('id')->all())
+                ->get(['audit_entry_id', 'slot', 'value', 'salt', 'digest'])
+                ->groupBy('audit_entry_id');
 
-            $reason = match (true) {
-                $seq !== $expectedSeq => 'gap',
-                $row->prev_hash !== $prevHash => 'prev_hash',
-                ! hash_equals(self::expectedHash($row) ?? '', (string) $row->row_hash) => 'row_hash',
-                default => null,
-            };
+            foreach ($chunk as $row) {
+                $seq = (int) $row->seq;
+                $texts = $personal->get($row->id, collect())->all();
 
-            if ($reason !== null) {
-                return new ChainResult(false, $seq, $reason, $checked, $latestHash);
+                $reason = match (true) {
+                    $seq !== $expectedSeq => 'gap',
+                    $row->prev_hash !== $prevHash => 'prev_hash',
+                    ! hash_equals(self::expectedHash($row, $texts) ?? '', (string) $row->row_hash) => 'row_hash',
+                    default => null,
+                };
+
+                if ($reason !== null) {
+                    return new ChainResult(false, $seq, $reason, $checked, $latestHash);
+                }
+
+                $prevHash = $latestHash = $row->row_hash;
+                $lastSeq = $seq;
+                $expectedSeq++;
+                $checked++;
             }
-
-            $prevHash = $latestHash = $row->row_hash;
-            $lastSeq = $seq;
-            $expectedSeq++;
-            $checked++;
         }
 
         // The head must point at the last entry. If the last entries were
@@ -86,13 +95,29 @@ class ChainCheck
     }
 
     /**
-     * Null when a stored value cannot be what record() wrote.
+     * Null when a stored value cannot be what record() wrote: a value that no longer matches its
+     * digest, or a personal digest the entry's rows do not add up to. A wiped row (no value, no
+     * salt) is checked by its digest alone.
+     *
+     * @param  list<object>  $texts  the entry's audit_personal rows
      */
-    private static function expectedHash(object $row): ?string
+    private static function expectedHash(object $row, array $texts): ?string
     {
         $before = self::decode($row->before_values);
         $after = self::decode($row->after_values);
         if ($before === false || $after === false) {
+            return null;
+        }
+
+        $digests = [];
+        foreach ($texts as $text) {
+            if ($text->value !== null && ($text->salt === null || ! hash_equals((string) $text->digest, hash('sha256', $text->salt.$text->value)))) {
+                return null;
+            }
+            $digests[(string) $text->slot] = (string) $text->digest;
+        }
+        $personalDigest = AuditTrail::personalDigest($digests);
+        if ($personalDigest !== $row->personal_digest) {
             return null;
         }
 
@@ -111,6 +136,7 @@ class ChainCheck
             $after,
             $row->actor_name,
             $row->actor_email,
+            $personalDigest,
         );
     }
 

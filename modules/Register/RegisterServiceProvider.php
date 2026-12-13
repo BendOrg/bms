@@ -5,10 +5,12 @@ namespace Modules\Register;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Modules\Core\Access\AbilityRegistry;
+use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Core\Settings\SettingRegistry;
 use Modules\Register\Access\RegisterAbilities;
 use Modules\Register\Console\Leavers;
+use Modules\Register\Privacy\RegisterPersonalData;
 use Throwable;
 
 class RegisterServiceProvider extends ServiceProvider
@@ -16,6 +18,7 @@ class RegisterServiceProvider extends ServiceProvider
     public function boot(): void
     {
         RegisterAbilities::register($this->app->make(AbilityRegistry::class));
+        $this->app->make(PersonalDataRegistry::class)->add(new RegisterPersonalData);
 
         $this->app->make(SettingRegistry::class)->define(
             new SettingDefinition(

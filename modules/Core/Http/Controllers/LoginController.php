@@ -45,7 +45,7 @@ class LoginController extends Controller
         // The pause runs 15 minutes from the 5th wrong try: that try sets a separate lock.
         if (RateLimiter::tooManyAttempts($lock, 1)) {
             if (Cache::add('paused-audited|'.$key, true, RateLimiter::availableIn($lock))) {
-                $this->audit->record('core', 'login_paused', "Log-in paused for {$email}: too many wrong tries.");
+                $this->audit->record('core', 'login_paused', 'Log-in paused for {email}: too many wrong tries.', personal: AuditTrail::emailSlot($email));
             }
 
             throw ValidationException::withMessages([
@@ -67,7 +67,7 @@ class LoginController extends Controller
                 RateLimiter::hit($lock, $minutes * 60);
                 RateLimiter::clear($key);
             }
-            $this->audit->record('core', 'login_failed', "Failed log-in for {$email}.");
+            $this->audit->record('core', 'login_failed', 'Failed log-in for {email}.', personal: AuditTrail::emailSlot($email));
             $this->ipGuard->recordFailure((string) $request->ip());
 
             // One message for every failure, so the page never tells which emails BMS knows (#78).
@@ -78,7 +78,7 @@ class LoginController extends Controller
         RateLimiter::clear($lock);
         $request->session()->regenerate();
         $user = Auth::user();
-        $this->audit->record('core', 'login', "{$user->name} logged in.", $user);
+        $this->audit->record('core', 'login', "{$user->auditRef()} logged in.", $user);
 
         $intended = $request->session()->pull('url.intended', '/');
         $path = parse_url($intended, PHP_URL_PATH) ?: '/';
@@ -91,7 +91,7 @@ class LoginController extends Controller
     {
         $user = $request->user();
         if ($user instanceof Contact) {
-            $this->audit->record('core', 'logout', "{$user->name} logged out.", $user);
+            $this->audit->record('core', 'logout', "{$user->auditRef()} logged out.", $user);
         }
 
         Auth::guard()->logout();

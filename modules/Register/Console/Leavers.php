@@ -85,12 +85,12 @@ class Leavers extends Command
             $contact->save();
             if ($old === LoginKind::LeavingUser) {
                 AuditTrail::record('core', 'left_bend', $never
-                    ? "{$contact->name}, a leaving user never connected to Bend, counts as leaving on {$day}."
-                    : "{$contact->name}, already a leaving user, left Bend on {$day}.", $contact,
+                    ? "{$contact->auditRef()}, a leaving user never connected to Bend, counts as leaving on {$day}."
+                    : "{$contact->auditRef()}, already a leaving user, left Bend on {$day}.", $contact,
                     ['left_on' => null], ['left_on' => $day]);
             } else {
                 AuditTrail::record('core', 'login_change',
-                    "{$contact->name} left Bend on {$day}: {$old->label()} became Leaving user.", $contact,
+                    "{$contact->auditRef()} left Bend on {$day}: {$old->label()} became Leaving user.", $contact,
                     ['login' => $old->value], ['login' => LoginKind::LeavingUser->value, 'left_on' => $day]);
             }
 
@@ -108,7 +108,7 @@ class Leavers extends Command
             $contact->active = false;
             $contact->save();
             AuditTrail::record('core', 'switch_off',
-                "{$contact->name}'s log-in was switched off {$months} months after leaving Bend on {$contact->left_on->toDateString()}.", $contact,
+                "{$contact->auditRef()}'s log-in was switched off {$months} months after leaving Bend on {$contact->left_on->toDateString()}.", $contact,
                 ['active' => true], ['active' => false]);
         });
         $this->line("{$contact->name} (#{$contact->id}) is switched off.");

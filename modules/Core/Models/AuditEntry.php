@@ -3,12 +3,18 @@
 namespace Modules\Core\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Modules\Core\Audit\AuditTrailIsAppendOnly;
 
 /**
  * One entry in the audit trail. Only AuditTrail::record() creates entries;
  * an entry that exists can never be saved again or deleted.
+ *
+ * Personal text sits in AuditPersonal rows, and the summary and values hold
+ * {slot} in its place: text(), beforeShown(), afterShown() and actorShown()
+ * put it back, or "Removed person N" once the person is removed. Entries
+ * written before that keep their actor and IP in the columns.
  *
  * @property int $id
  * @property int $seq
@@ -22,6 +28,9 @@ use Modules\Core\Audit\AuditTrailIsAppendOnly;
  * @property string $summary
  * @property array<array-key, mixed>|null $before_values
  * @property array<array-key, mixed>|null $after_values
+ * @property string|null $actor_name
+ * @property string|null $actor_email
+ * @property string|null $personal_digest
  * @property string $prev_hash
  * @property string $row_hash
  */
@@ -41,6 +50,72 @@ class AuditEntry extends Model
             'before_values' => 'array',
             'after_values' => 'array',
         ];
+    }
+
+    /** @return HasMany<AuditPersonal, $this> */
+    public function personal(): HasMany
+    {
+        return $this->hasMany(AuditPersonal::class, 'audit_entry_id');
+    }
+
+    /** The summary as people read it, with the personal text put back. */
+    public function text(): string
+    {
+        return strtr($this->summary, $this->placeholders());
+    }
+
+    /** @return array<array-key, mixed>|null */
+    public function beforeShown(): ?array
+    {
+        return $this->shownValues($this->before_values);
+    }
+
+    /** @return array<array-key, mixed>|null */
+    public function afterShown(): ?array
+    {
+        return $this->shownValues($this->after_values);
+    }
+
+    /** Who acted, by the name they had then; null when BMS did. */
+    public function actorShown(): ?string
+    {
+        return $this->personalShown('actor_name') ?? $this->actor_name;
+    }
+
+    /** The text of one slot as the trail shows it; null when the entry has no such slot. */
+    public function personalShown(string $slot): ?string
+    {
+        return $this->personal->firstWhere('slot', $slot)?->shown();
+    }
+
+    /** @return array<string, string> */
+    private function placeholders(): array
+    {
+        $map = [];
+        foreach ($this->personal as $text) {
+            $map['{'.$text->slot.'}'] = $text->shown();
+        }
+
+        return $map;
+    }
+
+    /**
+     * @param  array<array-key, mixed>|null  $values
+     * @return array<array-key, mixed>|null
+     */
+    private function shownValues(?array $values): ?array
+    {
+        if ($values === null) {
+            return null;
+        }
+        $map = $this->placeholders();
+        array_walk_recursive($values, function (mixed &$value) use ($map) {
+            if (is_string($value) && isset($map[$value])) {
+                $value = $map[$value];
+            }
+        });
+
+        return $values;
     }
 
     public function save(array $options = []): bool
