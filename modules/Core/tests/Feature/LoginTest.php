@@ -151,17 +151,25 @@ it('sets the password from a link once, and refuses the second use', function ()
         ->and(Auth::validate(['email' => $user->email, 'password' => $new]))->toBeTrue();
 });
 
-it('refuses a link older than 7 days', function () {
+it('refuses a link older than 24 hours and accepts one 23 hours old', function () {
     $user = newUser();
-    $token = Password::createToken($user);
+    $old = Password::createToken($user);
 
-    $this->travel(7)->days();
+    $this->travel(24)->hours();
     $this->travel(1)->minutes();
 
-    $this->post('/password/set', ['token' => $token, 'email' => $user->email, 'password' => 'brand-new-password-1', 'password_confirmation' => 'brand-new-password-1'])
+    $this->post('/password/set', ['token' => $old, 'email' => $user->email, 'password' => 'brand-new-password-1', 'password_confirmation' => 'brand-new-password-1'])
         ->assertSessionHasErrors('email');
     expect(auditActions())->toContain('password_link_refused');
     expect(Auth::validate(['email' => $user->email, 'password' => goodPassword()]))->toBeTrue();
+
+    $this->travelBack();
+    $fresh = Password::createToken($user);
+    $this->travel(23)->hours();
+
+    $this->post('/password/set', ['token' => $fresh, 'email' => $user->email, 'password' => 'brand-new-password-1', 'password_confirmation' => 'brand-new-password-1'])
+        ->assertRedirect('/login');
+    expect(Auth::validate(['email' => $user->email, 'password' => 'brand-new-password-1']))->toBeTrue();
 });
 
 it('keeps the link expiry equal to bms.password_link_hours in minutes', function () {

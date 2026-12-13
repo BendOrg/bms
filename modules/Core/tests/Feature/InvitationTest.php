@@ -267,7 +267,7 @@ it('writes logout_forced when a switched-off user is logged out', function () {
     expect($entry->summary)->toContain('switched off');
 });
 
-it('renders the invitation with the link, a button and the 7-day text', function () {
+it('renders the invitation with the link, a button and the 24-hour text', function () {
     $html = (new Invitation('Ann Lee', 'Sam Secretary', 'https://bms.example.org/password/set/abc?email=ann%40example.org', 24))->render();
 
     expect($html)->toContain('https://bms.example.org/password/set/abc')->toContain('24 hours')->toContain('Sam Secretary')->toContain('class="button')
