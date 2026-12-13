@@ -56,7 +56,7 @@ One `Gate::before` in Core answers every tickable ability in this order:
 4. If one of the person's current groups has the ability ticked: yes.
 5. Otherwise: no.
 
-So a system admin skips only the tickable checks. An object rule always checks its object: a system admin cannot withdraw an entry that is already withdrawn, check a board job they did themselves, or manage tasks of a withdrawn focus group. Inside an object rule, "has `withdraw-any-entry`" is answered by the same check, so a system admin has it. The registry therefore knows two kinds of ability, tickable abilities and object rules, both with their module, and only tickable ones appear on the admin page.
+So a system admin skips only the tickable checks. An object rule always checks its object: a system admin cannot withdraw an entry that is already withdrawn or check a board job they did themselves. Managing the tasks of a withdrawn focus group is different: as the Treasurer and Secretary could, holders of `manage-any-group-tasks` (and so system admins) may still settle a withdrawn group's tasks. Inside an object rule, "has `withdraw-any-entry`" is answered by the same check, so a system admin has it. The registry therefore knows two kinds of ability, tickable abilities and object rules, both with their module, and only tickable ones appear on the admin page.
 
 A person's abilities are worked out once per request and kept for the rest of it.
 

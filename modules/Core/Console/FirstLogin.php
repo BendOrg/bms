@@ -7,7 +7,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Modules\Core\Access\LoginKind;
+use Modules\Core\Access\StarterGroups;
 use Modules\Core\Logins\InviteUser;
+use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
 use RuntimeException;
 
@@ -82,6 +84,12 @@ class FirstLogin extends Command
             $this->error("The invitation to {$contact->email} did not go out, so no log-in was made. Check the mail settings in .env, then run this again.");
 
             return self::FAILURE;
+        }
+
+        // On a new system there is no group yet; offer the seven starter groups so nobody builds them by hand.
+        if (! AccessGroup::query()->exists() && $this->confirm('Create the starter access groups?', true)) {
+            StarterGroups::ensureAll();
+            $this->info('The seven starter access groups are made.');
         }
 
         $this->info("{$contact->name} is a system admin. The invitation went to {$contact->email}; they choose their password from it.");
