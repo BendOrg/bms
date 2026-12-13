@@ -2,6 +2,7 @@
 
 namespace Modules\Core\Access;
 
+use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
 
@@ -105,19 +106,25 @@ final class StarterGroups
         $starter = collect(self::all())->firstWhere('key', $key)
             ?? throw new \InvalidArgumentException("'{$key}' is not a starter group.");
 
-        $group = new AccessGroup(['key' => $key, 'name' => $starter['name'], 'description' => $starter['description']]);
-        $group->save();
-        foreach ($starter['abilities'] as $ability) {
-            $group->tick($ability, $by);
-        }
+        // One step: a failure part-way leaves no group with only some of its ticks.
+        return DB::transaction(function () use ($key, $starter, $by) {
+            $group = new AccessGroup(['key' => $key, 'name' => $starter['name'], 'description' => $starter['description']]);
+            $group->save();
+            foreach ($starter['abilities'] as $ability) {
+                $group->tick($ability, $by);
+            }
 
-        return $group;
+            return $group;
+        });
     }
 
+    /** All seven, or none of them. */
     public static function ensureAll(?Contact $by = null): void
     {
-        foreach (self::GROUPS as $key => $_) {
-            self::ensure($key, $by);
-        }
+        DB::transaction(function () use ($by) {
+            foreach (self::GROUPS as $key => $_) {
+                self::ensure($key, $by);
+            }
+        });
     }
 }

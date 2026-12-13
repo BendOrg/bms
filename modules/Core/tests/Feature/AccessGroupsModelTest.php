@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AccessGroupAbility;
 use Modules\Core\Models\AuditEntry;
@@ -81,4 +82,23 @@ it('names group, ability and person when something is withdrawn', function () {
         "{$person->name} was removed from Finance Team by {$this->admin->name}: Left the team",
         'Access group Finance Team was withdrawn: Wound up',
     ]);
+});
+
+it('locks the group before it checks for a duplicate, so a double submit makes one row', function () {
+    $person = Contact::factory()->inNoGroup()->create();
+    // Two copies of the group, as two requests would load it.
+    $first = AccessGroup::query()->findOrFail($this->group->id);
+    $second = AccessGroup::query()->findOrFail($this->group->id);
+
+    DB::enableQueryLog();
+    $first->tick('view-audit', $this->admin);
+    $first->addMember($person, $this->admin);
+    $locks = collect(DB::getQueryLog())->pluck('query')
+        ->filter(fn (string $sql) => str_contains($sql, 'from `access_groups`') && str_contains($sql, 'for update'));
+    expect($locks)->toHaveCount(2);
+
+    expect(fn () => $second->tick('view-audit', $this->admin))->toThrow(DomainException::class)
+        ->and(fn () => $second->addMember($person, $this->admin))->toThrow(DomainException::class);
+    expect(AccessGroupAbility::query()->where('ability', 'view-audit')->count())->toBe(1)
+        ->and($this->group->members()->count())->toBe(1);
 });

@@ -3,8 +3,10 @@
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\LoginKind;
+use Modules\Core\Access\StarterGroups;
 use Modules\Core\Mail\Invitation;
 use Modules\Core\Models\AccessGroup;
+use Modules\Core\Models\AccessGroupAbility;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 
@@ -93,4 +95,19 @@ it('does not ask about the starter groups when a group exists already', function
         ->assertSuccessful();
 
     expect(AccessGroup::query()->count())->toBe(1);
+});
+
+it('makes all the starter groups or none, and never a group with only some of its ticks', function () {
+    // The Admin Team's own tick fails part-way through.
+    AccessGroupAbility::creating(function (AccessGroupAbility $row) {
+        if ($row->ability === 'receive-task-review-emails') {
+            throw new RuntimeException('Made-up failure');
+        }
+    });
+
+    expect(fn () => StarterGroups::ensure('admin-team'))->toThrow(RuntimeException::class);
+    expect(AccessGroup::query()->count())->toBe(0)->and(AccessGroupAbility::query()->count())->toBe(0);
+
+    expect(fn () => StarterGroups::ensureAll())->toThrow(RuntimeException::class);
+    expect(AccessGroup::query()->count())->toBe(0)->and(AccessGroupAbility::query()->count())->toBe(0);
 });

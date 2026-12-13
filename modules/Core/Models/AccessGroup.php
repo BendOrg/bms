@@ -6,6 +6,7 @@ use DomainException;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use LogicException;
 use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Access\Access;
@@ -76,12 +77,18 @@ class AccessGroup extends Model
         if ($definition->objectRule) {
             throw new DomainException("'{$definition->label}' is a rule checked on each record; it cannot be ticked.");
         }
-        if ($this->abilities()->where('ability', $ability)->exists()) {
-            throw new DomainException("{$this->name} already has '{$definition->label}'.");
-        }
 
-        $row = new AccessGroupAbility(['access_group_id' => $this->id, 'ability' => $ability, 'granted_by' => $by?->id]);
-        $row->save();
+        $row = DB::transaction(function () use ($ability, $definition, $by) {
+            // The group's row locked first, so a double submit waits here and then finds the first tick.
+            $this->lockRow();
+            if ($this->abilities()->where('ability', $ability)->exists()) {
+                throw new DomainException("{$this->name} already has '{$definition->label}'.");
+            }
+            $row = new AccessGroupAbility(['access_group_id' => $this->id, 'ability' => $ability, 'granted_by' => $by?->id]);
+            $row->save();
+
+            return $row;
+        });
         app(Access::class)->forget();
 
         return $row;
@@ -97,12 +104,17 @@ class AccessGroup extends Model
 
     public function addMember(Contact $person, ?Contact $by): AccessGroupMember
     {
-        if ($this->members()->where('contact_id', $person->id)->exists()) {
-            throw new DomainException("{$person->name} is already in {$this->name}.");
-        }
+        $row = DB::transaction(function () use ($person, $by) {
+            // As in tick(): the lock makes the check and the insert one step.
+            $this->lockRow();
+            if ($this->members()->where('contact_id', $person->id)->exists()) {
+                throw new DomainException("{$person->name} is already in {$this->name}.");
+            }
+            $row = new AccessGroupMember(['access_group_id' => $this->id, 'contact_id' => $person->id, 'added_by' => $by?->id]);
+            $row->save();
 
-        $row = new AccessGroupMember(['access_group_id' => $this->id, 'contact_id' => $person->id, 'added_by' => $by?->id]);
-        $row->save();
+            return $row;
+        });
         app(Access::class)->forget($person);
 
         return $row;
@@ -114,6 +126,12 @@ class AccessGroup extends Model
             ?? throw new DomainException("{$person->name} is not in {$this->name}.");
         $row->withdrawBy($by, $reason);
         app(Access::class)->forget($person);
+    }
+
+    /** Locks the group's row until the surrounding transaction ends. */
+    private function lockRow(): void
+    {
+        self::query()->whereKey($this->id)->lockForUpdate()->firstOrFail();
     }
 
     /**
