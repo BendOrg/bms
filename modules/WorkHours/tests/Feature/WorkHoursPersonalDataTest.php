@@ -52,3 +52,29 @@ it('has bills still open while they belong to a household in a running period', 
     Occupancy::factory()->create(['contact_id' => $person->id, 'role' => 'tenant', 'moved_in' => '2026-07-01']);
     expect($roll->billsStillOpen($person))->toBeTrue();
 });
+
+it('stops and keeps the path when a file will not delete, and clears a path whose file is already gone', function () {
+    $person = Contact::factory()->withoutLogin()->create();
+    $gone = PaperSheet::factory()->create(['contact_id' => $person->id, 'scan_path' => 'paper/missing.pdf']);
+
+    expect(app(PersonalDataRegistry::class)->wipeFiles($person))->toBe(0)
+        ->and($gone->fresh()->scan_path)->toBeNull();
+
+    Storage::disk('local')->put('paper/stuck.pdf', 'x');
+    $stuck = PaperSheet::factory()->create(['contact_id' => $person->id, 'scan_path' => 'paper/stuck.pdf']);
+    Storage::shouldReceive('disk')->with('local')->andReturn(new class
+    {
+        public function exists(string $p): bool
+        {
+            return true;
+        }
+
+        public function delete(string $p): bool
+        {
+            return false;
+        }
+    });
+
+    expect(fn () => app(PersonalDataRegistry::class)->wipeFiles($person))->toThrow(RuntimeException::class)
+        ->and($stuck->fresh()->scan_path)->toBe('paper/stuck.pdf');
+});

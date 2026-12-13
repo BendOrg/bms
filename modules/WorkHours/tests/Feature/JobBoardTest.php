@@ -256,6 +256,21 @@ it('refuses a claim photo that is not an image of up to 5 MB', function (Uploade
     'svg' => fn () => UploadedFile::fake()->create('job.svg', 10, 'image/svg+xml'),
 ]);
 
+it('deletes the claim photo when the job is given back as not finished', function () {
+    $convenor = jbConvenor($this->group);
+    [$taker] = jbResident();
+    $job = jbTaken($taker, $this->group);
+    $this->actingAs($taker)->post("/work-hours/board/{$job->id}/claim", [
+        'work_date' => '2027-01-18', 'hours' => '2', 'photo' => UploadedFile::fake()->image('gutters.png', 300, 300),
+    ])->assertSessionHasNoErrors();
+    $path = $job->refresh()->claim_photo_path;
+    expect(Storage::disk('local')->exists($path))->toBeTrue();
+
+    $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/not-finished", ['note' => 'Still to do'])->assertSessionHasNoErrors();
+
+    expect($job->refresh()->claim_photo_path)->toBeNull()->and(Storage::disk('local')->exists($path))->toBeFalse();
+});
+
 it('withdraws the claim\'s entry with the note when not finished, and gives the job back to the taker', function () {
     $convenor = jbConvenor($this->group);
     [$taker, $person] = jbResident();

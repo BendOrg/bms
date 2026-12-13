@@ -6,6 +6,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Privacy\Blocker;
 use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Register\Models\CarerLink;
+use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\Household;
@@ -136,4 +137,31 @@ it('knows who ever received bills', function () {
 
     expect($roll->hadBills($stay->contact))->toBeTrue()
         ->and($roll->hadBills($other->contact))->toBeFalse();
+});
+
+it('has bills still open while a final account of theirs is not done', function () {
+    $roll = app(PersonalDataRegistry::class);
+    $stay = rbResident(Household::factory()->create(), ['moved_out' => '2026-12-31']);
+
+    expect($roll->billsStillOpen($stay->contact))->toBeFalse();
+
+    $account = FinalAccount::query()->where('occupancy_id', $stay->id)->first() ?? FinalAccount::forceCreate(['occupancy_id' => $stay->id, 'raised_on' => '2027-01-02']);
+    expect($roll->billsStillOpen($stay->contact))->toBeTrue();
+
+    $account->done_on = '2027-01-10';
+    $account->save();
+    expect($roll->billsStillOpen($stay->contact))->toBeFalse();
+});
+
+it('knows a person who only receives the invoice for a lot had bills', function () {
+    $owner = LotOwner::factory()->create();
+
+    expect($owner->fresh()->receives_invoice)->toBeTrue()
+        ->and(app(PersonalDataRegistry::class)->hadBills($owner->contact))->toBeTrue();
+});
+
+it('puts a current owner on the roll', function () {
+    $owner = LotOwner::factory()->create(['owned_from' => '2020-01-01']);
+
+    expect(app(PersonalDataRegistry::class)->onRoll($owner->contact))->toBeTrue();
 });

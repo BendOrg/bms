@@ -12,6 +12,7 @@ use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\WhPeriod;
+use RuntimeException;
 
 /** What work hours holds about a person: their entries and sheets, jobs they took, and the files that go with them. */
 class WorkHoursPersonalData implements PersonalData
@@ -51,28 +52,47 @@ class WorkHoursPersonalData implements PersonalData
         return [];
     }
 
-    /** Deletes the scans of their sheets and the photos of jobs they took; the paths are cleared through the models, so each is audited. */
+    /**
+     * Deletes the scans of their sheets and the photos of jobs they took; the paths are cleared through the
+     * models, so each is audited. A file that will not go stops the removal with the path kept, so it can be
+     * retried. Returns how many files were removed (a path whose file was already missing is cleared, not counted).
+     */
     public function wipeFiles(Contact $c): int
     {
-        $disk = Storage::disk('local');
-        $deleted = 0;
+        $removed = 0;
 
-        foreach (PaperSheet::query()->where('contact_id', $c->id)->whereNotNull('scan_path')->get() as $sheet) {
-            $disk->delete($sheet->scan_path);
+        $sheets = PaperSheet::query()->where('contact_id', $c->id)->whereNotNull('scan_path')->get();
+        foreach ($sheets as $sheet) {
+            $removed += $this->deleteFile($sheet->scan_path) ? 1 : 0;
             $sheet->scan_path = null;
             $sheet->removedWithPersonalData = true;
             $sheet->save();
-            $deleted++;
         }
-        foreach (BoardJob::query()->where('taken_by_contact_id', $c->id)->whereNotNull('claim_photo_path')->get() as $job) {
-            $disk->delete($job->claim_photo_path);
+
+        $jobs = BoardJob::query()->where('taken_by_contact_id', $c->id)->whereNotNull('claim_photo_path')->get();
+        foreach ($jobs as $job) {
+            $removed += $this->deleteFile($job->claim_photo_path) ? 1 : 0;
             $job->claim_photo_path = null;
             $job->removedWithPersonalData = true;
             $job->save();
-            $deleted++;
         }
 
-        return $deleted;
+        return $removed;
+    }
+
+    /** Deletes the file; true when it was there and is gone, false when it was already missing. */
+    private function deleteFile(string $path): bool
+    {
+        $disk = Storage::disk('local');
+        if (! $disk->exists($path)) {
+            return false;
+        }
+        $disk->delete($path);
+        if ($disk->exists($path)) {
+            throw new RuntimeException("The file {$path} could not be deleted, so nothing was cleared for it. Try again.");
+        }
+
+        return true;
     }
 
     public function isOnRoll(Contact $c): bool

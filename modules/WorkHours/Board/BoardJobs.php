@@ -218,9 +218,11 @@ class BoardJobs
             throw ValidationException::withMessages(['note' => 'Keep the note to 255 characters.']);
         }
 
-        DB::transaction(function () use ($by, $job, $note) {
+        $photo = null;
+        DB::transaction(function () use ($by, $job, $note, &$photo) {
             $locked = $this->locked($job);
             $this->inState($locked, 'claimed', 'Only a claimed job can be checked.');
+            $photo = $locked->claim_photo_path;
 
             $entry = $locked->claim_entry_id === null ? null : Entry::query()->find($locked->claim_entry_id);
             if ($entry !== null && $entry->withdrawn_at === null) {
@@ -236,6 +238,11 @@ class BoardJobs
             $locked->check_note = $note;
             $locked->save();
         });
+
+        // The photo belonged to the claim that was just given back; it must not stay behind unreachable.
+        if ($photo !== null) {
+            Storage::disk('local')->delete($photo);
+        }
     }
 
     /**
