@@ -7,6 +7,7 @@ use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Core\Privacy\Removals;
 use Modules\Register\Models\CarerLink;
+use Modules\Register\Models\Occupancy;
 use Tests\Support\PolicyFixture;
 
 uses(RefreshDatabase::class);
@@ -19,6 +20,14 @@ beforeEach(function () {
 function rmPagePerson(): Contact
 {
     return Contact::factory()->create(['first_name' => 'Zebedee', 'last_name' => 'Quux', 'email' => 'zq@example.test']);
+}
+
+/** Gives the person a household's bills in the past, so their removal waits for Finance Team. */
+function rmPageBilled(Contact $person): Contact
+{
+    Occupancy::factory()->create(['contact_id' => $person->id, 'role' => 'family', 'moved_in' => '2020-01-01', 'moved_out' => '2026-06-01', 'receives_bills' => true]);
+
+    return $person;
 }
 
 function rmPageRequest(Contact $person, string $status = 'asked', ?Contact $preparer = null, ?Contact $askedBy = null): RemovalRequest
@@ -195,7 +204,8 @@ it('shows a removed person only by number, and keeps the contact page for those 
 
 it('lists requests waiting for their bills first', function () {
     $first = rmPageRequest(rmPagePerson(), 'asked');
-    $waiting = rmPageRequest(Contact::factory()->create(['first_name' => 'Wanda', 'last_name' => 'Waite']), 'waiting');
+    $waiting = rmPageRequest(rmPageBilled(Contact::factory()->create(['first_name' => 'Wanda', 'last_name' => 'Waite'])), 'waiting');
+    rmPageRequest(Contact::factory()->create(), 'waiting');
     $last = rmPageRequest(Contact::factory()->create(), 'asked');
 
     $html = $this->actingAs(Contact::factory()->inGroup('finance-team')->create())->get('/removals')->assertOk()->assertSee('All bills settled')->getContent();
@@ -212,7 +222,7 @@ it('shows the hint under reason and note fields, but not on the contact\'s own n
     $this->actingAs($officer)->get("/contacts/{$request->contact_id}")->assertSee($hint, false);
     $this->get("/contacts/{$request->contact_id}/edit")->assertOk()->assertDontSee($hint, false)->assertSee('Notes for staff');
     $this->actingAs(Contact::factory()->inGroup('finance-team')->create())->get('/removals')->assertDontSee($hint, false);
-    rmPageRequest(Contact::factory()->create(), 'waiting');
+    rmPageRequest(rmPageBilled(Contact::factory()->create()), 'waiting');
     $this->get('/removals')->assertSee($hint, false);
 });
 

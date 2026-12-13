@@ -118,18 +118,37 @@ class WorkHoursPersonalData implements PersonalData
         $today = CarbonImmutable::today()->toDateString();
 
         foreach (WhPeriod::query()->where('starts_on', '<=', $today)->where('ends_on', '>=', $today)->get() as $period) {
-            $from = $period->starts_on->toDateString();
-            $to = $period->ends_on->toDateString();
-
-            $lives = Occupancy::current()->where('contact_id', $c->id)->where('moved_in', '<=', $to)
-                ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $from))->exists();
-            $owns = LotOwner::current()->where('contact_id', $c->id)->where('owned_from', '<=', $to)
-                ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $from))->exists();
-            if ($lives || $owns) {
+            if ($this->wasIn($c, $period)) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /** The start of the day after the last period they were in that has ended: when it closed. */
+    public function billsClosedAt(Contact $c): ?CarbonImmutable
+    {
+        $today = CarbonImmutable::today()->toDateString();
+
+        foreach (WhPeriod::query()->where('ends_on', '<', $today)->orderByDesc('ends_on')->get() as $period) {
+            if ($this->wasIn($c, $period)) {
+                return CarbonImmutable::parse($period->ends_on->toDateString(), config('app.timezone'))->addDay()->startOfDay();
+            }
+        }
+
+        return null;
+    }
+
+    /** Whether they lived on or owned a lot during the period. */
+    private function wasIn(Contact $c, WhPeriod $period): bool
+    {
+        $from = $period->starts_on->toDateString();
+        $to = $period->ends_on->toDateString();
+
+        return Occupancy::current()->where('contact_id', $c->id)->where('moved_in', '<=', $to)
+            ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $from))->exists()
+            || LotOwner::current()->where('contact_id', $c->id)->where('owned_from', '<=', $to)
+                ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $from))->exists();
     }
 }

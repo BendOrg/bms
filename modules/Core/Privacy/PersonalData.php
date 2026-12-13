@@ -39,4 +39,10 @@ interface PersonalData
 
     /** Whether bills they received are still being settled. */
     public function billsStillOpen(Contact $c): bool;
+
+    /**
+     * When the person's last bill of the module was settled in BMS: a period they were in closed, or a
+     * final account was done. A "bills settled" statement made before then no longer counts (#76).
+     */
+    public function billsClosedAt(Contact $c): ?CarbonImmutable;
 }

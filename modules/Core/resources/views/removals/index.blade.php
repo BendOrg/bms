@@ -26,16 +26,19 @@
                         <td>{{ ucfirst($removal->status) }}@if ($removal->status === 'waiting' && $removal->roll_until) <span class="text-bend-soft">(roll kept until {{ $removal->roll_until->format('j M Y') }})</span>@endif</td>
                         <td>{{ \Modules\Core\Models\RemovalRequest::HOW[$removal->asked_how] ?? $removal->asked_how }}, {{ $removal->asked_at->timezone(config('app.timezone'))->format('j M Y') }}</td>
                         <td>
-                            @if ($removal->bills_settled_at)
+                            @if ($removal->bills_settled_at && ! isset($needsStatement[$removal->id]))
                                 {{ $removal->bills_settled_at->timezone(config('app.timezone'))->format('j M Y') }}
-                            @elseif ($removal->status === 'waiting' && $canSettle)
+                            @elseif (isset($needsStatement[$removal->id]) && $canSettle)
+                                @if ($removal->bills_settled_at)
+                                    <p class="mb-1 text-bend-soft">Said on {{ $removal->bills_settled_at->timezone(config('app.timezone'))->format('j M Y') }}, before the last bill was closed: say it again.</p>
+                                @endif
                                 <form method="POST" action="/removals/{{ $removal->id }}/bills-settled" class="flex flex-wrap items-end gap-2">
                                     @csrf
                                     <x-input name="bills_note" required maxlength="500" placeholder="Where were the bills settled?" aria-label="Where the bills of request {{ $removal->id }} were settled" />
                                     <x-button size="sm">All bills settled</x-button>
                                 </form>
                             @else
-                                <span class="text-bend-soft">{{ $removal->status === 'waiting' ? 'Waiting for the Finance Team' : 'Not yet' }}</span>
+                                <span class="text-bend-soft">{{ isset($needsStatement[$removal->id]) ? 'Waiting for the Finance Team' : ($removal->status === 'waiting' ? 'No bills' : 'Not yet') }}</span>
                             @endif
                         </td>
                     </tr>

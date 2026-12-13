@@ -130,4 +130,13 @@ class RegisterPersonalData implements PersonalData
         return FinalAccount::query()->whereNull('withdrawn_at')->whereNull('done_on')
             ->whereIn('occupancy_id', Occupancy::query()->where('contact_id', $c->id)->select('id'))->exists();
     }
+
+    /** When the person's last final account was marked done (the record changes then, and only then). */
+    public function billsClosedAt(Contact $c): ?CarbonImmutable
+    {
+        $at = FinalAccount::query()->whereNull('withdrawn_at')->whereNotNull('done_on')
+            ->whereIn('occupancy_id', Occupancy::query()->where('contact_id', $c->id)->select('id'))->max('updated_at');
+
+        return $at === null ? null : CarbonImmutable::parse($at);
+    }
 }

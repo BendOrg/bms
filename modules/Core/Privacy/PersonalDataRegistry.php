@@ -67,6 +67,40 @@ class PersonalDataRegistry
         return $this->any(fn (PersonalData $d) => $d->billsStillOpen($c));
     }
 
+    /** The latest of the modules' moments a bill was settled in BMS; null when none was. */
+    public function billsClosedAt(Contact $c): ?CarbonImmutable
+    {
+        $latest = null;
+        foreach ($this->all() as $d) {
+            $at = $d->billsClosedAt($c);
+            if ($at !== null && ($latest === null || $at->gt($latest))) {
+                $latest = $at;
+            }
+        }
+
+        return $latest;
+    }
+
+    /**
+     * Whether Finance Team's "bills settled" statement still stands: it was made, and not before a
+     * period the person was in closed or their final account was done. Otherwise they are asked again.
+     */
+    public function billsStatementStands(Contact $c, ?\DateTimeInterface $statedAt): bool
+    {
+        if ($statedAt === null) {
+            return false;
+        }
+        $closed = $this->billsClosedAt($c);
+
+        return $closed === null || CarbonImmutable::instance($statedAt)->gte($closed);
+    }
+
+    /** Whether Finance Team must (again) say the person's bills are settled before the request can finish. */
+    public function needsBillsStatement(Contact $c, ?\DateTimeInterface $statedAt): bool
+    {
+        return $this->hadBills($c) && ! $this->billsStatementStands($c, $statedAt);
+    }
+
     /** Lets every module end what must not run on once the removal is confirmed. */
     public function endOnRemoval(Contact $c, string $reason): void
     {

@@ -13,9 +13,10 @@ use Throwable;
 
 /**
  * The nightly check of confirmed removals that still wait. A request waits for two things side by side:
- * the bills (over once Finance Team said they are settled and none is still open, or at once for someone
- * who never had bills) and the roll (over once the person is off the NA Roll and core.roll_keep_years, as in force that night,
- * after they left has passed, or at once for someone never on it). When both are over, the rest of the
+ * the bills (over once Finance Team said they are settled, after the last period the person was in
+ * closed and their final account was done, and none is still open; at once for someone who never had
+ * bills) and the roll (over once the person is off the NA Roll and core.roll_keep_years, as in force
+ * that night, after they left has passed; at once for someone never on it). When both are over, the rest of the
  * person's data is wiped. A blank keeping period leaves roll data alone: the job finishes the others,
  * says so once, and exits 1. A request that fails is reported by number, the others still run, and the
  * job exits 1.
@@ -69,8 +70,10 @@ class FinishRemovals extends Command
     {
         $person = Contact::query()->findOrFail($request->contact_id);
 
+        // A statement made before a period they were in closed, or before their final account was done,
+        // no longer counts: the request waits and Finance Team sees it in its queue again.
         $billsOver = ! $registry->hadBills($person)
-            || ($request->bills_settled_at !== null && ! $registry->billsStillOpen($person));
+            || ($registry->billsStatementStands($person, $request->bills_settled_at) && ! $registry->billsStillOpen($person));
 
         if ($registry->onRoll($person)) {
             // Still on the roll: the keeping period has not started.

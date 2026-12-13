@@ -19,17 +19,24 @@ use Modules\Core\Privacy\Removals;
  */
 class RemovalController extends Controller
 {
-    public function index(): View
+    public function index(PersonalDataRegistry $registry): View
     {
         Gate::authorize('view-removals');
 
-        // Requests waiting for their bills first, so the Finance Team sees them at once; then the newest.
-        $requests = RemovalRequest::query()->with('contact')
-            ->orderByRaw("CASE WHEN status = 'waiting' AND bills_settled_at IS NULL THEN 0 ELSE 1 END")
-            ->orderByDesc('id')->get();
+        // Which waiting requests need Finance Team's statement, a first time or again (one made before a
+        // period they were in closed, or before their final account was done, no longer counts).
+        $requests = RemovalRequest::query()->with('contact')->orderByDesc('id')->get();
+        $needsStatement = [];
+        foreach ($requests as $r) {
+            if ($r->status === RemovalRequest::WAITING && $registry->needsBillsStatement($r->contact, $r->bills_settled_at)) {
+                $needsStatement[$r->id] = true;
+            }
+        }
 
         return view('core::removals.index', [
-            'requests' => $requests,
+            // Those first, so the Finance Team sees them at once; then the newest.
+            'requests' => $requests->sortBy(fn (RemovalRequest $r) => isset($needsStatement[$r->id]) ? 0 : 1)->values(),
+            'needsStatement' => $needsStatement,
             'canSettle' => Gate::allows('confirm-bills-settled'),
         ]);
     }

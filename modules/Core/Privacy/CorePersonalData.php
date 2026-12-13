@@ -68,4 +68,9 @@ class CorePersonalData implements PersonalData
     {
         return false;
     }
+
+    public function billsClosedAt(Contact $c): ?CarbonImmutable
+    {
+        return null;
+    }
 }

@@ -4,10 +4,12 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
+use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Privacy\Removals;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Contacts\Connection;
 use Modules\Register\Models\CarerLink;
+use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -104,4 +106,69 @@ it('keeps a removed organisation an organisation in past periods', function () {
         ->and($org->name)->toBe("Removed person {$org->id}")
         ->and($org->organisation_name)->not->toContain('Made-up')
         ->and(rphTotals('2026-07-01'))->toBe($before);
+});
+
+/** A family member who received a household's bills, confirmed for removal by two made-up officers. */
+function rphConfirmedResident(string $movedOut): array
+{
+    $person = Contact::factory()->withoutLogin()->create(['first_name' => 'Fenella', 'last_name' => 'Quuxwick']);
+    Occupancy::factory()->create(['contact_id' => $person->id, 'role' => 'family', 'moved_in' => '2020-01-01', 'moved_out' => $movedOut, 'receives_bills' => true]);
+    $removals = app(Removals::class);
+    $request = $removals->ask($person, Contact::factory()->inGroup('admin-team')->create(), 'email');
+    $removals->prepare($request, Contact::factory()->inGroup('admin-team')->create());
+    $confirmer = Contact::factory()->inGroup('admin-team')->create();
+    test()->actingAs($confirmer);
+    $removals->confirm($request, $confirmer);
+
+    return [$person, $request->fresh()];
+}
+
+function rphSettle(RemovalRequest $request): Contact
+{
+    $finance = Contact::factory()->inGroup('finance-team')->create();
+    test()->actingAs($finance);
+    app(Removals::class)->billsSettled($request, $finance, 'Paid, see MYOB');
+
+    return $finance;
+}
+
+it('asks Finance Team again when a period the person was in closes after the statement', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 10:00', 'Australia/Sydney'));
+    app(PeriodCalendar::class)->fromKey('2026-07-01');
+    [$person, $request] = rphConfirmedResident('2026-12-01');
+    $finance = rphSettle($request);
+
+    $this->artisan('core:finish-removals')->assertExitCode(0);
+    expect($request->fresh()->status)->toBe('waiting');
+
+    // The period has closed: the statement came before it, so it no longer counts.
+    $this->travelTo(CarbonImmutable::parse('2027-01-02 10:00', 'Australia/Sydney'));
+    $this->artisan('core:finish-removals')->assertExitCode(0);
+    expect($request->fresh()->status)->toBe('waiting');
+    $this->actingAs($finance)->get('/removals')->assertOk()
+        ->assertSee('before the last bill was closed')
+        ->assertSee("/removals/{$request->id}/bills-settled", false);
+
+    rphSettle($request->fresh());
+    $this->artisan('core:finish-removals')->assertExitCode(0);
+    expect($request->fresh()->status)->toBe('done')->and($person->fresh()->isRemoved())->toBeTrue();
+});
+
+it('asks Finance Team again when a final account is done after the statement', function () {
+    [$person, $request] = rphConfirmedResident('2026-06-01');
+    $account = FinalAccount::forceCreate(['occupancy_id' => Occupancy::query()->where('contact_id', $person->id)->value('id'), 'raised_on' => '2026-06-02']);
+    rphSettle($request);
+    $this->artisan('core:finish-removals')->assertExitCode(0);
+    expect($request->fresh()->status)->toBe('waiting');
+
+    $this->travel(1)->hours();
+    $account->done_on = '2027-01-20';
+    $account->save();
+    $this->artisan('core:finish-removals')->assertExitCode(0);
+    expect($request->fresh()->status)->toBe('waiting');
+
+    $this->travel(1)->hours();
+    rphSettle($request->fresh());
+    $this->artisan('core:finish-removals')->assertExitCode(0);
+    expect($request->fresh()->status)->toBe('done');
 });
