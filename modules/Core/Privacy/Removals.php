@@ -176,7 +176,8 @@ class Removals
                 $person = Contact::query()->lockForUpdate()->findOrFail($fresh->contact_id);
                 $person->first_name = null;
                 $person->last_name = null;
-                $person->organisation_name = null;
+                // An organisation stays one, so past periods still treat it as an organisation.
+                $person->organisation_name = $person->isOrganisation() ? 'Removed organisation' : null;
                 $person->email = null;
                 $person->email_verified_at = null;
                 $person->address = null;

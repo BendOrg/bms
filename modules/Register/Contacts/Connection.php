@@ -75,9 +75,10 @@ final class Connection
      */
     private static function carerSpans(int $carerId): array
     {
-        // Every link not withdrawn, past and future too (CarerLink::current() would keep only today's).
+        // Every link not withdrawn, past and future too (CarerLink::current() would keep only today's), and a
+        // removed person still counts: this is history, not a picker.
         $links = CarerLink::query()->whereNull('withdrawn_at')->where('carer_contact_id', $carerId)
-            ->whereIn('contact_id', Contact::current()->select('id'))
+            ->whereIn('contact_id', Contact::query()->whereNull('withdrawn_at')->select('id'))
             ->get(['contact_id', 'from', 'to']);
 
         $spans = [];

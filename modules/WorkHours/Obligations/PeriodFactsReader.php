@@ -74,7 +74,8 @@ final class PeriodFactsReader
             ->merge($exemptions->pluck('contact_id'))
             ->merge($entries->pluck('credit_contact_id'))
             ->unique()->values()->all();
-        $contacts = Contact::current()->whereIn('id', $personIds)->get()->keyBy('id');
+        // Not current(): a removed person stays in past periods as "Removed person N" (#76).
+        $contacts = Contact::query()->whereNull('withdrawn_at')->whereIn('id', $personIds)->get()->keyBy('id');
         // An organisation owns lots but neither lives nor works anywhere.
         $people = $contacts->reject(fn (Contact $c): bool => $c->isOrganisation());
 
