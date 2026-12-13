@@ -5,7 +5,6 @@ namespace Modules\Core\Logins;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -90,9 +89,7 @@ class InviteUser
     public function send(Contact $user, Contact $inviter): bool
     {
         try {
-            $token = Password::createToken($user);
-            $url = route('password.set', ['token' => $token, 'email' => $user->email]);
-            Mail::to($user->email)->send(new Invitation($user->name, $inviter->name, $url, (int) config('bms.password_link_hours')));
+            Mail::to($user->email)->send(new Invitation($user->name, $inviter->name, route('login')));
 
             return true;
         } catch (\Throwable $e) {

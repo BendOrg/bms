@@ -12,8 +12,7 @@ class Invitation extends Mailable
     public function __construct(
         public string $name,
         public string $inviter,
-        public string $url,
-        public int $hours,
+        public string $loginUrl,
     ) {}
 
     public function envelope(): Envelope

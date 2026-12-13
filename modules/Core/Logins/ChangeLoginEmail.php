@@ -43,11 +43,18 @@ class ChangeLoginEmail
         }
 
         // After commit, so a change that rolls back tells nobody.
-        DB::afterCommit(function () use ($user, $old, $new) {
+        DB::afterCommit(function () use ($user, $old, $new, $actor) {
             try {
                 Mail::to($old)->send(new LoginEmailChanged($user->name, $new));
             } catch (\Throwable $e) {
                 AuditTrail::record('core', 'email_notice_failed', "Email-change notice to {$old} failed (".$e::class.').', $user);
+            }
+
+            // An invitation that went to a mistyped address is sent again to the corrected one.
+            if ($user->hasLogin() && $user->password_set_at === null && app(InviteUser::class)->send($user, $actor)) {
+                $user->invited_at = now();
+                $user->save();
+                AuditTrail::record('core', 'invite_resent', "{$actor->name} sent {$user->name} ({$user->email}) a new invitation.", $user);
             }
         });
     }

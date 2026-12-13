@@ -7,7 +7,6 @@ use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Mail\Invitation;
 use Modules\Core\Mail\LoginEmailChanged;
-use Modules\Core\Mail\PasswordLink;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\GroupMembership;
@@ -160,15 +159,12 @@ it('sends log-in mails to the contact\'s own address, never to their carers', fu
     $teen->refresh()->password_set_at = now();
     $teen->save();
     StarterGroups::ensure('residents')->addMember($teen, $secretary);
-    $this->actingAs($secretary)->post("/contacts/{$teen->id}/password-link")->assertSessionHasNoErrors();
     // A carer cannot move a log-in's email, so the teen changes it themselves.
     $this->actingAs($teen->fresh())->patch('/me', ['email' => 'made-up-teen-new@example.test'])->assertSessionHasNoErrors();
 
     Mail::assertSent(Invitation::class, fn ($m) => $m->hasTo('made-up-teen@example.test') && ! $m->hasTo($carer->email));
-    Mail::assertSent(PasswordLink::class, fn ($m) => $m->hasTo('made-up-teen@example.test') && ! $m->hasTo($carer->email));
     Mail::assertSent(LoginEmailChanged::class, fn ($m) => $m->hasTo('made-up-teen@example.test') && ! $m->hasTo($carer->email));
     Mail::assertNotSent(Invitation::class, fn ($m) => $m->hasTo($carer->email));
-    Mail::assertNotSent(PasswordLink::class, fn ($m) => $m->hasTo($carer->email));
     Mail::assertNotSent(LoginEmailChanged::class, fn ($m) => $m->hasTo($carer->email));
 });
 

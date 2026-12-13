@@ -184,12 +184,11 @@ it('clears the log-in when a contact is withdrawn', function () {
     expect(Contact::where('email', 'gone@example.test')->count())->toBe(2);
 });
 
-it('gives a contact without a log-in no password link and does not switch it on or off', function () {
+it('does not switch a contact without a log-in on or off', function () {
     Mail::fake();
     $this->actingAs(Contact::factory()->systemAdmin()->create());
     $none = Contact::factory()->withoutLogin()->create(['active' => false]);
 
-    $this->post("/contacts/{$none->id}/password-link")->assertStatus(422);
     $this->patch("/contacts/{$none->id}/switch-on")->assertStatus(422);
     $this->patch("/contacts/{$none->id}/switch-off", ['reason' => 'Test'])->assertStatus(422);
 

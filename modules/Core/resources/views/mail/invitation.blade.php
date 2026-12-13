@@ -1,11 +1,9 @@
 <x-mail::message>
 Hello {{ $name }},
 
-{{ $inviter }} has invited you to the Bend Management System (BMS). Use the button to choose your password.
+{{ $inviter }} has invited you to the Bend Management System (BMS). To choose your password, open the log-in page, choose Forgot your password? and enter this email address. We will send you a link.
 
-<x-mail::button :url="$url">
-Choose your password
+<x-mail::button :url="$loginUrl">
+Open the log-in page
 </x-mail::button>
-
-The link works once and for {{ $hours }} hours. If it stops working, ask a system admin for a new one.
 </x-mail::message>
