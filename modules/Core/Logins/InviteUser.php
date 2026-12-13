@@ -16,7 +16,7 @@ use Modules\Core\Models\Contact;
 
 /**
  * Creates a log-in with a random password, writes the audit entry, and sends
- * the one-time invitation link. A failed mail is audited and reported, never thrown.
+ * the invitation. A failed mail is audited and reported, never thrown.
  */
 class InviteUser
 {
@@ -85,7 +85,7 @@ class InviteUser
         }
     }
 
-    /** Sends the one-time link now. A failure is audited, never thrown. */
+    /** Sends the invitation now. A failure is audited, never thrown. */
     public function send(Contact $user, Contact $inviter): bool
     {
         try {

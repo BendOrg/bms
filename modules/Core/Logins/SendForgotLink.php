@@ -13,6 +13,7 @@ use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Mail\PasswordLink;
 use Modules\Core\Models\Contact;
+use Throwable;
 
 /**
  * Mails a one-time password link to a log-in that asked for one on the "Forgot your password?" page.
@@ -57,6 +58,14 @@ class SendForgotLink implements ShouldQueue
             return;
         }
 
-        AuditTrail::record('core', 'password_forgot_sent', "Forgot-password link sent to {$contact->email}.", $contact);
+        AuditTrail::record('core', 'password_forgot_sent', "A forgot-password link was sent to {$contact->email}.", $contact);
+    }
+
+    /** Anything that escapes handle() frees the 15-minute window, so the person can ask again, and leaves a trace. */
+    public function failed(Throwable $e): void
+    {
+        Cache::forget(self::windowKey($this->contactId));
+        $contact = Contact::query()->find($this->contactId);
+        AuditTrail::record('core', 'password_link_failed', 'Forgot-password link for contact '.$this->contactId.' failed ('.$e::class.').', $contact);
     }
 }

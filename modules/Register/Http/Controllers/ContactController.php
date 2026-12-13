@@ -173,6 +173,11 @@ class ContactController extends Controller
             $contact->syncGroups(array_map('intval', array_unique($groups['groups'] ?? [])));
         });
 
+        // The invitation goes out after the commit above, so its outcome is known only now.
+        if ($changeEmail->resendFailed) {
+            return redirect("/contacts/{$contact->id}")->with('warning', "{$contact->name} is saved, but the invitation could not be sent to {$contact->email}. Tell them to use Forgot your password? on the log-in page.");
+        }
+
         return redirect("/contacts/{$contact->id}")->with('status', "{$contact->name} is saved.");
     }
 

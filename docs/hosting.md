@@ -208,11 +208,11 @@ After the deploy:
 
 ## Deploying the log-in hardening (#78)
 
-Before the deploy that carries #78, add `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` to the environment's `.env`, or every log-in is refused with an error naming the missing key. On staging, Cloudflare's test keys from `.env.example` will do until real ones exist. Add `BMS_IP_WHITELIST` if some addresses must never be blocked.
+Before the deploy that carries #78, add `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` to the environment's `.env`, or every log-in is refused with an error naming the missing key. On staging, Cloudflare's test keys from `.env.example` will do until real ones exist. Add `BMS_IP_WHITELIST` if some addresses must never be blocked. It also lifts the limit of 5 "Forgot your password?" requests an hour from one address.
 
 From then on, 10 failed log-ins from one address within any 15 minutes, across any accounts, block that address from the log-in and password pages for 24 hours. An IPv6 address is counted with the rest of its /64 range, which is what one household normally gets. People in a group with the right to manage blocked addresses (Finance Team and Admin Team, and system admins) find "Blocked addresses" under Admin in the top bar, where they can lift a block with a reason; while a block is in force, Admin carries a red count badge so they notice it.
 
-Everyone behind one shared public address shares its count. If the neighbourhood's own internet connection gives all of Bend one address, ten typos by different residents block all of them, officers included, for a day. Find that address (log in from the community connection and look at the audit trail) and put it in `BMS_IP_WHITELIST`.
+Everyone behind one shared public address shares its count. If the neighbourhood's own internet connection gives all of Bend one address, ten typos by different residents block all of them, officers included, for a day. Find that address (log in from the community connection and look at the audit trail) and put it in `BMS_IP_WHITELIST`. Do this before the bulk invitations go out: every new person gets in through "Forgot your password?", and from one shared connection only 5 requests an hour would get through unless the address is whitelisted.
 
 If the officers are blocked themselves and nobody logged in can lift the block, lift it over SSH, in the current release's folder:
 
@@ -256,7 +256,7 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
    - Mail (invitations are sent by email). In cPanel, Email Accounts, create a mailbox such as `bms@bend.org.au` and set its password there; keep the password out of this file. Then set `MAIL_MAILER=smtp`, `MAIL_HOST` to the mail host cPanel shows for that mailbox (its "Configure Mail Client" settings), `MAIL_PORT=465`, `MAIL_SCHEME=smtps` (SSL, port 465), `MAIL_USERNAME` to the full mailbox address, `MAIL_PASSWORD` to the mailbox password, and `MAIL_FROM_ADDRESS` to the same mailbox address.
    - `SESSION_SECURE_COOKIE=true`
    - `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, the site's Cloudflare Turnstile keys. Log-ins are refused while the secret is missing. `docs/new-cpanel-account.md` (step 6) says how to create them.
-   - `BMS_IP_WHITELIST`, optional: addresses or ranges that are never blocked after failed log-ins, comma-separated.
+   - `BMS_IP_WHITELIST`, optional: addresses or ranges that are never blocked after failed log-ins and not held to 5 "Forgot your password?" requests an hour, comma-separated.
 
    **Warning:** never regenerate `APP_KEY` once an environment is live. It breaks every session and anything encrypted with it.
 5. Put `scripts/cron-deploy.sh` from the repository into `$APP_ROOT/scripts/` by hand (cPanel file manager or `scp` from your machine). Later deploys keep it up to date.

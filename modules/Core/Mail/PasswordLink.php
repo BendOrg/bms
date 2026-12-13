@@ -6,7 +6,7 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 
-/** A new one-time link for someone who already has a password. */
+/** A one-time link to choose a password: a new one for someone who forgot it, a first one for someone just invited. */
 class PasswordLink extends Mailable
 {
     public function __construct(

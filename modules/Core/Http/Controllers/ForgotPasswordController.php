@@ -24,7 +24,13 @@ use Modules\Core\Security\TurnstileNotConfigured;
  */
 class ForgotPasswordController extends Controller
 {
-    public const ANSWER = 'If this email has a BMS log-in, we have sent it a link to choose a new password. The link works once, for 24 hours. Check your spam folder if nothing arrives.';
+    /** The one answer to every request, so it never shows whether the email has a log-in. */
+    public static function answer(): string
+    {
+        $hours = (int) config('bms.password_link_hours');
+
+        return 'If this email has a BMS log-in, we have sent it a link to choose a new password. The link works once, for '.$hours.' '.($hours === 1 ? 'hour' : 'hours').'. Check your spam folder if nothing arrives.';
+    }
 
     public function __construct(private AuditTrail $audit, private IpGuard $ipGuard) {}
 
@@ -72,6 +78,6 @@ class ForgotPasswordController extends Controller
             SendForgotLink::dispatch($login->id);
         }
 
-        return redirect()->route('password.forgot')->with('status', self::ANSWER);
+        return redirect()->route('password.forgot')->with('status', self::answer());
     }
 }

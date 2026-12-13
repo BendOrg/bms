@@ -15,7 +15,7 @@ return [
     'turnstile_site_key' => env('TURNSTILE_SITE_KEY'),
     'turnstile_secret_key' => env('TURNSTILE_SECRET_KEY'),
     'password_link_hours' => 24,
-    // A forgot-password link lasts this long; one address may ask for at most forgot_max_per_ip_hour of them an hour.
+    // One log-in gets a forgot-password link at most once in forgot_link_minutes; one address may ask for at most forgot_max_per_ip_hour of them an hour.
     'forgot_link_minutes' => 15,
     'forgot_max_per_ip_hour' => 5,
     'backup_keep_days' => 30,

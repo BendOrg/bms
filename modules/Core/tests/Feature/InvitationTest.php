@@ -379,6 +379,22 @@ it('audits a failed resend and leaves invited_at alone when a corrected email ca
     expect(Carbon\Carbon::parse($user->fresh()->invited_at)->equalTo($invitedAt))->toBeTrue();
 });
 
+it('tells the system admin when the invitation to a corrected email could not be sent', function () {
+    config(['mail.default' => 'array']);
+    Event::listen(MessageSending::class, function ($event) {
+        if (str_contains($event->message->getSubject(), 'log-in') && $event->message->getTo()[0]->getAddress() === 'right@example.org') {
+            throw new RuntimeException('smtp down');
+        }
+    });
+    actingAsSystemAdmin();
+    $user = Contact::factory()->create(['email' => 'typo@example.org', 'password_set_at' => null, 'invited_at' => now()->subDays(3)]);
+
+    $this->patch("/contacts/{$user->id}/edit", ['first_name' => $user->first_name, 'last_name' => $user->last_name, 'email' => 'right@example.org'])
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('warning', "{$user->name} is saved, but the invitation could not be sent to right@example.org. Tell them to use Forgot your password? on the log-in page.")
+        ->assertSessionMissing('status');
+});
+
 it('sends no invitation when a log-in with a password changes its email', function () {
     Mail::fake();
     $user = Contact::factory()->create(['email' => 'old@example.org', 'password_set_at' => now()]);

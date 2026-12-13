@@ -36,7 +36,24 @@ it('sends a link that sets the password', function () {
 
     $this->post('/password/set', ['token' => $token, 'email' => $query['email'], 'password' => 'a-long-enough-pass', 'password_confirmation' => 'a-long-enough-pass'])
         ->assertRedirect('/login');
-    expect(AuditEntry::query()->where('action', 'password_forgot_sent')->exists())->toBeTrue();
+    expect(AuditEntry::query()->where('action', 'password_forgot_sent')->sole()->summary)->toBe("A forgot-password link was sent to {$user->email}.");
+});
+
+it('frees the window and audits when the job fails outside its own handling', function () {
+    $user = Contact::factory()->create();
+    Cache::put(SendForgotLink::windowKey($user->id), true, 900);
+
+    (new SendForgotLink($user->id))->failed(new RuntimeException('database gone'));
+
+    expect(Cache::has(SendForgotLink::windowKey($user->id)))->toBeFalse();
+    expect(AuditEntry::query()->where('action', 'password_link_failed')->sole()->summary)->toContain((string) $user->id)->toContain('RuntimeException');
+});
+
+it('builds the answer from the link lifetime in config', function () {
+    Queue::fake();
+    config(['bms.password_link_hours' => 48]);
+
+    forgot($this, 'nobody@example.test')->assertSessionHas('status', str_replace('24 hours', '48 hours', FORGOT_ANSWER));
 });
 
 it('clears the window and the token when the mail fails', function () {

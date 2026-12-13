@@ -19,8 +19,12 @@ use Modules\Core\Models\Contact;
  */
 class ChangeLoginEmail
 {
+    /** True when the last call tried to send a new invitation and it did not go out. Set after the commit, so read it once the outer transaction is done. */
+    public bool $resendFailed = false;
+
     public function __invoke(Contact $user, string $newEmail, Contact $actor): void
     {
+        $this->resendFailed = false;
         $new = Str::lower(trim($newEmail));
         $old = $user->email;
         if (Str::lower($old) === $new) {
@@ -52,10 +56,14 @@ class ChangeLoginEmail
             }
 
             // An invitation that went to a mistyped address is sent again to the corrected one.
-            if ($user->hasLogin() && $user->active && $user->withdrawn_at === null && $user->password_set_at === null && app(InviteUser::class)->send($user, $actor)) {
-                $user->invited_at = now();
-                $user->save();
-                AuditTrail::record('core', 'invite_resent', "{$actor->name} sent {$user->name} ({$user->email}) a new invitation.", $user);
+            if ($user->hasLogin() && $user->active && $user->withdrawn_at === null && $user->password_set_at === null) {
+                if (app(InviteUser::class)->send($user, $actor)) {
+                    $user->invited_at = now();
+                    $user->save();
+                    AuditTrail::record('core', 'invite_resent', "{$actor->name} sent {$user->name} ({$user->email}) a new invitation.", $user);
+                } else {
+                    $this->resendFailed = true;
+                }
             }
         });
     }
