@@ -83,7 +83,7 @@ it('shows a contact with their log-in, carers, people they care for and lots', f
 
     $this->get("/contacts/{$person->id}")->assertOk()
         ->assertSee('Made-up Neighbour')->assertSee('neighbour@example.test')
-        ->assertSee('Log-in: User')->assertSee('Send a new password link')->assertSee('Switch off')
+        ->assertSee('Log-in: User')->assertDontSee('Send a new password link')->assertSee('Switch off')
         ->assertSee('Made-up Parent')->assertSee("/contacts/{$parent->id}", false)
         ->assertSee('Little One')->assertSee("/contacts/{$child->id}", false)
         ->assertSee('Add a carer or parent')
@@ -243,7 +243,6 @@ it('lets the auditor read contacts and change nothing', function () {
     $this->post("/contacts/{$none->id}/login", ['login' => 'user'])->assertForbidden();
     $this->patch("/contacts/{$target->id}/switch-off", ['reason' => 'x'])->assertForbidden();
     $this->patch("/contacts/{$target->id}/switch-on")->assertForbidden();
-    $this->post("/contacts/{$target->id}/password-link")->assertForbidden();
     $this->post("/contacts/{$child->id}/carers", ['carer_contact_id' => $auditor->id, 'from' => '2027-01-01'])->assertForbidden();
     $this->post("/register/carer-links/{$link->id}/end", ['to' => '2027-01-20'])->assertForbidden();
 

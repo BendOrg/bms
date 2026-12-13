@@ -68,7 +68,7 @@ Keep the password in the password manager, not in a file in the repository. It g
 
 ## 5. Create the mailbox and let it send for bend.org.au
 
-BMS sends invitations, password links and notices by email, straight away (there is no queue worker).
+BMS sends invitations and notices by email straight away. The "Forgot your password?" mail goes through a database queue instead, which the scheduler cron job (see `docs/hosting.md`) empties every minute, so it arrives up to about a minute late and only while that cron job runs. There is no separate queue worker to set up.
 
 1. In Email Accounts, create a mailbox such as `bms@bend.org.au` with a long generated password. If cPanel refuses because it does not manage `bend.org.au` mail, use a mailbox on a domain the account does manage and set that address as the sender instead.
 2. Note the mail server and port from the mailbox's "Connect Devices" (or "Configure Mail Client") page. We use SMTP over SSL on port 465.
@@ -88,7 +88,7 @@ Then create `APP_ROOT/.env` from `.env.example` and set at least these values. M
 | --- | --- | --- |
 | `APP_ENV` | `staging` (exactly; resetting staging data refuses otherwise) | `production` |
 | `APP_DEBUG` | `false` | `false` |
-| `APP_URL` | `https://phoenix.bend.org.au` | `https://bms.bend.org.au` |
+| `APP_URL` | `https://phoenix.bend.org.au` | `https://bms.bend.org.au` (forgot-password links are built from it, so it must be exact) |
 | `APP_KEY` | its own key | its own key |
 | `LOG_LEVEL` | `error` | `error` |
 | `DB_CONNECTION`, `DB_HOST` | `mariadb`, `localhost` | `mariadb`, `localhost` |
@@ -101,7 +101,7 @@ Then create `APP_ROOT/.env` from `.env.example` and set at least these values. M
 | `SEED_PASSWORD` | 12 characters or more, made up, used for every made-up log-in | leave out |
 | `BACKUP_MYSQLDUMP` | only if `mysqldump` is not on cron's path: its full path | the same |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | the site's Cloudflare Turnstile keys (see below) | its own keys |
-| `BMS_IP_WHITELIST` | addresses or ranges never blocked after failed log-ins, comma-separated; may stay empty | the same |
+| `BMS_IP_WHITELIST` | addresses or ranges never blocked after failed log-ins and not held to 5 "Forgot your password?" requests an hour, comma-separated; production should list Bend's own address before the bulk invitations | the same |
 
 The rest of `.env.example` (time zone `Australia/Sydney`, database sessions and cache) is right as it is.
 
@@ -138,7 +138,7 @@ The deploy job finds releases and staging resets in `deploy-queue/` and carries 
 * * * * * PHP_BIN=/usr/local/bin/ea-php83 bash /home/<user>/bms-staging.bend.org.au/scripts/cron-deploy.sh /home/<user>/bms-staging.bend.org.au
 ```
 
-The scheduler job runs Laravel's scheduled tasks: the nightly backup at 03:30 (`bms:backup`) and the leavers job at 02:30 (`register:leavers`):
+The scheduler job runs Laravel's scheduled tasks: the nightly backup at 03:30 (`bms:backup`) and the leavers job at 02:30 (`register:leavers`). Every minute it also works the mail queue, which sends the "Forgot your password?" mails, so without it nobody can get a first or a new password:
 
 ```
 * * * * * cd /home/<user>/bms-staging.bend.org.au/current && /usr/local/bin/ea-php83 artisan schedule:run >> /dev/null 2>&1
@@ -198,12 +198,12 @@ If it fails at "Wait for the server to deploy", the cron job did not answer: che
 
 1. `php artisan migrate:fresh --force` (with the PHP binary from step 8). Never run this again once real data is in.
 2. `php artisan bms:first-login <email> <first name> <last name>` makes a system admin and emails the invitation. When no access group exists it asks "Create the starter access groups?" (default yes) and makes the seven starter groups. It only works while nobody has a log-in. If every system admin is ever gone, `php artisan bms:make-system-admin <email>` over SSH makes an existing, active log-in a system admin and writes an audit entry saying so; keep at least two system admins so you never need it.
-3. The system admin chooses a password from the email and signs in. Production starts with no policy versions. Before go-live, someone with the right to draft enters, and a different person with the right to review accepts, the first versions of the BMS Application Policy and the Work Contributions Policy (Admin, Policies). The Application Policy carries the two settings the nightly leavers job needs, `core.leaving_user_months` and `core.groups_not_leaving`. The Work Contributions Policy must be in effect from the first day of a work-hours period under its own period pattern. A policy's first version may start in the past; every later one starts today or later. Until it exists the nightly `wh:mint-periods` job prints a one-line message and fails harmlessly.
+3. The system admin opens the log-in page, chooses "Forgot your password?" and types the email the invitation went to. A link arrives within a couple of minutes (the scheduler cron job sends it), and they choose their password there and sign in. Production starts with no policy versions. Before go-live, someone with the right to draft enters, and a different person with the right to review accepts, the first versions of the BMS Application Policy and the Work Contributions Policy (Admin, Policies). The Application Policy carries the two settings the nightly leavers job needs, `core.leaving_user_months` and `core.groups_not_leaving`. The Work Contributions Policy must be in effect from the first day of a work-hours period under its own period pattern. A policy's first version may start in the past; every later one starts today or later. Until it exists the nightly `wh:mint-periods` job prints a one-line message and fails harmlessly.
 4. To record electricity agreement signatures, an officer creates a document policy titled exactly "Electricity Agreement" (key `doc-electricity-agreement`), signed by "invoice recipients", enters its first version with the adopted PDF, and a second officer accepts it. Until then the household page shows a hint instead of the signature form. "Releasing the contacts rebuild" in `docs/hosting.md` has the details.
 
 ## 14. Check it once
 
 - Make one wrong log-in, then open the Audit trail as an officer and compare the IP address in the entry with your own public address. If they differ, a proxy sits in front of PHP and every visitor shares one log-in limit; tell the other developer before going live.
 - The next morning, check that `APP_ROOT/storage/backups/` holds a backup from 03:30. If not, run `php artisan bms:backup` over SSH and read its error (usually `mysqldump` missing from the path: set `BACKUP_MYSQLDUMP`).
-- Send yourself an invitation from the Contacts page and check it arrives, not in spam.
+- Send yourself an invitation from the Contacts page and check it arrives, not in spam. Then use "Forgot your password?" on the log-in page with that email and check the link arrives within a couple of minutes; that proves the scheduler cron job and the queue work.
 - Arrange for `storage/backups/` to be copied off the server regularly; a backup on the same server is lost with it.

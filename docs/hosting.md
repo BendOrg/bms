@@ -125,6 +125,8 @@ Production:
 * * * * * cd ~/bms-production.bend.org.au/current && /usr/local/bin/ea-php83 artisan schedule:run >> /dev/null 2>&1
 ```
 
+The same cron job sends the "Forgot your password?" mail. The page puts a job on the database queue (`QUEUE_CONNECTION=database`, the default) and answers at once, so that the response takes the same time whether or not the email has a log-in. Every minute the scheduler runs `queue:work --stop-when-empty`, which makes the link and sends the mail. A forgot mail therefore arrives up to about a minute after the request, and if the cron job does not run, no forgot mail goes out. Invitations and the other notices are still sent straight away.
+
 The database user needs no special privileges beyond reading its own database (the dump runs with `--no-tablespaces`, because shared hosting users lack the PROCESS privilege). If `mysqldump` is not on the cron job's path, set `BACKUP_MYSQLDUMP` in the environment's `.env` to its full path. To check it works, run `php artisan bms:backup` over SSH once and look at `storage/backups/`.
 
 ### Copy backups off the server
@@ -161,16 +163,18 @@ Production has no reset workflow, and every seeder refuses to run there, so noth
 
 1. Run `php artisan migrate:fresh --force`. That empties the database, which is fine only while production holds no real data. Never run it again after go-live.
 2. Make the first log-in with `php artisan bms:first-login <email> <first name> <last name>`, for example `php artisan bms:first-login officer@example.test Made-up Officer`. It makes a system admin, who can do everything and sets up the access groups. When no access group exists yet, it asks "Create the starter access groups?" (the default is yes), and answering yes makes the seven starter groups (Finance Team, Admin Team, Bookkeepers, Convenors, Residents, House-sitters and Auditors) so nobody builds them by hand. It works only while nobody has a log-in, so it cannot be used to add a second one later. It types no password: the system admin gets the usual invitation email. If the mail does not go out, it makes nothing and says so; fix the mail settings in `.env` and run it again.
-3. The system admin opens the link in the email and chooses their password.
+3. The system admin opens the log-in page, chooses "Forgot your password?" and types the email the invitation went to. BMS then mails a link that works once, for 24 hours (up to a minute later, see "The scheduler cron job"), and the system admin chooses their password there.
 4. Production starts with no policy versions. Before go-live, someone in a group with the right to draft (Finance Team) enters, and a different person with the right to review (Admin Team or Finance Team) accepts, the first versions of two policies on the Policies page (Admin, Policies): the BMS Application Policy and the Work Contributions Policy. The Application Policy carries the two leaving settings (`core.leaving_user_months` and `core.groups_not_leaving`, see below). The Work Contributions Policy must be in effect from the first day of a work-hours period under its own period pattern; no work-hours period exists before it. Because these are the first versions, their start date may lie in the past, so a version starting 1 January can still be entered and accepted after go-live has slipped a week. Every later version must start today or later, and a first version that has taken effect can no longer be withdrawn, so check its start date before accepting it. Until the first Work Contributions version is accepted, the work-hours pages show "There is no work-hours period yet".
 
    The register can be entered before or after then: a move-in dated before the first version (a resident who moved in years ago) is checked against that version's roles. The system admin first gives a second person a log-in on the Contacts page and adds them to a group that can draft or review, so that two people can do the drafting and the reviewing. A system admin passes every check that a group can grant, but a policy's reviewer is still never its author.
-5. Make a second system admin: open their contact's page and set the log-in flag to system admin. BMS should always have at least two, so that nobody is locked out; while there is only one, every system admin sees a warning at the top of the Admin pages. BMS has no "forgot password" email. A system admin who forgets their password asks another system admin, who sends them a new password link from their contact's page. A lone system admin who forgets theirs needs someone with SSH to run `php artisan bms:make-system-admin <email>` for another log-in (see "If every system admin is gone"); that new system admin then sends the link. The last system admin cannot be removed or made an ordinary user.
+5. Make a second system admin: open their contact's page and set the log-in flag to system admin. BMS should always have at least two, so that nobody is locked out; while there is only one, every system admin sees a warning at the top of the Admin pages. A system admin who forgets their password uses "Forgot your password?" on the log-in page, like everyone else, so a lone system admin is not stuck either. Two are still wise, because a second one can fix a mistake in the first one's log-in. The last system admin cannot be removed or made an ordinary user.
 6. Then the officers add the contacts and give the other log-ins on the Contacts page, and add people to access groups.
 
 ### If every system admin is gone
 
 BMS has no root log-in and no secret in `.env` for this. If every system admin is gone for good, someone with SSH runs, in the current release's folder, `php artisan bms:make-system-admin <email>`. It makes an existing, active log-in a system admin and writes an audit entry saying it was done from the server. It refuses an email nobody has, an organisation, a contact without a log-in, a leaving user and a log-in that is switched off, and says which. `bms:first-login` is only for the very first system admin on an empty database.
+
+The same command is the way in when the only system admin has lost access to their mailbox, because "Forgot your password?" sends its link to that mailbox. Anyone who still reads their mailbox does not need it.
 
 ### The electricity agreement and signatures
 
@@ -204,11 +208,11 @@ After the deploy:
 
 ## Deploying the log-in hardening (#78)
 
-Before the deploy that carries #78, add `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` to the environment's `.env`, or every log-in is refused with an error naming the missing key. On staging, Cloudflare's test keys from `.env.example` will do until real ones exist. Add `BMS_IP_WHITELIST` if some addresses must never be blocked.
+Before the deploy that carries #78, add `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` to the environment's `.env`, or every log-in is refused with an error naming the missing key. On staging, Cloudflare's test keys from `.env.example` will do until real ones exist. Add `BMS_IP_WHITELIST` if some addresses must never be blocked. It also lifts the limit of 5 "Forgot your password?" requests an hour from one address.
 
 From then on, 10 failed log-ins from one address within any 15 minutes, across any accounts, block that address from the log-in and password pages for 24 hours. An IPv6 address is counted with the rest of its /64 range, which is what one household normally gets. People in a group with the right to manage blocked addresses (Finance Team and Admin Team, and system admins) find "Blocked addresses" under Admin in the top bar, where they can lift a block with a reason; while a block is in force, Admin carries a red count badge so they notice it.
 
-Everyone behind one shared public address shares its count. If the neighbourhood's own internet connection gives all of Bend one address, ten typos by different residents block all of them, officers included, for a day. Find that address (log in from the community connection and look at the audit trail) and put it in `BMS_IP_WHITELIST`.
+Everyone behind one shared public address shares its count. If the neighbourhood's own internet connection gives all of Bend one address, ten typos by different residents block all of them, officers included, for a day. Find that address (log in from the community connection and look at the audit trail) and put it in `BMS_IP_WHITELIST`. Do this before the bulk invitations go out: every new person gets in through "Forgot your password?", and from one shared connection only 5 requests an hour would get through unless the address is whitelisted.
 
 If the officers are blocked themselves and nobody logged in can lift the block, lift it over SSH, in the current release's folder:
 
@@ -244,7 +248,7 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
 4. Write `$APP_ROOT/.env`. Copy `.env.example` and override these values:
    - `APP_ENV=production` on production, and `APP_ENV=staging` on staging. The staging value is required: resetting staging data (below) refuses unless `.env` says exactly `staging`.
    - `APP_DEBUG=false`
-   - `APP_URL=https://phoenix.bend.org.au` (staging) or `https://bms.bend.org.au` (production)
+   - `APP_URL=https://phoenix.bend.org.au` (staging) or `https://bms.bend.org.au` (production). The forgot-password mail is built in the queue, where there is no browser request to take the address from, so its link uses `APP_URL`. If `APP_URL` is wrong, every forgot link points nowhere.
    - `APP_KEY` to the key from step 3.
    - `LOG_LEVEL=error`
    - `DB_CONNECTION=mariadb` and `DB_HOST=localhost`
@@ -252,7 +256,7 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
    - Mail (invitations are sent by email). In cPanel, Email Accounts, create a mailbox such as `bms@bend.org.au` and set its password there; keep the password out of this file. Then set `MAIL_MAILER=smtp`, `MAIL_HOST` to the mail host cPanel shows for that mailbox (its "Configure Mail Client" settings), `MAIL_PORT=465`, `MAIL_SCHEME=smtps` (SSL, port 465), `MAIL_USERNAME` to the full mailbox address, `MAIL_PASSWORD` to the mailbox password, and `MAIL_FROM_ADDRESS` to the same mailbox address.
    - `SESSION_SECURE_COOKIE=true`
    - `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, the site's Cloudflare Turnstile keys. Log-ins are refused while the secret is missing. `docs/new-cpanel-account.md` (step 6) says how to create them.
-   - `BMS_IP_WHITELIST`, optional: addresses or ranges that are never blocked after failed log-ins, comma-separated.
+   - `BMS_IP_WHITELIST`, optional: addresses or ranges that are never blocked after failed log-ins and not held to 5 "Forgot your password?" requests an hour, comma-separated.
 
    **Warning:** never regenerate `APP_KEY` once an environment is live. It breaks every session and anything encrypted with it.
 5. Put `scripts/cron-deploy.sh` from the repository into `$APP_ROOT/scripts/` by hand (cPanel file manager or `scp` from your machine). Later deploys keep it up to date.

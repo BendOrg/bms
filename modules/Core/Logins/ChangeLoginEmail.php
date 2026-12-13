@@ -14,12 +14,17 @@ use Modules\Core\Models\Contact;
 
 /**
  * Changes a log-in's email, audits it, and tells the old address once the change has committed. Refuses an email
- * another log-in uses. A failed notice is audited, never thrown.
+ * another log-in uses. A log-in that is switched on, not withdrawn and has no password yet also gets its invitation
+ * again, at the new address. A failed notice or invitation is audited, never thrown.
  */
 class ChangeLoginEmail
 {
+    /** True when the last call tried to send a new invitation and it did not go out. Set after the commit, so read it once the outer transaction is done. */
+    public bool $resendFailed = false;
+
     public function __invoke(Contact $user, string $newEmail, Contact $actor): void
     {
+        $this->resendFailed = false;
         $new = Str::lower(trim($newEmail));
         $old = $user->email;
         if (Str::lower($old) === $new) {
@@ -43,11 +48,22 @@ class ChangeLoginEmail
         }
 
         // After commit, so a change that rolls back tells nobody.
-        DB::afterCommit(function () use ($user, $old, $new) {
+        DB::afterCommit(function () use ($user, $old, $new, $actor) {
             try {
                 Mail::to($old)->send(new LoginEmailChanged($user->name, $new));
             } catch (\Throwable $e) {
                 AuditTrail::record('core', 'email_notice_failed', "Email-change notice to {$old} failed (".$e::class.').', $user);
+            }
+
+            // An invitation that went to a mistyped address is sent again to the corrected one.
+            if ($user->hasLogin() && $user->active && $user->withdrawn_at === null && $user->password_set_at === null) {
+                if (app(InviteUser::class)->send($user, $actor)) {
+                    $user->invited_at = now();
+                    $user->save();
+                    AuditTrail::record('core', 'invite_resent', "{$actor->name} sent {$user->name} ({$user->email}) a new invitation.", $user);
+                } else {
+                    $this->resendFailed = true;
+                }
             }
         });
     }

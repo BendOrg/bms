@@ -5,8 +5,6 @@ namespace Modules\Register\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -16,14 +14,13 @@ use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Contacts\LoginEmailRule;
 use Modules\Core\Logins\InviteUser;
 use Modules\Core\Logins\LastSystemAdmin;
-use Modules\Core\Mail\PasswordLink;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
 
 /**
  * The log-in controls on a contact's page, all for system admins only: setting the log-in flag (giving a
  * log-in in some access groups, which sends the invitation; making a log-in a user or a system admin;
- * ending it), switching it off and on, and a new password link. Nobody changes their own log-in, and the
+ * ending it), and switching it off and on. Nobody changes their own log-in, and the
  * last system admin stays. An htmx request gets the log-in panel back.
  */
 class ContactLoginController extends Controller
@@ -180,30 +177,6 @@ class ContactLoginController extends Controller
         return $this->panelOr($request, $contact, null, fn () => redirect("/contacts/{$contact->id}")->with('status', "{$contact->name}'s log-in is switched on."));
     }
 
-    public function passwordLink(Request $request, Contact $contact, InviteUser $invite)
-    {
-        abort_unless($request->user()->isSystemAdmin(), 403, 'Only a system admin can send a password link.');
-        abort_unless($contact->hasLogin(), 422, 'This contact has no log-in, so it gets no link.');
-        abort_if($contact->withdrawn_at !== null || ! $contact->active, 422, 'This log-in is switched off or withdrawn, so it gets no link.');
-
-        $neverUsed = $contact->password_set_at === null;
-        $actor = $request->user();
-        $ok = $neverUsed ? $invite->send($contact, $actor) : $this->sendNewLink($contact);
-        if ($ok) {
-            if ($neverUsed) {
-                $contact->invited_at = now();
-                $contact->save();
-                AuditTrail::record('core', 'invite_resent', "{$actor->name} sent {$contact->name} ({$contact->email}) a new invitation.", $contact);
-            } else {
-                AuditTrail::record('core', 'password_link_sent', "{$actor->name} sent {$contact->name} ({$contact->email}) a new password link.", $contact);
-            }
-        }
-
-        return $this->panelOr($request, $contact, $ok ? null : 'The link could not be sent. Try again later.', fn () => $ok
-            ? redirect("/contacts/{$contact->id}")->with('status', "A new password link was sent to {$contact->email}.")
-            : redirect("/contacts/{$contact->id}")->with('warning', "The link could not be sent to {$contact->email}. Try again later."));
-    }
-
     /**
      * Gives a contact without a log-in one of the kind, in the access groups picked, then sends the
      * invitation once the log-in has committed.
@@ -226,25 +199,9 @@ class ContactLoginController extends Controller
 
         $message = $sent
             ? "{$user->name} has a log-in as {$kind->label()}, and an invitation was sent to {$user->email}."
-            : "{$user->name} has a log-in as {$kind->label()}, but the invitation could not be sent to {$user->email}. Use Send a new password link below.";
+            : "{$user->name} has a log-in as {$kind->label()}, but the invitation could not be sent to {$user->email}. Tell them to use Forgot your password? on the log-in page.";
 
         return $this->panelOr($request, $user, $sent ? null : $message, fn () => redirect("/contacts/{$user->id}")->with($sent ? 'status' : 'warning', $message));
-    }
-
-    /** Sends a new password link to someone who already has a password. A failure is audited, never thrown. */
-    private function sendNewLink(Contact $contact): bool
-    {
-        try {
-            $token = Password::createToken($contact);
-            $url = route('password.set', ['token' => $token, 'email' => $contact->email]);
-            Mail::to($contact->email)->send(new PasswordLink($contact->name, $url, (int) config('bms.password_link_days')));
-
-            return true;
-        } catch (\Throwable $e) {
-            AuditTrail::record('core', 'password_link_failed', "Password link mail to {$contact->email} failed (".$e::class.').', $contact);
-
-            return false;
-        }
     }
 
     /** The log-in panel for an htmx request, with any problem shown in it; otherwise the page's own answer. */

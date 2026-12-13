@@ -5,7 +5,6 @@ namespace Modules\Core\Logins;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -17,7 +16,7 @@ use Modules\Core\Models\Contact;
 
 /**
  * Creates a log-in with a random password, writes the audit entry, and sends
- * the one-time invitation link. A failed mail is audited and reported, never thrown.
+ * the invitation. A failed mail is audited and reported, never thrown.
  */
 class InviteUser
 {
@@ -86,13 +85,11 @@ class InviteUser
         }
     }
 
-    /** Sends the one-time link now. A failure is audited, never thrown. */
+    /** Sends the invitation now. A failure is audited, never thrown. */
     public function send(Contact $user, Contact $inviter): bool
     {
         try {
-            $token = Password::createToken($user);
-            $url = route('password.set', ['token' => $token, 'email' => $user->email]);
-            Mail::to($user->email)->send(new Invitation($user->name, $inviter->name, $url, (int) config('bms.password_link_days')));
+            Mail::to($user->email)->send(new Invitation($user->name, $inviter->name, route('login')));
 
             return true;
         } catch (\Throwable $e) {

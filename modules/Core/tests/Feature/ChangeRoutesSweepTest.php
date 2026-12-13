@@ -41,6 +41,7 @@ const SWEEP_ALLOWED = [
     // Guest routes: without a right password or a valid token they change nothing.
     'POST login' => 'the log-in form; it changes nothing without a right password',
     'POST password/set' => 'the one-time password link; it changes nothing without a valid token',
+    'POST password/forgot' => 'guest only; a logged-in person is sent away and nothing changes',
 ];
 
 /** Fills each route parameter with a real record, so the walk reaches the controller's own checks, not a 404. */

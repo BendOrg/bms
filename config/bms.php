@@ -14,7 +14,10 @@ return [
     // Cloudflare Turnstile on the log-in and password pages. Both are required; .env.example has Cloudflare's test keys.
     'turnstile_site_key' => env('TURNSTILE_SITE_KEY'),
     'turnstile_secret_key' => env('TURNSTILE_SECRET_KEY'),
-    'password_link_days' => 7,
+    'password_link_hours' => 24,
+    // One log-in gets a forgot-password link at most once in forgot_link_minutes; one address may ask for at most forgot_max_per_ip_hour of them an hour.
+    'forgot_link_minutes' => 15,
+    'forgot_max_per_ip_hour' => 5,
     'backup_keep_days' => 30,
     'backup_dir' => storage_path('backups'),
     'backup_timeout_seconds' => 1800,

@@ -1,11 +1,11 @@
 <x-mail::message>
 Hello {{ $name }},
 
-Use the button to choose a new password for the Bend Management System (BMS).
+Someone asked for a new password for this email. If it was you, use the button to choose a new password for the Bend Management System (BMS).
 
 <x-mail::button :url="$url">
 Choose a new password
 </x-mail::button>
 
-The link works once and for {{ $days }} days. If it stops working, ask a system admin for a new one.
+The link works once and for {{ $hours }} hours. If it stops working, ask for a new one with Forgot your password? on the log-in page. If you did not ask, you can ignore this mail.
 </x-mail::message>

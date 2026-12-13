@@ -64,7 +64,7 @@ class FirstLogin extends Command
         $setUp->last_name = 'set-up';
 
         // A failed mail undoes the log-in, so the command can be run again once mail works:
-        // nobody could send a new link otherwise.
+        // with no log-in yet, nobody could ask for a link on Forgot your password?.
         $notSent = new RuntimeException('The invitation did not go out.');
         try {
             DB::transaction(function () use ($invite, $contact, $setUp, $notSent) {

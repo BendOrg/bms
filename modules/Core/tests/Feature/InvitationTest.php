@@ -2,13 +2,14 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Password;
 use Modules\Core\Access\Access;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Mail\Invitation;
+use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Mail\PasswordLink;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AuditEntry;
@@ -34,7 +35,7 @@ function actingAsGroup(string $group): Contact
     return $user;
 }
 
-it('creates three users and sends three invitations whose links work', function () {
+it('creates three users and sends three invitations that carry no link, and the person sets a password through Forgot your password?', function () {
     Mail::fake();
     actingAsSystemAdmin();
 
@@ -48,12 +49,15 @@ it('creates three users and sends three invitations whose links work', function 
     expect(AuditEntry::query()->where('action', 'invite')->count())->toBe(3);
 
     $sent = Mail::sent(Invitation::class)->first(fn ($m) => $m->hasTo('ann@example.org'));
-    expect($sent->url)->toContain('/password/set/');
-    $this->post('/logout');
-    $this->get($sent->url)->assertOk();
+    $html = $sent->render();
+    expect($html)->not->toContain('/password/set/')->toContain(route('login'))->toContain('Forgot your password?');
+    expect(DB::table('password_reset_tokens')->count())->toBe(0);
 
-    parse_str(parse_url($sent->url, PHP_URL_QUERY), $query);
-    $token = basename(parse_url($sent->url, PHP_URL_PATH));
+    $this->post('/logout');
+    $this->post('/password/forgot', ['email' => 'ann@example.org'])->assertRedirect('/password/forgot');
+    $link = Mail::sent(PasswordLink::class)->first();
+    parse_str(parse_url($link->url, PHP_URL_QUERY), $query);
+    $token = basename(parse_url($link->url, PHP_URL_PATH));
     $this->post('/password/set', ['token' => $token, 'email' => $query['email'], 'password' => 'a-long-enough-pass', 'password_confirmation' => 'a-long-enough-pass'])
         ->assertRedirect('/login');
     $this->post('/login', ['email' => 'ann@example.org', 'password' => 'a-long-enough-pass'])->assertRedirect('/');
@@ -239,7 +243,6 @@ it('forbids every log-in control to anyone but a system admin', function (string
     $this->post("/contacts/{$target->id}/login", ['login' => 'none'])->assertForbidden();
     $this->patch("/contacts/{$target->id}/switch-off", ['reason' => 'x'])->assertForbidden();
     $this->patch("/contacts/{$target->id}/switch-on")->assertForbidden();
-    $this->post("/contacts/{$target->id}/password-link")->assertForbidden();
     expect($none->fresh()->hasLogin())->toBeFalse()->and($target->fresh()->login)->toBe(LoginKind::User);
     Mail::assertNothingSent();
 })->with(['finance-team', 'admin-team', 'bookkeepers', 'residents']);
@@ -267,11 +270,12 @@ it('writes logout_forced when a switched-off user is logged out', function () {
     expect($entry->summary)->toContain('switched off');
 });
 
-it('renders the invitation with the link, a button and the 7-day text', function () {
-    $html = (new Invitation('Ann Lee', 'Sam Secretary', 'https://bms.example.org/password/set/abc?email=ann%40example.org', 7))->render();
+it('renders the invitation with the log-in page address and no link to set a password', function () {
+    $html = (new Invitation('Ann Lee', 'Sam Secretary', 'https://bms.example.org/login'))->render();
 
-    expect($html)->toContain('https://bms.example.org/password/set/abc')->toContain('7 days')->toContain('Sam Secretary')->toContain('class="button')
-        ->toContain('ask a system admin for a new one')->not->toContain('secretary for');
+    expect($html)->toContain('https://bms.example.org/login')->toContain('Sam Secretary')->toContain('class="button')
+        ->toContain('Open the log-in page')->toContain('Forgot your password?')->toContain('enter this email address')
+        ->not->toContain('/password/set')->not->toContain('24 hours')->not->toContain('system admin');
 });
 
 it('keeps the log-ins and the other mails when one mail fails, and names the address', function () {
@@ -293,38 +297,20 @@ it('keeps the log-ins and the other mails when one mail fails, and names the add
     $failed = AuditEntry::query()->where('action', 'invite_mail_failed')->get();
     expect($failed)->toHaveCount(1);
     expect($failed->first()->summary)->toContain('b@example.org')->toContain('RuntimeException')->not->toContain('smtp down');
-    expect(session('warning'))->toContain('b@example.org')->toContain('Send a new password link')->not->toContain('a@example.org');
+    expect(session('warning'))->toContain('b@example.org')->toEndWith('Tell them to use Forgot your password? on the log-in page.')->not->toContain('a@example.org');
 });
 
-it('resends an invitation while the password is not set', function () {
+it('has no password-link route, and the log-in panel offers no button for it', function () {
     Mail::fake();
     actingAsSystemAdmin();
     $this->post('/contacts/add-many', ['batch' => 'Ann, Lee, ann@example.org, residents']);
     $ann = Contact::query()->where('email', 'ann@example.org')->first();
-    $this->get("/contacts/{$ann->id}")->assertSee('Send a new password link');
 
-    $this->post("/contacts/{$ann->id}/password-link")->assertRedirect("/contacts/{$ann->id}");
+    $this->get("/contacts/{$ann->id}")->assertOk()->assertDontSee('Send a new password link')->assertDontSee('password-link', false);
+    expect(in_array($this->post("/contacts/{$ann->id}/password-link")->status(), [404, 405]))->toBeTrue();
 
-    Mail::assertSent(Invitation::class, 2);
-    expect(AuditEntry::query()->where('action', 'invite_resent')->count())->toBe(1);
-    $mail = Mail::sent(Invitation::class)->last();
-    $token = basename(parse_url($mail->url, PHP_URL_PATH));
-    $this->post('/logout');
-    $this->post('/password/set', ['token' => $token, 'email' => 'ann@example.org', 'password' => 'a-long-enough-pass', 'password_confirmation' => 'a-long-enough-pass'])
-        ->assertRedirect('/login');
-    expect($ann->fresh()->password_set_at)->not->toBeNull();
-
-    actingAsSystemAdmin();
-    $this->get("/contacts/{$ann->id}")->assertSee('Send a new password link');
-});
-
-it('forbids resend to a bookkeeper', function () {
-    Mail::fake();
-    $target = Contact::factory()->create(['invited_at' => now()]);
-    actingAsGroup('bookkeepers');
-
-    $this->post("/contacts/{$target->id}/password-link")->assertForbidden();
-    Mail::assertNothingSent();
+    Mail::assertSent(Invitation::class, 1);
+    Mail::assertNotSent(PasswordLink::class);
 });
 
 it('forbids the htmx row routes to a neighbour', function () {
@@ -335,7 +321,6 @@ it('forbids the htmx row routes to a neighbour', function () {
     $this->post("/contacts/{$target->id}/login", ['login' => 'system_admin'], $hx)->assertForbidden();
     $this->patch("/contacts/{$target->id}/switch-off", ['reason' => 'x'], $hx)->assertForbidden();
     $this->patch("/contacts/{$target->id}/switch-on", [], $hx)->assertForbidden();
-    $this->post("/contacts/{$target->id}/password-link", [], $hx)->assertForbidden();
 });
 
 it('returns the row with the error for an htmx switch-off without a reason', function () {
@@ -347,62 +332,91 @@ it('returns the row with the error for an htmx switch-off without a reason', fun
     expect($target->fresh()->active)->toBeTrue();
 });
 
-it('sends a working new password link after a password was set, and the old link stops working', function () {
+it('sends the invitation again when a system admin corrects an unused invitation email', function () {
     Mail::fake();
-    $user = Contact::factory()->create(['email' => 'bo@example.org', 'password_set_at' => now()]);
-    $oldToken = Password::createToken($user);
+    $admin = actingAsSystemAdmin();
+    $user = Contact::factory()->create(['email' => 'typo@example.org', 'password_set_at' => null, 'invited_at' => now()->subDays(3)]);
+
+    $this->patch("/contacts/{$user->id}/edit", ['first_name' => $user->first_name, 'last_name' => $user->last_name, 'email' => 'right@example.org'])
+        ->assertSessionHasNoErrors();
+
+    Mail::assertSent(Invitation::class, fn ($m) => $m->hasTo('right@example.org') && $m->inviter === $admin->name);
+    Mail::assertSent(LoginEmailChanged::class, fn ($m) => $m->hasTo('typo@example.org'));
+    $entry = AuditEntry::query()->where('action', 'invite_resent')->sole();
+    expect($entry->summary)->toBe("{$admin->name} sent {$user->name} (right@example.org) a new invitation.");
+    expect(Carbon\Carbon::parse($user->fresh()->invited_at)->isToday())->toBeTrue();
+});
+
+it('sends no invitation to a switched-off unused log-in whose email is corrected', function () {
+    Mail::fake();
     actingAsSystemAdmin();
+    $user = Contact::factory()->create(['email' => 'typo@example.org', 'password_set_at' => null, 'active' => false]);
 
-    $this->post("/contacts/{$user->id}/password-link")->assertRedirect("/contacts/{$user->id}");
+    $this->patch("/contacts/{$user->id}/edit", ['first_name' => $user->first_name, 'last_name' => $user->last_name, 'email' => 'right@example.org'])
+        ->assertSessionHasNoErrors();
 
-    Mail::assertSent(PasswordLink::class, 1);
     Mail::assertNotSent(Invitation::class);
-    $mail = Mail::sent(PasswordLink::class)->first();
-    expect($mail->days)->toBe(7)->and($mail->render())->toContain('class="button');
-    expect(AuditEntry::query()->where('action', 'password_link_sent')->count())->toBe(1);
-    $new = basename(parse_url($mail->url, PHP_URL_PATH));
-    $this->post('/logout');
-
-    $this->post('/password/set', ['token' => $oldToken, 'email' => 'bo@example.org', 'password' => 'a-long-enough-pass', 'password_confirmation' => 'a-long-enough-pass'])
-        ->assertSessionHasErrors('email');
-    $this->post('/password/set', ['token' => $new, 'email' => 'bo@example.org', 'password' => 'a-long-enough-pass', 'password_confirmation' => 'a-long-enough-pass'])
-        ->assertRedirect('/login');
-    $this->post('/password/set', ['token' => $new, 'email' => 'bo@example.org', 'password' => 'another-long-pass-1', 'password_confirmation' => 'another-long-pass-1'])
-        ->assertSessionHasErrors('email');
+    expect($user->fresh()->email)->toBe('right@example.org')
+        ->and(AuditEntry::query()->where('action', 'invite_resent')->exists())->toBeFalse();
 });
 
-it('refuses a password link for a switched-off or withdrawn log-in', function () {
-    Mail::fake();
-    $off = Contact::factory()->create(['active' => false, 'password_set_at' => now()]);
-    $gone = Contact::factory()->create(['password_set_at' => now()]);
-    $gone->withdraw('Left');
+it('audits a failed resend and leaves invited_at alone when a corrected email cannot be invited', function () {
+    config(['mail.default' => 'array']);
+    Event::listen(MessageSending::class, function ($event) {
+        if (str_contains($event->message->getSubject(), 'log-in') && $event->message->getTo()[0]->getAddress() === 'right@example.org') {
+            throw new RuntimeException('smtp down');
+        }
+    });
     actingAsSystemAdmin();
+    $invitedAt = now()->subDays(3)->startOfSecond();
+    $user = Contact::factory()->create(['email' => 'typo@example.org', 'password_set_at' => null, 'invited_at' => $invitedAt]);
 
-    $this->post("/contacts/{$off->id}/password-link")->assertStatus(422);
-    $this->post("/contacts/{$gone->id}/password-link")->assertStatus(422);
-    Mail::assertNothingSent();
+    $this->patch("/contacts/{$user->id}/edit", ['first_name' => $user->first_name, 'last_name' => $user->last_name, 'email' => 'right@example.org'])
+        ->assertSessionHasNoErrors();
+
+    expect(AuditEntry::query()->where('action', 'invite_resent')->exists())->toBeFalse();
+    expect(AuditEntry::query()->where('action', 'invite_mail_failed')->sole()->summary)->toContain('right@example.org')->toContain('RuntimeException');
+    expect(Carbon\Carbon::parse($user->fresh()->invited_at)->equalTo($invitedAt))->toBeTrue();
 });
 
-it('forbids a password link to a bookkeeper', function () {
+it('tells the system admin when the invitation to a corrected email could not be sent', function () {
+    config(['mail.default' => 'array']);
+    Event::listen(MessageSending::class, function ($event) {
+        if (str_contains($event->message->getSubject(), 'log-in') && $event->message->getTo()[0]->getAddress() === 'right@example.org') {
+            throw new RuntimeException('smtp down');
+        }
+    });
+    actingAsSystemAdmin();
+    $user = Contact::factory()->create(['email' => 'typo@example.org', 'password_set_at' => null, 'invited_at' => now()->subDays(3)]);
+
+    $this->patch("/contacts/{$user->id}/edit", ['first_name' => $user->first_name, 'last_name' => $user->last_name, 'email' => 'right@example.org'])
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('warning', "{$user->name} is saved, but the invitation could not be sent to right@example.org. Tell them to use Forgot your password? on the log-in page.")
+        ->assertSessionMissing('status');
+});
+
+it('sends no invitation when a log-in with a password changes its email', function () {
     Mail::fake();
-    $target = Contact::factory()->create(['password_set_at' => now()]);
-    actingAsGroup('bookkeepers');
+    $user = Contact::factory()->create(['email' => 'old@example.org', 'password_set_at' => now()]);
 
-    $this->post("/contacts/{$target->id}/password-link")->assertForbidden();
-    Mail::assertNothingSent();
+    $this->actingAs($user)->patch('/me', ['email' => 'new@example.org'])->assertSessionHasNoErrors();
+
+    Mail::assertNotSent(Invitation::class);
+    Mail::assertSent(LoginEmailChanged::class, fn ($m) => $m->hasTo('old@example.org'));
+    expect(AuditEntry::query()->where('action', 'invite_resent')->exists())->toBeFalse();
 });
 
-it('audits a failed password link mail with the exception class only', function () {
+it('audits a failed invitation mail with the exception class only', function () {
     config(['mail.default' => 'array']);
     Event::listen(MessageSending::class, fn () => throw new RuntimeException('smtp down'));
-    $target = Contact::factory()->create(['password_set_at' => now()]);
-    actingAsSystemAdmin();
+    $admin = actingAsSystemAdmin();
+    $target = Contact::factory()->withoutLogin()->create(['email' => 'ann@example.org']);
 
-    $this->post("/contacts/{$target->id}/password-link")->assertRedirect("/contacts/{$target->id}");
+    $this->post("/contacts/{$target->id}/login", ['login' => 'user'])->assertRedirect("/contacts/{$target->id}");
 
-    $entry = AuditEntry::query()->where('action', 'password_link_failed')->firstOrFail();
+    $entry = AuditEntry::query()->where('action', 'invite_mail_failed')->firstOrFail();
     expect($entry->summary)->toContain('RuntimeException')->not->toContain('smtp down');
-    expect(AuditEntry::query()->where('action', 'password_link_sent')->exists())->toBeFalse();
+    expect(session('warning'))->toContain('Tell them to use Forgot your password? on the log-in page.');
 });
 
 it('redirects a guest from the contacts page to the log-in page', function () {

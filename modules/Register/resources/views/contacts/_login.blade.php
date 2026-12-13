@@ -59,9 +59,6 @@
                             <x-button variant="secondary" size="sm">Switch off</x-button>
                         </form>
                     @endunless
-                    <form hx-post="/contacts/{{ $contact->id }}/password-link" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML">
-                        <x-button variant="secondary" size="sm">Send a new password link</x-button>
-                    </form>
                 @else
                     <form hx-patch="/contacts/{{ $contact->id }}/switch-on" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML">
                         <x-button variant="secondary" size="sm">Switch on</x-button>

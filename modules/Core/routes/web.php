@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Core\Http\Controllers\AccessGroupController;
 use Modules\Core\Http\Controllers\AccessGroupMemberController;
 use Modules\Core\Http\Controllers\AuditTrailController;
+use Modules\Core\Http\Controllers\ForgotPasswordController;
 use Modules\Core\Http\Controllers\IpBlockController;
 use Modules\Core\Http\Controllers\LoginController;
 use Modules\Core\Http\Controllers\ModulesController;
@@ -17,6 +18,8 @@ Route::middleware(RefuseBlockedIp::class)->group(function () {
     Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:login');
     Route::get('/password/set/{token}', [SetPasswordController::class, 'show'])->name('password.set');
     Route::post('/password/set', [SetPasswordController::class, 'store'])->middleware('throttle:login');
+    Route::get('/password/forgot', [ForgotPasswordController::class, 'show'])->middleware('guest')->name('password.forgot');
+    Route::post('/password/forgot', [ForgotPasswordController::class, 'store'])->middleware(['guest', 'throttle:login']);
 });
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
