@@ -56,9 +56,9 @@ class FinishRemovals extends Command
 
         $this->info("{$finished} removal ".($finished === 1 ? 'request was' : 'requests were').' finished.');
         if ($noSetting > 0) {
-            // The scheduler throws the console away, so the log keeps it too.
+            // The scheduler throws the console away, so the log keeps it too (as an error: LOG_LEVEL=error).
             $message = "Policy setting '".Removals::SETTING."' is not set: roll data of {$noSetting} removal requests waits.";
-            Log::warning($message);
+            Log::error($message);
             $this->error($message);
         }
 

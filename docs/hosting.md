@@ -131,11 +131,13 @@ The database user needs no special privileges beyond reading its own database (t
 
 ### Removing a person's data
 
-When someone asks for their data to be removed and the request is confirmed, the rest of it is wiped by `php artisan core:finish-removals`, which the scheduler runs every day at 02:30. It finishes a request only when its waits are over: any bills have been settled, and the years the roll is kept have passed since the person left the roll. A request still waiting is left alone.
+When someone asks for their data to be removed and two officers confirm the request, BMS wipes at once what may go at once: the log-in, phones, birth date, notes and files, and in the audit trail the phones, notes and IP addresses. Someone who was never on the NA Roll and never received bills is wiped completely there and then. For everyone else the name, email and address wait, and `php artisan core:finish-removals`, which the scheduler runs every day at 02:30, wipes them. It finishes a request only when its waits are over: Finance Team has said the bills are settled (and said so after the last work-hours period the person was in closed and after their final account was done), and the years the roll is kept have passed since the person left the roll. It works the keeping period out again each night from the setting in force, so raising the setting makes a request wait longer. A request still waiting is left alone.
 
-If the job cannot finish a request, it names the request by number in its output (`Removal request #<number> could not be finished`) and writes the error to the log, `storage/logs/laravel.log`. The other requests still go on, and the command exits with a failure.
+The scheduler cron job sends its output to `/dev/null`, so nobody sees what the job prints. What matters goes to the log, `storage/logs/laravel.log`, as well: a request the job cannot finish (`Removal request could not be finished`, with the request's number and the kind of error, never its message, which may hold the person's data) and the missing keeping period. The other requests still go on, and the command exits with a failure. A database error on a page is logged the same way, with its query but without the values in it.
 
-The keeping period is the setting `core.roll_keep_years` in the BMS Application Policy. It starts blank in production. A blank setting is never read as zero: the job stops for that request and prints that the setting is not set. Someone with the right to settle policies must set it in an accepted version of the policy before any roll data is ever wiped.
+The keeping period is the setting `core.roll_keep_years` in the BMS Application Policy, a whole number of years from 1 to 100. It starts blank in production. A blank setting is never read as zero: the job leaves that request waiting and logs that the setting is not set. Someone with the right to settle policies must set it in an accepted version of the policy before any roll data is ever wiped.
+
+The log keeps what it is given until the file is deleted. So that it ages out like the backups, set `LOG_STACK=daily` and `LOG_DAILY_DAYS=30` in `.env`: the log then starts a new file each day and deletes files older than 30 days.
 
 Backups keep removed data until they age out. A person removed today is still in every backup made before today, and those backups are deleted after 30 days (`backup_keep_days`). Copies taken off the server (see below) are ours to delete by hand. If we restore a backup, we must check it for people removed since it was made and remove them again.
 
@@ -261,6 +263,7 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
    - `APP_URL=https://phoenix.bend.org.au` (staging) or `https://bms.bend.org.au` (production). The forgot-password mail is built in the queue, where there is no browser request to take the address from, so its link uses `APP_URL`. If `APP_URL` is wrong, every forgot link points nowhere.
    - `APP_KEY` to the key from step 3.
    - `LOG_LEVEL=error`
+   - `LOG_STACK=daily` and `LOG_DAILY_DAYS=30`, so the log starts a file a day and deletes files older than 30 days, as the backups age out (see "Removing a person's data").
    - `DB_CONNECTION=mariadb` and `DB_HOST=localhost`
    - `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` for that environment's database (from step 2).
    - Mail (invitations are sent by email). In cPanel, Email Accounts, create a mailbox such as `bms@bend.org.au` and set its password there; keep the password out of this file. Then set `MAIL_MAILER=smtp`, `MAIL_HOST` to the mail host cPanel shows for that mailbox (its "Configure Mail Client" settings), `MAIL_PORT=465`, `MAIL_SCHEME=smtps` (SSL, port 465), `MAIL_USERNAME` to the full mailbox address, `MAIL_PASSWORD` to the mailbox password, and `MAIL_FROM_ADDRESS` to the same mailbox address.

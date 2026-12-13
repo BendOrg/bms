@@ -35,9 +35,9 @@ A new setting in the BMS Application Policy, `core.roll_keep_years`: "Years to k
 | Log-in, password, open sessions, password links | ended and wiped | ended and wiped |
 | Access-group memberships | withdrawn | withdrawn |
 | Files that show the person (paper sheet scans, board-job claim photos) | file deleted, record kept, marked "removed with personal data" | the same |
-| Personal text in the audit trail (see below) | wiped | wiped together with the roll data |
+| Personal text in the audit trail (see below) | wiped | phones, notes, birth date and IP addresses wiped at once; names, emails and address together with the roll data |
 
-When a field is wiped, it is set to null, except the name, which becomes "Removed person" with the contact's number. The contact gets `removed_at` and a link to its removal request.
+When a field is wiped, it is set to null, except the name, which becomes "Removed person" with the contact's number. An organisation's name becomes "Removed organisation", so past periods still treat it as an organisation. The contact gets `removed_at` and a link to its removal request.
 
 *Our call:* a removed contact disappears from every **picker and search** (choosing a member, a carer, a worker; the contacts list and its search), except an officer's list of removals. In **history** (a household's past residents, hours reports, signature lists, past periods, the audit trail) it stays and shows as "Removed person 123", so per-person breakdowns still add up.
 
