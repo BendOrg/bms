@@ -11,3 +11,4 @@ Artisan::command('inspire', function () {
 Schedule::command('bms:backup')->dailyAt('03:30');
 Schedule::command('register:leavers')->dailyAt('02:30');
 Schedule::command('wh:mint-periods')->dailyAt('00:15');
+Schedule::command('queue:work --stop-when-empty --tries=1 --max-time=50')->everyMinute()->withoutOverlapping();

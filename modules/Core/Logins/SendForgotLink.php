@@ -1,0 +1,59 @@
+<?php
+
+namespace Modules\Core\Logins;
+
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Password;
+use Modules\Core\Access\LoginKind;
+use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Mail\PasswordLink;
+use Modules\Core\Models\Contact;
+
+/**
+ * Mails a one-time password link to a log-in that asked for one on the "Forgot your password?" page.
+ * It runs from the queue, so the page answers the same whether or not an address has a log-in.
+ */
+class SendForgotLink implements ShouldQueue
+{
+    use Dispatchable, InteractsWithQueue, Queueable;
+
+    public int $tries = 1;
+
+    public function __construct(public int $contactId) {}
+
+    public static function windowKey(int $contactId): string
+    {
+        return 'forgot-link|'.$contactId;
+    }
+
+    public function handle(): void
+    {
+        // Same conditions as logging in: the log-in may have been switched off since the request.
+        $contact = Contact::query()
+            ->whereKey($this->contactId)
+            ->whereNull('withdrawn_at')
+            ->where('login', '!=', LoginKind::None->value)
+            ->where('active', true)
+            ->first();
+
+        if ($contact === null) {
+            return;
+        }
+
+        try {
+            $token = Password::createToken($contact);
+            $url = route('password.set', ['token' => $token, 'email' => $contact->email]);
+            Mail::to($contact->email)->send(new PasswordLink($contact->name, $url, (int) config('bms.password_link_hours')));
+            AuditTrail::record('core', 'password_forgot_sent', "Forgot-password link sent to {$contact->email}.", $contact);
+        } catch (\Throwable $e) {
+            Password::deleteToken($contact);
+            Cache::forget(self::windowKey($contact->id));
+            AuditTrail::record('core', 'password_link_failed', "Forgot-password mail to {$contact->email} failed (".$e::class.').', $contact);
+        }
+    }
+}
