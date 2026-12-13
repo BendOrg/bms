@@ -29,7 +29,7 @@
                 </div>
                 <div>
                     <x-input name="decision_ref" label="Decision" required maxlength="80" full wrapper="max-w-xl" :value="old('decision_ref')" :error="$errors->first('decision_ref')" />
-                    <p class="mt-1 text-sm text-bend-soft">The reason, such as a decision of the Coordination Committee (for example 'CC 3 Mar 2027'), or Child or Over 75 for an exemption by age.</p>
+                    <p class="mt-1 text-sm text-bend-soft">Write the decision only, for example 'CC 3 Mar 2027', or Child or Over 75 for an exemption by age. Never write any other reason, such as a health matter.</p>
                 </div>
                 <div><x-button>Add the exemption</x-button></div>
             </form>
