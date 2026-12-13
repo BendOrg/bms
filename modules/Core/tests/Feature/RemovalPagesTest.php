@@ -5,6 +5,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Privacy\PersonalDataRegistry;
+use Modules\Register\Models\CarerLink;
 use Tests\Support\PolicyFixture;
 
 uses(RefreshDatabase::class);
@@ -44,9 +45,7 @@ it('refuses every removal route to someone without the ability, the auditor incl
         $this->post("/removals/{$request->id}/withdraw", ['reason' => 'Mistake'])->assertForbidden();
         $this->post("/contacts/{$person->id}/removal")->assertForbidden();
     }
-    $this->actingAs($auditor);
-    $this->post('/me/removal')->assertForbidden();
-    $this->get('/removals')->assertOk();
+    $this->actingAs($auditor)->get('/removals')->assertOk();
     $this->actingAs($resident);
     $this->get('/removals')->assertForbidden();
     expect($request->fresh()->status)->toBe('asked');
@@ -77,6 +76,42 @@ it('lets a person ask on My details, which explains what is kept and that bills 
     $request = RemovalRequest::query()->where('contact_id', $person->id)->firstOrFail();
     expect($request->status)->toBe('asked')->and($request->asked_how)->toBe('on_page');
     $this->get('/me')->assertSee("request is number {$request->id}")->assertDontSee('Ask Bend to remove my data');
+});
+
+it('lets an auditor ask for their own removal, and nobody else\'s', function () {
+    $auditor = Contact::factory()->inGroup('auditors')->create();
+
+    $this->actingAs($auditor)->get('/me')->assertSee('Ask Bend to remove my data');
+    $this->post('/me/removal', ['asked_how' => 'paper'])->assertRedirect();
+
+    $request = RemovalRequest::query()->where('contact_id', $auditor->id)->firstOrFail();
+    expect($request->status)->toBe('asked')->and($request->asked_how)->toBe('on_page');
+});
+
+it('shows a refused ask on My details', function () {
+    $person = rmPagePerson();
+    rmPageRequest($person);
+
+    $this->actingAs($person)->from('/me')->post('/me/removal')->assertSessionHasErrors('removal')->assertRedirect('/me');
+    $this->followingRedirects()->get('/me')->assertDontSee('There is already an open request');
+    $this->followingRedirects()->from('/me')->post('/me/removal')->assertSee('There is already an open request');
+});
+
+it('lets a current carer withdraw, and refuses an ended carer for both asking and withdrawing', function () {
+    $carer = Contact::factory()->create();
+    $child = Contact::factory()->child($carer)->create();
+    $request = rmPageRequest($child);
+
+    $this->actingAs($carer)->post("/removals/{$request->id}/withdraw", ['reason' => 'Asked by mistake'])->assertRedirect();
+    expect($request->fresh()->status)->toBe('withdrawn');
+
+    $former = Contact::factory()->create();
+    $other = Contact::factory()->create();
+    CarerLink::factory()->create(['contact_id' => $other->id, 'carer_contact_id' => $former->id, 'from' => '2020-01-01', 'to' => '2021-01-01']);
+    $open = rmPageRequest($other);
+    $this->actingAs($former)->post("/contacts/{$other->id}/removal")->assertForbidden();
+    $this->post("/removals/{$open->id}/withdraw", ['reason' => 'Changed my mind'])->assertForbidden();
+    expect($open->fresh()->status)->toBe('asked');
 });
 
 it('lets a carer ask for the person they look after', function () {

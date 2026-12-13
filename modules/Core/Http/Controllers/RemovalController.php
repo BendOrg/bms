@@ -37,13 +37,14 @@ class RemovalController extends Controller
     /** The viewer asks for their own data to be removed. */
     public function askSelf(Request $request, Removals $removals): RedirectResponse
     {
-        return $this->ask($request, $removals, $request->user());
+        // Asking for oneself needs no ability, and is always "on the page".
+        return $this->ask($request, $removals, $request->user(), false);
     }
 
     /** A carer for the person they look after, or an officer recording a request made by email or on paper. */
     public function askFor(Request $request, Removals $removals, int $contact): RedirectResponse
     {
-        return $this->ask($request, $removals, Contact::current()->findOrFail($contact));
+        return $this->ask($request, $removals, Contact::current()->findOrFail($contact), true);
     }
 
     public function prepare(Request $request, Removals $removals, int $removal): RedirectResponse
@@ -101,14 +102,13 @@ class RemovalController extends Controller
         ];
     }
 
-    private function ask(Request $request, Removals $removals, Contact $person): RedirectResponse
+    /** Removals::ask lets only the person, a current carer or an officer ask. */
+    private function ask(Request $request, Removals $removals, Contact $person, bool $forOthers): RedirectResponse
     {
         $viewer = $request->user();
-        // The auditor reads and never changes, so does not ask either; an officer may record a request.
-        abort_unless(Gate::allows('remove-personal-data') || $viewer->isLeavingUser() || Gate::allows('edit-my-details'), 403);
 
         $how = 'on_page';
-        if (Gate::allows('remove-personal-data') && in_array($request->input('asked_how'), ['email', 'paper'], true)) {
+        if ($forOthers && Gate::allows('remove-personal-data') && in_array($request->input('asked_how'), ['email', 'paper'], true)) {
             $how = $request->input('asked_how');
         }
         $r = $removals->ask($person, $viewer, $how);

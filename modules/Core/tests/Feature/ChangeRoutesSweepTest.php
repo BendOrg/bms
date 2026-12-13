@@ -35,6 +35,9 @@ uses(RefreshDatabase::class);
  * later is walked too, so it cannot be forgotten.
  */
 
+/** Anyone may ask for their own data to be removed (#76): the one change a read-only log-in may make, and only about themself. */
+const SWEEP_OWN_REQUEST = ['POST me/removal'];
+
 /** Routes either may use, with the reason. They are still walked, and must change nothing. */
 const SWEEP_ALLOWED = [
     // Everyone signs out.
@@ -132,7 +135,12 @@ it('refuses every change to an Auditors member and to a log-in in no access grou
         // hide a route that checks nothing once the form is right.
         $label = "{$method} {$uri}";
         $status = $response->status();
-        if ($changed) {
+        if (in_array($label, SWEEP_OWN_REQUEST, true)) {
+            // Allowed to change, but only the actor's own request.
+            if ($response->status() >= 400 || AuditEntry::query()->where('action', '!=', 'logout')->count() - $before !== 1) {
+                $problems[] = "{$label} did not record exactly the actor's own request";
+            }
+        } elseif ($changed) {
             $problems[] = "{$label} answered {$status} and wrote an audit entry";
         } elseif ($status !== 403 && ! array_key_exists($label, SWEEP_ALLOWED)) {
             $problems[] = "{$label} answered {$status}, not 403";

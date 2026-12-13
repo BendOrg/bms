@@ -199,9 +199,10 @@ class Removals
     /** Withdraws a request that is not confirmed yet (the person changed their mind, or asked by mistake). */
     public function withdraw(RemovalRequest $r, Contact $by, string $reason): void
     {
-        $mayWithdraw = Gate::forUser($by)->allows('remove-personal-data') || (int) $r->contact_id === $by->id;
+        $mayWithdraw = Gate::forUser($by)->allows('remove-personal-data') || (int) $r->contact_id === $by->id
+            || $by->isCarerOf(Contact::query()->findOrFail($r->contact_id));
         if (! $mayWithdraw) {
-            throw new AuthorizationException('Only the person or an officer may withdraw a removal request.');
+            throw new AuthorizationException('Only the person, someone who looks after them, or an officer may withdraw a removal request.');
         }
         $reason = trim($reason);
         if ($reason === '') {

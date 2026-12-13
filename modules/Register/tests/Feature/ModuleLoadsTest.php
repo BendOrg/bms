@@ -1,5 +1,7 @@
 <?php
 
+use Modules\Core\Settings\SettingRegistry;
+
 it('registers the register view namespace', function () {
     expect(view()->exists('register::contacts.show'))->toBeTrue();
 });
@@ -9,7 +11,7 @@ it('registers the Register migrations path', function () {
 });
 
 it('defines the wh.roles_owing policy setting', function () {
-    $definition = app(Modules\Core\Settings\SettingRegistry::class)->find('wh.roles_owing');
+    $definition = app(SettingRegistry::class)->find('wh.roles_owing');
 
     expect($definition->module)->toBe('workhours')
         ->and($definition->kind)->toBe('text')

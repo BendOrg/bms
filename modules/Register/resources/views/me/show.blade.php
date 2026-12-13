@@ -132,7 +132,7 @@
         </x-card>
     </div>
 
-    @unless ($readOnly)
+    {{-- Anyone may ask for their own data to go, the read-only auditor included. --}}
         <x-collapsible-section tone="amber" id="removal" :open="$errors->has('removal') || $errors->has('reason')">
         <x-slot:heading>{{ $isSelf ? 'Remove my data' : 'Remove '.$person->name."'s data" }}</x-slot:heading>
         <x-card tone="amber">
@@ -157,7 +157,6 @@
             </div>
         </x-card>
         </x-collapsible-section>
-    @endunless
 
     @if ($looksAfter->isNotEmpty())
         <x-section-heading tone="teal">People you look after</x-section-heading>
