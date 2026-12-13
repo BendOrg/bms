@@ -86,7 +86,7 @@ class AccessGroup extends Model
     {
         $row = $this->abilities()->where('ability', $ability)->first()
             ?? throw new DomainException("{$this->name} does not have '{$ability}'.");
-        $row->withdraw($reason);
+        $row->withdrawBy($by, $reason);
         app(Access::class)->forget();
     }
 
@@ -107,7 +107,7 @@ class AccessGroup extends Model
     {
         $row = $this->members()->where('contact_id', $person->id)->first()
             ?? throw new DomainException("{$person->name} is not in {$this->name}.");
-        $row->withdraw($reason);
+        $row->withdrawBy($by, $reason);
         app(Access::class)->forget($person);
     }
 
@@ -119,9 +119,11 @@ class AccessGroup extends Model
 
     public function auditSummary(string $action): string
     {
-        return match ($action) {
-            'create' => "Access group {$this->name} was made.",
-            default => "Access group {$this->name} {$action}d.",
-        };
+        return "Access group {$this->name} was made.";
+    }
+
+    public function withdrawalSummary(string $reason): string
+    {
+        return "Access group {$this->name} was withdrawn: {$reason}";
     }
 }

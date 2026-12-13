@@ -13,7 +13,8 @@ use Modules\Core\Audit\AuditTrail;
 /**
  * Records are withdrawn with a reason, never deleted. The model's own
  * migration adds withdrawn_at, withdrawn_by and withdrawal_reason. The model
- * declares `protected string $auditModule` for the withdraw entry.
+ * declares `protected string $auditModule` for the withdraw entry, and may
+ * define `withdrawalSummary(string $reason): string` to word that entry itself.
  *
  * @mixin Model
  */
@@ -61,7 +62,7 @@ trait NeverDeleted
             AuditTrail::record(
                 $this->auditModuleName(),
                 'withdraw',
-                Str::limit(class_basename($this).' #'.$this->getKey().' withdrawn: '.$reason, 255, ''),
+                Str::limit(method_exists($this, 'withdrawalSummary') ? $this->withdrawalSummary($reason) : class_basename($this).' #'.$this->getKey().' withdrawn: '.$reason, 255, ''),
                 $this,
                 ['withdrawn_at' => null, 'withdrawn_by' => null, 'withdrawal_reason' => null],
                 [

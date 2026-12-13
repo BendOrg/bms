@@ -28,6 +28,8 @@ class AccessGroupMember extends Model
 
     protected $guarded = [];
 
+    private ?Contact $actor = null;
+
     protected static function newFactory(): AccessGroupMemberFactory
     {
         return AccessGroupMemberFactory::new();
@@ -65,9 +67,18 @@ class AccessGroupMember extends Model
         $group = $this->group?->name ?? "Group #{$this->access_group_id}";
         $person = Contact::find($this->contact_id)?->name ?? "contact #{$this->contact_id}";
 
-        return match ($action) {
-            'create' => "{$person} was added to {$group} by ".($this->added_by === null ? 'BMS' : Contact::find($this->added_by)?->name).'.',
-            default => "{$person} in {$group}: membership {$action}d.",
-        };
+        return "{$person} was added to {$group} by ".($this->added_by === null ? 'BMS' : Contact::find($this->added_by)?->name).'.';
+    }
+
+    /** Withdraws the membership, saying who did it (null: BMS). */
+    public function withdrawBy(?Contact $by, string $reason): void
+    {
+        $this->actor = $by;
+        $this->withdraw($reason);
+    }
+
+    public function withdrawalSummary(string $reason): string
+    {
+        return "{$this->contact->name} was removed from {$this->group->name} by ".($this->actor?->name ?? 'BMS').": {$reason}";
     }
 }

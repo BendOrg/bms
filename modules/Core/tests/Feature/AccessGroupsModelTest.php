@@ -65,3 +65,20 @@ it('refuses an object rule and an unknown ability', function () {
     expect(fn () => $this->group->tick('see-person', $this->admin))->toThrow(DomainException::class)
         ->and(fn () => $this->group->tick('no-such-thing', $this->admin))->toThrow(DomainException::class);
 });
+
+it('names group, ability and person when something is withdrawn', function () {
+    $person = Contact::factory()->create();
+    $this->group->tick('view-audit', $this->admin);
+    $this->group->addMember($person, $this->admin);
+
+    $this->group->untick('view-audit', $this->admin, 'No longer needed');
+    $this->group->removeMember($person, $this->admin, 'Left the team');
+    $this->group->withdraw('Wound up');
+
+    $summaries = AuditEntry::query()->where('action', 'withdraw')->orderBy('id')->pluck('summary')->all();
+    expect($summaries)->toBe([
+        "Finance Team lost 'View audit' by {$this->admin->name}: No longer needed",
+        "{$person->name} was removed from Finance Team by {$this->admin->name}: Left the team",
+        'Access group Finance Team was withdrawn: Wound up',
+    ]);
+});

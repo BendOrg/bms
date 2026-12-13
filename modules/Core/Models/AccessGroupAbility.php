@@ -29,6 +29,8 @@ class AccessGroupAbility extends Model
 
     protected $guarded = [];
 
+    private ?Contact $actor = null;
+
     protected static function newFactory(): AccessGroupAbilityFactory
     {
         return AccessGroupAbilityFactory::new();
@@ -60,9 +62,20 @@ class AccessGroupAbility extends Model
         $group = $this->group?->name ?? "Group #{$this->access_group_id}";
         $label = app(AbilityRegistry::class)->get($this->ability)?->label ?? $this->ability;
 
-        return match ($action) {
-            'create' => "{$group} was given '{$label}' by ".($this->granted_by === null ? 'BMS' : Contact::find($this->granted_by)?->name).'.',
-            default => "{$group}: '{$label}' {$action}d.",
-        };
+        return "{$group} was given '{$label}' by ".($this->granted_by === null ? 'BMS' : Contact::find($this->granted_by)?->name).'.';
+    }
+
+    /** Withdraws the tick, saying who did it (null: BMS). */
+    public function withdrawBy(?Contact $by, string $reason): void
+    {
+        $this->actor = $by;
+        $this->withdraw($reason);
+    }
+
+    public function withdrawalSummary(string $reason): string
+    {
+        $label = app(AbilityRegistry::class)->get($this->ability)?->label ?? $this->ability;
+
+        return "{$this->group->name} lost '{$label}' by ".($this->actor?->name ?? 'BMS').": {$reason}";
     }
 }
