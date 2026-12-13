@@ -129,6 +129,16 @@ The same cron job sends the "Forgot your password?" mail. The page puts a job on
 
 The database user needs no special privileges beyond reading its own database (the dump runs with `--no-tablespaces`, because shared hosting users lack the PROCESS privilege). If `mysqldump` is not on the cron job's path, set `BACKUP_MYSQLDUMP` in the environment's `.env` to its full path. To check it works, run `php artisan bms:backup` over SSH once and look at `storage/backups/`.
 
+### Removing a person's data
+
+When someone asks for their data to be removed and the request is confirmed, the rest of it is wiped by `php artisan core:finish-removals`, which the scheduler runs every day at 02:30. It finishes a request only when its waits are over: any bills have been settled, and the years the roll is kept have passed since the person left the roll. A request still waiting is left alone.
+
+If the job cannot finish a request, it names the request by number in its output (`Removal request #<number> could not be finished`) and writes the error to the log, `storage/logs/laravel.log`. The other requests still go on, and the command exits with a failure.
+
+The keeping period is the setting `core.roll_keep_years` in the BMS Application Policy. It starts blank in production. A blank setting is never read as zero: the job stops for that request and prints that the setting is not set. Someone with the right to settle policies must set it in an accepted version of the policy before any roll data is ever wiped.
+
+Backups keep removed data until they age out. A person removed today is still in every backup made before today, and those backups are deleted after 30 days (`backup_keep_days`). Copies taken off the server (see below) are ours to delete by hand. If we restore a backup, we must check it for people removed since it was made and remove them again.
+
 ### Copy backups off the server
 
 A backup on the same server does not help if the server is lost. Copy `storage/backups/` somewhere else regularly: for example, download the folder over FTP or SFTP once a month, and keep the copies somewhere only the committee can reach. Backups hold real personal data on production, so treat them like the database itself.
@@ -220,7 +230,7 @@ If the officers are blocked themselves and nobody logged in can lift the block, 
 php artisan bms:lift-ip-block <address> "<reason>"
 ```
 
-The address is the one on the block, as the audit trail shows it (for IPv6, the `/64` range or any address in it). The command writes an audit entry like the page does.
+The address is the one on the block, as the audit trail shows it (for IPv6, the `/64` range or any address in it). The command writes an audit entry like the page does. When a person is removed, their address is cleared from any block that holds it, so the address column on the Blocked addresses page can be empty. The block itself stays and lifts as usual.
 
 The breached-password check asks Have I Been Pwned for the first five characters of the password's SHA-1 hash, never the password itself. If the service cannot be reached, Laravel lets the password through rather than stopping the resident; the length rule still applies.
 

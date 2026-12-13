@@ -138,7 +138,7 @@ The deploy job finds releases and staging resets in `deploy-queue/` and carries 
 * * * * * PHP_BIN=/usr/local/bin/ea-php83 bash /home/<user>/bms-staging.bend.org.au/scripts/cron-deploy.sh /home/<user>/bms-staging.bend.org.au
 ```
 
-The scheduler job runs Laravel's scheduled tasks: the nightly backup at 03:30 (`bms:backup`) and the leavers job at 02:30 (`register:leavers`). Every minute it also works the mail queue, which sends the "Forgot your password?" mails, so without it nobody can get a first or a new password:
+The scheduler job runs Laravel's scheduled tasks: the nightly backup at 03:30 (`bms:backup`) the leavers job at 02:30 (`register:leavers`) and the job that finishes data removals, also at 02:30 (`core:finish-removals`). Every minute it also works the mail queue, which sends the "Forgot your password?" mails, so without it nobody can get a first or a new password:
 
 ```
 * * * * * cd /home/<user>/bms-staging.bend.org.au/current && /usr/local/bin/ea-php83 artisan schedule:run >> /dev/null 2>&1
