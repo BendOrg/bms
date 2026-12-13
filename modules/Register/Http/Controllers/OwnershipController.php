@@ -44,7 +44,7 @@ class OwnershipController extends Controller
         $data = $request->validate([
             'mode' => ['required', Rule::in(['replace', 'add'])],
             'owner_kind' => ['required', Rule::in(['existing', 'new_organisation'])],
-            'contact_id' => ['required_if:owner_kind,existing', 'nullable', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')],
+            'contact_id' => ['required_if:owner_kind,existing', 'nullable', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')->whereNull('removed_at')],
             'organisation_name' => ['required_if:owner_kind,new_organisation', 'nullable', 'string', 'max:120'],
             'first_name' => ['required_if:owner_kind,new_organisation', 'nullable', 'string', 'max:100'],
             'last_name' => ['required_if:owner_kind,new_organisation', 'nullable', 'string', 'max:100'],

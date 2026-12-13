@@ -19,6 +19,12 @@ interface PersonalData
     /** What stops the removal now. @return list<Blocker> */
     public function blockers(Contact $c): array;
 
+    /**
+     * Ends, through the models and audited, what must not run on once a removal is confirmed (a carer's
+     * rights over the person, for example). $reason names only the request.
+     */
+    public function endOnRemoval(Contact $c, string $reason): void;
+
     /** Deletes the person's files (scans, photos), marks the records, and returns how many files went. */
     public function wipeFiles(Contact $c): int;
 

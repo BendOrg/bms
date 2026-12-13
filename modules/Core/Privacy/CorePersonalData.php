@@ -42,6 +42,8 @@ class CorePersonalData implements PersonalData
         return [];
     }
 
+    public function endOnRemoval(Contact $c, string $reason): void {}
+
     public function wipeFiles(Contact $c): int
     {
         return 0;

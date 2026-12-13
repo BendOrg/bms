@@ -67,6 +67,14 @@ class PersonalDataRegistry
         return $this->any(fn (PersonalData $d) => $d->billsStillOpen($c));
     }
 
+    /** Lets every module end what must not run on once the removal is confirmed. */
+    public function endOnRemoval(Contact $c, string $reason): void
+    {
+        foreach ($this->all() as $d) {
+            $d->endOnRemoval($c, $reason);
+        }
+    }
+
     /** Deletes every module's files of the person; returns how many. */
     public function wipeFiles(Contact $c): int
     {

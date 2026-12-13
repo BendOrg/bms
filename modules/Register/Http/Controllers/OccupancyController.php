@@ -56,7 +56,7 @@ class OccupancyController extends Controller
         $latest = $this->latestMoveIn();
 
         $data = $request->validate([
-            'contact_id' => ['nullable', Rule::exists('contacts', 'id')->whereNull('withdrawn_at'), function (string $attribute, mixed $value, Closure $fail) {
+            'contact_id' => ['nullable', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')->whereNull('removed_at'), function (string $attribute, mixed $value, Closure $fail) {
                 if (Contact::query()->find((int) $value)?->isOrganisation()) {
                     $fail('An organisation cannot live on a lot. Choose a person, such as the one we write to for it.');
                 }

@@ -12,7 +12,9 @@ use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Audit\PersonalText;
 use Modules\Core\Logins\LastSystemAdmin;
+use Modules\Core\Models\AuditPersonal;
 use Modules\Core\Models\Contact;
+use Modules\Core\Models\IpBlock;
 use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
@@ -117,6 +119,7 @@ class Removals
 
             AuditTrail::asSystem(function () use ($fresh, $person, $admins) {
                 $this->wipeNow($fresh, $person, $admins);
+                $this->registry->endOnRemoval($person, "Removal request #{$fresh->id}");
                 $this->registry->wipeFiles($person);
             });
             $fresh->now_wiped_at = now();
@@ -130,7 +133,7 @@ class Removals
                 $fresh->save();
             }
             $r->setRawAttributes($fresh->fresh()->getAttributes(), true);
-        }, 3);
+        });
     }
 
     /** Finance Team's statement that every bill of the person is paid or written off in the accounts. */
@@ -278,6 +281,15 @@ class Removals
                 ['login' => $old->value], ['login' => LoginKind::None->value]);
         }
 
+        // Blocks on the addresses the person signed in from would keep their IP: lifted, audited.
+        $ips = DB::table('sessions')->where('user_id', $person->id)->whereNotNull('ip_address')->pluck('ip_address')
+            ->merge(AuditPersonal::query()->where('contact_id', $person->id)->where('slot', 'ip')->whereNotNull('value')->pluck('value'))
+            ->unique()->values()->all();
+        if ($ips !== []) {
+            foreach (IpBlock::query()->whereNull('withdrawn_at')->whereIn('ip_address', $ips)->orderBy('id')->get() as $block) {
+                $block->withdraw("Removal request #{$r->id}");
+            }
+        }
         DB::table('sessions')->where('user_id', $person->id)->delete();
         if ($emails !== []) {
             DB::table('password_reset_tokens')->whereIn('email', $emails)->delete();

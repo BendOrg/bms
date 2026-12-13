@@ -6,6 +6,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Policies\AddSettingToVersions;
+use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Core\Privacy\Removals;
 use Modules\Core\Seeders\PolicySeeding;
 use Modules\Core\Settings\PolicySettings;
@@ -137,4 +138,35 @@ it('adds a blank keeping period to existing versions', function () {
         ->and($first->values())->toBe(['core.groups_not_leaving' => '', 'core.leaving_user_months' => '3', 'core.roll_keep_years' => ''])
         ->and($second->values()['core.roll_keep_years'])->toBe('')
         ->and(app(AddSettingToVersions::class)('core.roll_keep_years', ''))->toBe(0);
+});
+
+it('reports a request that fails, finishes the others and exits 1', function () {
+    frKeepYears('7');
+    $first = frConfirmed(frFormerResident());
+    $second = frConfirmed(frFormerResident());
+    frSettled($first);
+    frSettled($second);
+
+    app()->instance(Removals::class, new class(app(PersonalDataRegistry::class), app(PolicySettings::class), $first->id) extends Removals
+    {
+        public function __construct(PersonalDataRegistry $registry, PolicySettings $settings, private int $failOn)
+        {
+            parent::__construct($registry, $settings);
+        }
+
+        public function finishRest(RemovalRequest $r): void
+        {
+            if ($r->id === $this->failOn) {
+                throw new RuntimeException('Made-up failure');
+            }
+            parent::finishRest($r);
+        }
+    });
+
+    $this->artisan('core:finish-removals')
+        ->expectsOutput("Removal request #{$first->id} could not be finished: Made-up failure")
+        ->expectsOutput('1 removal request was finished.')
+        ->assertExitCode(1);
+
+    expect($first->fresh()->status)->toBe('waiting')->and($second->fresh()->status)->toBe('done');
 });

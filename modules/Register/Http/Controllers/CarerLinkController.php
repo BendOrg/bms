@@ -24,7 +24,7 @@ class CarerLinkController extends Controller
         $person = Contact::current()->findOrFail($contact);
 
         $data = $request->validate([
-            'carer_contact_id' => ['required', 'integer', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')],
+            'carer_contact_id' => ['required', 'integer', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')->whereNull('removed_at')],
             'from' => ['required', 'date_format:Y-m-d'],
         ], [
             'carer_contact_id.required' => 'Pick the carer or parent.',

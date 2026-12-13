@@ -8,6 +8,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Core\Privacy\Removals;
+use Throwable;
 
 /**
  * The nightly check of confirmed removals that still wait. A request waits for two things side by side:
@@ -15,7 +16,8 @@ use Modules\Core\Privacy\Removals;
  * who never had bills) and the roll (over once the person is off the NA Roll and core.roll_keep_years
  * after they left has passed, or at once for someone never on it). When both are over, the rest of the
  * person's data is wiped. A blank keeping period leaves roll data alone: the job finishes the others,
- * says so once, and exits 1.
+ * says so once, and exits 1. A request that fails is reported by number, the others still run, and the
+ * job exits 1.
  */
 class FinishRemovals extends Command
 {
@@ -28,34 +30,21 @@ class FinishRemovals extends Command
         $today = CarbonImmutable::today(config('app.timezone'));
         $finished = 0;
         $noSetting = 0;
+        $failed = 0;
 
         foreach (RemovalRequest::query()->where('status', RemovalRequest::WAITING)->orderBy('id')->get() as $request) {
-            $person = Contact::query()->findOrFail($request->contact_id);
+            // One request that fails is reported by number and the others still run.
+            try {
+                $outcome = $this->check($request, $removals, $registry, $today);
+            } catch (Throwable $e) {
+                $this->error("Removal request #{$request->id} could not be finished: {$e->getMessage()}");
+                $failed++;
 
-            $billsOver = ! $registry->hadBills($person)
-                || ($request->bills_settled_at !== null && ! $registry->billsStillOpen($person));
-
-            $rollOver = false;
-            if ($registry->onRoll($person)) {
-                // Still on the roll: the keeping period has not started.
-            } elseif ($registry->leftRollOn($person) === null) {
-                $rollOver = true;
-            } else {
-                if ($request->roll_until === null) {
-                    $until = $removals->rollUntil($person);
-                    if ($until === null) {
-                        $noSetting++;
-
-                        continue;
-                    }
-                    $request->roll_until = $until->toDateString();
-                    $request->save();
-                }
-                $rollOver = $request->roll_until->toDateString() < $today->toDateString();
+                continue;
             }
-
-            if ($billsOver && $rollOver) {
-                $removals->finishRest($request);
+            if ($outcome === 'no-setting') {
+                $noSetting++;
+            } elseif ($outcome === 'finished') {
                 $finished++;
             }
         }
@@ -63,10 +52,41 @@ class FinishRemovals extends Command
         $this->info("{$finished} removal ".($finished === 1 ? 'request was' : 'requests were').' finished.');
         if ($noSetting > 0) {
             $this->error("Policy setting '".Removals::SETTING."' is not set: roll data of {$noSetting} removal requests waits.");
-
-            return self::FAILURE;
         }
 
-        return self::SUCCESS;
+        return $noSetting > 0 || $failed > 0 ? self::FAILURE : self::SUCCESS;
+    }
+
+    /** Finishes the request if both its waits are over: 'finished', 'waiting', or 'no-setting'. */
+    private function check(RemovalRequest $request, Removals $removals, PersonalDataRegistry $registry, CarbonImmutable $today): string
+    {
+        $person = Contact::query()->findOrFail($request->contact_id);
+
+        $billsOver = ! $registry->hadBills($person)
+            || ($request->bills_settled_at !== null && ! $registry->billsStillOpen($person));
+
+        if ($registry->onRoll($person)) {
+            // Still on the roll: the keeping period has not started.
+            $rollOver = false;
+        } elseif ($registry->leftRollOn($person) === null) {
+            $rollOver = true;
+        } else {
+            if ($request->roll_until === null) {
+                $until = $removals->rollUntil($person);
+                if ($until === null) {
+                    return 'no-setting';
+                }
+                $request->roll_until = $until->toDateString();
+                $request->save();
+            }
+            $rollOver = $request->roll_until->toDateString() < $today->toDateString();
+        }
+
+        if (! $billsOver || ! $rollOver) {
+            return 'waiting';
+        }
+        $removals->finishRest($request);
+
+        return 'finished';
     }
 }

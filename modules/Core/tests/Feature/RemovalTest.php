@@ -13,8 +13,10 @@ use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\AuditPersonal;
 use Modules\Core\Models\Contact;
+use Modules\Core\Models\IpBlock;
 use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Privacy\Removals;
+use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -284,4 +286,62 @@ it('undoes the whole confirmation when a file will not delete', function () {
         ->and($person->fresh()->login)->toBe(LoginKind::User)
         ->and($sheet->fresh()->scan_path)->toBe('paper/stuck.pdf')
         ->and(AuditEntry::query()->where('action', 'confirm')->count())->toBe(0);
+});
+
+it('lifts blocks on the addresses the person used', function () {
+    $person = rmPerson();
+    DB::table('sessions')->insert(['id' => 'made-up-session', 'user_id' => $person->id, 'ip_address' => '10.0.0.1', 'payload' => '', 'last_activity' => time()]);
+    // An address from an audit entry he wrote, not from a session.
+    $this->actingAs($person);
+    request()->server->set('REMOTE_ADDR', '10.0.0.2');
+    AuditTrail::record('core', 'test', 'He did something.');
+    request()->server->set('REMOTE_ADDR', '127.0.0.1');
+    $fromSession = IpBlock::create(['ip_address' => '10.0.0.1', 'failures' => 10, 'blocked_until' => now()->addHour()]);
+    $fromTrail = IpBlock::create(['ip_address' => '10.0.0.2', 'failures' => 10, 'blocked_until' => now()->addHour()]);
+    $other = IpBlock::create(['ip_address' => '10.9.9.9', 'failures' => 10, 'blocked_until' => now()->addHour()]);
+    $request = rmPrepared($person);
+    rmConfirm($request);
+
+    expect($fromSession->fresh()->withdrawal_reason)->toBe("Removal request #{$request->id}")
+        ->and($fromTrail->fresh()->withdrawal_reason)->toBe("Removal request #{$request->id}")
+        ->and($other->fresh()->withdrawn_at)->toBeNull()
+        ->and(AuditEntry::query()->where('subject_type', $fromSession->getMorphClass())->where('action', 'withdraw')->count())->toBe(2);
+});
+
+it('withdraws the care of the person, so no carer acts for them', function () {
+    $carer = Contact::factory()->create();
+    $person = rmPerson();
+    $link = CarerLink::factory()->create(['contact_id' => $person->id, 'carer_contact_id' => $carer->id, 'from' => '2020-01-01']);
+    $ended = CarerLink::factory()->create(['contact_id' => $person->id, 'carer_contact_id' => Contact::factory()->create()->id, 'from' => '2018-01-01', 'to' => '2019-01-01']);
+    $request = rmPrepared($person);
+    rmConfirm($request);
+
+    $entry = AuditEntry::query()->where('subject_type', $link->getMorphClass())->where('subject_id', $link->id)->where('action', 'withdraw')->sole();
+    expect($link->fresh()->withdrawn_at)->not->toBeNull()
+        ->and($entry->summary)->toBe("CarerLink #{$link->id} withdrawn: Removal request #{$request->id}")
+        ->and($entry->user_id)->toBeNull()
+        ->and($ended->fresh()->withdrawn_at)->toBeNull()
+        ->and($carer->fresh()->isCarerOf($person->fresh()))->toBeFalse();
+});
+
+it('refuses a removed person in the forms that pick someone', function () {
+    $person = rmPerson();
+    rmConfirm(rmPrepared($person));
+    expect($person->fresh()->isRemoved())->toBeTrue();
+    $finance = Contact::factory()->inGroup('finance-team')->create();
+    $this->actingAs($finance);
+
+    $this->post('/work-hours/exemptions', ['contact_id' => $person->id, 'from' => '2027-01-01', 'to' => '', 'share' => '0.5', 'decision_ref' => 'CC 3 Mar 2027'])
+        ->assertSessionHasErrors('contact_id');
+    $this->post('/work-hours/paper', ['contact_id' => $person->id, 'received_date' => '2027-01-19', 'hours_on_sheet' => '2'])
+        ->assertSessionHasErrors('contact_id');
+    $household = Household::factory()->create();
+    $this->post("/register/households/{$household->id}/move-in", ['contact_id' => $person->id, 'role' => 'family', 'moved_in' => '2027-01-01'])
+        ->assertSessionHasErrors('contact_id');
+    $lot = Lot::factory()->create();
+    $this->post("/register/lots/{$lot->id}/owners", ['owner_kind' => 'existing', 'contact_id' => $person->id, 'owned_from' => '2027-01-01'])
+        ->assertSessionHasErrors('contact_id');
+    $cared = Contact::factory()->create();
+    $this->post("/contacts/{$cared->id}/carers", ['carer_contact_id' => $person->id, 'from' => '2027-01-01'])
+        ->assertSessionHasErrors('carer_contact_id');
 });

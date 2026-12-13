@@ -54,7 +54,7 @@ class PaperSheetController extends Controller
         Gate::authorize('manage-paper-sheets');
 
         $data = $request->validate([
-            'contact_id' => ['required', Rule::exists('contacts', 'id')->whereNull('withdrawn_at'), function (string $attribute, mixed $value, Closure $fail) {
+            'contact_id' => ['required', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')->whereNull('removed_at'), function (string $attribute, mixed $value, Closure $fail) {
                 if (Contact::query()->find((int) $value)?->isOrganisation()) {
                     $fail('A paper sheet belongs to a person, not an organisation.');
                 }

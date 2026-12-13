@@ -81,6 +81,17 @@ class RegisterPersonalData implements PersonalData
         return $blockers;
     }
 
+    /** Care of the person that has not ended is withdrawn, so no carer acts for a removed person. */
+    public function endOnRemoval(Contact $c, string $reason): void
+    {
+        $today = CarbonImmutable::today()->toDateString();
+        $links = CarerLink::query()->whereNull('withdrawn_at')->where('contact_id', $c->id)
+            ->where(fn ($q) => $q->whereNull('to')->orWhere('to', '>', $today))->orderBy('id')->get();
+        foreach ($links as $link) {
+            $link->withdraw($reason);
+        }
+    }
+
     public function wipeFiles(Contact $c): int
     {
         return 0;
