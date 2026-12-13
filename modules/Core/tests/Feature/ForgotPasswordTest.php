@@ -46,7 +46,8 @@ it('clears the window and the token when the mail fails', function () {
 
     expect(Cache::has(SendForgotLink::windowKey($user->id)))->toBeFalse()
         ->and(DB::table('password_reset_tokens')->where('email', $user->email)->exists())->toBeFalse()
-        ->and(AuditEntry::query()->where('action', 'password_link_failed')->exists())->toBeTrue();
+        ->and(AuditEntry::query()->where('action', 'password_link_failed')->exists())->toBeTrue()
+        ->and(AuditEntry::query()->where('action', 'password_forgot_sent')->exists())->toBeFalse();
 });
 
 it('sends nothing to a log-in switched off since the request', function () {

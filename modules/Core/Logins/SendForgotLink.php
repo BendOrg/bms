@@ -49,11 +49,14 @@ class SendForgotLink implements ShouldQueue
             $token = Password::createToken($contact);
             $url = route('password.set', ['token' => $token, 'email' => $contact->email]);
             Mail::to($contact->email)->send(new PasswordLink($contact->name, $url, (int) config('bms.password_link_hours')));
-            AuditTrail::record('core', 'password_forgot_sent', "Forgot-password link sent to {$contact->email}.", $contact);
         } catch (\Throwable $e) {
             Password::deleteToken($contact);
             Cache::forget(self::windowKey($contact->id));
             AuditTrail::record('core', 'password_link_failed', "Forgot-password mail to {$contact->email} failed (".$e::class.').', $contact);
+
+            return;
         }
+
+        AuditTrail::record('core', 'password_forgot_sent', "Forgot-password link sent to {$contact->email}.", $contact);
     }
 }
