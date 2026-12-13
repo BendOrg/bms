@@ -141,3 +141,24 @@ it('ends a log-in and every membership with it', function () {
     $this->post("/contacts/{$target->id}/login", ['login' => 'none'])->assertRedirect();
     expect($target->fresh()->hasLogin())->toBeFalse()->and(app(Access::class)->abilitiesOf($target))->toBe([]);
 });
+
+it('refuses access groups sent with the flag of a contact who already has a log-in', function () {
+    $this->actingAs(Contact::factory()->systemAdmin()->create());
+    $user = Contact::factory()->inNoGroup()->create();
+    StarterGroups::ensure('auditors');
+    $before = AuditEntry::query()->count();
+
+    $this->post("/contacts/{$user->id}/login", ['login' => 'system_admin', 'groups' => ['auditors']])
+        ->assertSessionHasErrors(['groups' => "{$user->name} already has a log-in: change their access groups on the access group pages."]);
+    $this->post("/contacts/{$user->id}/login", ['login' => 'system_admin', 'groups' => ['auditors']], ['HX-Request' => 'true'])
+        ->assertOk()->assertSee('change their access groups on the access group pages');
+
+    $user->refresh();
+    expect($user->login)->toBe(LoginKind::User)
+        ->and($user->accessGroups()->count())->toBe(0)
+        ->and(AuditEntry::query()->count())->toBe($before);
+
+    // Without groups the flag still changes.
+    $this->post("/contacts/{$user->id}/login", ['login' => 'system_admin'])->assertSessionHasNoErrors();
+    expect($user->fresh()->login)->toBe(LoginKind::SystemAdmin);
+});

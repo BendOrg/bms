@@ -69,6 +69,12 @@ class ContactLoginController extends Controller
 
             return $this->giveLogin($request, $contact, $new, $groups, $invite);
         }
+        // Groups go with a new log-in only; once it exists they are changed on the access group pages.
+        if (($validator->validated()['groups'] ?? []) !== []) {
+            $message = "{$contact->name} already has a log-in: change their access groups on the access group pages.";
+
+            return $this->panelOr($request, $contact, $message, fn () => throw ValidationException::withMessages(['groups' => $message]));
+        }
 
         try {
             DB::transaction(function () use ($contact, $new, $actor) {
