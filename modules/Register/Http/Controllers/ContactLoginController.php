@@ -72,13 +72,16 @@ class ContactLoginController extends Controller
 
         try {
             DB::transaction(function () use ($contact, $new, $actor) {
+                // The system admins' rows first, then the contact's: the order every guarded path uses, so
+                // two system admins changing each other wait for one another instead of deadlocking.
+                $admins = LastSystemAdmin::lockAdmins();
                 $fresh = Contact::current()->lockForUpdate()->findOrFail($contact->id);
                 $old = $fresh->login;
                 if ($new === $old) {
                     return;
                 }
                 if ($old === LoginKind::SystemAdmin) {
-                    LastSystemAdmin::guard($fresh);
+                    LastSystemAdmin::guard($fresh, $admins);
                 }
                 $before = ['login' => $old->value];
                 $after = ['login' => $new->value];
@@ -100,7 +103,7 @@ class ContactLoginController extends Controller
                 if ($new === LoginKind::None) {
                     $fresh->leaveAccessGroups('The log-in was ended', $actor);
                 }
-            });
+            }, 3);
         } catch (LastSystemAdmin $e) {
             return $this->panelOr($request, $contact, $e->getMessage(),
                 fn () => throw ValidationException::withMessages(['login' => $e->getMessage()]));
@@ -141,7 +144,7 @@ class ContactLoginController extends Controller
                     $contact->save();
                     AuditTrail::record('core', 'switch_off', Str::limit("{$request->user()->name} switched off {$contact->name}'s log-in: {$reason}", 255, ''), $contact,
                         ['active' => true], ['active' => false, 'reason' => $reason]);
-                });
+                }, 3);
             } catch (LastSystemAdmin $e) {
                 $contact->refresh();
 

@@ -204,7 +204,7 @@ class ContactController extends Controller
                     $membership->withdraw("Person withdrawn: {$reason}");
                 }
                 $contact->withdraw($reason);
-            });
+            }, 3);
         } catch (LastSystemAdmin $e) {
             throw ValidationException::withMessages(['reason' => $e->getMessage()]);
         }

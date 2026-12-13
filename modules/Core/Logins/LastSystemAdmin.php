@@ -3,6 +3,7 @@
 namespace Modules\Core\Logins;
 
 use DomainException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 use Modules\Core\Access\LoginKind;
@@ -23,27 +24,42 @@ class LastSystemAdmin extends DomainException
 
     /**
      * Refuses when no current, switched-on system admin but this contact would remain. Call it inside the
-     * transaction that makes the change: it locks every system admin's row first, so two system admins
-     * removing each other at the same moment cannot both pass. The second waits for the first, then counts
-     * again and finds itself the last.
+     * transaction that makes the change: it locks every system admin's row first (lockAdmins()), so two
+     * system admins removing each other at the same moment cannot both pass. The second waits for the first,
+     * then counts again and finds itself the last.
+     *
+     * A caller that also locks the contact's own row calls lockAdmins() before that, and passes the ids
+     * here, so every path takes its locks in the same order and two such changes never deadlock.
+     *
+     * @param  Collection<int, int>|null  $admins  the ids lockAdmins() returned in this transaction
      */
-    public static function guard(Contact $leaving): void
+    public static function guard(Contact $leaving, ?Collection $admins = null): void
+    {
+        $admins ??= self::lockAdmins();
+
+        if ($admins->reject(fn (int $id) => $id === $leaving->id)->isEmpty()) {
+            throw new self;
+        }
+    }
+
+    /**
+     * Locks the rows of every current, switched-on system admin, in id order, and returns their ids. The
+     * first lock any path that may remove a system admin takes.
+     *
+     * @return Collection<int, int>
+     */
+    public static function lockAdmins(): Collection
     {
         if (DB::transactionLevel() === 0) {
-            throw new LogicException('LastSystemAdmin::guard() runs inside the transaction that removes the system admin.');
+            throw new LogicException('LastSystemAdmin locks run inside the transaction that removes the system admin.');
         }
 
-        $others = Contact::current()
+        return Contact::current()
             ->where('login', LoginKind::SystemAdmin->value)
             ->where('active', true)
             ->orderBy('id')
             ->lockForUpdate()
-            ->pluck('id')
-            ->reject(fn (int $id) => $id === $leaving->id);
-
-        if ($others->isEmpty()) {
-            throw new self;
-        }
+            ->pluck('id');
     }
 
     /** How many current, switched-on system admins there are. */
