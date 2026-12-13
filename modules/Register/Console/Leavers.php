@@ -124,14 +124,14 @@ class Leavers extends Command
         return (int) $value;
     }
 
-    /** @return list<string> the access-group keys, each checked to name a group */
+    /** @return list<string> the access-group keys, each checked to name a current (not withdrawn) group */
     public static function groups(string $value): array
     {
         $keys = array_values(array_filter(array_map('trim', explode(',', $value)), fn (string $part) => $part !== ''));
-        $known = $keys === [] ? [] : AccessGroup::query()->whereIn('key', $keys)->pluck('key')->all();
+        $known = $keys === [] ? [] : AccessGroup::current()->whereIn('key', $keys)->pluck('key')->all();
         foreach ($keys as $key) {
             if (! in_array($key, $known, true)) {
-                throw new UnexpectedValueException("Policy setting 'core.groups_not_leaving' names an unknown access group: '{$key}'.");
+                throw new UnexpectedValueException("Policy setting 'core.groups_not_leaving' names no current access group: '{$key}'.");
             }
         }
 

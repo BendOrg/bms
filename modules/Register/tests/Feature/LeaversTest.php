@@ -12,6 +12,7 @@ use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\SettingRegistry;
+use Modules\Register\Console\Leavers;
 use Modules\Register\Contacts\Connection;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Group;
@@ -234,8 +235,21 @@ it('stops naming the key when the exempt list names no access group', function (
     leaverStay($leaver, '2026-06-01');
 
     expect(fn () => $this->artisan('register:leavers'))
-        ->toThrow(UnexpectedValueException::class, "Policy setting 'core.groups_not_leaving' names an unknown access group: 'accountants'.");
+        ->toThrow(UnexpectedValueException::class, "Policy setting 'core.groups_not_leaving' names no current access group: 'accountants'.");
     expect($leaver->fresh()->login)->toBe(LoginKind::User);
+});
+
+it('stops in the same way when the exempt list names a withdrawn access group', function () {
+    StarterGroups::ensureAll();
+    StarterGroups::ensure('bookkeepers')->withdraw('Made-up: merged into the Finance Team');
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => 'auditors,bookkeepers'], '2026-01-01');
+    $leaver = Contact::factory()->create();
+    leaverStay($leaver, '2026-06-01');
+
+    expect(fn () => $this->artisan('register:leavers'))
+        ->toThrow(UnexpectedValueException::class, "Policy setting 'core.groups_not_leaving' names no current access group: 'bookkeepers'.");
+    expect($leaver->fresh()->login)->toBe(LoginKind::User);
+    expect(fn () => Leavers::groups('auditors, bookkeepers'))->toThrow(UnexpectedValueException::class, "'bookkeepers'");
 });
 
 it('switches a returning contact back on when a system admin makes them a user again', function () {
