@@ -33,7 +33,7 @@ class StayController extends Controller
         ], [
             'household_id.required' => 'Choose the house you are staying at.',
             'role.required' => 'Say how you are staying: visitor, house-sitter or other.',
-            'role.in' => 'A stay is as a visitor, house-sitter or other. Changing how you live in your own home goes to the Secretary.',
+            'role.in' => 'A stay is as a visitor, house-sitter or other. Changing how you live in your own home goes to the Admin Team.',
             'expected_until.required' => 'Say roughly when you expect to leave.',
             'expected_until.date_format' => 'Give the date as year-month-day.',
             'expected_until.after_or_equal' => 'The date you expect to leave cannot be before today.',

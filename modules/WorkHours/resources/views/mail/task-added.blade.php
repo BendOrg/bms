@@ -27,5 +27,5 @@ Open the task list
 </x-mail::button>
 @endif
 
-You get this email as a convenor of {{ $group }}, or as the secretary when the group has no other convenor.
+You get this email as a convenor of {{ $group }}, or because you get these emails when a group has no other convenor.
 </x-mail::message>

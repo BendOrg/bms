@@ -71,7 +71,7 @@ it('shows the blocked address a page saying until when, on the log-in and passwo
     failFromIp($this, 10);
 
     $this->withServerVariables(['REMOTE_ADDR' => HARDENING_IP])->get('/login')
-        ->assertForbidden()->assertSee('too many failed log-ins')->assertSee('Secretary or Treasurer');
+        ->assertForbidden()->assertSee('too many failed log-ins')->assertSee('ask a system admin');
     $this->withServerVariables(['REMOTE_ADDR' => HARDENING_IP])->get('/password/set/some-token')->assertForbidden();
 });
 

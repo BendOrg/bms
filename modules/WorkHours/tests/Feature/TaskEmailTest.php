@@ -53,6 +53,7 @@ it('emails both convenors about a neighbour\'s task, and not the adder', functio
     Mail::assertNotSent(TaskAdded::class, fn (TaskAdded $m) => $m->hasTo($adder->email) || $m->hasTo($retired->email));
 
     $html = (new TaskAdded($task))->render();
+    expect($html)->toContain('when a group has no other convenor')->not->toContain('secretary');
     expect($html)->toContain('Made-up pruning')
         ->toContain('Made-up gardeners')
         ->toContain('Made-up orchard')

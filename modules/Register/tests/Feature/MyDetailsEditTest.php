@@ -219,6 +219,7 @@ it('shows the auditor their own details read-only, with no save button and no we
     $this->actingAs($auditor)->get('/me')->assertOk()
         ->assertDontSee('Welcome to the new BMS!')->assertDontSee('All correct, save')
         ->assertSee('Made-up Neighbour')->assertSee('self@example.test')->assertSee('0400 777 888')
+        ->assertSee('You can read your details but not change them.')->assertDontSee('auditor')
         ->assertDontSee('name="email"', false)->assertDontSee('name="phone"', false)->assertDontSee('name="groups[]"', false)
         ->assertDontSee('>Save<', false)->assertDontSee('Staying at another house');
 
@@ -244,10 +245,10 @@ it('says who sees the details, carers included, and names the person on the audi
     $child = Contact::factory()->child($carer)->create(['first_name' => 'Little', 'last_name' => 'One']);
 
     $this->actingAs($carer)->get('/me')->assertOk()
-        ->assertSee('Only you, the people who look after you, the Secretary and the finance team see your phone, email and date of birth.')
-        ->assertDontSee('Only the Secretary and the finance team');
+        ->assertSee('Only you, the people who look after you and those who keep the contacts see your phone, email and date of birth.')
+        ->assertDontSee('Only those who keep the contacts');
     $this->actingAs($carer)->get("/me?person={$child->id}")->assertOk()
-        ->assertSee("Only Little, the people who look after Little (you among them), the Secretary and the finance team see Little's phone, email and date of birth.", false);
+        ->assertSee("Only Little, the people who look after Little (you among them) and those who keep the contacts see Little's phone, email and date of birth.", false);
 
     $auditor = editSelf('auditors', ['email' => 'auditor@example.test']);
     $ward = Contact::factory()->child($auditor)->create(['first_name' => 'Tiny', 'last_name' => 'Two']);

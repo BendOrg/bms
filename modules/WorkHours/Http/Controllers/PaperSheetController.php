@@ -215,7 +215,7 @@ class PaperSheetController extends Controller
                 throw ValidationException::withMessages(['sheet' => 'This sheet is already withdrawn.']);
             }
             if (Entry::query()->where('paper_sheet_id', $locked->id)->whereNull('withdrawn_at')->exists()) {
-                throw ValidationException::withMessages(['sheet' => 'This sheet has lines that count. Withdraw its lines first (only the Treasurer or the Secretary can), then the sheet.']);
+                throw ValidationException::withMessages(['sheet' => 'This sheet has lines that count. Withdraw its lines first (only someone who may withdraw any entry can), then the sheet.']);
             }
 
             $locked->withdraw(trim($data['reason']));

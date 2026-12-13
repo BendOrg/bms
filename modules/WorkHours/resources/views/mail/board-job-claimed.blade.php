@@ -15,5 +15,5 @@ Please check the job on the job board: mark it done, or say it is not finished y
 Open the job board
 </x-mail::button>
 
-You get this email as a convenor of {{ $group }}, or as the secretary when the group has no other convenor.
+You get this email as a convenor of {{ $group }}, or because you get these emails when a group has no other convenor.
 </x-mail::message>

@@ -263,7 +263,7 @@ it('builds the role help from the setting in force, and follows a change of the 
 
     $this->get('/register/role-help?role=family')->assertOk()->assertSee('is not responsible for work hours');
     $this->get('/register/role-help?role=tenant')->assertOk()->assertSee('is responsible for work hours');
-    $this->get('/register/role-help?role=other')->assertOk()->assertSee('the Secretary will check what applies');
+    $this->get('/register/role-help?role=other')->assertOk()->assertSee('the Admin Team will check what applies');
 
     movingRolesOwing('owner,tenant,family', '2026-06-01');
     $this->travelTo(now()->timezone('Australia/Sydney')->setDate(2026, 12, 3));

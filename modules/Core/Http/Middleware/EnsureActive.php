@@ -29,7 +29,7 @@ class EnsureActive
 
             $message = $user->withdrawn_at === null && ! $user->hasLogin()
                 ? 'This contact has no log-in.'
-                : 'This log-in has been switched off. Please ask the secretary.';
+                : 'This log-in has been switched off. Please ask a system admin.';
 
             return redirect('/login')->withErrors(['email' => $message]);
         }

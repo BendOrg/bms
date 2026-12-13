@@ -55,7 +55,7 @@
             @if ($contact->address)<x-tile label="Postal address">{{ $contact->address }}</x-tile>@endif
         </div>
     @else
-        <p class="text-sm text-bend-soft">Contact details are shown only to the Secretary, the Treasurer, the Bookkeeper, the Auditor and the person.</p>
+        <p class="text-sm text-bend-soft">Contact details are shown only to the person and to those whose access groups let them see contacts.</p>
     @endif
     @if ($showBirthDate && $contact->birth_date)
         <p class="mt-3 text-sm">Birth date: {{ $contact->birth_date->format('j M Y') }}</p>

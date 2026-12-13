@@ -285,7 +285,7 @@ it('refuses to withdraw a sheet while it has lines that count, until they are wi
 
     $this->actingAs($treasurer)->get('/work-hours/paper/'.$sheet->id)->assertDontSee('action="/work-hours/paper/'.$sheet->id.'/withdraw"', false);
     $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/withdraw', ['reason' => 'Made-up mistake'])
-        ->assertSessionHasErrors(['sheet' => 'This sheet has lines that count. Withdraw its lines first (only the Treasurer or the Secretary can), then the sheet.']);
+        ->assertSessionHasErrors(['sheet' => 'This sheet has lines that count. Withdraw its lines first (only someone who may withdraw any entry can), then the sheet.']);
     expect($sheet->fresh()->withdrawn_at)->toBeNull();
 
     $this->actingAs($treasurer)->post('/work-hours/entries/'.Entry::query()->sole()->id.'/withdraw', ['reason' => 'Made-up mistake']);

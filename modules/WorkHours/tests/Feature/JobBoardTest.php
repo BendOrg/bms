@@ -173,7 +173,8 @@ it('counts a claim in My hours at once and emails the convenors', function () {
     Mail::assertSent(BoardJobClaimed::class, fn (BoardJobClaimed $m) => $m->hasTo($convenor->email));
     Mail::assertNotSent(BoardJobClaimed::class, fn (BoardJobClaimed $m) => $m->hasTo($taker->email));
     $html = (new BoardJobClaimed($job))->render();
-    expect($html)->toContain('Made-up gutter clearing')->toContain(e($person->name))->toContain('/work-hours/board')->not->toContain('over its estimate');
+    expect($html)->toContain('Made-up gutter clearing')->toContain(e($person->name))->toContain('/work-hours/board')->not->toContain('over its estimate')
+        ->toContain('when a group has no other convenor')->not->toContain('secretary');
 });
 
 it('does not flag a claim over its estimate in the email', function () {
@@ -299,7 +300,8 @@ it('does not let the claimer check their own job, nor a neighbour, nor the audit
 
     $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/done")->assertForbidden();
     $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/not-finished", ['note' => 'Mine'])->assertForbidden();
-    $this->actingAs($neighbour)->post("/work-hours/board/{$job->id}/done")->assertForbidden();
+    $this->actingAs($neighbour)->post("/work-hours/board/{$job->id}/done")->assertForbidden()
+        ->assertSee('Only those who manage the group&#039;s tasks can check this job.', false);
     $this->actingAs(Contact::factory()->inGroup('auditors')->create())->post("/work-hours/board/{$job->id}/done")->assertForbidden();
     expect($job->refresh()->state)->toBe('claimed');
 
@@ -436,7 +438,8 @@ it('lets the poster withdraw an open job with a reason: the job and its task are
 
     $this->actingAs($poster)->get('/work-hours/board')->assertSee('action="/work-hours/board/'.$job->id.'/withdraw"', false);
     $this->actingAs($neighbour)->get('/work-hours/board')->assertDontSee('action="/work-hours/board/'.$job->id.'/withdraw"', false);
-    $this->actingAs($neighbour)->post("/work-hours/board/{$job->id}/withdraw", ['reason' => 'Made-up'])->assertForbidden();
+    $this->actingAs($neighbour)->post("/work-hours/board/{$job->id}/withdraw", ['reason' => 'Made-up'])->assertForbidden()
+        ->assertSee('Only the person who posted the job and those who manage the group&#039;s tasks can withdraw it.', false);
     $this->actingAs(Contact::factory()->inGroup('auditors')->create())->post("/work-hours/board/{$job->id}/withdraw", ['reason' => 'Made-up'])->assertForbidden();
     $this->actingAs($poster)->post("/work-hours/board/{$job->id}/withdraw", ['reason' => ' '])->assertSessionHasErrors('reason');
     $this->actingAs($poster)->post("/work-hours/board/{$job->id}/withdraw", ['reason' => str_repeat('a', 256)])->assertSessionHasErrors('reason');

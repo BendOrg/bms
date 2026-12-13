@@ -28,7 +28,7 @@ body:
   - type: input
     id: role
     attributes:
-      label: Role you were logged in as
-      description: For example Secretary, Treasurer, member.
+      label: Access groups you are in
+      description: For example Finance Team or Residents. Say so if you are a system admin.
     validations:
       required: true

@@ -245,7 +245,7 @@ class BoardJobs
     public function withdraw(Contact $by, BoardJob $job, string $reason): void
     {
         if (Gate::forUser($by)->denies('withdraw-board-job', $job)) {
-            throw new AuthorizationException('Only the person who posted the job, the group\'s convenors, the Treasurer and the Secretary can withdraw it.');
+            throw new AuthorizationException('Only the person who posted the job and those who manage the group\'s tasks can withdraw it.');
         }
 
         $reason = trim($reason);
@@ -356,7 +356,7 @@ class BoardJobs
         if ($job->taken_by_contact_id !== null && (int) $job->taken_by_contact_id === $by->id) {
             throw new AuthorizationException('You did this job, so someone else checks it.');
         }
-        throw new AuthorizationException('Only the group\'s convenors, the Treasurer and the Secretary can check this job.');
+        throw new AuthorizationException('Only those who manage the group\'s tasks can check this job.');
     }
 
     /** The job read again and locked, so two people cannot take or check it at once. */
