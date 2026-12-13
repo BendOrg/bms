@@ -12,6 +12,7 @@ use Modules\Core\Mail\Invitation;
 use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Mail\PasswordLink;
 use Modules\Core\Models\AccessGroup;
+use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 
@@ -74,7 +75,8 @@ it('puts each new log-in into the access groups its line names, separated by spa
     $bo = Contact::query()->where('email', 'bo@example.org')->sole();
     expect($ann->accessGroups->pluck('key')->all())->toBe(['convenors', 'residents'])
         ->and($bo->accessGroups->pluck('key')->all())->toBe(['auditors']);
-    expect(AuditEntry::query()->where('summary', "{$ann->name} was added to Convenors by {$admin->name}.")->exists())->toBeTrue();
+    expect(AuditEntry::query()->where('action', 'create')->where('subject_type', AccessGroupMember::class)->get()
+        ->contains(fn ($e) => $e->text() === "{$ann->name} was added to Convenors by {$admin->name}."))->toBeTrue();
     $this->get('/contacts?group=convenors')->assertSee($ann->list_name)->assertDontSee($bo->list_name);
 });
 
@@ -296,7 +298,7 @@ it('keeps the log-ins and the other mails when one mail fails, and names the add
     expect(app('mailer')->getSymfonyTransport()->messages())->toHaveCount(2);
     $failed = AuditEntry::query()->where('action', 'invite_mail_failed')->get();
     expect($failed)->toHaveCount(1);
-    expect($failed->first()->summary)->toContain('b@example.org')->toContain('RuntimeException')->not->toContain('smtp down');
+    expect($failed->first()->text())->toContain('b@example.org')->toContain('RuntimeException')->not->toContain('smtp down');
     expect(session('warning'))->toContain('b@example.org')->toEndWith('Tell them to use Forgot your password? on the log-in page.')->not->toContain('a@example.org');
 });
 
@@ -343,7 +345,7 @@ it('sends the invitation again when a system admin corrects an unused invitation
     Mail::assertSent(Invitation::class, fn ($m) => $m->hasTo('right@example.org') && $m->inviter === $admin->name);
     Mail::assertSent(LoginEmailChanged::class, fn ($m) => $m->hasTo('typo@example.org'));
     $entry = AuditEntry::query()->where('action', 'invite_resent')->sole();
-    expect($entry->summary)->toBe("{$admin->name} sent {$user->name} (right@example.org) a new invitation.");
+    expect($entry->text())->toBe("{$admin->name} sent {$user->name} (right@example.org) a new invitation.");
     expect(Carbon\Carbon::parse($user->fresh()->invited_at)->isToday())->toBeTrue();
 });
 
@@ -375,7 +377,7 @@ it('audits a failed resend and leaves invited_at alone when a corrected email ca
         ->assertSessionHasNoErrors();
 
     expect(AuditEntry::query()->where('action', 'invite_resent')->exists())->toBeFalse();
-    expect(AuditEntry::query()->where('action', 'invite_mail_failed')->sole()->summary)->toContain('right@example.org')->toContain('RuntimeException');
+    expect(AuditEntry::query()->where('action', 'invite_mail_failed')->sole()->text())->toContain('right@example.org')->toContain('RuntimeException');
     expect(Carbon\Carbon::parse($user->fresh()->invited_at)->equalTo($invitedAt))->toBeTrue();
 });
 

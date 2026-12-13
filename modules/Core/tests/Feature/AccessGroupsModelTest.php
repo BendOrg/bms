@@ -21,7 +21,7 @@ it('ticks an ability and writes one audit entry naming group and ability', funct
 
     expect($this->group->abilities()->pluck('ability')->all())->toBe(['view-audit']);
     $entry = AuditEntry::query()->where('subject_type', AccessGroupAbility::class)->sole();
-    expect($entry->summary)->toBe("Finance Team was given 'View audit' by {$this->admin->name}.");
+    expect($entry->text())->toBe("Finance Team was given 'View audit' by {$this->admin->name}.");
 });
 
 it('says by BMS when BMS itself ticks', function () {
@@ -76,7 +76,7 @@ it('names group, ability and person when something is withdrawn', function () {
     $this->group->removeMember($person, $this->admin, 'Left the team');
     $this->group->withdraw('Wound up');
 
-    $summaries = AuditEntry::query()->where('action', 'withdraw')->orderBy('id')->pluck('summary')->all();
+    $summaries = AuditEntry::query()->where('action', 'withdraw')->orderBy('id')->get()->map->text()->all();
     expect($summaries)->toBe([
         "Finance Team lost 'View audit' by {$this->admin->name}: No longer needed",
         "{$person->name} was removed from Finance Team by {$this->admin->name}: Left the team",

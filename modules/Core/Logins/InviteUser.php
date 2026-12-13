@@ -68,11 +68,11 @@ class InviteUser
                 $user->save();
 
                 $keys = array_map(fn (AccessGroup $g) => $g->key, $groups);
-                AuditTrail::record('core', 'invite', "{$inviter->name} invited {$user->name} ({$user->email}) as {$kind->label()}.", $user, null, [
-                    'email' => $user->email,
+                AuditTrail::record('core', 'invite', ($inviter->exists ? $inviter->auditRef() : 'BMS')." invited {$user->auditRef()} ({email}) as {$kind->label()}.", $user, null, [
+                    'email' => '{email}',
                     'login' => $kind->value,
                     'groups' => $keys,
-                ]);
+                ], ['email' => ['contact' => $user->id, 'value' => (string) $user->email]]);
                 // The inviter is BMS itself (null) when it is not a stored contact, as for bms:first-login.
                 foreach ($groups as $group) {
                     $group->addMember($user, $inviter->exists ? $inviter : null);
@@ -93,7 +93,8 @@ class InviteUser
 
             return true;
         } catch (\Throwable $e) {
-            AuditTrail::record('core', 'invite_mail_failed', "Invitation mail to {$user->email} failed (".$e::class.').', $user);
+            AuditTrail::record('core', 'invite_mail_failed', 'Invitation mail to {email} failed ('.$e::class.').', $user,
+                personal: ['email' => ['contact' => $user->id, 'value' => (string) $user->email]]);
 
             return false;
         }

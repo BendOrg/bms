@@ -50,7 +50,7 @@ it('writes login_failed for a wrong password, with the email and never the passw
 
     $this->assertGuest();
     $entry = AuditEntry::query()->where('action', 'login_failed')->first();
-    expect($entry->summary)->toContain($user->email)->not->toContain('wrong-wrong-wrong');
+    expect($entry->text())->toContain($user->email)->not->toContain('wrong-wrong-wrong');
 });
 
 it('refuses the 6th try within 15 minutes even with the right password, and recovers later', function () {

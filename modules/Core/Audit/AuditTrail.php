@@ -92,7 +92,7 @@ class AuditTrail
         }
 
         $summary = Str::limit($summary, 255, '');
-        preg_match_all('/\{contact:(\d+)\}/', $summary, $tokens);
+        preg_match_all('/\{contact:(\d{1,19})\}/', $summary, $tokens);
         foreach (array_unique($tokens[1]) as $id) {
             $personal["contact:{$id}"] = ['contact' => (int) $id, 'value' => self::contactName((int) $id, $subject, $actor)];
         }
@@ -127,6 +127,19 @@ class AuditTrail
         ];
 
         return self::append($fields, self::personalRows($personal));
+    }
+
+    /**
+     * The slot for an email typed by someone (a log-in form, a password request), belonging to
+     * the contact who has that email, if any, so it is wiped with them.
+     *
+     * @return array<string, array{contact: ?int, value: string}>
+     */
+    public static function emailSlot(string $email): array
+    {
+        $id = DB::table('contacts')->where('email', $email)->orderBy('id')->value('id');
+
+        return ['email' => ['contact' => $id === null ? null : (int) $id, 'value' => $email]];
     }
 
     /**
@@ -187,6 +200,10 @@ class AuditTrail
         $names = $model === null
             ? DB::table('contacts')->where('id', $id)->first(['first_name', 'last_name', 'organisation_name'])
             : (object) ['first_name' => $model->getOriginal('first_name'), 'last_name' => $model->getOriginal('last_name'), 'organisation_name' => $model->getOriginal('organisation_name')];
+        // A contact being created has no original yet (its created event is where the entry is written).
+        if ($model !== null && trim($names->first_name.$names->last_name.$names->organisation_name) === '') {
+            $names = (object) ['first_name' => $model->getAttribute('first_name'), 'last_name' => $model->getAttribute('last_name'), 'organisation_name' => $model->getAttribute('organisation_name')];
+        }
         if ($names === null) {
             throw new InvalidArgumentException("The audit summary names contact {$id}, which does not exist.");
         }

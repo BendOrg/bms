@@ -165,7 +165,7 @@ class Contact extends Authenticatable
                 $old = $this->login;
                 $this->login = LoginKind::None;
                 $this->save();
-                AuditTrail::record('core', 'login_change', "{$this->name}'s log-in ({$old->label()}) was removed because the contact is withdrawn.", $this,
+                AuditTrail::record('core', 'login_change', "{$this->auditRef()}'s log-in ({$old->label()}) was removed because the contact is withdrawn.", $this,
                     ['login' => $old->value], ['login' => LoginKind::None->value]);
             }
             $by = Auth::user();

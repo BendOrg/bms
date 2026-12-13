@@ -63,7 +63,7 @@ class MakeSystemAdmin extends Command
             $fresh->login = LoginKind::SystemAdmin;
             $fresh->save();
             AuditTrail::record('core', 'login_change',
-                "{$fresh->name}'s log-in was changed from {$old->label()} to ".LoginKind::SystemAdmin->label().' from the server (bms:make-system-admin).',
+                "{$fresh->auditRef()}'s log-in was changed from {$old->label()} to ".LoginKind::SystemAdmin->label().' from the server (bms:make-system-admin).',
                 $fresh, ['login' => $old->value], ['login' => LoginKind::SystemAdmin->value]);
         });
 

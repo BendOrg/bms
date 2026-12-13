@@ -106,7 +106,7 @@ it('lets a system admin tick without a reason and untick with one, both audited'
 
     $this->post('/access-groups/residents/tick', ['ability' => 'view-audit'])->assertRedirect('/access-groups/residents#ability-view-audit');
     expect(app(Access::class)->abilitiesOf($resident))->toContain('view-audit');
-    expect(AuditEntry::query()->where('subject_type', AccessGroupAbility::class)->latest('id')->first()->summary)
+    expect(AuditEntry::query()->where('subject_type', AccessGroupAbility::class)->latest('id')->first()->text())
         ->toBe("Residents was given 'See the audit trail' by {$admin->name}.");
 
     $this->post('/access-groups/residents/untick', ['ability' => 'view-audit', 'reason' => ''])->assertSessionHasErrors('reason');

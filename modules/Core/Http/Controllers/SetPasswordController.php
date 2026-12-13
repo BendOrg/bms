@@ -49,12 +49,12 @@ class SetPasswordController extends Controller
                 $user->password_set_at = now();
                 $user->setRememberToken(Str::random(60));
                 $user->save();
-                $this->audit->record('core', 'password_set', "{$user->name} set a password from a one-time link.", $user);
+                $this->audit->record('core', 'password_set', "{$user->auditRef()} set a password from a one-time link.", $user);
             },
         );
 
         if ($status !== Password::PASSWORD_RESET) {
-            $this->audit->record('core', 'password_link_refused', "One-time password link refused for {$data['email']} ({$status}).");
+            $this->audit->record('core', 'password_link_refused', "One-time password link refused for {email} ({$status}).", personal: AuditTrail::emailSlot((string) $data['email']));
             $this->ipGuard->recordFailure((string) $request->ip());
 
             throw ValidationException::withMessages([

@@ -289,7 +289,8 @@ class BoardJobs
             try {
                 Mail::to($user)->send(new BoardJobClaimed($job));
             } catch (Throwable $e) {
-                AuditTrail::record('workhours', 'board_mail_failed', 'Board claim mail to '.$user->email.' about job #'.$job->id.' failed ('.$e::class.').', $job);
+                AuditTrail::record('workhours', 'board_mail_failed', 'Board claim mail to {email} about job #'.$job->id.' failed ('.$e::class.').', $job,
+                    personal: ['email' => ['contact' => $user->id, 'value' => (string) $user->email]]);
             }
         }
     }

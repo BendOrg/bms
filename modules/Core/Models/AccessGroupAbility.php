@@ -62,7 +62,7 @@ class AccessGroupAbility extends Model
         $group = $this->group?->name ?? "Group #{$this->access_group_id}";
         $label = app(AbilityRegistry::class)->get($this->ability)?->label ?? $this->ability;
 
-        return "{$group} was given '{$label}' by ".($this->granted_by === null ? 'BMS' : Contact::find($this->granted_by)?->name).'.';
+        return "{$group} was given '{$label}' by ".($this->granted_by === null ? 'BMS' : "{contact:{$this->granted_by}}").'.';
     }
 
     /** Withdraws the tick, saying who did it (null: BMS). */
@@ -76,6 +76,6 @@ class AccessGroupAbility extends Model
     {
         $label = app(AbilityRegistry::class)->get($this->ability)?->label ?? $this->ability;
 
-        return "{$this->group->name} lost '{$label}' by ".($this->actor?->name ?? 'BMS').": {$reason}";
+        return "{$this->group->name} lost '{$label}' by ".($this->actor?->auditRef() ?? 'BMS').": {$reason}";
     }
 }

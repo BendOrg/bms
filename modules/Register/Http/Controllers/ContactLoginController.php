@@ -99,8 +99,8 @@ class ContactLoginController extends Controller
                 $fresh->login = $new;
                 $fresh->save();
                 AuditTrail::record('core', 'login_change', $new === LoginKind::None
-                    ? "{$actor->name} ended {$fresh->name}'s log-in ({$old->label()})."
-                    : "{$actor->name} changed {$fresh->name}'s log-in from {$old->label()} to {$new->label()}.", $fresh,
+                    ? "{$actor->auditRef()} ended {$fresh->auditRef()}'s log-in ({$old->label()})."
+                    : "{$actor->auditRef()} changed {$fresh->auditRef()}'s log-in from {$old->label()} to {$new->label()}.", $fresh,
                     $before, $after);
                 // An ended log-in is in no access group.
                 if ($new === LoginKind::None) {
@@ -145,7 +145,7 @@ class ContactLoginController extends Controller
                     }
                     $contact->active = false;
                     $contact->save();
-                    AuditTrail::record('core', 'switch_off', Str::limit("{$request->user()->name} switched off {$contact->name}'s log-in: {$reason}", 255, ''), $contact,
+                    AuditTrail::record('core', 'switch_off', Str::limit("{$request->user()->auditRef()} switched off {$contact->auditRef()}'s log-in: {$reason}", 255, ''), $contact,
                         ['active' => true], ['active' => false, 'reason' => $reason]);
                 }, 3);
             } catch (LastSystemAdmin $e) {
@@ -169,7 +169,7 @@ class ContactLoginController extends Controller
             DB::transaction(function () use ($contact, $request) {
                 $contact->active = true;
                 $contact->save();
-                AuditTrail::record('core', 'switch_on', "{$request->user()->name} switched on {$contact->name}'s log-in.", $contact,
+                AuditTrail::record('core', 'switch_on', "{$request->user()->auditRef()} switched on {$contact->auditRef()}'s log-in.", $contact,
                     ['active' => false], ['active' => true]);
             });
         }

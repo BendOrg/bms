@@ -28,6 +28,9 @@ class IpBlock extends Model
 
     protected string $auditModule = 'core';
 
+    /** @var list<string> */
+    protected array $auditPersonal = ['ip_address'];
+
     protected function casts(): array
     {
         return [
@@ -46,8 +49,8 @@ class IpBlock extends Model
     public function auditSummary(string $action): string
     {
         return match ($action) {
-            'create' => "Blocked {$this->ip_address} until {$this->blocked_until->format('j M Y H:i')} after {$this->failures} failed log-ins.",
-            default => "IP block for {$this->ip_address} {$action}.",
+            'create' => "Blocked {after.ip_address} until {$this->blocked_until->format('j M Y H:i')} after {$this->failures} failed log-ins.",
+            default => "IP block #{$this->getKey()} {$action}.",
         };
     }
 }
