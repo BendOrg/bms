@@ -196,6 +196,8 @@ class OwnershipController extends Controller
 
         $chosen = DB::transaction(function () use ($lot, $owner) {
             $chosen = LotOwner::currentOwnersOf($lot->id)->with('contact')->lockForUpdate()->findOrFail($owner);
+            // Someone being removed receives no more invoices (#76).
+            abort_if($chosen->contact->isRemovalWaiting(), 422, Contact::REMOVAL_WAITING);
             LotOwner::moveInvoiceTickTo($chosen);
 
             return $chosen;

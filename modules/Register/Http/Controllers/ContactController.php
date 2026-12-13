@@ -133,6 +133,7 @@ class ContactController extends Controller
     {
         Gate::authorize('edit-register');
         $contact = Contact::current()->findOrFail($contact);
+        abort_if($contact->isRemovalWaiting(), 422, Contact::REMOVAL_WAITING);
 
         return view('register::contacts.edit', [
             'contact' => $contact,
@@ -145,6 +146,8 @@ class ContactController extends Controller
     {
         Gate::authorize('edit-register');
         $contact = Contact::current()->findOrFail($contact);
+        // Phones, notes and group memberships of someone being removed are not typed back in (#76).
+        abort_if($contact->isRemovalWaiting(), 422, Contact::REMOVAL_WAITING);
 
         $data = $this->validated($request, $contact);
         $groups = $request->validate([

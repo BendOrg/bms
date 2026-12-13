@@ -37,6 +37,7 @@ class ContactLoginController extends Controller
         abort_if($contact->is($actor), 403, 'You cannot change your own log-in.');
         // A withdrawn contact never holds a log-in.
         abort_if($contact->withdrawn_at !== null, 422, 'A withdrawn contact cannot be given a log-in.');
+        abort_if($contact->isRemoved() || $contact->isRemovalWaiting(), 422, Contact::REMOVAL_WAITING);
 
         $allowed = [LoginKind::None, LoginKind::User, LoginKind::SystemAdmin];
         $validator = Validator::make($request->all(), [
@@ -191,6 +192,8 @@ class ContactLoginController extends Controller
             if ($fresh->hasLogin()) {
                 throw ValidationException::withMessages(['login' => "{$fresh->name} already has a log-in."]);
             }
+            // Checked again under the lock: a removal confirmed a moment ago holds this row too.
+            abort_if($fresh->isRemovalWaiting(), 422, Contact::REMOVAL_WAITING);
             $fresh->email = Str::lower(trim((string) $fresh->email));
 
             return $invite->giveLogin($fresh, $inviter, $kind, $groups);

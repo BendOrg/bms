@@ -171,6 +171,15 @@ class Contact extends Authenticatable
         return RemovalRequest::query()->where('status', RemovalRequest::WAITING)->pluck('contact_id')->map(fn ($id) => (int) $id)->all();
     }
 
+    /** What a page says when it refuses to change someone whose removal is confirmed and waiting. */
+    public const REMOVAL_WAITING = 'This person\'s data is being removed, so nothing more can be added to their record.';
+
+    /** Whether the contact's removal is confirmed and waiting for the bills or the roll keeping period (#76). */
+    public function isRemovalWaiting(): bool
+    {
+        return RemovalRequest::query()->where('contact_id', $this->id)->where('status', RemovalRequest::WAITING)->exists();
+    }
+
     /** Whether the contact has a log-in: any kind but None. A switched-off log-in is still a log-in. */
     public function hasLogin(): bool
     {

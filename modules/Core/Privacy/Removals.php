@@ -173,7 +173,11 @@ class Removals
             }
 
             AuditTrail::asSystem(function () use ($fresh) {
+                $admins = LastSystemAdmin::lockAdmins();
                 $person = Contact::query()->lockForUpdate()->findOrFail($fresh->contact_id);
+                // Whatever came back while the request waited goes again: the confirm-time wipe repeats,
+                // and does nothing when nothing came back.
+                $this->wipeNow($fresh, $person, $admins);
                 $person->first_name = null;
                 $person->last_name = null;
                 // An organisation stays one, so past periods still treat it as an organisation.
