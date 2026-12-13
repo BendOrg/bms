@@ -2,11 +2,13 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Core\Models\Contact;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\WorkHoursRules;
+use Modules\WorkHours\Reports\SettingsInForce;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\PolicyFixture;
 
@@ -22,7 +24,7 @@ function allRulesLines(array $except = []): void
     $values = [
         'wh.period_months' => '6', 'wh.period_starts' => '1,7',
         'wh.hours_per_period' => '20', 'wh.hours_per_vacant_lot_period' => '10', 'wh.vacant_lot_owners_owing' => 'one', 'wh.rate_per_hour' => '25',
-        'wh.adult_age' => '18', 'wh.exempt_from_age' => '', 'wh.roles_owing' => 'owner, tenant ,member',
+        'wh.roles_owing' => 'owner, tenant ,member',
         'wh.cutoff_days' => '', 'wh.max_hours_per_day' => '12', 'wh.carry_over' => 'none',
         'wh.household_offset' => 'yes', 'wh.bill_to' => 'lot_owner', 'wh.org_billing' => 'shortfall',
         'wh.org_rate' => '', 'wh.org_passon' => 'worked', 'wh.org_passon_to' => 'the group',
@@ -52,23 +54,19 @@ it('gives null for the settings that may be empty', function () {
 
     $rules = WorkHoursRules::forPeriod(periodStarting('2027-01-01'), app(PolicySettings::class));
 
-    expect($rules->exemptFromAge)->toBeNull()
-        ->and($rules->cutoffDays)->toBeNull()
+    expect($rules->cutoffDays)->toBeNull()
         ->and($rules->orgRate)->toBeNull();
 });
 
 it('reads every rule and splits the roles', function () {
     allRulesLines();
     rulesLine('wh.cutoff_days', '14');
-    rulesLine('wh.exempt_from_age', '70');
     rulesLine('wh.org_rate', '40.5');
 
     $r = WorkHoursRules::forPeriod(periodStarting('2027-01-01'), app(PolicySettings::class));
 
     expect($r->hoursPerPeriod)->toBe(20.0)
         ->and($r->hoursPerVacantLotPeriod)->toBe(10.0)
-        ->and($r->adultAge)->toBe(18)
-        ->and($r->exemptFromAge)->toBe(70)
         ->and($r->rolesOwing)->toBe(['owner', 'tenant', 'member'])
         ->and($r->cutoffDays)->toBe(14)
         ->and($r->maxHoursPerDay)->toBe(12.0)
@@ -116,4 +114,26 @@ it('reads no alternative currency name, without stopping, when the setting is mi
 
     rulesLine('wh.alt_currency_name', '  ');
     expect(WorkHoursRules::forPeriod(periodStarting('2026-07-01'), app(PolicySettings::class))->altCurrencyName)->toBeNull();
+});
+
+it('reads a version that still holds the retired age settings', function () {
+    allRulesLines();
+    rulesLine('wh.adult_age', '18');
+    rulesLine('wh.exempt_from_age', '');
+
+    $rules = WorkHoursRules::forPeriod(periodStarting('2026-07-01'), app(PolicySettings::class));
+
+    expect($rules->hoursPerPeriod)->toBe(20.0)
+        ->and(collect(SettingsInForce::for($rules))->pluck('label')->implode(' '))->not->toContain('Age');
+});
+
+it('shows a version holding the retired age settings on its policy page, without them', function () {
+    allRulesLines();
+    $version = PolicyFixture::set('work-contributions', ['wh.adult_age' => '18', 'wh.exempt_from_age' => '']);
+    $admin = Contact::factory()->systemAdmin()->create();
+
+    $this->actingAs($admin)->get("/policies/work-contributions/versions/{$version->number}")
+        ->assertOk()
+        ->assertDontSee('Age at which hours are owed')
+        ->assertDontSee('wh.adult_age');
 });

@@ -19,7 +19,7 @@ beforeEach(function () {
 /** @return array{0: Contact, 1: Contact} */
 function exTenant(): array
 {
-    $user = Contact::factory()->inGroup('residents')->create(['birth_date' => '1980-01-01']);
+    $user = Contact::factory()->inGroup('residents')->create();
     $record = $user;
     $household = Household::factory()->create(['lot_id' => Lot::factory()->create()->id]);
     Occupancy::factory()->create(['contact_id' => $record->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
@@ -96,7 +96,7 @@ it('lists the decision, escapes it, and hides the form from the Auditor', functi
 
     $this->actingAs($auditor)->get('/work-hours/exemptions')->assertOk()
         ->assertSee($person->name)->assertSee('&lt;b&gt;CC 9&lt;/b&gt;', false)->assertDontSee('Add an exemption');
-    $this->actingAs($treasurer)->get('/work-hours/exemptions')->assertOk()->assertSee('Add an exemption')->assertSee('Never write the reason');
+    $this->actingAs($treasurer)->get('/work-hours/exemptions')->assertOk()->assertSee('Add an exemption')->assertSee('Child or Over 75')->assertSee('Never write any other reason');
 });
 
 it('withdraws an exemption with a reason, keeps it listed struck through, and restores the owed hours', function () {

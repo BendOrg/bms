@@ -13,7 +13,7 @@ use Modules\Core\Audit\AuditTrail;
  * The model declares `protected string $auditModule` and may declare
  * `protected array $auditHidden` with attributes (passwords, tokens) that are
  * never written to the trail, and `protected array $auditMasked` with
- * attributes (birth dates) whose value is never written but whose presence is:
+ * attributes whose value is never written but whose presence is:
  * the trail records the string `set` when there is a value, `null` when not.
  * `protected array $auditPersonal` lists attributes (names, emails, addresses)
  * whose values are personal text: the entry holds `{before.<field>}` or

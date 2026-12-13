@@ -30,12 +30,11 @@ A new setting in the BMS Application Policy, `core.roll_keep_years`: "Years to k
 | Email | wiped | kept until the keeping period ends (roll item if given) |
 | Postal address (and the address for service from #94) | wiped | kept until the keeping period ends |
 | Phone, mobile | wiped | wiped |
-| Birth date | wiped | wiped |
 | Notes for staff | wiped | wiped |
 | Log-in, password, open sessions, password links | ended and wiped | ended and wiped |
 | Access-group memberships | withdrawn | withdrawn |
 | Files that show the person (paper sheet scans, board-job claim photos) | file deleted, record kept, marked "removed with personal data" | the same |
-| Personal text in the audit trail (see below) | wiped | phones, notes, birth date and IP addresses wiped at once; names, emails and address together with the roll data |
+| Personal text in the audit trail (see below) | wiped | phones, notes and IP addresses wiped at once; names, emails and address together with the roll data |
 
 When a field is wiped, it is set to null, except the name, which becomes "Removed person" with the contact's number. An organisation's name becomes "Removed organisation", so past periods still treat it as an organisation. The contact gets `removed_at` and a link to its removal request.
 
@@ -60,7 +59,7 @@ These do **not** block, and stay linked to "Removed person 123": signatures, hou
 
 ### In what order does it happen?
 
-*Our call:* at confirmation, everything that may go at once is wiped straight away: phones, birth date, notes, log-in, memberships, files, and, for someone who is neither on the roll nor waiting for bills, the rest too. What has to wait (the name, email and address) waits for whichever comes last: Finance Team's statement that the bills are settled, and the end of the roll keeping period. The two waits run side by side; the request shows each one, and its state is `waiting` until both are done. The nightly job finishes it.
+*Our call:* at confirmation, everything that may go at once is wiped straight away: phones, notes, log-in, memberships, files, and, for someone who is neither on the roll nor waiting for bills, the rest too. What has to wait (the name, email and address) waits for whichever comes last: Finance Team's statement that the bills are settled, and the end of the roll keeping period. The two waits run side by side; the request shows each one, and its state is `waiting` until both are done. The nightly job finishes it.
 
 ### Open bills
 

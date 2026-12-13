@@ -7,6 +7,8 @@ use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Models\PolicyVersionSetting;
 use Modules\Core\Seeders\CoreSeeder;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Register\Models\CarerLink;
+use Modules\Register\Models\Occupancy;
 use Modules\Register\Seeders\RegisterSeeder;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
@@ -41,7 +43,7 @@ it('adds every work-hours setting from the design table, with the cut-off empty'
     expect($settings->get('wh.hours_per_period', '2026-12-05'))->toBe('24')
         ->and($settings->get('wh.org_passon_to', '2026-12-05'))->toBe('BENCH')
         ->and(trim($settings->get('wh.cutoff_days', '2026-12-05')))->toBe('')
-        ->and(PolicyVersionSetting::where('setting_key', 'like', 'wh.%')->distinct()->count('setting_key'))->toBe(20)
+        ->and(PolicyVersionSetting::where('setting_key', 'like', 'wh.%')->distinct()->count('setting_key'))->toBe(18)
         ->and(PolicyVersion::query()->where('adopted_by', 'Made-up seed data')->firstOrFail()->in_effect_from->toDateString())->toBe('2016-07-01');
 });
 
@@ -97,4 +99,17 @@ it('adds nothing when run a second time', function () {
     $this->seed(WorkHoursSeeder::class);
 
     expect([Project::count(), Task::count(), Entry::count(), PolicyVersionSetting::count(), BoardJob::count()])->toBe($counts);
+});
+
+it('exempts every current resident a current carer looks after, and never counts them among the workers', function () {
+    $this->seed(WorkHoursSeeder::class);
+
+    $looked = CarerLink::query()->current()->pluck('contact_id')->unique();
+    $resident = Occupancy::query()->whereNull('moved_out')->whereNull('withdrawn_at')->pluck('contact_id');
+    $children = $looked->intersect($resident);
+
+    expect($children)->not->toBeEmpty()
+        ->and(Exemption::where('decision_ref', 'Child')->where('share', 1)->whereNull('to_date')->pluck('contact_id')->sort()->values()->all())
+        ->toBe($children->sort()->values()->all())
+        ->and(Entry::whereIn('worker_contact_id', $children)->count())->toBe(0);
 });

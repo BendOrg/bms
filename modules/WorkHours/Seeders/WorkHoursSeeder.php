@@ -4,9 +4,11 @@ namespace Modules\WorkHours\Seeders;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Contact;
 use Modules\Core\Seeders\PolicySeeding;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\BoardJob;
@@ -46,10 +48,17 @@ class WorkHoursSeeder extends Seeder
         $this->secretary = $users['admin-team@example.test'];
 
         $groups = Group::query()->whereNull('withdrawn_at')->orderBy('id')->get();
-        $adults = $this->adults();
-        if ($groups->isEmpty() || $adults->count() < 6) {
-            throw new RuntimeException('Run RegisterSeeder first: the register has no groups or too few adults.');
-        }
+        // The child exemptions decide who counts as an adult, so write them and check together:
+        // a failed guard rolls them back and leaves nothing half-written.
+        $adults = DB::transaction(function () use ($groups) {
+            $this->childExemptions();
+            $adults = $this->adults();
+            if ($groups->isEmpty() || $adults->count() < 6) {
+                throw new RuntimeException('Run RegisterSeeder first: the register has no groups or too few adults.');
+            }
+
+            return $adults;
+        });
 
         $this->settings();
 
@@ -82,16 +91,43 @@ class WorkHoursSeeder extends Seeder
         PolicySeeding::seed('work-contributions');
     }
 
+    /** Current residents without a full exemption running today. */
     private function adults()
     {
-        $cutoff = CarbonImmutable::now()->subYears(18)->toDateString();
+        $today = CarbonImmutable::now()->toDateString();
 
         return Contact::query()
             ->whereNull('withdrawn_at')
-            ->where(fn ($q) => $q->whereNull('birth_date')->orWhere('birth_date', '<=', $cutoff))
             ->whereIn('id', Occupancy::query()->whereNull('moved_out')->whereNull('withdrawn_at')->select('contact_id'))
+            ->whereNotIn('id', Exemption::query()
+                ->whereNull('withdrawn_at')
+                ->where('share', '>=', 1)
+                ->where('from_date', '<=', $today)
+                ->where(fn ($q) => $q->whereNull('to_date')->orWhere('to_date', '>=', $today))
+                ->select('contact_id'))
             ->orderBy('id')
             ->get();
+    }
+
+    /** Each current resident a current carer looks after is exempt from the day they moved in. */
+    private function childExemptions(): void
+    {
+        $today = CarbonImmutable::now()->startOfDay();
+        $looked = CarerLink::query()->current($today)->pluck('contact_id')->unique();
+
+        foreach (Contact::query()->whereNull('withdrawn_at')->whereIn('id', $looked)->orderBy('id')->get() as $child) {
+            $movedIn = Occupancy::query()->where('contact_id', $child->id)->whereNull('moved_out')->whereNull('withdrawn_at')->min('moved_in');
+            if ($movedIn === null) {
+                continue;
+            }
+
+            $exemption = new Exemption;
+            $exemption->contact_id = $child->id;
+            $exemption->from_date = CarbonImmutable::parse($movedIn)->toDateString();
+            $exemption->share = 1;
+            $exemption->decision_ref = 'Child';
+            $exemption->save();
+        }
     }
 
     /**
@@ -182,16 +218,15 @@ class WorkHoursSeeder extends Seeder
         return $entry;
     }
 
-    /** Another adult who lives in one of the person's current households. */
+    /** Another adult (not looked after by a carer) who lives in one of the person's current households. */
     private function housemate(Contact $person): ?Contact
     {
         $households = Occupancy::query()->where('contact_id', $person->id)->whereNull('moved_out')->select('household_id');
-        $cutoff = CarbonImmutable::now()->subYears(18)->toDateString();
 
         return Contact::query()
             ->whereNull('withdrawn_at')
             ->where('id', '!=', $person->id)
-            ->where(fn ($q) => $q->whereNull('birth_date')->orWhere('birth_date', '<=', $cutoff))
+            ->whereNotIn('id', CarerLink::query()->current()->select('contact_id'))
             ->whereIn('id', Occupancy::query()->whereIn('household_id', $households)->whereNull('moved_out')->select('contact_id'))
             ->orderBy('id')
             ->first();

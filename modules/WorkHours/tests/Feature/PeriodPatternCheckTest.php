@@ -88,7 +88,7 @@ function wcValues(string $months, string $starts): array
     return array_merge([], [
         'wh.period_months' => $months, 'wh.period_starts' => $starts,
         'wh.hours_per_period' => '20', 'wh.hours_per_vacant_lot_period' => '10', 'wh.vacant_lot_owners_owing' => 'one', 'wh.rate_per_hour' => '25',
-        'wh.adult_age' => '18', 'wh.exempt_from_age' => '', 'wh.roles_owing' => 'owner', 'wh.cutoff_days' => '', 'wh.max_hours_per_day' => '12',
+        'wh.roles_owing' => 'owner', 'wh.cutoff_days' => '', 'wh.max_hours_per_day' => '12',
         'wh.carry_over' => 'none', 'wh.household_offset' => 'yes', 'wh.bill_to' => 'lot_owner', 'wh.org_billing' => 'shortfall',
         'wh.org_rate' => '', 'wh.org_passon' => 'worked', 'wh.org_passon_to' => 'the group', 'wh.alt_currency_name' => '', 'wh.billing_on' => 'yes',
     ]);
@@ -174,4 +174,18 @@ it('refuses any draft, pattern changed or not, starting on or before the latest 
     $later = $drafts->draft($policy, wcFields('2027-07-02'), wcValues('6', '1,7'), null, $author);
     $drafts->accept($later, $reviewer);
     expect($later->fresh()->status)->toBe(PolicyVersion::ACCEPTED);
+});
+
+it('accepts a new Work Contributions draft without the retired age settings', function () {
+    $this->travelTo('2026-12-12 10:00:00');
+    $drafts = app(PolicyDrafts::class);
+    $author = Contact::factory()->inGroup('finance-team')->create();
+    $reviewer = Contact::factory()->inGroup('admin-team')->create();
+    $policy = app(PolicyRegistry::class)->row('work-contributions');
+    PolicyFixture::accept('work-contributions', wcValues('6', '1,7') + ['wh.adult_age' => '18', 'wh.exempt_from_age' => ''], '2026-07-01');
+
+    $draft = $drafts->draft($policy, wcFields('2027-01-01'), wcValues('6', '1,7'), null, $author);
+    $drafts->accept($draft, $reviewer);
+
+    expect($draft->fresh()->status)->toBe(PolicyVersion::ACCEPTED);
 });

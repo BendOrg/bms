@@ -19,7 +19,6 @@
             <div class="flex flex-wrap gap-2">
                 <x-input label="First name" name="first_name" required maxlength="100" :value="old('first_name', $person->first_name)" :error="$errors->first('first_name')" />
                 <x-input label="Last name" name="last_name" required maxlength="100" :value="old('last_name', $person->last_name)" :error="$errors->first('last_name')" />
-                <x-input label="Date of birth" type="date" name="birth_date" :max="now()->timezone('Australia/Sydney')->toDateString()" :value="old('birth_date', $person->birth_date?->toDateString())" :error="$errors->first('birth_date')" />
             </div>
 
             <x-section-heading tone="orange">Where you live</x-section-heading>

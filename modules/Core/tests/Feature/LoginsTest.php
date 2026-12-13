@@ -90,7 +90,7 @@ it('logs out a signed-in contact whose log-in ends', function () {
 it('keeps a leaving user to their own pages', function (string $method, string $path, int $status) {
     RulesFixture::save();
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
-    $former = Contact::factory()->leavingUser()->create(['birth_date' => '1980-01-01']);
+    $former = Contact::factory()->leavingUser()->create();
 
     $this->actingAs($former)->call($method, $path)->assertStatus($status);
 })->with([
@@ -119,7 +119,7 @@ it('lets a leaving user log out', function () {
 it('shows a leaving user no links to pages they cannot reach', function () {
     RulesFixture::save();
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
-    $former = Contact::factory()->leavingUser()->create(['birth_date' => '1980-01-01']);
+    $former = Contact::factory()->leavingUser()->create();
 
     $this->actingAs($former)->get('/work-hours')->assertOk()
         ->assertDontSee('href="/work-hours/record"', false)

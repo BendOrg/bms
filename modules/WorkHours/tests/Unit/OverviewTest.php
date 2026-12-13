@@ -165,7 +165,7 @@ it('bills the owner marked as receiving the invoice', function () {
 });
 
 it('lists each person short when each person is billed', function () {
-    $f = FactsBuilder::halfYear()->person(1, '1980-01-01', 'Ada Lane')->person(2, '1980-01-01', 'Bo Reed')->person(3, '1980-01-01', 'Cy Moss')
+    $f = FactsBuilder::halfYear()->person(1, 'Ada Lane')->person(2, 'Bo Reed')->person(3, 'Cy Moss')
         ->stay(1, 10, 'owner', '2020-01-01')
         ->stay(2, 10, 'owner', '2020-01-01')
         ->stay(3, 10, 'owner', '2020-01-01')
@@ -246,15 +246,6 @@ it('notes the days without residents in the owner\'s own figure', function () {
         ->and($mine->notes)->toBe(['owner of lot 10, without residents for 92 days']);
 });
 
-it('notes part of the period for someone who turns 18 but moves in later', function () {
-    $f = FactsBuilder::halfYear()->person(1, '2008-10-20')->stay(1, 10, 'family', '2026-12-01')->build();
-
-    $owed = ovCalculator()->owed($f, 1);
-
-    expect($owed->days)->toBe(31)
-        ->and($owed->notes)->toBe(['turns 18 on 20 Oct 2026', 'part of the period (31 days)']);
-});
-
 it('counts each person\'s hours once in the totals', function () {
     $f = FactsBuilder::halfYear()->person(5)
         ->lot(10)->owner(10, 5, '2015-01-01')
@@ -271,7 +262,7 @@ it('counts each person\'s hours once in the totals', function () {
 });
 
 it('bills each person their share of the household\'s shortfall when hours are shared', function () {
-    $f = FactsBuilder::halfYear()->person(1, '1980-01-01', 'Ada Lane')->person(2, '1980-01-01', 'Bo Reed')
+    $f = FactsBuilder::halfYear()->person(1, 'Ada Lane')->person(2, 'Bo Reed')
         ->stay(1, 10, 'owner', '2020-01-01')
         ->stay(2, 10, 'owner', '2020-01-01')
         ->owner(10, 1, '2020-01-01')
@@ -287,12 +278,12 @@ it('bills each person their share of the household\'s shortfall when hours are s
 });
 
 it('shares a household\'s shortfall among those short in proportion to their own', function () {
-    $f = FactsBuilder::halfYear()->person(1, '1980-01-01', 'Ada Lane')->person(2, '1980-01-01', 'Bo Reed')->person(3, '1980-01-01', 'Cy Moss')
+    $f = FactsBuilder::halfYear()->person(1, 'Ada Lane')->person(2, 'Bo Reed')->person(3, 'Cy Moss')
         ->stay(1, 10, 'owner', '2020-01-01')
         ->stay(2, 10, 'owner', '2020-01-01')
         ->stay(3, 10, 'owner', '2020-01-01')
         ->stay(4, 10, 'tenant', '2020-01-01', null, 99)
-        ->person(4, '1980-01-01', 'Di Fry')
+        ->person(4, 'Di Fry')
         ->owner(10, 1, '2020-01-01')
         ->done(1, 30)->done(2, 10)->done(3, 20)->done(4, 4)->build();
     $calc = ovCalculator(['billTo' => 'person', 'householdOffset' => true]);
@@ -312,7 +303,7 @@ it('shares a household\'s shortfall among those short in proportion to their own
 });
 
 it('lists whose hours a lot owner is billed for in the shortfall description', function () {
-    $f = FactsBuilder::halfYear()->person(1, '1980-01-01', 'Alex Smith')->person(2, '1980-01-01', 'Sam Smith')->person(5, '1980-01-01', 'Olive Owner')
+    $f = FactsBuilder::halfYear()->person(1, 'Alex Smith')->person(2, 'Sam Smith')->person(5, 'Olive Owner')
         ->stay(1, 10, 'tenant', '2020-01-01', null, 1)
         ->stay(2, 10, 'tenant', '2020-01-01', null, 2)
         ->owner(10, 5, '2015-01-01')
@@ -327,7 +318,7 @@ it('lists whose hours a lot owner is billed for in the shortfall description', f
 });
 
 it('words the vacant-lot hours in the shortfall description', function () {
-    $f = FactsBuilder::halfYear()->person(5, '1980-01-01', 'Olive Owner')->person(6)
+    $f = FactsBuilder::halfYear()->person(5, 'Olive Owner')->person(6)
         ->lot(10)
         ->owner(10, 5, '2015-01-01')
         ->stay(5, 20, 'tenant', '2015-01-01')
@@ -377,7 +368,7 @@ it('stops on an unknown value for the vacant-lot owners setting (#72)', function
 
 it('bills each household\'s shortfall to the resident who receives its bills (#72)', function () {
     $f = FactsBuilder::halfYear()
-        ->person(1, '1980-01-01', 'Ada Lane')->person(2, '1980-01-01', 'Bo Reed')->person(3, '1980-01-01', 'Cy Moss')
+        ->person(1, 'Ada Lane')->person(2, 'Bo Reed')->person(3, 'Cy Moss')
         ->stay(1, 10, 'tenant', '2020-01-01', householdId: 101)
         ->stay(2, 10, 'family', '2020-01-01', householdId: 101, receivesBills: true)
         ->stay(3, 10, 'tenant', '2020-01-01', householdId: 102, receivesBills: true)
@@ -396,7 +387,7 @@ it('bills each household\'s shortfall to the resident who receives its bills (#7
 });
 
 it('bills a household with nobody ticked to its first resident (#72)', function () {
-    $f = FactsBuilder::halfYear()->person(1, '1980-01-01', 'Ada Lane')->person(2, '1980-01-01', 'Bo Reed')
+    $f = FactsBuilder::halfYear()->person(1, 'Ada Lane')->person(2, 'Bo Reed')
         ->stay(2, 10, 'tenant', '2021-01-01', householdId: 101)
         ->stay(1, 10, 'tenant', '2020-01-01', householdId: 101)
         ->owner(10, 9, '2015-01-01')->build();
@@ -406,7 +397,7 @@ it('bills a household with nobody ticked to its first resident (#72)', function 
 });
 
 it('bills the ticked resident still living there, not one who left with a stale tick (#72)', function () {
-    $f = FactsBuilder::halfYear()->person(1, '1980-01-01', 'Ada Lane')->person(3, '1980-01-01', 'Cy Moss')
+    $f = FactsBuilder::halfYear()->person(1, 'Ada Lane')->person(3, 'Cy Moss')
         ->stay(1, 10, 'tenant', '2020-01-01', '2026-08-31', householdId: 101, receivesBills: true)
         ->stay(3, 10, 'tenant', '2026-09-01', householdId: 101, receivesBills: true)
         ->owner(10, 9, '2015-01-01')->build();
@@ -416,7 +407,7 @@ it('bills the ticked resident still living there, not one who left with a stale 
 });
 
 it('names each owner on the invoice when several owe hours for an empty lot (#72)', function () {
-    $f = FactsBuilder::halfYear()->person(5, '1980-01-01', 'Eve Hart')->person(6, '1980-01-01', 'Finn Hart')
+    $f = FactsBuilder::halfYear()->person(5, 'Eve Hart')->person(6, 'Finn Hart')
         ->lot(10)->owner(10, 5, '2015-01-01', receivesInvoice: false)->owner(10, 6, '2016-01-01', receivesInvoice: true)
         ->build();
     $calc = ovCalculator(['vacantLotOwnersOwing' => 'each']);

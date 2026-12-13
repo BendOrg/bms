@@ -18,7 +18,7 @@ function editSelf(string $level = 'residents', array $attributes = []): Contact
 {
     return ($level === 'leaving-user' ? Contact::factory()->leavingUser() : Contact::factory()->inGroup($level))->create($attributes + [
         'first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => 'self@example.test',
-        'birth_date' => '1980-01-02', 'notes' => 'A made-up note',
+        'notes' => 'A made-up note',
     ]);
 }
 
@@ -73,7 +73,7 @@ it('keeps the log-in email of a looked-after person with a log-in out of the car
     Mail::assertNothingSent();
 });
 
-it('lets a resident change their own name and date of birth', function () {
+it('lets a resident change their own name', function () {
     $me = editSelf();
 
     $this->actingAs($me)->patch('/me', [
@@ -81,26 +81,16 @@ it('lets a resident change their own name and date of birth', function () {
     ])->assertRedirect('/me')->assertSessionHasNoErrors();
 
     $me->refresh();
-    expect($me->first_name)->toBe('Changed')->and($me->last_name)->toBe('Name')
-        ->and($me->birth_date->toDateString())->toBe('1981-03-04');
+    expect($me->first_name)->toBe('Changed')->and($me->last_name)->toBe('Name');
     $entry = AuditEntry::where('subject_type', Contact::class)->where('subject_id', $me->id)->where('action', 'update')->latest('id')->first();
-    expect($entry->user_id)->toBe($me->id)->and(json_encode($entry->afterShown()))->toContain('Changed');
+    expect($entry->user_id)->toBe($me->id)->and(json_encode($entry->afterShown()))->toContain('Changed')->not->toContain('1981');
 });
 
-it('refuses a blank name or a date of birth in the future', function () {
+it('refuses a blank name', function () {
     $me = editSelf();
 
-    $this->actingAs($me)->patch('/me', ['first_name' => '', 'last_name' => 'Name', 'birth_date' => now()->addDay()->toDateString()])
-        ->assertSessionHasErrors(['first_name', 'birth_date']);
+    $this->actingAs($me)->patch('/me', ['first_name' => '', 'last_name' => 'Name'])->assertSessionHasErrors(['first_name']);
     expect($me->fresh()->first_name)->toBe('Made-up');
-});
-
-it('lets a resident clear a wrong date of birth', function () {
-    $me = editSelf();
-
-    $this->actingAs($me)->patch('/me', ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'birth_date' => ''])
-        ->assertSessionHasNoErrors();
-    expect($me->fresh()->birth_date)->toBeNull();
 });
 
 it('ignores log-in, notes and organisation name in a self-edit', function () {
@@ -114,7 +104,7 @@ it('ignores log-in, notes and organisation name in a self-edit', function () {
     $me->refresh();
     expect($me->login)->toBe(LoginKind::User)->and($me->notes)->toBe('A made-up note')
         ->and($me->organisation_name)->toBeNull()->and($me->phone)->toBe('0400 999 000')
-        ->and($me->first_name)->toBe('Made-up')->and($me->birth_date->toDateString())->toBe('1980-01-02');
+        ->and($me->first_name)->toBe('Made-up');
 
     // The first-log-in welcome too.
     $new = editSelf(attributes: ['email' => 'new@example.test', 'details_confirmed_at' => null]);
@@ -124,31 +114,31 @@ it('ignores log-in, notes and organisation name in a self-edit', function () {
         ->and($new->details_confirmed_at)->not->toBeNull();
 });
 
-it('lets a carer change the name and date of birth of the person they look after', function () {
+it('lets a carer change the name of the person they look after', function () {
     $carer = editSelf();
-    $child = Contact::factory()->child($carer)->create(['first_name' => 'Little', 'last_name' => 'One', 'birth_date' => '2018-03-04']);
+    $child = Contact::factory()->child($carer)->create(['first_name' => 'Little', 'last_name' => 'One']);
 
     $this->actingAs($carer)->patch("/me?person={$child->id}", [
-        'first_name' => 'Lily', 'last_name' => 'One', 'birth_date' => '2018-04-03', 'login' => 'user', 'notes' => 'Changed',
+        'first_name' => 'Lily', 'last_name' => 'One', 'login' => 'user', 'notes' => 'Changed',
         'phone' => '0400 000 001',
     ])->assertSessionHasNoErrors();
 
     $child->refresh();
-    expect($child->first_name)->toBe('Lily')->and($child->birth_date->toDateString())->toBe('2018-04-03')
+    expect($child->first_name)->toBe('Lily')
         ->and($child->login)->toBe(LoginKind::None)->and($child->notes)->toBeNull()
         ->and($child->phone)->toBe('0400 000 001');
 });
 
-it('shows name and date of birth as fields on My details and the welcome', function () {
+it('shows name as fields on My details and the welcome', function () {
     $me = editSelf();
 
     $this->actingAs($me)->get('/me')->assertOk()
-        ->assertSee('name="first_name"', false)->assertSee('name="last_name"', false)->assertSee('name="birth_date"', false)
+        ->assertSee('name="first_name"', false)->assertSee('name="last_name"', false)->assertDontSee('name="birth_date"', false)
         ->assertDontSee('The Secretary keeps names');
 
     $new = editSelf(attributes: ['email' => 'new@example.test', 'details_confirmed_at' => null]);
     $this->actingAs($new)->get('/me')->assertOk()->assertSee('Welcome to the new BMS!')
-        ->assertSee('name="first_name"', false)->assertSee('name="birth_date"', false)->assertSee('name="mobile"', false);
+        ->assertSee('name="first_name"', false)->assertDontSee('name="birth_date"', false)->assertSee('name="mobile"', false);
 });
 
 it('lets a former resident still change their own details', function () {
@@ -245,10 +235,10 @@ it('says who sees the details, carers included, and names the person on the audi
     $child = Contact::factory()->child($carer)->create(['first_name' => 'Little', 'last_name' => 'One']);
 
     $this->actingAs($carer)->get('/me')->assertOk()
-        ->assertSee('Only you, the people who look after you and those who keep the contacts see your phone, email and date of birth.')
+        ->assertSee('Only you, the people who look after you and those who keep the contacts see your phone and email.')
         ->assertDontSee('Only those who keep the contacts');
     $this->actingAs($carer)->get("/me?person={$child->id}")->assertOk()
-        ->assertSee("Only Little, the people who look after Little (you among them) and those who keep the contacts see Little's phone, email and date of birth.", false);
+        ->assertSee("Only Little, the people who look after Little (you among them) and those who keep the contacts see Little's phone and email.", false);
 
     $auditor = editSelf('auditors', ['email' => 'auditor@example.test']);
     $ward = Contact::factory()->child($auditor)->create(['first_name' => 'Tiny', 'last_name' => 'Two']);

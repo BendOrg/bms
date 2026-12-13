@@ -26,7 +26,7 @@ use Modules\Register\Register\WhoLivesWhere;
 
 /**
  * What a resident sees of themselves: the welcome on first log-in and My details. People
- * change their own name, date of birth, email, phone, mobile, address and groups here, and
+ * change their own name, email, phone, mobile, address and groups here, and
  * a carer the same details for the person they look after. Where they live stays with the
  * Secretary; they ask in person or by email.
  */
@@ -161,7 +161,7 @@ class MyDetailsController extends Controller
 
     /**
      * Saves what people change for themselves, or a carer for the person they look after: name,
-     * date of birth, email, phone, mobile and address, plus group ticks. Log-in, notes and
+     * email, phone, mobile and address, plus group ticks. Log-in, notes and
      * organisation name stay with the Secretary and are ignored here, whatever the form sends. A
      * field the form did not send is left alone.
      */
@@ -173,7 +173,6 @@ class MyDetailsController extends Controller
         $input = $request->validate([
             'first_name' => [Rule::requiredIf($request->exists('first_name')), 'string', 'max:100'],
             'last_name' => [Rule::requiredIf($request->exists('last_name')), 'string', 'max:100'],
-            'birth_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
             'mobile' => ['nullable', 'string', 'max:50'],
@@ -184,8 +183,6 @@ class MyDetailsController extends Controller
             'email.email' => "That email address doesn't look right. Please check it.",
             'first_name.required' => 'A first name is needed.',
             'last_name.required' => 'A last name is needed.',
-            'birth_date.date_format' => 'Give the date of birth as year-month-day.',
-            'birth_date.before_or_equal' => 'A date of birth cannot be in the future.',
         ]);
 
         $data = [];
@@ -193,9 +190,6 @@ class MyDetailsController extends Controller
             if ($request->exists($key)) {
                 $data[$key] = trim((string) $input[$key]);
             }
-        }
-        if ($request->exists('birth_date')) {
-            $data['birth_date'] = ($input['birth_date'] ?? null) ?: null;
         }
         foreach (['phone', 'mobile', 'address'] as $key) {
             if ($request->exists($key)) {

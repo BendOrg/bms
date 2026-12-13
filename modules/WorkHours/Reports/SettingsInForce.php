@@ -18,13 +18,11 @@ final class SettingsInForce
         $money = fn (float $value): string => '$'.number_format($value, 2);
 
         return [
-            ['label' => 'Hours owed per adult each period', 'value' => $number($r->hoursPerPeriod)],
+            ['label' => 'Hours owed per person each period', 'value' => $number($r->hoursPerPeriod)],
             ['label' => 'Hours owed per vacant lot each period', 'value' => $number($r->hoursPerVacantLotPeriod)],
             ['label' => 'Owners who owe hours for an empty lot', 'value' => $words($r->vacantLotOwnersOwing)],
             ['label' => 'Name of the alternative currency', 'value' => $r->altCurrencyName ?? 'not set'],
             ['label' => 'Dollars per hour not worked', 'value' => $money($r->ratePerHour)],
-            ['label' => 'Age at which hours are owed', 'value' => (string) $r->adultAge],
-            ['label' => 'Age from which hours are no longer owed', 'value' => $r->exemptFromAge === null ? 'No upper age' : (string) $r->exemptFromAge],
             ['label' => 'Roles that owe hours', 'value' => implode(', ', $r->rolesOwing)],
             ['label' => 'Days a period stays open after it ends', 'value' => $r->cutoffDays === null ? 'Not set' : (string) $r->cutoffDays],
             ['label' => 'Most hours recorded for one person in a day', 'value' => $number($r->maxHoursPerDay)],

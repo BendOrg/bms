@@ -268,10 +268,10 @@ class Removals
     }
 
     /**
-     * Wipes what goes at once, as BMS and audited against the request: the birth date, phones and notes,
+     * Wipes what goes at once, as BMS and audited against the request: phones and notes,
      * and the log-in (kind None, password and remember token wiped, open sessions and password links
      * gone, every access-group membership withdrawn), and in the audit trail the person's text that is not
-     * roll data (phones, notes, birth date, IP addresses) and the addresses of entries with no actor that
+     * roll data (phones, notes, IP addresses) and the addresses of entries with no actor that
      * name them. The last system admin still stays: a blocker says so before it gets here, and the guard
      * holds if one slipped past. finishRest() runs it again, which does nothing when nothing came back.
      *
@@ -288,7 +288,6 @@ class Removals
         $person->login = LoginKind::None;
         $person->password = null;
         $person->remember_token = null;
-        $person->birth_date = null;
         $person->phone = null;
         $person->mobile = null;
         $person->notes = null;

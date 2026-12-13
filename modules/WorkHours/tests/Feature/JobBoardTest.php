@@ -34,7 +34,7 @@ beforeEach(function () {
 /** @return array{0: Contact, 1: Contact} */
 function jbResident(string $level = 'residents', string $name = 'Made-up Neighbour'): array
 {
-    $user = Contact::factory()->inGroup($level)->create(['birth_date' => '1980-01-01', 'first_name' => Str::beforeLast($name, ' '), 'last_name' => Str::afterLast($name, ' ')]);
+    $user = Contact::factory()->inGroup($level)->create(['first_name' => Str::beforeLast($name, ' '), 'last_name' => Str::afterLast($name, ' ')]);
     $person = $user;
     $household = Household::factory()->create(['lot_id' => Lot::factory()->create()->id]);
     Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);

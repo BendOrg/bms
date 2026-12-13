@@ -22,7 +22,7 @@ class PersonalText
     }
 
     /** A person's fields that are not roll data: their slots go when the removal is confirmed (#76). */
-    public const NOT_ROLL_FIELDS = ['phone', 'mobile', 'notes', 'birth_date'];
+    public const NOT_ROLL_FIELDS = ['phone', 'mobile', 'notes'];
 
     /**
      * Clears the contact's slots that are not roll data: the before and after values of NOT_ROLL_FIELDS

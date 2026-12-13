@@ -39,9 +39,9 @@ function pfrDay(string $date): CarbonImmutable
     return CarbonImmutable::parse($date)->startOfDay();
 }
 
-function pfrPerson(string $first, ?string $birthDate = '1980-01-01'): Contact
+function pfrPerson(string $first): Contact
 {
-    return Contact::factory()->create(['first_name' => $first, 'last_name' => 'Madeup', 'birth_date' => $birthDate]);
+    return Contact::factory()->create(['first_name' => $first, 'last_name' => 'Madeup']);
 }
 
 function pfrStay(Contact $person, Household $household, string $role, string $in, ?string $out = null): Occupancy
@@ -92,7 +92,7 @@ function pfrRegister(): array
     $hGone = Household::factory()->create(['lot_id' => $gone->id]);
 
     $mover = pfrPerson('Mover');
-    $tenant = pfrPerson('Tenant', null);
+    $tenant = pfrPerson('Tenant');
     $seller = pfrPerson('Seller');
     $buyer = pfrPerson('Buyer');
     $ownerB = pfrPerson('Owner');
@@ -210,9 +210,7 @@ it('reads the people named in the facts', function () {
     sort($expected);
 
     expect($ids)->toBe($expected)
-        ->and($f->people[$r['mover']->id]->name)->toBe('Mover Madeup')
-        ->and($f->people[$r['mover']->id]->birthDate)->toEqual(pfrDay('1980-01-01'))
-        ->and($f->people[$r['tenant']->id]->birthDate)->toBeNull();
+        ->and($f->people[$r['mover']->id]->name)->toBe('Mover Madeup');
 });
 
 it('counts hours on counting tasks in the period, leaving out declined, withdrawn and carried entries', function () {

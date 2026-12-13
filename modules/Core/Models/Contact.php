@@ -30,7 +30,7 @@ use Modules\Register\Models\GroupMembership;
  * A person known to Bend, with or without a log-in. The log-in is a property of the
  * contact: a contact whose log-in kind is None cannot sign in.
  */
-#[Fillable(['first_name', 'last_name', 'email', 'password', 'birth_date', 'address', 'phone', 'mobile', 'notes'])]
+#[Fillable(['first_name', 'last_name', 'email', 'password', 'address', 'phone', 'mobile', 'notes'])]
 #[Hidden(['password', 'remember_token'])]
 class Contact extends Authenticatable
 {
@@ -47,9 +47,6 @@ class Contact extends Authenticatable
     protected string $auditModule = 'core';
 
     protected array $auditHidden = ['password', 'remember_token'];
-
-    /** The audit trail records only that a birth date is set, never the date. */
-    protected array $auditMasked = ['birth_date'];
 
     /** Kept beside the audit trail, so they can be wiped when the person is removed. */
     protected array $auditPersonal = ['first_name', 'last_name', 'organisation_name', 'email', 'login_email', 'address', 'phone', 'mobile', 'notes'];
@@ -81,7 +78,6 @@ class Contact extends Authenticatable
             'password' => 'hashed',
             'login' => LoginKind::class,
             'active' => 'boolean',
-            'birth_date' => 'date',
             'details_confirmed_at' => 'datetime',
             'withdrawn_at' => 'datetime',
             'left_on' => 'date',

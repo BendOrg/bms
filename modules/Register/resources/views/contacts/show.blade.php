@@ -57,9 +57,6 @@
     @else
         <p class="text-sm text-bend-soft">Contact details are shown only to the person and to those whose access groups let them see contacts.</p>
     @endif
-    @if ($showBirthDate && $contact->birth_date)
-        <p class="mt-3 text-sm">Birth date: {{ $contact->birth_date->format('j M Y') }}</p>
-    @endif
     @if ($showStaff && $contact->notes)
         <p class="mt-3 text-sm"><span class="text-bend-soft">Notes for staff:</span> {{ $contact->notes }}</p>
     @endif

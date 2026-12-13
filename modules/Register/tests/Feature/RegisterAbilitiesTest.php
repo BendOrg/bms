@@ -14,7 +14,6 @@ $matrix = [
     'add-contacts' => ['finance-team', 'admin-team'],
     'view-final-accounts' => ['finance-team', 'bookkeepers', 'auditors'],
     'mark-final-accounts' => ['finance-team', 'bookkeepers'],
-    'view-birthdates' => ['finance-team', 'bookkeepers', 'admin-team', 'auditors'],
 ];
 
 it('gives each register ability to exactly the starter groups the map names, and every one to a system admin', function () use ($matrix) {

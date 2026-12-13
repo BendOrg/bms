@@ -34,7 +34,7 @@ it('bills an organisation-owned lot to its contact', function () {
     $lot = Lot::factory()->create(['lot_no' => '10']);
     foreach (['Tenantone', 'Tenanttwo'] as $first) {
         $household = Household::factory()->create(['lot_id' => $lot->id]);
-        $tenant = Contact::factory()->create(['first_name' => $first, 'last_name' => 'Madeup', 'birth_date' => '1980-01-01']);
+        $tenant = Contact::factory()->create(['first_name' => $first, 'last_name' => 'Madeup']);
         Occupancy::factory()->create(['contact_id' => $tenant->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
     }
     $org = Contact::factory()->organisation('Made-up Housing Co-op')->create(['first_name' => 'Jane', 'last_name' => 'Smith']);

@@ -29,7 +29,7 @@ beforeEach(function () {
 /** An adult tenant on a lot of their own. */
 function caTenant(array $attributes = [], bool $login = true): Contact
 {
-    $contact = ($login ? Contact::factory()->inGroup('residents') : Contact::factory()->withoutLogin())->create($attributes + ['details_confirmed_at' => now(), 'birth_date' => '1980-01-01']);
+    $contact = ($login ? Contact::factory()->inGroup('residents') : Contact::factory()->withoutLogin())->create($attributes + ['details_confirmed_at' => now()]);
     $household = Household::factory()->create(['lot_id' => Lot::factory()->create()->id]);
     Occupancy::factory()->create(['contact_id' => $contact->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
 
@@ -152,7 +152,7 @@ it('mails a declined task to both carers of a child with no email, and says whos
 it('sends log-in mails to the contact\'s own address, never to their carers', function () {
     Mail::fake();
     $carer = Contact::factory()->inGroup('residents')->create(['email' => 'made-up-carer@example.test']);
-    $teen = Contact::factory()->withoutLogin()->caredForBy($carer)->create(['email' => 'made-up-teen@example.test', 'birth_date' => '2010-01-01']);
+    $teen = Contact::factory()->withoutLogin()->caredForBy($carer)->create(['email' => 'made-up-teen@example.test']);
     $secretary = Contact::factory()->systemAdmin()->create();
 
     $this->actingAs($secretary)->post("/contacts/{$teen->id}/login", ['login' => 'user'])->assertSessionHasNoErrors();
