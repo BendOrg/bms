@@ -2,6 +2,7 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\Access;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AccessGroupAbility;
@@ -199,4 +200,17 @@ it('warns system admins on every Admin page while there is only one system admin
 it('puts Access groups in the Admin menu for whoever may see them', function () {
     $this->actingAs(Contact::factory()->inGroup('auditors')->create())->get('/me')->assertSee('href="/access-groups"', false);
     $this->actingAs(Contact::factory()->inGroup('residents')->create())->get('/me')->assertDontSee('href="/access-groups"', false);
+});
+
+it('shows a group page with every section folded and Members first', function () {
+    $admin = Contact::factory()->inNoGroup()->create(['login' => LoginKind::SystemAdmin]);
+    Contact::factory()->inGroup('residents')->create();
+
+    $html = $this->actingAs($admin)->get('/access-groups/residents')->assertOk()
+        ->assertSee('Open all')
+        ->assertSeeInOrder(['id="members"', '1 member', 'What the group may do', 'id="module-core"', 'id="rename"', 'id="withdraw"'], false)
+        ->getContent();
+
+    expect(substr_count($html, '<details data-section'))->toBeGreaterThanOrEqual(5)
+        ->and($html)->not->toContain('<details data-section open');
 });
