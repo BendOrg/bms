@@ -39,7 +39,7 @@
 
 Starter group keys and names: `finance-team` Finance Team (today Treasurer), `admin-team` Admin Team (Secretary), `bookkeepers` Bookkeepers, `convenors` Convenors, `residents` Residents (Neighbour), `house-sitters` House-sitters, `auditors` Auditors.
 
-"Takers part" below means every starter group except `auditors`: today these were the "not the Auditor" checks.
+"Taking part" below means every starter group except `auditors`: today these were the "not the Auditor" checks.
 
 | Ability | Module | Changes? | Starter groups | Replaces |
 |---|---|---|---|---|
@@ -52,7 +52,7 @@ Starter group keys and names: `finance-team` Finance Team (today Treasurer), `ad
 | `manage-ip-blocks` | core | yes | finance, admin | `manage-logins` on the blocks page |
 | `view-access-groups` | core | no | finance, admin, bookkeepers, auditors | new |
 | `manage-group-members` | core | yes | finance, admin | new |
-| `edit-my-details` | core | yes | takers part | auditor read-only on My details |
+| `edit-my-details` | core | yes | taking part | auditor read-only on My details |
 | `view-register` | register | no | finance, bookkeepers, admin, convenors, auditors | same |
 | `edit-register` | register | yes | finance, admin | same |
 | `record-signatures` | register | yes | finance, admin | same |
@@ -63,7 +63,7 @@ Starter group keys and names: `finance-team` Finance Team (today Treasurer), `ad
 | `view-birthdates` | register | no | finance, bookkeepers, admin, auditors | same |
 | `record-for-others` | workhours | yes | finance, bookkeepers, admin | same |
 | `manage-any-group-tasks` | workhours | yes | finance, admin | T/S branch of `manage-group-tasks` |
-| `manage-convened-group-tasks` | workhours | yes | takers part | convenor branch of `manage-group-tasks` |
+| `manage-convened-group-tasks` | workhours | yes | taking part | convenor branch of `manage-group-tasks` |
 | `view-wh-periods` | workhours | no | finance, bookkeepers, auditors | same |
 | `keep-doubles` | workhours | yes | finance, bookkeepers | same |
 | `view-wh-reports` | workhours | no | finance, bookkeepers, admin, auditors | same |
@@ -71,9 +71,9 @@ Starter group keys and names: `finance-team` Finance Team (today Treasurer), `ad
 | `view-exemptions` | workhours | no | finance, admin, auditors | same |
 | `manage-paper-sheets` | workhours | yes | finance, bookkeepers, admin | same |
 | `withdraw-any-entry` | workhours | yes | finance, admin | same |
-| `record-own-hours` | workhours | yes | takers part | auditor checks in RecordController, RecordEntry, `withdraw-entry` |
-| `add-task` | workhours | yes | takers part | AddTask, TaskListController |
-| `use-board` | workhours | yes | takers part | BoardJobs, BoardController, `withdraw-board-job`, `check-board-job` |
+| `record-own-hours` | workhours | yes | taking part | auditor checks in RecordController, RecordEntry, `withdraw-entry` |
+| `add-task` | workhours | yes | taking part | AddTask, TaskListController |
+| `use-board` | workhours | yes | taking part | BoardJobs, BoardController, `withdraw-board-job`, `check-board-job` |
 | `check-convenor-board-jobs` | workhours | yes | bookkeepers | Bookkeeper branch of `check-board-job` |
 | `view-any-board-photo` | workhours | no | finance, bookkeepers | T/B branch of `view-board-photo` |
 | `review-tasks` | workhours | yes | finance, admin | ReviewTask T/S check |
@@ -99,8 +99,8 @@ Object rules (not tickable, run for everyone): `see-person`, `see-lot` (register
   - `AbilityDefinition(string $key, string $module, string $label, string $description, bool $changes, bool $objectRule = false)` (readonly properties).
   - `AbilityRegistry::add(AbilityDefinition ...$abilities): void`, `get(string $key): ?AbilityDefinition`, `all(): list<AbilityDefinition>`, `tickable(): list<AbilityDefinition>`, `forModule(string $module): list<AbilityDefinition>`. Adding a key twice throws `LogicException`.
   - `AccessGroup` (table `access_groups`: `key` unique, `name`, `description`, withdrawn columns), `abilities()` and `members()` relations returning current rows only via `current()` scopes.
-  - `AccessGroupAbility` (`access_group_abilities`: `access_group_id`, `ability`, `granted_by`, withdrawn columns), `AccessGroupMember` (`access_group_members`: `access_group_id`, `contact_id`, `added_by`, withdrawn columns). A current duplicate (same group and ability, or same group and contact) is refused with `DomainException`.
-  - `AccessGroup::tick(string $ability, Contact $by): AccessGroupAbility`, `untick(string $ability, Contact $by, string $reason): void`, `addMember(Contact $person, Contact $by): AccessGroupMember`, `removeMember(Contact $person, Contact $by, string $reason): void`. `tick` refuses a key the registry does not know or an object rule.
+  - `AccessGroupAbility` (`access_group_abilities`: `access_group_id`, `ability`, `granted_by`, withdrawn columns), `AccessGroupMember` (`access_group_members`: `access_group_id`, `contact_id`, `added_by`, withdrawn columns). `granted_by` and `added_by` are nullable: null means done by BMS itself (seeders, `bms:first-login`, factories), and the audit text then says "by BMS". A current duplicate (same group and ability, or same group and contact) is refused with `DomainException`.
+  - `AccessGroup::tick(string $ability, ?Contact $by): AccessGroupAbility`, `untick(string $ability, Contact $by, string $reason): void`, `addMember(Contact $person, ?Contact $by): AccessGroupMember`, `removeMember(Contact $person, Contact $by, string $reason): void`. `tick` refuses a key the registry does not know or an object rule.
   - `Access::abilitiesOf(Contact $c): list<string>` (current ticks of current, not-withdrawn groups the contact is a current member of; cached per request in a `WeakMap` or array keyed by contact id, cleared by `Access::forget()`), `Access::holders(string $ability): Collection<Contact>` (current members of current groups with it ticked; never adds system admins).
   - `StarterGroups::all(): list<array{key:string,name:string,description:string,abilities:list<string>}>` with the Ability map's keys and ticks; `StarterGroups::ensure(string $key, ?Contact $by = null): AccessGroup` (creates the group and its ticks if missing, returns it); `StarterGroups::ensureAll(?Contact $by = null): void`.
 
@@ -140,7 +140,7 @@ Run: the command above, then `./vendor/bin/sail pest`. Expected: all pass.
 
 **Interfaces:**
 - Consumes: `StarterGroups::ensure`, `AccessGroup::addMember` (Task 1).
-- Produces: `ContactFactory::inGroup(string ...$keys): static` (afterCreating: ensure each starter group, add the contact as a member, `added_by` the contact itself is not allowed, so use a factory-created system contact or `null` `added_by` for factory rows: decide `added_by` nullable in Task 1's migration and use `null` here); `ContactFactory::leavingUser(): static`. The default factory state joins `residents`.
+- Produces: `ContactFactory::inGroup(string ...$keys): static` (afterCreating: `StarterGroups::ensure` each key, then `addMember($contact, null)`); `ContactFactory::leavingUser(): static`. The default factory state joins `residents`; `withoutLogin()`, `child()` and `organisation()` join nothing.
 - Temporary in this task only: `inGroup` also sets `access_level` from this map so today's code keeps working: `finance-team`→treasurer, `admin-team`→secretary, `bookkeepers`→bookkeeper, `convenors`→convenor, `residents`→neighbour, `house-sitters`→house_sitter, `auditors`→auditor. `leavingUser()` sets `former_resident`. Task 3 removes the `access_level` part.
 
 - [ ] **Step 1: Add `inGroup` and `leavingUser` to the factory with the temporary map, default state `inGroup('residents')`.**
@@ -169,6 +169,7 @@ Run: the command above, then `./vendor/bin/sail pest`. Expected: all pass.
 
 - [ ] **Step 1: Write the failing `AbilityGateTest`.**
   - a resident (`inGroup('residents')`) is allowed `record-own-hours` and refused `edit-register`;
+  - a user in no group can sign in and read My details, and is refused saving it (no `edit-my-details`);
   - an auditor is refused every ability whose definition has `changes === true` (loop over `AbilityRegistry::tickable()`);
   - a system admin in no group is allowed `edit-register`, but refused `withdraw-entry` on an already withdrawn entry, and refused `check-board-job` on a job they took (Review Focus 3);
   - with work hours switched off, a system admin is refused `record-own-hours` and `manage-group-tasks`;
