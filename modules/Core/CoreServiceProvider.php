@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Modules\Core\Access\Abilities;
+use Modules\Core\Access\AbilityRegistry;
+use Modules\Core\Access\Access;
 use Modules\Core\Console\Backup;
 use Modules\Core\Console\CheckAuditTrail;
 use Modules\Core\Console\FirstLogin;
@@ -29,6 +31,8 @@ class CoreServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->singleton(AbilityRegistry::class);
+        $this->app->singleton(Access::class);
         $this->app->singleton(PolicyRegistry::class);
         $this->app->singleton(SettingRegistry::class);
         $this->app->singleton(ModuleRegistry::class);

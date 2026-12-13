@@ -1,0 +1,67 @@
+<?php
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Core\Models\AccessGroup;
+use Modules\Core\Models\AccessGroupAbility;
+use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
+use Tests\Support\AbilityFixture;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    AbilityFixture::register();
+    $this->admin = Contact::factory()->create();
+    $this->group = AccessGroup::factory()->create(['name' => 'Finance Team']);
+});
+
+it('ticks an ability and writes one audit entry naming group and ability', function () {
+    $this->group->tick('view-audit', $this->admin);
+
+    expect($this->group->abilities()->pluck('ability')->all())->toBe(['view-audit']);
+    $entry = AuditEntry::query()->where('subject_type', AccessGroupAbility::class)->sole();
+    expect($entry->summary)->toBe("Finance Team was given 'View audit' by {$this->admin->name}.");
+});
+
+it('says by BMS when BMS itself ticks', function () {
+    $this->group->tick('view-audit', null);
+    expect(AuditEntry::query()->where('subject_type', AccessGroupAbility::class)->sole()->summary)->toEndWith('by BMS.');
+});
+
+it('refuses a duplicate current tick', function () {
+    $this->group->tick('view-audit', $this->admin);
+    $this->group->tick('view-audit', $this->admin);
+})->throws(DomainException::class);
+
+it('withdraws a tick and keeps the row and the reason', function () {
+    $this->group->tick('view-audit', $this->admin);
+    $this->group->untick('view-audit', $this->admin, 'No longer needed');
+
+    expect($this->group->abilities()->count())->toBe(0);
+    $row = AccessGroupAbility::query()->sole();
+    expect($row->withdrawn_at)->not->toBeNull()->and($row->withdrawal_reason)->toBe('No longer needed');
+    // and it may be ticked again
+    $this->group->tick('view-audit', $this->admin);
+    expect($this->group->abilities()->count())->toBe(1);
+});
+
+it('refuses a duplicate current member and takes a person back after removal', function () {
+    $person = Contact::factory()->create();
+    $this->group->addMember($person, $this->admin);
+    expect(fn () => $this->group->addMember($person, $this->admin))->toThrow(DomainException::class);
+
+    $this->group->removeMember($person, $this->admin, 'Left the team');
+    expect($this->group->members()->count())->toBe(0);
+    $this->group->addMember($person, $this->admin);
+    expect($this->group->members()->count())->toBe(1);
+});
+
+it('never edits or deletes a group', function () {
+    expect(fn () => $this->group->update(['name' => 'Other']))->toThrow(LogicException::class)
+        ->and(fn () => $this->group->delete())->toThrow(LogicException::class);
+});
+
+it('refuses an object rule and an unknown ability', function () {
+    expect(fn () => $this->group->tick('see-person', $this->admin))->toThrow(DomainException::class)
+        ->and(fn () => $this->group->tick('no-such-thing', $this->admin))->toThrow(DomainException::class);
+});
