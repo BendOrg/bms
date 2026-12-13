@@ -4,12 +4,12 @@ namespace Modules\Register\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
+use Modules\Register\Http\Controllers\MyDetailsController;
 use Modules\Register\Models\CarerLink;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Someone who has not yet checked their details sees the welcome first. */
+/** Someone who has not yet checked their details sees the welcome first, unless they cannot change them. */
 class WelcomeFirst
 {
     public function handle(Request $request, Closure $next): Response
@@ -18,7 +18,7 @@ class WelcomeFirst
 
         if ($user !== null
             && $request->isMethod('GET')
-            && $user->access_level !== AccessLevel::Auditor
+            && ! MyDetailsController::readOnly($user)
             && ! $request->is('me', 'me/*', 'logout', 'password', 'password/*')
             && self::mustWelcome($user->id)) {
             // An htmx request must not swap a whole page into a fragment: tell the browser to go instead.

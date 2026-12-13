@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
-use Modules\Core\Access\AccessLevel;
 use Modules\Register\Models\Group;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
@@ -53,12 +52,13 @@ class TaskListController extends Controller
             'managed' => $managed,
             'managedIds' => $managed->pluck('id'),
             'unapproved' => $unapproved,
-            'canAdd' => $user->access_level !== AccessLevel::Auditor && $user->withdrawn_at === null,
+            'canAdd' => $user->withdrawn_at === null && Gate::forUser($user)->allows('add-task'),
         ]);
     }
 
     public function store(Request $request, Project $project, AddTask $addTask)
     {
+        Gate::authorize('add-task');
         $data = $request->validate([
             'name' => ['required', 'string', 'max:160'],
             'scope' => ['nullable', 'string', 'max:400'],

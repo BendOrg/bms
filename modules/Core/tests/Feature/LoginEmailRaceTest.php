@@ -4,7 +4,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Logins\InviteUser;
 use Modules\Core\Models\AuditEntry;
@@ -17,7 +16,7 @@ function takeEmailJustBeforeSave(string $email): void
 {
     Contact::saving(function () use ($email) {
         if (! DB::table('contacts')->where('email', $email)->exists()) {
-            DB::table('contacts')->insert(['first_name' => 'Made-up', 'last_name' => 'Racer', 'access_level' => 'neighbour', 'email' => $email, 'password' => 'x', 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('contacts')->insert(['first_name' => 'Made-up', 'last_name' => 'Racer', 'login' => 'user', 'email' => $email, 'password' => 'x', 'created_at' => now(), 'updated_at' => now()]);
         }
     });
 }
@@ -43,11 +42,11 @@ it('turns an email taken between the check and the save into the usual message w
 
 it('turns an email taken between the check and the save into the usual message when inviting', function () {
     Mail::fake();
-    $inviter = Contact::factory()->level(AccessLevel::Secretary)->create();
+    $inviter = Contact::factory()->inGroup('admin-team')->create();
     takeEmailJustBeforeSave('raced@example.test');
 
     try {
-        app(InviteUser::class)('Made-up', 'Invitee', 'raced@example.test', AccessLevel::Neighbour, $inviter);
+        app(InviteUser::class)('Made-up', 'Invitee', 'raced@example.test', $inviter);
         $this->fail('Expected a validation error.');
     } catch (ValidationException $e) {
         expect($e->errors())->toBe(['email' => ['Another log-in already uses raced@example.test.']]);

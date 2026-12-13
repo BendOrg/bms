@@ -10,12 +10,12 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Modules\Core\Models\IpBlock;
 
-/** The Secretary and the Treasurer see the blocked addresses and can lift a block early (#78). */
+/** Whoever has manage-ip-blocks sees the blocked addresses and can lift a block early (#78). */
 class IpBlockController extends Controller
 {
     public function index(): View
     {
-        Gate::authorize('manage-logins');
+        Gate::authorize('manage-ip-blocks');
 
         return view('core::ip-blocks.index', [
             'blocks' => IpBlock::query()->inForce()->orderBy('blocked_until')->get(),
@@ -27,7 +27,7 @@ class IpBlockController extends Controller
 
     public function lift(Request $request, int $block): RedirectResponse
     {
-        Gate::authorize('manage-logins');
+        Gate::authorize('manage-ip-blocks');
         $data = $request->validate(['reason' => ['required', 'string', 'max:200']],
             ['reason.required' => 'Give a reason for lifting the block.']);
         $reason = trim($data['reason']);

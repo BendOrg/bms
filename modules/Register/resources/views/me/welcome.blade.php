@@ -24,7 +24,7 @@
 
             <x-section-heading tone="orange">Where you live</x-section-heading>
             <div class="rounded-lg bg-bend-teal-light px-3 py-2">{{ $homeText }}</div>
-            <p class="text-sm text-bend-soft">The Secretary keeps where you live. If it is wrong, ask the Secretary in person or by email.</p>
+            <p class="text-sm text-bend-soft">The Admin Team keeps where you live. If it is wrong, ask them in person or by email.</p>
 
             <x-section-heading tone="orange">How to reach you</x-section-heading>
             <div class="flex flex-wrap gap-2">
@@ -33,7 +33,7 @@
                 <x-input label="Mobile" type="tel" name="mobile" maxlength="50" :value="old('mobile', $person->mobile)" />
             </div>
             <x-input label="Postal address (if not living at Bend)" name="address" maxlength="500" full :value="old('address', $person->address)" />
-            <p class="text-sm text-bend-soft">Only you, the people who look after you, the Secretary and the finance team see your phone and email. Your email is also what you log in with.</p>
+            <p class="text-sm text-bend-soft">Only you, the people who look after you and those who keep the contacts see your phone and email. Your email is also what you log in with.</p>
 
             @if ($showGroups)
                 <x-section-heading tone="orange">Groups you're part of</x-section-heading>

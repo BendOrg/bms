@@ -1,23 +1,22 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\ModuleSwitch;
 use Modules\Core\Modules\ModuleRegistry;
 
 uses(RefreshDatabase::class);
 
-function as_level(AccessLevel $level): Contact
+function as_level(string $level): Contact
 {
-    $contact = Contact::factory()->level($level)->create();
+    $contact = Contact::factory()->inGroup($level)->create();
     test()->actingAs($contact);
 
     return $contact;
 }
 
 it('shows the Treasurer Core and Register as always on and work hours with a switch', function () {
-    as_level(AccessLevel::Treasurer);
+    as_level('finance-team');
 
     $this->get('/modules')->assertOk()
         ->assertSee('Core')->assertSee('Register')->assertSee('always on')
@@ -25,20 +24,20 @@ it('shows the Treasurer Core and Register as always on and work hours with a swi
         ->assertSee('Switch work hours off');
 });
 
-it('shows the Bookkeeper and Auditor the page without a switch', function (AccessLevel $level) {
+it('shows the Bookkeeper and Auditor the page without a switch', function (string $level) {
     as_level($level);
 
     $this->get('/modules')->assertOk()->assertSee('Work hours')->assertDontSee('Switch work hours off');
-})->with([AccessLevel::Bookkeeper, AccessLevel::Auditor]);
+})->with(['bookkeepers', 'auditors']);
 
 it('gives a neighbour 403', function () {
-    as_level(AccessLevel::Neighbour);
+    as_level('residents');
 
     $this->get('/modules')->assertForbidden();
 });
 
 it('switches work hours off with a note and the history shows it', function () {
-    $treasurer = as_level(AccessLevel::Treasurer);
+    $treasurer = as_level('finance-team');
 
     $this->post('/modules/workhours/switch', ['state' => 'off', 'note' => 'GM 3 March 2027'])
         ->assertRedirect('/modules')->assertSessionHas('status');
@@ -53,7 +52,7 @@ it('switches work hours off with a note and the history shows it', function () {
 });
 
 it('refuses a blank note or one over 200 characters', function (string $note) {
-    as_level(AccessLevel::Treasurer);
+    as_level('finance-team');
 
     $this->from('/modules')->post('/modules/workhours/switch', ['state' => 'off', 'note' => $note])
         ->assertRedirect('/modules')->assertSessionHasErrors('note');
@@ -62,27 +61,27 @@ it('refuses a blank note or one over 200 characters', function (string $note) {
 })->with(['blank' => '', 'spaces' => '   ', 'long' => str_repeat('x', 201)]);
 
 it('refuses a state that is not on or off', function () {
-    as_level(AccessLevel::Treasurer);
+    as_level('finance-team');
 
     $this->from('/modules')->post('/modules/workhours/switch', ['state' => 'maybe', 'note' => 'x'])
         ->assertSessionHasErrors('state');
 });
 
 it('does not let the Secretary switch', function () {
-    as_level(AccessLevel::Secretary);
+    as_level('admin-team');
 
     $this->post('/modules/workhours/switch', ['state' => 'off', 'note' => 'x'])->assertForbidden();
     expect(ModuleSwitch::count())->toBe(0);
 });
 
 it('answers 404 for an unknown module key', function () {
-    as_level(AccessLevel::Treasurer);
+    as_level('finance-team');
 
     $this->post('/modules/nothing/switch', ['state' => 'off', 'note' => 'x'])->assertNotFound();
 });
 
 it("lists the module's owns items inside the switch-off fold", function () {
-    as_level(AccessLevel::Treasurer);
+    as_level('finance-team');
     $owns = app(ModuleRegistry::class)->all()['workhours']->owns;
 
     $html = $this->get('/modules')->assertOk()->getContent();

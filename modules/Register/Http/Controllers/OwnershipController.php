@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Models\CurrencyChoice;
@@ -101,7 +101,7 @@ class OwnershipController extends Controller
                 $organisation->last_name = trim($data['last_name']);
                 $organisation->email = ($data['email'] ?? null) ? Str::lower(trim($data['email'])) : null;
                 // An organisation contact never has a log-in.
-                $organisation->access_level = AccessLevel::None;
+                $organisation->login = LoginKind::None;
                 $organisation->save();
                 $new->contact_id = $organisation->id;
             }

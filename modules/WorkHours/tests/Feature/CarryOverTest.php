@@ -3,7 +3,6 @@
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Household;
@@ -28,7 +27,7 @@ beforeEach(function () {
 /** @return array{0: Contact, 1: Contact} */
 function coResident(string $first): array
 {
-    $user = Contact::factory()->level(AccessLevel::Neighbour)->create(['first_name' => $first, 'last_name' => 'Madeup']);
+    $user = Contact::factory()->inGroup('residents')->create(['first_name' => $first, 'last_name' => 'Madeup']);
     $person = $user;
 
     return [$user, $person];
@@ -193,7 +192,7 @@ it('judges the person the hours count for, not the worker', function () {
     RulesFixture::save(['wh.carry_over' => 'vacant_nonresident'], '2026-06-01');
     [$user, $worker, $lot] = coTenant();
     [, $owner] = coVacantOwner();
-    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
+    $treasurer = Contact::factory()->inGroup('finance-team')->create();
     $task = Task::factory()->approved()->create();
 
     $this->actingAs($treasurer)->post('/work-hours/record', coInput($task, [

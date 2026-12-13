@@ -8,7 +8,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\CarerLink;
@@ -126,13 +125,9 @@ class RecordEntry
 
     private function worker(Contact $by, mixed $workerId): Contact
     {
-        if ($by->access_level === AccessLevel::Auditor) {
-            throw new AuthorizationException('The auditor reads and does not record hours.');
-        }
-
         if ($workerId !== null && $workerId !== '') {
             if (! Gate::forUser($by)->allows('record-for-others')) {
-                throw new AuthorizationException('Only the Treasurer, Bookkeeper and Secretary record hours for someone else.');
+                throw new AuthorizationException('You may not record hours for someone else.');
             }
             $worker = Contact::query()->whereNull('withdrawn_at')->find((int) $workerId);
             if ($worker === null) {
@@ -147,6 +142,9 @@ class RecordEntry
 
         if ($by->withdrawn_at !== null) {
             throw new AuthorizationException('Only people on the register can record hours.');
+        }
+        if (Gate::forUser($by)->denies('record-own-hours')) {
+            throw new AuthorizationException('You can read hours but not record them.');
         }
 
         return $by;
@@ -179,7 +177,7 @@ class RecordEntry
             return null;
         }
         if (! Gate::forUser($by)->allows('manage-paper-sheets')) {
-            throw new AuthorizationException('Only the Treasurer, Bookkeeper and Secretary enter paper sheets.');
+            throw new AuthorizationException('You may not enter paper sheets.');
         }
 
         $sheet = is_numeric($sheetId) ? PaperSheet::query()->whereNull('withdrawn_at')->find((int) $sheetId) : null;

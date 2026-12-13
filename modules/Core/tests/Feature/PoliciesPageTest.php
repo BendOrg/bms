@@ -3,7 +3,7 @@
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
@@ -17,11 +17,13 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     $this->travelTo('2026-12-12 10:00:00');
     Storage::fake('local');
+    // core.groups_not_leaving names access groups, so they must exist for a draft to pass its checks.
+    StarterGroups::ensureAll();
 });
 
-function policy_user(AccessLevel $level): Contact
+function policy_user(string $level): Contact
 {
-    return Contact::factory()->level($level)->create();
+    return Contact::factory()->inGroup($level)->create();
 }
 
 function policy_draft_post(array $over = []): array
@@ -32,24 +34,24 @@ function policy_draft_post(array $over = []): array
         'adopted_by' => 'Community Council',
         'in_effect_from' => '2027-01-01',
         'note' => 'Decision 12',
-        'values' => ['core.former_resident_months' => '6', 'core.levels_not_leaving' => 'auditor'],
+        'values' => ['core.leaving_user_months' => '6', 'core.groups_not_leaving' => 'auditors'],
     ], $over);
 }
 
 it('lets the Secretary see the index and the Admin entry, and refuses a resident', function () {
-    $this->actingAs(policy_user(AccessLevel::Secretary))->get('/policies')->assertOk()
+    $this->actingAs(policy_user('admin-team'))->get('/policies')->assertOk()
         ->assertSee('BMS Application Policy')->assertSee('href="/policies"', false);
-    $this->actingAs(policy_user(AccessLevel::Secretary))->get('/me')->assertSee('href="/policies"', false)->assertDontSee('href="/settings"', false);
+    $this->actingAs(policy_user('admin-team'))->get('/me')->assertSee('href="/policies"', false)->assertDontSee('href="/settings"', false);
 
-    $this->actingAs(policy_user(AccessLevel::Neighbour))->get('/policies')->assertForbidden();
+    $this->actingAs(policy_user('residents'))->get('/policies')->assertForbidden();
 });
 
 it('answers 404 on the old settings page', function () {
-    $this->actingAs(policy_user(AccessLevel::Treasurer))->get('/settings')->assertNotFound();
+    $this->actingAs(policy_user('finance-team'))->get('/settings')->assertNotFound();
 });
 
 it('creates a document policy with a key from its title and refuses a duplicate', function () {
-    $this->actingAs(policy_user(AccessLevel::Treasurer));
+    $this->actingAs(policy_user('finance-team'));
 
     $this->post('/policies', ['title' => 'Pet Policy', 'description' => 'Pets at Bend', 'signed_by' => 'everyone'])
         ->assertRedirect('/policies/doc-pet-policy');
@@ -66,18 +68,18 @@ it('creates a document policy with a key from its title and refuses a duplicate'
 });
 
 it('does not let someone who cannot draft create a policy', function () {
-    $this->actingAs(policy_user(AccessLevel::Secretary))
+    $this->actingAs(policy_user('admin-team'))
         ->post('/policies', ['title' => 'Pet Policy', 'description' => '', 'signed_by' => 'nobody'])->assertForbidden();
     expect(Policy::query()->count())->toBe(0);
 });
 
 it('offers New policy only to someone who may draft', function () {
-    $this->actingAs(policy_user(AccessLevel::Treasurer))->get('/policies')->assertSee('New policy');
-    $this->actingAs(policy_user(AccessLevel::Auditor))->get('/policies')->assertDontSee('New policy');
+    $this->actingAs(policy_user('finance-team'))->get('/policies')->assertSee('New policy');
+    $this->actingAs(policy_user('auditors'))->get('/policies')->assertDontSee('New policy');
 });
 
 it('lets the author edit the title, description and signing of a document policy', function () {
-    $this->actingAs(policy_user(AccessLevel::Treasurer));
+    $this->actingAs(policy_user('finance-team'));
     $this->post('/policies', ['title' => 'Pet Policy', 'description' => '', 'signed_by' => 'nobody']);
 
     $this->patch('/policies/doc-pet-policy', ['title' => 'Pets at Bend', 'description' => 'New text', 'signed_by' => 'invoice_recipients'])
@@ -88,27 +90,27 @@ it('lets the author edit the title, description and signing of a document policy
 });
 
 it('downloads a version file for the Auditor and refuses a resident', function () {
-    $treasurer = policy_user(AccessLevel::Treasurer);
+    $treasurer = policy_user('finance-team');
     $policy = Policy::create(['key' => 'doc-pets', 'kind' => Policy::DOCUMENT, 'title' => 'Pets', 'description' => '', 'signed_by' => 'nobody']);
     app(PolicyDrafts::class)->draft($policy, ['adopted_on' => '2026-12-01', 'adopted_by' => 'CC', 'in_effect_from' => '2027-01-01', 'note' => 'D1'], [],
         UploadedFile::fake()->create('pets.pdf', 100, 'application/pdf'), $treasurer);
 
-    $this->actingAs(policy_user(AccessLevel::Neighbour))->get('/policies/doc-pets/versions/1/file')->assertForbidden();
-    $this->actingAs(policy_user(AccessLevel::Auditor))->get('/policies/doc-pets/versions/1/file')->assertOk()
+    $this->actingAs(policy_user('residents'))->get('/policies/doc-pets/versions/1/file')->assertForbidden();
+    $this->actingAs(policy_user('auditors'))->get('/policies/doc-pets/versions/1/file')->assertOk()
         ->assertHeader('content-type', 'application/pdf');
 });
 
 it('answers 404 for a file that does not exist', function () {
     $policy = Policy::create(['key' => 'doc-pets', 'kind' => Policy::DOCUMENT, 'title' => 'Pets', 'description' => '', 'signed_by' => 'nobody']);
-    PolicyFixture::accept('bms-application', ['core.former_resident_months' => '6', 'core.levels_not_leaving' => ''], '2016-07-01');
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '6', 'core.groups_not_leaving' => ''], '2016-07-01');
 
-    $this->actingAs(policy_user(AccessLevel::Auditor))->get('/policies/bms-application/versions/1/file')->assertNotFound();
+    $this->actingAs(policy_user('auditors'))->get('/policies/bms-application/versions/1/file')->assertNotFound();
     $this->get('/policies/doc-pets/versions/9')->assertNotFound();
     $this->get('/policies/nothing')->assertNotFound();
 });
 
 it('hides the policy of a module that is switched off, and answers 404 on all its routes', function () {
-    $this->actingAs(policy_user(AccessLevel::Treasurer));
+    $this->actingAs(policy_user('finance-team'));
     PolicyFixture::accept('work-contributions', ['wh.hours_per_period' => '10'], '2016-07-01');
 
     $this->get('/policies')->assertSee('Work Contributions Policy');
@@ -128,38 +130,38 @@ it('hides the policy of a module that is switched off, and answers 404 on all it
 });
 
 it('prefills the new draft form from the version in force', function () {
-    PolicyFixture::accept('bms-application', ['core.former_resident_months' => '7', 'core.levels_not_leaving' => 'auditor,bookkeeper'], '2016-07-01');
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '7', 'core.groups_not_leaving' => 'auditors,bookkeepers'], '2016-07-01');
 
-    $html = $this->actingAs(policy_user(AccessLevel::Treasurer))->get('/policies/bms-application')->assertOk()->getContent();
+    $html = $this->actingAs(policy_user('finance-team'))->get('/policies/bms-application')->assertOk()->getContent();
 
-    expect($html)->toMatch('/name="values\[core\.former_resident_months\]"[^>]*value="7"/')
-        ->and($html)->toMatch('/name="values\[core\.levels_not_leaving\]"[^>]*value="auditor,bookkeeper"/')
+    expect($html)->toMatch('/name="values\[core\.leaving_user_months\]"[^>]*value="7"/')
+        ->and($html)->toMatch('/name="values\[core\.groups_not_leaving\]"[^>]*value="auditors,bookkeepers"/')
         ->and($html)->toContain('New draft');
 });
 
 it('shows a settings policy list with the version in force, a waiting version and an open draft', function () {
-    PolicyFixture::accept('bms-application', ['core.former_resident_months' => '3', 'core.levels_not_leaving' => ''], '2016-07-01');
-    PolicyFixture::accept('bms-application', ['core.former_resident_months' => '4', 'core.levels_not_leaving' => ''], '2027-03-01');
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => ''], '2016-07-01');
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '4', 'core.groups_not_leaving' => ''], '2027-03-01');
     app(PolicyDrafts::class)->draft(app(PolicyRegistry::class)->row('bms-application'),
         ['adopted_on' => '2026-12-01', 'adopted_by' => 'CC', 'in_effect_from' => '2027-06-01', 'note' => 'D'],
-        ['core.former_resident_months' => '5', 'core.levels_not_leaving' => ''], null, policy_user(AccessLevel::Treasurer));
+        ['core.leaving_user_months' => '5', 'core.groups_not_leaving' => ''], null, policy_user('finance-team'));
 
-    $this->actingAs(policy_user(AccessLevel::Auditor))->get('/policies')->assertOk()
+    $this->actingAs(policy_user('auditors'))->get('/policies')->assertOk()
         ->assertSee('Version 1')->assertSee('1 Jul 2016')
         ->assertSee('Version 2 takes effect 1 Mar 2027')
         ->assertSee('Draft: version 3');
 });
 
 it('lets the Treasurer draft and the Secretary accept, and the page shows Accepted with today\'s date', function () {
-    $this->actingAs(policy_user(AccessLevel::Treasurer))->post('/policies/bms-application/drafts', policy_draft_post())
+    $this->actingAs(policy_user('finance-team'))->post('/policies/bms-application/drafts', policy_draft_post())
         ->assertRedirect('/policies/bms-application/versions/1');
 
     $version = PolicyVersion::query()->firstOrFail();
-    expect($version->status)->toBe(PolicyVersion::DRAFT)->and($version->values())->toBe(['core.former_resident_months' => '6', 'core.levels_not_leaving' => 'auditor']);
+    expect($version->status)->toBe(PolicyVersion::DRAFT)->and($version->values())->toBe(['core.groups_not_leaving' => 'auditors', 'core.leaving_user_months' => '6']);
 
     $this->get('/policies/bms-application/versions/1')->assertOk()->assertDontSee('>Accept<', false)->assertSee('Withdraw draft');
 
-    $this->actingAs(policy_user(AccessLevel::Secretary))->get('/policies/bms-application/versions/1')->assertSee('>Accept<', false)->assertSee('Reject');
+    $this->actingAs(policy_user('admin-team'))->get('/policies/bms-application/versions/1')->assertSee('>Accept<', false)->assertSee('Reject');
     $this->post('/policies/bms-application/versions/1/accept')->assertRedirect('/policies/bms-application/versions/1');
 
     $this->get('/policies/bms-application/versions/1')->assertSee('Accepted')->assertSee('12 Dec 2026');
@@ -167,24 +169,24 @@ it('lets the Treasurer draft and the Secretary accept, and the page shows Accept
 });
 
 it('sends a bad draft back with its errors and keeps what was typed', function () {
-    $this->actingAs(policy_user(AccessLevel::Treasurer))->from('/policies/bms-application')
-        ->post('/policies/bms-application/drafts', policy_draft_post(['in_effect_from' => '1 Jan 2020', 'values' => ['core.former_resident_months' => 'abc', 'core.levels_not_leaving' => '']]))
-        ->assertRedirect('/policies/bms-application')->assertSessionHasErrors(['in_effect_from', 'values.core.former_resident_months']);
+    $this->actingAs(policy_user('finance-team'))->from('/policies/bms-application')
+        ->post('/policies/bms-application/drafts', policy_draft_post(['in_effect_from' => '1 Jan 2020', 'values' => ['core.leaving_user_months' => 'abc', 'core.groups_not_leaving' => '']]))
+        ->assertRedirect('/policies/bms-application')->assertSessionHasErrors(['in_effect_from', 'values.core.leaving_user_months']);
 
-    $html = $this->actingAs(policy_user(AccessLevel::Treasurer))->followingRedirects()->from('/policies/bms-application')
-        ->post('/policies/bms-application/drafts', policy_draft_post(['in_effect_from' => '1 Jan 2020', 'values' => ['core.former_resident_months' => 'abc', 'core.levels_not_leaving' => '']]))
+    $html = $this->actingAs(policy_user('finance-team'))->followingRedirects()->from('/policies/bms-application')
+        ->post('/policies/bms-application/drafts', policy_draft_post(['in_effect_from' => '1 Jan 2020', 'values' => ['core.leaving_user_months' => 'abc', 'core.groups_not_leaving' => '']]))
         ->getContent();
     expect($html)->toContain('value="abc"')->and($html)->toContain('data-return-here')
         ->and($html)->toMatch('/<details data-section open[^>]*id="new-draft"/');
 });
 
 it('rejects with a reason and shows it; the author cannot reject their own draft', function () {
-    $treasurer = policy_user(AccessLevel::Treasurer);
+    $treasurer = policy_user('finance-team');
     $this->actingAs($treasurer)->post('/policies/bms-application/drafts', policy_draft_post());
 
     $this->post('/policies/bms-application/versions/1/reject', ['reason' => 'Nope'])->assertSessionHasErrors('draft');
 
-    $this->actingAs(policy_user(AccessLevel::Secretary))->from('/policies/bms-application/versions/1')
+    $this->actingAs(policy_user('admin-team'))->from('/policies/bms-application/versions/1')
         ->post('/policies/bms-application/versions/1/reject', ['reason' => ''])->assertSessionHasErrors('reason');
     $this->post('/policies/bms-application/versions/1/reject', ['reason' => 'Wrong months'])->assertRedirect();
 
@@ -192,21 +194,21 @@ it('rejects with a reason and shows it; the author cannot reject their own draft
 });
 
 it('lets the author withdraw a draft with a reason', function () {
-    $this->actingAs(policy_user(AccessLevel::Treasurer))->post('/policies/bms-application/drafts', policy_draft_post());
+    $this->actingAs(policy_user('finance-team'))->post('/policies/bms-application/drafts', policy_draft_post());
     $this->post('/policies/bms-application/versions/1/withdraw', ['reason' => 'Changed our mind'])->assertRedirect();
 
     expect(PolicyVersion::query()->firstOrFail()->status)->toBe(PolicyVersion::WITHDRAWN);
 });
 
 it('shows a settings version\'s values with labels, keys and help', function () {
-    PolicyFixture::accept('bms-application', ['core.former_resident_months' => '3', 'core.levels_not_leaving' => ''], '2016-07-01');
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => ''], '2016-07-01');
 
-    $this->actingAs(policy_user(AccessLevel::Auditor))->get('/policies/bms-application/versions/1')->assertOk()
-        ->assertSee('core.former_resident_months')->assertSee('Test decision')->assertDontSee('Accept<', false);
+    $this->actingAs(policy_user('auditors'))->get('/policies/bms-application/versions/1')->assertOk()
+        ->assertSee('core.leaving_user_months')->assertSee('Test decision')->assertDontSee('Accept<', false);
 });
 
 it('stores a document draft file and lists it', function () {
-    $this->actingAs(policy_user(AccessLevel::Treasurer));
+    $this->actingAs(policy_user('finance-team'));
     $this->post('/policies', ['title' => 'Pet Policy', 'description' => '', 'signed_by' => 'nobody']);
 
     $this->post('/policies/doc-pet-policy/drafts', array_merge(policy_draft_post(), ['values' => [], 'file' => UploadedFile::fake()->create('p.pdf', 50, 'application/pdf')]))
@@ -217,7 +219,7 @@ it('stores a document draft file and lists it', function () {
 });
 
 it('lets the Treasurer retitle a settings policy and change who signs it, and keeps it when the row is read again', function () {
-    $this->actingAs(policy_user(AccessLevel::Treasurer));
+    $this->actingAs(policy_user('finance-team'));
 
     $this->patch('/policies/work-contributions', ['title' => 'Work Hours Policy', 'description' => 'Hours owed', 'signed_by' => 'everyone'])
         ->assertRedirect('/policies/work-contributions');
@@ -234,22 +236,22 @@ it('lets the Treasurer retitle a settings policy and change who signs it, and ke
 });
 
 it('pins the gate on every policy route', function (string $level, string $method, string $path, array $data) {
-    $treasurer = policy_user(AccessLevel::Treasurer);
+    $treasurer = policy_user('finance-team');
     app(PolicyDrafts::class)->draft(app(PolicyRegistry::class)->row('bms-application'),
         ['adopted_on' => '2026-12-01', 'adopted_by' => 'CC', 'in_effect_from' => '2027-01-01', 'note' => 'D'],
-        ['core.former_resident_months' => '5', 'core.levels_not_leaving' => ''], null, $treasurer);
+        ['core.leaving_user_months' => '5', 'core.groups_not_leaving' => ''], null, $treasurer);
 
-    $this->actingAs(policy_user(AccessLevel::from($level)))->call($method, $path, $data)->assertForbidden();
+    $this->actingAs(policy_user($level))->call($method, $path, $data)->assertForbidden();
 })->with([
-    'resident index' => ['neighbour', 'GET', '/policies', []],
-    'resident show' => ['neighbour', 'GET', '/policies/bms-application', []],
-    'resident version' => ['neighbour', 'GET', '/policies/bms-application/versions/1', []],
-    'secretary create' => ['secretary', 'POST', '/policies', ['title' => 'Pets', 'description' => '', 'signed_by' => 'nobody']],
-    'secretary edit' => ['secretary', 'PATCH', '/policies/bms-application', ['title' => 'T', 'description' => '', 'signed_by' => 'nobody']],
-    'secretary draft' => ['secretary', 'POST', '/policies/bms-application/drafts', ['adopted_on' => '2026-12-01']],
-    'bookkeeper accept' => ['bookkeeper', 'POST', '/policies/bms-application/versions/1/accept', []],
-    'bookkeeper reject' => ['bookkeeper', 'POST', '/policies/bms-application/versions/1/reject', ['reason' => 'No']],
-    'resident accept' => ['neighbour', 'POST', '/policies/bms-application/versions/1/accept', []],
-    'resident reject' => ['neighbour', 'POST', '/policies/bms-application/versions/1/reject', ['reason' => 'No']],
-    'resident withdraw' => ['neighbour', 'POST', '/policies/bms-application/versions/1/withdraw', ['reason' => 'No']],
+    'resident index' => ['residents', 'GET', '/policies', []],
+    'resident show' => ['residents', 'GET', '/policies/bms-application', []],
+    'resident version' => ['residents', 'GET', '/policies/bms-application/versions/1', []],
+    'secretary create' => ['admin-team', 'POST', '/policies', ['title' => 'Pets', 'description' => '', 'signed_by' => 'nobody']],
+    'secretary edit' => ['admin-team', 'PATCH', '/policies/bms-application', ['title' => 'T', 'description' => '', 'signed_by' => 'nobody']],
+    'secretary draft' => ['admin-team', 'POST', '/policies/bms-application/drafts', ['adopted_on' => '2026-12-01']],
+    'bookkeeper accept' => ['bookkeepers', 'POST', '/policies/bms-application/versions/1/accept', []],
+    'bookkeeper reject' => ['bookkeepers', 'POST', '/policies/bms-application/versions/1/reject', ['reason' => 'No']],
+    'resident accept' => ['residents', 'POST', '/policies/bms-application/versions/1/accept', []],
+    'resident reject' => ['residents', 'POST', '/policies/bms-application/versions/1/reject', ['reason' => 'No']],
+    'resident withdraw' => ['residents', 'POST', '/policies/bms-application/versions/1/withdraw', ['reason' => 'No']],
 ]);

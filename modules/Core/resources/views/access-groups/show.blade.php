@@ -1,0 +1,132 @@
+@extends('layouts.app')
+@section('title', $group->name)
+@section('content')
+    @php
+        $current = $group->withdrawn_at === null;
+        $mayChange = $isAdmin && $current;
+    @endphp
+    <p class="text-sm text-bend-soft"><a href="/access-groups" class="text-bend-teal underline">Access groups</a> › {{ $group->name }}</p>
+    <x-page-heading>{{ $group->name }}</x-page-heading>
+    <p class="mb-2 text-sm text-bend-soft">Key <code>{{ $group->key }}</code>@if ($group->description !== '') · {{ $group->description }}@endif</p>
+    @unless ($current)
+        <x-flash warn>Withdrawn on {{ $group->withdrawn_at->timezone(config('app.timezone'))->format('j M Y') }}: {{ $group->withdrawal_reason }}. It gives its members nothing.</x-flash>
+    @endunless
+    @if (session('status'))
+        <x-flash>{{ session('status') }}</x-flash>
+    @endif
+    @if ($errors->any())
+        <x-flash warn>{{ $errors->first() }}</x-flash>
+    @endif
+
+    @if ($mayChange)
+        <div class="mb-6 flex flex-col gap-2 sm:flex-row sm:items-start">
+            <details data-section class="rounded-lg border border-bend-line bg-white/60 sm:flex-1">
+                <summary class="cursor-pointer px-3 py-2 text-sm font-semibold text-bend-teal focus-visible:outline-2 focus-visible:outline-bend-teal">Rename…</summary>
+                <form method="POST" action="{{ route('access-groups.update', $group->key, false) }}" class="flex flex-col gap-3 px-3 pb-3">
+                    @csrf
+                    @method('PATCH')
+                    <x-input name="name" label="Name" required maxlength="120" full :value="old('name', $group->name)" />
+                    <x-input name="description" type="textarea" label="What the group is for" maxlength="1000" rows="2" full>{{ old('description', $group->description) }}</x-input>
+                    <div><x-button size="sm">Save</x-button></div>
+                </form>
+            </details>
+            <details data-section class="rounded-lg border border-bend-line bg-white/60 sm:flex-1">
+                <summary class="cursor-pointer px-3 py-2 text-sm font-semibold text-bend-teal focus-visible:outline-2 focus-visible:outline-bend-teal">Withdraw this group…</summary>
+                <form method="POST" action="{{ route('access-groups.withdraw', $group->key, false) }}" class="flex flex-col gap-3 px-3 pb-3">
+                    @csrf
+                    <p class="text-sm">Its {{ $members->count() }} {{ \Illuminate\Support\Str::plural('member', $members->count()) }} lose everything it gives them at once. The group, its key and its history stay.</p>
+                    <x-input name="reason" required maxlength="200" label="Why? (shown in the audit trail)" />
+                    <div><x-button variant="danger" size="sm">Withdraw {{ $group->name }}</x-button></div>
+                </form>
+            </details>
+        </div>
+    @endif
+
+    <x-section-heading tone="teal">What the group may do</x-section-heading>
+    <p class="mb-3 text-sm text-bend-soft">"Reads" only shows things; "changes" also changes them. @if ($mayChange) A tick takes effect at once; taking one away needs a reason. @endif</p>
+    <div class="mb-8 flex flex-col gap-4">
+        @foreach ($byModule as $module)
+            <x-card :tone="$module['on'] ? 'leaf' : 'amber'">
+                <h3 class="mb-2 text-lg font-semibold text-bend-teal-dark">{{ $module['name'] }}@unless ($module['on']) <span class="text-sm font-normal text-bend-soft">(module switched off)</span>@endunless</h3>
+                <ul class="flex flex-col divide-y divide-bend-line">
+                    @foreach ($module['abilities'] as $ability)
+                        @php($has = in_array($ability->key, $ticked, true))
+                        <li id="ability-{{ $ability->key }}" class="flex flex-wrap items-start gap-x-3 gap-y-1 py-2 text-sm">
+                            <input type="checkbox" disabled @checked($has) aria-label="{{ $ability->label }}: {{ $has ? 'ticked' : 'not ticked' }}" class="mt-1">
+                            <div class="min-w-60 flex-1">
+                                <span class="font-semibold">{{ $ability->label }}</span>
+                                <x-badge :kind="$ability->changes ? 'warn' : 'muted'">{{ $ability->changes ? 'changes' : 'reads' }}</x-badge>
+                                @unless ($module['on'])<span class="text-bend-soft">(module switched off)</span>@endunless
+                                <p class="text-bend-soft">{{ $ability->description }}</p>
+                            </div>
+                            @if ($mayChange)
+                                @if ($has)
+                                    <details class="rounded-lg border border-bend-line bg-white/60">
+                                        <summary class="cursor-pointer px-2 py-1 font-semibold text-bend-teal focus-visible:outline-2 focus-visible:outline-bend-teal">Untick…</summary>
+                                        <form method="POST" action="{{ route('access-groups.untick', $group->key, false) }}" class="flex gap-1 px-2 pb-2">
+                                            @csrf
+                                            <input type="hidden" name="ability" value="{{ $ability->key }}">
+                                            <x-input name="reason" required maxlength="200" placeholder="Reason" aria-label="Reason for taking away {{ $ability->label }}" />
+                                            <x-button variant="secondary" size="sm">Take away</x-button>
+                                        </form>
+                                    </details>
+                                @else
+                                    <form method="POST" action="{{ route('access-groups.tick', $group->key, false) }}">
+                                        @csrf
+                                        <input type="hidden" name="ability" value="{{ $ability->key }}">
+                                        <x-button variant="secondary" size="sm">Tick</x-button>
+                                    </form>
+                                @endif
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+            </x-card>
+        @endforeach
+    </div>
+
+    <x-section-heading tone="leaf" id="members">Members</x-section-heading>
+    @if ($members->isEmpty())
+        <p class="mb-4 text-sm text-bend-soft">Nobody is in this group.</p>
+    @else
+        <x-table class="mb-4">
+            <thead><tr><th>Name</th><th>Since</th>@if ($canManage)<th></th>@endif</tr></thead>
+            <tbody>
+                @foreach ($members as $member)
+                    <tr>
+                        <td><a href="/contacts/{{ $member->contact_id }}" class="text-bend-teal underline">{{ $member->contact->list_name }}</a></td>
+                        <td>{{ $member->created_at->timezone(config('app.timezone'))->format('j M Y') }}</td>
+                        @if ($canManage)
+                            <td>
+                                @unless ($member->contact_id === auth()->id())
+                                    <details>
+                                        <summary class="cursor-pointer font-semibold text-bend-teal focus-visible:outline-2 focus-visible:outline-bend-teal">Remove…</summary>
+                                        <form method="POST" action="{{ route('access-groups.members.remove', $group->key, false) }}" class="mt-1 flex gap-1">
+                                            @csrf
+                                            <input type="hidden" name="contact_id" value="{{ $member->contact_id }}">
+                                            <x-input name="reason" required maxlength="200" placeholder="Reason" aria-label="Reason for removing {{ $member->contact->name }}" />
+                                            <x-button variant="secondary" size="sm">Remove</x-button>
+                                        </form>
+                                    </details>
+                                @endunless
+                            </td>
+                        @endif
+                    </tr>
+                @endforeach
+            </tbody>
+        </x-table>
+    @endif
+
+    @if ($canManage)
+        <form method="POST" action="{{ route('access-groups.members.add', $group->key, false) }}" class="flex flex-wrap items-end gap-2">
+            @csrf
+            <x-input name="contact_id" type="select" label="Add a member" required>
+                <option value="">Pick someone with a log-in</option>
+                @foreach ($candidates as $candidate)
+                    <option value="{{ $candidate->id }}">{{ $candidate->list_name }}</option>
+                @endforeach
+            </x-input>
+            <x-button size="sm">Add</x-button>
+        </form>
+    @endif
+@endsection

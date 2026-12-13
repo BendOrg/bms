@@ -4,11 +4,15 @@ use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
+use Modules\Core\Access\StarterGroups;
+use Modules\Core\Models\AccessGroup;
+use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\SettingRegistry;
+use Modules\Register\Console\Leavers;
 use Modules\Register\Contacts\Connection;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Group;
@@ -23,10 +27,11 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-03-10 10:00', 'Australia/Sydney'));
 });
 
-/** The two leaving settings, from 2026, unless one is left out. */
+/** The starter groups, and the two leaving settings, from 2026, unless one is left out. */
 function leavingSettings(array $except = []): void
 {
-    $lines = ['core.former_resident_months' => '3', 'core.levels_not_leaving' => 'auditor,bookkeeper'];
+    StarterGroups::ensureAll();
+    $lines = ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => 'auditors,bookkeepers'];
     PolicyFixture::accept('bms-application', array_diff_key($lines, array_flip($except)), '2026-01-01');
 }
 
@@ -41,9 +46,9 @@ function runLeavers(): void
     test()->artisan('register:leavers')->assertExitCode(0);
 }
 
-it('makes a leaver a former resident and takes them out of their groups', function () {
+it('makes a leaver a leaving user and takes them out of their groups and access groups', function () {
     leavingSettings();
-    $leaver = Contact::factory()->level(AccessLevel::Convenor)->create();
+    $leaver = Contact::factory()->inGroup('convenors')->create();
     leaverStay($leaver, '2027-02-15');
     $garden = GroupMembership::create(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create()->id]);
     $finance = GroupMembership::create(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create()->id]);
@@ -51,24 +56,26 @@ it('makes a leaver a former resident and takes them out of their groups', functi
     runLeavers();
 
     $leaver->refresh();
-    expect($leaver->access_level)->toBe(AccessLevel::FormerResident)
+    expect($leaver->login)->toBe(LoginKind::LeavingUser)
         ->and($leaver->left_on->toDateString())->toBe('2027-02-14')
         ->and($leaver->active)->toBeTrue()
         ->and($garden->fresh()->withdrawal_reason)->toBe('left Bend')
         ->and($finance->fresh()->withdrawal_reason)->toBe('left Bend')
-        ->and($leaver->memberships()->count())->toBe(0);
+        ->and($leaver->memberships()->count())->toBe(0)
+        ->and(AccessGroupMember::query()->current()->where('contact_id', $leaver->id)->count())->toBe(0)
+        ->and(AccessGroupMember::query()->where('contact_id', $leaver->id)->sole()->withdrawal_reason)->toBe('left Bend');
 
-    $entry = AuditEntry::where('action', 'level_change')->where('subject_id', $leaver->id)->latest('id')->firstOrFail();
-    expect($entry->before_values)->toBe(['access_level' => 'convenor'])
-        ->and($entry->after_values)->toMatchArray(['access_level' => 'former_resident', 'left_on' => '2027-02-14']);
+    $entry = AuditEntry::where('action', 'login_change')->where('subject_id', $leaver->id)->latest('id')->firstOrFail();
+    expect($entry->before_values)->toBe(['login' => 'user'])
+        ->and($entry->after_values)->toMatchArray(['login' => 'leaving_user', 'left_on' => '2027-02-14']);
 });
 
-it('switches a former resident off after the set months', function () {
+it('switches a leaving user off after the set months', function () {
     leavingSettings();
     $leaver = Contact::factory()->create();
     leaverStay($leaver, '2027-02-15');
     runLeavers();
-    expect($leaver->fresh()->isFormerResident())->toBeTrue()->and($leaver->fresh()->active)->toBeTrue();
+    expect($leaver->fresh()->isLeavingUser())->toBeTrue()->and($leaver->fresh()->active)->toBeTrue();
 
     // Left on 14 February: three months on is 14 May.
     $this->travelTo(CarbonImmutable::parse('2027-05-13 02:30', 'Australia/Sydney'));
@@ -78,7 +85,7 @@ it('switches a former resident off after the set months', function () {
     $this->travelTo(CarbonImmutable::parse('2027-05-14 02:30', 'Australia/Sydney'));
     runLeavers();
     expect($leaver->fresh()->active)->toBeFalse()
-        ->and($leaver->fresh()->access_level)->toBe(AccessLevel::FormerResident)
+        ->and($leaver->fresh()->login)->toBe(LoginKind::LeavingUser)
         ->and(AuditEntry::where('action', 'switch_off')->where('subject_id', $leaver->id)->count())->toBe(1);
 });
 
@@ -93,10 +100,10 @@ it('leaves alone someone whose stay ends in the future', function () {
 
     runLeavers();
 
-    expect($tomorrow->fresh()->access_level)->toBe(AccessLevel::Neighbour)
-        ->and($later->fresh()->access_level)->toBe(AccessLevel::Neighbour)
+    expect($tomorrow->fresh()->login)->toBe(LoginKind::User)
+        ->and($later->fresh()->login)->toBe(LoginKind::User)
         // A stay whose first day not living there is today ended yesterday.
-        ->and($today->fresh()->access_level)->toBe(AccessLevel::FormerResident)
+        ->and($today->fresh()->login)->toBe(LoginKind::LeavingUser)
         ->and($today->fresh()->left_on->toDateString())->toBe('2027-03-09');
 });
 
@@ -108,7 +115,7 @@ it('leaves alone an off-site carer of a resident', function () {
 
     runLeavers();
 
-    expect($mum->fresh()->access_level)->toBe(AccessLevel::Neighbour);
+    expect($mum->fresh()->login)->toBe(LoginKind::User);
 });
 
 it('lets a carer leave when the person they look after has left, or the link ended', function () {
@@ -124,9 +131,9 @@ it('lets a carer leave when the person they look after has left, or the link end
     runLeavers();
 
     // The last day both were true: the child's last day on Bend, and the link's last day.
-    expect($mum->fresh()->access_level)->toBe(AccessLevel::FormerResident)
+    expect($mum->fresh()->login)->toBe(LoginKind::LeavingUser)
         ->and($mum->fresh()->left_on->toDateString())->toBe('2026-12-31')
-        ->and($dad->fresh()->access_level)->toBe(AccessLevel::FormerResident)
+        ->and($dad->fresh()->login)->toBe(LoginKind::LeavingUser)
         ->and($dad->fresh()->left_on->toDateString())->toBe('2027-01-31');
 });
 
@@ -142,24 +149,33 @@ it('does not connect someone through a carer of a carer', function () {
 
     // Mum still cares for a resident, so she stays. Grandma cares only for mum, who no longer lives here:
     // mum's own carer link does not count for grandma.
-    expect($mum->fresh()->access_level)->toBe(AccessLevel::Neighbour)
-        ->and($grandma->fresh()->access_level)->toBe(AccessLevel::FormerResident)
+    expect($mum->fresh()->login)->toBe(LoginKind::User)
+        ->and($grandma->fresh()->login)->toBe(LoginKind::LeavingUser)
         ->and($grandma->fresh()->left_on->toDateString())->toBe('2026-12-31');
 });
 
-it('leaves alone the exempt levels', function () {
+it('leaves alone members of the exempt access groups, and system admins', function () {
     leavingSettings();
-    $auditor = Contact::factory()->level(AccessLevel::Auditor)->create();
-    $bookkeeper = Contact::factory()->level(AccessLevel::Bookkeeper)->create();
+    $auditor = Contact::factory()->inGroup('auditors')->create();
+    $bookkeeper = Contact::factory()->inGroup('residents', 'bookkeepers')->create();
     leaverStay($bookkeeper, '2026-06-01');
-    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
+    $admin = Contact::factory()->systemAdmin()->create();
+    leaverStay($admin, '2026-06-01');
+    $treasurer = Contact::factory()->inGroup('finance-team')->create();
     leaverStay($treasurer, '2026-06-01');
+    // A membership that has ended exempts nobody.
+    $former = Contact::factory()->inGroup('bookkeepers')->create();
+    leaverStay($former, '2026-06-01');
+    AccessGroup::query()->where('key', 'bookkeepers')->sole()->removeMember($former, $admin, 'Stepped down');
 
     runLeavers();
 
-    expect($auditor->fresh()->access_level)->toBe(AccessLevel::Auditor)
-        ->and($bookkeeper->fresh()->access_level)->toBe(AccessLevel::Bookkeeper)
-        ->and($treasurer->fresh()->access_level)->toBe(AccessLevel::FormerResident);
+    expect($auditor->fresh()->login)->toBe(LoginKind::User)
+        ->and($bookkeeper->fresh()->login)->toBe(LoginKind::User)
+        ->and(AccessGroupMember::query()->current()->where('contact_id', $bookkeeper->id)->count())->toBe(2)
+        ->and($admin->fresh()->login)->toBe(LoginKind::SystemAdmin)
+        ->and($treasurer->fresh()->login)->toBe(LoginKind::LeavingUser)
+        ->and($former->fresh()->login)->toBe(LoginKind::LeavingUser);
 });
 
 it('leaves alone contacts that were never connected, organisations, withdrawn contacts and those without a log-in', function () {
@@ -178,14 +194,14 @@ it('leaves alone contacts that were never connected, organisations, withdrawn co
 
     runLeavers();
 
-    expect($invited->fresh()->access_level)->toBe(AccessLevel::Neighbour)
-        ->and($movingIn->fresh()->access_level)->toBe(AccessLevel::Neighbour)
-        ->and($organisation->fresh()->access_level)->toBe(AccessLevel::None)
+    expect($invited->fresh()->login)->toBe(LoginKind::User)
+        ->and($movingIn->fresh()->login)->toBe(LoginKind::User)
+        ->and($organisation->fresh()->login)->toBe(LoginKind::None)
         ->and($organisation->fresh()->left_on)->toBeNull()
-        ->and($noLogin->fresh()->access_level)->toBe(AccessLevel::None)
+        ->and($noLogin->fresh()->login)->toBe(LoginKind::None)
         ->and($noLogin->fresh()->left_on)->toBeNull()
-        ->and($withdrawn->fresh()->access_level)->toBe(AccessLevel::None)
-        ->and($mistake->fresh()->access_level)->toBe(AccessLevel::Neighbour);
+        ->and($withdrawn->fresh()->login)->toBe(LoginKind::None)
+        ->and($mistake->fresh()->login)->toBe(LoginKind::User);
 });
 
 it('changes nothing when it runs twice', function () {
@@ -195,7 +211,7 @@ it('changes nothing when it runs twice', function () {
     GroupMembership::create(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create()->id]);
 
     runLeavers();
-    expect($leaver->fresh()->isFormerResident())->toBeTrue()->and($leaver->fresh()->active)->toBeFalse();
+    expect($leaver->fresh()->isLeavingUser())->toBeTrue()->and($leaver->fresh()->active)->toBeFalse();
     $entries = AuditEntry::count();
 
     runLeavers();
@@ -209,10 +225,34 @@ it('stops with the setting\'s name when a leaving setting is missing', function 
     leaverStay($leaver, '2026-06-01');
 
     expect(fn () => $this->artisan('register:leavers'))->toThrow(MissingPolicySetting::class, "'{$missing}'");
-    expect($leaver->fresh()->access_level)->toBe(AccessLevel::Neighbour);
-})->with(['core.former_resident_months', 'core.levels_not_leaving']);
+    expect($leaver->fresh()->login)->toBe(LoginKind::User);
+})->with(['core.leaving_user_months', 'core.groups_not_leaving']);
 
-it('switches a returning contact back on when the Secretary gives them a level', function () {
+it('stops naming the key when the exempt list names no access group', function () {
+    StarterGroups::ensureAll();
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => 'auditors,accountants'], '2026-01-01');
+    $leaver = Contact::factory()->create();
+    leaverStay($leaver, '2026-06-01');
+
+    expect(fn () => $this->artisan('register:leavers'))
+        ->toThrow(UnexpectedValueException::class, "Policy setting 'core.groups_not_leaving' names no current access group: 'accountants'.");
+    expect($leaver->fresh()->login)->toBe(LoginKind::User);
+});
+
+it('stops in the same way when the exempt list names a withdrawn access group', function () {
+    StarterGroups::ensureAll();
+    StarterGroups::ensure('bookkeepers')->withdraw('Made-up: merged into the Finance Team');
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => 'auditors,bookkeepers'], '2026-01-01');
+    $leaver = Contact::factory()->create();
+    leaverStay($leaver, '2026-06-01');
+
+    expect(fn () => $this->artisan('register:leavers'))
+        ->toThrow(UnexpectedValueException::class, "Policy setting 'core.groups_not_leaving' names no current access group: 'bookkeepers'.");
+    expect($leaver->fresh()->login)->toBe(LoginKind::User);
+    expect(fn () => Leavers::groups('auditors, bookkeepers'))->toThrow(UnexpectedValueException::class, "'bookkeepers'");
+});
+
+it('switches a returning contact back on when a system admin makes them a user again', function () {
     Mail::fake();
     leavingSettings();
     $leaver = Contact::factory()->create();
@@ -220,11 +260,11 @@ it('switches a returning contact back on when the Secretary gives them a level',
     runLeavers();
     expect($leaver->fresh()->active)->toBeFalse();
 
-    $this->actingAs(Contact::factory()->level(AccessLevel::Secretary)->create())
-        ->patch("/contacts/{$leaver->id}/level", ['access_level' => 'neighbour'])->assertSessionHasNoErrors();
+    $this->actingAs(Contact::factory()->systemAdmin()->create())
+        ->post("/contacts/{$leaver->id}/login", ['login' => 'user'])->assertSessionHasNoErrors();
 
     $leaver->refresh();
-    expect($leaver->access_level)->toBe(AccessLevel::Neighbour)
+    expect($leaver->login)->toBe(LoginKind::User)
         ->and($leaver->active)->toBeTrue()
         ->and($leaver->left_on)->toBeNull();
 });
@@ -251,33 +291,34 @@ it('takes the latest last day of an ownership or stay as the day connection ende
 
 it('refuses leaving settings it cannot use', function () {
     $registry = app(SettingRegistry::class);
-    $months = $registry->find('core.former_resident_months')->check;
-    $levels = $registry->find('core.levels_not_leaving')->check;
+    $months = $registry->find('core.leaving_user_months')->check;
+    $groups = $registry->find('core.groups_not_leaving')->check;
+    StarterGroups::ensureAll();
 
     expect($months('3', '2027-01-01'))->toBeNull()
         ->and($months('0', '2027-01-01'))->not->toBeNull()
         ->and($months('2.5', '2027-01-01'))->not->toBeNull()
-        ->and($levels('auditor, bookkeeper', '2027-01-01'))->toBeNull()
-        ->and($levels('', '2027-01-01'))->toBeNull()
-        ->and($levels('auditor,accountant', '2027-01-01'))->toContain("'accountant'")
-        ->and($levels('former_resident', '2027-01-01'))->not->toBeNull();
+        ->and($groups('auditors, bookkeepers', '2027-01-01'))->toBeNull()
+        ->and($groups('', '2027-01-01'))->toBeNull()
+        ->and($groups('auditors,accountants', '2027-01-01'))->toContain("'accountants'")
+        ->and($groups('auditor', '2027-01-01'))->not->toBeNull();
 });
 
-it('gives a Former resident set by hand the day they left, and switches them off on time', function () {
+it('gives a leaving user set by hand the day they left, and switches them off on time', function () {
     leavingSettings();
-    $handSet = Contact::factory()->level(AccessLevel::FormerResident)->create();
+    $handSet = Contact::factory()->leavingUser()->create();
     leaverStay($handSet, '2027-02-15');
     $membership = GroupMembership::create(['contact_id' => $handSet->id, 'group_id' => Group::factory()->create()->id]);
 
     runLeavers();
 
     $handSet->refresh();
-    expect($handSet->access_level)->toBe(AccessLevel::FormerResident)
+    expect($handSet->login)->toBe(LoginKind::LeavingUser)
         ->and($handSet->left_on->toDateString())->toBe('2027-02-14')
         ->and($handSet->active)->toBeTrue()
         ->and($membership->fresh()->withdrawal_reason)->toBe('left Bend')
         ->and(AuditEntry::where('action', 'left_bend')->where('subject_id', $handSet->id)->count())->toBe(1)
-        ->and(AuditEntry::where('action', 'level_change')->where('subject_id', $handSet->id)->count())->toBe(0);
+        ->and(AuditEntry::where('action', 'login_change')->where('subject_id', $handSet->id)->count())->toBe(0);
 
     $entries = AuditEntry::count();
     runLeavers();
@@ -292,9 +333,9 @@ it('gives a Former resident set by hand the day they left, and switches them off
     expect($handSet->fresh()->active)->toBeFalse();
 });
 
-it('leaves alone a Former resident set by hand who is still connected', function () {
+it('leaves alone a leaving user set by hand who is still connected', function () {
     leavingSettings();
-    $stillHere = Contact::factory()->level(AccessLevel::FormerResident)->create();
+    $stillHere = Contact::factory()->leavingUser()->create();
     leaverStay($stillHere);
 
     runLeavers();
@@ -303,24 +344,24 @@ it('leaves alone a Former resident set by hand who is still connected', function
 
     expect($stillHere->fresh()->left_on)->toBeNull()
         ->and($stillHere->fresh()->active)->toBeTrue()
-        ->and($stillHere->fresh()->access_level)->toBe(AccessLevel::FormerResident);
+        ->and($stillHere->fresh()->login)->toBe(LoginKind::LeavingUser);
 });
 
-it('gives a Former resident set by hand who was never connected today as the day they left, and switches them off on time', function () {
+it('gives a leaving user set by hand who was never connected today as the day they left, and switches them off on time', function () {
     leavingSettings();
-    $never = Contact::factory()->level(AccessLevel::FormerResident)->create();
-    // Someone at another level who was never connected (an off-site helper, say) is not a leaver.
-    $helper = Contact::factory()->level(AccessLevel::Neighbour)->create();
+    $never = Contact::factory()->leavingUser()->create();
+    // A user who was never connected (an off-site helper, say) is not a leaver.
+    $helper = Contact::factory()->inGroup('residents')->create();
 
     runLeavers();
 
     $never->refresh();
-    expect($never->access_level)->toBe(AccessLevel::FormerResident)
+    expect($never->login)->toBe(LoginKind::LeavingUser)
         ->and($never->left_on->toDateString())->toBe('2027-03-10')
         ->and($never->active)->toBeTrue()
         ->and(AuditEntry::where('action', 'left_bend')->where('subject_id', $never->id)->count())->toBe(1)
-        ->and(AuditEntry::where('action', 'level_change')->where('subject_id', $never->id)->count())->toBe(0)
-        ->and($helper->fresh()->access_level)->toBe(AccessLevel::Neighbour);
+        ->and(AuditEntry::where('action', 'login_change')->where('subject_id', $never->id)->count())->toBe(0)
+        ->and($helper->fresh()->login)->toBe(LoginKind::User);
 
     $entries = AuditEntry::count();
     runLeavers();

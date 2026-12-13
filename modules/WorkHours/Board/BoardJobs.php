@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
@@ -246,7 +245,7 @@ class BoardJobs
     public function withdraw(Contact $by, BoardJob $job, string $reason): void
     {
         if (Gate::forUser($by)->denies('withdraw-board-job', $job)) {
-            throw new AuthorizationException('Only the person who posted the job, the group\'s convenors, the Treasurer and the Secretary can withdraw it.');
+            throw new AuthorizationException('Only the person who posted the job and those who manage the group\'s tasks can withdraw it.');
         }
 
         $reason = trim($reason);
@@ -334,7 +333,7 @@ class BoardJobs
 
     private function person(Contact $by, string $refusal): Contact
     {
-        if ($by->access_level === AccessLevel::Auditor || $by->withdrawn_at !== null) {
+        if ($by->withdrawn_at !== null || Gate::forUser($by)->denies('use-board')) {
             throw new AuthorizationException($refusal);
         }
 
@@ -357,7 +356,7 @@ class BoardJobs
         if ($job->taken_by_contact_id !== null && (int) $job->taken_by_contact_id === $by->id) {
             throw new AuthorizationException('You did this job, so someone else checks it.');
         }
-        throw new AuthorizationException('Only the group\'s convenors, the Treasurer and the Secretary can check this job.');
+        throw new AuthorizationException('Only those who manage the group\'s tasks can check this job.');
     }
 
     /** The job read again and locked, so two people cannot take or check it at once. */

@@ -5,7 +5,6 @@ use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\GroupMembership;
@@ -29,9 +28,9 @@ beforeEach(function () {
 });
 
 /** @return array{0: Contact, 1: Contact} */
-function rtResident(AccessLevel $level = AccessLevel::Neighbour, array $person = []): array
+function rtResident(string $level = 'residents', array $person = []): array
 {
-    $user = Contact::factory()->level($level)->create(['details_confirmed_at' => now()] + $person);
+    $user = Contact::factory()->inGroup($level)->create(['details_confirmed_at' => now()] + $person);
     $record = $user;
 
     return [$user, $record];
@@ -194,7 +193,7 @@ it('counts hours for a household member or someone they care for, and nobody els
 });
 
 it('lets the Secretary record for another person', function () {
-    $secretary = Contact::factory()->level(AccessLevel::Secretary)->create();
+    $secretary = Contact::factory()->inGroup('admin-team')->create();
     $worker = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Worker']);
     $task = rtTask();
 
@@ -209,11 +208,11 @@ it('lets the Secretary record for another person', function () {
 
 it('does not let a neighbour record for another worker, or the auditor record at all', function () {
     [$user] = rtResident();
-    [$auditor] = rtResident(AccessLevel::Auditor);
+    [$auditor] = rtResident('auditors');
     $other = Contact::factory()->create();
     $task = rtTask();
 
-    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['worker_contact_id' => $other->id]))->assertForbidden();
+    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['worker_contact_id' => $other->id]))->assertForbidden()->assertSee('You may not record hours for someone else.');
     $this->actingAs($auditor)->get('/work-hours/record')->assertForbidden();
     $this->actingAs($auditor)->post('/work-hours/record', rtInput($task))->assertForbidden();
 
@@ -251,7 +250,7 @@ it('does not let a neighbour withdraw another\'s entry, a paper-sheet entry or o
 });
 
 it('lets the Treasurer withdraw any entry at any time', function () {
-    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
+    $treasurer = Contact::factory()->inGroup('finance-team')->create();
     $old = Entry::factory()->create(['work_date' => '2026-03-10', 'paper_sheet_id' => PaperSheet::factory()->create()->id]);
 
     $this->actingAs($treasurer)->post("/work-hours/entries/{$old->id}/withdraw", ['reason' => 'Made-up: entered twice'])->assertRedirect();
@@ -307,7 +306,7 @@ it('checks who may withdraw each of 20 entries without reading the settings for 
 });
 
 it('goes back only to a known page: a trailing newline or another host falls back to the record page', function (string $back) {
-    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
+    $treasurer = Contact::factory()->inGroup('finance-team')->create();
     $entry = Entry::factory()->create(['work_date' => '2027-01-15']);
     // Input is normally trimmed before it gets here; the check must hold without that.
     $this->withoutMiddleware(TrimStrings::class);

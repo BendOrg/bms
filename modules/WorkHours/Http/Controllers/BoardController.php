@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
-use Modules\Core\Access\AccessLevel;
 use Modules\Register\Models\Group;
 use Modules\WorkHours\Board\BoardJobs;
 use Modules\WorkHours\Entries\DoubleCheck;
@@ -84,6 +83,7 @@ class BoardController extends Controller
 
     public function store(Request $request, BoardJobs $board)
     {
+        Gate::authorize('use-board');
         $data = $request->validate([
             'where' => ['required', 'string'],
             'what' => ['required', 'string', 'max:160'],
@@ -215,6 +215,6 @@ class BoardController extends Controller
     {
         $user = $request->user();
 
-        return $user->access_level !== AccessLevel::Auditor && $user->withdrawn_at === null;
+        return $user->withdrawn_at === null && Gate::forUser($user)->allows('use-board');
     }
 }

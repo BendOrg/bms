@@ -1,13 +1,13 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
 
 uses(RefreshDatabase::class);
 
 it('keeps a resident\'s details and log-in on one record', function () {
-    $contact = Contact::factory()->level(AccessLevel::Neighbour)->create([
+    $contact = Contact::factory()->inGroup('residents')->create([
         'first_name' => 'Made-up',
         'last_name' => 'Resident',
         'phone' => '0400 000 111',
@@ -26,7 +26,7 @@ it('lets a contact without a log-in exist with no email or password', function (
     $contact = new Contact;
     $contact->first_name = 'Made-up';
     $contact->last_name = 'Child';
-    $contact->access_level = AccessLevel::None;
+    $contact->login = LoginKind::None;
     $contact->email = null;
     $contact->password = null;
     $contact->save();
@@ -34,5 +34,5 @@ it('lets a contact without a log-in exist with no email or password', function (
     $fresh = $contact->fresh();
     expect($fresh->email)->toBeNull()
         ->and($fresh->password)->toBeNull()
-        ->and($fresh->access_level)->toBe(AccessLevel::None);
+        ->and($fresh->login)->toBe(LoginKind::None);
 });

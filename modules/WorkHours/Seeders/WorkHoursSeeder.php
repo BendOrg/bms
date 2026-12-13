@@ -36,14 +36,14 @@ class WorkHoursSeeder extends Seeder
             return;
         }
 
-        $users = Contact::query()->whereIn('email', ['treasurer@example.test', 'secretary@example.test'])->get()->keyBy('email');
-        foreach (['treasurer', 'secretary'] as $name) {
+        $users = Contact::query()->whereIn('email', ['finance-team@example.test', 'admin-team@example.test'])->get()->keyBy('email');
+        foreach (['finance-team', 'admin-team'] as $name) {
             if (! $users->has("{$name}@example.test")) {
                 throw new RuntimeException("Run CoreSeeder first: {$name}@example.test is missing.");
             }
         }
-        $this->treasurer = $users['treasurer@example.test'];
-        $this->secretary = $users['secretary@example.test'];
+        $this->treasurer = $users['finance-team@example.test'];
+        $this->secretary = $users['admin-team@example.test'];
 
         $groups = Group::query()->whereNull('withdrawn_at')->orderBy('id')->get();
         $adults = $this->adults();

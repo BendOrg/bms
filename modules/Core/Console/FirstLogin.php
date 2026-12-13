@@ -6,35 +6,29 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
+use Modules\Core\Access\StarterGroups;
 use Modules\Core\Logins\InviteUser;
+use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
 use RuntimeException;
 
 /**
  * Makes the first log-in on an empty system, such as production after `migrate:fresh`,
- * where every seeder refuses. The officer gets the usual invitation and chooses their
- * own password, so no password is typed here or printed.
+ * where every seeder refuses. The first log-in is a system admin. They get the usual invitation
+ * and choose their own password, so no password is typed here or printed.
  */
 class FirstLogin extends Command
 {
     protected $signature = 'bms:first-login
-        {email : The officer\'s email; the invitation goes there}
+        {email : The system admin\'s email; the invitation goes there}
         {first_name : Their first name}
-        {last_name : Their last name}
-        {level=treasurer : treasurer or secretary}';
+        {last_name : Their last name}';
 
     protected $description = 'Create the first log-in on an empty system and email its invitation';
 
     public function handle(InviteUser $invite): int
     {
-        $level = AccessLevel::tryFrom(Str::lower((string) $this->argument('level')));
-        if (! in_array($level, [AccessLevel::Treasurer, AccessLevel::Secretary], true)) {
-            $this->error('The first log-in is a treasurer or a secretary.');
-
-            return self::FAILURE;
-        }
-
         $input = [
             'email' => Str::lower(trim((string) $this->argument('email'))),
             'first_name' => trim((string) $this->argument('first_name')),
@@ -54,7 +48,7 @@ class FirstLogin extends Command
         }
 
         // Only for an empty system: once anyone can sign in, they give log-ins on the Contacts page.
-        if (Contact::query()->where('access_level', '!=', AccessLevel::None->value)->exists()) {
+        if (Contact::query()->where('login', '!=', LoginKind::None->value)->exists()) {
             $this->error('BMS already has a log-in. Give further log-ins on the Contacts page.');
 
             return self::FAILURE;
@@ -73,8 +67,8 @@ class FirstLogin extends Command
         // nobody could send a new link otherwise.
         $notSent = new RuntimeException('The invitation did not go out.');
         try {
-            DB::transaction(function () use ($invite, $contact, $level, $setUp, $notSent) {
-                $invite->giveLogin($contact, $level, $setUp);
+            DB::transaction(function () use ($invite, $contact, $setUp, $notSent) {
+                $invite->giveLogin($contact, $setUp, LoginKind::SystemAdmin);
                 if (! $invite->send($contact, $setUp)) {
                     throw $notSent;
                 }
@@ -92,7 +86,13 @@ class FirstLogin extends Command
             return self::FAILURE;
         }
 
-        $this->info("{$contact->name} has a {$level->label()} log-in. The invitation went to {$contact->email}; they choose their password from it.");
+        // On a new system there is no group yet; offer the seven starter groups so nobody builds them by hand.
+        if (! AccessGroup::query()->exists() && $this->confirm('Create the starter access groups?', true)) {
+            StarterGroups::ensureAll();
+            $this->info('The seven starter access groups are made.');
+        }
+
+        $this->info("{$contact->name} is a system admin. The invitation went to {$contact->email}; they choose their password from it.");
 
         return self::SUCCESS;
     }

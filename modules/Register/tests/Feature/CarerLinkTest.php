@@ -4,7 +4,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\CarerLink;
@@ -129,15 +128,15 @@ it('lists a child in the household they live in', function () {
     Occupancy::factory()->create(['contact_id' => $carer->id, 'household_id' => Household::factory()->create(['lot_id' => $carerLot->id])->id, 'role' => 'tenant']);
     Occupancy::factory()->create(['contact_id' => $child->id, 'household_id' => Household::factory()->create(['lot_id' => $childLot->id])->id, 'role' => 'family']);
 
-    $this->actingAs(Contact::factory()->level(AccessLevel::Bookkeeper)->create())
+    $this->actingAs(Contact::factory()->inGroup('bookkeepers')->create())
         ->get('/work-hours/periods/2027-01-01')->assertOk()
         ->assertSeeInOrder(['Lot 1', 'Carer Madeup', 'Lot 2', 'Kiddo Madeup'])
         ->assertDontSee('listed under their carer');
 });
 
-function clStaff(AccessLevel $level = AccessLevel::Secretary): Contact
+function clStaff(string $level = 'admin-team'): Contact
 {
-    $staff = Contact::factory()->level($level)->create();
+    $staff = Contact::factory()->inGroup($level)->create();
     test()->actingAs($staff);
 
     return $staff;
@@ -200,7 +199,7 @@ it('refuses an organisation as a carer or as the one looked after', function () 
 });
 
 it('ends a link on a date, audited', function () {
-    clStaff(AccessLevel::Treasurer);
+    clStaff('finance-team');
     $child = Contact::factory()->withoutLogin()->create();
     $carer = Contact::factory()->create();
     $link = clLink($child, $carer, ['from' => '2026-01-01']);
@@ -232,11 +231,11 @@ it('withdraws a link with a reason, audited', function () {
     expect(fn () => $link->fresh()->delete())->toThrow(LogicException::class);
 });
 
-it('keeps the carer controls to the Secretary and Treasurer', function (AccessLevel $level) {
+it('keeps the carer controls to the Secretary and Treasurer', function (string $level) {
     $child = Contact::factory()->withoutLogin()->create();
     $carer = Contact::factory()->create();
     $link = clLink($child, $carer);
-    $user = Contact::factory()->level($level)->create();
+    $user = Contact::factory()->inGroup($level)->create();
 
     $this->actingAs($user)->post("/contacts/{$child->id}/carers", ['carer_contact_id' => $user->id, 'from' => '2027-01-01'])->assertForbidden();
     $this->actingAs($user)->post("/register/carer-links/{$link->id}/end", ['to' => '2027-01-20'])->assertForbidden();
@@ -244,4 +243,4 @@ it('keeps the carer controls to the Secretary and Treasurer', function (AccessLe
     $this->actingAs($carer)->post("/register/carer-links/{$link->id}/end", ['to' => '2027-01-20'])->assertForbidden();
 
     expect(CarerLink::count())->toBe(1)->and($link->fresh()->to)->toBeNull()->and($link->fresh()->withdrawn_at)->toBeNull();
-})->with([AccessLevel::Neighbour, AccessLevel::Bookkeeper, AccessLevel::Auditor, AccessLevel::Convenor]);
+})->with(['residents', 'bookkeepers', 'auditors', 'convenors']);

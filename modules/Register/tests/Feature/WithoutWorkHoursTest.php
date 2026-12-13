@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Modules\ModuleRegistry;
@@ -15,7 +14,7 @@ uses(RefreshDatabase::class);
 
 function offLot(): array
 {
-    test()->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create());
+    test()->actingAs(Contact::factory()->inGroup('finance-team')->create());
     $lot = Lot::factory()->create();
     $owner = LotOwner::factory()->create([
         'lot_id' => $lot->id, 'owned_from' => '2020-01-01', 'receives_invoice' => true,
@@ -96,7 +95,7 @@ it('the lot page still shows the currency line while work hours is on', function
 
 it('My details shows no work-hours notice or wording while off', function () {
     [, , $household] = offLot();
-    $me = Contact::factory()->level(AccessLevel::Neighbour)->create();
+    $me = Contact::factory()->inGroup('residents')->create();
     Occupancy::factory()->create(['household_id' => $household->id, 'contact_id' => $me->id, 'role' => 'tenant', 'moved_in' => '2024-01-01', 'moved_out' => null]);
     $this->actingAs($me);
     workHoursOff();

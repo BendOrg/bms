@@ -21,7 +21,7 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 - `sail pest` runs the tests. Feature tests that render `@vite` need `sail npm run build` first (they need the manifest).
 - `sail npm run dev` runs Vite; `sail npm run build` builds assets.
 - `sail npm run typecheck` runs the TypeScript check. It must pass before you commit.
-- `sail artisan migrate:fresh --seed` rebuilds the local database with eight made-up log-ins, one for each access level except Former resident, and an accepted first version of the two settings policies (BMS Application, Work Contributions), in effect from 1 July 2016.
+- `sail artisan migrate:fresh --seed` rebuilds the local database with the seven starter access groups, seven made-up log-ins (`<group-key>@example.test`, one in each group; Finance Team's is also a system admin), and an accepted first version of the two settings policies (BMS Application, Work Contributions), in effect from 1 July 2016.
 - `sail artisan db:seed --class=DemoSeeder` adds the made-up contacts, register and work hours on top.
 
 ## Workflow
@@ -45,7 +45,7 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 5. **Staging holds made-up data only.** Seeders generate it. Never put real personal data on a test site or in a commit.
 6. **Secrets.** Never commit `.env` or credentials. Deployment (FTP) secrets live only in GitHub environment secrets.
 7. **Residents never see accounting detail** such as Xero account codes.
-8. **Access levels.** Nobody can change their own level. The auditor reads and never changes.
+8. **Access.** Code checks abilities only and never names an access group. Only a system admin sets the log-in flag (the leavers job may set `leaving_user`). Nobody changes their own log-in or group memberships. The auditor reads and never changes: the Auditors group holds no ability that changes anything.
 9. **Save audited models through model instances.** A bulk `query()->update()` skips the audit trail.
 10. **Every record a module adds uses `RecordsAudit` and is withdrawn**, never edited or deleted, unless a ruling says otherwise.
 11. **Seeders live in `modules/<Name>/Seeders/`** (namespace `Modules\<Name>\Seeders`), and every seeder refuses production.
@@ -54,7 +54,7 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 
 ## Code layout
 
-Each module keeps its models, controllers, views, migrations and tests together, so people on different modules rarely touch the same files. Shared parts (log-ins and access levels, policies and their versions, audit trail) sit in their own area that every module uses. Each module lives in `modules/<Name>/` with these folders: `Models`, `Http/Controllers`, `Http/Middleware`, `Console`, `Mail`, `Policies`, `Settings`, `Seeders`, `database/migrations`, `database/factories`, `resources/views`, `routes/web.php` and `tests/{Unit,Feature}`. The namespace is `Modules\<Name>\` and views are used as `<name>::view`. Each module has one service provider, registered in `bootstrap/providers.php`; copy it from `modules/Core/CoreServiceProvider.php`. Do not invent a second layout.
+Each module keeps its models, controllers, views, migrations and tests together, so people on different modules rarely touch the same files. Shared parts (log-ins, abilities and access groups, policies and their versions, audit trail) sit in their own area that every module uses. Each module lives in `modules/<Name>/` with these folders: `Models`, `Http/Controllers`, `Http/Middleware`, `Console`, `Mail`, `Policies`, `Settings`, `Seeders`, `database/migrations`, `database/factories`, `resources/views`, `routes/web.php` and `tests/{Unit,Feature}`. The namespace is `Modules\<Name>\` and views are used as `<name>::view`. Each module has one service provider, registered in `bootstrap/providers.php`; copy it from `modules/Core/CoreServiceProvider.php`. Do not invent a second layout.
 
 ## Front end
 

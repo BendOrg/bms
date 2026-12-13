@@ -65,7 +65,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/contacts/{contact}/edit', [ContactController::class, 'edit'])->whereNumber('contact');
     Route::patch('/contacts/{contact}/edit', [ContactController::class, 'update'])->whereNumber('contact');
     Route::patch('/contacts/{contact}/withdraw', [ContactController::class, 'withdraw'])->whereNumber('contact');
-    Route::patch('/contacts/{contact}/level', [ContactLoginController::class, 'level'])->whereNumber('contact');
+    Route::post('/contacts/{contact}/login', [ContactLoginController::class, 'flag'])->whereNumber('contact')->name('contacts.login.flag');
     Route::patch('/contacts/{contact}/switch-off', [ContactLoginController::class, 'switchOff'])->whereNumber('contact');
     Route::patch('/contacts/{contact}/switch-on', [ContactLoginController::class, 'switchOn'])->whereNumber('contact');
     Route::post('/contacts/{contact}/password-link', [ContactLoginController::class, 'passwordLink'])->whereNumber('contact');

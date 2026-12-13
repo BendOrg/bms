@@ -25,8 +25,8 @@
             @if ($previous !== null)<a href="/work-hours?{{ $whose }}period={{ $previous->key() }}">&larr; {{ $previous->label() }}</a>@endif
             <b>{{ $period->label() }}</b>
             @if ($next !== null)<a href="/work-hours?{{ $whose }}period={{ $next->key() }}">{{ $next->label() }} &rarr;</a>@endif
-            {{-- A former resident reads their own hours and records none. --}}
-            @unless ($viewer->isFormerResident())
+            {{-- A leaving user reads their own hours and records none. --}}
+            @unless ($viewer->isLeavingUser())
                 <span class="flex gap-3">
                     <a href="/work-hours/record">Record time</a>
                     <a href="/work-hours/tasks">Task lists</a>

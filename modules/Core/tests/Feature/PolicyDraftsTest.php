@@ -6,7 +6,6 @@ use Illuminate\Http\Testing\File;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
@@ -30,12 +29,12 @@ beforeEach(function () {
 
 function treasurer(): Contact
 {
-    return Contact::factory()->level(AccessLevel::Treasurer)->create();
+    return Contact::factory()->inGroup('finance-team')->create();
 }
 
 function secretary(): Contact
 {
-    return Contact::factory()->level(AccessLevel::Secretary)->create();
+    return Contact::factory()->inGroup('admin-team')->create();
 }
 
 function appPolicy(): Policy
@@ -50,7 +49,7 @@ function fields(array $over = []): array
 
 function goodValues(array $over = []): array
 {
-    return array_merge(['core.former_resident_months' => '6', 'core.levels_not_leaving' => '', 'core.test_cap' => '50'], $over);
+    return array_merge(['core.groups_not_leaving' => '', 'core.leaving_user_months' => '6', 'core.test_cap' => '50'], $over);
 }
 
 function errorsOf(Closure $do): array
@@ -83,9 +82,9 @@ it('saves a draft with every value and numbers it', function () {
 
 it('refuses a draft with a missing value', function () {
     $values = goodValues();
-    unset($values['core.former_resident_months']);
+    unset($values['core.leaving_user_months']);
 
-    expect(errorsOf(fn () => drafts()->draft(appPolicy(), fields(), $values, null, treasurer())))->toHaveKey('values.core.former_resident_months');
+    expect(errorsOf(fn () => drafts()->draft(appPolicy(), fields(), $values, null, treasurer())))->toHaveKey('values.core.leaving_user_months');
 });
 
 it('refuses a value that fails its own check', function () {
@@ -147,7 +146,7 @@ it('lets someone else but not the author accept', function () {
 
 it('refuses a reviewer without the right', function () {
     $v = drafts()->draft(appPolicy(), fields(), goodValues(), null, treasurer());
-    $bookkeeper = Contact::factory()->level(AccessLevel::Bookkeeper)->create();
+    $bookkeeper = Contact::factory()->inGroup('bookkeepers')->create();
 
     expect(fn () => drafts()->accept($v, $bookkeeper))->toThrow(AuthorizationException::class);
     expect(fn () => drafts()->reject($v, $bookkeeper, 'No'))->toThrow(AuthorizationException::class);
@@ -266,7 +265,7 @@ it('writes audit entries for the draft and its review', function () {
 });
 
 it('refuses a draft by someone without the right to draft', function () {
-    $bookkeeper = Contact::factory()->level(AccessLevel::Bookkeeper)->create();
+    $bookkeeper = Contact::factory()->inGroup('bookkeepers')->create();
 
     expect(fn () => drafts()->draft(appPolicy(), fields(), goodValues(), null, $bookkeeper))->toThrow(AuthorizationException::class);
 });

@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -23,7 +22,7 @@ function payerHousehold(string $first = 'Paula', string $last = 'Payer'): array
 
 function agreementEditor(): void
 {
-    test()->actingAs(Contact::factory()->level(AccessLevel::Secretary)->create());
+    test()->actingAs(Contact::factory()->inGroup('admin-team')->create());
 }
 
 it('records the agreement as signed by the resident who receives the household bills', function () {

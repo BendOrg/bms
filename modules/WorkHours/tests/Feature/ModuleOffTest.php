@@ -4,7 +4,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Settings\SettingRegistry;
@@ -24,7 +23,7 @@ function switchWorkHours(bool $on): void
 }
 
 it('answers 404 on every work-hours route while the module is off', function () {
-    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
+    $treasurer = Contact::factory()->inGroup('finance-team')->create();
     $this->actingAs($treasurer);
     switchWorkHours(false);
 
@@ -44,7 +43,7 @@ it('answers 404 on every work-hours route while the module is off', function () 
 });
 
 it('still serves work-hours routes while the module is on', function () {
-    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
+    $treasurer = Contact::factory()->inGroup('finance-team')->create();
 
     $this->actingAs($treasurer);
     $this->get('/work-hours/periods')->assertRedirect();
@@ -53,7 +52,7 @@ it('still serves work-hours routes while the module is on', function () {
 });
 
 it('hides the Work Contributions Policy while off and shows it again when on', function () {
-    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
+    $treasurer = Contact::factory()->inGroup('finance-team')->create();
     $this->actingAs($treasurer);
 
     $this->get('/policies')->assertSee('Work Contributions Policy');
@@ -68,7 +67,7 @@ it('hides the Work Contributions Policy while off and shows it again when on', f
 });
 
 it('refuses view-wh-periods while off', function () {
-    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
+    $treasurer = Contact::factory()->inGroup('finance-team')->create();
 
     expect(Gate::forUser($treasurer)->allows('view-wh-periods'))->toBeTrue();
 
@@ -77,7 +76,7 @@ it('refuses view-wh-periods while off', function () {
 });
 
 it('shows records made before switching off again after switching on', function () {
-    $user = Contact::factory()->level(AccessLevel::Neighbour)->create();
+    $user = Contact::factory()->inGroup('residents')->create();
     Entry::factory()->create(['worker_contact_id' => $user->id, 'credit_contact_id' => $user->id, 'work_date' => '2027-01-15', 'hours' => '7.25']);
 
     $this->actingAs($user)->get('/work-hours')->assertOk()->assertSee('7.25');

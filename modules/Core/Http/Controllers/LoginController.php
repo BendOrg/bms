@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Contact;
 use Modules\Core\Security\IpGuard;
@@ -58,7 +58,7 @@ class LoginController extends Controller
             'password' => $credentials['password'],
             'active' => true,
             // Only a log-in signs in: contacts without one may share its email.
-            fn ($query) => $query->whereNull('withdrawn_at')->where('access_level', '!=', AccessLevel::None->value),
+            fn ($query) => $query->whereNull('withdrawn_at')->where('login', '!=', LoginKind::None->value),
         ], false);
 
         if (! $ok) {

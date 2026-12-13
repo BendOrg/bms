@@ -2,7 +2,7 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -13,9 +13,10 @@ use Modules\Register\Models\Occupancy;
 
 uses(RefreshDatabase::class);
 
-function editSelf(AccessLevel $level = AccessLevel::Neighbour, array $attributes = []): Contact
+/** $level is a starter group key, or 'leaving-user' for a former resident in no group. */
+function editSelf(string $level = 'residents', array $attributes = []): Contact
 {
-    return Contact::factory()->level($level)->create($attributes + [
+    return ($level === 'leaving-user' ? Contact::factory()->leavingUser() : Contact::factory()->inGroup($level))->create($attributes + [
         'first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => 'self@example.test',
         'birth_date' => '1980-01-02', 'notes' => 'A made-up note',
     ]);
@@ -60,7 +61,7 @@ it('lets a carer change the same details for the person they look after', functi
 it('keeps the log-in email of a looked-after person with a log-in out of the carer\'s reach', function () {
     Mail::fake();
     $carer = editSelf();
-    $teen = Contact::factory()->level(AccessLevel::Neighbour)->caredForBy($carer)->create(['email' => 'teen@example.test', 'phone' => '1']);
+    $teen = Contact::factory()->inGroup('residents')->caredForBy($carer)->create(['email' => 'teen@example.test', 'phone' => '1']);
 
     $this->actingAs($carer)->get("/me?person={$teen->id}")->assertOk()
         ->assertSee('teen@example.test')->assertDontSee('name="email"', false)
@@ -102,16 +103,16 @@ it('lets a resident clear a wrong date of birth', function () {
     expect($me->fresh()->birth_date)->toBeNull();
 });
 
-it('ignores level, notes and organisation name in a self-edit', function () {
+it('ignores log-in, notes and organisation name in a self-edit', function () {
     $me = editSelf(attributes: ['organisation_name' => null]);
     $crafted = [
-        'access_level' => 'secretary', 'notes' => 'Changed note', 'organisation_name' => 'Made-up Trust',
+        'login' => 'system_admin', 'notes' => 'Changed note', 'organisation_name' => 'Made-up Trust',
         'phone' => '0400 999 000', 'email' => 'self@example.test',
     ];
 
     $this->actingAs($me)->patch('/me', $crafted)->assertSessionHasNoErrors();
     $me->refresh();
-    expect($me->access_level)->toBe(AccessLevel::Neighbour)->and($me->notes)->toBe('A made-up note')
+    expect($me->login)->toBe(LoginKind::User)->and($me->notes)->toBe('A made-up note')
         ->and($me->organisation_name)->toBeNull()->and($me->phone)->toBe('0400 999 000')
         ->and($me->first_name)->toBe('Made-up')->and($me->birth_date->toDateString())->toBe('1980-01-02');
 
@@ -119,7 +120,7 @@ it('ignores level, notes and organisation name in a self-edit', function () {
     $new = editSelf(attributes: ['email' => 'new@example.test', 'details_confirmed_at' => null]);
     $this->actingAs($new)->post('/me/confirm', ['email' => 'new@example.test'] + $crafted)->assertRedirect('/');
     $new->refresh();
-    expect($new->access_level)->toBe(AccessLevel::Neighbour)->and($new->notes)->toBe('A made-up note')
+    expect($new->login)->toBe(LoginKind::User)->and($new->notes)->toBe('A made-up note')
         ->and($new->details_confirmed_at)->not->toBeNull();
 });
 
@@ -128,13 +129,13 @@ it('lets a carer change the name and date of birth of the person they look after
     $child = Contact::factory()->child($carer)->create(['first_name' => 'Little', 'last_name' => 'One', 'birth_date' => '2018-03-04']);
 
     $this->actingAs($carer)->patch("/me?person={$child->id}", [
-        'first_name' => 'Lily', 'last_name' => 'One', 'birth_date' => '2018-04-03', 'access_level' => 'neighbour', 'notes' => 'Changed',
+        'first_name' => 'Lily', 'last_name' => 'One', 'birth_date' => '2018-04-03', 'login' => 'user', 'notes' => 'Changed',
         'phone' => '0400 000 001',
     ])->assertSessionHasNoErrors();
 
     $child->refresh();
     expect($child->first_name)->toBe('Lily')->and($child->birth_date->toDateString())->toBe('2018-04-03')
-        ->and($child->access_level)->toBe(AccessLevel::None)->and($child->notes)->toBeNull()
+        ->and($child->login)->toBe(LoginKind::None)->and($child->notes)->toBeNull()
         ->and($child->phone)->toBe('0400 000 001');
 });
 
@@ -152,7 +153,7 @@ it('shows name and date of birth as fields on My details and the welcome', funct
 
 it('lets a former resident still change their own details', function () {
     Mail::fake();
-    $former = editSelf(AccessLevel::FormerResident);
+    $former = editSelf('leaving-user');
 
     $this->actingAs($former)->patch('/me', ['email' => 'moved@example.test', 'phone' => '0400 222 333', 'mobile' => '0411', 'address' => '9 Elsewhere Road'])
         ->assertRedirect('/me')->assertSessionHasNoErrors();
@@ -178,13 +179,13 @@ it('lists the people a carer looks after, but not for a former resident', functi
 
     $this->actingAs($carer)->get('/me')->assertSee('People you look after')->assertSee("/me?person={$child->id}", false);
 
-    $former = editSelf(AccessLevel::FormerResident, ['email' => 'former@example.test']);
+    $former = editSelf('leaving-user', ['email' => 'former@example.test']);
     Contact::factory()->child($former)->create(['first_name' => 'Hidden', 'last_name' => 'Child']);
     $this->actingAs($former)->get('/me')->assertOk()->assertDontSee('People you look after')->assertDontSee('Hidden Child');
 });
 
 it('has no change requests any more', function () {
-    $secretary = editSelf(AccessLevel::Secretary);
+    $secretary = editSelf('admin-team');
 
     $this->actingAs($secretary)->get('/register/corrections')->assertNotFound();
     $this->post('/me/correction', ['where_i_live' => 'Elsewhere'])->assertNotFound();
@@ -194,11 +195,11 @@ it('has no change requests any more', function () {
 
 it('does not count a link whose carer is withdrawn as looking after someone', function () {
     $carer = Contact::factory()->create();
-    $child = Contact::factory()->level(AccessLevel::Neighbour)->caredForBy($carer)->create(['details_confirmed_at' => null]);
+    $child = Contact::factory()->inGroup('residents')->caredForBy($carer)->create(['details_confirmed_at' => null]);
     $lot = Lot::factory()->create();
     $household = Household::factory()->create(['lot_id' => $lot->id]);
     Occupancy::factory()->create(['contact_id' => $child->id, 'household_id' => $household->id, 'role' => 'family', 'moved_in' => '2020-01-01']);
-    $secretary = editSelf(AccessLevel::Secretary);
+    $secretary = editSelf('admin-team');
 
     expect(WelcomeFirst::mustWelcome($child->id))->toBeFalse();
     $this->actingAs($secretary)->get("/register/lots/{$lot->id}")->assertOk()->assertViewHas('lookedAfter', fn ($ids) => in_array($child->id, $ids, true));
@@ -213,11 +214,12 @@ it('does not count a link whose carer is withdrawn as looking after someone', fu
 });
 
 it('shows the auditor their own details read-only, with no save button and no welcome form', function () {
-    $auditor = editSelf(AccessLevel::Auditor, ['details_confirmed_at' => null, 'phone' => '0400 777 888']);
+    $auditor = editSelf('auditors', ['details_confirmed_at' => null, 'phone' => '0400 777 888']);
 
     $this->actingAs($auditor)->get('/me')->assertOk()
         ->assertDontSee('Welcome to the new BMS!')->assertDontSee('All correct, save')
         ->assertSee('Made-up Neighbour')->assertSee('self@example.test')->assertSee('0400 777 888')
+        ->assertSee('You can read your details but not change them.')->assertDontSee('auditor')
         ->assertDontSee('name="email"', false)->assertDontSee('name="phone"', false)->assertDontSee('name="groups[]"', false)
         ->assertDontSee('>Save<', false)->assertDontSee('Staying at another house');
 
@@ -243,12 +245,12 @@ it('says who sees the details, carers included, and names the person on the audi
     $child = Contact::factory()->child($carer)->create(['first_name' => 'Little', 'last_name' => 'One']);
 
     $this->actingAs($carer)->get('/me')->assertOk()
-        ->assertSee('Only you, the people who look after you, the Secretary and the finance team see your phone, email and date of birth.')
-        ->assertDontSee('Only the Secretary and the finance team');
+        ->assertSee('Only you, the people who look after you and those who keep the contacts see your phone, email and date of birth.')
+        ->assertDontSee('Only those who keep the contacts');
     $this->actingAs($carer)->get("/me?person={$child->id}")->assertOk()
-        ->assertSee("Only Little, the people who look after Little (you among them), the Secretary and the finance team see Little's phone, email and date of birth.", false);
+        ->assertSee("Only Little, the people who look after Little (you among them) and those who keep the contacts see Little's phone, email and date of birth.", false);
 
-    $auditor = editSelf(AccessLevel::Auditor, ['email' => 'auditor@example.test']);
+    $auditor = editSelf('auditors', ['email' => 'auditor@example.test']);
     $ward = Contact::factory()->child($auditor)->create(['first_name' => 'Tiny', 'last_name' => 'Two']);
     $this->actingAs($auditor)->get("/me?person={$ward->id}")->assertOk()
         ->assertSee('About Tiny Two')->assertDontSee('About you');

@@ -37,7 +37,7 @@ You need Docker, Git and a terminal. You do not need PHP, Composer or Node on yo
    ./vendor/bin/sail up -d
    ```
 
-5. Set up the application and its database, with eight made-up log-ins, one for each access level except Former resident. If the database says it is not ready, wait a few seconds after step 4 and try again.
+5. Set up the application and its database, with the seven starter access groups and seven made-up log-ins, one in each group. If the database says it is not ready, wait a few seconds after step 4 and try again.
 
    ```sh
    ./vendor/bin/sail artisan key:generate
@@ -60,13 +60,13 @@ Tip: add `alias sail='./vendor/bin/sail'` to your shell profile.
 
 ### Logging in locally
 
-The seeders make one made-up contact with a log-in for each access level, except Former resident (for example `treasurer@example.test`, `secretary@example.test`, `neighbour@example.test`), all `@example.test`, and a made-up first version of the two settings policies (the BMS Application Policy and the Work Contributions Policy, Admin, Policies), in effect from 1 July 2016. The register and work hours start empty, so you can build them up by hand. The Application Policy carries the two settings the nightly leavers job (`register:leavers`) needs, `core.former_resident_months` and `core.levels_not_leaving`; on a database without them the job stops and names the missing one. The Electricity Agreement document policy comes only with the demo data (`DemoSeeder`, below). The log-ins share one password that you choose: set `SEED_PASSWORD` in your `.env` (at least 12 characters), then rebuild the database.
+The seeders make the seven starter access groups (Finance Team, Admin Team, Bookkeepers, Convenors, Residents, House-sitters and Auditors) and one made-up contact with a log-in in each, named for the group's key (for example `finance-team@example.test`, `admin-team@example.test`, `residents@example.test`), all `@example.test`; the Finance Team's log-in is also a system admin. They also make a made-up first version of the two settings policies (the BMS Application Policy and the Work Contributions Policy, Admin, Policies), in effect from 1 July 2016. The register and work hours start empty, so you can build them up by hand. The Application Policy carries the two settings the nightly leavers job (`register:leavers`) needs, `core.leaving_user_months` and `core.groups_not_leaving`; on a database without them the job stops and names the missing one. The Electricity Agreement document policy comes only with the demo data (`DemoSeeder`, below). The log-ins share one password that you choose: set `SEED_PASSWORD` in your `.env` (at least 12 characters), then rebuild the database.
 
 ```sh
 ./vendor/bin/sail artisan migrate:fresh --seed
 ```
 
-Log in as `treasurer@example.test` with the password you set. The seeder refuses to run when `SEED_PASSWORD` is empty or too short.
+Log in as `finance-team@example.test` with the password you set. The seeder refuses to run when `SEED_PASSWORD` is empty or too short.
 
 To try the system with everything filled in, add the made-up register and work hours on top:
 
@@ -74,7 +74,7 @@ To try the system with everything filled in, add the made-up register and work h
 ./vendor/bin/sail artisan db:seed --class=DemoSeeder
 ```
 
-That adds 20 more neighbour log-ins and a made-up register: 12 lots (one with two households, one empty, one owned by a made-up housing co-op), about 30 contacts, past and present occupancies, two groups, electricity agreements and one open final account. Every resident log-in lives on a lot: the treasurer and secretary live on lots like any resident, `house-sitter@example.test` is house-sitting, and `neighbour@example.test` has not confirmed their details yet, so logging in as the neighbour shows the welcome first. The contacts include the co-op as an organisation that shares an email with its contact person, a child with two carers, a tenant with no email whose carer lives off Bend (`carer.elsewhere@example.test`), and a former resident (`former-resident@example.test`) who can still sign in. It also adds the work-hours settings, projects, tasks, entries, an exemption, a paper sheet and two board jobs. It does nothing if the register already has lots.
+That adds 20 more resident log-ins and a made-up register: 12 lots (one with two households, one empty, one owned by a made-up housing co-op), about 30 contacts, past and present occupancies, two groups, electricity agreements and one open final account. Every resident log-in lives on a lot: the Finance Team and Admin Team users live on lots like any resident, `house-sitters@example.test` is house-sitting, and `residents@example.test` has not confirmed their details yet, so logging in as the neighbour shows the welcome first. The contacts include the co-op as an organisation that shares an email with its contact person, a child with two carers, a tenant with no email whose carer lives off Bend (`carer.elsewhere@example.test`), and a leaving user (`leaving-user@example.test`) who can still sign in. It also adds the work-hours settings, projects, tasks, entries, an exemption, a paper sheet and two board jobs. It does nothing if the register already has lots.
 
 ### Everyday commands
 

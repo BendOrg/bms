@@ -7,10 +7,11 @@
         </td>
         <td>{{ $contact->email }}</td>
         <td>
-            {{ $contact->access_level->label() }}
+            {{ $contact->login->label() }}
             @if ($contact->hasLogin() && ! $contact->active)<x-badge kind="warn">switched off</x-badge>@endif
         </td>
+        <td>{{ $contact->accessGroups->pluck('name')->implode(', ') }}</td>
     </tr>
 @empty
-    <tr><td colspan="3" class="text-bend-soft">No contact matches.</td></tr>
+    <tr><td colspan="4" class="text-bend-soft">No contact matches.</td></tr>
 @endforelse

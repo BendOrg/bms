@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Contact;
 use Modules\Core\Security\IpGuard;
@@ -43,7 +43,7 @@ class SetPasswordController extends Controller
         $status = Password::reset(
             // Only a log-in gets a password: contacts without one may share its email.
             ['email' => $data['email'], 'token' => $data['token'], 'password' => $data['password'],
-                'login' => fn ($query) => $query->whereNull('withdrawn_at')->where('access_level', '!=', AccessLevel::None->value)],
+                'login' => fn ($query) => $query->whereNull('withdrawn_at')->where('login', '!=', LoginKind::None->value)],
             function (Contact $user, string $password): void {
                 $user->password = $password;
                 $user->password_set_at = now();
@@ -58,7 +58,7 @@ class SetPasswordController extends Controller
             $this->ipGuard->recordFailure((string) $request->ip());
 
             throw ValidationException::withMessages([
-                'email' => 'This link has already been used, has expired, or is not valid. Ask the secretary for a new one.',
+                'email' => 'This link has already been used, has expired, or is not valid. Ask a system admin for a new one.',
             ]);
         }
 

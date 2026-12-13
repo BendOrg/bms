@@ -1,0 +1,84 @@
+<?php
+
+namespace Modules\Core\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use LogicException;
+use Modules\Core\Database\Factories\AccessGroupMemberFactory;
+use Modules\Core\Models\Concerns\RecordsAudit;
+
+/**
+ * A person in a group. added_by is null when BMS itself did it (seeders, bms:first-login).
+ *
+ * @property int $id
+ * @property int $access_group_id
+ * @property int $contact_id
+ * @property int|null $added_by
+ */
+class AccessGroupMember extends Model
+{
+    /** @use HasFactory<AccessGroupMemberFactory> */
+    use HasFactory, RecordsAudit;
+
+    protected $table = 'access_group_members';
+
+    protected string $auditModule = 'core';
+
+    protected $guarded = [];
+
+    private ?Contact $actor = null;
+
+    protected static function newFactory(): AccessGroupMemberFactory
+    {
+        return AccessGroupMemberFactory::new();
+    }
+
+    protected static function booted(): void
+    {
+        static::updating(function (self $row) {
+            $allowed = ['withdrawn_at', 'withdrawn_by', 'withdrawal_reason', 'updated_at'];
+            if (! $row->withdrawing || array_diff(array_keys($row->getDirty()), $allowed) !== []) {
+                throw new LogicException('A group membership is never edited; withdraw it instead.');
+            }
+        });
+    }
+
+    protected function casts(): array
+    {
+        return ['withdrawn_at' => 'datetime'];
+    }
+
+    /** @return BelongsTo<AccessGroup, $this> */
+    public function group(): BelongsTo
+    {
+        return $this->belongsTo(AccessGroup::class, 'access_group_id');
+    }
+
+    /** @return BelongsTo<Contact, $this> */
+    public function contact(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class);
+    }
+
+    public function auditSummary(string $action): string
+    {
+        $group = $this->group?->name ?? "Group #{$this->access_group_id}";
+        $person = Contact::find($this->contact_id)?->name ?? "contact #{$this->contact_id}";
+
+        return "{$person} was added to {$group} by ".($this->added_by === null ? 'BMS' : Contact::find($this->added_by)?->name).'.';
+    }
+
+    /** Withdraws the membership, saying who did it (null: BMS). */
+    public function withdrawBy(?Contact $by, string $reason): void
+    {
+        $this->actor = $by;
+        $this->withdraw($reason);
+    }
+
+    public function withdrawalSummary(string $reason): string
+    {
+        return "{$this->contact->name} was removed from {$this->group->name} by ".($this->actor?->name ?? 'BMS').": {$reason}";
+    }
+}

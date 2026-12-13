@@ -215,7 +215,7 @@ class PaperSheetController extends Controller
                 throw ValidationException::withMessages(['sheet' => 'This sheet is already withdrawn.']);
             }
             if (Entry::query()->where('paper_sheet_id', $locked->id)->whereNull('withdrawn_at')->exists()) {
-                throw ValidationException::withMessages(['sheet' => 'This sheet has lines that count. Withdraw its lines first (only the Treasurer or the Secretary can), then the sheet.']);
+                throw ValidationException::withMessages(['sheet' => 'This sheet has lines that count. Withdraw its lines first (only someone who may withdraw any entry can), then the sheet.']);
             }
 
             $locked->withdraw(trim($data['reason']));
@@ -234,8 +234,8 @@ class PaperSheetController extends Controller
             $person = is_numeric($requested) ? Contact::query()->whereNull('withdrawn_at')->people()->find((int) $requested) : null;
             abort_if($person === null, 404);
             $own = $user->id === $person->id;
-            // A current carer prints the sheet of the person they look after; a former resident only their own.
-            $carer = ! $user->isFormerResident() && $user->isCarerOf($person);
+            // A current carer prints the sheet of the person they look after; a leaving user only their own.
+            $carer = ! $user->isLeavingUser() && $user->isCarerOf($person);
             abort_unless($own || $carer || Gate::forUser($user)->allows('manage-paper-sheets'), 403);
         }
 

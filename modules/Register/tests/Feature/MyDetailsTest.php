@@ -3,7 +3,6 @@
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Models\AuditEntry;
@@ -18,10 +17,10 @@ use Modules\Register\Register\WhoLivesWhere;
 
 uses(RefreshDatabase::class);
 
-function myResident(AccessLevel $level = AccessLevel::Neighbour, array $person = [], array $login = []): array
+function myResident(string $level = 'residents', array $person = [], array $login = []): array
 {
     // The log-in and the register record are one contact; the pair keeps the tests' reading.
-    $user = Contact::factory()->level($level)->create($person + $login + ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'details_confirmed_at' => null]);
+    $user = Contact::factory()->inGroup($level)->create($person + $login + ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'details_confirmed_at' => null]);
 
     return [$user, $user];
 }
@@ -41,11 +40,11 @@ it('sends a first-time visitor to the welcome, once', function () {
 });
 
 it('lets auditors and people looked after pass the welcome', function () {
-    $auditor = Contact::factory()->level(AccessLevel::Auditor)->create(['details_confirmed_at' => null]);
+    $auditor = Contact::factory()->inGroup('auditors')->create(['details_confirmed_at' => null]);
     $this->actingAs($auditor)->get('/')->assertOk();
 
     $carer = Contact::factory()->create();
-    $child = Contact::factory()->level(AccessLevel::Neighbour)->caredForBy($carer)->create(['details_confirmed_at' => null]);
+    $child = Contact::factory()->inGroup('residents')->caredForBy($carer)->create(['details_confirmed_at' => null]);
     $this->actingAs($child)->get('/')->assertOk();
 });
 
@@ -114,7 +113,7 @@ it('refuses an email another log-in uses, saving nothing (Review Focus 5)', func
 
 it('changes the log-in email with the person email, for an officer too, and tells the old address', function () {
     Mail::fake();
-    [$user, $me] = myResident(AccessLevel::Treasurer, ['details_confirmed_at' => now()], ['email' => 'old@example.test']);
+    [$user, $me] = myResident('finance-team', ['details_confirmed_at' => now()], ['email' => 'old@example.test']);
 
     $this->actingAs($user)->patch('/me', ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => 'New@Example.test', 'groups_sent' => 1])
         ->assertSessionHasNoErrors();
@@ -168,7 +167,7 @@ it('shows where they live, with no way to change it here', function () {
     Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
 
     $this->actingAs($user)->get('/me')->assertOk()->assertSee('9a')->assertSee('Tenant')
-        ->assertSee('ask the Secretary in person or by email')->assertDontSee('where_i_live');
+        ->assertSee('ask the Admin Team in person or by email')->assertDontSee('where_i_live');
 });
 
 it('lets a carer open and save the details of someone they look after, and no one else', function () {
@@ -254,7 +253,7 @@ it('says so when the roles owing work hours are not set, and never guesses', fun
     [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
     Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => stayHousehold()->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
 
-    $this->actingAs($user)->get('/me')->assertOk()->assertSee('Work-hours roles are not set yet; ask the treasurer.')->assertDontSee('responsible for work hours');
+    $this->actingAs($user)->get('/me')->assertOk()->assertSee('Work-hours roles are not set yet; ask the Finance Team.')->assertDontSee('responsible for work hours');
 });
 
 it('answers an htmx request from someone who must welcome with HX-Redirect, not a page', function () {

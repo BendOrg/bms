@@ -55,7 +55,7 @@
             @if ($contact->address)<x-tile label="Postal address">{{ $contact->address }}</x-tile>@endif
         </div>
     @else
-        <p class="text-sm text-bend-soft">Contact details are shown only to the Secretary, the Treasurer, the Bookkeeper, the Auditor and the person.</p>
+        <p class="text-sm text-bend-soft">Contact details are shown only to the person and to those whose access groups let them see contacts.</p>
     @endif
     @if ($showBirthDate && $contact->birth_date)
         <p class="mt-3 text-sm">Birth date: {{ $contact->birth_date->format('j M Y') }}</p>
@@ -200,12 +200,16 @@
             <x-slot:heading>Withdraw</x-slot:heading>
             <x-card tone="amber" class="max-w-2xl">
                 <p class="mb-2 text-sm text-bend-soft">For a contact entered by mistake. Someone who lives or owns here now, or is due to move in or take over a lot, cannot be withdrawn: move them out or end the ownership first.</p>
+                @if ($contact->hasLogin() && ! auth()->user()->isSystemAdmin())
+                <p class="text-sm">{{ $contact->name }} has a log-in, which withdrawing ends, so a system admin withdraws them.</p>
+                @else
                 <form method="POST" action="/contacts/{{ $contact->id }}/withdraw" class="flex flex-wrap items-end gap-3">
                     @csrf
                     @method('PATCH')
                     <x-input label="Reason (the contact stays in the audit trail)" name="reason" required maxlength="200" />
                     <x-button variant="danger">Withdraw this contact</x-button>
                 </form>
+                @endif
             </x-card>
             </x-collapsible-section>
         @endunless

@@ -1,7 +1,7 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\CurrencyChoice;
@@ -11,9 +11,9 @@ use Tests\Support\PolicyFixture;
 
 uses(RefreshDatabase::class);
 
-function currencyEditor(AccessLevel $level = AccessLevel::Treasurer): Contact
+function currencyEditor(string $level = 'finance-team'): Contact
 {
-    $user = Contact::factory()->level($level)->create();
+    $user = Contact::factory()->inGroup($level)->create();
     test()->actingAs($user);
 
     return $user;
@@ -118,7 +118,7 @@ it('withdraws a mistaken choice with a reason', function () {
 });
 
 it('lets only the secretary and treasurer record a choice', function () {
-    currencyEditor(AccessLevel::Bookkeeper);
+    currencyEditor('bookkeepers');
     $owner = currencyOwner();
 
     $this->post("/register/lot-owners/{$owner->id}/currency", ['currency' => 'dollars', 'effective_from' => '2027-01-01'])->assertForbidden();
@@ -150,7 +150,7 @@ it('says when an owner has not chosen yet, and when the currency has no name', f
 it('keeps the currency choice off the lot page for a resident', function () {
     altCurrencyNamed();
     $owner = currencyOwner();
-    $owner->contact->update(['access_level' => AccessLevel::Neighbour]);
+    $owner->contact->forceFill(['login' => LoginKind::User])->save();
     CurrencyChoice::factory()->create(['lot_owner_id' => $owner->id, 'currency' => 'alternative']);
     $this->actingAs($owner->contact->fresh());
 

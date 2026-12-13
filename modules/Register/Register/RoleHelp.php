@@ -56,7 +56,7 @@ class RoleHelp
         $owes = in_array($role, self::owing($on), true) ? 'is responsible for work hours' : 'is not responsible for work hours';
 
         if ($role === 'other') {
-            return "Something else: the Secretary will check what applies. For now this role {$owes}.";
+            return "Something else: the Admin Team will check what applies. For now this role {$owes}.";
         }
 
         return self::MEANING[$role].'; this role '.$owes.'.';

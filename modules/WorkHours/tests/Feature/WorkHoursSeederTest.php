@@ -82,7 +82,7 @@ it('renders the overview for the Treasurer and has unapproved hours to report', 
     $this->seed(WorkHoursSeeder::class);
 
     $current = (new PeriodCalendar(app(PolicySettings::class)))->containing('2026-12-05');
-    $treasurer = Contact::where('email', 'treasurer@example.test')->firstOrFail();
+    $treasurer = Contact::where('email', 'finance-team@example.test')->firstOrFail();
 
     $this->actingAs($treasurer)->get('/work-hours/periods/'.$current->key())->assertOk();
     $this->actingAs($treasurer)->get('/work-hours')->assertOk();

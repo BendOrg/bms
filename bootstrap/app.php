@@ -4,9 +4,8 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
-use Modules\Core\Http\Middleware\AuditorReadsOnly;
 use Modules\Core\Http\Middleware\EnsureActive;
-use Modules\Core\Http\Middleware\FormerResidentLimits;
+use Modules\Core\Http\Middleware\LeavingUserLimits;
 use Modules\Core\Security\TurnstileNotConfigured;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Http\Middleware\WelcomeFirst;
@@ -20,9 +19,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->appendToGroup('web', EnsureActive::class);
-        $middleware->appendToGroup('web', FormerResidentLimits::class);
+        $middleware->appendToGroup('web', LeavingUserLimits::class);
         $middleware->appendToGroup('web', WelcomeFirst::class);
-        $middleware->appendToGroup('web', AuditorReadsOnly::class);
         //
     })
     ->withExceptions(function (Exceptions $exceptions): void {

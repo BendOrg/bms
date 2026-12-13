@@ -9,9 +9,10 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Mail\Invitation;
+use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
 
 /**
@@ -21,32 +22,38 @@ use Modules\Core\Models\Contact;
 class InviteUser
 {
     /** @return array{0: Contact, 1: bool} the new log-in, and whether the invitation mail went out */
-    public function __invoke(string $firstName, string $lastName, string $email, AccessLevel $level, Contact $inviter): array
+    public function __invoke(string $firstName, string $lastName, string $email, Contact $inviter): array
     {
-        $user = $this->create($firstName, $lastName, $email, $level, $inviter);
+        $user = $this->create($firstName, $lastName, $email, $inviter);
 
         return [$user, $this->send($user, $inviter)];
     }
 
     /**
-     * Creates the contact with its log-in and the audit entry, without sending anything.
+     * Creates the contact with its log-in, its access groups and the audit entry, without sending anything.
      * An email another contact took meanwhile is refused as a validation error, as the callers' checks are.
+     *
+     * @param  list<AccessGroup>  $groups
      */
-    public function create(string $firstName, string $lastName, string $email, AccessLevel $level, Contact $inviter): Contact
+    public function create(string $firstName, string $lastName, string $email, Contact $inviter, array $groups = []): Contact
     {
         $user = new Contact;
         $user->first_name = $firstName;
         $user->last_name = $lastName;
         $user->email = $email;
 
-        return $this->giveLogin($user, $level, $inviter);
+        return $this->giveLogin($user, $inviter, LoginKind::User, $groups);
     }
 
     /**
-     * Gives a contact (new or existing, with an email) a log-in at the level and writes the audit entry,
-     * without sending anything. A caller sends the invitation with send() once its transaction has committed.
+     * Gives a contact (new or existing, with an email) a log-in of the kind (a user unless told otherwise),
+     * puts it into the access groups, and writes the audit entries, without sending anything. A caller sends
+     * the invitation with send() once its transaction has committed. Callers check that the inviter is a
+     * system admin and that the groups are current.
+     *
+     * @param  list<AccessGroup>  $groups
      */
-    public function giveLogin(Contact $user, AccessLevel $level, Contact $inviter): Contact
+    public function giveLogin(Contact $user, Contact $inviter, LoginKind $kind = LoginKind::User, array $groups = []): Contact
     {
         if ($user->isOrganisation()) {
             throw new InvalidArgumentException('An organisation contact cannot have a log-in.');
@@ -54,17 +61,23 @@ class InviteUser
         $email = (string) $user->email;
 
         try {
-            return DB::transaction(function () use ($user, $level, $inviter) {
+            return DB::transaction(function () use ($user, $kind, $inviter, $groups) {
                 $user->password = Str::random(64);
-                $user->access_level = $level;
+                $user->login = $kind;
                 $user->active = true;
                 $user->invited_at = now();
                 $user->save();
 
-                AuditTrail::record('core', 'invite', "{$inviter->name} invited {$user->name} ({$user->email}) as {$level->label()}.", $user, null, [
+                $keys = array_map(fn (AccessGroup $g) => $g->key, $groups);
+                AuditTrail::record('core', 'invite', "{$inviter->name} invited {$user->name} ({$user->email}) as {$kind->label()}.", $user, null, [
                     'email' => $user->email,
-                    'access_level' => $level->value,
+                    'login' => $kind->value,
+                    'groups' => $keys,
                 ]);
+                // The inviter is BMS itself (null) when it is not a stored contact, as for bms:first-login.
+                foreach ($groups as $group) {
+                    $group->addMember($user, $inviter->exists ? $inviter : null);
+                }
 
                 return $user;
             });

@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
@@ -117,7 +116,7 @@ it('makes the household unsigned when the bills go to someone else', function ()
 });
 
 it('writes an audit entry when a signature is recorded and withdrawn, and needs a reason to withdraw', function () {
-    $user = Contact::factory()->level(AccessLevel::Secretary)->create();
+    $user = Contact::factory()->inGroup('admin-team')->create();
     $this->actingAs($user);
     [$household, $payer] = signHousehold('8a');
     $version = PolicySignatures::firstElectricityVersion('2020-01-01');
@@ -137,7 +136,7 @@ it('writes an audit entry when a signature is recorded and withdrawn, and needs 
 });
 
 it('refuses a second signature of the same version for the same household, and a version not accepted', function () {
-    $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create());
+    $this->actingAs(Contact::factory()->inGroup('finance-team')->create());
     [$household] = signHousehold('9a');
     $version = PolicySignatures::firstElectricityVersion('2020-01-01');
 
@@ -160,16 +159,16 @@ it('shows the record-a-signature form only to those who may record signatures', 
     [$household] = signHousehold('10a');
     PolicySignatures::firstElectricityVersion('2020-01-01');
 
-    $this->actingAs(Contact::factory()->level(AccessLevel::Secretary)->create());
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
     $this->get("/register/lots/{$household->lot_id}")->assertOk()->assertSee('Record a signature')->assertSee('Electricity Agreement v1, in effect from 1 Jan 2020');
 
-    $this->actingAs(Contact::factory()->level(AccessLevel::Bookkeeper)->create());
+    $this->actingAs(Contact::factory()->inGroup('bookkeepers')->create());
     $this->get("/register/lots/{$household->lot_id}")->assertOk()->assertDontSee('Record a signature');
 });
 
 it('refuses a signing date after today', function () {
     $this->travelTo('2026-12-12 10:00:00');
-    $this->actingAs(Contact::factory()->level(AccessLevel::Secretary)->create());
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
     [$household] = signHousehold('10a');
     $version = PolicySignatures::firstElectricityVersion('2020-01-01');
 

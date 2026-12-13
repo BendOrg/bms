@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\FinalAccount;
@@ -13,9 +12,9 @@ use Tests\Support\PolicyFixture;
 
 uses(RefreshDatabase::class);
 
-function movingUser(AccessLevel $level): Contact
+function movingUser(string $level): Contact
 {
-    $user = Contact::factory()->level($level)->create();
+    $user = Contact::factory()->inGroup($level)->create();
     test()->actingAs($user);
 
     return $user;
@@ -44,7 +43,7 @@ function newPersonForm(array $over = []): array
     ], $over);
 }
 
-it('lets the secretary and the treasurer move a new person in, with two audit entries', function (AccessLevel $level) {
+it('lets the secretary and the treasurer move a new person in, with two audit entries', function (string $level) {
     movingRolesOwing();
     movingUser($level);
     $household = Household::factory()->create();
@@ -62,11 +61,11 @@ it('lets the secretary and the treasurer move a new person in, with two audit en
         ->and($occupancy->moved_out)->toBeNull();
     expect(AuditEntry::query()->where('action', 'create')->where('subject_type', $person->getMorphClass())->where('subject_id', $person->id)->count())->toBe(1)
         ->and(AuditEntry::query()->where('action', 'create')->where('subject_type', $occupancy->getMorphClass())->count())->toBe(1);
-})->with([AccessLevel::Secretary, AccessLevel::Treasurer]);
+})->with(['admin-team', 'finance-team']);
 
 it('moves an existing person in without making a second person', function () {
     movingRolesOwing();
-    movingUser(AccessLevel::Secretary);
+    movingUser('admin-team');
     $household = Household::factory()->create();
     $person = Contact::factory()->create();
 
@@ -78,7 +77,7 @@ it('moves an existing person in without making a second person', function () {
         ->and(Occupancy::query()->sole()->expected_until->toDateString())->toBe('2026-03-01');
 });
 
-it('keeps the convenor and the auditor out of moving in', function (AccessLevel $level) {
+it('keeps the convenor and the auditor out of moving in', function (string $level) {
     movingRolesOwing();
     movingUser($level);
     $household = Household::factory()->create();
@@ -86,20 +85,20 @@ it('keeps the convenor and the auditor out of moving in', function (AccessLevel 
     $this->get("/register/households/{$household->id}/move-in")->assertForbidden();
     $this->post("/register/households/{$household->id}/move-in", newPersonForm())->assertForbidden();
     expect(Occupancy::query()->count())->toBe(0)->and(Contact::query()->where('email', 'made-up@example.test')->exists())->toBeFalse();
-})->with([AccessLevel::Convenor, AccessLevel::Auditor]);
+})->with(['convenors', 'auditors']);
 
-it('keeps the move-out form from a convenor and an auditor', function (AccessLevel $level) {
+it('keeps the move-out form from a convenor and an auditor', function (string $level) {
     movingUser($level);
     $occupancy = Occupancy::factory()->create(['role' => 'tenant']);
 
     $this->get("/register/occupancies/{$occupancy->id}/move-out")->assertForbidden();
     $this->post("/register/occupancies/{$occupancy->id}/move-out", ['moved_out' => bendToday()])->assertForbidden();
     expect($occupancy->fresh()->moved_out)->toBeNull()->and(FinalAccount::query()->count())->toBe(0);
-})->with([AccessLevel::Convenor, AccessLevel::Auditor]);
+})->with(['convenors', 'auditors']);
 
 it('warns when the household has no Electricity Agreement, and not when it has one', function () {
     movingRolesOwing();
-    movingUser(AccessLevel::Secretary);
+    movingUser('admin-team');
     $household = Household::factory()->create();
 
     $this->get("/register/households/{$household->id}/move-in")->assertOk()->assertSee('no current Electricity Agreement');
@@ -111,7 +110,7 @@ it('warns when the household has no Electricity Agreement, and not when it has o
 });
 
 it('shows the missing-setting message on the move-in form and saves nothing', function () {
-    movingUser(AccessLevel::Secretary);
+    movingUser('admin-team');
     $household = Household::factory()->create();
 
     $this->get("/register/households/{$household->id}/move-in")->assertOk()
@@ -123,7 +122,7 @@ it('shows the missing-setting message on the move-in form and saves nothing', fu
 
 it('refuses a second open occupancy of the same person in the same household', function () {
     movingRolesOwing();
-    movingUser(AccessLevel::Secretary);
+    movingUser('admin-team');
     $household = Household::factory()->create();
     $person = Contact::factory()->create();
     Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $household->id, 'moved_in' => '2026-01-01']);
@@ -135,7 +134,7 @@ it('refuses a second open occupancy of the same person in the same household', f
 
 it('needs a person or a new name, a known role and a date', function () {
     movingRolesOwing();
-    movingUser(AccessLevel::Secretary);
+    movingUser('admin-team');
     $household = Household::factory()->create();
 
     $this->post("/register/households/{$household->id}/move-in", ['role' => 'nonsense', 'moved_in' => 'tomorrow'])
@@ -144,7 +143,7 @@ it('needs a person or a new name, a known role and a date', function () {
 });
 
 it('raises exactly one final account when a tenant moves out', function () {
-    movingUser(AccessLevel::Secretary);
+    movingUser('admin-team');
     $occupancy = Occupancy::factory()->create(['role' => 'tenant', 'moved_in' => '2026-01-01']);
 
     $this->post("/register/occupancies/{$occupancy->id}/move-out", ['moved_out' => bendToday(), 'notes' => 'Meter read'])
@@ -165,7 +164,7 @@ it('raises exactly one final account when a tenant moves out', function () {
 });
 
 it('raises no final account when a visitor or house-sitter moves out', function (string $role) {
-    movingUser(AccessLevel::Treasurer);
+    movingUser('finance-team');
     $occupancy = Occupancy::factory()->create(['role' => $role, 'moved_in' => '2026-01-01']);
 
     $this->post("/register/occupancies/{$occupancy->id}/move-out", ['moved_out' => bendToday()])->assertSessionHasNoErrors();
@@ -174,7 +173,7 @@ it('raises no final account when a visitor or house-sitter moves out', function 
 })->with(['visitor', 'house_sitter']);
 
 it('raises no final account for an "other" stay, and one for an "other" home (ruling K)', function () {
-    movingUser(AccessLevel::Secretary);
+    movingUser('admin-team');
     $stay = Occupancy::factory()->create(['role' => 'other', 'moved_in' => '2026-01-01', 'expected_until' => '2027-01-01']);
     $home = Occupancy::factory()->create(['role' => 'other', 'moved_in' => '2026-01-01', 'expected_until' => null]);
 
@@ -204,7 +203,7 @@ it('knows a stay from a home by role and expected end', function (string $role, 
 
 it('takes a move-in up to a year ahead and refuses one further, saving nothing', function () {
     movingRolesOwing();
-    movingUser(AccessLevel::Secretary);
+    movingUser('admin-team');
     $household = Household::factory()->create();
     $yearAhead = now()->timezone('Australia/Sydney')->addYearNoOverflow()->toDateString();
     $tooFar = now()->timezone('Australia/Sydney')->addYearNoOverflow()->addDay()->toDateString();
@@ -221,7 +220,7 @@ it('refuses a move-out before the move-in or after today, saving nothing', funct
     if ($date === 'tomorrow') {
         $date = now()->timezone('Australia/Sydney')->addDay()->toDateString();
     }
-    movingUser(AccessLevel::Secretary);
+    movingUser('admin-team');
     $occupancy = Occupancy::factory()->create(['role' => 'tenant', 'moved_in' => '2026-01-10']);
 
     $this->from("/register/occupancies/{$occupancy->id}/move-out")
@@ -233,7 +232,7 @@ it('refuses a move-out before the move-in or after today, saving nothing', funct
 })->with(['2026-01-09', 'tomorrow']);
 
 it('shows the refusal message on the move-out form', function () {
-    movingUser(AccessLevel::Secretary);
+    movingUser('admin-team');
     $occupancy = Occupancy::factory()->create(['role' => 'tenant', 'moved_in' => '2026-01-10']);
 
     $this->followingRedirects()->from("/register/occupancies/{$occupancy->id}/move-out")
@@ -243,7 +242,7 @@ it('shows the refusal message on the move-out form', function () {
 
 it('lets someone move out of one household and into another on the same day', function () {
     movingRolesOwing();
-    movingUser(AccessLevel::Secretary);
+    movingUser('admin-team');
     $person = Contact::factory()->create();
     $old = Household::factory()->create();
     $new = Household::factory()->create();
@@ -259,12 +258,12 @@ it('lets someone move out of one household and into another on the same day', fu
 });
 
 it('builds the role help from the setting in force, and follows a change of the setting', function () {
-    movingUser(AccessLevel::Neighbour);
+    movingUser('residents');
     movingRolesOwing('owner,tenant');
 
     $this->get('/register/role-help?role=family')->assertOk()->assertSee('is not responsible for work hours');
     $this->get('/register/role-help?role=tenant')->assertOk()->assertSee('is responsible for work hours');
-    $this->get('/register/role-help?role=other')->assertOk()->assertSee('the Secretary will check what applies');
+    $this->get('/register/role-help?role=other')->assertOk()->assertSee('the Admin Team will check what applies');
 
     movingRolesOwing('owner,tenant,family', '2026-06-01');
     $this->travelTo(now()->timezone('Australia/Sydney')->setDate(2026, 12, 3));
@@ -272,20 +271,20 @@ it('builds the role help from the setting in force, and follows a change of the 
 });
 
 it('says what is missing in the role help when no setting is in force', function () {
-    movingUser(AccessLevel::Neighbour);
+    movingUser('residents');
 
     $this->get('/register/role-help?role=tenant')->assertOk()->assertSee("No policy setting 'wh.roles_owing'");
 });
 
 it('turns away an unknown role in the role help', function () {
-    movingUser(AccessLevel::Neighbour);
+    movingUser('residents');
     movingRolesOwing();
 
     $this->get('/register/role-help?role=nonsense')->assertStatus(422);
 });
 
 it('builds the role help from the move-in date, not today', function () {
-    movingUser(AccessLevel::Neighbour);
+    movingUser('residents');
     movingRolesOwing('owner', '2027-01-01');
     movingRolesOwing('owner,tenant', '2027-06-01');
 
@@ -299,7 +298,7 @@ it('builds the role help from the move-in date, not today', function () {
 });
 
 it('records a move-in from before the first Work Contributions version, reading the roles on its start', function () {
-    movingUser(AccessLevel::Secretary);
+    movingUser('admin-team');
     movingRolesOwing('owner,tenant', '2027-07-01');
     $household = Household::factory()->create();
 
@@ -311,7 +310,7 @@ it('records a move-in from before the first Work Contributions version, reading 
 });
 
 it('still stops a move-in when no Work Contributions version exists at all', function () {
-    movingUser(AccessLevel::Secretary);
+    movingUser('admin-team');
     $household = Household::factory()->create();
 
     $this->post("/register/households/{$household->id}/move-in", newPersonForm(['moved_in' => '2019-03-15']))
@@ -320,7 +319,7 @@ it('still stops a move-in when no Work Contributions version exists at all', fun
 });
 
 it('pre-renders the role help for the role that was submitted, after an error', function () {
-    movingUser(AccessLevel::Secretary);
+    movingUser('admin-team');
     movingRolesOwing('owner,tenant');
     $household = Household::factory()->create();
 
@@ -331,7 +330,7 @@ it('pre-renders the role help for the role that was submitted, after an error', 
 });
 
 it('asks for the role help with the chosen move-in date', function () {
-    movingUser(AccessLevel::Secretary);
+    movingUser('admin-team');
     movingRolesOwing();
     $household = Household::factory()->create();
 

@@ -31,7 +31,7 @@
                         <dt class="text-bend-soft">Mobile</dt><dd>{{ $person->mobile ?? 'none' }}</dd>
                         <dt class="text-bend-soft">Postal address</dt><dd>{{ $person->address ?? 'none' }}</dd>
                     </dl>
-                    <p class="text-sm text-bend-soft">The auditor reads and never changes anything. If a detail is wrong, ask the Secretary in person or by email.</p>
+                    <p class="text-sm text-bend-soft">You can read your details but not change them. If a detail is wrong, ask the Admin Team in person or by email.</p>
                 </div>
             @else
             <form method="POST" action="/me{{ $action }}" class="flex flex-col gap-4">
@@ -48,7 +48,7 @@
                     <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
                         <dt class="text-bend-soft">Email</dt><dd>{{ $email }}</dd>
                     </dl>
-                    <p class="text-sm text-bend-soft">{{ $person->first_name }}'s email is also their log-in, so {{ $person->first_name }} or the Secretary changes it.</p>
+                    <p class="text-sm text-bend-soft">{{ $person->first_name }}'s email is also their log-in, so {{ $person->first_name }} or a system admin changes it.</p>
                 @endunless
                 <div class="flex flex-wrap gap-2">
                     @if ($emailEditable)
@@ -59,9 +59,9 @@
                 </div>
                 <x-input label="Postal address (if not living at Bend)" name="address" maxlength="500" full :value="old('address', $person->address)" />
                 @if ($isSelf)
-                    <p class="text-sm text-bend-soft">Only you, the people who look after you, the Secretary and the finance team see your phone, email and date of birth. Your email is also what you log in with; changing it changes your log-in, and the old address gets a notice.</p>
+                    <p class="text-sm text-bend-soft">Only you, the people who look after you and those who keep the contacts see your phone, email and date of birth. Your email is also what you log in with; changing it changes your log-in, and the old address gets a notice.</p>
                 @else
-                    <p class="text-sm text-bend-soft">Only {{ $person->first_name }}, the people who look after {{ $person->first_name }} (you among them), the Secretary and the finance team see {{ $person->first_name }}'s phone, email and date of birth.</p>
+                    <p class="text-sm text-bend-soft">Only {{ $person->first_name }}, the people who look after {{ $person->first_name }} (you among them) and those who keep the contacts see {{ $person->first_name }}'s phone, email and date of birth.</p>
                 @endif
 
                 @if ($showGroups)
@@ -85,11 +85,11 @@
                             <span class="block rounded-lg bg-bend-teal-light px-2 py-1 text-sm text-bend-teal-dark">{{ $home['help'] }}</span>
                         @else
                             @module('workhours')
-                                <span class="block rounded-lg bg-bend-butter px-2 py-1 text-sm text-bend-ink">Work-hours roles are not set yet; ask the treasurer.</span>
+                                <span class="block rounded-lg bg-bend-butter px-2 py-1 text-sm text-bend-ink">Work-hours roles are not set yet; ask the Finance Team.</span>
                             @endmodule
                         @endif
                         @if ($home['occupancy']->expected_until)<span class="block text-sm text-bend-soft">Staying until about {{ $home['occupancy']->expected_until->format('j M Y') }}</span>@endif
-                        @if ($isSelf && ! $readOnly && ! auth()->user()->isFormerResident() && $stays->contains('id', $home['occupancy']->id))
+                        @if ($isSelf && ! $readOnly && ! auth()->user()->isLeavingUser() && $stays->contains('id', $home['occupancy']->id))
                             <form method="POST" action="/me/stays/{{ $home['occupancy']->id }}/leave" class="mt-1">
                                 @csrf
                                 <x-button variant="secondary" size="sm">I've left</x-button>
@@ -101,13 +101,13 @@
                 @endforelse
             </ul>
             @if ($isSelf)
-                <p class="mb-3 text-sm text-bend-soft">If this is not right, ask the Secretary in person or by email. Changing how you live in your own home is the Secretary's job.</p>
+                <p class="mb-3 text-sm text-bend-soft">If this is not right, ask the Admin Team in person or by email. Changing how you live in your own home is their job.</p>
             @else
-                <p class="mb-3 text-sm text-bend-soft">If this is not right, ask the Secretary in person or by email. The Secretary changes where {{ $person->first_name }} lives.</p>
+                <p class="mb-3 text-sm text-bend-soft">If this is not right, ask the Admin Team in person or by email. They change where {{ $person->first_name }} lives.</p>
             @endif
 
-            {{-- A former resident records no stays, and the auditor changes nothing. --}}
-            @if ($isSelf && ! $readOnly && ! auth()->user()->isFormerResident())
+            {{-- A leaving user records no stays, and nobody without edit-my-details changes anything. --}}
+            @if ($isSelf && ! $readOnly && ! auth()->user()->isLeavingUser())
                 <details class="mt-4" @if ($errors->has('household_id') || $errors->has('role') || $errors->has('expected_until')) open @endif>
                     <summary class="w-fit cursor-pointer rounded-lg border border-bend-teal px-2 py-1 text-sm text-bend-teal">Staying at another house for a while?</summary>
                     <form method="POST" action="/me/stays" class="mt-2 flex flex-col gap-2">

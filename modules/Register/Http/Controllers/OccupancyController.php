@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Settings\MissingPolicySetting;
@@ -113,7 +113,7 @@ class OccupancyController extends Controller
                 // No log-in, so it may share an email with another contact. Kept in lower case, as log-ins are.
                 $person->email = $email === null ? null : Str::lower($email);
                 $person->phone = $this->blankToNull($data['phone'] ?? null);
-                $person->access_level = AccessLevel::None;
+                $person->login = LoginKind::None;
                 $person->save();
             }
 

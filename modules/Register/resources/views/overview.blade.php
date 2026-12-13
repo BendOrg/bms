@@ -12,7 +12,7 @@
         <x-tile label="households">{{ $tiles['households'] }}</x-tile>
         <x-tile label="residents now">{{ $tiles['residents'] }}</x-tile>
         <x-tile label="households empty" :warn="$tiles['empty_households'] > 0">{{ $tiles['empty_households'] }}</x-tile>
-        @can('final-accounts')
+        @can('view-final-accounts')
             <x-tile label="final accounts to do" href="/register/final-accounts" :warn="$tiles['final_accounts'] > 0">{{ $tiles['final_accounts'] }}</x-tile>
         @else
             <x-tile label="final accounts to do" :warn="$tiles['final_accounts'] > 0">{{ $tiles['final_accounts'] }}</x-tile>

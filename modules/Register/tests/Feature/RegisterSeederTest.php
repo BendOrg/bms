@@ -1,7 +1,7 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Policies\PolicyRegistry;
@@ -40,17 +40,18 @@ it('refuses to run in production', function () {
     expect(Lot::count())->toBe(0);
 });
 
-it('leaves the neighbour log-in unconfirmed, living somewhere', function () {
+it('leaves the Residents log-in unconfirmed, living somewhere', function () {
     $this->seed(RegisterSeeder::class);
 
-    $person = Contact::where('email', 'neighbour@example.test')->firstOrFail();
+    $person = Contact::where('email', 'residents@example.test')->firstOrFail();
 
     expect($person->details_confirmed_at)->toBeNull()
         ->and(Occupancy::where('contact_id', $person->id)->whereNull('moved_out')->count())->toBe(1);
 });
 
-it('gives the named log-ins and every neighbour a home and a phone, and confirms all but the neighbour', function () {
+it('gives the named log-ins and every resident a home and a phone, and confirms all but the Residents log-in', function () {
     $this->seed(RegisterSeeder::class);
+    $residents = AccessGroup::query()->where('key', 'residents')->sole()->members()->pluck('contact_id')->all();
 
     $checked = 0;
     foreach (Contact::all() as $user) {
@@ -58,11 +59,11 @@ it('gives the named log-ins and every neighbour a home and a phone, and confirms
         if ($user->email === 'carer.elsewhere@example.test') {
             continue;
         }
-        if (in_array($user->email, ['neighbour@example.test', 'house-sitter@example.test', 'secretary@example.test', 'treasurer@example.test'], true) || $user->access_level === AccessLevel::Neighbour) {
+        if (in_array($user->email, ['residents@example.test', 'house-sitters@example.test', 'admin-team@example.test', 'finance-team@example.test'], true) || in_array($user->id, $residents, true)) {
             $checked++;
             expect($user->phone)->not->toBeNull("{$user->email} has a phone")
                 ->and(Occupancy::where('contact_id', $user->id)->exists())->toBeTrue("{$user->email} lives somewhere");
-            expect($user->details_confirmed_at === null)->toBe($user->email === 'neighbour@example.test');
+            expect($user->details_confirmed_at === null)->toBe($user->email === 'residents@example.test');
         }
     }
     expect($checked)->toBeGreaterThanOrEqual(4);
@@ -71,7 +72,7 @@ it('gives the named log-ins and every neighbour a home and a phone, and confirms
 it('puts the house-sitter in as a house-sitter', function () {
     $this->seed(RegisterSeeder::class);
 
-    $person = Contact::where('email', 'house-sitter@example.test')->firstOrFail();
+    $person = Contact::where('email', 'house-sitters@example.test')->firstOrFail();
 
     expect(Occupancy::where('contact_id', $person->id)->where('role', 'house_sitter')->whereNull('moved_out')->exists())->toBeTrue();
 });
@@ -81,7 +82,7 @@ it('seeds the lots, owners, groups, agreements and open work', function () {
 
     expect(Lot::count())->toBe(12)
         ->and(Lot::whereIn('id', Household::query()->select('lot_id')->groupBy('lot_id')->havingRaw('count(*) > 1'))->count())->toBe(1)
-        ->and(Contact::where('organisation_name', 'Made-up Housing Co-op')->where('access_level', 'none')->whereIn('id', LotOwner::query()->select('contact_id'))->count())->toBe(1)
+        ->and(Contact::where('organisation_name', 'Made-up Housing Co-op')->where('login', 'none')->whereIn('id', LotOwner::query()->select('contact_id'))->count())->toBe(1)
         ->and(Group::count())->toBe(2)
         ->and(PolicySignature::count())->toBeGreaterThan(Household::count() / 2)
         ->and(FinalAccount::whereNull('done_on')->count())->toBe(1)
@@ -94,8 +95,8 @@ it('seeds the lots, owners, groups, agreements and open work', function () {
         ->and(PolicyVersion::query()->where('policy_id', $core->policy_id)->count())->toBe(1)
         // CoreSeeder's two settings policies, and one version of the Electricity Agreement, which every seeded signature is for.
         ->and(PolicyVersion::query()->count())->toBe(3)
-        ->and($core->values()['core.former_resident_months'])->toBe('3')
-        ->and($core->values()['core.levels_not_leaving'])->toBe('auditor,bookkeeper');
+        ->and($core->values()['core.leaving_user_months'])->toBe('3')
+        ->and($core->values()['core.groups_not_leaving'])->toBe('auditors,bookkeepers');
 });
 
 it('uses only made-up contact details', function () {

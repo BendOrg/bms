@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Lot;
@@ -9,9 +8,9 @@ use Modules\Register\Models\LotOwner;
 
 uses(RefreshDatabase::class);
 
-function invoiceEditor(AccessLevel $level = AccessLevel::Secretary): Contact
+function invoiceEditor(string $level = 'admin-team'): Contact
 {
-    $user = Contact::factory()->level($level)->create();
+    $user = Contact::factory()->inGroup($level)->create();
     test()->actingAs($user);
 
     return $user;
@@ -138,7 +137,7 @@ it('keeps the tick on a sole owner whose ownership ends', function () {
 });
 
 it('gives a Neighbour 403 on the route and changes nothing', function () {
-    invoiceEditor(AccessLevel::Neighbour);
+    invoiceEditor('residents');
     $lot = Lot::factory()->create();
     $first = ownerOf($lot);
     $second = ownerOf($lot, '2021-01-01', 'Second');

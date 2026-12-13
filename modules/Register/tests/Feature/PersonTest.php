@@ -1,7 +1,7 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Group;
@@ -12,7 +12,7 @@ uses(RefreshDatabase::class);
 it('writes one audit entry when a contact is created', function () {
     $person = Contact::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Neighbour']);
 
-    $entry = AuditEntry::sole();
+    $entry = AuditEntry::where('subject_type', Contact::class)->sole();
     expect($entry->module)->toBe('core')
         ->and($entry->action)->toBe('create')
         ->and($entry->subject_id)->toBe($person->id)
@@ -52,7 +52,7 @@ it('links a contact to a carer', function () {
     expect($child->carers()->pluck('id')->all())->toBe([$carer->id])
         ->and($carer->caredFor()->pluck('id')->all())->toBe([$child->id])
         ->and($child->birth_date->age)->toBeLessThan(18)
-        ->and($child->access_level)->toBe(AccessLevel::None);
+        ->and($child->login)->toBe(LoginKind::None);
 });
 
 it('lists only current memberships and labels groups with their parent', function () {

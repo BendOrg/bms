@@ -3,9 +3,12 @@
 namespace Modules\Core\Database\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
+use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\CarerLink;
 
@@ -21,6 +24,40 @@ class ContactFactory extends Factory
      */
     protected static ?string $password;
 
+    /** @var list<string> the starter groups the made contact joins */
+    private array $groupKeys = [];
+
+    /** The default state joins Residents; the no-log-in states and inGroup() switch that off. */
+    private bool $joinsResidents = true;
+
+    protected function newInstance(array $arguments = [])
+    {
+        $new = parent::newInstance($arguments);
+        $new->groupKeys = $this->groupKeys;
+        $new->joinsResidents = $this->joinsResidents;
+
+        return $new;
+    }
+
+    protected function callAfterCreating(Collection $instances, ?Model $parent = null)
+    {
+        parent::callAfterCreating($instances, $parent);
+
+        $keys = $this->groupKeys;
+        if ($this->joinsResidents && $keys === []) {
+            $keys = ['residents'];
+        }
+        if ($keys === []) {
+            return;
+        }
+
+        $instances->each(function (Contact $contact) use ($keys) {
+            foreach (array_unique($keys) as $key) {
+                StarterGroups::ensure($key)->addMember($contact, null);
+            }
+        });
+    }
+
     /**
      * Define the model's default state.
      *
@@ -31,7 +68,7 @@ class ContactFactory extends Factory
         return [
             'first_name' => fake()->firstName(),
             'last_name' => fake()->lastName(),
-            'access_level' => AccessLevel::Neighbour->value,
+            'login' => LoginKind::User->value,
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
@@ -51,26 +88,26 @@ class ContactFactory extends Factory
         ]);
     }
 
-    /** A contact with no log-in: level None and no password. The email stays. */
+    /** A contact with no log-in: kind None and no password. The email stays. */
     public function withoutLogin(): static
     {
-        return $this->state(fn (array $attributes) => [
-            'access_level' => AccessLevel::None->value,
+        $factory = $this->state(fn (array $attributes) => [
+            'login' => LoginKind::None->value,
             'password' => null,
             'remember_token' => null,
         ]);
+        $factory->joinsResidents = false;
+
+        return $factory;
     }
 
     /** A child looked after by the given carer (a carer link from their birth), with no log-in. */
     public function child(Contact $carer): static
     {
-        return $this->state(fn (array $attributes) => [
+        return $this->withoutLogin()->state(fn (array $attributes) => [
             'birth_date' => now()->subYears(8)->toDateString(),
-            'access_level' => AccessLevel::None->value,
             'email' => null,
             'email_verified_at' => null,
-            'password' => null,
-            'remember_token' => null,
         ])->caredForBy($carer);
     }
 
@@ -95,10 +132,43 @@ class ContactFactory extends Factory
         ]);
     }
 
-    public function level(AccessLevel $level): static
+    /** A system admin, in no group unless inGroup() adds some. */
+    public function systemAdmin(): static
     {
-        return $this->state(fn (array $attributes) => [
-            'access_level' => $level->value,
+        $factory = $this->state(fn (array $attributes) => [
+            'login' => LoginKind::SystemAdmin->value,
         ]);
+        $factory->joinsResidents = false;
+
+        return $factory;
+    }
+
+    /** Joins the given starter groups (and only those, not Residents as well). */
+    public function inGroup(string ...$keys): static
+    {
+        $factory = $this->newInstance();
+        $factory->groupKeys = [...$this->groupKeys, ...$keys];
+
+        return $factory;
+    }
+
+    /** A contact who joins no group at all, not even Residents. */
+    public function inNoGroup(): static
+    {
+        $factory = $this->newInstance();
+        $factory->joinsResidents = false;
+
+        return $factory;
+    }
+
+    /** A leaving user: someone who left Bend, in no group. */
+    public function leavingUser(): static
+    {
+        $factory = $this->state(fn (array $attributes) => [
+            'login' => LoginKind::LeavingUser->value,
+        ]);
+        $factory->joinsResidents = false;
+
+        return $factory;
     }
 }

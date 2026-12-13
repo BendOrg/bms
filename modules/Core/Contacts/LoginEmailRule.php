@@ -6,14 +6,14 @@ use Closure;
 use Illuminate\Contracts\Validation\DataAwareRule;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Str;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
 
 /**
- * The log-in rules for a form that sets a level or an email: a log-in needs an email, no two log-ins share
+ * The log-in rules for a form that sets a log-in kind or an email: a log-in needs an email, no two log-ins share
  * one, and an organisation contact never has a log-in. A contact without a log-in may share any email.
  *
- * The level, email and organisation name come from the form when it sends them, else from the contact
+ * The kind (field `login`), email and organisation name come from the form when it sends them, else from the contact
  * being edited (none for a new one). The database's unique login_email index backs this up.
  */
 final class LoginEmailRule implements DataAwareRule, ValidationRule
@@ -36,8 +36,8 @@ final class LoginEmailRule implements DataAwareRule, ValidationRule
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        $level = is_string($this->data['access_level'] ?? null) ? AccessLevel::tryFrom($this->data['access_level']) : null;
-        $level ??= $this->contact?->access_level ?? AccessLevel::None;
+        $kind = is_string($this->data['login'] ?? null) ? LoginKind::tryFrom($this->data['login']) : null;
+        $kind ??= $this->contact?->login ?? LoginKind::None;
 
         $email = array_key_exists('email', $this->data) ? $this->data['email'] : $this->contact?->email;
 
@@ -45,16 +45,16 @@ final class LoginEmailRule implements DataAwareRule, ValidationRule
             ? trim((string) $this->data['organisation_name']) !== ''
             : (bool) $this->contact?->isOrganisation();
 
-        $problem = self::problem(is_string($email) ? $email : null, $level, $organisation, $this->contact?->id);
+        $problem = self::problem(is_string($email) ? $email : null, $kind, $organisation, $this->contact?->id);
         if ($problem !== null) {
             $fail($problem);
         }
     }
 
-    /** The reason a contact cannot have this level with this email, or null when it can. */
-    public static function problem(?string $email, AccessLevel $level, bool $organisation, ?int $ignoreId = null): ?string
+    /** The reason a contact cannot have this kind of log-in with this email, or null when it can. */
+    public static function problem(?string $email, LoginKind $kind, bool $organisation, ?int $ignoreId = null): ?string
     {
-        if ($level === AccessLevel::None) {
+        if ($kind === LoginKind::None) {
             return null;
         }
         if ($organisation) {
@@ -71,7 +71,7 @@ final class LoginEmailRule implements DataAwareRule, ValidationRule
         return null;
     }
 
-    /** The log-in (level not None, not withdrawn) that uses this email, other than the one ignored. */
+    /** The log-in (kind not None, not withdrawn) that uses this email, other than the one ignored. */
     public static function loginWithEmail(string $email, ?int $ignoreId = null): ?Contact
     {
         return Contact::query()

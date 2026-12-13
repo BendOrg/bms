@@ -7,5 +7,5 @@ Hello {{ $name }},
 Choose your password
 </x-mail::button>
 
-The link works once and for {{ $days }} days. If it stops working, ask the secretary for a new one.
+The link works once and for {{ $days }} days. If it stops working, ask a system admin for a new one.
 </x-mail::message>

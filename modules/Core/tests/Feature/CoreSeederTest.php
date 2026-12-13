@@ -3,7 +3,9 @@
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Core\Access\AccessLevel;
+use Modules\Core\Access\LoginKind;
+use Modules\Core\Access\StarterGroups;
+use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
@@ -26,21 +28,24 @@ function seedPassword(): string
 
 beforeEach(fn () => config(['bms.seed_password' => seedPassword()]));
 
-it('makes one log-in for each access level except Former resident, and no other contacts', function () {
+it('makes the starter groups and one log-in in each, the Finance Team one a system admin, and no other contacts', function () {
     $this->seed(CoreSeeder::class);
 
-    // Nobody starts as a former resident: the nightly job sets that level when someone leaves.
-    foreach (AccessLevel::invitable() as $level) {
-        $email = str_replace('_', '-', $level->value).'@example.test';
-        expect(Contact::where('email', $email)->where('access_level', $level->value)->count())->toBe(1);
+    // Nobody starts as a leaving user: the nightly job sets that when someone leaves.
+    foreach (StarterGroups::all() as $group) {
+        $user = Contact::where('email', "{$group['key']}@example.test")->sole();
+        $kind = $group['key'] === 'finance-team' ? LoginKind::SystemAdmin : LoginKind::User;
+        expect($user->login)->toBe($kind)
+            ->and(AccessGroup::query()->where('key', $group['key'])->sole()->members()->pluck('contact_id')->all())->toBe([$user->id]);
     }
-    expect(Contact::count())->toBe(count(AccessLevel::invitable()));
+    expect(Contact::count())->toBe(7)
+        ->and(AccessGroup::count())->toBe(7);
 });
 
 it('seeds an accepted version of each settings policy, and leaves the register and work hours empty', function () {
     $this->seed(DatabaseSeeder::class);
 
-    expect(Contact::count())->toBe(count(AccessLevel::invitable()));
+    expect(Contact::count())->toBe(7);
     expect(Lot::count())->toBe(0);
     expect(PolicySetting::count())->toBe(0);
     expect(Project::count())->toBe(0);
@@ -59,7 +64,7 @@ it('seeds an accepted version of each settings policy, and leaves the register a
 it('shows a seeded log-in the work-hours page straight after the default seed', function () {
     $this->seed(DatabaseSeeder::class);
 
-    $this->actingAs(Contact::where('email', 'neighbour@example.test')->firstOrFail())
+    $this->actingAs(Contact::where('email', 'residents@example.test')->firstOrFail())
         ->get('/work-hours')->assertOk()->assertDontSee('No policy setting');
 });
 
@@ -81,7 +86,8 @@ it('builds the made-up register and work hours on request', function () {
     $this->seed(DatabaseSeeder::class);
     $this->seed(DemoSeeder::class);
 
-    expect(Contact::where('access_level', 'neighbour')->count())->toBe(22);
+    // The Residents' seeded log-in, the 20 made-up residents and the off-site carer.
+    expect(AccessGroup::query()->where('key', 'residents')->sole()->members()->count())->toBe(22);
     expect(Lot::count())->toBe(12);
     expect(Project::count())->toBeGreaterThan(0);
 });
@@ -95,7 +101,7 @@ it('builds the made-up contacts on request', function () {
     $person = Contact::whereNull('organisation_name')->where('first_name', 'Made-up Contact')->firstOrFail();
     expect(LotOwner::where('contact_id', $org->id)->count())->toBe(1)
         ->and($org->email)->toBe($person->email)
-        ->and($org->access_level)->toBe(AccessLevel::None);
+        ->and($org->login)->toBe(LoginKind::None);
 
     // A child with two carers, one of them off Bend.
     $child = Contact::where('first_name', 'Made-up Child')->firstOrFail();
@@ -110,8 +116,8 @@ it('builds the made-up contacts on request', function () {
         ->and($carer->hasLogin())->toBeTrue()
         ->and(Occupancy::where('contact_id', $carer->id)->count())->toBe(0);
 
-    // A former resident who can still sign in, with the day they left.
-    $former = Contact::where('access_level', 'former_resident')->firstOrFail();
+    // A leaving user who can still sign in, with the day they left.
+    $former = Contact::where('login', 'leaving_user')->firstOrFail();
     expect($former->active)->toBeTrue()->and($former->left_on)->not->toBeNull()
         ->and($former->email)->toEndWith('@example.test');
 });
@@ -168,9 +174,9 @@ it('writes audit entries for the seeded log-ins', function () {
 it('shows the right links on the home page', function () {
     $this->seed(CoreSeeder::class);
 
-    $this->actingAs(Contact::where('email', 'treasurer@example.test')->first())->get('/')
+    $this->actingAs(Contact::where('email', 'finance-team@example.test')->first())->get('/')
         ->assertSee('href="/contacts"', false)->assertDontSee('Log-ins')->assertSee('Policies')->assertSee('Audit trail');
 
-    $this->actingAs(Contact::where('email', 'house-sitter@example.test')->first())->get('/')
+    $this->actingAs(Contact::where('email', 'house-sitters@example.test')->first())->get('/')
         ->assertDontSee('href="/contacts"', false)->assertDontSee('Policies')->assertDontSee('Audit trail');
 });

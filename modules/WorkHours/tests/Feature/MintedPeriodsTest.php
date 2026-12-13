@@ -3,13 +3,14 @@
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
-use Modules\Core\Access\AccessLevel;
+use Illuminate\Support\Facades\Route;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Settings\PolicySettings;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Models\WhPeriod;
+use Modules\WorkHours\Obligations\NoPeriodBefore;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodMinter;
 use Modules\WorkHours\Obligations\PeriodTooFarAhead;
@@ -107,7 +108,7 @@ it('has no period before the first version', function () {
 
 it('refuses hours dated before the first version', function () {
     $this->travelTo(CarbonImmutable::parse('2016-07-05 09:00'));
-    $user = Contact::factory()->level(AccessLevel::Neighbour)->create(['details_confirmed_at' => now()]);
+    $user = Contact::factory()->inGroup('residents')->create(['details_confirmed_at' => now()]);
     $task = Task::factory()->approved()->create();
 
     $this->actingAs($user)
@@ -133,7 +134,7 @@ it('leaves a stored period alone when a later version is withdrawn', function ()
 
 it('mints a period once however often it is asked for, with BMS as the actor', function () {
     $this->travelTo(CarbonImmutable::parse('2027-02-10 09:00'));
-    $this->actingAs(Contact::factory()->level(AccessLevel::Neighbour)->create());
+    $this->actingAs(Contact::factory()->inGroup('residents')->create());
     $minter = app(PeriodMinter::class);
 
     $one = $minter->periodFor(CarbonImmutable::parse('2027-02-10'));
@@ -170,7 +171,7 @@ it('mints today\'s period from the nightly command', function () {
 
 it('names the version on the period page', function () {
     $this->travelTo(CarbonImmutable::parse('2027-02-10 09:00'));
-    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create(['details_confirmed_at' => now()]);
+    $treasurer = Contact::factory()->inGroup('finance-team')->create(['details_confirmed_at' => now()]);
 
     $this->actingAs($treasurer)->get('/work-hours/periods/2027-01-01')
         ->assertOk()
@@ -180,7 +181,7 @@ it('names the version on the period page', function () {
 
 it('names the policy by its current title on the period page', function () {
     $this->travelTo(CarbonImmutable::parse('2027-02-10 09:00'));
-    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create(['details_confirmed_at' => now()]);
+    $treasurer = Contact::factory()->inGroup('finance-team')->create(['details_confirmed_at' => now()]);
     $policy = firstWcVersion()->policy;
     $policy->title = 'Made-up Work Policy';
     $policy->save();
@@ -193,7 +194,7 @@ it('names the policy by its current title on the period page', function () {
 
 it('shows no previous link on the first period', function () {
     $this->travelTo(CarbonImmutable::parse('2016-08-10 09:00'));
-    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create(['details_confirmed_at' => now()]);
+    $treasurer = Contact::factory()->inGroup('finance-team')->create(['details_confirmed_at' => now()]);
 
     $this->actingAs($treasurer)->get('/work-hours/periods/2016-07-01')
         ->assertOk()
@@ -218,13 +219,13 @@ it('has no period more than 24 months ahead, and answers that quickly', function
 
 it('answers 404 for a period page far ahead', function () {
     $this->travelTo(CarbonImmutable::parse('2027-02-10 09:00'));
-    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create(['details_confirmed_at' => now()]);
+    $treasurer = Contact::factory()->inGroup('finance-team')->create(['details_confirmed_at' => now()]);
 
     $this->actingAs($treasurer)->get('/work-hours/periods/9999-01-01')->assertNotFound();
 });
 
 it('makes no promise about Policies on a page that a policy version cannot mend', function () {
-    Illuminate\Support\Facades\Route::middleware('web')->get('/test-no-period', fn () => throw new Modules\WorkHours\Obligations\NoPeriodBefore('Made-up: no period yet.'));
+    Route::middleware('web')->get('/test-no-period', fn () => throw new NoPeriodBefore('Made-up: no period yet.'));
 
     $this->get('/test-no-period')
         ->assertStatus(503)

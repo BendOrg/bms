@@ -1,6 +1,8 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Core\Http\Controllers\AccessGroupController;
+use Modules\Core\Http\Controllers\AccessGroupMemberController;
 use Modules\Core\Http\Controllers\AuditTrailController;
 use Modules\Core\Http\Controllers\IpBlockController;
 use Modules\Core\Http\Controllers\LoginController;
@@ -35,6 +37,16 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/audit', [AuditTrailController::class, 'index']);
     Route::get('/audit.csv', [AuditTrailController::class, 'csv']);
+
+    Route::get('/access-groups', [AccessGroupController::class, 'index'])->name('access-groups.index');
+    Route::post('/access-groups', [AccessGroupController::class, 'store'])->name('access-groups.store');
+    Route::get('/access-groups/{group}', [AccessGroupController::class, 'show'])->name('access-groups.show');
+    Route::patch('/access-groups/{group}', [AccessGroupController::class, 'update'])->name('access-groups.update');
+    Route::post('/access-groups/{group}/withdraw', [AccessGroupController::class, 'withdraw'])->name('access-groups.withdraw');
+    Route::post('/access-groups/{group}/tick', [AccessGroupController::class, 'tick'])->name('access-groups.tick');
+    Route::post('/access-groups/{group}/untick', [AccessGroupController::class, 'untick'])->name('access-groups.untick');
+    Route::post('/access-groups/{group}/members', [AccessGroupMemberController::class, 'add'])->name('access-groups.members.add');
+    Route::post('/access-groups/{group}/members/remove', [AccessGroupMemberController::class, 'remove'])->name('access-groups.members.remove');
 
     Route::get('/ip-blocks', [IpBlockController::class, 'index']);
     Route::post('/ip-blocks/{block}/lift', [IpBlockController::class, 'lift']);

@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Group;
@@ -25,7 +24,8 @@ class RecordController extends Controller
         $user = $request->user();
         $forOthers = Gate::forUser($user)->allows('record-for-others');
         $person = $user;
-        abort_if($user->access_level === AccessLevel::Auditor, 403);
+        // Someone who neither records their own hours nor anyone else's (the auditor) gets no form.
+        abort_unless($forOthers || Gate::forUser($user)->allows('record-own-hours'), 403);
 
         $today = CarbonImmutable::now()->startOfDay();
         $thisPeriod = (new PeriodCalendar($settings))->containing($today);

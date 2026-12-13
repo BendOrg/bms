@@ -12,11 +12,15 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Modules\Core\Access\Abilities;
+use Modules\Core\Access\AbilityRegistry;
+use Modules\Core\Access\Access;
 use Modules\Core\Console\Backup;
 use Modules\Core\Console\CheckAuditTrail;
 use Modules\Core\Console\FirstLogin;
 use Modules\Core\Console\LiftIpBlock;
+use Modules\Core\Console\MakeSystemAdmin;
 use Modules\Core\Http\Middleware\ModuleOn;
+use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Policies\PolicyDefinition;
 use Modules\Core\Policies\PolicyRegistry;
@@ -29,6 +33,8 @@ class CoreServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->singleton(AbilityRegistry::class);
+        $this->app->singleton(Access::class);
         $this->app->singleton(PolicyRegistry::class);
         $this->app->singleton(SettingRegistry::class);
         $this->app->singleton(ModuleRegistry::class);
@@ -36,21 +42,31 @@ class CoreServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        Abilities::register();
+        Abilities::register($this->app->make(AbilityRegistry::class));
 
         $this->app->make(PolicyRegistry::class)->declare(
             new PolicyDefinition('bms-application', 'core', 'BMS Application Policy'),
         );
 
-        // A switched-off module refuses its own abilities; everything else is left to the other gates.
+        // The one central check. A switched-off module refuses its abilities and object rules to everyone;
+        // an object rule then runs its own Gate::define, for system admins too; a tickable ability is
+        // granted to a system admin, else to whoever is in a current group that has it ticked.
         Gate::before(function (?Authenticatable $user, string $ability) {
-            foreach (app(ModuleRegistry::class)->all() as $module) {
-                if (in_array($ability, $module->abilities, true) && ! app(ModuleRegistry::class)->isOn($module->key)) {
-                    return false;
-                }
+            $definition = app(AbilityRegistry::class)->get($ability);
+            if ($definition === null) {
+                return null;
+            }
+            if (! app(ModuleRegistry::class)->isOn($definition->module)) {
+                return false;
+            }
+            if ($definition->objectRule) {
+                return null;
+            }
+            if (! $user instanceof Contact) {
+                return false;
             }
 
-            return null;
+            return $user->isSystemAdmin() || in_array($ability, app(Access::class)->abilitiesOf($user), true);
         });
         Blade::if('module', fn (string $key) => app(ModuleRegistry::class)->isOn($key));
         Route::aliasMiddleware('module', ModuleOn::class);
@@ -59,7 +75,7 @@ class CoreServiceProvider extends ServiceProvider
         Markdown::withSecuredEncoding();
 
         if ($this->app->runningInConsole()) {
-            $this->commands([CheckAuditTrail::class, Backup::class, FirstLogin::class, LiftIpBlock::class]);
+            $this->commands([CheckAuditTrail::class, Backup::class, FirstLogin::class, LiftIpBlock::class, MakeSystemAdmin::class]);
         }
 
         // Coarse per-IP cap on log-in posts, so rotating emails cannot grow the audit trail without bound.

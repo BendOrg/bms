@@ -4,6 +4,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
+use Modules\Core\Access\AbilityDefinition;
+use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\ModuleSwitch;
@@ -15,7 +17,11 @@ uses(RefreshDatabase::class);
 function testModule(): ModuleRegistry
 {
     $registry = app(ModuleRegistry::class);
-    $registry->define(new ModuleDefinition('test', 'Test module', 'For tests.', [], ['test-ability'], []));
+    $registry->define(new ModuleDefinition('test', 'Test module', 'For tests.', [], []));
+    $abilities = app(AbilityRegistry::class);
+    if ($abilities->get('test-ability') === null) {
+        $abilities->add(new AbilityDefinition('test-ability', 'test', 'Test ability', 'For tests.', false, objectRule: true));
+    }
 
     return $registry;
 }
@@ -76,7 +82,7 @@ it('never edits or deletes a switch', function () {
 it("refuses an off module's abilities and leaves others alone", function () {
     $registry = testModule();
     Gate::define('test-ability', fn () => true);
-    $user = Contact::factory()->create(['access_level' => 'treasurer']);
+    $user = Contact::factory()->inGroup('finance-team')->create();
     $this->actingAs($user);
 
     expect(Gate::allows('test-ability'))->toBeTrue();
@@ -84,7 +90,7 @@ it("refuses an off module's abilities and leaves others alone", function () {
     $registry->switchTo('test', false, 'Why');
 
     expect(Gate::allows('test-ability'))->toBeFalse()
-        ->and(Gate::allows('view-settings'))->toBeTrue();
+        ->and(Gate::allows('view-modules'))->toBeTrue();
 
     $registry->switchTo('test', true, 'Back');
     expect(Gate::allows('test-ability'))->toBeTrue();

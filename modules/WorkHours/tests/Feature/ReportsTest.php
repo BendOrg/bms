@@ -2,7 +2,6 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Group;
@@ -26,9 +25,9 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 
-function rpUser(AccessLevel $level): Contact
+function rpUser(string $level): Contact
 {
-    return Contact::factory()->level($level)->create();
+    return Contact::factory()->inGroup($level)->create();
 }
 
 function rpPerson(string $first, string $last): Contact
@@ -67,7 +66,7 @@ function rpScene(): array
 it('totals the hours on unapproved tasks with each task, its hours and people', function () {
     rpScene();
 
-    $this->actingAs(rpUser(AccessLevel::Secretary))->get('/work-hours/periods/2027-01-01/unapproved')
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/unapproved')
         ->assertOk()
         ->assertSeeInOrder(['Hours on unapproved tasks', '53'])
         ->assertSeeInOrder(['Gardens', 'Prune the trees', 'Orchard', '33', '2'])
@@ -85,13 +84,13 @@ it('leaves withdrawn entries and withdrawn tasks out of the unapproved total', f
     $task->withdraw('Mistake');
     Entry::query()->where('hours', 30)->first()->withdraw('Wrong');
 
-    $this->actingAs(rpUser(AccessLevel::Auditor))->get('/work-hours/periods/2027-01-01/unapproved')
+    $this->actingAs(rpUser('auditors'))->get('/work-hours/periods/2027-01-01/unapproved')
         ->assertOk()->assertSeeInOrder(['Hours on unapproved tasks', '23']);
 });
 
 it('names no person on either page', function () {
     rpScene();
-    $user = rpUser(AccessLevel::Treasurer);
+    $user = rpUser('finance-team');
 
     foreach (['unapproved', 'summary'] as $page) {
         $html = $this->actingAs($user)->get("/work-hours/periods/2027-01-01/{$page}")->assertOk()->getContent();
@@ -103,12 +102,12 @@ it('names no person on either page', function () {
 });
 
 it('lets the Secretary and Auditor read both pages and keeps others out', function () {
-    foreach ([AccessLevel::Secretary, AccessLevel::Auditor, AccessLevel::Treasurer, AccessLevel::Bookkeeper] as $level) {
+    foreach (['admin-team', 'auditors', 'finance-team', 'bookkeepers'] as $level) {
         foreach (['unapproved', 'summary'] as $page) {
             $this->actingAs(rpUser($level))->get("/work-hours/periods/2027-01-01/{$page}")->assertOk();
         }
     }
-    foreach ([AccessLevel::Neighbour, AccessLevel::Convenor] as $level) {
+    foreach (['residents', 'convenors'] as $level) {
         foreach (['unapproved', 'summary'] as $page) {
             $this->actingAs(rpUser($level))->get("/work-hours/periods/2027-01-01/{$page}")->assertForbidden();
         }
@@ -116,8 +115,8 @@ it('lets the Secretary and Auditor read both pages and keeps others out', functi
 });
 
 it('gives 404 for a start that is not a period', function () {
-    $this->actingAs(rpUser(AccessLevel::Secretary))->get('/work-hours/periods/2027-02-01/summary')->assertNotFound();
-    $this->actingAs(rpUser(AccessLevel::Secretary))->get('/work-hours/periods/nonsense/unapproved')->assertNotFound();
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-02-01/summary')->assertNotFound();
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/nonsense/unapproved')->assertNotFound();
 });
 
 it('shows a summary that matches the overview totals, with hours per group', function () {
@@ -135,7 +134,7 @@ it('shows a summary that matches the overview totals, with hours per group', fun
 
     expect($totals['owed'])->toBe(20.0)->and($totals['done'])->toBe(6.0)->and($totals['short'])->toBe(14.0);
 
-    $this->actingAs(rpUser(AccessLevel::Secretary))->get('/work-hours/periods/2027-01-01/summary')
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')
         ->assertOk()
         ->assertSeeInOrder(['Hours owed', '20', 'Hours done', '6', 'Hours short', '14', 'Lots short', '1', 'To invoice', '$350.00'])
         ->assertSeeInOrder(['Hours done by group', 'Gardens', '6'])
@@ -150,7 +149,7 @@ it('shows a summary that matches the overview totals, with hours per group', fun
 it('hides the invoice figures on the summary when billing is off', function () {
     RulesFixture::save(['wh.billing_on' => 'no'], '2027-01-01');
 
-    $this->actingAs(rpUser(AccessLevel::Secretary))->get('/work-hours/periods/2027-01-01/summary')
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')
         ->assertOk()->assertDontSee('To invoice')->assertDontSee('Lots short');
 });
 
@@ -159,7 +158,7 @@ it('escapes group, project and task names', function () {
     $task = Task::factory()->state(['approved_by' => null, 'approved_at' => null, 'name' => '<u>Task</u>'])->create(['project_id' => $project->id]);
     rpHours($task, rpPerson('Cy', 'Quux'), 2);
 
-    $html = $this->actingAs(rpUser(AccessLevel::Secretary))->get('/work-hours/periods/2027-01-01/unapproved')->assertOk()->getContent();
+    $html = $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/unapproved')->assertOk()->getContent();
     expect($html)->toContain('&lt;b&gt;Grp&lt;/b&gt;')->and($html)->not->toContain('<b>Grp</b>')
         ->and($html)->toContain('&lt;u&gt;Task&lt;/u&gt;')->and($html)->toContain('&lt;i&gt;Proj&lt;/i&gt;');
 });
@@ -167,28 +166,28 @@ it('escapes group, project and task names', function () {
 it('puts the unapproved link and total on the overview for those who may see reports', function () {
     rpScene();
 
-    $this->actingAs(rpUser(AccessLevel::Bookkeeper))->get('/work-hours/periods/2027-01-01')
+    $this->actingAs(rpUser('bookkeepers'))->get('/work-hours/periods/2027-01-01')
         ->assertOk()
         ->assertSee('/work-hours/periods/2027-01-01/unapproved', false)
         ->assertSeeInOrder(['Hours on unapproved tasks', '53'])
         ->assertSee('data-print', false);
 
-    $this->actingAs(rpUser(AccessLevel::Auditor))->get('/work-hours/periods/2027-01-01')->assertOk()->assertSee('/unapproved', false);
+    $this->actingAs(rpUser('auditors'))->get('/work-hours/periods/2027-01-01')->assertOk()->assertSee('/unapproved', false);
 });
 
 it('gives the Secretary a GM reports link that opens the current period\'s summary', function () {
-    $secretary = rpUser(AccessLevel::Secretary);
+    $secretary = rpUser('admin-team');
 
     $this->actingAs($secretary)->get('/')->assertSee('href="/work-hours/reports"', false);
     $this->actingAs($secretary)->get('/work-hours/reports')->assertRedirect('/work-hours/periods/2027-01-01/summary');
-    $this->actingAs(rpUser(AccessLevel::Neighbour))->get('/work-hours/reports')->assertForbidden();
-    $this->actingAs(rpUser(AccessLevel::Neighbour))->get('/')->assertDontSee('href="/work-hours/reports"', false);
+    $this->actingAs(rpUser('residents'))->get('/work-hours/reports')->assertForbidden();
+    $this->actingAs(rpUser('residents'))->get('/')->assertDontSee('href="/work-hours/reports"', false);
 });
 
 it('tells the meeting that hours on unapproved tasks count already', function () {
     rpScene();
 
-    $this->actingAs(rpUser(AccessLevel::Secretary))->get('/work-hours/periods/2027-01-01/unapproved')
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/unapproved')
         ->assertOk()
         ->assertSee('Hours on these tasks count already. Approval only records that a convenor looked at the task.')
         ->assertDontSee('count towards nobody');
@@ -199,11 +198,11 @@ it('lets the Treasurer follow an unapproved task to its entries in the period, f
     $prune = Task::query()->where('name', 'Prune the trees')->sole();
     $struck = Entry::factory()->create(['task_id' => $prune->id, 'worker_contact_id' => $bob->id, 'credit_contact_id' => $ann->id, 'hours' => 4, 'work_date' => '2027-01-12']);
     $struck->withdraw('Made-up: entered twice');
-    $treasurer = rpUser(AccessLevel::Treasurer);
+    $treasurer = rpUser('finance-team');
 
     $report = $this->actingAs($treasurer)->get('/work-hours/periods/2027-01-01/unapproved')->assertOk()->getContent();
     expect($report)->toMatch('#<a href="/work-hours/periods/2027-01-01/tasks/'.$prune->id.'" class="print:hidden[^"]*">Prune the trees</a>#');
-    $this->actingAs(rpUser(AccessLevel::Secretary))->get('/work-hours/periods/2027-01-01/unapproved')
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/unapproved')
         ->assertDontSee('/work-hours/periods/2027-01-01/tasks/', false);
 
     $this->actingAs($treasurer)->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)
@@ -214,7 +213,7 @@ it('lets the Treasurer follow an unapproved task to its entries in the period, f
         ->assertSee('line-through')
         ->assertDontSee('10 Dec 2026');
 
-    $this->actingAs(rpUser(AccessLevel::Auditor))->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertOk();
-    $this->actingAs(rpUser(AccessLevel::Secretary))->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertForbidden();
-    $this->actingAs(rpUser(AccessLevel::Neighbour))->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertForbidden();
+    $this->actingAs(rpUser('auditors'))->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertOk();
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertForbidden();
+    $this->actingAs(rpUser('residents'))->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertForbidden();
 });
