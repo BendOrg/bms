@@ -37,6 +37,9 @@ class RegisterPersonalData implements PersonalData
             new ContactReference('policy_signatures', 'contact_id', ContactReference::KEPT),
             new ContactReference('carer_links', 'contact_id', ContactReference::KEPT),
             new ContactReference('carer_links', 'carer_contact_id', ContactReference::KEPT),
+            new ContactReference('owner_changes', 'owner_contact_id', ContactReference::KEPT),
+            new ContactReference('owner_changes', 'contact_id', ContactReference::KEPT),
+            new ContactReference('owner_changes', 'checked_by', ContactReference::ACTOR),
             new ContactReference('final_accounts', 'done_by', ContactReference::ACTOR),
             new ContactReference('policy_signatures', 'recorded_by', ContactReference::ACTOR),
         ];

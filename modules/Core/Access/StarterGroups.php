@@ -57,6 +57,7 @@ final class StarterGroups
         'view-removals' => [self::ADMIN, self::FINANCE, self::AUDITORS],
         'view-roll' => [self::ADMIN, self::FINANCE, self::AUDITORS],
         'view-register' => [self::FINANCE, self::BOOKKEEPERS, self::ADMIN, self::CONVENORS, self::AUDITORS],
+        'manage-own-tenancies' => [self::RESIDENTS],
         'edit-register' => [self::FINANCE, self::ADMIN],
         'record-signatures' => [self::FINANCE, self::ADMIN],
         'view-contacts' => [self::FINANCE, self::BOOKKEEPERS, self::ADMIN, self::AUDITORS],

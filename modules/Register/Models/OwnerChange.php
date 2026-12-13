@@ -1,0 +1,106 @@
+<?php
+
+namespace Modules\Register\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Models\Contact;
+
+/** One thing an owner did to the tenancies on their lot, kept for the Admin Team to check. */
+class OwnerChange extends Model
+{
+    use RecordsAudit;
+
+    /** Kind key => label. */
+    public const KINDS = [
+        'moved_in' => 'Moved a tenant in',
+        'moved_out' => 'Moved a tenant out',
+        'withdrew' => 'Withdrew a tenant stay',
+        'managing_agent' => 'Changed a managing agent',
+        'looked_up' => 'Looked up an email',
+        'refused' => 'Was refused a look-up',
+    ];
+
+    protected $table = 'owner_changes';
+
+    protected $guarded = [];
+
+    protected string $auditModule = 'register';
+
+    protected function casts(): array
+    {
+        return ['checked_at' => 'datetime'];
+    }
+
+    public static function record(Lot $lot, Contact $owner, string $kind, ?Occupancy $occupancy = null, ?Contact $person = null): self
+    {
+        $change = new self;
+        $change->lot_id = $lot->id;
+        $change->owner_contact_id = $owner->id;
+        $change->kind = $kind;
+        $change->occupancy_id = $occupancy?->id;
+        $change->contact_id = $person?->id;
+        $change->save();
+
+        return $change;
+    }
+
+    /** The first check stands; a second does nothing. */
+    public function markChecked(Contact $by): void
+    {
+        if ($this->checked_at !== null) {
+            return;
+        }
+        $this->checked_by = $by->id;
+        $this->checked_at = now();
+        $this->save();
+    }
+
+    /** @param Builder<self> $query */
+    public function scopeUnchecked(Builder $query): void
+    {
+        $query->whereNull('checked_at');
+    }
+
+    /** No names: the kind and the lot say enough. */
+    public function auditSummary(string $action): string
+    {
+        if ($action === 'update' && $this->wasChanged('checked_at')) {
+            return 'Owner change #'.$this->getKey().' checked';
+        }
+
+        return 'Owner change #'.$this->getKey().': '.$this->kind.' on lot #'.$this->lot_id;
+    }
+
+    /** @return BelongsTo<Lot, $this> */
+    public function lot(): BelongsTo
+    {
+        return $this->belongsTo(Lot::class);
+    }
+
+    /** @return BelongsTo<Contact, $this> */
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class, 'owner_contact_id');
+    }
+
+    /** @return BelongsTo<Occupancy, $this> */
+    public function occupancy(): BelongsTo
+    {
+        return $this->belongsTo(Occupancy::class);
+    }
+
+    /** @return BelongsTo<Contact, $this> */
+    public function person(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class, 'contact_id');
+    }
+
+    /** @return BelongsTo<Contact, $this> */
+    public function checker(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class, 'checked_by');
+    }
+}
