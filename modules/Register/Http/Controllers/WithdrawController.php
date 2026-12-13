@@ -10,10 +10,10 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\ElectricityAgreement;
-use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\PolicySignature;
+use Modules\Register\Register\Moves;
 
 /**
  * Wrong entries are withdrawn with a reason (ruling 1), never deleted. An occupancy, an ownership or an
@@ -28,16 +28,7 @@ class WithdrawController extends Controller
         Gate::authorize('edit-register');
         $reason = $this->reason($request);
 
-        $withdrawn = DB::transaction(function () use ($occupancy, $reason) {
-            $fresh = Occupancy::current()->with(['contact', 'household'])->lockForUpdate()->findOrFail($occupancy);
-            $open = FinalAccount::current()->where('occupancy_id', $fresh->id)->whereNull('done_on')->lockForUpdate()->get();
-            foreach ($open as $final) {
-                $final->withdraw($reason);
-            }
-            $fresh->withdraw($reason);
-
-            return $fresh;
-        }, 3);
+        $withdrawn = app(Moves::class)->withdrawStay($occupancy, $reason);
 
         return redirect("/register/lots/{$withdrawn->household->lot_id}")
             ->with('status', "{$withdrawn->contact->name} in {$withdrawn->household->label} is withdrawn.");
