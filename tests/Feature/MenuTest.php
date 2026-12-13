@@ -19,7 +19,7 @@ function block_an_address(): void
 
 it('shows a treasurer Admin with policies, audit trail, modules and blocked addresses', function () {
     menu_page('finance-team')
-        ->assertSee('Admin')
+        ->assertSee('>Admin <span aria-hidden="true">', false)
         ->assertSee('href="/policies"', false)
         ->assertSee('href="/audit"', false)
         ->assertSee('href="/modules"', false)
@@ -28,8 +28,9 @@ it('shows a treasurer Admin with policies, audit trail, modules and blocked addr
 });
 
 it('shows a neighbour no Admin fold-out at all', function () {
+    // The fold-out's own label; the page text may name the Admin Team.
     menu_page('residents')
-        ->assertDontSee('Admin')
+        ->assertDontSee('>Admin <span aria-hidden="true">', false)
         ->assertDontSee('href="/policies"', false)
         ->assertDontSee('href="/ip-blocks"', false);
 });
