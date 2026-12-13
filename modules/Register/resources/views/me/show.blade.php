@@ -139,7 +139,7 @@
             <div class="flex flex-col gap-3 text-sm">
                 @if ($removalRequest)
                     <p>{{ $isSelf ? 'Your' : 'The' }} request is number {{ $removalRequest->id }}. @if ($removalRequest->status === 'waiting') It is confirmed; the rest is wiped when the bills are settled and the roll keeping period has passed. @else An officer will deal with it. @endif</p>
-                    @if (in_array($removalRequest->status, ['asked', 'prepared'], true))
+                    @if ($mayWithdrawRemoval && in_array($removalRequest->status, ['asked', 'prepared'], true))
                         <form method="POST" action="/removals/{{ $removalRequest->id }}/withdraw" class="flex flex-wrap items-end gap-2">
                             @csrf
                             <x-input name="reason" label="Changed your mind? Say why" required maxlength="200" :error="$errors->first('reason')" />

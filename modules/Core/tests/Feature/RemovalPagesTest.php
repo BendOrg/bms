@@ -5,6 +5,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Privacy\PersonalDataRegistry;
+use Modules\Core\Privacy\Removals;
 use Modules\Register\Models\CarerLink;
 use Tests\Support\PolicyFixture;
 
@@ -20,11 +21,11 @@ function rmPagePerson(): Contact
     return Contact::factory()->create(['first_name' => 'Zebedee', 'last_name' => 'Quux', 'email' => 'zq@example.test']);
 }
 
-function rmPageRequest(Contact $person, string $status = 'asked', ?Contact $preparer = null): RemovalRequest
+function rmPageRequest(Contact $person, string $status = 'asked', ?Contact $preparer = null, ?Contact $askedBy = null): RemovalRequest
 {
     $request = new RemovalRequest;
     $request->forceFill([
-        'contact_id' => $person->id, 'asked_at' => now(), 'asked_how' => 'on_page', 'asked_by' => $person->id,
+        'contact_id' => $person->id, 'asked_at' => now(), 'asked_how' => 'on_page', 'asked_by' => ($askedBy ?? $person)->id,
         'status' => $status, 'prepared_by' => $preparer?->id, 'prepared_at' => $preparer ? now() : null,
     ])->save();
 
@@ -97,21 +98,37 @@ it('shows a refused ask on My details', function () {
     $this->followingRedirects()->from('/me')->post('/me/removal')->assertSee('There is already an open request');
 });
 
-it('lets a current carer withdraw, and refuses an ended carer for both asking and withdrawing', function () {
+it('lets a current carer withdraw what they asked, and refuses an ended carer for both asking and withdrawing', function () {
     $carer = Contact::factory()->create();
     $child = Contact::factory()->child($carer)->create();
-    $request = rmPageRequest($child);
+    $request = rmPageRequest($child, askedBy: $carer);
 
-    $this->actingAs($carer)->post("/removals/{$request->id}/withdraw", ['reason' => 'Asked by mistake'])->assertRedirect();
+    $this->actingAs($carer)->get("/me?person={$child->id}")->assertOk()->assertSee('Withdraw the request');
+    $this->post("/removals/{$request->id}/withdraw", ['reason' => 'Asked by mistake'])->assertRedirect();
     expect($request->fresh()->status)->toBe('withdrawn');
 
     $former = Contact::factory()->create();
     $other = Contact::factory()->create();
     CarerLink::factory()->create(['contact_id' => $other->id, 'carer_contact_id' => $former->id, 'from' => '2020-01-01', 'to' => '2021-01-01']);
-    $open = rmPageRequest($other);
+    $open = rmPageRequest($other, askedBy: $former);
     $this->actingAs($former)->post("/contacts/{$other->id}/removal")->assertForbidden();
     $this->post("/removals/{$open->id}/withdraw", ['reason' => 'Changed my mind'])->assertForbidden();
     expect($open->fresh()->status)->toBe('asked');
+});
+
+it('keeps a carer from withdrawing what the person asked for themselves', function () {
+    $carer = Contact::factory()->create();
+    $child = Contact::factory()->child($carer)->create();
+    $request = rmPageRequest($child);
+
+    $this->actingAs($carer)->get("/me?person={$child->id}")->assertOk()->assertDontSee('Withdraw the request');
+    $this->post("/removals/{$request->id}/withdraw", ['reason' => 'Not what we want'])->assertForbidden();
+    expect($request->fresh()->status)->toBe('asked');
+
+    expect(Removals::mayWithdraw($request, $child))->toBeTrue();
+    $officer = Contact::factory()->inGroup('admin-team')->create();
+    $this->actingAs($officer)->post("/removals/{$request->id}/withdraw", ['reason' => 'Asked by mistake'])->assertRedirect();
+    expect($request->fresh()->status)->toBe('withdrawn');
 });
 
 it('lets a carer ask for the person they look after', function () {

@@ -204,10 +204,8 @@ class Removals
     /** Withdraws a request that is not confirmed yet (the person changed their mind, or asked by mistake). */
     public function withdraw(RemovalRequest $r, Contact $by, string $reason): void
     {
-        $mayWithdraw = Gate::forUser($by)->allows('remove-personal-data') || (int) $r->contact_id === $by->id
-            || $by->isCarerOf(Contact::query()->findOrFail($r->contact_id));
-        if (! $mayWithdraw) {
-            throw new AuthorizationException('Only the person, someone who looks after them, or an officer may withdraw a removal request.');
+        if (! self::mayWithdraw($r, $by)) {
+            throw new AuthorizationException('Only the person, the carer who asked while they still look after them, or an officer may withdraw a removal request.');
         }
         $reason = trim($reason);
         if ($reason === '') {
@@ -224,6 +222,19 @@ class Removals
             $fresh->withdraw($reason);
             $r->setRawAttributes($fresh->getAttributes(), true);
         });
+    }
+
+    /**
+     * Whether someone may withdraw the request: the person, an officer, or a carer who asked for it and
+     * still looks after the person. A carer never withdraws what the person asked for themselves.
+     */
+    public static function mayWithdraw(RemovalRequest $r, Contact $by): bool
+    {
+        if ((int) $r->contact_id === $by->id || Gate::forUser($by)->allows('remove-personal-data')) {
+            return true;
+        }
+
+        return (int) $r->asked_by === $by->id && $by->isCarerOf(Contact::query()->findOrFail($r->contact_id));
     }
 
     /**
