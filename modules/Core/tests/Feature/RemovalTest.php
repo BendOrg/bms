@@ -288,7 +288,7 @@ it('undoes the whole confirmation when a file will not delete', function () {
         ->and(AuditEntry::query()->where('action', 'confirm')->count())->toBe(0);
 });
 
-it('lifts blocks on the addresses the person used and clears the address', function () {
+it('keeps blocks on the addresses the person used, and wipes what ties an address to them', function () {
     $person = rmPerson();
     DB::table('sessions')->insert(['id' => 'made-up-session', 'user_id' => $person->id, 'ip_address' => '10.0.0.1', 'payload' => '', 'last_activity' => time()]);
     // An address from an audit entry he wrote, not from a session.
@@ -298,31 +298,17 @@ it('lifts blocks on the addresses the person used and clears the address', funct
     request()->server->set('REMOTE_ADDR', '127.0.0.1');
     $fromSession = IpBlock::create(['ip_address' => '10.0.0.1', 'failures' => 10, 'blocked_until' => now()->addHour()]);
     $fromTrail = IpBlock::create(['ip_address' => '10.0.0.2', 'failures' => 10, 'blocked_until' => now()->addHour()]);
-    $lifted = IpBlock::create(['ip_address' => '10.0.0.1', 'failures' => 10, 'blocked_until' => now()->addHour()]);
-    $lifted->withdraw('Lifted by hand');
-    $other = IpBlock::create(['ip_address' => '10.9.9.9', 'failures' => 10, 'blocked_until' => now()->addHour()]);
     $request = rmPrepared($person);
     rmConfirm($request);
 
-    expect($fromSession->fresh()->withdrawal_reason)->toBe("Removal request #{$request->id}")
-        ->and($fromTrail->fresh()->withdrawal_reason)->toBe("Removal request #{$request->id}")
-        ->and($lifted->fresh()->withdrawal_reason)->toBe('Lifted by hand')
-        ->and($other->fresh()->withdrawn_at)->toBeNull()
-        ->and($other->fresh()->ip_address)->toBe('10.9.9.9')
-        ->and(AuditEntry::query()->where('subject_type', $fromSession->getMorphClass())->where('action', 'withdraw')->count())->toBe(3);
-    foreach ([$fromSession, $fromTrail, $lifted] as $block) {
-        expect($block->fresh()->ip_address)->toBeNull();
-    }
-
-    $blockEntries = AuditEntry::query()->where('subject_type', $fromSession->getMorphClass())->pluck('id');
-    expect(AuditEntry::query()->where('subject_type', $fromSession->getMorphClass())->where('summary', "IP block #{$lifted->id}: its address was removed for removal request #{$request->id}.")->count())->toBe(1)
-        ->and(AuditPersonal::query()->whereIn('audit_entry_id', $blockEntries)->whereIn('value', ['10.0.0.1', '10.0.0.2'])->count())->toBe(0)
-        ->and(AuditPersonal::query()->whereIn('audit_entry_id', $blockEntries)->where('value', '10.9.9.9')->count())->toBe(1)
-        ->and(DB::table('audit_personal')->whereIn('value', ['10.0.0.1', '10.0.0.2'])->count())->toBe(0)
+    // The blocks stay in force, address and all: nothing links them to the person any more.
+    expect($fromSession->fresh()->withdrawn_at)->toBeNull()
+        ->and($fromSession->fresh()->ip_address)->toBe('10.0.0.1')
+        ->and($fromTrail->fresh()->withdrawn_at)->toBeNull()
+        ->and($fromTrail->fresh()->ip_address)->toBe('10.0.0.2')
+        ->and(DB::table('sessions')->where('user_id', $person->id)->count())->toBe(0)
+        ->and(AuditPersonal::query()->where('contact_id', $person->id)->where('slot', 'ip')->whereNotNull('value')->count())->toBe(0)
         ->and(ChainCheck::run()->intact)->toBeTrue();
-
-    $finance = Contact::factory()->inGroup('finance-team')->create();
-    $this->actingAs($finance)->get('/ip-blocks')->assertOk()->assertSee('removed')->assertDontSee('10.0.0.1');
 });
 
 it('withdraws the care of the person, so no carer acts for them', function () {
@@ -363,12 +349,12 @@ it('refuses a removed person in the forms that pick someone', function () {
         ->assertSessionHasErrors('carer_contact_id');
 });
 
-it('clears the addresses of failed log-ins and password requests for the person, which have no actor', function () {
+it('clears the addresses of failed log-ins and password requests for the person, and keeps the block they set off', function () {
     $person = rmPerson();
     // A guest typed his email from an address of their own: the email slot is his, the IP slot nobody's.
     auth()->logout();
     request()->server->set('REMOTE_ADDR', '10.0.0.5');
-    AuditTrail::record('core', 'login_failed', 'Failed log-in for {email}.', personal: AuditTrail::emailSlot($person->email));
+    $failed = AuditTrail::record('core', 'login_failed', 'Failed log-in for {email}.', personal: AuditTrail::emailSlot($person->email));
     request()->server->set('REMOTE_ADDR', '10.0.0.6');
     AuditTrail::record('core', 'login_failed', 'Failed log-in for {email}.', personal: AuditTrail::emailSlot('someone-else@example.test'));
     request()->server->set('REMOTE_ADDR', '127.0.0.1');
@@ -376,11 +362,12 @@ it('clears the addresses of failed log-ins and password requests for the person,
     $request = rmPrepared($person);
     rmConfirm($request);
 
-    expect(DB::table('audit_personal')->where('value', '10.0.0.5')->count())->toBe(0)
-        ->and(DB::table('audit_personal')->where('slot', 'ip')->whereNull('contact_id')->whereNull('value')->whereNotNull('digest')->count())->toBeGreaterThanOrEqual(1)
+    $ipSlot = DB::table('audit_personal')->where('audit_entry_id', $failed->id)->where('slot', 'ip')->sole();
+    expect($ipSlot->value)->toBeNull()
+        ->and($ipSlot->digest)->not->toBeNull()
         ->and(DB::table('audit_personal')->where('value', '10.0.0.6')->count())->toBe(1)
-        ->and($block->fresh()->withdrawal_reason)->toBe("Removal request #{$request->id}")
-        ->and($block->fresh()->ip_address)->toBeNull()
+        ->and($block->fresh()->withdrawn_at)->toBeNull()
+        ->and($block->fresh()->ip_address)->toBe('10.0.0.5')
         ->and(ChainCheck::run()->intact)->toBeTrue();
 });
 

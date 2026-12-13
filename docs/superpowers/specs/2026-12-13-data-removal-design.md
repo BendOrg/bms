@@ -41,7 +41,7 @@ When a field is wiped, it is set to null, except the name, which becomes "Remove
 
 *Our call:* a removed contact disappears from every **picker and search** (choosing a member, a carer, a worker; the contacts list and its search), except an officer's list of removals. In **history** (a household's past residents, hours reports, signature lists, past periods, the audit trail) it stays and shows as "Removed person 123", so per-person breakdowns still add up.
 
-Sessions, `password_reset_tokens` and `ip_blocks` rows that hold the person's IP address are cleared too. Nightly backups keep the old data for `backup_keep_days` (30 days); the removal page says so, and nothing else is done about backups.
+Sessions and `password_reset_tokens` are cleared too. `ip_blocks` rows stay as they are, address included, and stay in force (Carsten's call): once the sessions are gone and the trail's IP slots tied to the person are wiped, including the addresses of failed log-ins for their email, nothing links a blocked address to them, and a block set off by wrong passwords against their account may still be holding an attacker back. Nightly backups keep the old data for `backup_keep_days` (30 days); the removal page says so, and nothing else is done about backups.
 
 ## What stops a removal, and how to get past it
 

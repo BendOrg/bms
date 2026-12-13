@@ -232,7 +232,7 @@ If the officers are blocked themselves and nobody logged in can lift the block, 
 php artisan bms:lift-ip-block <address> "<reason>"
 ```
 
-The address is the one on the block, as the audit trail shows it (for IPv6, the `/64` range or any address in it). The command writes an audit entry like the page does. When a person is removed, their address is cleared from any block that holds it, so the address column on the Blocked addresses page can be empty. The block itself stays and lifts as usual.
+The address is the one on the block, as the audit trail shows it (for IPv6, the `/64` range or any address in it). The command writes an audit entry like the page does. Removing a person's data leaves blocks alone: the block keeps its address and stays in force, because once the person's sessions and the trail's links to them are wiped, nothing ties the address to them.
 
 The breached-password check asks Have I Been Pwned for the first five characters of the password's SHA-1 hash, never the password itself. If the service cannot be reached, Laravel lets the password through rather than stopping the resident; the length rule still applies.
 

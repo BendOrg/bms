@@ -12,11 +12,8 @@ use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Audit\PersonalText;
 use Modules\Core\Logins\LastSystemAdmin;
-use Modules\Core\Models\AuditPersonal;
 use Modules\Core\Models\Contact;
-use Modules\Core\Models\IpBlock;
 use Modules\Core\Models\RemovalRequest;
-use Modules\Core\Security\IpGuard;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
 
@@ -301,25 +298,9 @@ class Removals
                 ['login' => $old->value], ['login' => LoginKind::None->value]);
         }
 
-        // Blocks on the addresses the person used would keep their IP: an active one is lifted, and every
-        // one loses its address, in the row and in the entries about it. Blocks hold the address as IpGuard
-        // keeps it (an IPv6 address as its /64).
-        $ips = DB::table('sessions')->where('user_id', $person->id)->whereNotNull('ip_address')->pluck('ip_address')
-            ->merge(AuditPersonal::query()->where('contact_id', $person->id)->where('slot', 'ip')->whereNotNull('value')->pluck('value'))
-            // A failed log-in or password request for the person has no actor, so its address is nobody's.
-            ->merge(PersonalText::ownerlessIpsBeside($person->id))
-            ->map(fn (string $ip) => IpGuard::subject($ip))
-            ->unique()->values()->all();
-        if ($ips !== []) {
-            foreach (IpBlock::query()->whereIn('ip_address', $ips)->orderBy('id')->get() as $block) {
-                if ($block->withdrawn_at === null) {
-                    $block->withdraw("Removal request #{$r->id}");
-                }
-                $block->forgetAddress("removal request #{$r->id}");
-            }
-            // Last, so the entries just written (holding the old address) are wiped too.
-            PersonalText::wipeIpBlockAddresses($ips);
-        }
+        // IP blocks stay as they are, address included: once the sessions go and the trail's slots that tie
+        // an address to the person are wiped (below), nothing links a blocked address to them, and a block
+        // set off by wrong passwords against their account may still be holding an attacker back.
         DB::table('sessions')->where('user_id', $person->id)->delete();
         if ($emails !== []) {
             DB::table('password_reset_tokens')->whereIn('email', $emails)->delete();
