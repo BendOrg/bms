@@ -263,7 +263,7 @@ class Removals
         if ($value === '') {
             return null;
         }
-        if (! ctype_digit($value) || (int) $value < 1) {
+        if (! ctype_digit($value) || (int) $value < 1 || (int) $value > 100) {
             throw new \UnexpectedValueException("Policy setting '".self::SETTING."' is not a whole number of years: '{$value}'.");
         }
 

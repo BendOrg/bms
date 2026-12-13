@@ -61,7 +61,9 @@ class CoreServiceProvider extends ServiceProvider
                 label: "Years to keep a person's roll data after they leave the NA Roll",
                 kind: 'number',
                 help: 'When someone on the NA Roll asks for their data to be removed, their name, email and address stay this many years after they leave the roll. Leave empty until Bend has checked what the Act requires: roll data then waits.',
-                check: fn (string $value): ?string => $value === '' || (ctype_digit($value) && (int) $value >= 1) ? null : 'Give a whole number of years, at least 1, or leave it empty.',
+                // Checked when the draft is saved, so the nightly job never meets a value it cannot read.
+                check: fn (string $value): ?string => $value === '' || (preg_match('/^\d{1,3}$/', $value) === 1 && (int) $value >= 1 && (int) $value <= 100)
+                    ? null : 'Give a whole number of years from 1 to 100, or leave it empty.',
             ),
         );
 

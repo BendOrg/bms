@@ -13,6 +13,7 @@ use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Core\Privacy\Removals;
 use Modules\Core\Seeders\PolicySeeding;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Settings\SettingRegistry;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Tests\Support\PolicyFixture;
@@ -243,4 +244,15 @@ it('keeps the later end when the keeping period is lowered after confirmation', 
     $this->artisan('core:finish-removals')->assertExitCode(0);
 
     expect($request->fresh()->status)->toBe('waiting')->and($request->fresh()->roll_until->toDateString())->toBe('2027-06-30');
+});
+
+it('takes only a blank or a whole number of years from 1 to 100 as the keeping period', function () {
+    $check = app(SettingRegistry::class)->find('core.roll_keep_years')->check;
+
+    foreach (['', '1', '7', '100'] as $fine) {
+        expect($check($fine, '2027-01-01'))->toBeNull();
+    }
+    foreach (['0', '101', '7.5', '-3', 'seven', '1e2', '007000', ' 7x'] as $wrong) {
+        expect($check($wrong, '2027-01-01'))->toBe('Give a whole number of years from 1 to 100, or leave it empty.');
+    }
 });
