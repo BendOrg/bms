@@ -155,7 +155,7 @@ The cron script on the server updates itself from the release at every deploy (s
 
 Contacts replace the log-ins, people and organisations tables. We rewrote the existing migrations instead of adding conversion migrations, so no data carries over and every environment is rebuilt from scratch.
 
-After this release reaches staging, run the staging reset (see "Resetting staging data"). Staging then holds the eight made-up log-ins from `CoreSeeder` and the made-up first versions of the two settings policies, as above. The reset does not run `DemoSeeder`, so the register and work hours are empty and there is no Electricity Agreement.
+After this release reaches staging, run the staging reset (see "Resetting staging data"). Staging then holds the seven starter access groups, the seven made-up log-ins from `CoreSeeder` (one per starter group, Finance Team's also a system admin) and the made-up first versions of the two settings policies, as above. The reset does not run `DemoSeeder`, so the register and work hours are empty and there is no Electricity Agreement.
 
 Production has no reset workflow, and every seeder refuses to run there, so nothing makes a log-in for us. Before go-live, someone with SSH access to the server does this once, in the current release's folder, in this order:
 
