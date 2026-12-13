@@ -161,7 +161,7 @@ class MyDetailsController extends Controller
 
     /**
      * Saves what people change for themselves, or a carer for the person they look after: name,
-     * email, phone, mobile and address, plus group ticks. Log-in, notes and
+     * email, phone, mobile, address and address for service, plus group ticks. Log-in, notes and
      * organisation name stay with the Secretary and are ignored here, whatever the form sends. A
      * field the form did not send is left alone.
      */
@@ -177,6 +177,7 @@ class MyDetailsController extends Controller
             'phone' => ['nullable', 'string', 'max:50'],
             'mobile' => ['nullable', 'string', 'max:50'],
             'address' => ['nullable', 'string', 'max:500'],
+            'address_for_service' => ['nullable', 'string', 'max:500'],
             'groups' => ['nullable', 'array'],
             'groups.*' => ['integer', Rule::exists('groups', 'id')->whereNull('withdrawn_at')],
         ], [
@@ -191,7 +192,7 @@ class MyDetailsController extends Controller
                 $data[$key] = trim((string) $input[$key]);
             }
         }
-        foreach (['phone', 'mobile', 'address'] as $key) {
+        foreach (['phone', 'mobile', 'address', 'address_for_service'] as $key) {
             if ($request->exists($key)) {
                 $value = trim((string) ($input[$key] ?? ''));
                 $data[$key] = $value === '' ? null : $value;

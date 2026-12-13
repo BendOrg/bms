@@ -11,4 +11,6 @@
     <x-input label="Mobile" name="mobile" maxlength="50" :value="old('mobile', $contact?->mobile)" />
 </div>
 <x-input label="Postal address" name="address" maxlength="500" full :value="old('address', $contact?->address)" />
+<x-input label="Address for service (optional)" name="address_for_service" maxlength="500" full :value="old('address_for_service', $contact?->address_for_service)" />
+<p class="text-sm text-bend-soft">Where Bend sends formal notices, if not your postal address.</p>
 <x-input label="Notes for staff (optional)" :hint="false" type="textarea" name="notes" rows="2" maxlength="2000" full>{{ old('notes', $contact?->notes) }}</x-input>

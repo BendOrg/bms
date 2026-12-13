@@ -124,3 +124,17 @@ it('wipes again what may have come back before it finishes', function () {
         ->and(DB::table('sessions')->where('user_id', $person->id)->count())->toBe(0)
         ->and(DB::table('password_reset_tokens')->count())->toBe(0);
 });
+
+it('keeps the address for service of a waiting owner and wipes it when the removal finishes', function () {
+    [$person, $request] = rwWaiting();
+    $person->address = 'Made-up Street 1';
+    $person->address_for_service = 'PO Box 12, Bellingen NSW 2454';
+    $person->save();
+    expect($person->fresh()->address_for_service)->toBe('PO Box 12, Bellingen NSW 2454')
+        ->and(DB::table('audit_personal')->where('contact_id', $person->id)->where('slot', 'like', '%address_for_service')->whereNotNull('value')->count())->toBeGreaterThan(0);
+
+    app(Removals::class)->finishRest($request);
+
+    expect($person->fresh()->address_for_service)->toBeNull()->and($person->fresh()->address)->toBeNull()
+        ->and(DB::table('audit_personal')->where('contact_id', $person->id)->where('slot', 'like', '%address_for_service')->whereNotNull('value')->count())->toBe(0);
+});

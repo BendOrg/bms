@@ -29,6 +29,7 @@
                         <dt class="text-bend-soft">Phone</dt><dd>{{ $person->phone ?? 'none' }}</dd>
                         <dt class="text-bend-soft">Mobile</dt><dd>{{ $person->mobile ?? 'none' }}</dd>
                         <dt class="text-bend-soft">Postal address</dt><dd>{{ $person->address ?? 'none' }}</dd>
+                        <dt class="text-bend-soft">Address for service</dt><dd>{{ $person->address_for_service ?? 'none' }}</dd>
                     </dl>
                     <p class="text-sm text-bend-soft">You can read your details but not change them. If a detail is wrong, ask the Admin Team in person or by email.</p>
                 </div>
@@ -56,6 +57,8 @@
                     <x-input label="Mobile" type="tel" name="mobile" maxlength="50" :value="old('mobile', $person->mobile)" />
                 </div>
                 <x-input label="Postal address (if not living at Bend)" name="address" maxlength="500" full :value="old('address', $person->address)" />
+                <x-input label="Address for service (optional)" name="address_for_service" maxlength="500" full :value="old('address_for_service', $person->address_for_service)" />
+                <p class="text-sm text-bend-soft">Where Bend sends formal notices, if not your postal address.</p>
                 @if ($isSelf)
                     <p class="text-sm text-bend-soft">Only you, the people who look after you and those who keep the contacts see your phone and email. Your email is also what you log in with; changing it changes your log-in, and the old address gets a notice.</p>
                 @else

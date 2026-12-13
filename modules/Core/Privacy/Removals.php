@@ -182,6 +182,7 @@ class Removals
                 $person->email = null;
                 $person->email_verified_at = null;
                 $person->address = null;
+                $person->address_for_service = null;
                 $person->removed_at = now();
                 $person->removal_request_id = $fresh->id;
                 $person->save();

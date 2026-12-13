@@ -246,3 +246,13 @@ it('says who sees the details, carers included, and names the person on the audi
         ->assertSee('About Tiny Two')->assertDontSee('About you');
     $this->actingAs($auditor)->get('/me')->assertOk()->assertSee('About you');
 });
+
+it('lets a person change their own address for service', function () {
+    $me = editSelf();
+
+    $this->actingAs($me)->patch('/me', ['address_for_service' => 'PO Box 7, Bellingen NSW 2454'])
+        ->assertRedirect('/me')->assertSessionHasNoErrors();
+
+    expect($me->fresh()->address_for_service)->toBe('PO Box 7, Bellingen NSW 2454');
+    $this->get('/me')->assertOk()->assertSee('Address for service (optional)');
+});
