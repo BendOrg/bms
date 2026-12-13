@@ -43,7 +43,8 @@ class AuditTrailController extends Controller
         $chain = ChainCheck::run();
         $maxSeq = $chain->intact ? $chain->checked : null;
 
-        $used = collect($filters)->filter(fn ($v) => $v !== '')->map(fn ($v, $k) => "{$k}={$v}")->implode(', ');
+        // The free-text search can be a person's name, so only the fact that it was used is kept.
+        $used = collect($filters)->filter(fn ($v) => $v !== '')->map(fn ($v, $k) => $k === 'q' ? 'q=yes' : "{$k}={$v}")->implode(', ');
         AuditTrail::record('core', 'download', 'Downloaded the audit trail as CSV'.($used === '' ? ' (no filters)' : " ({$used})"));
 
         $name = 'audit-trail-'.now()->format('Y-m-d').'.csv';

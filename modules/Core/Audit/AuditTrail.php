@@ -131,15 +131,27 @@ class AuditTrail
 
     /**
      * The slot for an email typed by someone (a log-in form, a password request), belonging to
-     * the contact who has that email, if any, so it is wiped with them.
+     * $contactId, else the contact whose log-in or email it is, so it is wiped with them.
      *
      * @return array<string, array{contact: ?int, value: string}>
      */
-    public static function emailSlot(string $email): array
+    public static function emailSlot(string $email, ?int $contactId = null): array
     {
-        $id = DB::table('contacts')->where('email', $email)->orderBy('id')->value('id');
+        // Log-ins are found by login_email, so that owner comes first, then any contact with the email.
+        $contactId ??= DB::table('contacts')->where('login_email', $email)->orderBy('id')->value('id')
+            ?? DB::table('contacts')->where('email', $email)->orderBy('id')->value('id');
 
-        return ['email' => ['contact' => $id === null ? null : (int) $id, 'value' => $email]];
+        return ['email' => ['contact' => $contactId === null ? null : (int) $contactId, 'value' => $email]];
+    }
+
+    /**
+     * A slot holding a contact's own email (or $value, such as their earlier one).
+     *
+     * @return array<string, array{contact: ?int, value: string}>
+     */
+    public static function contactEmailSlot(Contact $contact, string $slot = 'email', ?string $value = null): array
+    {
+        return [$slot => ['contact' => (int) $contact->id, 'value' => $value ?? (string) $contact->email]];
     }
 
     /**

@@ -125,7 +125,7 @@ class TaskNotifier
             Mail::to($user)->send($mail);
         } catch (\Throwable $e) {
             AuditTrail::record('workhours', 'task_mail_failed', 'Task mail to {email} about task #'.$task->id.' failed ('.$e::class.').', $task,
-                personal: ['email' => ['contact' => $user->id, 'value' => (string) $user->email]]);
+                personal: AuditTrail::contactEmailSlot($user));
         }
     }
 }

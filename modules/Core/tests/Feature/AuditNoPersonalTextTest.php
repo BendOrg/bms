@@ -13,6 +13,7 @@ use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Logins\InviteUser;
 use Modules\Core\Logins\SendForgotLink;
 use Modules\Core\Models\AccessGroup;
+use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Household;
@@ -20,6 +21,7 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\PolicySignature;
+use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\tests\Feature\RulesFixture;
 
@@ -70,16 +72,32 @@ it('writes no personal text into any entry', function () {
 
     // He logs in and out, and asks for a link, and an unknown address asks too.
     $zq->fresh()->forceFill(['password' => 'a-made-up-pass-123'])->save();
-    $this->post('/login', ['email' => 'zq2@example.test', 'password' => 'a-made-up-pass-123']);
-    $this->post('/logout');
-    $this->post('/password/forgot', ['email' => 'zq2@example.test']);
-    $this->post('/password/forgot', ['email' => 'zq3@example.test']);
+    auth()->logout();
+    $this->withServerVariables(['REMOTE_ADDR' => ZQ_IP])->post('/login', ['email' => 'zq2@example.test', 'password' => 'a-made-up-pass-123']);
+    $this->withServerVariables(['REMOTE_ADDR' => ZQ_IP])->post('/logout');
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.9'])->post('/password/forgot', ['email' => 'zq2@example.test']);
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.9'])->post('/password/forgot', ['email' => 'zq3@example.test']);
 
     // Removed from the group, then withdrawn.
     $this->actingAs($admin);
     $zq->fresh()->withdraw('Made-up leaver');
 
     expect(DB::table('audit_entries')->count())->toBeGreaterThan(15);
+
+    // Every flow really ran, so a silently refused request cannot pass this test.
+    $actions = DB::table('audit_entries')->distinct()->pluck('action')->all();
+    foreach (['create', 'withdraw', 'invite', 'email_change', 'invite_resent', 'switch_off', 'switch_on', 'login_change', 'login', 'logout',
+        'login_failed', 'login_paused', 'password_forgot_requested', 'password_forgot_sent', 'password_forgot_unknown'] as $action) {
+        expect($actions)->toContain($action);
+    }
+    foreach ([AccessGroupMember::class, Entry::class, PolicySignature::class, CarerLink::class, Occupancy::class, LotOwner::class] as $model) {
+        expect(DB::table('audit_entries')->where('subject_type', (new $model)->getMorphClass())->exists())->toBeTrue("no entry for {$model}");
+    }
+    expect(DB::table('audit_entries')->where('action', 'withdraw')->where('subject_type', (new AccessGroupMember)->getMorphClass())->exists())->toBeTrue();
+
+    // The CSV download keeps a search for a name out of its entry.
+    $this->actingAs($admin)->get('/audit.csv?q=Zebedee+Quux')->assertOk();
+    expect(DB::table('audit_entries')->where('action', 'download')->latest('id')->value('summary'))->toContain('q=yes');
 
     $secrets = ['Zebedee', 'Quux', 'zq@example.test', 'zq2@example.test', 'zq3@example.test', ZQ_IP, '0400 123 456'];
     // zq3 belongs to nobody BMS knows, so it stays in its slot when Zebedee is wiped.
@@ -131,4 +149,13 @@ it('does not read a contact token with more than nineteen digits', function () {
     $entry = AuditTrail::record('core', 'test', 'Odd {contact:99999999999999999999} token');
 
     expect($entry->summary)->toBe('Odd {contact:99999999999999999999} token');
+});
+
+it('gives an email typed at log-in to the contact whose log-in it is, even when their email differs', function () {
+    $c = Contact::factory()->create(['email' => 'plain@example.test']);
+    DB::table('contacts')->where('id', $c->id)->update(['email' => 'other@example.test']);
+
+    expect(AuditTrail::emailSlot('other@example.test')['email']['contact'])->toBe($c->id)
+        ->and(AuditTrail::emailSlot('whoever@example.test')['email']['contact'])->toBeNull()
+        ->and(AuditTrail::emailSlot('x@example.test', $c->id)['email']['contact'])->toBe($c->id);
 });

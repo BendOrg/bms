@@ -72,7 +72,7 @@ class InviteUser
                     'email' => '{email}',
                     'login' => $kind->value,
                     'groups' => $keys,
-                ], ['email' => ['contact' => $user->id, 'value' => (string) $user->email]]);
+                ], AuditTrail::contactEmailSlot($user));
                 // The inviter is BMS itself (null) when it is not a stored contact, as for bms:first-login.
                 foreach ($groups as $group) {
                     $group->addMember($user, $inviter->exists ? $inviter : null);
@@ -94,7 +94,7 @@ class InviteUser
             return true;
         } catch (\Throwable $e) {
             AuditTrail::record('core', 'invite_mail_failed', 'Invitation mail to {email} failed ('.$e::class.').', $user,
-                personal: ['email' => ['contact' => $user->id, 'value' => (string) $user->email]]);
+                personal: AuditTrail::contactEmailSlot($user));
 
             return false;
         }

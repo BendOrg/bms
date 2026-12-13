@@ -40,7 +40,7 @@ class ChangeLoginEmail
                 $user->email = $new;
                 $user->save();
                 AuditTrail::record('core', 'email_change', "{$actor->auditRef()} changed {$user->auditRef()}'s log-in email.", $user, ['email' => '{old}'], ['email' => '{new}'],
-                    ['old' => ['contact' => $user->id, 'value' => (string) $old], 'new' => ['contact' => $user->id, 'value' => (string) $new]]);
+                    AuditTrail::contactEmailSlot($user, 'old', (string) $old) + AuditTrail::contactEmailSlot($user, 'new', $new));
             });
         } catch (UniqueConstraintViolationException) {
             // Another log-in took the address between the check and the save.
@@ -54,7 +54,7 @@ class ChangeLoginEmail
                 Mail::to($old)->send(new LoginEmailChanged($user->name, $new));
             } catch (\Throwable $e) {
                 AuditTrail::record('core', 'email_notice_failed', 'Email-change notice to {old} failed ('.$e::class.').', $user,
-                    personal: ['old' => ['contact' => $user->id, 'value' => (string) $old]]);
+                    personal: AuditTrail::contactEmailSlot($user, 'old', (string) $old));
             }
 
             // An invitation that went to a mistyped address is sent again to the corrected one.
@@ -63,7 +63,7 @@ class ChangeLoginEmail
                     $user->invited_at = now();
                     $user->save();
                     AuditTrail::record('core', 'invite_resent', "{$actor->auditRef()} sent {$user->auditRef()} ({email}) a new invitation.", $user,
-                        personal: ['email' => ['contact' => $user->id, 'value' => (string) $user->email]]);
+                        personal: AuditTrail::contactEmailSlot($user));
                 } else {
                     $this->resendFailed = true;
                 }

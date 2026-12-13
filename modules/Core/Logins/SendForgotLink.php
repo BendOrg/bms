@@ -32,12 +32,6 @@ class SendForgotLink implements ShouldQueue
         return 'forgot-link|'.$contactId;
     }
 
-    /** @return array<string, array{contact: ?int, value: string}> */
-    private static function emailSlot(Contact $contact): array
-    {
-        return ['email' => ['contact' => $contact->id, 'value' => (string) $contact->email]];
-    }
-
     public function handle(): void
     {
         // Same conditions as logging in: the log-in may have been switched off since the request.
@@ -59,12 +53,12 @@ class SendForgotLink implements ShouldQueue
         } catch (Throwable $e) {
             Password::deleteToken($contact);
             Cache::forget(self::windowKey($contact->id));
-            AuditTrail::record('core', 'password_link_failed', 'Forgot-password mail to {email} failed ('.$e::class.').', $contact, personal: self::emailSlot($contact));
+            AuditTrail::record('core', 'password_link_failed', 'Forgot-password mail to {email} failed ('.$e::class.').', $contact, personal: AuditTrail::contactEmailSlot($contact));
 
             return;
         }
 
-        AuditTrail::record('core', 'password_forgot_sent', 'A forgot-password link was sent to {email}.', $contact, personal: self::emailSlot($contact));
+        AuditTrail::record('core', 'password_forgot_sent', 'A forgot-password link was sent to {email}.', $contact, personal: AuditTrail::contactEmailSlot($contact));
     }
 
     /** Anything that escapes handle() frees the 15-minute window, so the person can ask again, and leaves a trace. */
