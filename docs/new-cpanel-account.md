@@ -68,7 +68,7 @@ Keep the password in the password manager, not in a file in the repository. It g
 
 ## 5. Create the mailbox and let it send for bend.org.au
 
-BMS sends invitations, password links and notices by email, straight away (there is no queue worker).
+BMS sends invitations and notices by email straight away. The "Forgot your password?" mail goes through a database queue instead, which the scheduler cron job (see `docs/hosting.md`) empties every minute, so it arrives up to about a minute late and only while that cron job runs. There is no separate queue worker to set up.
 
 1. In Email Accounts, create a mailbox such as `bms@bend.org.au` with a long generated password. If cPanel refuses because it does not manage `bend.org.au` mail, use a mailbox on a domain the account does manage and set that address as the sender instead.
 2. Note the mail server and port from the mailbox's "Connect Devices" (or "Configure Mail Client") page. We use SMTP over SSL on port 465.

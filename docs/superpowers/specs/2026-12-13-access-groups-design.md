@@ -72,7 +72,7 @@ We considered a root log-in whose email and hashed password sit in the server's 
 
 Instead the lock-out cases are covered like this:
 
-1. BMS has no "forgot password" email. A system admin who forgets their password asks another system admin, who sends a new password link from the contact's page. A lone system admin who forgets theirs needs someone with SSH to run `bms:make-system-admin` (case 3) for another log-in, who then sends the link.
+1. A system admin who forgets their password uses "Forgot your password?" on the log-in page, like everyone else, and needs no other system admin and no SSH (see `2026-12-13-forgot-password-design.md`). If the only system admin has lost access to their mailbox, someone with SSH runs `bms:make-system-admin` (case 3) for another log-in.
 2. A system admin is never treated as a leaver, and the last one cannot be removed.
 3. If every system admin is gone for good, someone with SSH runs `php artisan bms:make-system-admin <email>`. It makes an existing, active log-in a system admin and writes an audit entry saying it was done from the server. It refuses an email with no log-in, an organisation, and a leaving user. `bms:first-login` stays for the very first system admin on an empty database.
 
