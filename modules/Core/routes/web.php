@@ -10,6 +10,7 @@ use Modules\Core\Http\Controllers\LoginController;
 use Modules\Core\Http\Controllers\ModulesController;
 use Modules\Core\Http\Controllers\PoliciesController;
 use Modules\Core\Http\Controllers\PolicyVersionsController;
+use Modules\Core\Http\Controllers\RemovalController;
 use Modules\Core\Http\Controllers\SetPasswordController;
 use Modules\Core\Http\Middleware\RefuseBlockedIp;
 
@@ -53,4 +54,12 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/ip-blocks', [IpBlockController::class, 'index']);
     Route::post('/ip-blocks/{block}/lift', [IpBlockController::class, 'lift']);
+
+    Route::get('/removals', [RemovalController::class, 'index']);
+    Route::post('/me/removal', [RemovalController::class, 'askSelf']);
+    Route::post('/contacts/{contact}/removal', [RemovalController::class, 'askFor'])->whereNumber('contact');
+    Route::post('/removals/{removal}/prepare', [RemovalController::class, 'prepare'])->whereNumber('removal');
+    Route::post('/removals/{removal}/confirm', [RemovalController::class, 'confirm'])->whereNumber('removal');
+    Route::post('/removals/{removal}/bills-settled', [RemovalController::class, 'billsSettled'])->whereNumber('removal');
+    Route::post('/removals/{removal}/withdraw', [RemovalController::class, 'withdraw'])->whereNumber('removal');
 });

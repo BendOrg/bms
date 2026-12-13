@@ -114,7 +114,7 @@ class RecordEntry
         // Any current carer may record hours that count for the person they look after.
         $caredFor = CarerLink::query()->inForce()->where('carer_contact_id', $person->id)->select('contact_id');
 
-        return Contact::current()
+        return Contact::offerable()
             ->people()
             ->where('id', '!=', $person->id)
             ->where(fn ($q) => $q->whereIn('id', $housemates)->orWhereIn('id', $caredFor))
@@ -128,7 +128,7 @@ class RecordEntry
             if (! Gate::forUser($by)->allows('record-for-others')) {
                 throw new AuthorizationException('You may not record hours for someone else.');
             }
-            $worker = Contact::current()->find((int) $workerId);
+            $worker = Contact::offerable()->find((int) $workerId);
             if ($worker === null) {
                 throw ValidationException::withMessages(['worker_contact_id' => 'Pick the person who did the work.']);
             }
@@ -156,7 +156,7 @@ class RecordEntry
         }
 
         $credit = Gate::forUser($by)->allows('record-for-others')
-            ? Contact::current()->find((int) $creditId)
+            ? Contact::offerable()->find((int) $creditId)
             : self::countsFor($worker)->firstWhere('id', (int) $creditId);
 
         if ($credit === null) {

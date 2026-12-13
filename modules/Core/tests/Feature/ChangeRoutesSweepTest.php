@@ -8,6 +8,7 @@ use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\IpBlock;
+use Modules\Core\Models\RemovalRequest;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\ElectricityAgreement;
@@ -57,6 +58,9 @@ function sweepParameters(Contact $actor): array
     $block = new IpBlock;
     $block->forceFill(['ip_address' => '203.0.113.9', 'failures' => 10, 'blocked_until' => now()->addHour()])->save();
     $signature = PolicySignature::factory()->create(['household_id' => $household->id]);
+    $removalPerson = Contact::factory()->create();
+    $removal = new RemovalRequest;
+    $removal->forceFill(['contact_id' => $removalPerson->id, 'asked_at' => now(), 'asked_how' => 'on_page', 'asked_by' => $removalPerson->id, 'status' => 'asked'])->save();
     $project = Project::factory()->create();
     $task = Task::factory()->create(['project_id' => $project->id, 'approved_by' => null, 'approved_at' => null]);
     // The actor's own board job and entry: object rules that say "the poster" or "the worker" still need the ability.
@@ -67,6 +71,7 @@ function sweepParameters(Contact $actor): array
         'group' => StarterGroups::ensure('residents')->key,
         'contact' => Contact::factory()->create()->id,
         'block' => $block->id,
+        'removal' => $removal->id,
         'key' => null, // set per route: a policy key or a module key
         'number' => 1,
         'link' => CarerLink::factory()->create()->id,

@@ -165,7 +165,7 @@
                                     @endif
                                     <form method="POST" action="/register/carer-links/{{ $link->id }}/withdraw" class="flex items-center gap-1">
                                         @csrf
-                                        <input type="text" name="reason" required maxlength="200" placeholder="Reason" aria-label="Reason for withdrawing the link" class="rounded-lg border border-bend-line bg-white px-2 py-1 text-sm">
+                                        <x-input name="reason" required maxlength="200" placeholder="Reason" aria-label="Reason for withdrawing the link" />
                                         <x-button variant="danger">Withdraw</x-button>
                                     </form>
                                 </div>
@@ -214,4 +214,7 @@
             </x-collapsible-section>
         @endunless
     @endcan
+    @if ($removalPanel !== null)
+        @include('core::removals._panel', ['person' => $contact, 'panel' => $removalPanel])
+    @endif
 @endsection

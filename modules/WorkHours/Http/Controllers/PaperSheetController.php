@@ -54,7 +54,7 @@ class PaperSheetController extends Controller
         Gate::authorize('manage-paper-sheets');
 
         $data = $request->validate([
-            'contact_id' => ['required', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')->whereNull('removed_at'), function (string $attribute, mixed $value, Closure $fail) {
+            'contact_id' => ['required', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')->whereNull('removed_at')->whereNotIn('id', Contact::waitingRemovalIds()), function (string $attribute, mixed $value, Closure $fail) {
                 if (Contact::query()->find((int) $value)?->isOrganisation()) {
                     $fail('A paper sheet belongs to a person, not an organisation.');
                 }
@@ -263,6 +263,6 @@ class PaperSheetController extends Controller
     /** @return Collection<int, Contact> */
     private function people(): Collection
     {
-        return Contact::current()->people()->orderBy('first_name')->orderBy('last_name')->get();
+        return Contact::offerable()->people()->orderBy('first_name')->orderBy('last_name')->get();
     }
 }

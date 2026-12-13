@@ -14,6 +14,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Models\Contact;
+use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Models\Group;
@@ -77,6 +78,7 @@ class MyDetailsController extends Controller
             // A leaving user cannot open the people they looked after, so they are not listed.
             'looksAfter' => $isSelf && ! $viewer->isLeavingUser() ? $person->caredFor() : collect(),
             'carer' => $isSelf ? null : $viewer,
+            'removalRequest' => RemovalRequest::query()->where('contact_id', $person->id)->whereIn('status', RemovalRequest::OPEN)->first(),
         ]);
     }
 

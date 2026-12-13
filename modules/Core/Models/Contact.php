@@ -150,6 +150,27 @@ class Contact extends Authenticatable
         $query->whereNull($this->qualifyColumn('withdrawn_at'))->whereNull($this->qualifyColumn('removed_at'));
     }
 
+    /**
+     * Current contacts that may be offered for a new link, hours entry or sheet: not someone whose removal
+     * is confirmed and only waiting for the roll period or the bills (#76). They stay visible in records.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeOfferable(Builder $query): void
+    {
+        $query->current()->whereNotIn($this->qualifyColumn('id'), self::waitingRemovalIds());
+    }
+
+    /**
+     * The contacts whose removal is confirmed but waiting.
+     *
+     * @return list<int>
+     */
+    public static function waitingRemovalIds(): array
+    {
+        return RemovalRequest::query()->where('status', RemovalRequest::WAITING)->pluck('contact_id')->map(fn ($id) => (int) $id)->all();
+    }
+
     /** Whether the contact has a log-in: any kind but None. A switched-off log-in is still a log-in. */
     public function hasLogin(): bool
     {
