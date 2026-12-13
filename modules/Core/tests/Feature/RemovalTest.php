@@ -362,3 +362,47 @@ it('refuses a removed person in the forms that pick someone', function () {
     $this->post("/contacts/{$cared->id}/carers", ['carer_contact_id' => $person->id, 'from' => '2027-01-01'])
         ->assertSessionHasErrors('carer_contact_id');
 });
+
+it('clears the addresses of failed log-ins and password requests for the person, which have no actor', function () {
+    $person = rmPerson();
+    // A guest typed his email from an address of their own: the email slot is his, the IP slot nobody's.
+    auth()->logout();
+    request()->server->set('REMOTE_ADDR', '10.0.0.5');
+    AuditTrail::record('core', 'login_failed', 'Failed log-in for {email}.', personal: AuditTrail::emailSlot($person->email));
+    request()->server->set('REMOTE_ADDR', '10.0.0.6');
+    AuditTrail::record('core', 'login_failed', 'Failed log-in for {email}.', personal: AuditTrail::emailSlot('someone-else@example.test'));
+    request()->server->set('REMOTE_ADDR', '127.0.0.1');
+    $block = IpBlock::create(['ip_address' => '10.0.0.5', 'failures' => 10, 'blocked_until' => now()->addHour()]);
+    $request = rmPrepared($person);
+    rmConfirm($request);
+
+    expect(DB::table('audit_personal')->where('value', '10.0.0.5')->count())->toBe(0)
+        ->and(DB::table('audit_personal')->where('slot', 'ip')->whereNull('contact_id')->whereNull('value')->whereNotNull('digest')->count())->toBeGreaterThanOrEqual(1)
+        ->and(DB::table('audit_personal')->where('value', '10.0.0.6')->count())->toBe(1)
+        ->and($block->fresh()->withdrawal_reason)->toBe("Removal request #{$request->id}")
+        ->and($block->fresh()->ip_address)->toBeNull()
+        ->and(ChainCheck::run()->intact)->toBeTrue();
+});
+
+it('wipes the phones and addresses of a waiting owner from the trail at once, and keeps the name', function () {
+    $person = rmPerson();
+    LotOwner::factory()->create(['contact_id' => $person->id, 'owned_from' => '2015-01-01', 'owned_to' => '2020-06-30']);
+    $this->actingAs($person);
+    request()->server->set('REMOTE_ADDR', '10.0.0.7');
+    AuditTrail::record('core', 'test', "{$person->auditRef()} did something.");
+    request()->server->set('REMOTE_ADDR', '127.0.0.1');
+    $person->phone = '02 5550 4321';
+    $person->save();
+    $request = rmPrepared($person);
+    rmConfirm($request);
+
+    expect($request->fresh()->status)->toBe('waiting')
+        ->and(DB::table('audit_personal')->whereIn('value', ['02 5550 1234', '02 5550 4321', '0400 000 111', 'Prefers mornings', '10.0.0.7'])->count())->toBe(0)
+        ->and(DB::table('audit_personal')->where('contact_id', $person->id)->where('value', 'Zebedee')->count())->toBeGreaterThan(0)
+        ->and(DB::table('audit_personal')->where('contact_id', $person->id)->where('value', 'zq@example.test')->count())->toBeGreaterThan(0)
+        ->and(DB::table('audit_personal')->where('contact_id', $person->id)->where('value', '1 Made-up Road')->count())->toBeGreaterThan(0)
+        ->and(ChainCheck::run()->intact)->toBeTrue();
+
+    $this->actingAs(Contact::factory()->inGroup('auditors')->create())->get('/audit')->assertOk()
+        ->assertSee('Zebedee Quux')->assertDontSee('02 5550 4321')->assertDontSee('10.0.0.7');
+});

@@ -273,8 +273,10 @@ class Removals
     /**
      * Wipes what goes at once, as BMS and audited against the request: the birth date, phones and notes,
      * and the log-in (kind None, password and remember token wiped, open sessions and password links
-     * gone, every access-group membership withdrawn). The last system admin still stays: a blocker says
-     * so before it gets here, and the guard holds if one slipped past.
+     * gone, every access-group membership withdrawn), and in the audit trail the person's text that is not
+     * roll data (phones, notes, birth date, IP addresses) and the addresses of entries with no actor that
+     * name them. The last system admin still stays: a blocker says so before it gets here, and the guard
+     * holds if one slipped past. finishRest() runs it again, which does nothing when nothing came back.
      *
      * @param  Collection<int, int>  $admins  the ids LastSystemAdmin::lockAdmins() returned
      */
@@ -304,6 +306,8 @@ class Removals
         // keeps it (an IPv6 address as its /64).
         $ips = DB::table('sessions')->where('user_id', $person->id)->whereNotNull('ip_address')->pluck('ip_address')
             ->merge(AuditPersonal::query()->where('contact_id', $person->id)->where('slot', 'ip')->whereNotNull('value')->pluck('value'))
+            // A failed log-in or password request for the person has no actor, so its address is nobody's.
+            ->merge(PersonalText::ownerlessIpsBeside($person->id))
             ->map(fn (string $ip) => IpGuard::subject($ip))
             ->unique()->values()->all();
         if ($ips !== []) {
@@ -321,6 +325,11 @@ class Removals
             DB::table('password_reset_tokens')->whereIn('email', $emails)->delete();
         }
         $person->leaveAccessGroups("Removal request #{$r->id}");
+
+        // Last, so the entries just written are covered too: the addresses beside the person's own slots,
+        // then the person's text that is not roll data. Their names, emails and address wait for finishRest.
+        PersonalText::wipeOwnerlessIpsBeside($person->id);
+        PersonalText::wipeNotRoll($person->id);
     }
 
     private function locked(RemovalRequest $r): RemovalRequest
