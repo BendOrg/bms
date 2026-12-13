@@ -156,6 +156,8 @@ class ContactController extends Controller
             if ($contact->password_set_at !== null) {
                 throw ValidationException::withMessages(['email' => 'They have already set a password; they change their email on My details.']);
             }
+            // Moving an unused invitation decides who gets the log-in, so it is a system admin's job like the flag.
+            abort_unless($request->user()->isSystemAdmin(), 403, 'Only a system admin can change the email of a contact who has a log-in.');
             // The log-in's email changes through ChangeLoginEmail, which tells the old address.
             $newLoginEmail = $data['email'];
             unset($data['email']);

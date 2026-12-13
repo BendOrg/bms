@@ -498,7 +498,7 @@ it('lets only a system admin withdraw a contact whose log-in is on, ending the l
 });
 
 it('changes the log-in email with the contact email, and refuses one in use', function () {
-    contactStaff();
+    $this->actingAs(Contact::factory()->systemAdmin()->create());
     $person = Contact::factory()->inGroup('residents')->create(['email' => 'old@example.test']);
     Mail::fake();
     Contact::factory()->create(['email' => 'used@example.test']);
@@ -531,7 +531,7 @@ it('refuses to move a log-in email once its password is set, whatever the level 
 
 it('moves an unused invitation with the contact email, at any level, and tells the old address', function (string $level) {
     Mail::fake();
-    contactStaff();
+    $this->actingAs(Contact::factory()->systemAdmin()->create());
     $person = Contact::factory()->inGroup($level)->create(['email' => 'typo@example.test', 'password_set_at' => null]);
 
     $this->patch("/contacts/{$person->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => 'Right@Example.test'])
@@ -540,6 +540,32 @@ it('moves an unused invitation with the contact email, at any level, and tells t
     expect($person->fresh()->email)->toBe('right@example.test');
     Mail::assertSent(LoginEmailChanged::class, fn ($m) => $m->hasTo('typo@example.test') && $m->newEmail === 'right@example.test');
 })->with(['finance-team', 'admin-team', 'residents']);
+
+it('lets only a system admin move an unused invitation to another address', function (string $kind) {
+    Mail::fake();
+    $staff = contactStaff();
+    $person = $kind === 'system_admin'
+        ? Contact::factory()->systemAdmin()->create(['email' => 'invited@example.test', 'password_set_at' => null])
+        : Contact::factory()->inGroup('residents')->create(['email' => 'invited@example.test', 'password_set_at' => null]);
+    $form = ['first_name' => 'A', 'last_name' => 'B', 'email' => 'someone-else@example.test'];
+
+    // The Admin Team edits the register, but the address decides who gets the log-in.
+    $this->patch("/contacts/{$person->id}/edit", $form)->assertForbidden();
+    $person->refresh();
+    expect($person->email)->toBe('invited@example.test')->and($person->first_name)->not->toBe('A');
+    expect(AuditEntry::where('action', 'email_change')->count())->toBe(0);
+    Mail::assertNothingSent();
+
+    // Other details still save when the email is unchanged.
+    $this->patch("/contacts/{$person->id}/edit", ['email' => 'invited@example.test'] + $form)->assertSessionHasNoErrors();
+    expect($person->fresh()->first_name)->toBe('A');
+
+    // A system admin may move it.
+    $this->actingAs(Contact::factory()->systemAdmin()->create());
+    $this->patch("/contacts/{$person->id}/edit", $form)->assertSessionHasNoErrors();
+    expect($person->fresh()->email)->toBe('someone-else@example.test');
+    Mail::assertSent(LoginEmailChanged::class, 1);
+})->with(['system_admin', 'user']);
 
 it('does not let a demoted officer log-in be taken over by changing the contact email', function () {
     Mail::fake();
