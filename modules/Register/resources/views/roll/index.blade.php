@@ -14,7 +14,7 @@
         <section class="mb-5 break-inside-avoid">
             <h2 class="text-lg font-semibold text-bend-teal-dark">Lot {{ $lot->lot_no }}</h2>
             <x-table>
-                <thead><tr><th>Name</th><th>As</th><th>Since</th><th>Address for service</th><th>Agent</th></tr></thead>
+                <thead><tr><th>Name</th><th>As</th><th>Since</th><th>Address for service</th><th>Email</th><th>Agent</th></tr></thead>
                 <tbody>
                     @foreach ($owners[$lot->id] ?? [] as $owner)
                         <tr>
@@ -22,6 +22,7 @@
                             <td>Owner</td>
                             <td>{{ $owner->owned_from->format('j M Y') }}</td>
                             <td>@include('register::roll._address', ['contact' => $owner->contact])</td>
+                            <td>{{ $owner->contact->email }}</td>
                             <td>{{ $owner->agent }}</td>
                         </tr>
                     @endforeach
@@ -31,11 +32,12 @@
                             <td>Tenant</td>
                             <td>{{ $stay->moved_in->format('j M Y') }}</td>
                             <td>@include('register::roll._address', ['contact' => $stay->contact])</td>
+                            <td></td>
                             <td>{{ $stay->managing_agent }}</td>
                         </tr>
                     @endforeach
                     @if (empty($owners[$lot->id]) && empty($tenants[$lot->id]))
-                        <tr><td colspan="5" class="text-bend-soft">No owner or tenant on record.</td></tr>
+                        <tr><td colspan="6" class="text-bend-soft">No owner or tenant on record.</td></tr>
                     @endif
                 </tbody>
             </x-table>

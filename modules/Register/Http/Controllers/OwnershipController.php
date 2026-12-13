@@ -175,6 +175,7 @@ class OwnershipController extends Controller
 
         $owner = DB::transaction(function () use ($owner, $data) {
             $owner = LotOwner::current()->lockForUpdate()->findOrFail($owner);
+            abort_if($owner->owned_to !== null && substr((string) $owner->owned_to, 0, 10) <= now()->timezone('Australia/Sydney')->toDateString(), 404);
             $owner->agent = $this->blankToNull($data['agent'] ?? null);
             $owner->save();
 

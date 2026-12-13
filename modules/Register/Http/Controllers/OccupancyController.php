@@ -254,6 +254,7 @@ class OccupancyController extends Controller
         $occupancy = DB::transaction(function () use ($occupancy, $data) {
             $occupancy = Occupancy::current()->with('household')->lockForUpdate()->findOrFail($occupancy);
             abort_unless($occupancy->role === 'tenant', 404);
+            abort_if($occupancy->moved_out !== null && substr((string) $occupancy->moved_out, 0, 10) <= $this->today(), 404);
             $occupancy->managing_agent = $this->blankToNull($data['managing_agent'] ?? null);
             $occupancy->save();
 
@@ -274,7 +275,7 @@ class OccupancyController extends Controller
         abort_unless($movedIn === '' || $this->isDate($movedIn), 422, 'Give the moving-in date as year-month-day.');
 
         // The managing agent field comes along, out of band, for the tenant role only.
-        $agentField = view('register::partials.managing-agent', ['show' => $role === 'tenant', 'oob' => true])->render();
+        $agentField = view('register::partials.managing-agent', ['show' => $role === 'tenant', 'oob' => true, 'value' => (string) $request->query('managing_agent')])->render();
 
         if (! app(ModuleRegistry::class)->isOn('workhours')) {
             return view('register::partials.role-help-empty').$agentField;

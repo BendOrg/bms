@@ -51,7 +51,7 @@
                         @else
                             {{ $owner->contact->name }}
                         @endcan
-                        @if ($owner->agent)<br><span class="text-sm text-bend-soft">Agent: {{ $owner->agent }}</span>@endif
+                        @can('view-register')@if ($owner->agent)<br><span class="text-sm text-bend-soft">Agent: {{ $owner->agent }}</span>@endif @endcan
                     </td>
                     <td>{{ $owner->owned_from->format('j M Y') }}</td>
                     <td>{{ $owner->owned_to ? $owner->owned_to->format('j M Y') : 'now' }}</td>
@@ -151,7 +151,7 @@
                                 {{ $occupancy->contact->name }}
                             @endcan
                             @if (in_array($occupancy->contact_id, $lookedAfter, true))<x-badge>looked after</x-badge>@endif
-                            @if ($occupancy->role === 'tenant' && $occupancy->managing_agent)<br><span class="text-sm text-bend-soft">Managing agent: {{ $occupancy->managing_agent }}</span>@endif
+                            @can('view-register')@if ($occupancy->role === 'tenant' && $occupancy->managing_agent)<br><span class="text-sm text-bend-soft">Managing agent: {{ $occupancy->managing_agent }}</span>@endif @endcan
                         </td>
                         <td>
                             {{ \Modules\Register\Models\Occupancy::ROLES[$occupancy->role] }}

@@ -30,14 +30,14 @@ function rollStay(Lot $lot, Contact $person, array $over = []): Occupancy
 it('shows each lot with its current owners and tenants', function () {
     $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
     $lot = Lot::factory()->create(['lot_no' => '7']);
-    $jane = Contact::factory()->create(['first_name' => 'Jane', 'last_name' => 'Owner', 'address' => '9 Other St', 'address_for_service' => 'PO Box 12']);
+    $jane = Contact::factory()->create(['first_name' => 'Jane', 'last_name' => 'Owner', 'address' => '9 Other St', 'address_for_service' => 'PO Box 12', 'email' => 'jane.owner@example.test']);
     $sam = Contact::factory()->create(['first_name' => 'Sam', 'last_name' => 'Tenant', 'address' => '7 Bend Rd', 'address_for_service' => null]);
     rollOwner($lot, $jane, ['agent' => 'Smith & Co, 4 Main St']);
     rollStay($lot, $sam, ['managing_agent' => 'Bellingen Realty, 2 Hyde St']);
 
     $this->get('/register/roll')->assertOk()
         ->assertSee('NA Roll, printed 20 Jan 2027')
-        ->assertSeeInOrder(['Lot 7', 'Jane', '1 Mar 2019', 'PO Box 12', 'Smith &amp; Co', 'Sam', '1 Jul 2025', '7 Bend Rd', 'postal address', 'Bellingen Realty'], false);
+        ->assertSeeInOrder(['Lot 7', 'Jane', '1 Mar 2019', 'PO Box 12', 'jane.owner@example.test', 'Smith &amp; Co', 'Sam', '1 Jul 2025', '7 Bend Rd', 'postal address', 'Bellingen Realty'], false);
 });
 
 it('puts the lots in lot number order', function () {
