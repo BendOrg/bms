@@ -1,0 +1,54 @@
+<?php
+
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
+use Modules\Core\Privacy\PersonalDataRegistry;
+use Modules\Register\Models\Occupancy;
+use Modules\WorkHours\Models\BoardJob;
+use Modules\WorkHours\Models\PaperSheet;
+use Modules\WorkHours\Obligations\PeriodCalendar;
+use Modules\WorkHours\tests\Feature\RulesFixture;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    Storage::fake('local');
+    RulesFixture::save();
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
+});
+
+it('deletes their scans and photos, clears the paths and marks the entries', function () {
+    $person = Contact::factory()->withoutLogin()->create();
+    $other = Contact::factory()->withoutLogin()->create();
+    Storage::disk('local')->put('paper/a.pdf', 'x');
+    Storage::disk('local')->put('board/b.jpg', 'x');
+    Storage::disk('local')->put('paper/c.pdf', 'x');
+    $sheet = PaperSheet::factory()->create(['contact_id' => $person->id, 'scan_path' => 'paper/a.pdf']);
+    $job = BoardJob::factory()->create(['taken_by_contact_id' => $person->id, 'claim_photo_path' => 'board/b.jpg']);
+    $theirs = PaperSheet::factory()->create(['contact_id' => $other->id, 'scan_path' => 'paper/c.pdf']);
+
+    expect(app(PersonalDataRegistry::class)->wipeFiles($person))->toBe(2)
+        ->and($sheet->fresh()->scan_path)->toBeNull()
+        ->and($job->fresh()->claim_photo_path)->toBeNull()
+        ->and($theirs->fresh()->scan_path)->toBe('paper/c.pdf')
+        ->and(Storage::disk('local')->allFiles())->toBe(['paper/c.pdf'])
+        ->and(AuditEntry::query()->where('subject_type', $sheet->getMorphClass())->where('subject_id', $sheet->id)->latest('id')->first()->summary)
+        ->toContain('removed with personal data');
+});
+
+it('has bills still open while they belong to a household in a running period', function () {
+    $person = Contact::factory()->withoutLogin()->create();
+    $roll = app(PersonalDataRegistry::class);
+    app(PeriodCalendar::class)->fromKey('2027-01-01');
+
+    expect($roll->billsStillOpen($person))->toBeFalse();
+
+    Occupancy::factory()->create(['contact_id' => $person->id, 'role' => 'tenant', 'moved_in' => '2020-01-01', 'moved_out' => '2026-06-30']);
+    expect($roll->billsStillOpen($person))->toBeFalse();
+
+    Occupancy::factory()->create(['contact_id' => $person->id, 'role' => 'tenant', 'moved_in' => '2026-07-01']);
+    expect($roll->billsStillOpen($person))->toBeTrue();
+});

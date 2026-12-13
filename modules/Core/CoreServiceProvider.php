@@ -24,6 +24,8 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Policies\PolicyDefinition;
 use Modules\Core\Policies\PolicyRegistry;
+use Modules\Core\Privacy\CorePersonalData;
+use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Core\Settings\SettingRegistry;
 
 /**
@@ -38,11 +40,13 @@ class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(PolicyRegistry::class);
         $this->app->singleton(SettingRegistry::class);
         $this->app->singleton(ModuleRegistry::class);
+        $this->app->singleton(PersonalDataRegistry::class);
     }
 
     public function boot(): void
     {
         Abilities::register($this->app->make(AbilityRegistry::class));
+        $this->app->make(PersonalDataRegistry::class)->add(new CorePersonalData);
 
         $this->app->make(PolicyRegistry::class)->declare(
             new PolicyDefinition('bms-application', 'core', 'BMS Application Policy'),
