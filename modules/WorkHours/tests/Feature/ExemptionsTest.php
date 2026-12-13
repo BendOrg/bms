@@ -96,7 +96,7 @@ it('lists the decision, escapes it, and hides the form from the Auditor', functi
 
     $this->actingAs($auditor)->get('/work-hours/exemptions')->assertOk()
         ->assertSee($person->name)->assertSee('&lt;b&gt;CC 9&lt;/b&gt;', false)->assertDontSee('Add an exemption');
-    $this->actingAs($treasurer)->get('/work-hours/exemptions')->assertOk()->assertSee('Add an exemption')->assertSee('Never write the reason');
+    $this->actingAs($treasurer)->get('/work-hours/exemptions')->assertOk()->assertSee('Add an exemption')->assertSee('Child or Over 75');
 });
 
 it('withdraws an exemption with a reason, keeps it listed struck through, and restores the owed hours', function () {

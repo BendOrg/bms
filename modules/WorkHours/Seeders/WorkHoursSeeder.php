@@ -4,6 +4,7 @@ namespace Modules\WorkHours\Seeders;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Contact;
 use Modules\Core\Seeders\PolicySeeding;
 use Modules\Core\Settings\PolicySettings;
@@ -47,11 +48,17 @@ class WorkHoursSeeder extends Seeder
         $this->secretary = $users['admin-team@example.test'];
 
         $groups = Group::query()->whereNull('withdrawn_at')->orderBy('id')->get();
-        $this->childExemptions();
-        $adults = $this->adults();
-        if ($groups->isEmpty() || $adults->count() < 6) {
-            throw new RuntimeException('Run RegisterSeeder first: the register has no groups or too few adults.');
-        }
+        // The child exemptions decide who counts as an adult, so write them and check together:
+        // a failed guard rolls them back and leaves nothing half-written.
+        $adults = DB::transaction(function () use ($groups) {
+            $this->childExemptions();
+            $adults = $this->adults();
+            if ($groups->isEmpty() || $adults->count() < 6) {
+                throw new RuntimeException('Run RegisterSeeder first: the register has no groups or too few adults.');
+            }
+
+            return $adults;
+        });
 
         $this->settings();
 
@@ -93,6 +100,7 @@ class WorkHoursSeeder extends Seeder
             ->whereNull('withdrawn_at')
             ->whereIn('id', Occupancy::query()->whereNull('moved_out')->whereNull('withdrawn_at')->select('contact_id'))
             ->whereNotIn('id', Exemption::query()
+                ->whereNull('withdrawn_at')
                 ->where('share', '>=', 1)
                 ->where('from_date', '<=', $today)
                 ->where(fn ($q) => $q->whereNull('to_date')->orWhere('to_date', '>=', $today))

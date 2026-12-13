@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Branch `feature/95-no-birth-dates`; every commit message names `#95`; never mention Claude anywhere.
+- Branch `feature/95-no-birth-dates`; every commit message names `#95`.
 - Run `./vendor/bin/sail pest --parallel`, `./vendor/bin/sail npm run typecheck` and `./vendor/bin/sail bin pint` before each commit; commit only on green.
 - No DDL in tests (CLAUDE.md rule 13). Nothing deleted: values of retired settings in existing policy versions and grants of the retired ability in existing access groups stay where they are and are ignored.
 - Age plays no part in the obligation. A person in a role in `wh.roles_owing` owes hours for every day they live there, minus exemptions.
