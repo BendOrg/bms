@@ -75,7 +75,7 @@ The button was also the only way to reach someone whose invitation went to a mis
 
 ## Where does a first log-in go?
 
-After someone's first successful log-in BMS sends them to My details (`/me`), whatever page they were heading for. Later log-ins go where they go today. BMS knows it is the first log-in because the audit trail has no earlier `login` entry for that contact. The trail records every log-in, so this needs no new column. The check is made before the new `login` entry is written.
+After someone's first successful log-in they should land on My details (`/me`). BMS already does this: the `WelcomeFirst` middleware sends every page request to `/me` until the person has confirmed their details, and a new log-in has not. We first planned a separate check against the audit trail, found `WelcomeFirst` while planning, and dropped the check. So nothing new is built here. A test pins that an invited person who sets their password through the forgot flow and logs in lands on `/me`. People someone else looks after, and log-ins that only read their own details, are not welcomed today and stay that way.
 
 ## What changes in the docs?
 
@@ -83,9 +83,9 @@ After someone's first successful log-in BMS sends them to My details (`/me`), wh
 
 ## Calls made in this design
 
-The user decided: leaving users may use the flow; links last 24 hours; one token store, so every link lasts 24 hours; invitations carry no link and point to "Forgot your password?"; a first log-in goes to My details; the "Send a new password link" button is removed, and people help themselves; the forgot mail goes through a database queue that the scheduler cron empties, to hide timing on any host; correcting the email of an unused invitation sends the invitation to the new address by itself.
+The user decided: leaving users may use the flow; links last 24 hours; one token store, so every link lasts 24 hours; invitations carry no link and point to "Forgot your password?"; a first log-in goes to My details, through the existing `WelcomeFirst` welcome and not a new check; the "Send a new password link" button is removed, and people help themselves; the forgot mail goes through a database queue that the scheduler cron empties, to hide timing on any host; correcting the email of an unused invitation sends the invitation to the new address by itself.
 
-These are the designer's calls, to correct if wrong: the page path `/password/forgot` and its wording; who gets a link (the same log-ins that may log in); only the forgot mail is queued; the 15-minute window kept in the cache and cleared when the mail fails; one link per log-in every 15 minutes and 5 requests per address an hour, with whitelisted addresses exempt from the second; forgot requests never count towards IP blocks; the four audit actions and their wording; the first log-in found from the audit trail; the limits in `config/bms.php` and not in a policy, like the other log-in limits.
+These are the designer's calls, to correct if wrong: the page path `/password/forgot` and its wording; who gets a link (the same log-ins that may log in); only the forgot mail is queued; the 15-minute window kept in the cache and cleared when the mail fails; one link per log-in every 15 minutes and 5 requests per address an hour, with whitelisted addresses exempt from the second; forgot requests never count towards IP blocks; the four audit actions and their wording; the limits in `config/bms.php` and not in a policy, like the other log-in limits.
 
 ## What is left to the builder
 
