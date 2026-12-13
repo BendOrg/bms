@@ -55,19 +55,23 @@ class AuditTrailController extends Controller
             fputcsv($out, self::CSV_HEAD, ',', '"', '');
 
             $this->query($filters)->when($maxSeq !== null, fn ($q) => $q->where('audit_entries.seq', '<=', $maxSeq))->orderBy('audit_entries.seq')->lazyById(500, 'audit_entries.seq', 'seq')->each(function (AuditEntry $e) use ($out) {
-                $who = $e->user_name === null ? '' : "{$e->user_name} <{$e->user_email}>";
+                $name = $e->actorShown() ?? $e->current_name;
+                $email = $e->personalShown('actor_email') ?? $e->actor_email;
+                $who = $name === null ? '' : ($email === null ? $name : "{$name} <{$email}>");
+                $before = $e->beforeShown();
+                $after = $e->afterShown();
                 fputcsv($out, array_map(self::guard(...), [
                     $e->seq,
                     $e->happened_at->format(AuditTrail::DATE_FORMAT),
                     $who,
-                    $e->ip,
+                    $e->personalShown('ip') ?? $e->ip,
                     $e->module,
                     $e->action,
                     $e->subject_type,
                     $e->subject_id,
-                    $e->summary,
-                    $e->before_values === null ? null : json_encode($e->before_values, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                    $e->after_values === null ? null : json_encode($e->after_values, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    $e->text(),
+                    $before === null ? null : json_encode($before, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    $after === null ? null : json_encode($after, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                     $e->prev_hash,
                     $e->row_hash,
                 ]), ',', '"', '');
@@ -124,16 +128,21 @@ class AuditTrailController extends Controller
     private function query(array $f): Builder
     {
         return AuditEntry::query()
+            ->with('personal')
             ->leftJoin('contacts', 'contacts.id', '=', 'audit_entries.user_id')
-            // The name at the time of the entry; older entries without one fall back to today's.
-            ->select('audit_entries.*',
-                DB::raw("COALESCE(audit_entries.actor_name, CONCAT(contacts.first_name, ' ', contacts.last_name)) as user_name"),
-                DB::raw('COALESCE(audit_entries.actor_email, contacts.email) as user_email'),
-                DB::raw("CONCAT(contacts.first_name, ' ', contacts.last_name) as current_name"))
+            // Who acted comes from the entry (actorShown); today's name only to say "now".
+            ->select('audit_entries.*', DB::raw("CONCAT(contacts.first_name, ' ', contacts.last_name) as current_name"))
             ->when($f['from'] !== '', fn ($q) => $q->where('audit_entries.happened_at', '>=', $f['from'].' 00:00:00'))
             ->when($f['to'] !== '', fn ($q) => $q->where('audit_entries.happened_at', '<=', $f['to'].' 23:59:59'))
             ->when($f['module'] !== '', fn ($q) => $q->where('audit_entries.module', $f['module']))
             ->when($f['user'] !== '', fn ($q) => $q->where('audit_entries.user_id', (int) $f['user']))
-            ->when($f['q'] !== '', fn ($q) => $q->where('audit_entries.summary', 'like', '%'.addcslashes($f['q'], '\\%_').'%'));
+            ->when($f['q'] !== '', function ($q) use ($f) {
+                $like = '%'.addcslashes($f['q'], '\\%_').'%';
+                // The summary holds {slot} where a name was, so the names are searched beside it.
+                $q->where(fn ($w) => $w->where('audit_entries.summary', 'like', $like)
+                    ->orWhereExists(fn ($e) => $e->from('audit_personal')
+                        ->whereColumn('audit_personal.audit_entry_id', 'audit_entries.id')
+                        ->where('audit_personal.value', 'like', $like)));
+            });
     }
 }

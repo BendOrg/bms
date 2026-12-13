@@ -36,7 +36,7 @@ it('lets a resident change their own phone, mobile, address and email', function
 
     $entries = AuditEntry::where('subject_type', Contact::class)->where('subject_id', $me->id)->where('user_id', $me->id)->get();
     expect($entries->where('action', 'update')->isNotEmpty())->toBeTrue()
-        ->and(json_encode($entries->pluck('after_values')))->toContain('0400 111 222')->toContain('1 Example Street');
+        ->and(json_encode($entries->map->afterShown()))->toContain('0400 111 222')->toContain('1 Example Street');
 });
 
 it('lets a carer change the same details for the person they look after', function () {
@@ -84,7 +84,7 @@ it('lets a resident change their own name and date of birth', function () {
     expect($me->first_name)->toBe('Changed')->and($me->last_name)->toBe('Name')
         ->and($me->birth_date->toDateString())->toBe('1981-03-04');
     $entry = AuditEntry::where('subject_type', Contact::class)->where('subject_id', $me->id)->where('action', 'update')->latest('id')->first();
-    expect($entry->user_id)->toBe($me->id)->and(json_encode($entry->after_values))->toContain('Changed');
+    expect($entry->user_id)->toBe($me->id)->and(json_encode($entry->afterShown()))->toContain('Changed');
 });
 
 it('refuses a blank name or a date of birth in the future', function () {

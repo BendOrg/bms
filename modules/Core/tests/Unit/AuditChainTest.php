@@ -46,11 +46,13 @@ it('links each entry to the one before it', function () {
 it('computes the fingerprint exactly as specified', function () {
     $e = AuditEntry::where('seq', 2)->first();
     $payload = json_encode([
-        2, $e->happened_at->format('Y-m-d H:i:s'), null, $e->ip, 'core', 'test', null, null, 'Second entry',
-        ['a' => ['x' => 'ü/', 'y' => 2], 'b' => 1], ['a' => 3],
+        2, $e->happened_at->format('Y-m-d H:i:s'), null, null, 'core', 'test', null, null, 'Second entry',
+        ['a' => ['x' => 'ü/', 'y' => 2], 'b' => 1], ['a' => 3], $e->personal_digest,
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $pairs = $e->personal()->orderBy('slot')->get()->map(fn ($p) => [$p->slot, $p->digest])->all();
 
-    expect($e->row_hash)->toBe(hash('sha256', $e->prev_hash."\n".$payload));
+    expect($e->personal_digest)->toBe(hash('sha256', json_encode($pairs)))
+        ->and($e->row_hash)->toBe(hash('sha256', $e->prev_hash."\n".$payload));
 });
 
 it('detects a changed summary', function () {
@@ -85,7 +87,9 @@ it('detects a changed last entry', function () {
 });
 
 it('detects a removed last entry through the head', function () {
-    DB::table('audit_entries')->where('seq', 3)->delete();
+    $id = DB::table('audit_entries')->where('seq', 3)->value('id');
+    DB::table('audit_personal')->where('audit_entry_id', $id)->delete();
+    DB::table('audit_entries')->where('id', $id)->delete();
 
     $result = ChainCheck::run();
 
@@ -115,8 +119,8 @@ it('keeps lists in their order while sorting keys', function () {
     $entry = AuditTrail::record('core', 'test', 'List', null, null, ['z' => $list, 'a' => [['b' => 1, 'a' => 2]]]);
 
     $payload = json_encode([
-        4, $entry->happened_at->format('Y-m-d H:i:s'), null, $entry->ip, 'core', 'test', null, null, 'List',
-        null, ['a' => [['a' => 2, 'b' => 1]], 'z' => $list],
+        4, $entry->happened_at->format('Y-m-d H:i:s'), null, null, 'core', 'test', null, null, 'List',
+        null, ['a' => [['a' => 2, 'b' => 1]], 'z' => $list], $entry->personal_digest,
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
     expect($entry->fresh()->after_values['z'])->toBe($list)
@@ -125,7 +129,9 @@ it('keeps lists in their order while sorting keys', function () {
 });
 
 it('detects a removed entry as a gap', function () {
-    DB::table('audit_entries')->where('seq', 2)->delete();
+    $id = DB::table('audit_entries')->where('seq', 2)->value('id');
+    DB::table('audit_personal')->where('audit_entry_id', $id)->delete();
+    DB::table('audit_entries')->where('id', $id)->delete();
 
     $result = ChainCheck::run();
 

@@ -141,7 +141,7 @@ it('keeps the name and email a person had when the entry was written', function 
     $this->actingAs($actor);
     $entry = AuditTrail::record('core', 'test', 'Before the rename');
 
-    expect($entry->actor_name)->toBe('Made-up Treasurer')->and($entry->actor_email)->toBe('treasurer-then@example.test');
+    expect($entry->actorShown())->toBe('Made-up Treasurer')->and($entry->personalShown('actor_email'))->toBe('treasurer-then@example.test');
 
     $actor->update(['first_name' => 'Thomas', 'last_name' => 'Hardy']);
     auditViewer();
@@ -159,18 +159,21 @@ it('shows a name once when the person has not changed it', function () {
 
 it('breaks the chain when a stored name is changed', function () {
     auditViewer();
-    AuditTrail::record('core', 'test', 'One');
-    DB::table('audit_entries')->where('seq', 1)->update(['actor_name' => 'Someone Else']);
+    $entry = AuditTrail::record('core', 'test', 'One');
+    DB::table('audit_personal')->where('audit_entry_id', $entry->id)->where('slot', 'actor_name')->update(['value' => 'Someone Else']);
 
     expect(ChainCheck::run()->intact)->toBeFalse();
 });
 
 it('still checks an older entry that has no stored name', function () {
     auditViewer();
-    $seq = AuditTrail::record('core', 'test', 'One')->seq;
+    $entry = AuditTrail::record('core', 'test', 'One');
+    $seq = $entry->seq;
+    // As written before names were kept: no name, no personal text beside the entry.
+    DB::table('audit_personal')->where('audit_entry_id', $entry->id)->delete();
     $row = DB::table('audit_entries')->where('seq', $seq)->first();
-    $hash = AuditTrail::fingerprint($row->prev_hash, $seq, $row->happened_at, (int) $row->user_id, $row->ip, $row->module, $row->action, null, null, $row->summary, null, null);
-    DB::table('audit_entries')->where('seq', $seq)->update(['actor_name' => null, 'actor_email' => null, 'row_hash' => $hash]);
+    $hash = AuditTrail::fingerprint($row->prev_hash, $seq, $row->happened_at, (int) $row->user_id, null, $row->module, $row->action, null, null, $row->summary, null, null);
+    DB::table('audit_entries')->where('seq', $seq)->update(['personal_digest' => null, 'row_hash' => $hash]);
     DB::table('audit_head')->where('id', 1)->update(['last_hash' => $hash]);
 
     expect(ChainCheck::run()->intact)->toBeTrue();
@@ -184,8 +187,19 @@ it('records a self-rename under the name the person had before it', function () 
     $me->update(['last_name' => 'Jefferson']);
 
     $entry = AuditEntry::query()->where('subject_id', $me->id)->where('action', 'update')->latest('seq')->first();
-    expect($entry->actor_name)->toBe('Thomas Hardy')->and($entry->after_values)->toBe(['last_name' => 'Jefferson']);
+    expect($entry->actorShown())->toBe('Thomas Hardy')->and($entry->afterShown())->toBe(['last_name' => 'Jefferson']);
 
     // The next thing they do is under the new name.
-    expect(AuditTrail::record('core', 'test', 'After')->actor_name)->toBe('Thomas Jefferson');
+    expect(AuditTrail::record('core', 'test', 'After')->actorShown())->toBe('Thomas Jefferson');
+});
+
+it('finds an entry by a name kept beside it and shows the name, not the placeholder', function () {
+    auditViewer();
+    $jane = Contact::factory()->create(['first_name' => 'Jane', 'last_name' => 'Zebedee']);
+    AuditTrail::record('core', 'test', "{$jane->auditRef()} moved in");
+    AuditTrail::record('core', 'test', 'Something else');
+
+    $this->get('/audit?q=Zebedee')->assertOk()->assertSeeText('Jane Zebedee moved in')
+        ->assertDontSee('{contact:', false)->assertDontSee('Something else');
+    expect($this->get('/audit.csv?q=Zebedee')->streamedContent())->toContain('Jane Zebedee moved in');
 });

@@ -74,7 +74,7 @@ it('edits own details any time, and keeps the birth date out of the audit entry'
 
     $me->refresh();
     expect($me->phone)->toBe('0400 333 444')->and($me->address)->toBe('1 Example Street')->and($me->birth_date->toDateString())->toBe('1980-05-06');
-    $json = json_encode(AuditEntry::where('subject_type', Contact::class)->get()->map->only(['before_values', 'after_values'])->all());
+    $json = json_encode(AuditEntry::where('subject_type', Contact::class)->get()->map(fn (AuditEntry $e) => [$e->beforeShown(), $e->afterShown()])->all());
     expect($json)->toContain('0400 333 444')->not->toContain('1980-05-06');
 });
 

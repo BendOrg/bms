@@ -51,6 +51,9 @@ class Contact extends Authenticatable
     /** The audit trail records only that a birth date is set, never the date. */
     protected array $auditMasked = ['birth_date'];
 
+    /** Kept beside the audit trail, so they can be wiped when the person is removed. */
+    protected array $auditPersonal = ['first_name', 'last_name', 'organisation_name', 'email', 'login_email', 'address', 'phone', 'mobile', 'notes'];
+
     protected static function newFactory(): ContactFactory
     {
         return ContactFactory::new();
@@ -133,6 +136,18 @@ class Contact extends Authenticatable
     public function isLeavingUser(): bool
     {
         return $this->login === LoginKind::LeavingUser;
+    }
+
+    /** The contact's own text in the audit trail is theirs. */
+    public function auditPersonOwner(): ?int
+    {
+        return $this->id;
+    }
+
+    /** A token for audit summaries: the trail shows the contact's name at the time, until they are removed. */
+    public function auditRef(): string
+    {
+        return '{contact:'.$this->id.'}';
     }
 
     /**

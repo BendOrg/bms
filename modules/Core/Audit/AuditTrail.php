@@ -2,19 +2,31 @@
 
 namespace Modules\Core\Audit;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use LogicException;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\AuditPersonal;
+use Modules\Core\Models\Contact;
 
 /**
  * Writes entries to the audit trail and computes their fingerprints.
  *
  * row_hash = sha256(prev_hash . "\n" . json_encode([seq, happened_at, user_id,
- * ip, module, action, subject_type, subject_id, summary, before, after])),
- * with before/after keys sorted recursively. The first entry follows 64 zeros.
+ * ip, module, action, subject_type, subject_id, summary, before, after,
+ * (actor_name, actor_email,) (personal_digest)])), with before/after keys sorted
+ * recursively. The first entry follows 64 zeros.
+ *
+ * Personal text (the actor's name, email and IP, people named in the summary,
+ * personal before/after values) is kept in audit_personal, one row per slot, and
+ * the entry holds {slot} where the text was. personal_digest = sha256(json_encode
+ * of [slot, digest] pairs sorted by slot), digest = sha256(salt . value), so a
+ * wiped value leaves every fingerprint as it was. Entries written before this
+ * have no personal_digest and keep the actor and IP in their own columns.
  *
  * Writers queue on the single audit_head row (locked by primary key), which
  * holds the last seq and fingerprint. The unique key on seq is a safety net.
@@ -24,6 +36,9 @@ class AuditTrail
     public const GENESIS_HASH = '0000000000000000000000000000000000000000000000000000000000000000';
 
     public const DATE_FORMAT = 'Y-m-d H:i:s';
+
+    /** The slots every new entry may hold for whoever acted; a writer cannot name its own. */
+    public const ACTOR_SLOTS = ['actor_name', 'actor_email', 'ip'];
 
     /** Above zero while BMS itself acts, so entries show no person even during someone's request. */
     private static int $system = 0;
@@ -48,8 +63,13 @@ class AuditTrail
     }
 
     /**
+     * Writes one entry. $personal holds the personal text the entry names, keyed by slot, with
+     * the contact it belongs to: the summary and the before/after values show it as {slot}. A
+     * {contact:ID} token in the summary becomes a slot holding that contact's name at the time.
+     *
      * @param  array<array-key, mixed>|null  $before
      * @param  array<array-key, mixed>|null  $after
+     * @param  array<string, array{contact: ?int, value: string}>  $personal
      */
     public static function record(
         string $module,
@@ -58,31 +78,121 @@ class AuditTrail
         ?Model $subject = null,
         ?array $before = null,
         ?array $after = null,
+        array $personal = [],
     ): AuditEntry {
         $system = self::$system > 0;
         $request = ! $system && app()->bound('request') ? request() : null;
         $actor = $system ? null : Auth::user();
+        $userId = $actor === null ? null : (int) $actor->getAuthIdentifier();
+
+        foreach (array_keys($personal) as $slot) {
+            if (in_array($slot, self::ACTOR_SLOTS, true) || str_starts_with($slot, 'contact:') || strlen($slot) > 40 || $slot === '') {
+                throw new InvalidArgumentException("The audit slot '{$slot}' is kept for BMS or too long.");
+            }
+        }
+
+        $summary = Str::limit($summary, 255, '');
+        preg_match_all('/\{contact:(\d+)\}/', $summary, $tokens);
+        foreach (array_unique($tokens[1]) as $id) {
+            $personal["contact:{$id}"] = ['contact' => (int) $id, 'value' => self::contactName((int) $id, $subject, $actor)];
+        }
+
+        // The name and email the person acted under, so a later rename does not rewrite who
+        // acted. getOriginal, because when someone renames themselves the logged-in contact is
+        // the model being saved, and it already holds the new name while its entry is written.
+        $actorSlots = [
+            'actor_name' => $actor === null ? null : trim($actor->getOriginal('first_name').' '.$actor->getOriginal('last_name')),
+            'actor_email' => $actor?->getOriginal('email'),
+            'ip' => $request?->ip(),
+        ];
+        foreach ($actorSlots as $slot => $value) {
+            if ($value !== null) {
+                $personal[$slot] = ['contact' => $userId, 'value' => (string) $value];
+            }
+        }
 
         $fields = [
             'happened_at' => now()->format(self::DATE_FORMAT),
-            'user_id' => $actor === null ? null : (int) $actor->getAuthIdentifier(),
-            // The name and email the person acted under, so a later rename does not rewrite who
-            // acted. getOriginal, because when someone renames themselves the logged-in contact is
-            // the model being saved, and it already holds the new name while its entry is written.
-            'actor_name' => $actor === null ? null
-                : Str::limit(trim($actor->getOriginal('first_name').' '.$actor->getOriginal('last_name')), 201, ''),
-            'actor_email' => $actor?->getOriginal('email'),
-            'ip' => $request?->ip(),
+            'user_id' => $userId,
+            'actor_name' => null,
+            'actor_email' => null,
+            'ip' => null,
             'module' => $module,
             'action' => $action,
             'subject_type' => $subject?->getMorphClass(),
             'subject_id' => $subject?->getKey() === null ? null : (int) $subject->getKey(),
-            'summary' => Str::limit($summary, 255, ''),
+            'summary' => $summary,
             'before_values' => self::normalise($before),
             'after_values' => self::normalise($after),
         ];
 
-        return self::append($fields);
+        return self::append($fields, self::personalRows($personal));
+    }
+
+    /**
+     * The salted digest of each slot.
+     *
+     * @param  array<string, array{contact: ?int, value: string}>  $personal
+     * @return list<array{slot: string, contact_id: ?int, value: string, salt: string, digest: string}>
+     */
+    private static function personalRows(array $personal): array
+    {
+        $rows = [];
+        foreach ($personal as $slot => $text) {
+            $salt = bin2hex(random_bytes(16));
+            $value = (string) $text['value'];
+            $rows[] = [
+                'slot' => (string) $slot,
+                'contact_id' => $text['contact'] ?? null,
+                'value' => $value,
+                'salt' => $salt,
+                'digest' => hash('sha256', $salt.$value),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * The digest an entry's fingerprint covers for its personal text, null when it has none.
+     *
+     * @param  array<string, string>  $digests  digest by slot
+     */
+    public static function personalDigest(array $digests): ?string
+    {
+        if ($digests === []) {
+            return null;
+        }
+        ksort($digests, SORT_STRING);
+        $pairs = [];
+        foreach ($digests as $slot => $digest) {
+            $pairs[] = [(string) $slot, $digest];
+        }
+
+        return hash('sha256', json_encode($pairs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * A contact's name as it is now, before any unsaved change: the organisation's name for an
+     * organisation, otherwise first and last name. The subject or actor being saved is asked for
+     * its original, as the database may already hold the new name.
+     */
+    private static function contactName(int $id, ?Model $subject, mixed $actor): string
+    {
+        $model = match (true) {
+            $subject instanceof Contact && (int) $subject->getKey() === $id => $subject,
+            $actor instanceof Contact && (int) $actor->getKey() === $id => $actor,
+            default => null,
+        };
+        $names = $model === null
+            ? DB::table('contacts')->where('id', $id)->first(['first_name', 'last_name', 'organisation_name'])
+            : (object) ['first_name' => $model->getOriginal('first_name'), 'last_name' => $model->getOriginal('last_name'), 'organisation_name' => $model->getOriginal('organisation_name')];
+        if ($names === null) {
+            throw new InvalidArgumentException("The audit summary names contact {$id}, which does not exist.");
+        }
+        $organisation = trim((string) $names->organisation_name);
+
+        return $organisation !== '' ? $organisation : trim($names->first_name.' '.$names->last_name);
     }
 
     /**
@@ -106,6 +216,7 @@ class AuditTrail
         ?array $after,
         ?string $actorName = null,
         ?string $actorEmail = null,
+        ?string $personalDigest = null,
     ): string {
         $parts = [$seq, $happenedAt, $userId, $ip, $module, $action, $subjectType, $subjectId, $summary,
             self::sortKeys($before), self::sortKeys($after)];
@@ -114,6 +225,10 @@ class AuditTrail
             $parts[] = $actorName;
             $parts[] = $actorEmail;
         }
+        // Entries written before personal text moved out have none, and keep theirs too.
+        if ($personalDigest !== null) {
+            $parts[] = $personalDigest;
+        }
         $payload = json_encode($parts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 
         return hash('sha256', $prevHash."\n".$payload);
@@ -121,10 +236,13 @@ class AuditTrail
 
     /**
      * @param  array<string, mixed>  $fields
+     * @param  list<array{slot: string, contact_id: ?int, value: string, salt: string, digest: string}>  $personal
      */
-    private static function append(array $fields): AuditEntry
+    private static function append(array $fields, array $personal): AuditEntry
     {
-        return DB::transaction(function () use ($fields) {
+        $fields['personal_digest'] = self::personalDigest(array_column($personal, 'digest', 'slot'));
+
+        return DB::transaction(function () use ($fields, $personal) {
             $head = DB::table('audit_head')->where('id', 1)->lockForUpdate()->first();
             if ($head === null) {
                 throw new LogicException('The audit trail has no head row (audit_head id 1). Run the migrations.');
@@ -141,10 +259,17 @@ class AuditTrail
                     $prevHash, $seq, $fields['happened_at'], $fields['user_id'], $fields['ip'],
                     $fields['module'], $fields['action'], $fields['subject_type'], $fields['subject_id'],
                     $fields['summary'], $fields['before_values'], $fields['after_values'],
-                    $fields['actor_name'], $fields['actor_email'],
+                    $fields['actor_name'], $fields['actor_email'], $fields['personal_digest'],
                 ),
             ]);
             $entry->save();
+            $rows = new Collection;
+            foreach ($personal as $row) {
+                $text = new AuditPersonal([...$row, 'audit_entry_id' => $entry->id]);
+                $text->save();
+                $rows->push($text);
+            }
+            $entry->setRelation('personal', $rows);
 
             DB::table('audit_head')->where('id', 1)->update(['last_seq' => $seq, 'last_hash' => $entry->row_hash]);
 
