@@ -2,7 +2,10 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Policies\AddSettingToVersions;
@@ -35,6 +38,16 @@ function frConfirmed(Contact $person): RemovalRequest
     $removals->confirm($request, $confirmer);
 
     return $request->fresh();
+}
+
+/** Sends the log to a file of its own for the test, and gives its path. */
+function frLogFile(): string
+{
+    $path = storage_path('logs/made-up-'.Str::random(12).'.log');
+    config(['logging.channels.made_up' => ['driver' => 'single', 'path' => $path, 'level' => 'debug'], 'logging.default' => 'made_up']);
+    test()->beforeApplicationDestroyed(fn () => @unlink($path));
+
+    return $path;
 }
 
 function frSettled(RemovalRequest $request): void
@@ -163,6 +176,8 @@ it('reports a request that fails, finishes the others and exits 1', function () 
         }
     });
 
+    $log = frLogFile();
+
     $this->artisan('core:finish-removals')
         ->expectsOutput("Removal request #{$first->id} could not be finished: RuntimeException")
         ->doesntExpectOutputToContain('Made-up failure')
@@ -170,4 +185,35 @@ it('reports a request that fails, finishes the others and exits 1', function () 
         ->assertExitCode(1);
 
     expect($first->fresh()->status)->toBe('waiting')->and($second->fresh()->status)->toBe('done');
+    $written = (string) file_get_contents($log);
+    expect($written)->toContain('Removal request could not be finished')
+        ->and($written)->toContain('"request":'.$first->id)
+        ->and($written)->toContain('RuntimeException')
+        ->and($written)->not->toContain('Made-up failure')
+        ->and($written)->not->toContain('Fenella');
+});
+
+it('writes the missing keeping period to the log too', function () {
+    frKeepYears('');
+    frConfirmed(frFormerOwner());
+    $log = frLogFile();
+
+    $this->artisan('core:finish-removals')->assertExitCode(1);
+
+    expect((string) file_get_contents($log))->toContain("Policy setting 'core.roll_keep_years' is not set: roll data of 1 removal requests waits.");
+});
+
+it('logs a failed query without its values', function () {
+    $log = frLogFile();
+
+    try {
+        DB::select('select * from made_up_missing_table where first_name = ?', ['Fenella Secretname']);
+    } catch (QueryException $e) {
+        report($e);
+    }
+
+    $written = (string) file_get_contents($log);
+    expect($written)->toContain('A database query failed')
+        ->and($written)->toContain('made_up_missing_table where first_name = ?')
+        ->and($written)->not->toContain('Secretname');
 });

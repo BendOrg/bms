@@ -4,6 +4,7 @@ namespace Modules\Core\Console;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Privacy\PersonalDataRegistry;
@@ -37,8 +38,9 @@ class FinishRemovals extends Command
             try {
                 $outcome = $this->check($request, $removals, $registry, $today);
             } catch (Throwable $e) {
-                // The message may carry the person's data (a query's values): the log gets it, the console only the kind.
-                report($e);
+                // The message may carry the person's data (a query's values), so neither the log nor the
+                // console gets it: only the kind and where it happened.
+                Log::error('Removal request could not be finished', ['request' => $request->id, 'class' => $e::class, 'at' => $e->getFile().':'.$e->getLine()]);
                 $this->error("Removal request #{$request->id} could not be finished: ".$e::class);
                 $failed++;
 
@@ -53,7 +55,10 @@ class FinishRemovals extends Command
 
         $this->info("{$finished} removal ".($finished === 1 ? 'request was' : 'requests were').' finished.');
         if ($noSetting > 0) {
-            $this->error("Policy setting '".Removals::SETTING."' is not set: roll data of {$noSetting} removal requests waits.");
+            // The scheduler throws the console away, so the log keeps it too.
+            $message = "Policy setting '".Removals::SETTING."' is not set: roll data of {$noSetting} removal requests waits.";
+            Log::warning($message);
+            $this->error($message);
         }
 
         return $noSetting > 0 || $failed > 0 ? self::FAILURE : self::SUCCESS;
