@@ -12,12 +12,12 @@ class PasswordLink extends Mailable
     public function __construct(
         public string $name,
         public string $url,
-        public int $days,
+        public int $hours,
     ) {}
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Your new Bend BMS password link');
+        return new Envelope(subject: 'Choose a new Bend BMS password');
     }
 
     public function content(): Content

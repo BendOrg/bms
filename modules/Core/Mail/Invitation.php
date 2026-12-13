@@ -13,7 +13,7 @@ class Invitation extends Mailable
         public string $name,
         public string $inviter,
         public string $url,
-        public int $days,
+        public int $hours,
     ) {}
 
     public function envelope(): Envelope

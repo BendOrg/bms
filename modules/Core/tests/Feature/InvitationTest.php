@@ -268,9 +268,9 @@ it('writes logout_forced when a switched-off user is logged out', function () {
 });
 
 it('renders the invitation with the link, a button and the 7-day text', function () {
-    $html = (new Invitation('Ann Lee', 'Sam Secretary', 'https://bms.example.org/password/set/abc?email=ann%40example.org', 7))->render();
+    $html = (new Invitation('Ann Lee', 'Sam Secretary', 'https://bms.example.org/password/set/abc?email=ann%40example.org', 24))->render();
 
-    expect($html)->toContain('https://bms.example.org/password/set/abc')->toContain('7 days')->toContain('Sam Secretary')->toContain('class="button')
+    expect($html)->toContain('https://bms.example.org/password/set/abc')->toContain('24 hours')->toContain('Sam Secretary')->toContain('class="button')
         ->toContain('ask a system admin for a new one')->not->toContain('secretary for');
 });
 
@@ -358,7 +358,7 @@ it('sends a working new password link after a password was set, and the old link
     Mail::assertSent(PasswordLink::class, 1);
     Mail::assertNotSent(Invitation::class);
     $mail = Mail::sent(PasswordLink::class)->first();
-    expect($mail->days)->toBe(7)->and($mail->render())->toContain('class="button');
+    expect($mail->hours)->toBe(24)->and($mail->render())->toContain('class="button');
     expect(AuditEntry::query()->where('action', 'password_link_sent')->count())->toBe(1);
     $new = basename(parse_url($mail->url, PHP_URL_PATH));
     $this->post('/logout');

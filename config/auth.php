@@ -96,7 +96,7 @@ return [
         'users' => [
             'provider' => 'users',
             'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
-            'expire' => 10080, // = bms.password_link_days * 1440; a test keeps them equal
+            'expire' => 1440, // = bms.password_link_hours * 60; a test keeps them equal
             'throttle' => 60,
         ],
     ],

@@ -164,8 +164,8 @@ it('refuses a link older than 7 days', function () {
     expect(Auth::validate(['email' => $user->email, 'password' => goodPassword()]))->toBeTrue();
 });
 
-it('keeps the link expiry equal to bms.password_link_days in minutes', function () {
-    expect(config('auth.passwords.users.expire'))->toBe(config('bms.password_link_days') * 1440);
+it('keeps the link expiry equal to bms.password_link_hours in minutes', function () {
+    expect(config('auth.passwords.users.expire'))->toBe(config('bms.password_link_hours') * 60)->toBe(1440);
 });
 
 it('gives no long-lived cookie even if remember=1 is posted by hand', function () {

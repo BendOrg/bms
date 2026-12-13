@@ -237,7 +237,7 @@ class ContactLoginController extends Controller
         try {
             $token = Password::createToken($contact);
             $url = route('password.set', ['token' => $token, 'email' => $contact->email]);
-            Mail::to($contact->email)->send(new PasswordLink($contact->name, $url, (int) config('bms.password_link_days')));
+            Mail::to($contact->email)->send(new PasswordLink($contact->name, $url, (int) config('bms.password_link_hours')));
 
             return true;
         } catch (\Throwable $e) {

@@ -92,7 +92,7 @@ class InviteUser
         try {
             $token = Password::createToken($user);
             $url = route('password.set', ['token' => $token, 'email' => $user->email]);
-            Mail::to($user->email)->send(new Invitation($user->name, $inviter->name, $url, (int) config('bms.password_link_days')));
+            Mail::to($user->email)->send(new Invitation($user->name, $inviter->name, $url, (int) config('bms.password_link_hours')));
 
             return true;
         } catch (\Throwable $e) {
