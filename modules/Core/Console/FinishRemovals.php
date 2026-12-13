@@ -14,7 +14,7 @@ use Throwable;
 /**
  * The nightly check of confirmed removals that still wait. A request waits for two things side by side:
  * the bills (over once Finance Team said they are settled and none is still open, or at once for someone
- * who never had bills) and the roll (over once the person is off the NA Roll and core.roll_keep_years
+ * who never had bills) and the roll (over once the person is off the NA Roll and core.roll_keep_years, as in force that night,
  * after they left has passed, or at once for someone never on it). When both are over, the rest of the
  * person's data is wiped. A blank keeping period leaves roll data alone: the job finishes the others,
  * says so once, and exits 1. A request that fails is reported by number, the others still run, and the
@@ -78,11 +78,13 @@ class FinishRemovals extends Command
         } elseif ($registry->leftRollOn($person) === null) {
             $rollOver = true;
         } else {
-            if ($request->roll_until === null) {
-                $until = $removals->rollUntil($person);
-                if ($until === null) {
-                    return 'no-setting';
-                }
+            // The keeping period in force tonight, not the one at confirmation: a raised setting waits
+            // longer, and a lowered one never shortens a wait already shown. The column keeps the later.
+            $until = $removals->rollUntil($person);
+            if ($until === null) {
+                return 'no-setting';
+            }
+            if ($request->roll_until === null || $until->toDateString() > $request->roll_until->toDateString()) {
                 $request->roll_until = $until->toDateString();
                 $request->save();
             }

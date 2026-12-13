@@ -217,3 +217,30 @@ it('logs a failed query without its values', function () {
         ->and($written)->toContain('made_up_missing_table where first_name = ?')
         ->and($written)->not->toContain('Secretname');
 });
+
+it('waits longer when the keeping period is raised after confirmation', function () {
+    frKeepYears('1');
+    $request = frConfirmed(frFormerOwner('2020-06-30'));
+    expect($request->roll_until->toDateString())->toBe('2021-06-30');
+    frSettled($request);
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => '', 'core.roll_keep_years' => '10'], '2027-01-15');
+
+    $this->artisan('core:finish-removals')->expectsOutput('0 removal requests were finished.')->assertExitCode(0);
+
+    expect($request->fresh()->status)->toBe('waiting')
+        ->and($request->fresh()->roll_until->toDateString())->toBe('2030-06-30');
+});
+
+it('keeps the later end when the keeping period is lowered after confirmation', function () {
+    frKeepYears('7');
+    $request = frConfirmed(frFormerOwner('2019-06-30'));
+    expect($request->roll_until->toDateString())->toBe('2026-06-30');
+    // Made-up: the stored end was later than the setting gives now.
+    $request->roll_until = '2027-06-30';
+    $request->save();
+    frSettled($request);
+
+    $this->artisan('core:finish-removals')->assertExitCode(0);
+
+    expect($request->fresh()->status)->toBe('waiting')->and($request->fresh()->roll_until->toDateString())->toBe('2027-06-30');
+});
