@@ -239,3 +239,23 @@ it('does not offer a person whose removal is waiting, and refuses them in a form
     $this->post("/contacts/{$cared->id}/carers", ['carer_contact_id' => $waiting->id, 'from' => '2027-01-01'])->assertSessionHasErrors('carer_contact_id');
     expect($fine->id)->toBeInt();
 });
+
+it('lets officers remove the data of a withdrawn contact, and keeps others out', function () {
+    $person = rmPagePerson();
+    $person->withdraw('Made-up: typed twice');
+    $officer = Contact::factory()->inGroup('admin-team')->create();
+    $other = Contact::factory()->inGroup('admin-team')->create();
+
+    $this->actingAs(Contact::factory()->inGroup('finance-team')->create())->get("/contacts/{$person->id}")->assertNotFound();
+    $this->post("/contacts/{$person->id}/removal", ['asked_how' => 'email'])->assertNotFound();
+
+    $this->actingAs($officer)->get("/contacts/{$person->id}")->assertOk()->assertSee('Remove this person\'s data', false)->assertSee('withdrawn');
+    $this->post("/contacts/{$person->id}/removal", ['asked_how' => 'email'])->assertRedirect();
+    $request = RemovalRequest::query()->where('contact_id', $person->id)->sole();
+    expect($request->asked_how)->toBe('email');
+
+    $this->post("/removals/{$request->id}/prepare")->assertRedirect();
+    $this->actingAs($other)->post("/removals/{$request->id}/confirm")->assertRedirect();
+
+    expect($request->fresh()->status)->toBe('done')->and($person->fresh()->isRemoved())->toBeTrue();
+});

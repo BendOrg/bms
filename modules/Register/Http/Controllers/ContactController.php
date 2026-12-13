@@ -65,6 +65,12 @@ class ContactController extends Controller
 
             return view('register::contacts.removed', ['contact' => $found]);
         }
+        // A withdrawn contact is gone from the register, but its data may still be asked to go (#76).
+        if ($found->withdrawn_at !== null) {
+            abort_unless(Gate::allows('remove-personal-data'), 404);
+
+            return view('register::contacts.withdrawn', ['contact' => $found, 'removalPanel' => RemovalController::panel($found, $request->user())]);
+        }
         $contact = Contact::current()->findOrFail($contact);
         // Whoever sees the register, the person themselves, or someone who looks after them.
         Gate::authorize('see-person', $contact);

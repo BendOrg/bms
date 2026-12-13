@@ -51,7 +51,11 @@ class RemovalController extends Controller
     /** A carer for the person they look after, or an officer recording a request made by email or on paper. */
     public function askFor(Request $request, Removals $removals, int $contact): RedirectResponse
     {
-        return $this->ask($request, $removals, Contact::current()->findOrFail($contact), true);
+        $person = Contact::query()->whereNull('removed_at')->findOrFail($contact);
+        // A withdrawn contact is open to officers only, as on the contact's page.
+        abort_if($person->withdrawn_at !== null && ! Gate::allows('remove-personal-data'), 404);
+
+        return $this->ask($request, $removals, $person, true);
     }
 
     public function prepare(Request $request, Removals $removals, int $removal): RedirectResponse

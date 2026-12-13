@@ -446,7 +446,8 @@ it('withdraws a contact with a reason, never deletes', function () {
 
     $this->patch("/contacts/{$person->id}/withdraw", ['reason' => 'Added twice'])->assertRedirect('/contacts');
     expect($person->fresh()->withdrawn_at)->not->toBeNull()->and($person->fresh()->withdrawal_reason)->toBe('Added twice');
-    $this->get("/contacts/{$person->id}")->assertNotFound();
+    // Only an officer who removes personal data still opens it, and only for that (#76).
+    $this->get("/contacts/{$person->id}")->assertOk()->assertSee('Only their data can still be removed here.');
     $this->get("/contacts/{$person->id}/edit")->assertNotFound();
 });
 
