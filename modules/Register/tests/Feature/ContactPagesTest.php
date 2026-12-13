@@ -307,17 +307,16 @@ it('keeps phone and email from the convenor, and shows them to the bookkeeper an
     $this->get("/contacts/{$person->id}")->assertOk()->assertSee('0400 123 456');
 });
 
-it('shows a birth date only to the person and to those who may see birth dates', function () {
-    $person = Contact::factory()->create(['birth_date' => '1980-04-05']);
-
-    contactStaff('convenors');
-    $this->get("/contacts/{$person->id}")->assertDontSee('5 Apr 1980');
+it('shows no date of birth on the contact page, My details or the welcome page', function () {
+    $person = Contact::factory()->create(['details_confirmed_at' => null]);
 
     contactStaff('auditors');
-    $this->get("/contacts/{$person->id}")->assertSee('5 Apr 1980');
+    $this->get("/contacts/{$person->id}")->assertOk()->assertDontSee('Birth date')->assertDontSee('Date of birth');
 
     $this->actingAs($person);
-    $this->get("/contacts/{$person->id}")->assertSee('5 Apr 1980');
+    $this->get('/me')->assertOk()->assertSee('Welcome to the new BMS!')->assertDontSee('Birth date')->assertDontSee('Date of birth');
+    $person->forceFill(['details_confirmed_at' => now()])->save();
+    $this->get('/me')->assertOk()->assertDontSee('Birth date')->assertDontSee('Date of birth');
 });
 
 it('shows the edit, log-in and withdraw controls only to those who edit the register', function () {
@@ -333,20 +332,19 @@ it('shows the edit, log-in and withdraw controls only to those who edit the regi
     $this->get("/contacts/{$person->id}")->assertOk()->assertSee('Give a log-in')->assertSee('Withdraw this contact')->assertSee('Edit details');
 });
 
-it('adds a contact without a log-in and audits it, masking the birth date', function () {
+it('adds a contact without a log-in and audits it', function () {
     contactStaff('finance-team');
 
     $this->get('/contacts/create')->assertOk()->assertSee('Organisation name');
     $response = $this->post('/contacts', [
         'first_name' => 'Made-up', 'last_name' => 'Newcomer', 'email' => 'New@Example.test', 'phone' => '0400 000 000',
-        'address' => '1 Example St', 'birth_date' => '1990-01-02', 'notes' => 'Met at the gate',
+        'address' => '1 Example St', 'notes' => 'Met at the gate',
     ]);
 
     $person = Contact::where('last_name', 'Newcomer')->sole();
     $response->assertRedirect("/contacts/{$person->id}");
     expect($person->email)->toBe('new@example.test')->and($person->hasLogin())->toBeFalse()->and($person->notes)->toBe('Met at the gate');
-    $entry = AuditEntry::where('subject_id', $person->id)->where('action', 'create')->sole();
-    expect(json_encode($entry->after_values))->not->toContain('1990-01-02');
+    expect(AuditEntry::where('subject_id', $person->id)->where('action', 'create')->count())->toBe(1);
 });
 
 it('adds an organisation contact', function () {
@@ -396,13 +394,23 @@ it('edits a contact in place and keeps the old and new value in the audit trail'
     $person = Contact::factory()->create(['first_name' => 'Old', 'last_name' => 'Name', 'phone' => '111']);
 
     $this->get("/contacts/{$person->id}/edit")->assertOk()->assertSee('Notes');
-    $this->patch("/contacts/{$person->id}/edit", ['first_name' => 'New', 'last_name' => 'Name', 'phone' => '222', 'birth_date' => '1981-02-03', 'notes' => 'Changed'])
+    $this->patch("/contacts/{$person->id}/edit", ['first_name' => 'New', 'last_name' => 'Name', 'phone' => '222', 'notes' => 'Changed'])
         ->assertRedirect("/contacts/{$person->id}");
 
     $person->refresh();
-    expect($person->first_name)->toBe('New')->and($person->birth_date->toDateString())->toBe('1981-02-03')->and($person->notes)->toBe('Changed');
+    expect($person->first_name)->toBe('New')->and($person->notes)->toBe('Changed');
     $entry = AuditEntry::where('subject_id', $person->id)->where('action', 'update')->sole();
     expect($entry->beforeShown()['phone'])->toBe('111')->and($entry->afterShown()['phone'])->toBe('222');
+});
+
+it('ignores a posted birth date and saves the rest', function () {
+    contactStaff();
+    $person = Contact::factory()->create(['phone' => '111']);
+
+    $this->patch("/contacts/{$person->id}/edit", ['first_name' => $person->first_name, 'last_name' => $person->last_name, 'phone' => '333', 'birth_date' => '2000-01-01'])
+        ->assertRedirect("/contacts/{$person->id}")->assertSessionHasNoErrors();
+
+    expect($person->fresh()->phone)->toBe('333');
 });
 
 it('renames an organisation, and refuses to make a contact with a log-in an organisation', function () {

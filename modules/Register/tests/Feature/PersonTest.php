@@ -19,19 +19,6 @@ it('writes one audit entry when a contact is created', function () {
         ->and($person->name)->toBe('Made-up Neighbour');
 });
 
-it('audits a birth date change as set, never the date', function () {
-    $person = Contact::factory()->create(['birth_date' => null]);
-    $this->travel(1)->minutes();
-    $person->update(['birth_date' => '1980-04-05']);
-
-    $entry = AuditEntry::where('action', 'update')->sole();
-    expect($entry->before_values)->toBe(['birth_date' => null])
-        ->and($entry->after_values)->toBe(['birth_date' => 'set']);
-
-    $values = json_encode([$entry->before_values, $entry->after_values]);
-    expect($values)->not->toContain('1980')->not->toContain('04-05');
-});
-
 it('refuses to delete a person', function () {
     Contact::factory()->create()->delete();
 })->throws(LogicException::class);
@@ -51,7 +38,6 @@ it('links a contact to a carer', function () {
 
     expect($child->carers()->pluck('id')->all())->toBe([$carer->id])
         ->and($carer->caredFor()->pluck('id')->all())->toBe([$child->id])
-        ->and($child->birth_date->age)->toBeLessThan(18)
         ->and($child->login)->toBe(LoginKind::None);
 });
 

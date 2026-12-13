@@ -59,7 +59,7 @@ function rmPerson(string $email = 'zq@example.test'): Contact
 {
     return Contact::factory()->create([
         'first_name' => 'Zebedee', 'last_name' => 'Quux', 'email' => $email,
-        'birth_date' => '1980-02-03', 'phone' => '02 5550 1234', 'mobile' => '0400 000 111',
+        'phone' => '02 5550 1234', 'mobile' => '0400 000 111',
         'address' => '1 Made-up Road', 'notes' => 'Prefers mornings',
     ]);
 }
@@ -121,7 +121,7 @@ it('removes an associate at once', function () {
         ->and($person->removal_request_id)->toBe($request->id)
         ->and($person->login)->toBe(LoginKind::None)
         ->and(AccessGroupMember::query()->current()->where('contact_id', $person->id)->count())->toBe(0);
-    foreach (['first_name', 'last_name', 'organisation_name', 'email', 'login_email', 'address', 'phone', 'mobile', 'birth_date', 'notes', 'password', 'remember_token'] as $column) {
+    foreach (['first_name', 'last_name', 'organisation_name', 'email', 'login_email', 'address', 'phone', 'mobile', 'notes', 'password', 'remember_token'] as $column) {
         expect($person->getRawOriginal($column))->toBeNull();
     }
 
@@ -147,7 +147,7 @@ it('keeps roll data of an owner and wipes the rest', function () {
 
     $person->refresh();
     expect($person->phone)->toBeNull()->and($person->mobile)->toBeNull()
-        ->and($person->birth_date)->toBeNull()->and($person->notes)->toBeNull()
+        ->and($person->notes)->toBeNull()
         ->and($person->login)->toBe(LoginKind::None)
         ->and($person->first_name)->toBe('Zebedee')->and($person->last_name)->toBe('Quux')
         ->and($person->email)->toBe('zq@example.test')->and($person->address)->toBe('1 Made-up Road')

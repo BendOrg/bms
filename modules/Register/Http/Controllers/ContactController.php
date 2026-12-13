@@ -95,7 +95,6 @@ class ContactController extends Controller
                 ->orderByDesc('from')->orderByDesc('id')->get() : collect(),
             'carerChoices' => $canEdit && ! $contact->isOrganisation() ? $this->carerChoices($contact) : collect(),
             'showContacts' => $isSelf || $isCarer || Gate::allows('view-contacts'),
-            'showBirthDate' => $isSelf || Gate::allows('view-birthdates'),
             // The log-in and the notes are for staff.
             'showStaff' => Gate::allows('view-contacts'),
             'removalPanel' => RemovalController::panel($contact, $viewer),
@@ -332,14 +331,11 @@ class ContactController extends Controller
             'phone' => ['nullable', 'string', 'max:50'],
             'mobile' => ['nullable', 'string', 'max:50'],
             'address' => ['nullable', 'string', 'max:500'],
-            'birth_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ], [
             'first_name.required' => 'A first name is needed.',
             'last_name.required' => 'A last name is needed.',
             'email.email' => 'Give a valid email address.',
-            'birth_date.date_format' => 'Give the birth date as year-month-day.',
-            'birth_date.before_or_equal' => 'A birth date cannot be in the future.',
         ]);
 
         $out = [];
@@ -347,7 +343,7 @@ class ContactController extends Controller
             $out[$key] = trim($data[$key]);
         }
         // An edit leaves alone any field the form did not send.
-        foreach (['organisation_name', 'email', 'phone', 'mobile', 'address', 'birth_date', 'notes'] as $key) {
+        foreach (['organisation_name', 'email', 'phone', 'mobile', 'address', 'notes'] as $key) {
             if ($contact !== null && ! $request->exists($key)) {
                 continue;
             }

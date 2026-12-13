@@ -25,7 +25,6 @@
                     <x-section-heading tone="orange">{{ $isSelf ? 'About you' : 'About '.$person->name }}</x-section-heading>
                     <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
                         <dt class="text-bend-soft">Name</dt><dd>{{ $person->name }}</dd>
-                        <dt class="text-bend-soft">Date of birth</dt><dd>{{ $person->birth_date?->format('j M Y') ?? 'Not recorded' }}</dd>
                         <dt class="text-bend-soft">Email</dt><dd>{{ $email ?? 'none' }}</dd>
                         <dt class="text-bend-soft">Phone</dt><dd>{{ $person->phone ?? 'none' }}</dd>
                         <dt class="text-bend-soft">Mobile</dt><dd>{{ $person->mobile ?? 'none' }}</dd>
@@ -42,7 +41,6 @@
                 <div class="flex flex-wrap gap-2">
                     <x-input label="First name" name="first_name" required maxlength="100" :value="old('first_name', $person->first_name)" :error="$errors->first('first_name')" />
                     <x-input label="Last name" name="last_name" required maxlength="100" :value="old('last_name', $person->last_name)" :error="$errors->first('last_name')" />
-                    <x-input label="Date of birth" type="date" name="birth_date" :max="now()->timezone('Australia/Sydney')->toDateString()" :value="old('birth_date', $person->birth_date?->toDateString())" :error="$errors->first('birth_date')" />
                 </div>
                 @unless ($emailEditable)
                     <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
@@ -59,9 +57,9 @@
                 </div>
                 <x-input label="Postal address (if not living at Bend)" name="address" maxlength="500" full :value="old('address', $person->address)" />
                 @if ($isSelf)
-                    <p class="text-sm text-bend-soft">Only you, the people who look after you and those who keep the contacts see your phone, email and date of birth. Your email is also what you log in with; changing it changes your log-in, and the old address gets a notice.</p>
+                    <p class="text-sm text-bend-soft">Only you, the people who look after you and those who keep the contacts see your phone and email. Your email is also what you log in with; changing it changes your log-in, and the old address gets a notice.</p>
                 @else
-                    <p class="text-sm text-bend-soft">Only {{ $person->first_name }}, the people who look after {{ $person->first_name }} (you among them) and those who keep the contacts see {{ $person->first_name }}'s phone, email and date of birth.</p>
+                    <p class="text-sm text-bend-soft">Only {{ $person->first_name }}, the people who look after {{ $person->first_name }} (you among them) and those who keep the contacts see {{ $person->first_name }}'s phone and email.</p>
                 @endif
 
                 @if ($showGroups)
@@ -147,7 +145,7 @@
                         </form>
                     @endif
                 @else
-                    <p>If you ask, two officers of Bend check that nothing stops it and carry it out. Your log-in, phones, birth date and notes go at once. Your name, email and address go when every bill is settled, and once Bend has no duty to keep your roll data. Bend must keep the roll data (who lived and owned here, and when) for some years after you leave the NA Roll. Bills come first: anything you owe is settled before your data goes. It cannot be undone.</p>
+                    <p>If you ask, two officers of Bend check that nothing stops it and carry it out. Your log-in, phones and notes go at once. Your name, email and address go when every bill is settled, and once Bend has no duty to keep your roll data. Bend must keep the roll data (who lived and owned here, and when) for some years after you leave the NA Roll. Bills come first: anything you owe is settled before your data goes. It cannot be undone.</p>
                     <form method="POST" action="{{ $isSelf ? '/me/removal' : '/contacts/'.$person->id.'/removal' }}" class="flex flex-wrap items-end gap-3">
                         @csrf
                         <label class="flex items-center gap-2"><input type="checkbox" required> I understand, and I want {{ $isSelf ? 'my' : $person->first_name."'s" }} data removed.</label>

@@ -101,24 +101,23 @@ class ContactFactory extends Factory
         return $factory;
     }
 
-    /** A child looked after by the given carer (a carer link from their birth), with no log-in. */
+    /** A child looked after by the given carer (a carer link from 2018-01-01), with no log-in. */
     public function child(Contact $carer): static
     {
         return $this->withoutLogin()->state(fn (array $attributes) => [
-            'birth_date' => now()->subYears(8)->toDateString(),
             'email' => null,
             'email_verified_at' => null,
-        ])->caredForBy($carer);
+        ])->caredForBy($carer, '2018-01-01');
     }
 
-    /** Looked after by the given carer: a current carer link from the birth date, or from 2000 without one. */
-    public function caredForBy(Contact $carer): static
+    /** Looked after by the given carer: a current carer link from the given date, 2000-01-01 by default. */
+    public function caredForBy(Contact $carer, string $from = '2000-01-01'): static
     {
-        return $this->afterCreating(function (Contact $contact) use ($carer) {
+        return $this->afterCreating(function (Contact $contact) use ($carer, $from) {
             CarerLink::factory()->create([
                 'contact_id' => $contact->id,
                 'carer_contact_id' => $carer->id,
-                'from' => $contact->birth_date?->toDateString() ?? '2000-01-01',
+                'from' => $from,
             ]);
         });
     }
@@ -128,7 +127,6 @@ class ContactFactory extends Factory
     {
         return $this->withoutLogin()->state(fn (array $attributes) => [
             'organisation_name' => $name,
-            'birth_date' => null,
         ]);
     }
 

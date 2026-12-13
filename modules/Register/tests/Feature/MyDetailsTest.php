@@ -65,17 +65,15 @@ it('saves a changed phone with an audit entry and confirms on the welcome', func
     expect($entry)->not->toBeNull();
 });
 
-it('edits own details any time, and keeps the birth date out of the audit entry', function () {
-    [$user, $me] = myResident(person: ['details_confirmed_at' => now(), 'phone' => '0400 000 000', 'birth_date' => '1980-05-06']);
+it('edits own details any time', function () {
+    [$user, $me] = myResident(person: ['details_confirmed_at' => now(), 'phone' => '0400 000 000']);
 
     $this->actingAs($user)->patch('/me', [
         'email' => $user->email, 'phone' => '0400 333 444', 'address' => '1 Example Street', 'groups_sent' => 1,
     ])->assertRedirect('/me');
 
     $me->refresh();
-    expect($me->phone)->toBe('0400 333 444')->and($me->address)->toBe('1 Example Street')->and($me->birth_date->toDateString())->toBe('1980-05-06');
-    $json = json_encode(AuditEntry::where('subject_type', Contact::class)->get()->map(fn (AuditEntry $e) => [$e->beforeShown(), $e->afterShown()])->all());
-    expect($json)->toContain('0400 333 444')->not->toContain('1980-05-06');
+    expect($me->phone)->toBe('0400 333 444')->and($me->address)->toBe('1 Example Street');
 });
 
 it('ticks and unticks groups, withdrawing a left membership', function () {

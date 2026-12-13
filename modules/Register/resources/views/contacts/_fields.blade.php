@@ -12,6 +12,5 @@
 </div>
 <x-input label="Postal address" name="address" maxlength="500" full :value="old('address', $contact?->address)" />
 <div class="flex flex-wrap gap-2">
-    <x-input label="Birth date (optional)" type="date" name="birth_date" :value="old('birth_date', $contact?->birth_date?->toDateString())" />
 </div>
 <x-input label="Notes for staff (optional)" :hint="false" type="textarea" name="notes" rows="2" maxlength="2000" full>{{ old('notes', $contact?->notes) }}</x-input>

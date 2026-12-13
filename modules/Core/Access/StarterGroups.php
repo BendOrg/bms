@@ -62,7 +62,6 @@ final class StarterGroups
         'add-contacts' => [self::FINANCE, self::ADMIN],
         'view-final-accounts' => [self::FINANCE, self::BOOKKEEPERS, self::AUDITORS],
         'mark-final-accounts' => [self::FINANCE, self::BOOKKEEPERS],
-        'view-birthdates' => [self::FINANCE, self::BOOKKEEPERS, self::ADMIN, self::AUDITORS],
         'record-for-others' => [self::FINANCE, self::BOOKKEEPERS, self::ADMIN],
         'manage-any-group-tasks' => [self::FINANCE, self::ADMIN],
         'manage-convened-group-tasks' => self::TAKING_PART,

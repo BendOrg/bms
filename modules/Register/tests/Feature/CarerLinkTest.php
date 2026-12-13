@@ -66,7 +66,7 @@ it('lets each of two carers see and record for a child', function () {
 
 it('lets a carer who lives off Bend act for the person', function () {
     $carer = Contact::factory()->create(['first_name' => 'Off', 'last_name' => 'Bend']);
-    $tenant = Contact::factory()->withoutLogin()->create(['first_name' => 'Quiet', 'last_name' => 'Tenant', 'email' => null, 'birth_date' => '1950-01-01']);
+    $tenant = Contact::factory()->withoutLogin()->create(['first_name' => 'Quiet', 'last_name' => 'Tenant', 'email' => null]);
     Occupancy::factory()->create(['contact_id' => $tenant->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
     clLink($tenant, $carer, ['from' => '2026-06-01']);
     $task = clTask();
@@ -123,8 +123,8 @@ it('keeps a link running up to the day before its end date', function () {
 it('lists a child in the household they live in', function () {
     $carerLot = Lot::factory()->create(['lot_no' => '1']);
     $childLot = Lot::factory()->create(['lot_no' => '2']);
-    $carer = Contact::factory()->create(['first_name' => 'Carer', 'last_name' => 'Madeup', 'birth_date' => '1980-01-01']);
-    $child = Contact::factory()->child($carer)->create(['first_name' => 'Kiddo', 'last_name' => 'Madeup', 'birth_date' => '2018-01-01']);
+    $carer = Contact::factory()->create(['first_name' => 'Carer', 'last_name' => 'Madeup']);
+    $child = Contact::factory()->child($carer)->create(['first_name' => 'Kiddo', 'last_name' => 'Madeup']);
     Occupancy::factory()->create(['contact_id' => $carer->id, 'household_id' => Household::factory()->create(['lot_id' => $carerLot->id])->id, 'role' => 'tenant']);
     Occupancy::factory()->create(['contact_id' => $child->id, 'household_id' => Household::factory()->create(['lot_id' => $childLot->id])->id, 'role' => 'family']);
 

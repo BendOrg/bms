@@ -103,7 +103,7 @@ class RegisterSeeder extends Seeder
         }
 
         // Made-up people with no log-in.
-        $child = $this->made('Child', 'Fiction', birth: '2018-04-09');
+        $child = $this->made('Child', 'Fiction');
         $child->details_confirmed_at = null;
         $child->save();
         // Both parents look after the child, one of them from off Bend.
@@ -237,7 +237,7 @@ class RegisterSeeder extends Seeder
     }
 
     /** A made-up contact with no log-in. */
-    private function made(string $first, string $last, ?string $birth = null, ?string $email = null, bool $noEmail = false): Contact
+    private function made(string $first, string $last, ?string $email = null, bool $noEmail = false): Contact
     {
         $contact = new Contact;
         $contact->first_name = "Made-up {$first}";
@@ -246,7 +246,6 @@ class RegisterSeeder extends Seeder
         $contact->password = null;
         $contact->login = LoginKind::None;
         $contact->phone = $this->nextPhone();
-        $contact->birth_date = $birth;
         $contact->details_confirmed_at = now();
         $contact->save();
 

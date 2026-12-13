@@ -29,7 +29,7 @@ beforeEach(function () {
  */
 function rwWaiting(): array
 {
-    $person = Contact::factory()->create(['first_name' => 'Wilhelmina', 'last_name' => 'Quuxton', 'phone' => '02 5550 9876', 'birth_date' => '1970-05-06']);
+    $person = Contact::factory()->create(['first_name' => 'Wilhelmina', 'last_name' => 'Quuxton', 'phone' => '02 5550 9876']);
     $lot = Lot::factory()->create();
     LotOwner::factory()->create(['lot_id' => $lot->id, 'owned_from' => '2015-01-01', 'receives_invoice' => true]);
     LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $person->id, 'owned_from' => '2015-01-01', 'receives_invoice' => false]);
@@ -60,11 +60,11 @@ it('takes no details back in for a waiting person', function () {
 
     $this->actingAs($admin)->get("/contacts/{$person->id}/edit")->assertStatus(422);
     $this->actingAs($admin)->patch("/contacts/{$person->id}/edit", [
-        'first_name' => 'Wilhelmina', 'last_name' => 'Quuxton', 'phone' => '02 5550 9876', 'notes' => 'Back again', 'birth_date' => '1970-05-06',
+        'first_name' => 'Wilhelmina', 'last_name' => 'Quuxton', 'phone' => '02 5550 9876', 'notes' => 'Back again',
     ])->assertStatus(422);
 
     $person->refresh();
-    expect($person->phone)->toBeNull()->and($person->notes)->toBeNull()->and($person->birth_date)->toBeNull();
+    expect($person->phone)->toBeNull()->and($person->notes)->toBeNull();
 });
 
 it('gives a waiting person no new carer', function () {
@@ -109,7 +109,6 @@ it('wipes again what may have come back before it finishes', function () {
     $person->phone = '02 5550 1111';
     $person->mobile = '0400 111 222';
     $person->notes = 'Typed back in';
-    $person->birth_date = '1970-05-06';
     $person->login = LoginKind::User;
     $person->save();
     DB::table('sessions')->insert(['id' => 'made-up-session', 'user_id' => $person->id, 'ip_address' => '203.0.113.77', 'user_agent' => 'x', 'payload' => '', 'last_activity' => time()]);
@@ -120,7 +119,7 @@ it('wipes again what may have come back before it finishes', function () {
     $person->refresh();
     expect($person->isRemoved())->toBeTrue()
         ->and($person->phone)->toBeNull()->and($person->mobile)->toBeNull()
-        ->and($person->notes)->toBeNull()->and($person->birth_date)->toBeNull()
+        ->and($person->notes)->toBeNull()
         ->and($person->login)->toBe(LoginKind::None)
         ->and(DB::table('sessions')->where('user_id', $person->id)->count())->toBe(0)
         ->and(DB::table('password_reset_tokens')->count())->toBe(0);

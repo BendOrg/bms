@@ -22,7 +22,6 @@ class RegisterAbilities
             new AbilityDefinition('add-contacts', 'register', 'Add many contacts', 'Add many contacts at once from a list (giving them log-ins also needs a system admin).', true),
             new AbilityDefinition('view-final-accounts', 'register', 'See final accounts', 'See the final accounts owed by people who moved out.', false),
             new AbilityDefinition('mark-final-accounts', 'register', 'Mark final accounts done', 'Mark a final account as done, with a note.', true),
-            new AbilityDefinition('view-birthdates', 'register', 'See birth dates', 'See the birth date of anyone on the register.', false),
             new AbilityDefinition('see-person', 'register', 'See a person', 'Whoever sees the register, the person themselves, or someone who looks after them.', false, objectRule: true),
             new AbilityDefinition('see-lot', 'register', 'See a lot', 'Whoever sees the register, or someone who lives on, sits for or owns the lot.', false, objectRule: true),
         );

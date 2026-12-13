@@ -19,7 +19,7 @@
                 <p class="text-sm text-bend-soft">The email is also their log-in. A system admin can change it here only until they have set a password; the old address gets a notice. A system admin changes the log-in on their page.</p>
             @endif
             @include('register::partials.groups-field', ['groups' => $groups, 'memberOf' => $memberOf])
-            <p class="text-sm text-bend-soft">Changes are kept in the audit trail with the old and new values. Birth dates are recorded as set, never the date.</p>
+            <p class="text-sm text-bend-soft">Changes are kept in the audit trail with the old and new values.</p>
             <div class="flex gap-2">
                 <x-button>Save</x-button>
                 <a href="/contacts/{{ $contact->id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Cancel</a>

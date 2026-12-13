@@ -18,7 +18,7 @@ final class SettingsInForce
         $money = fn (float $value): string => '$'.number_format($value, 2);
 
         return [
-            ['label' => 'Hours owed per adult each period', 'value' => $number($r->hoursPerPeriod)],
+            ['label' => 'Hours owed per person each period', 'value' => $number($r->hoursPerPeriod)],
             ['label' => 'Hours owed per vacant lot each period', 'value' => $number($r->hoursPerVacantLotPeriod)],
             ['label' => 'Owners who owe hours for an empty lot', 'value' => $words($r->vacantLotOwnersOwing)],
             ['label' => 'Name of the alternative currency', 'value' => $r->altCurrencyName ?? 'not set'],
