@@ -85,6 +85,7 @@ class Contact extends Authenticatable
             'details_confirmed_at' => 'datetime',
             'withdrawn_at' => 'datetime',
             'left_on' => 'date',
+            'removed_at' => 'datetime',
         ];
     }
 
@@ -95,6 +96,9 @@ class Contact extends Authenticatable
     protected function name(): Attribute
     {
         return Attribute::get(function (mixed $value, array $attributes) {
+            if (($attributes['removed_at'] ?? null) !== null) {
+                return $this->removedName();
+            }
             $person = trim(($attributes['first_name'] ?? '').' '.($attributes['last_name'] ?? ''));
             $organisation = trim((string) ($attributes['organisation_name'] ?? ''));
 
@@ -109,6 +113,9 @@ class Contact extends Authenticatable
     protected function listName(): Attribute
     {
         return Attribute::get(function (mixed $value, array $attributes) {
+            if (($attributes['removed_at'] ?? null) !== null) {
+                return $this->removedName();
+            }
             $first = trim((string) ($attributes['first_name'] ?? ''));
             $last = trim((string) ($attributes['last_name'] ?? ''));
             $organisation = trim((string) ($attributes['organisation_name'] ?? ''));
@@ -118,6 +125,29 @@ class Contact extends Authenticatable
 
             return $first === '' ? $last : ($last === '' ? $first : "{$last}, {$first}");
         });
+    }
+
+    /** Whether the person's data was removed on their request: the record stays, de-identified. */
+    public function isRemoved(): bool
+    {
+        return $this->removed_at !== null;
+    }
+
+    /** What every list and history shows in place of a removed person's name. */
+    private function removedName(): string
+    {
+        return 'Removed person '.$this->getKey();
+    }
+
+    /**
+     * Only contacts that are neither withdrawn nor removed: what pickers, searches and the contacts list
+     * offer. History reaches a removed contact through its own links and shows "Removed person 123".
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeCurrent(Builder $query): void
+    {
+        $query->whereNull($this->qualifyColumn('withdrawn_at'))->whereNull($this->qualifyColumn('removed_at'));
     }
 
     /** Whether the contact has a log-in: any kind but None. A switched-off log-in is still a log-in. */

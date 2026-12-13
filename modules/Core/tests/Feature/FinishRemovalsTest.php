@@ -1,0 +1,140 @@
+<?php
+
+use Carbon\CarbonImmutable;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Core\Models\Contact;
+use Modules\Core\Models\RemovalRequest;
+use Modules\Core\Policies\AddSettingToVersions;
+use Modules\Core\Privacy\Removals;
+use Modules\Core\Seeders\PolicySeeding;
+use Modules\Core\Settings\PolicySettings;
+use Modules\Register\Models\LotOwner;
+use Modules\Register\Models\Occupancy;
+use Tests\Support\PolicyFixture;
+
+uses(RefreshDatabase::class);
+
+beforeEach(fn () => $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney')));
+
+function frKeepYears(string $years): void
+{
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => '', 'core.roll_keep_years' => $years], '2016-07-01');
+}
+
+/** A confirmed request for the person, by two made-up officers. */
+function frConfirmed(Contact $person): RemovalRequest
+{
+    $removals = app(Removals::class);
+    $preparer = Contact::factory()->inGroup('admin-team')->create();
+    $confirmer = Contact::factory()->inGroup('admin-team')->create();
+    $request = $removals->ask($person, $person, 'on_page');
+    $removals->prepare($request, $preparer);
+    test()->actingAs($confirmer);
+    $removals->confirm($request, $confirmer);
+
+    return $request->fresh();
+}
+
+function frSettled(RemovalRequest $request): void
+{
+    $finance = Contact::factory()->inGroup('finance-team')->create();
+    test()->actingAs($finance);
+    app(Removals::class)->billsSettled($request, $finance, 'Paid in full');
+}
+
+/** Someone who owned a lot until the day given and received its invoices. */
+function frFormerOwner(string $ownedTo = '2020-06-30'): Contact
+{
+    $person = Contact::factory()->create(['first_name' => 'Ottilie', 'last_name' => 'Made-up']);
+    LotOwner::factory()->create(['contact_id' => $person->id, 'owned_from' => '2015-01-01', 'owned_to' => $ownedTo, 'receives_invoice' => true]);
+
+    return $person;
+}
+
+/** A family member who received a household's bills and has moved out. */
+function frFormerResident(): Contact
+{
+    $person = Contact::factory()->create(['first_name' => 'Fenella', 'last_name' => 'Made-up']);
+    Occupancy::factory()->create(['contact_id' => $person->id, 'role' => 'family', 'moved_in' => '2020-01-01', 'moved_out' => '2026-06-01', 'receives_bills' => true]);
+
+    return $person;
+}
+
+it('finishes a request once bills are settled and the keeping period passed', function () {
+    frKeepYears('7');
+    $person = frFormerOwner('2020-06-30');
+    $request = frConfirmed($person);
+    expect($request->status)->toBe('waiting')->and($request->roll_until->toDateString())->toBe('2027-06-30');
+
+    frSettled($request);
+    $this->artisan('core:finish-removals')->assertExitCode(0);
+    expect($request->fresh()->status)->toBe('waiting')->and($person->fresh()->first_name)->toBe('Ottilie');
+
+    $this->travelTo(CarbonImmutable::parse('2027-06-30 10:00', 'Australia/Sydney'));
+    $this->artisan('core:finish-removals')->assertExitCode(0);
+    expect($request->fresh()->status)->toBe('waiting');
+
+    $this->travelTo(CarbonImmutable::parse('2027-07-01 10:00', 'Australia/Sydney'));
+    $this->artisan('core:finish-removals')->expectsOutput('1 removal request was finished.')->assertExitCode(0);
+    $person->refresh();
+    expect($request->fresh()->status)->toBe('done')
+        ->and($request->fresh()->rest_wiped_at)->not->toBeNull()
+        ->and($person->isRemoved())->toBeTrue()
+        ->and($person->first_name)->toBeNull()
+        ->and($person->email)->toBeNull()
+        ->and($person->name)->toBe("Removed person {$person->id}");
+});
+
+it('waits for the statement even when the keeping period passed', function () {
+    frKeepYears('1');
+    $request = frConfirmed(frFormerOwner('2020-06-30'));
+
+    $this->artisan('core:finish-removals')->assertExitCode(0);
+
+    expect($request->fresh()->status)->toBe('waiting');
+});
+
+it('reports a blank keeping period and leaves roll data alone', function () {
+    frKeepYears('');
+    $owner = frFormerOwner();
+    $ownerRequest = frConfirmed($owner);
+    $resident = frFormerResident();
+    $residentRequest = frConfirmed($resident);
+    frSettled($ownerRequest);
+    frSettled($residentRequest);
+    expect($ownerRequest->fresh()->roll_until)->toBeNull();
+
+    $this->artisan('core:finish-removals')
+        ->expectsOutput("Policy setting 'core.roll_keep_years' is not set: roll data of 1 removal requests waits.")
+        ->assertExitCode(1);
+
+    expect($residentRequest->fresh()->status)->toBe('done')
+        ->and($resident->fresh()->isRemoved())->toBeTrue()
+        ->and($ownerRequest->fresh()->status)->toBe('waiting')
+        ->and($owner->fresh()->first_name)->toBe('Ottilie')
+        ->and($owner->fresh()->phone)->toBeNull();
+});
+
+it('runs every night at half past two', function () {
+    $events = collect(app(Schedule::class)->events())->filter(fn ($event) => str_contains($event->command, 'core:finish-removals'));
+
+    expect($events)->toHaveCount(1)->and($events->first()->expression)->toBe('30 2 * * *');
+});
+
+it('seeds the keeping period as 7', function () {
+    PolicySeeding::seed('bms-application');
+
+    expect(PolicySeeding::VALUES['bms-application']['core.roll_keep_years'])->toBe('7')
+        ->and(app(PolicySettings::class)->get('core.roll_keep_years', '2027-01-20'))->toBe('7');
+});
+
+it('adds a blank keeping period to existing versions', function () {
+    $first = PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => ''], '2016-07-01');
+    $second = PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '6', 'core.groups_not_leaving' => ''], '2020-01-01');
+
+    expect(app(AddSettingToVersions::class)('core.roll_keep_years', ''))->toBe(2)
+        ->and($first->values())->toBe(['core.groups_not_leaving' => '', 'core.leaving_user_months' => '3', 'core.roll_keep_years' => ''])
+        ->and($second->values()['core.roll_keep_years'])->toBe('')
+        ->and(app(AddSettingToVersions::class)('core.roll_keep_years', ''))->toBe(0);
+});

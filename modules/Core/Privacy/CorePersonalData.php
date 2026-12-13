@@ -15,13 +15,15 @@ class CorePersonalData implements PersonalData
 
     public function references(): array
     {
-        $kept = [['access_group_members', 'contact_id']];
+        $kept = [['access_group_members', 'contact_id'], ['removal_requests', 'contact_id']];
         $actor = [
             ['access_group_abilities', 'granted_by'], ['access_group_members', 'added_by'], ['module_switches', 'created_by'],
             ['policies', 'signed_by'], ['policy_settings', 'created_by'], ['policy_versions', 'adopted_by'],
             ['policy_versions', 'created_by'], ['policy_versions', 'reviewed_by'],
+            ['removal_requests', 'asked_by'], ['removal_requests', 'prepared_by'], ['removal_requests', 'confirmed_by'],
+            ['removal_requests', 'bills_settled_by'],
         ];
-        foreach (['access_group_abilities', 'access_group_members', 'access_groups', 'ip_blocks', 'policy_settings'] as $table) {
+        foreach (['access_group_abilities', 'access_group_members', 'access_groups', 'ip_blocks', 'policy_settings', 'removal_requests'] as $table) {
             $actor[] = [$table, 'withdrawn_by'];
         }
 

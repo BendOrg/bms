@@ -51,7 +51,7 @@ class RecordController extends Controller
             ->groupBy('group_id');
 
         $everyone = $forOthers
-            ? Contact::query()->whereNull('withdrawn_at')->people()->orderBy('first_name')->orderBy('last_name')->get()
+            ? Contact::current()->people()->orderBy('first_name')->orderBy('last_name')->get()
             : collect();
 
         $entries = Entry::query()

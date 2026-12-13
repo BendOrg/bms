@@ -220,8 +220,10 @@ class AuditTrail
             throw new InvalidArgumentException("The audit summary names contact {$id}, which does not exist.");
         }
         $organisation = trim((string) $names->organisation_name);
+        $name = $organisation !== '' ? $organisation : trim($names->first_name.' '.$names->last_name);
 
-        return $organisation !== '' ? $organisation : trim($names->first_name.' '.$names->last_name);
+        // A removed person has no names left.
+        return $name === '' ? "Removed person {$id}" : $name;
     }
 
     /**

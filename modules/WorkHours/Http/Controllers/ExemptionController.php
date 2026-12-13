@@ -17,7 +17,7 @@ class ExemptionController extends Controller
 
         return view('workhours::exemptions.index', [
             'exemptions' => Exemption::query()->with('contact')->orderByRaw('withdrawn_at is not null')->orderByDesc('from_date')->orderByDesc('id')->get(),
-            'people' => Contact::query()->whereNull('withdrawn_at')->people()->orderBy('first_name')->orderBy('last_name')->get(),
+            'people' => Contact::current()->people()->orderBy('first_name')->orderBy('last_name')->get(),
         ]);
     }
 
