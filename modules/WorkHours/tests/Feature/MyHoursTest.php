@@ -24,7 +24,7 @@ beforeEach(function () {
 /** @return array{0: Contact, 1: Contact} */
 function mhTenant(array $person = [], string $since = '2020-01-01'): array
 {
-    $user = Contact::factory()->inGroup('residents')->create($person + ['details_confirmed_at' => now(), 'birth_date' => '1980-01-01']);
+    $user = Contact::factory()->inGroup('residents')->create($person + ['details_confirmed_at' => now()]);
     $record = $user;
     $household = Household::factory()->create(['lot_id' => Lot::factory()->create()->id]);
     Occupancy::factory()->create(['contact_id' => $record->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => $since]);
@@ -52,11 +52,11 @@ it('shows done of owed with the hours left', function () {
 });
 
 it('explains a part-period figure in the notes', function () {
-    [$user] = mhTenant(['birth_date' => '2009-03-01']);
+    [$user] = mhTenant([], '2027-03-01');
 
     $this->actingAs($user)->get('/work-hours')
         ->assertOk()
-        ->assertSee('Turns 18 on 1 Mar 2027');
+        ->assertSee('Part of the period (122 days)');
 });
 
 it('lists entries credited to the person by someone else, and not another neighbour\'s', function () {

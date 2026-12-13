@@ -56,9 +56,9 @@ function rphRemove(Contact $person): void
 it('keeps a removed tenant in past periods, with the same totals', function () {
     $lot = Lot::factory()->create(['lot_no' => '1']);
     $home = Household::factory()->create(['lot_id' => $lot->id]);
-    $owner = Contact::factory()->create(['first_name' => 'Olive', 'last_name' => 'Owner', 'birth_date' => '1960-01-01']);
+    $owner = Contact::factory()->create(['first_name' => 'Olive', 'last_name' => 'Owner']);
     LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $owner->id, 'owned_from' => '2010-01-01']);
-    $tenant = Contact::factory()->create(['first_name' => 'Tamsin', 'last_name' => 'Quuxley', 'birth_date' => '1980-01-01']);
+    $tenant = Contact::factory()->create(['first_name' => 'Tamsin', 'last_name' => 'Quuxley']);
     Occupancy::factory()->create(['contact_id' => $tenant->id, 'household_id' => $home->id, 'role' => 'tenant', 'moved_in' => '2020-01-01', 'moved_out' => '2026-12-01']);
     Entry::factory()->create(['task_id' => Task::factory()->create()->id, 'worker_contact_id' => $tenant->id, 'credit_contact_id' => $tenant->id, 'hours' => 6, 'work_date' => '2026-10-10']);
 
@@ -77,7 +77,7 @@ it('keeps a removed tenant in past periods, with the same totals', function () {
 
 it('keeps an ended care of a removed person in the carer\'s connection', function () {
     $home = Household::factory()->create(['lot_id' => Lot::factory()->create()->id]);
-    $child = Contact::factory()->create(['birth_date' => '2010-01-01']);
+    $child = Contact::factory()->create();
     Occupancy::factory()->create(['contact_id' => $child->id, 'household_id' => $home->id, 'role' => 'family', 'moved_in' => '2015-01-01', 'moved_out' => '2026-06-01']);
     $carer = Contact::factory()->create();
     CarerLink::factory()->create(['contact_id' => $child->id, 'carer_contact_id' => $carer->id, 'from' => '2015-01-01', 'to' => '2026-06-01']);

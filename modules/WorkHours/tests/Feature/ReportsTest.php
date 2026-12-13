@@ -32,7 +32,7 @@ function rpUser(string $level): Contact
 
 function rpPerson(string $first, string $last): Contact
 {
-    return Contact::factory()->create(['first_name' => $first, 'last_name' => $last, 'birth_date' => '1980-01-01']);
+    return Contact::factory()->create(['first_name' => $first, 'last_name' => $last]);
 }
 
 function rpHours(Task $task, Contact $person, float $hours, string $date = '2027-01-10'): void

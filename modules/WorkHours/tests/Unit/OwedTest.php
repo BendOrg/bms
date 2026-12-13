@@ -43,45 +43,35 @@ it('owes the full hours for a tenant all period', function () {
         ->and($owed->notes)->toBe([]);
 });
 
-it('owes from the day a person turns 18', function () {
-    $f = halfYear()->person(1, '2008-10-20')->stay(1, 10, 'family', '2008-10-20')->build();
-
-    $owed = calculator()->owed($f, 1);
-
-    expect($owed->hours)->toBe(9.52)
-        ->and($owed->days)->toBe(73)
-        ->and($owed->notes)->toContain('turns 18 on 20 Oct 2026')
-        ->and(implode(' ', $owed->notes))->not->toContain('part of the period');
-});
-
-it('uses the adult age from the rules in the notes', function () {
-    $f = halfYear()->person(1, '2010-10-20')->stay(1, 10, 'family', '2010-10-20')->build();
-
-    $owed = calculator(['adultAge' => 16])->owed($f, 1);
-
-    expect($owed->notes)->toContain('turns 16 on 20 Oct 2026');
-
-    $child = halfYear()->person(2, '2015-03-01')->stay(2, 10, 'family', '2015-03-01')->build();
-    expect(calculator(['adultAge' => 16])->owed($child, 2)->notes)->toBe(['under 16']);
-});
-
-it('owes nothing for a child', function () {
-    $f = halfYear()->person(1, '2015-03-01')->stay(1, 10, 'family', '2015-03-01')->build();
-
-    $owed = calculator()->owed($f, 1);
-
-    expect($owed->hours)->toBe(0.0)
-        ->and($owed->days)->toBe(0)
-        ->and($owed->notes)->toBe(['under 18']);
-});
-
-it('counts a person with no birthdate as an adult', function () {
-    $f = halfYear()->person(1, null)->stay(1, 10, 'owner', '2020-01-01')->build();
+it('owes for every day a person in an owing role lives there, whatever their age', function () {
+    $f = halfYear()->person(1)->stay(1, 10, 'family', '2008-10-20')->build();
 
     $owed = calculator()->owed($f, 1);
 
     expect($owed->hours)->toBe(24.0)
-        ->and($owed->notes)->toBe(['birthdate missing – counted as an adult']);
+        ->and($owed->days)->toBe(184)
+        ->and($owed->notes)->toBe([]);
+});
+
+it('owes nothing for a child with a full exemption', function () {
+    $f = halfYear()->person(1)->stay(1, 10, 'family', '2015-03-01')
+        ->exemption(1, '2026-07-01', null, 1.0, 'Child')->build();
+
+    $owed = calculator()->owed($f, 1);
+
+    expect($owed->hours)->toBe(0.0)
+        ->and($owed->notes)->toBe(['exempt (Child)']);
+});
+
+it('owes from the day a child exemption ends', function () {
+    $f = halfYear()->person(1)->stay(1, 10, 'family', '2015-03-01')
+        ->exemption(1, '2026-07-01', '2026-09-30', 1.0, 'Child')->build();
+
+    $owed = calculator()->owed($f, 1);
+
+    expect($owed->days)->toBe(184)
+        ->and($owed->hours)->toBe(12.0)
+        ->and($owed->notes)->toBe(['partly exempt (Child)']);
 });
 
 it('splits a mover between the lots', function () {
@@ -130,24 +120,4 @@ it('counts an exemption only on the days the person owes', function () {
         ->exemption(1, '2026-01-01', null, 0.5, 'CC 3 Mar 2026')->build();
 
     expect(calculator()->owed($f, 1)->hours)->toBe(6.0);
-});
-
-it('stops owing at the upper age', function () {
-    $f = halfYear()->person(1, '1948-05-01')->stay(1, 10, 'owner', '2000-01-01')->build();
-
-    $exempt = calculator(['exemptFromAge' => 75])->owed($f, 1);
-
-    expect($exempt->hours)->toBe(0.0)
-        ->and($exempt->notes)->toBe(['75 or over'])
-        ->and(calculator()->owed($f, 1)->hours)->toBe(24.0);
-});
-
-it('owes up to the day before the upper age is reached inside the period', function () {
-    $f = halfYear()->person(1, '1951-10-01')->stay(1, 10, 'owner', '2000-01-01')->build();
-
-    $owed = calculator(['exemptFromAge' => 75])->owed($f, 1);
-
-    expect($owed->days)->toBe(92)
-        ->and($owed->hours)->toBe(12.0)
-        ->and($owed->notes)->toBe(['turns 75 on 1 Oct 2026']);
 });

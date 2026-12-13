@@ -2,7 +2,6 @@
 
 namespace Modules\WorkHours\Obligations;
 
-use Carbon\CarbonImmutable;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\WorkHours\Obligations\Facts\LotFact;
 use Modules\WorkHours\Obligations\Facts\OwnershipFact;
@@ -24,11 +23,8 @@ final class ObligationCalculator
         $period = $f->period;
         $notes = [];
 
-        $window = $this->window($f, $personId, $notes);
-        if ($window === null) {
-            return new Owed(0.0, 0, $notes);
-        }
-        [$from, $to] = $window;
+        $from = $period->start;
+        $to = $period->end;
 
         $owing = [];
         $otherRoles = false;
@@ -76,54 +72,6 @@ final class ObligationCalculator
         $hours = round($this->rules->hoursPerPeriod * ($days - $exemptDays) / $period->days(), 2);
 
         return new Owed($hours, $days, $notes);
-    }
-
-    /**
-     * The days in the period the person is of an age to owe hours, or null when none.
-     *
-     * @param  list<string>  $notes
-     * @return array{CarbonImmutable, CarbonImmutable}|null
-     */
-    private function window(PeriodFacts $f, int $personId, array &$notes): ?array
-    {
-        $period = $f->period;
-        $from = $period->start;
-        $to = $period->end;
-
-        $birthDate = $f->people[$personId]->birthDate ?? null;
-        if ($birthDate === null) {
-            $notes[] = 'birthdate missing – counted as an adult';
-
-            return [$from, $to];
-        }
-
-        $adultAge = $this->rules->adultAge;
-        $adultOn = $birthDate->addYears($adultAge)->startOfDay();
-        if ($adultOn > $period->end) {
-            $notes[] = "under {$adultAge}";
-
-            return null;
-        }
-        if ($adultOn > $period->start) {
-            $from = $adultOn;
-            $notes[] = "turns {$adultAge} on ".$adultOn->format('j M Y');
-        }
-
-        $upperAge = $this->rules->exemptFromAge;
-        if ($upperAge !== null) {
-            $upperOn = $birthDate->addYears($upperAge)->startOfDay();
-            if ($upperOn <= $period->start) {
-                $notes[] = "{$upperAge} or over";
-
-                return null;
-            }
-            if ($upperOn <= $period->end) {
-                $to = $upperOn->subDay();
-                $notes[] = "turns {$upperAge} on ".$upperOn->format('j M Y');
-            }
-        }
-
-        return $from <= $to ? [$from, $to] : null;
     }
 
     /**

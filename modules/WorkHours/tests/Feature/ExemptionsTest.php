@@ -19,7 +19,7 @@ beforeEach(function () {
 /** @return array{0: Contact, 1: Contact} */
 function exTenant(): array
 {
-    $user = Contact::factory()->inGroup('residents')->create(['birth_date' => '1980-01-01']);
+    $user = Contact::factory()->inGroup('residents')->create();
     $record = $user;
     $household = Household::factory()->create(['lot_id' => Lot::factory()->create()->id]);
     Occupancy::factory()->create(['contact_id' => $record->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);

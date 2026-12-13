@@ -27,10 +27,10 @@ function ppRegister(): void
     $hB = Household::factory()->create(['lot_id' => $lotB->id]);
     $hC = Household::factory()->create(['lot_id' => $lotC->id]);
 
-    $mover = Contact::factory()->create(['first_name' => 'Mover', 'last_name' => 'Madeup', 'birth_date' => '1980-01-01']);
-    $tenant = Contact::factory()->create(['first_name' => 'Tess', 'last_name' => 'Tenant', 'birth_date' => '1980-01-01']);
-    $owner = Contact::factory()->create(['first_name' => 'Olive', 'last_name' => 'Owner', 'birth_date' => '1960-01-01']);
-    $spare = Contact::factory()->create(['first_name' => 'Sam', 'last_name' => 'Spare', 'birth_date' => '1960-01-01']);
+    $mover = Contact::factory()->create(['first_name' => 'Mover', 'last_name' => 'Madeup']);
+    $tenant = Contact::factory()->create(['first_name' => 'Tess', 'last_name' => 'Tenant']);
+    $owner = Contact::factory()->create(['first_name' => 'Olive', 'last_name' => 'Owner']);
+    $spare = Contact::factory()->create(['first_name' => 'Sam', 'last_name' => 'Spare']);
 
     Occupancy::factory()->create(['contact_id' => $mover->id, 'household_id' => $hA->id, 'role' => 'tenant', 'moved_in' => '2020-01-01', 'moved_out' => '2027-03-01']);
     Occupancy::factory()->create(['contact_id' => $mover->id, 'household_id' => $hB->id, 'role' => 'tenant', 'moved_in' => '2027-03-01']);

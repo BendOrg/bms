@@ -60,8 +60,6 @@ final class FactsBuilder
             'hoursPerVacantLotPeriod' => 12.0,
             'vacantLotOwnersOwing' => 'one',
             'ratePerHour' => 30.0,
-            'adultAge' => 18,
-            'exemptFromAge' => null,
             'rolesOwing' => ['owner', 'tenant', 'family', 'other'],
             'cutoffDays' => null,
             'maxHoursPerDay' => 12.0,
@@ -84,9 +82,9 @@ final class FactsBuilder
         return $this;
     }
 
-    public function person(int $id, ?string $birthDate = '1980-01-01', ?string $name = null): self
+    public function person(int $id, ?string $name = null): self
     {
-        $this->people[$id] = new PersonFact($id, $name ?? "Person {$id}", $birthDate === null ? null : self::day($birthDate));
+        $this->people[$id] = new PersonFact($id, $name ?? "Person {$id}");
 
         return $this;
     }

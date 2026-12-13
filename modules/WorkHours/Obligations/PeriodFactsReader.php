@@ -87,7 +87,7 @@ final class PeriodFactsReader
 
         $personFacts = [];
         foreach ($people as $person) {
-            $personFacts[$person->id] = new PersonFact($person->id, $person->name, $this->day($person->birth_date));
+            $personFacts[$person->id] = new PersonFact($person->id, $person->name);
         }
 
         $stays = [];
