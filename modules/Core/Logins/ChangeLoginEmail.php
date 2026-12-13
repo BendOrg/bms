@@ -14,7 +14,8 @@ use Modules\Core\Models\Contact;
 
 /**
  * Changes a log-in's email, audits it, and tells the old address once the change has committed. Refuses an email
- * another log-in uses. A failed notice is audited, never thrown.
+ * another log-in uses. A log-in that is switched on, not withdrawn and has no password yet also gets its invitation
+ * again, at the new address. A failed notice or invitation is audited, never thrown.
  */
 class ChangeLoginEmail
 {
@@ -51,7 +52,7 @@ class ChangeLoginEmail
             }
 
             // An invitation that went to a mistyped address is sent again to the corrected one.
-            if ($user->hasLogin() && $user->password_set_at === null && app(InviteUser::class)->send($user, $actor)) {
+            if ($user->hasLogin() && $user->active && $user->withdrawn_at === null && $user->password_set_at === null && app(InviteUser::class)->send($user, $actor)) {
                 $user->invited_at = now();
                 $user->save();
                 AuditTrail::record('core', 'invite_resent', "{$actor->name} sent {$user->name} ({$user->email}) a new invitation.", $user);

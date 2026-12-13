@@ -347,6 +347,38 @@ it('sends the invitation again when a system admin corrects an unused invitation
     expect(Carbon\Carbon::parse($user->fresh()->invited_at)->isToday())->toBeTrue();
 });
 
+it('sends no invitation to a switched-off unused log-in whose email is corrected', function () {
+    Mail::fake();
+    actingAsSystemAdmin();
+    $user = Contact::factory()->create(['email' => 'typo@example.org', 'password_set_at' => null, 'active' => false]);
+
+    $this->patch("/contacts/{$user->id}/edit", ['first_name' => $user->first_name, 'last_name' => $user->last_name, 'email' => 'right@example.org'])
+        ->assertSessionHasNoErrors();
+
+    Mail::assertNotSent(Invitation::class);
+    expect($user->fresh()->email)->toBe('right@example.org')
+        ->and(AuditEntry::query()->where('action', 'invite_resent')->exists())->toBeFalse();
+});
+
+it('audits a failed resend and leaves invited_at alone when a corrected email cannot be invited', function () {
+    config(['mail.default' => 'array']);
+    Event::listen(MessageSending::class, function ($event) {
+        if (str_contains($event->message->getSubject(), 'log-in') && $event->message->getTo()[0]->getAddress() === 'right@example.org') {
+            throw new RuntimeException('smtp down');
+        }
+    });
+    actingAsSystemAdmin();
+    $invitedAt = now()->subDays(3)->startOfSecond();
+    $user = Contact::factory()->create(['email' => 'typo@example.org', 'password_set_at' => null, 'invited_at' => $invitedAt]);
+
+    $this->patch("/contacts/{$user->id}/edit", ['first_name' => $user->first_name, 'last_name' => $user->last_name, 'email' => 'right@example.org'])
+        ->assertSessionHasNoErrors();
+
+    expect(AuditEntry::query()->where('action', 'invite_resent')->exists())->toBeFalse();
+    expect(AuditEntry::query()->where('action', 'invite_mail_failed')->sole()->summary)->toContain('right@example.org')->toContain('RuntimeException');
+    expect(Carbon\Carbon::parse($user->fresh()->invited_at)->equalTo($invitedAt))->toBeTrue();
+});
+
 it('sends no invitation when a log-in with a password changes its email', function () {
     Mail::fake();
     $user = Contact::factory()->create(['email' => 'old@example.org', 'password_set_at' => now()]);
