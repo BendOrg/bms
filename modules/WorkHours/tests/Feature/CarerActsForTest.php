@@ -156,7 +156,7 @@ it('sends log-in mails to the contact\'s own address, never to their carers', fu
     $teen = Contact::factory()->withoutLogin()->caredForBy($carer)->create(['email' => 'made-up-teen@example.test', 'birth_date' => '2010-01-01']);
     $secretary = Contact::factory()->systemAdmin()->create();
 
-    $this->actingAs($secretary)->patch("/contacts/{$teen->id}/login", ['login' => 'user'])->assertSessionHasNoErrors();
+    $this->actingAs($secretary)->post("/contacts/{$teen->id}/login", ['login' => 'user'])->assertSessionHasNoErrors();
     $teen->refresh()->password_set_at = now();
     $teen->save();
     StarterGroups::ensure('residents')->addMember($teen, $secretary);

@@ -3,6 +3,7 @@
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\LoginKind;
+use Modules\Core\Access\StarterGroups;
 use Modules\Core\Mail\Invitation;
 use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Models\AccessGroupMember;
@@ -118,7 +119,7 @@ it('sends an invitation when a system admin gives a contact a log-in', function 
     $person = Contact::factory()->withoutLogin()->create(['first_name' => 'Ann', 'last_name' => 'Lee', 'email' => 'Ann@Example.test']);
 
     $this->get("/contacts/{$person->id}")->assertOk()->assertSee('Give a log-in');
-    $this->patch("/contacts/{$person->id}/login", ['login' => 'user'])
+    $this->post("/contacts/{$person->id}/login", ['login' => 'user'])
         ->assertRedirect("/contacts/{$person->id}")->assertSessionHasNoErrors();
 
     $user = $person->fresh();
@@ -131,7 +132,7 @@ it('sends an invitation when a system admin gives a contact a log-in', function 
     expect(session('status'))->toContain('ann@example.test');
 
     // A change of kind on an existing log-in sends nothing more.
-    $this->patch("/contacts/{$person->id}/login", ['login' => 'system_admin'])->assertSessionHasNoErrors();
+    $this->post("/contacts/{$person->id}/login", ['login' => 'system_admin'])->assertSessionHasNoErrors();
     Mail::assertSent(Invitation::class, 1);
 });
 
@@ -143,11 +144,11 @@ it('refuses a log-in without an email, a new log-in as a leaving user, and an em
     $shared = Contact::factory()->withoutLogin()->create(['email' => 'taken@example.test']);
     $fresh = Contact::factory()->withoutLogin()->create(['email' => 'fresh@example.test']);
 
-    $this->patch("/contacts/{$none->id}/login", ['login' => 'user'])->assertSessionHasErrors(['login' => 'A log-in needs an email.']);
-    $this->patch("/contacts/{$shared->id}/login", ['login' => 'user'])
+    $this->post("/contacts/{$none->id}/login", ['login' => 'user'])->assertSessionHasErrors(['login' => 'A log-in needs an email.']);
+    $this->post("/contacts/{$shared->id}/login", ['login' => 'user'])
         ->assertSessionHasErrors(['login' => 'Another log-in already uses this email.']);
-    $this->patch("/contacts/{$fresh->id}/login", ['login' => 'leaving_user'])->assertSessionHasErrors('login');
-    $this->patch("/contacts/{$fresh->id}/login", ['login' => 'treasurer'])->assertSessionHasErrors('login');
+    $this->post("/contacts/{$fresh->id}/login", ['login' => 'leaving_user'])->assertSessionHasErrors('login');
+    $this->post("/contacts/{$fresh->id}/login", ['login' => 'treasurer'])->assertSessionHasErrors('login');
 
     foreach ([$none, $shared, $fresh] as $contact) {
         expect($contact->fresh()->login)->toBe(LoginKind::None);
@@ -165,7 +166,7 @@ it('sends nothing when giving the log-in fails', function () {
         }
     });
 
-    $this->patch("/contacts/{$person->id}/login", ['login' => 'user'])->assertServerError();
+    $this->post("/contacts/{$person->id}/login", ['login' => 'user'])->assertServerError();
 
     expect($person->fresh()->login)->toBe(LoginKind::None)
         ->and($person->fresh()->password)->toBeNull()
@@ -176,18 +177,19 @@ it('sends nothing when giving the log-in fails', function () {
 it('adds many contacts at once, or none when a line is wrong', function () {
     Mail::fake();
     $this->actingAs(Contact::factory()->systemAdmin()->create());
+    StarterGroups::ensure('residents');
     $before = Contact::count();
 
-    $this->get('/contacts/add-many')->assertOk()->assertSee('first name, last name, email, log-in');
+    $this->get('/contacts/add-many')->assertOk()->assertSee('first name, last name, email, access groups');
 
-    $this->post('/contacts/add-many', ['batch' => "Ann, Lee, ann@example.test, yes\nBob, Ray, bob@example.test, wizard\nCy, Dee, cy@example.test, yes\nDi, Dee, di@example.test"])
+    $this->post('/contacts/add-many', ['batch' => "Ann, Lee, ann@example.test, residents\nBob, Ray, bob@example.test, wizard\nCy, Dee, cy@example.test, residents\nDi, Dee, di@example.test"])
         ->assertSessionHasErrors('batch');
     $errors = session('errors')->get('batch');
     expect(implode(' ', $errors))->toContain('Line 2')->toContain('Line 4')->not->toContain('Line 1')->not->toContain('Line 3');
     expect(Contact::count())->toBe($before);
     Mail::assertNothingSent();
 
-    $this->post('/contacts/add-many', ['batch' => "Ann, Lee, Ann@Example.test, yes\nBob, Ray, bob@example.test, Yes\n\nKid, Lee, , no"])
+    $this->post('/contacts/add-many', ['batch' => "Ann, Lee, Ann@Example.test, residents\nBob, Ray, bob@example.test, Residents\n\nKid, Lee, , none"])
         ->assertRedirect('/contacts')->assertSessionHasNoErrors();
 
     expect(Contact::count())->toBe($before + 3);
@@ -205,8 +207,8 @@ it('refuses changing your own log-in', function () {
     $actor = Contact::factory()->systemAdmin()->inGroup('admin-team')->create();
     $this->actingAs($actor);
 
-    $this->patch("/contacts/{$actor->id}/login", ['login' => 'user'])->assertForbidden();
-    $this->patch("/contacts/{$actor->id}/login", ['login' => 'none'], ['HX-Request' => 'true'])->assertForbidden();
+    $this->post("/contacts/{$actor->id}/login", ['login' => 'user'])->assertForbidden();
+    $this->post("/contacts/{$actor->id}/login", ['login' => 'none'], ['HX-Request' => 'true'])->assertForbidden();
     $this->patch("/contacts/{$actor->id}/edit", ['first_name' => $actor->first_name, 'last_name' => $actor->last_name, 'login' => 'user'])
         ->assertSessionHasNoErrors();
     expect($actor->fresh()->login)->toBe(LoginKind::SystemAdmin);
@@ -234,11 +236,11 @@ it('lets the auditor read contacts and change nothing', function () {
     $this->get('/contacts/add-many')->assertForbidden();
     $this->get("/contacts/{$target->id}/edit")->assertForbidden();
     $this->post('/contacts', ['first_name' => 'X', 'last_name' => 'Y'])->assertForbidden();
-    $this->post('/contacts/add-many', ['batch' => 'X, Y, x@example.test, no'])->assertForbidden();
+    $this->post('/contacts/add-many', ['batch' => 'X, Y, x@example.test, none'])->assertForbidden();
     $this->patch("/contacts/{$target->id}/edit", ['first_name' => 'X', 'last_name' => 'Y'])->assertForbidden();
     $this->patch("/contacts/{$target->id}/withdraw", ['reason' => 'x'])->assertForbidden();
-    $this->patch("/contacts/{$target->id}/login", ['login' => 'system_admin'])->assertForbidden();
-    $this->patch("/contacts/{$none->id}/login", ['login' => 'user'])->assertForbidden();
+    $this->post("/contacts/{$target->id}/login", ['login' => 'system_admin'])->assertForbidden();
+    $this->post("/contacts/{$none->id}/login", ['login' => 'user'])->assertForbidden();
     $this->patch("/contacts/{$target->id}/switch-off", ['reason' => 'x'])->assertForbidden();
     $this->patch("/contacts/{$target->id}/switch-on")->assertForbidden();
     $this->post("/contacts/{$target->id}/password-link")->assertForbidden();
@@ -264,7 +266,7 @@ it('turns a neighbour away from a contact who is not theirs (403) and shows them
     $this->get("/contacts/{$me->id}/edit")->assertForbidden();
     $this->get('/contacts/create')->assertForbidden();
     $this->patch("/contacts/{$other->id}/withdraw", ['reason' => 'x'])->assertForbidden();
-    $this->patch("/contacts/{$other->id}/login", ['login' => 'user'])->assertForbidden();
+    $this->post("/contacts/{$other->id}/login", ['login' => 'user'])->assertForbidden();
 });
 
 it('shows a contact to whoever looks after them', function () {
@@ -558,8 +560,9 @@ it('lets the bulk add give a log-in to someone whose email their organisation sh
     Mail::fake();
     $this->actingAs(Contact::factory()->systemAdmin()->create());
     Contact::factory()->organisation('Made-up Trust')->create(['first_name' => 'Jane', 'last_name' => 'Smith', 'email' => 'jane@example.test']);
+    StarterGroups::ensure('residents');
 
-    $this->post('/contacts/add-many', ['batch' => 'Jane, Smith, jane@example.test, yes'])->assertSessionHasNoErrors();
+    $this->post('/contacts/add-many', ['batch' => 'Jane, Smith, jane@example.test, residents'])->assertSessionHasNoErrors();
 
     expect(Contact::where('email', 'jane@example.test')->count())->toBe(2)
         ->and(Contact::where('login_email', 'jane@example.test')->sole()->isOrganisation())->toBeFalse();

@@ -212,7 +212,7 @@ it('does not let a neighbour record for another worker, or the auditor record at
     $other = Contact::factory()->create();
     $task = rtTask();
 
-    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['worker_contact_id' => $other->id]))->assertForbidden();
+    $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['worker_contact_id' => $other->id]))->assertForbidden()->assertSee('You may not record hours for someone else.');
     $this->actingAs($auditor)->get('/work-hours/record')->assertForbidden();
     $this->actingAs($auditor)->post('/work-hours/record', rtInput($task))->assertForbidden();
 

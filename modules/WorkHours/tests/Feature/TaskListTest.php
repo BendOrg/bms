@@ -288,7 +288,7 @@ it('refuses decline to a convenor once every entry is before the earliest record
     $task = tlUnapproved($project, Contact::factory()->create());
     Entry::factory()->create(['task_id' => $task->id, 'work_date' => '2026-12-20']);
 
-    $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up late'])->assertSessionHasErrors('task');
+    $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up late'])->assertSessionHasErrors(['task' => 'Hours on this task can no longer be recorded, so only someone who reviews tasks can decline it now.']);
     expect($task->fresh()->status)->toBe('listed');
 
     $this->actingAs(Contact::factory()->inGroup('finance-team')->create())->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up late'])

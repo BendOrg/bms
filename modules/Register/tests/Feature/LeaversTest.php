@@ -247,7 +247,7 @@ it('switches a returning contact back on when a system admin makes them a user a
     expect($leaver->fresh()->active)->toBeFalse();
 
     $this->actingAs(Contact::factory()->systemAdmin()->create())
-        ->patch("/contacts/{$leaver->id}/login", ['login' => 'user'])->assertSessionHasNoErrors();
+        ->post("/contacts/{$leaver->id}/login", ['login' => 'user'])->assertSessionHasNoErrors();
 
     $leaver->refresh();
     expect($leaver->login)->toBe(LoginKind::User)

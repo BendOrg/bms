@@ -53,7 +53,7 @@ class ReviewTask
         if (Gate::forUser($by)->denies('review-tasks')) {
             $latest = $task->entries()->whereNull('withdrawn_at')->max('work_date');
             if ($latest !== null && CarbonImmutable::parse($latest)->startOfDay() < $this->window->earliest(CarbonImmutable::today())) {
-                throw ValidationException::withMessages(['task' => 'Hours on this task can no longer be recorded, so only the Treasurer or the Secretary can decline it now.']);
+                throw ValidationException::withMessages(['task' => 'Hours on this task can no longer be recorded, so only someone who reviews tasks can decline it now.']);
             }
         }
 
@@ -81,7 +81,7 @@ class ReviewTask
     {
         $task->loadMissing('project.group');
         if (Gate::forUser($by)->denies('manage-group-tasks', $task->project->group)) {
-            throw new AuthorizationException('Only the group\'s convenors, the Treasurer and the Secretary can do this.');
+            throw new AuthorizationException('You may not manage this group\'s tasks.');
         }
         // A board job is checked on the job board (done or not finished), never approved, declined or closed here.
         if ($task->is_board) {

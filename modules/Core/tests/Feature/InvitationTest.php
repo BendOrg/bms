@@ -7,12 +7,16 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Modules\Core\Access\Access;
 use Modules\Core\Access\LoginKind;
+use Modules\Core\Access\StarterGroups;
 use Modules\Core\Mail\Invitation;
 use Modules\Core\Mail\PasswordLink;
+use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 
 uses(RefreshDatabase::class);
+
+beforeEach(fn () => StarterGroups::ensureAll());
 
 function actingAsSystemAdmin(): Contact
 {
@@ -34,7 +38,7 @@ it('creates three users and sends three invitations whose links work', function 
     Mail::fake();
     actingAsSystemAdmin();
 
-    $this->post('/contacts/add-many', ['batch' => "Ann, Lee, ann@example.org, yes\nBob, Ray, Bob@Example.org, Yes\n\nCy, Dee, cy@example.org, YES\nDi, Doe, , no"])
+    $this->post('/contacts/add-many', ['batch' => "Ann, Lee, ann@example.org, residents\nBob, Ray, Bob@Example.org, Residents\n\nCy, Dee, cy@example.org, RESIDENTS\nDi, Doe, , none"])
         ->assertRedirect('/contacts')->assertSessionHasNoErrors();
 
     expect(Contact::query()->where('email', 'bob@example.org')->first()->login)->toBe(LoginKind::User);
@@ -55,12 +59,44 @@ it('creates three users and sends three invitations whose links work', function 
     $this->post('/login', ['email' => 'ann@example.org', 'password' => 'a-long-enough-pass'])->assertRedirect('/');
 });
 
+it('puts each new log-in into the access groups its line names, separated by spaces', function () {
+    Mail::fake();
+    $admin = actingAsSystemAdmin();
+
+    $this->post('/contacts/add-many', ['batch' => "Ann, Lee, ann@example.org, residents  convenors\nBo, Ray, bo@example.org, Auditors"])
+        ->assertRedirect('/contacts')->assertSessionHasNoErrors();
+
+    $ann = Contact::query()->where('email', 'ann@example.org')->sole();
+    $bo = Contact::query()->where('email', 'bo@example.org')->sole();
+    expect($ann->accessGroups->pluck('key')->all())->toBe(['convenors', 'residents'])
+        ->and($bo->accessGroups->pluck('key')->all())->toBe(['auditors']);
+    expect(AuditEntry::query()->where('summary', "{$ann->name} was added to Convenors by {$admin->name}.")->exists())->toBeTrue();
+    $this->get('/contacts?group=convenors')->assertSee($ann->list_name)->assertDontSee($bo->list_name);
+});
+
+it('names the line and the key that is no access group, and refuses a withdrawn group', function () {
+    Mail::fake();
+    actingAsSystemAdmin();
+    $old = AccessGroup::factory()->create(['key' => 'old-team']);
+    $old->withdraw('Gone');
+
+    $this->post('/contacts/add-many', ['batch' => "Ann, Lee, ann@example.org, residents\nBo, Ray, bo@example.org, residents gardeners\nCy, Dee, cy@example.org, old-team"])
+        ->assertSessionHasErrors('batch');
+
+    expect(session('errors')->get('batch'))->toBe([
+        "Line 2: there is no access group 'gardeners'.",
+        "Line 3: there is no access group 'old-team'.",
+    ]);
+    expect(Contact::query()->where('email', 'ann@example.org')->exists())->toBeFalse();
+    Mail::assertNothingSent();
+});
+
 it('creates nothing when one line is bad and names the line', function () {
     Mail::fake();
     actingAsSystemAdmin();
     $before = Contact::query()->count();
 
-    $this->post('/contacts/add-many', ['batch' => "Ann, Lee, ann@example.org, yes\nBob, Ray, bob@example.org, maybe\nCy, Dee, cy@example.org, yes"])
+    $this->post('/contacts/add-many', ['batch' => "Ann, Lee, ann@example.org, residents\nBob, Ray, bob@example.org, maybe\nCy, Dee, cy@example.org, residents"])
         ->assertSessionHasErrors('batch');
 
     expect(session('errors')->first('batch'))->toContain('Line 2');
@@ -74,7 +110,7 @@ it('refuses bad emails, duplicates in the batch and existing log-ins, ignoring c
     Contact::factory()->create(['email' => 'here@example.org']);
     $before = Contact::query()->count();
 
-    $this->post('/contacts/add-many', ['batch' => "Ann, A, not-an-email, yes\nBo, B, dup@example.org, yes\nCy, C, DUP@example.org, yes\nDi, D, HERE@example.org, yes"])
+    $this->post('/contacts/add-many', ['batch' => "Ann, A, not-an-email, residents\nBo, B, dup@example.org, residents\nCy, C, DUP@example.org, residents\nDi, D, HERE@example.org, residents"])
         ->assertSessionHasErrors('batch');
 
     $messages = implode(' ', session('errors')->get('batch'));
@@ -88,10 +124,10 @@ it('lets a system admin invite, make a system admin, switch off and on, and end 
     $actor = actingAsSystemAdmin();
     $target = Contact::factory()->inGroup('residents')->create();
 
-    $this->post('/contacts/add-many', ['batch' => 'New, One, new@example.org, yes'])->assertRedirect('/contacts');
+    $this->post('/contacts/add-many', ['batch' => 'New, One, new@example.org, residents'])->assertRedirect('/contacts');
     expect(Contact::query()->where('email', 'new@example.org')->sole()->login)->toBe(LoginKind::User);
 
-    $this->patch("/contacts/{$target->id}/login", ['login' => 'system_admin'])->assertRedirect();
+    $this->post("/contacts/{$target->id}/login", ['login' => 'system_admin'])->assertRedirect();
     expect($target->fresh()->login)->toBe(LoginKind::SystemAdmin);
     $entry = AuditEntry::query()->where('action', 'login_change')->first();
     expect($entry->user_id)->toBe($actor->id);
@@ -106,7 +142,7 @@ it('lets a system admin invite, make a system admin, switch off and on, and end 
     expect($target->fresh()->active)->toBeTrue();
     expect(AuditEntry::query()->where('action', 'switch_on')->exists())->toBeTrue();
 
-    $this->patch("/contacts/{$target->id}/login", ['login' => 'none'])->assertRedirect();
+    $this->post("/contacts/{$target->id}/login", ['login' => 'none'])->assertRedirect();
     expect($target->fresh()->hasLogin())->toBeFalse()
         ->and($target->fresh()->login_email)->toBeNull()
         ->and(app(Access::class)->abilitiesOf($target))->toBe([]);
@@ -117,7 +153,7 @@ it('gives a contact without a log-in a user log-in and sends the invitation', fu
     actingAsSystemAdmin();
     $contact = Contact::factory()->withoutLogin()->create(['email' => 'Ann@Example.org']);
 
-    $this->patch("/contacts/{$contact->id}/login", ['login' => 'user'])->assertRedirect("/contacts/{$contact->id}");
+    $this->post("/contacts/{$contact->id}/login", ['login' => 'user'])->assertRedirect("/contacts/{$contact->id}");
 
     expect($contact->fresh()->login)->toBe(LoginKind::User)->and($contact->fresh()->email)->toBe('ann@example.org');
     Mail::assertSent(Invitation::class, 1);
@@ -127,7 +163,7 @@ it('refuses a leaving user as a kind a system admin can set', function () {
     actingAsSystemAdmin();
     $target = Contact::factory()->create();
 
-    $this->patch("/contacts/{$target->id}/login", ['login' => 'leaving_user'])->assertSessionHasErrors('login');
+    $this->post("/contacts/{$target->id}/login", ['login' => 'leaving_user'])->assertSessionHasErrors('login');
     expect($target->fresh()->login)->toBe(LoginKind::User);
 });
 
@@ -135,7 +171,7 @@ it('lets a system admin bring a leaving user back as a user, switched on and wit
     actingAsSystemAdmin();
     $back = Contact::factory()->leavingUser()->create(['active' => false, 'left_on' => '2026-01-01']);
 
-    $this->patch("/contacts/{$back->id}/login", ['login' => 'user'])->assertRedirect();
+    $this->post("/contacts/{$back->id}/login", ['login' => 'user'])->assertRedirect();
 
     expect($back->fresh()->login)->toBe(LoginKind::User)->and($back->fresh()->active)->toBeTrue()->and($back->fresh()->left_on)->toBeNull();
 });
@@ -143,8 +179,8 @@ it('lets a system admin bring a leaving user back as a user, switched on and wit
 it('refuses a system admin changing their own log-in', function () {
     $actor = actingAsSystemAdmin();
 
-    $this->patch("/contacts/{$actor->id}/login", ['login' => 'user'])->assertForbidden();
-    $this->patch("/contacts/{$actor->id}/login", ['login' => 'none'])->assertForbidden();
+    $this->post("/contacts/{$actor->id}/login", ['login' => 'user'])->assertForbidden();
+    $this->post("/contacts/{$actor->id}/login", ['login' => 'none'])->assertForbidden();
     expect($actor->fresh()->login)->toBe(LoginKind::SystemAdmin);
 });
 
@@ -160,7 +196,7 @@ it('swaps only the panel for an htmx log-in change', function () {
     actingAsSystemAdmin();
     $target = Contact::factory()->create(['first_name' => 'Row', 'last_name' => 'Person']);
 
-    $this->patch("/contacts/{$target->id}/login", ['login' => 'system_admin'], ['HX-Request' => 'true'])
+    $this->post("/contacts/{$target->id}/login", ['login' => 'system_admin'], ['HX-Request' => 'true'])
         ->assertOk()->assertSee('Log-in: System admin')->assertDontSee('<html', false);
 });
 
@@ -177,11 +213,11 @@ it('lets the Admin Team add contacts without log-ins, but give no log-in', funct
     Mail::fake();
     actingAsGroup('admin-team');
 
-    $this->post('/contacts/add-many', ['batch' => "Ann, Lee, ann@example.org, no\nBob, Ray, bob@example.org, yes"])
+    $this->post('/contacts/add-many', ['batch' => "Ann, Lee, ann@example.org, none\nBob, Ray, bob@example.org, residents"])
         ->assertSessionHasErrors(['batch' => 'Line 2: only a system admin can give a log-in.']);
     expect(Contact::query()->where('email', 'ann@example.org')->exists())->toBeFalse();
 
-    $this->post('/contacts/add-many', ['batch' => 'Ann, Lee, ann@example.org, no'])->assertRedirect('/contacts')->assertSessionHasNoErrors();
+    $this->post('/contacts/add-many', ['batch' => 'Ann, Lee, ann@example.org, none'])->assertRedirect('/contacts')->assertSessionHasNoErrors();
     expect(Contact::query()->where('email', 'ann@example.org')->sole()->hasLogin())->toBeFalse();
     Mail::assertNothingSent();
 });
@@ -189,7 +225,7 @@ it('lets the Admin Team add contacts without log-ins, but give no log-in', funct
 it('forbids adding many to a bookkeeper and a resident', function (string $group) {
     $this->actingAs(Contact::factory()->inGroup($group)->create());
 
-    $this->post('/contacts/add-many', ['batch' => 'X, Y, x@example.org, no'])->assertForbidden();
+    $this->post('/contacts/add-many', ['batch' => 'X, Y, x@example.org, none'])->assertForbidden();
 })->with(['bookkeepers', 'residents']);
 
 it('forbids every log-in control to anyone but a system admin', function (string $group) {
@@ -198,9 +234,9 @@ it('forbids every log-in control to anyone but a system admin', function (string
     $target = Contact::factory()->create();
     $none = Contact::factory()->withoutLogin()->create();
 
-    $this->patch("/contacts/{$none->id}/login", ['login' => 'user'])->assertForbidden();
-    $this->patch("/contacts/{$target->id}/login", ['login' => 'system_admin'])->assertForbidden();
-    $this->patch("/contacts/{$target->id}/login", ['login' => 'none'])->assertForbidden();
+    $this->post("/contacts/{$none->id}/login", ['login' => 'user'])->assertForbidden();
+    $this->post("/contacts/{$target->id}/login", ['login' => 'system_admin'])->assertForbidden();
+    $this->post("/contacts/{$target->id}/login", ['login' => 'none'])->assertForbidden();
     $this->patch("/contacts/{$target->id}/switch-off", ['reason' => 'x'])->assertForbidden();
     $this->patch("/contacts/{$target->id}/switch-on")->assertForbidden();
     $this->post("/contacts/{$target->id}/password-link")->assertForbidden();
@@ -248,7 +284,7 @@ it('keeps the log-ins and the other mails when one mail fails, and names the add
     actingAsSystemAdmin();
     $before = Contact::query()->count();
 
-    $this->post('/contacts/add-many', ['batch' => "A, One, a@example.org, yes\nB, Two, b@example.org, yes\nC, Three, c@example.org, yes"])
+    $this->post('/contacts/add-many', ['batch' => "A, One, a@example.org, residents\nB, Two, b@example.org, residents\nC, Three, c@example.org, residents"])
         ->assertRedirect('/contacts');
 
     expect(Contact::query()->count())->toBe($before + 3);
@@ -262,7 +298,7 @@ it('keeps the log-ins and the other mails when one mail fails, and names the add
 it('resends an invitation while the password is not set', function () {
     Mail::fake();
     actingAsSystemAdmin();
-    $this->post('/contacts/add-many', ['batch' => 'Ann, Lee, ann@example.org, yes']);
+    $this->post('/contacts/add-many', ['batch' => 'Ann, Lee, ann@example.org, residents']);
     $ann = Contact::query()->where('email', 'ann@example.org')->first();
     $this->get("/contacts/{$ann->id}")->assertSee('Send a new password link');
 
@@ -295,7 +331,7 @@ it('forbids the htmx row routes to a neighbour', function () {
     $target = Contact::factory()->create();
     $hx = ['HX-Request' => 'true'];
 
-    $this->patch("/contacts/{$target->id}/login", ['login' => 'system_admin'], $hx)->assertForbidden();
+    $this->post("/contacts/{$target->id}/login", ['login' => 'system_admin'], $hx)->assertForbidden();
     $this->patch("/contacts/{$target->id}/switch-off", ['reason' => 'x'], $hx)->assertForbidden();
     $this->patch("/contacts/{$target->id}/switch-on", [], $hx)->assertForbidden();
     $this->post("/contacts/{$target->id}/password-link", [], $hx)->assertForbidden();

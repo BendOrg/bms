@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
 use Modules\Core\Access\LoginKind;
+use Modules\Core\Access\StarterGroups;
 use Modules\Core\Contacts\LoginEmailRule;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -187,10 +188,11 @@ it('gives a contact without a log-in no password link and does not switch it on 
 it('tells a system admin an email in the bulk add belongs to a contact without a log-in', function () {
     Mail::fake();
     $this->actingAs(Contact::factory()->systemAdmin()->create());
+    StarterGroups::ensure('residents');
     Contact::factory()->withoutLogin()->create(['first_name' => 'Ann', 'last_name' => 'Lee', 'email' => 'ann@example.test']);
     Contact::factory()->inGroup('residents')->create(['email' => 'bob@example.test']);
 
-    $this->post('/contacts/add-many', ['batch' => "Ann, Lee, ann@example.test, yes\nBob, Day, bob@example.test, yes"])
+    $this->post('/contacts/add-many', ['batch' => "Ann, Lee, ann@example.test, residents\nBob, Day, bob@example.test, residents"])
         ->assertSessionHasErrors('batch');
 
     $errors = session('errors')->get('batch');
@@ -199,12 +201,16 @@ it('tells a system admin an email in the bulk add belongs to a contact without a
     Mail::assertNothingSent();
 });
 
-it('refuses a log-in column other than yes or no in the bulk add', function () {
+it('refuses an access-groups column that names no access group in the bulk add', function () {
     Mail::fake();
     $this->actingAs(Contact::factory()->systemAdmin()->create());
+    StarterGroups::ensure('residents');
 
-    $this->post('/contacts/add-many', ['batch' => 'Ann, Lee, ann@example.test, leaving user'])
-        ->assertSessionHasErrors(['batch' => "Line 1: the log-in 'leaving user' is not yes or no."]);
+    $this->post('/contacts/add-many', ['batch' => "Ann, Lee, ann@example.test, leaving-user\nBo, Lee, bo@example.test, residents treasurer"])
+        ->assertSessionHasErrors(['batch' => "Line 1: there is no access group 'leaving-user'."]);
+    expect(session('errors')->get('batch')[1])->toBe("Line 2: there is no access group 'treasurer'.");
+    $this->post('/contacts/add-many', ['batch' => 'Ann, Lee, ann@example.test, '])
+        ->assertSessionHasErrors(['batch' => 'Line 1: give the access groups, or none for no log-in.']);
     expect(Contact::where('email', 'ann@example.test')->exists())->toBeFalse();
 });
 
@@ -277,7 +283,7 @@ it('refuses to give a withdrawn contact a log-in', function () {
     $gone = Contact::factory()->withoutLogin()->create(['email' => 'gone@example.test']);
     $gone->withdraw('Added twice');
 
-    $this->patch("/contacts/{$gone->id}/login", ['login' => 'user'])->assertStatus(422);
+    $this->post("/contacts/{$gone->id}/login", ['login' => 'user'])->assertStatus(422);
 
     expect($gone->fresh()->login)->toBe(LoginKind::None);
 });

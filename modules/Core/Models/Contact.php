@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -20,6 +21,7 @@ use Modules\Core\Access\Access;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Database\Factories\ContactFactory;
+use Modules\Core\Logins\LastSystemAdmin;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\GroupMembership;
@@ -136,11 +138,14 @@ class Contact extends Authenticatable
     /**
      * Withdraws the contact. One that has a log-in loses it first (kind None), so a withdrawn contact
      * never holds a log-in and its email no longer counts against another log-in's. Every access-group
-     * membership is withdrawn in the same step.
+     * membership is withdrawn in the same step. The last system admin is never withdrawn (LastSystemAdmin).
      */
     public function withdraw(string $reason): void
     {
         DB::transaction(function () use ($reason) {
+            if ($this->isSystemAdmin()) {
+                LastSystemAdmin::guard($this);
+            }
             if ($this->hasLogin()) {
                 $old = $this->login;
                 $this->login = LoginKind::None;
@@ -167,6 +172,19 @@ class Contact extends Authenticatable
             }
         });
         app(Access::class)->forget($this);
+    }
+
+    /**
+     * The current access groups the contact is a current member of, by name.
+     *
+     * @return BelongsToMany<AccessGroup, $this>
+     */
+    public function accessGroups(): BelongsToMany
+    {
+        return $this->belongsToMany(AccessGroup::class, 'access_group_members')
+            ->wherePivotNull('withdrawn_at')
+            ->whereNull('access_groups.withdrawn_at')
+            ->orderBy('access_groups.name');
     }
 
     /** An organisation, such as a trust that owns a lot. It never has a log-in. */

@@ -16,6 +16,9 @@ use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Contacts\LoginEmailRule;
 use Modules\Core\Logins\ChangeLoginEmail;
+use Modules\Core\Logins\LastSystemAdmin;
+use Modules\Core\Models\AccessGroup;
+use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Group;
@@ -31,13 +34,15 @@ class ContactController extends Controller
     public function index(Request $request)
     {
         Gate::authorize('view-contacts');
-        [$search, $login] = $this->filters($request);
+        [$search, $login, $group] = $this->filters($request);
 
         return view('register::contacts.index', [
-            'contacts' => $this->found($search, $login),
+            'contacts' => $this->found($search, $login, $group),
             'search' => $search,
             'login' => $login,
             'logins' => LoginKind::cases(),
+            'group' => $group,
+            'groups' => AccessGroup::current()->orderBy('name')->get(),
         ]);
     }
 
@@ -45,9 +50,9 @@ class ContactController extends Controller
     public function search(Request $request)
     {
         Gate::authorize('view-contacts');
-        [$search, $login] = $this->filters($request);
+        [$search, $login, $group] = $this->filters($request);
 
-        return view('register::contacts._rows', ['contacts' => $this->found($search, $login)]);
+        return view('register::contacts._rows', ['contacts' => $this->found($search, $login, $group)]);
     }
 
     public function show(Request $request, int $contact)
@@ -193,30 +198,40 @@ class ContactController extends Controller
             throw ValidationException::withMessages(['reason' => 'Move them out or end the ownership first.']);
         }
 
-        DB::transaction(function () use ($contact, $reason) {
-            foreach ($contact->memberships()->get() as $membership) {
-                $membership->withdraw("Person withdrawn: {$reason}");
-            }
-            $contact->withdraw($reason);
-        });
+        try {
+            DB::transaction(function () use ($contact, $reason) {
+                foreach ($contact->memberships()->get() as $membership) {
+                    $membership->withdraw("Person withdrawn: {$reason}");
+                }
+                $contact->withdraw($reason);
+            });
+        } catch (LastSystemAdmin $e) {
+            throw ValidationException::withMessages(['reason' => $e->getMessage()]);
+        }
 
         return redirect('/contacts')->with('status', "{$contact->name} is withdrawn.");
     }
 
-    /** @return array{0: string, 1: ?LoginKind} the search text and the log-in filter */
+    /** @return array{0: string, 1: ?LoginKind, 2: ?AccessGroup} the search text, the log-in filter and the access-group filter */
     private function filters(Request $request): array
     {
         $login = $request->query('login');
+        $group = $request->query('group');
 
-        return [trim((string) $request->query('q')), is_string($login) ? LoginKind::tryFrom($login) : null];
+        return [
+            trim((string) $request->query('q')),
+            is_string($login) ? LoginKind::tryFrom($login) : null,
+            is_string($group) && $group !== '' ? AccessGroup::current()->where('key', $group)->first() : null,
+        ];
     }
 
     /**
-     * Current contacts whose name, organisation or email holds the search text, with the log-in kind if one is given.
+     * Current contacts whose name, organisation or email holds the search text, with the log-in kind and in
+     * the access group if one is given, each with their access groups.
      *
      * @return Collection<int, Contact>
      */
-    private function found(string $search, ?LoginKind $login): Collection
+    private function found(string $search, ?LoginKind $login, ?AccessGroup $group): Collection
     {
         $like = '%'.addcslashes(mb_strtolower($search), '\\%_').'%';
 
@@ -227,6 +242,9 @@ class ContactController extends Controller
                 ->orWhereRaw('LOWER(organisation_name) LIKE ?', [$like])
                 ->orWhereRaw('LOWER(email) LIKE ?', [$like])))
             ->when($login !== null, fn (Builder $q) => $q->where('login', $login->value))
+            ->when($group !== null, fn (Builder $q) => $q->whereIn('id', AccessGroupMember::query()->current()
+                ->where('access_group_id', $group->id)->select('contact_id')))
+            ->with('accessGroups')
             // An organisation sorts under its own name, a person under their last name.
             ->orderByRaw("COALESCE(NULLIF(TRIM(organisation_name), ''), last_name)")->orderBy('first_name')->orderBy('id')
             ->get();

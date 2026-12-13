@@ -127,7 +127,7 @@ class RecordEntry
     {
         if ($workerId !== null && $workerId !== '') {
             if (! Gate::forUser($by)->allows('record-for-others')) {
-                throw new AuthorizationException('Only the Treasurer, Bookkeeper and Secretary record hours for someone else.');
+                throw new AuthorizationException('You may not record hours for someone else.');
             }
             $worker = Contact::query()->whereNull('withdrawn_at')->find((int) $workerId);
             if ($worker === null) {
@@ -177,7 +177,7 @@ class RecordEntry
             return null;
         }
         if (! Gate::forUser($by)->allows('manage-paper-sheets')) {
-            throw new AuthorizationException('Only the Treasurer, Bookkeeper and Secretary enter paper sheets.');
+            throw new AuthorizationException('You may not enter paper sheets.');
         }
 
         $sheet = is_numeric($sheetId) ? PaperSheet::query()->whereNull('withdrawn_at')->find((int) $sheetId) : null;

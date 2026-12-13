@@ -65,7 +65,7 @@ it('refuses to invite an organisation contact, leaving it without a log-in', fun
     $org = Contact::factory()->organisation()->create(['email' => 'trust@example.test']);
 
     $this->actingAs($admin)->get("/contacts/{$org->id}")->assertOk()->assertDontSee('Give a log-in');
-    $this->patch("/contacts/{$org->id}/login", ['login' => 'user'])->assertSessionHasErrors(['login' => 'An organisation contact cannot have a log-in.']);
+    $this->post("/contacts/{$org->id}/login", ['login' => 'user'])->assertSessionHasErrors(['login' => 'An organisation contact cannot have a log-in.']);
 
     expect(fn () => app(InviteUser::class)->giveLogin($org->fresh(), $admin))
         ->toThrow(InvalidArgumentException::class);
@@ -79,7 +79,7 @@ it('refuses giving an organisation contact a log-in on its page', function () {
     $admin = Contact::factory()->systemAdmin()->create();
     $org = Contact::factory()->organisation()->create();
 
-    $this->actingAs($admin)->patch("/contacts/{$org->id}/login", ['login' => 'system_admin'])
+    $this->actingAs($admin)->post("/contacts/{$org->id}/login", ['login' => 'system_admin'])
         ->assertSessionHasErrors(['login' => 'An organisation contact cannot have a log-in.']);
     expect($org->fresh()->login)->toBe(LoginKind::None);
 });

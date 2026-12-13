@@ -32,6 +32,9 @@ class AccessGroup extends Model
 
     protected $guarded = [];
 
+    /** Set while rename() saves: the name and description are the only things ever changed in place. */
+    private bool $renaming = false;
+
     protected static function newFactory(): AccessGroupFactory
     {
         return AccessGroupFactory::new();
@@ -40,8 +43,10 @@ class AccessGroup extends Model
     protected static function booted(): void
     {
         static::updating(function (self $group) {
-            $allowed = ['withdrawn_at', 'withdrawn_by', 'withdrawal_reason', 'updated_at'];
-            if (! $group->withdrawing || array_diff(array_keys($group->getDirty()), $allowed) !== []) {
+            $allowed = $group->renaming
+                ? ['name', 'description', 'updated_at']
+                : ['withdrawn_at', 'withdrawn_by', 'withdrawal_reason', 'updated_at'];
+            if (! ($group->withdrawing || $group->renaming) || array_diff(array_keys($group->getDirty()), $allowed) !== []) {
                 throw new LogicException('An access group is never edited; withdraw it and make a new one.');
             }
         });
@@ -111,6 +116,25 @@ class AccessGroup extends Model
         app(Access::class)->forget($person);
     }
 
+    /**
+     * Gives the group a new name and description (its key never changes). A system admin's decision,
+     * audited with the before and after like any other change.
+     */
+    public function rename(string $name, string $description): void
+    {
+        if ($this->withdrawn_at !== null) {
+            throw new DomainException("{$this->name} is withdrawn.");
+        }
+        $this->name = $name;
+        $this->description = $description;
+        $this->renaming = true;
+        try {
+            $this->save();
+        } finally {
+            $this->renaming = false;
+        }
+    }
+
     public function withdraw(string $reason): void
     {
         $this->withdrawRecord($reason);
@@ -119,7 +143,14 @@ class AccessGroup extends Model
 
     public function auditSummary(string $action): string
     {
-        return "Access group {$this->name} was made.";
+        if ($action !== 'update') {
+            return "Access group {$this->name} was made.";
+        }
+        $old = (string) $this->getRawOriginal('name');
+
+        return $old === $this->name
+            ? "Access group {$this->name} has a new description."
+            : "Access group {$old} is now called {$this->name}.";
     }
 
     public function withdrawalSummary(string $reason): string

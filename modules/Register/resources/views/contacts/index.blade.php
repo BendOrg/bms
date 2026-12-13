@@ -21,6 +21,13 @@
                 <option value="{{ $option->value }}" @selected($login === $option)>{{ $option->label() }}</option>
             @endforeach
         </select>
+        <select name="group" aria-label="Access group" class="rounded-lg border border-bend-line bg-white px-2 py-1.5"
+            hx-get="/contacts/search" hx-trigger="change" hx-include="closest form" hx-target="#contact-rows" hx-swap="innerHTML">
+            <option value="">Any access group</option>
+            @foreach ($groups as $option)
+                <option value="{{ $option->key }}" @selected($group?->is($option))>{{ $option->name }}</option>
+            @endforeach
+        </select>
         <x-button>Search</x-button>
         @can('edit-register')
             <a href="/contacts/create" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Add a contact</a>
@@ -32,7 +39,7 @@
 
     <x-table>
         <thead>
-            <tr><th>Name</th><th>Email</th><th>Log-in</th></tr>
+            <tr><th>Name</th><th>Email</th><th>Log-in</th><th>Access groups</th></tr>
         </thead>
         <tbody id="contact-rows">
             @include('register::contacts._rows')

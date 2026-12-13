@@ -1,5 +1,9 @@
-{{-- A contact's log-in and its controls, which only a system admin has. The htmx controls swap this panel. --}}
-@php $isAdmin = auth()->user()->isSystemAdmin(); $isSelf = $contact->is(auth()->user()); @endphp
+{{-- A contact's log-in, its access groups, and its controls, which only a system admin has. The htmx controls swap this panel. --}}
+@php
+    $isAdmin = auth()->user()->isSystemAdmin();
+    $isSelf = $contact->is(auth()->user());
+    $canSeeGroups = auth()->user()->can('view-access-groups');
+@endphp
 <div id="login-{{ $contact->id }}" class="flex flex-col gap-2 text-sm">
     @if ($contact->isOrganisation())
         <p class="text-bend-soft">An organisation has no log-in: the person behind it logs in as themselves.</p>
@@ -16,22 +20,33 @@
                 <x-badge kind="warn">invitation not yet used</x-badge>
             @endif
         </div>
+        <p>Access groups:
+            @forelse ($contact->accessGroups as $accessGroup)
+                @if ($canSeeGroups)
+                    <a href="/access-groups/{{ $accessGroup->key }}" class="text-bend-teal underline">{{ $accessGroup->name }}</a>{{ $loop->last ? '' : ',' }}
+                @else
+                    {{ $accessGroup->name }}{{ $loop->last ? '' : ',' }}
+                @endif
+            @empty
+                <span class="text-bend-soft">none</span>
+            @endforelse
+        </p>
         @if ($isAdmin)
             <div class="flex flex-wrap items-center gap-2">
                 @unless ($isSelf)
                     @if (! $contact->isSystemAdmin())
-                        <form hx-patch="/contacts/{{ $contact->id }}/login" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML">
+                        <form hx-post="{{ route('contacts.login.flag', $contact, false) }}" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML">
                             <input type="hidden" name="login" value="system_admin">
                             <x-button variant="secondary" size="sm">Make a system admin</x-button>
                         </form>
                     @endif
                     @if ($contact->login !== \Modules\Core\Access\LoginKind::User)
-                        <form hx-patch="/contacts/{{ $contact->id }}/login" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML">
+                        <form hx-post="{{ route('contacts.login.flag', $contact, false) }}" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML">
                             <input type="hidden" name="login" value="user">
                             <x-button variant="secondary" size="sm">Make a user</x-button>
                         </form>
                     @endif
-                    <form hx-patch="/contacts/{{ $contact->id }}/login" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML"
+                    <form hx-post="{{ route('contacts.login.flag', $contact, false) }}" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML"
                         hx-confirm="End {{ $contact->name }}'s log-in? They leave every access group.">
                         <input type="hidden" name="login" value="none">
                         <x-button variant="secondary" size="sm">End the log-in</x-button>
@@ -57,11 +72,17 @@
     @else
         <p class="text-bend-soft">No log-in.@if ($contact->email === null) A log-in is by email, so add an email first.@endif</p>
         @if ($isAdmin && ! $isSelf)
-            <form method="POST" action="/contacts/{{ $contact->id }}/login" class="flex flex-wrap items-end gap-2">
+            <form method="POST" action="{{ route('contacts.login.flag', $contact, false) }}" class="flex flex-col gap-2">
                 @csrf
-                @method('PATCH')
                 <input type="hidden" name="login" value="user">
-                <x-button variant="secondary">Give a log-in and send the invitation</x-button>
+                <fieldset class="flex flex-wrap gap-x-4 gap-y-1">
+                    <legend class="mb-1">Access groups for the new log-in</legend>
+                    @foreach (\Modules\Core\Models\AccessGroup::current()->orderBy('name')->get() as $accessGroup)
+                        <label class="flex items-center gap-1.5"><input type="checkbox" name="groups[]" value="{{ $accessGroup->key }}" @checked(in_array($accessGroup->key, (array) old('groups', []), true))> {{ $accessGroup->name }}</label>
+                    @endforeach
+                </fieldset>
+                @error('groups')<p class="text-red-700">{{ $message }}</p>@enderror
+                <div><x-button variant="secondary">Give a log-in and send the invitation</x-button></div>
             </form>
         @endif
     @endif
