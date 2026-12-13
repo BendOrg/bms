@@ -1,0 +1,9 @@
+{{-- A small form to set or clear an agent. Needs $action, $field (the input name), $label and $value. Shown to holders of edit-register only. --}}
+<details class="mb-1 block text-left text-sm print:hidden">
+    <summary class="cursor-pointer text-bend-teal underline">{{ $value ? 'Change the '.Str::lower($label) : 'Add a '.Str::lower($label) }}</summary>
+    <form method="POST" action="{{ $action }}" class="mt-1 flex flex-wrap items-center gap-1">
+        @csrf
+        <x-input :name="$field" maxlength="500" :value="$value" :aria-label="$label" placeholder="Name and address" />
+        <x-button variant="secondary" size="sm">Save</x-button>
+    </form>
+</details>

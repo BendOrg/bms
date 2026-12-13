@@ -14,7 +14,9 @@ use Modules\Register\Database\Factories\LotOwnerFactory;
 class LotOwner extends Model
 {
     /** @use HasFactory<LotOwnerFactory> */
-    use HasFactory, RecordsAudit;
+    use HasFactory, RecordsAudit {
+        RecordsAudit::auditSummary as private defaultAuditSummary;
+    }
 
     protected $table = 'lot_owners';
 
@@ -93,6 +95,16 @@ class LotOwner extends Model
                 $owner->save();
             }
         });
+    }
+
+    /** A change to the agent alone says so; the text itself is in the entry's before and after values. */
+    public function auditSummary(string $action): string
+    {
+        if ($action === 'update' && array_keys(array_diff_key($this->getChanges(), ['updated_at' => 1])) === ['agent']) {
+            return 'Agent changed for lot owner #'.$this->getKey();
+        }
+
+        return $this->defaultAuditSummary($action);
     }
 
     protected function casts(): array

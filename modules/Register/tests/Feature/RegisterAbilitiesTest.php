@@ -8,6 +8,7 @@ uses(RefreshDatabase::class);
 
 $matrix = [
     'view-register' => ['finance-team', 'bookkeepers', 'admin-team', 'convenors', 'auditors'],
+    'view-roll' => ['admin-team', 'finance-team', 'auditors'],
     'edit-register' => ['finance-team', 'admin-team'],
     'record-signatures' => ['finance-team', 'admin-team'],
     'view-contacts' => ['finance-team', 'bookkeepers', 'admin-team', 'auditors'],

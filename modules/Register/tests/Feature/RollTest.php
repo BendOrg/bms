@@ -1,0 +1,113 @@
+<?php
+
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Core\Models\Contact;
+use Modules\Core\Models\RemovalRequest;
+use Modules\Register\Models\Household;
+use Modules\Register\Models\Lot;
+use Modules\Register\Models\LotOwner;
+use Modules\Register\Models\Occupancy;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+});
+
+function rollOwner(Lot $lot, Contact $person, array $over = []): LotOwner
+{
+    return LotOwner::factory()->create($over + ['lot_id' => $lot->id, 'contact_id' => $person->id, 'owned_from' => '2019-03-01']);
+}
+
+function rollStay(Lot $lot, Contact $person, array $over = []): Occupancy
+{
+    $household = Household::factory()->create(['lot_id' => $lot->id]);
+
+    return Occupancy::factory()->create($over + ['household_id' => $household->id, 'contact_id' => $person->id, 'role' => 'tenant', 'moved_in' => '2025-07-01']);
+}
+
+it('shows each lot with its current owners and tenants', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    $lot = Lot::factory()->create(['lot_no' => '7']);
+    $jane = Contact::factory()->create(['first_name' => 'Jane', 'last_name' => 'Owner', 'address' => '9 Other St', 'address_for_service' => 'PO Box 12']);
+    $sam = Contact::factory()->create(['first_name' => 'Sam', 'last_name' => 'Tenant', 'address' => '7 Bend Rd', 'address_for_service' => null]);
+    rollOwner($lot, $jane, ['agent' => 'Smith & Co, 4 Main St']);
+    rollStay($lot, $sam, ['managing_agent' => 'Bellingen Realty, 2 Hyde St']);
+
+    $this->get('/register/roll')->assertOk()
+        ->assertSee('NA Roll, printed 20 Jan 2027')
+        ->assertSeeInOrder(['Lot 7', 'Jane', '1 Mar 2019', 'PO Box 12', 'Smith &amp; Co', 'Sam', '1 Jul 2025', '7 Bend Rd', 'postal address', 'Bellingen Realty'], false);
+});
+
+it('puts the lots in lot number order', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    Lot::factory()->create(['lot_no' => '10']);
+    Lot::factory()->create(['lot_no' => '9']);
+
+    $this->get('/register/roll')->assertSeeInOrder(['Lot 9', 'Lot 10']);
+});
+
+it('leaves out ended and withdrawn ownerships and stays, and family members', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    $lot = Lot::factory()->create(['lot_no' => '3']);
+    $person = fn (string $name) => Contact::factory()->create(['first_name' => $name, 'last_name' => 'Madeup']);
+    rollOwner($lot, $person('Endedowner'), ['owned_to' => '2026-12-31']);
+    rollOwner($lot, $person('Withdrawnowner'), ['withdrawn_at' => now(), 'withdrawn_by' => null, 'withdrawal_reason' => 'Mistake']);
+    rollOwner($lot, $person('Currentowner'));
+    rollStay($lot, $person('Endedtenant'), ['moved_out' => '2026-12-01']);
+    rollStay($lot, $person('Withdrawntenant'), ['withdrawn_at' => now(), 'withdrawal_reason' => 'Mistake']);
+    rollStay($lot, $person('Familymember'), ['role' => 'family']);
+    rollStay($lot, $person('Futuretenant'), ['moved_in' => '2027-03-01']);
+    rollStay($lot, $person('Currenttenant'));
+
+    $this->get('/register/roll')->assertOk()
+        ->assertSee('Currentowner')->assertSee('Currenttenant')
+        ->assertDontSee('Endedowner')->assertDontSee('Withdrawnowner')->assertDontSee('Endedtenant')
+        ->assertDontSee('Withdrawntenant')->assertDontSee('Familymember')->assertDontSee('Futuretenant');
+});
+
+it('still shows a lot with nobody on it, and leaves out a withdrawn lot', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    Lot::factory()->create(['lot_no' => '4']);
+    Lot::factory()->create(['lot_no' => '5', 'withdrawn_at' => now()]);
+
+    $this->get('/register/roll')->assertSee('Lot 4')->assertDontSee('Lot 5')->assertSee('No owner or tenant on record');
+});
+
+it('shows No address given when a person has neither address', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    rollOwner(Lot::factory()->create(), Contact::factory()->create(['address' => null, 'address_for_service' => null]));
+
+    $this->get('/register/roll')->assertOk()->assertSee('No address given');
+});
+
+it('lists a waiting removal with its roll data and a finished one as Removed person', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    $lot = Lot::factory()->create();
+    $waiting = Contact::factory()->create(['first_name' => 'Waiting', 'last_name' => 'Person', 'address_for_service' => 'PO Box 77']);
+    rollOwner($lot, $waiting);
+    (new RemovalRequest)->forceFill(['contact_id' => $waiting->id, 'asked_at' => now(), 'asked_how' => 'on_page', 'asked_by' => $waiting->id, 'status' => 'waiting'])->save();
+    $gone = Contact::factory()->create(['first_name' => 'Gone', 'last_name' => 'Person', 'address' => null, 'address_for_service' => null]);
+    $gone->forceFill(['removed_at' => now()])->save();
+    rollOwner($lot, $gone);
+
+    $this->get('/register/roll')->assertOk()
+        ->assertSee('Waiting Person')->assertSee('PO Box 77')
+        ->assertSee('Removed person '.$gone->id)->assertDontSee('Gone Person');
+});
+
+it('lets Admin Team, Finance Team and Auditors see the roll and refuses residents', function (string $group, int $status) {
+    $this->actingAs(Contact::factory()->inGroup($group)->create());
+
+    $this->get('/register/roll')->assertStatus($status);
+    if ($status === 200) {
+        $this->get('/register')->assertOk()->assertSee('href="/register/roll"', false);
+    }
+})->with([['admin-team', 200], ['finance-team', 200], ['auditors', 200], ['bookkeepers', 403], ['residents', 403]]);
+
+it('does not offer the roll link to someone who sees the register but not the roll', function () {
+    $this->actingAs(Contact::factory()->inGroup('bookkeepers')->create());
+
+    $this->get('/register')->assertOk()->assertDontSee('href="/register/roll"', false);
+});

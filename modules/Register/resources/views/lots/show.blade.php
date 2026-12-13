@@ -51,6 +51,7 @@
                         @else
                             {{ $owner->contact->name }}
                         @endcan
+                        @if ($owner->agent)<br><span class="text-sm text-bend-soft">Agent: {{ $owner->agent }}</span>@endif
                     </td>
                     <td>{{ $owner->owned_from->format('j M Y') }}</td>
                     <td>{{ $owner->owned_to ? $owner->owned_to->format('j M Y') : 'now' }}</td>
@@ -81,6 +82,9 @@
                                     <x-button variant="secondary" size="sm">Ownership ended</x-button>
                                 </form>
                             @endif
+                            @unless ($past)
+                                @include('register::partials.agent-form', ['action' => "/register/lot-owners/{$owner->id}/agent", 'field' => 'agent', 'label' => 'Agent', 'value' => $owner->agent])
+                            @endunless
                             @include('register::partials.withdraw', ['action' => "/register/lot-owners/{$owner->id}/withdraw", 'what' => 'this ownership'])
                         @endcan
                     </td>
@@ -147,6 +151,7 @@
                                 {{ $occupancy->contact->name }}
                             @endcan
                             @if (in_array($occupancy->contact_id, $lookedAfter, true))<x-badge>looked after</x-badge>@endif
+                            @if ($occupancy->role === 'tenant' && $occupancy->managing_agent)<br><span class="text-sm text-bend-soft">Managing agent: {{ $occupancy->managing_agent }}</span>@endif
                         </td>
                         <td>
                             {{ \Modules\Register\Models\Occupancy::ROLES[$occupancy->role] }}
@@ -183,6 +188,9 @@
                             @can('edit-register')
                                 @if (! $past && $occupancy->moved_out === null)
                                     <a href="/register/occupancies/{{ $occupancy->id }}/move-out" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Moving out</a>
+                                @endif
+                                @if ($occupancy->role === 'tenant' && ! $past)
+                                    @include('register::partials.agent-form', ['action' => "/register/occupancies/{$occupancy->id}/managing-agent", 'field' => 'managing_agent', 'label' => 'Managing agent', 'value' => $occupancy->managing_agent])
                                 @endif
                                 @include('register::partials.withdraw', ['action' => "/register/occupancies/{$occupancy->id}/withdraw", 'what' => 'this entry for '.$occupancy->contact->name])
                             @endcan

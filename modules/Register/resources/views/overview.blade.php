@@ -28,6 +28,9 @@
         @can('view-contacts')
             <a href="/register/residents.csv" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Download (CSV)</a>
         @endcan
+        @can('view-roll')
+            <a href="/register/roll" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">NA Roll</a>
+        @endcan
         @can('edit-register')
             <a href="/register/lots/create" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Add a lot</a>
         @endcan

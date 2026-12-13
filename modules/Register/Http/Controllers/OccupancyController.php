@@ -68,9 +68,11 @@ class OccupancyController extends Controller
             'role' => ['required', Rule::in(array_keys(Occupancy::ROLES))],
             'moved_in' => ['required', 'date_format:Y-m-d', "before_or_equal:{$latest}"],
             'expected_until' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:moved_in'],
+            'managing_agent' => ['nullable', 'string', 'max:500', 'prohibited_unless:role,tenant'],
         ], [
             'first_name.required_without' => 'Choose someone from the list, or type a first name.',
             'last_name.required_without' => 'Choose someone from the list, or type a last name.',
+            'managing_agent.prohibited_unless' => 'Only a tenant has a managing agent.',
             'role.required' => 'Choose how they live here.',
             'role.in' => 'Choose how they live here.',
             'moved_in.required' => 'Give the moving-in date as year-month-day.',
@@ -123,6 +125,7 @@ class OccupancyController extends Controller
             $occupancy->role = $data['role'];
             $occupancy->moved_in = $data['moved_in'];
             $occupancy->expected_until = $this->blankToNull($data['expected_until'] ?? null);
+            $occupancy->managing_agent = $this->blankToNull($data['managing_agent'] ?? null);
             $occupancy->save();
 
             return [$occupancy->setRelation('contact', $person), $leftFrom, $raised];
@@ -240,6 +243,25 @@ class OccupancyController extends Controller
 
         return redirect("/register/lots/{$chosen->household->lot_id}")
             ->with('status', "Bills for household {$chosen->household->label} now go to {$chosen->contact->name}.");
+    }
+
+    /** The managing agent of a tenant's stay: changed later by whoever edits the register, audited. */
+    public function managingAgent(Request $request, int $occupancy): RedirectResponse
+    {
+        Gate::authorize('edit-register');
+        $data = $request->validate(['managing_agent' => ['nullable', 'string', 'max:500']]);
+
+        $occupancy = DB::transaction(function () use ($occupancy, $data) {
+            $occupancy = Occupancy::current()->with('household')->lockForUpdate()->findOrFail($occupancy);
+            abort_unless($occupancy->role === 'tenant', 404);
+            $occupancy->managing_agent = $this->blankToNull($data['managing_agent'] ?? null);
+            $occupancy->save();
+
+            return $occupancy;
+        }, 3);
+
+        return redirect("/register/lots/{$occupancy->household->lot_id}")
+            ->with('status', $occupancy->managing_agent === null ? 'The managing agent is cleared.' : 'The managing agent is saved.');
     }
 
     public function roleHelp(Request $request)

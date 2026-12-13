@@ -15,7 +15,9 @@ use Modules\Register\Database\Factories\OccupancyFactory;
 class Occupancy extends Model
 {
     /** @use HasFactory<OccupancyFactory> */
-    use HasFactory, RecordsAudit;
+    use HasFactory, RecordsAudit {
+        RecordsAudit::auditSummary as private defaultAuditSummary;
+    }
 
     /** Role key => label. */
     public const ROLES = [
@@ -118,6 +120,16 @@ class Occupancy extends Model
                 $occupancy->save();
             }
         });
+    }
+
+    /** A change to the managing agent alone says so; the text itself is in the entry's before and after values. */
+    public function auditSummary(string $action): string
+    {
+        if ($action === 'update' && array_keys(array_diff_key($this->getChanges(), ['updated_at' => 1])) === ['managing_agent']) {
+            return 'Managing agent changed for stay #'.$this->getKey();
+        }
+
+        return $this->defaultAuditSummary($action);
     }
 
     protected function casts(): array

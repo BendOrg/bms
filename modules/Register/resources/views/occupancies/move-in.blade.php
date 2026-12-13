@@ -59,6 +59,8 @@
                 <x-input label="Until about (visitors and house-sitters, optional)" type="date" name="expected_until" :value="old('expected_until')" />
             </div>
 
+            <x-input label="Managing agent (tenants only, optional)" name="managing_agent" maxlength="500" :value="old('managing_agent')" full />
+
             @if ($errors->has('lives_elsewhere'))
                 {{-- Someone who already has a home: the editor either moves them out of it or stops here. --}}
                 <div class="flex flex-col gap-2 rounded-lg border border-bend-amber bg-bend-butter p-3">
