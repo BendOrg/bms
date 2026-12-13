@@ -248,7 +248,7 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
 4. Write `$APP_ROOT/.env`. Copy `.env.example` and override these values:
    - `APP_ENV=production` on production, and `APP_ENV=staging` on staging. The staging value is required: resetting staging data (below) refuses unless `.env` says exactly `staging`.
    - `APP_DEBUG=false`
-   - `APP_URL=https://phoenix.bend.org.au` (staging) or `https://bms.bend.org.au` (production)
+   - `APP_URL=https://phoenix.bend.org.au` (staging) or `https://bms.bend.org.au` (production). The forgot-password mail is built in the queue, where there is no browser request to take the address from, so its link uses `APP_URL`. If `APP_URL` is wrong, every forgot link points nowhere.
    - `APP_KEY` to the key from step 3.
    - `LOG_LEVEL=error`
    - `DB_CONNECTION=mariadb` and `DB_HOST=localhost`

@@ -88,7 +88,7 @@ Then create `APP_ROOT/.env` from `.env.example` and set at least these values. M
 | --- | --- | --- |
 | `APP_ENV` | `staging` (exactly; resetting staging data refuses otherwise) | `production` |
 | `APP_DEBUG` | `false` | `false` |
-| `APP_URL` | `https://phoenix.bend.org.au` | `https://bms.bend.org.au` |
+| `APP_URL` | `https://phoenix.bend.org.au` | `https://bms.bend.org.au` (forgot-password links are built from it, so it must be exact) |
 | `APP_KEY` | its own key | its own key |
 | `LOG_LEVEL` | `error` | `error` |
 | `DB_CONNECTION`, `DB_HOST` | `mariadb`, `localhost` | `mariadb`, `localhost` |
