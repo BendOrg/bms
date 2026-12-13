@@ -24,4 +24,16 @@ final class AbilityFixture
 
         return $registry;
     }
+
+    /** Adds the starter groups' ability keys the current registry does not know yet (skips known ones). */
+    public static function registerMissing(): void
+    {
+        $registry = app(AbilityRegistry::class);
+        $keys = collect(StarterGroups::all())->pluck('abilities')->flatten()->unique();
+        foreach ($keys as $key) {
+            if ($registry->get($key) === null) {
+                $registry->add(new AbilityDefinition($key, 'core', ucfirst(str_replace('-', ' ', $key)), 'Test ability.', false));
+            }
+        }
+    }
 }

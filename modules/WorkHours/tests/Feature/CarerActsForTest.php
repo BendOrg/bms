@@ -27,9 +27,9 @@ beforeEach(function () {
 });
 
 /** An adult tenant on a lot of their own. */
-function caTenant(array $attributes = [], AccessLevel $level = AccessLevel::Neighbour): Contact
+function caTenant(array $attributes = [], bool $login = true): Contact
 {
-    $contact = Contact::factory()->level($level)->create($attributes + ['details_confirmed_at' => now(), 'birth_date' => '1980-01-01']);
+    $contact = ($login ? Contact::factory()->inGroup('residents') : Contact::factory()->withoutLogin())->create($attributes + ['details_confirmed_at' => now(), 'birth_date' => '1980-01-01']);
     $household = Household::factory()->create(['lot_id' => Lot::factory()->create()->id]);
     Occupancy::factory()->create(['contact_id' => $contact->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
 
@@ -39,8 +39,8 @@ function caTenant(array $attributes = [], AccessLevel $level = AccessLevel::Neig
 /** A tenant with no email and no log-in, looked after by a carer who lives off Bend. */
 function caLookedAfter(): array
 {
-    $carer = Contact::factory()->level(AccessLevel::Neighbour)->create(['first_name' => 'Carla', 'last_name' => 'Carer']);
-    $tenant = caTenant(['first_name' => 'Terry', 'last_name' => 'Tenant', 'email' => null], AccessLevel::None);
+    $carer = Contact::factory()->inGroup('residents')->create(['first_name' => 'Carla', 'last_name' => 'Carer']);
+    $tenant = caTenant(['first_name' => 'Terry', 'last_name' => 'Tenant', 'email' => null], false);
     $link = CarerLink::factory()->create(['contact_id' => $tenant->id, 'carer_contact_id' => $carer->id, 'from' => '2020-01-01']);
 
     return [$carer, $tenant, $link];
@@ -132,7 +132,7 @@ it('mails a declined task to both carers of a child with no email, and says whos
     $project = Project::factory()->create();
     $convenor = caTenant();
     GroupMembership::factory()->create(['contact_id' => $convenor->id, 'group_id' => $project->group_id, 'group_role' => 'convenor']);
-    $mum = Contact::factory()->level(AccessLevel::Neighbour)->create();
+    $mum = Contact::factory()->inGroup('residents')->create();
     $dad = Contact::factory()->withoutLogin()->create();
     $child = Contact::factory()->child($mum)->create(['first_name' => 'Kiki', 'last_name' => 'Kid']);
     CarerLink::factory()->create(['contact_id' => $child->id, 'carer_contact_id' => $dad->id, 'from' => '2020-01-01']);
@@ -151,9 +151,9 @@ it('mails a declined task to both carers of a child with no email, and says whos
 
 it('sends log-in mails to the contact\'s own address, never to their carers', function () {
     Mail::fake();
-    $carer = Contact::factory()->level(AccessLevel::Neighbour)->create(['email' => 'made-up-carer@example.test']);
+    $carer = Contact::factory()->inGroup('residents')->create(['email' => 'made-up-carer@example.test']);
     $teen = Contact::factory()->withoutLogin()->caredForBy($carer)->create(['email' => 'made-up-teen@example.test', 'birth_date' => '2010-01-01']);
-    $secretary = Contact::factory()->level(AccessLevel::Secretary)->create();
+    $secretary = Contact::factory()->inGroup('admin-team')->create();
 
     $this->actingAs($secretary)->patch("/contacts/{$teen->id}/level", ['access_level' => 'neighbour'])->assertSessionHasNoErrors();
     $teen->refresh()->password_set_at = now();
@@ -181,7 +181,7 @@ it('lets a current carer print the pre-filled paper sheet of the person they loo
     $this->actingAs($carer->fresh())->get('/work-hours/paper/print?person='.$tenant->id)->assertForbidden();
 
     // Once the link has ended, the sheet is no longer theirs to print.
-    $other = Contact::factory()->level(AccessLevel::Neighbour)->create();
+    $other = Contact::factory()->inGroup('residents')->create();
     CarerLink::factory()->create(['contact_id' => $tenant->id, 'carer_contact_id' => $other->id, 'from' => '2020-01-01', 'to' => '2027-01-01']);
     $this->actingAs($other)->get('/work-hours/paper/print?person='.$tenant->id)->assertForbidden();
 });
@@ -191,7 +191,7 @@ it('sends a carer who worked hours for the child they look after one declined-ta
     $project = Project::factory()->create();
     $convenor = caTenant();
     GroupMembership::factory()->create(['contact_id' => $convenor->id, 'group_id' => $project->group_id, 'group_role' => 'convenor']);
-    $mum = Contact::factory()->level(AccessLevel::Neighbour)->create();
+    $mum = Contact::factory()->inGroup('residents')->create();
     $child = Contact::factory()->child($mum)->create(['first_name' => 'Kiki', 'last_name' => 'Kid']);
     $task = Task::factory()->create(['project_id' => $project->id, 'added_by' => $mum->id, 'approved_by' => null, 'approved_at' => null]);
     Entry::factory()->create(['task_id' => $task->id, 'worker_contact_id' => $mum->id, 'credit_contact_id' => $child->id, 'work_date' => '2027-01-12']);

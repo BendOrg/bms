@@ -4,7 +4,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Route;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 
@@ -112,7 +111,7 @@ it('writes exactly one logout entry and no empty update when logging out', funct
 });
 
 it('lets an auditor log out but still refuses their other writes', function () {
-    $auditor = newUser(['access_level' => AccessLevel::Auditor->value]);
+    $auditor = Contact::factory()->inGroup('auditors')->create(['password' => goodPassword()]);
 
     $this->actingAs($auditor)->post('/logout')->assertRedirect('/login');
     $this->assertGuest();

@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\FinalAccount;
@@ -14,9 +13,9 @@ use Modules\Register\Register\WhoLivesWhere;
 
 uses(RefreshDatabase::class);
 
-function mistakeEditor(AccessLevel $level = AccessLevel::Secretary): Contact
+function mistakeEditor(string $level = 'admin-team'): Contact
 {
-    $user = Contact::factory()->level($level)->create();
+    $user = Contact::factory()->inGroup($level)->create();
     test()->actingAs($user);
 
     return $user;
@@ -87,7 +86,7 @@ it('needs a reason to withdraw', function () {
         ->and($agreement->fresh()->withdrawn_at)->toBeNull();
 });
 
-it('keeps those who do not edit the register from withdrawing entries (403)', function (AccessLevel $level) {
+it('keeps those who do not edit the register from withdrawing entries (403)', function (string $level) {
     mistakeEditor($level);
     $occupancy = Occupancy::factory()->create();
     $owner = LotOwner::factory()->create();
@@ -100,7 +99,7 @@ it('keeps those who do not edit the register from withdrawing entries (403)', fu
     expect($occupancy->fresh()->withdrawn_at)->toBeNull()
         ->and($owner->fresh()->withdrawn_at)->toBeNull()
         ->and($agreement->fresh()->withdrawn_at)->toBeNull();
-})->with([AccessLevel::Neighbour, AccessLevel::HouseSitter, AccessLevel::Convenor, AccessLevel::Bookkeeper, AccessLevel::Auditor]);
+})->with(['residents', 'house-sitters', 'convenors', 'bookkeepers', 'auditors']);
 
 it('shows the withdraw control on the lot page to editors only', function () {
     $household = mistakeHousehold();
@@ -115,13 +114,13 @@ it('shows the withdraw control on the lot page to editors only', function () {
         ->assertSee("/register/lot-owners/{$owner->id}/withdraw")
         ->assertSee("/register/signatures/{$agreement->id}/withdraw");
 
-    mistakeEditor(AccessLevel::Bookkeeper);
+    mistakeEditor('bookkeepers');
     $this->get("/register/lots/{$household->lot_id}")->assertOk()->assertDontSee('Withdraw (a mistake)');
 });
 
 it('drops withdrawn entries from the lot page, the overview, the CSV and what a neighbour may see', function () {
     $household = mistakeHousehold();
-    $login = Contact::factory()->level(AccessLevel::Neighbour)->create(['first_name' => 'Made-up', 'last_name' => 'Mistaken']);
+    $login = Contact::factory()->inGroup('residents')->create(['first_name' => 'Made-up', 'last_name' => 'Mistaken']);
     $person = $login;
     $occupancy = Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $household->id, 'role' => 'tenant']);
     $ownerPerson = Contact::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Wrongowner']);

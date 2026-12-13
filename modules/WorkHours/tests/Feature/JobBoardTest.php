@@ -6,7 +6,6 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Group;
@@ -33,9 +32,9 @@ beforeEach(function () {
 });
 
 /** @return array{0: Contact, 1: Contact} */
-function jbResident(AccessLevel $level = AccessLevel::Neighbour, string $name = 'Made-up Neighbour'): array
+function jbResident(string $level = 'residents', string $name = 'Made-up Neighbour'): array
 {
-    $user = Contact::factory()->level($level)->create(['birth_date' => '1980-01-01', 'first_name' => Str::beforeLast($name, ' '), 'last_name' => Str::afterLast($name, ' ')]);
+    $user = Contact::factory()->inGroup($level)->create(['birth_date' => '1980-01-01', 'first_name' => Str::beforeLast($name, ' '), 'last_name' => Str::afterLast($name, ' ')]);
     $person = $user;
     $household = Household::factory()->create(['lot_id' => Lot::factory()->create()->id]);
     Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
@@ -130,7 +129,7 @@ it('refuses a completed project, and the auditor', function () {
     $other = Project::factory()->create(['group_id' => $this->group->id, 'completed_at' => now()]);
 
     $this->actingAs($poster)->post('/work-hours/board', ['where' => 'project:'.$other->id, 'what' => 'Made-up job'])->assertSessionHasErrors('where');
-    $this->actingAs(Contact::factory()->level(AccessLevel::Auditor)->create())
+    $this->actingAs(Contact::factory()->inGroup('auditors')->create())
         ->post('/work-hours/board', ['where' => 'group:'.$this->group->id, 'what' => 'Made-up job'])->assertForbidden();
     expect(BoardJob::query()->count())->toBe(0);
 });
@@ -236,7 +235,7 @@ it('keeps a claim photo on the private disk for the checkers and the claimer onl
 
     expect($path)->not->toBeNull()->and($path)->not->toContain('Jane')->and(Storage::disk('local')->exists($path))->toBeTrue();
 
-    foreach ([$convenor, $taker, Contact::factory()->level(AccessLevel::Treasurer)->create(), Contact::factory()->level(AccessLevel::Bookkeeper)->create()] as $viewer) {
+    foreach ([$convenor, $taker, Contact::factory()->inGroup('finance-team')->create(), Contact::factory()->inGroup('bookkeepers')->create()] as $viewer) {
         $this->actingAs($viewer)->get('/work-hours/files/board-photo/'.$job->id)->assertOk()->assertHeader('Content-Type', 'image/png');
     }
     [$other] = jbResident();
@@ -301,11 +300,11 @@ it('does not let the claimer check their own job, nor a neighbour, nor the audit
     $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/done")->assertForbidden();
     $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/not-finished", ['note' => 'Mine'])->assertForbidden();
     $this->actingAs($neighbour)->post("/work-hours/board/{$job->id}/done")->assertForbidden();
-    $this->actingAs(Contact::factory()->level(AccessLevel::Auditor)->create())->post("/work-hours/board/{$job->id}/done")->assertForbidden();
+    $this->actingAs(Contact::factory()->inGroup('auditors')->create())->post("/work-hours/board/{$job->id}/done")->assertForbidden();
     expect($job->refresh()->state)->toBe('claimed');
 
     // The convenor did the job, so the Bookkeeper may check it.
-    $this->actingAs(Contact::factory()->level(AccessLevel::Bookkeeper)->create())->post("/work-hours/board/{$job->id}/done")->assertSessionHasNoErrors();
+    $this->actingAs(Contact::factory()->inGroup('bookkeepers')->create())->post("/work-hours/board/{$job->id}/done")->assertSessionHasNoErrors();
     expect($job->refresh()->state)->toBe('done');
 });
 
@@ -314,8 +313,8 @@ it('keeps the Bookkeeper out of a job a neighbour did', function () {
     [$taker] = jbResident();
     $job = jbClaimed($taker, $this->group);
 
-    $this->actingAs(Contact::factory()->level(AccessLevel::Bookkeeper)->create())->post("/work-hours/board/{$job->id}/done")->assertForbidden();
-    $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create())->post("/work-hours/board/{$job->id}/done")->assertSessionHasNoErrors();
+    $this->actingAs(Contact::factory()->inGroup('bookkeepers')->create())->post("/work-hours/board/{$job->id}/done")->assertForbidden();
+    $this->actingAs(Contact::factory()->inGroup('finance-team')->create())->post("/work-hours/board/{$job->id}/done")->assertSessionHasNoErrors();
 });
 
 it('writes an audit entry for every step', function () {
@@ -378,7 +377,7 @@ it('does not let the claimer withdraw their claim outside the board, but the Tre
     $this->actingAs($taker)->post('/work-hours/entries/'.$entry->id.'/withdraw', ['reason' => 'Changed my mind'])->assertForbidden();
     expect($entry->refresh()->withdrawn_at)->toBeNull();
 
-    $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create())
+    $this->actingAs(Contact::factory()->inGroup('finance-team')->create())
         ->post('/work-hours/entries/'.$entry->id.'/withdraw', ['reason' => 'Made-up correction']);
     expect($entry->refresh()->withdrawn_at)->not->toBeNull();
 
@@ -402,7 +401,7 @@ it('clears the last check note when the job is given back and taken again', func
 });
 
 it('marks a job done but leaves it unapproved when the checker posted it', function () {
-    $bookkeeper = Contact::factory()->level(AccessLevel::Bookkeeper)->create();
+    $bookkeeper = Contact::factory()->inGroup('bookkeepers')->create();
     $convenor = jbConvenor($this->group);
     $job = jbPost($bookkeeper, $this->group);
     $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/take");
@@ -418,14 +417,14 @@ it('lets the Treasurer check a claimed job under a withdrawn group, and refuses 
     [$taker] = jbResident();
     $job = jbClaimed($taker, $this->group);
     $this->group->withdraw('Made-up: group wound up');
-    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
+    $treasurer = Contact::factory()->inGroup('finance-team')->create();
 
     $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/done")->assertForbidden();
     $this->actingAs($treasurer)->get('/work-hours/board')->assertSee('To check')->assertSee('Made-up gutter clearing');
     $this->actingAs($treasurer)->post("/work-hours/board/{$job->id}/done")->assertSessionHasNoErrors();
     expect($job->refresh()->state)->toBe('done');
 
-    [$poster] = jbResident(AccessLevel::Treasurer, 'Made-up Treasurer');
+    [$poster] = jbResident('finance-team', 'Made-up Treasurer');
     $this->actingAs($poster)->post('/work-hours/board', ['where' => 'group:'.$this->group->id, 'what' => 'Made-up new job'])->assertSessionHasErrors('where');
     expect(BoardJob::query()->count())->toBe(1);
 });
@@ -438,7 +437,7 @@ it('lets the poster withdraw an open job with a reason: the job and its task are
     $this->actingAs($poster)->get('/work-hours/board')->assertSee('action="/work-hours/board/'.$job->id.'/withdraw"', false);
     $this->actingAs($neighbour)->get('/work-hours/board')->assertDontSee('action="/work-hours/board/'.$job->id.'/withdraw"', false);
     $this->actingAs($neighbour)->post("/work-hours/board/{$job->id}/withdraw", ['reason' => 'Made-up'])->assertForbidden();
-    $this->actingAs(Contact::factory()->level(AccessLevel::Auditor)->create())->post("/work-hours/board/{$job->id}/withdraw", ['reason' => 'Made-up'])->assertForbidden();
+    $this->actingAs(Contact::factory()->inGroup('auditors')->create())->post("/work-hours/board/{$job->id}/withdraw", ['reason' => 'Made-up'])->assertForbidden();
     $this->actingAs($poster)->post("/work-hours/board/{$job->id}/withdraw", ['reason' => ' '])->assertSessionHasErrors('reason');
     $this->actingAs($poster)->post("/work-hours/board/{$job->id}/withdraw", ['reason' => str_repeat('a', 256)])->assertSessionHasErrors('reason');
     expect($job->refresh()->withdrawn_at)->toBeNull();

@@ -11,7 +11,7 @@ uses(RefreshDatabase::class);
 
 beforeEach(function () {
     AbilityFixture::register();
-    $this->admin = Contact::factory()->create();
+    $this->admin = Contact::factory()->inNoGroup()->create();
     $this->group = AccessGroup::factory()->create(['name' => 'Finance Team']);
 });
 
@@ -46,7 +46,7 @@ it('withdraws a tick and keeps the row and the reason', function () {
 });
 
 it('refuses a duplicate current member and takes a person back after removal', function () {
-    $person = Contact::factory()->create();
+    $person = Contact::factory()->inNoGroup()->create();
     $this->group->addMember($person, $this->admin);
     expect(fn () => $this->group->addMember($person, $this->admin))->toThrow(DomainException::class);
 
@@ -67,7 +67,7 @@ it('refuses an object rule and an unknown ability', function () {
 });
 
 it('names group, ability and person when something is withdrawn', function () {
-    $person = Contact::factory()->create();
+    $person = Contact::factory()->inNoGroup()->create();
     $this->group->tick('view-audit', $this->admin);
     $this->group->addMember($person, $this->admin);
 

@@ -1,20 +1,21 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
+use Modules\Core\Models\Policy;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\PolicySignature;
+use Modules\Register\Register\PolicySignatures;
 
 uses(RefreshDatabase::class);
 
-function overviewUser(AccessLevel $level): Contact
+function overviewUser(string $level): Contact
 {
-    $user = Contact::factory()->level($level)->create();
+    $user = Contact::factory()->inGroup($level)->create();
     test()->actingAs($user);
 
     return $user;
@@ -34,7 +35,7 @@ function overviewLot(string $street, string $resident = 'Resident', ?string $own
 }
 
 it('lists lots by lot number, in natural order', function () {
-    overviewUser(AccessLevel::Secretary);
+    overviewUser('admin-team');
     overviewLot('10', 'Tenth');
     overviewLot('2', 'Second');
     overviewLot('1', 'First');
@@ -43,7 +44,7 @@ it('lists lots by lot number, in natural order', function () {
 });
 
 it('shows owners, residents per household and the agreement on each row', function () {
-    overviewUser(AccessLevel::Treasurer);
+    overviewUser('finance-team');
     [$lot, $household] = overviewLot('5', 'Resident', 'Landlordson');
     $org = Contact::factory()->organisation('Made-up Housing Co')->create();
     LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $org->id]);
@@ -59,7 +60,7 @@ it('shows owners, residents per household and the agreement on each row', functi
 });
 
 it('does not list people who moved out or owners who sold', function () {
-    overviewUser(AccessLevel::Secretary);
+    overviewUser('admin-team');
     [$lot, $household, $person] = overviewLot('7', 'Leaver', 'Seller');
     Occupancy::query()->update(['moved_out' => '2026-01-01']);
     LotOwner::query()->update(['owned_to' => '2026-01-01']);
@@ -68,7 +69,7 @@ it('does not list people who moved out or owners who sold', function () {
 });
 
 it('searches by resident last name and returns only that lot', function () {
-    overviewUser(AccessLevel::Secretary);
+    overviewUser('admin-team');
     overviewLot('3', 'Findable');
     overviewLot('4', 'Other');
 
@@ -78,7 +79,7 @@ it('searches by resident last name and returns only that lot', function () {
 });
 
 it('searches by lot number, owner and household label, ignoring case', function (string $q) {
-    overviewUser(AccessLevel::Secretary);
+    overviewUser('admin-team');
     [$lot, $household] = overviewLot('12', 'Wanted', 'Zebra');
     $household->update(['label' => '12 Back']);
     overviewLot('13', 'Unwanted', 'Aardvark');
@@ -88,7 +89,7 @@ it('searches by lot number, owner and household label, ignoring case', function 
 })->with(['L12', '12', 'zebra', '12 BACK']);
 
 it('searches from the plain form too, with the page around it', function () {
-    overviewUser(AccessLevel::Secretary);
+    overviewUser('admin-team');
     overviewLot('3', 'Findable');
     overviewLot('4', 'Other');
 
@@ -96,7 +97,7 @@ it('searches from the plain form too, with the page around it', function () {
 });
 
 it('counts the tiles', function () {
-    overviewUser(AccessLevel::Treasurer);
+    overviewUser('finance-team');
     [$lot, $household, $person] = overviewLot('1');
     $empty = Household::factory()->create(['lot_id' => $lot->id, 'label' => '1b']);
     $unconfirmed = Contact::factory()->create(['details_confirmed_at' => null]);
@@ -119,23 +120,23 @@ it('counts the tiles', function () {
 });
 
 it('links the final accounts tile only for those who may see the list', function () {
-    overviewUser(AccessLevel::Secretary);
+    overviewUser('admin-team');
     overviewLot('1');
     $this->get('/register')->assertDontSee('href="/register/final-accounts"', false);
 
-    overviewUser(AccessLevel::Bookkeeper);
+    overviewUser('bookkeepers');
     $this->get('/register')->assertSee('href="/register/final-accounts"', false);
 });
 
-it('lets the auditor and the convenor look, with no edit buttons', function (AccessLevel $level) {
+it('lets the auditor and the convenor look, with no edit buttons', function (string $level) {
     overviewUser($level);
     overviewLot('1', 'Visible');
 
     $this->get('/register')->assertOk()->assertSee('Visible')->assertDontSee('Add a lot');
-})->with([AccessLevel::Auditor, AccessLevel::Convenor]);
+})->with(['auditors', 'convenors']);
 
 it('sends a neighbour to their own lot, or to My details when they have no house', function () {
-    $user = overviewUser(AccessLevel::Neighbour);
+    $user = overviewUser('residents');
     $this->get('/register')->assertRedirect('/me');
 
     [$lot, $household] = overviewLot('8');
@@ -145,28 +146,28 @@ it('sends a neighbour to their own lot, or to My details when they have no house
 });
 
 it('keeps the search for those who see the roll', function () {
-    overviewUser(AccessLevel::Neighbour);
+    overviewUser('residents');
     $this->get('/register/search?q=a')->assertForbidden();
 });
 
 it('has no house-number column, since each household carries its own label', function () {
-    $this->actingAs(Contact::factory()->level(AccessLevel::Secretary)->create());
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
     overviewLot('77');
 
     $this->get('/register')->assertOk()->assertDontSee('<th>House</th>', false)->assertSee('<th>Lot</th><th>Unit ent.</th>', false);
 });
 
 it('counts a household as signed only when every policy for invoice recipients is signed, as the lot page does', function () {
-    overviewUser(AccessLevel::Treasurer);
+    overviewUser('finance-team');
     [$lot, $household] = overviewLot('6');
     $payer = Occupancy::query()->where('household_id', $household->id)->value('contact_id');
     PolicySignature::factory()->create(['household_id' => $household->id, 'contact_id' => $payer]);
 
-    $water = Modules\Core\Models\Policy::create([
-        'key' => 'doc-water-agreement', 'kind' => Modules\Core\Models\Policy::DOCUMENT, 'title' => 'Made-up Water Agreement',
+    $water = Policy::create([
+        'key' => 'doc-water-agreement', 'kind' => Policy::DOCUMENT, 'title' => 'Made-up Water Agreement',
         'description' => '', 'signed_by' => 'invoice_recipients', 'module' => null,
     ]);
-    $waterVersion = Modules\Register\Register\PolicySignatures::takenOverVersion($water, 1, '2020-01-01', 'Version 1');
+    $waterVersion = PolicySignatures::takenOverVersion($water, 1, '2020-01-01', 'Version 1');
 
     $this->get("/register/lots/{$lot->id}")->assertOk()->assertSee('no Made-up Water Agreement signed by');
     $this->get('/register')->assertOk()->assertSee('no agreement');

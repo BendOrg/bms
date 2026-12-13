@@ -13,9 +13,10 @@ use Modules\Register\Models\Occupancy;
 
 uses(RefreshDatabase::class);
 
-function editSelf(AccessLevel $level = AccessLevel::Neighbour, array $attributes = []): Contact
+/** $level is a starter group key, or 'leaving-user' for a former resident in no group. */
+function editSelf(string $level = 'residents', array $attributes = []): Contact
 {
-    return Contact::factory()->level($level)->create($attributes + [
+    return ($level === 'leaving-user' ? Contact::factory()->leavingUser() : Contact::factory()->inGroup($level))->create($attributes + [
         'first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => 'self@example.test',
         'birth_date' => '1980-01-02', 'notes' => 'A made-up note',
     ]);
@@ -60,7 +61,7 @@ it('lets a carer change the same details for the person they look after', functi
 it('keeps the log-in email of a looked-after person with a log-in out of the carer\'s reach', function () {
     Mail::fake();
     $carer = editSelf();
-    $teen = Contact::factory()->level(AccessLevel::Neighbour)->caredForBy($carer)->create(['email' => 'teen@example.test', 'phone' => '1']);
+    $teen = Contact::factory()->inGroup('residents')->caredForBy($carer)->create(['email' => 'teen@example.test', 'phone' => '1']);
 
     $this->actingAs($carer)->get("/me?person={$teen->id}")->assertOk()
         ->assertSee('teen@example.test')->assertDontSee('name="email"', false)
@@ -152,7 +153,7 @@ it('shows name and date of birth as fields on My details and the welcome', funct
 
 it('lets a former resident still change their own details', function () {
     Mail::fake();
-    $former = editSelf(AccessLevel::FormerResident);
+    $former = editSelf('leaving-user');
 
     $this->actingAs($former)->patch('/me', ['email' => 'moved@example.test', 'phone' => '0400 222 333', 'mobile' => '0411', 'address' => '9 Elsewhere Road'])
         ->assertRedirect('/me')->assertSessionHasNoErrors();
@@ -178,13 +179,13 @@ it('lists the people a carer looks after, but not for a former resident', functi
 
     $this->actingAs($carer)->get('/me')->assertSee('People you look after')->assertSee("/me?person={$child->id}", false);
 
-    $former = editSelf(AccessLevel::FormerResident, ['email' => 'former@example.test']);
+    $former = editSelf('leaving-user', ['email' => 'former@example.test']);
     Contact::factory()->child($former)->create(['first_name' => 'Hidden', 'last_name' => 'Child']);
     $this->actingAs($former)->get('/me')->assertOk()->assertDontSee('People you look after')->assertDontSee('Hidden Child');
 });
 
 it('has no change requests any more', function () {
-    $secretary = editSelf(AccessLevel::Secretary);
+    $secretary = editSelf('admin-team');
 
     $this->actingAs($secretary)->get('/register/corrections')->assertNotFound();
     $this->post('/me/correction', ['where_i_live' => 'Elsewhere'])->assertNotFound();
@@ -194,11 +195,11 @@ it('has no change requests any more', function () {
 
 it('does not count a link whose carer is withdrawn as looking after someone', function () {
     $carer = Contact::factory()->create();
-    $child = Contact::factory()->level(AccessLevel::Neighbour)->caredForBy($carer)->create(['details_confirmed_at' => null]);
+    $child = Contact::factory()->inGroup('residents')->caredForBy($carer)->create(['details_confirmed_at' => null]);
     $lot = Lot::factory()->create();
     $household = Household::factory()->create(['lot_id' => $lot->id]);
     Occupancy::factory()->create(['contact_id' => $child->id, 'household_id' => $household->id, 'role' => 'family', 'moved_in' => '2020-01-01']);
-    $secretary = editSelf(AccessLevel::Secretary);
+    $secretary = editSelf('admin-team');
 
     expect(WelcomeFirst::mustWelcome($child->id))->toBeFalse();
     $this->actingAs($secretary)->get("/register/lots/{$lot->id}")->assertOk()->assertViewHas('lookedAfter', fn ($ids) => in_array($child->id, $ids, true));
@@ -213,7 +214,7 @@ it('does not count a link whose carer is withdrawn as looking after someone', fu
 });
 
 it('shows the auditor their own details read-only, with no save button and no welcome form', function () {
-    $auditor = editSelf(AccessLevel::Auditor, ['details_confirmed_at' => null, 'phone' => '0400 777 888']);
+    $auditor = editSelf('auditors', ['details_confirmed_at' => null, 'phone' => '0400 777 888']);
 
     $this->actingAs($auditor)->get('/me')->assertOk()
         ->assertDontSee('Welcome to the new BMS!')->assertDontSee('All correct, save')
@@ -248,7 +249,7 @@ it('says who sees the details, carers included, and names the person on the audi
     $this->actingAs($carer)->get("/me?person={$child->id}")->assertOk()
         ->assertSee("Only Little, the people who look after Little (you among them), the Secretary and the finance team see Little's phone, email and date of birth.", false);
 
-    $auditor = editSelf(AccessLevel::Auditor, ['email' => 'auditor@example.test']);
+    $auditor = editSelf('auditors', ['email' => 'auditor@example.test']);
     $ward = Contact::factory()->child($auditor)->create(['first_name' => 'Tiny', 'last_name' => 'Two']);
     $this->actingAs($auditor)->get("/me?person={$ward->id}")->assertOk()
         ->assertSee('About Tiny Two')->assertDontSee('About you');

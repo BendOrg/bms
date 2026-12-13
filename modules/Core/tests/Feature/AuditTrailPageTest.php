@@ -2,7 +2,6 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Audit\ChainCheck;
 use Modules\Core\Audit\ChainResult;
@@ -12,9 +11,9 @@ use Modules\Core\Models\Contact;
 
 uses(RefreshDatabase::class);
 
-function auditViewer(AccessLevel $level = AccessLevel::Auditor): Contact
+function auditViewer(string $level = 'auditors'): Contact
 {
-    $user = Contact::factory()->level($level)->create(['first_name' => 'Vera', 'last_name' => 'Viewer', 'email' => fake()->unique()->userName().'@example.test']);
+    $user = Contact::factory()->inGroup($level)->create(['first_name' => 'Vera', 'last_name' => 'Viewer', 'email' => fake()->unique()->userName().'@example.test']);
     test()->actingAs($user);
 
     return $user;
@@ -65,7 +64,7 @@ it('shows 50 entries per page', function () {
 });
 
 it('refuses a neighbour and sends a guest to log in', function () {
-    auditViewer(AccessLevel::Neighbour);
+    auditViewer('residents');
     $this->get('/audit')->assertForbidden();
     $this->get('/audit.csv')->assertForbidden();
     auth()->logout();
@@ -73,7 +72,7 @@ it('refuses a neighbour and sends a guest to log in', function () {
 });
 
 it('lets the finance team and the auditor in', function () {
-    foreach ([AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Auditor] as $level) {
+    foreach (['finance-team', 'bookkeepers', 'auditors'] as $level) {
         auditViewer($level);
         $this->get('/audit')->assertOk();
     }
@@ -138,7 +137,7 @@ it('escapes markup in a summary on the page', function () {
 });
 
 it('keeps the name and email a person had when the entry was written', function () {
-    $actor = Contact::factory()->level(AccessLevel::Treasurer)->create(['first_name' => 'Made-up', 'last_name' => 'Treasurer', 'email' => 'treasurer-then@example.test']);
+    $actor = Contact::factory()->inGroup('finance-team')->create(['first_name' => 'Made-up', 'last_name' => 'Treasurer', 'email' => 'treasurer-then@example.test']);
     $this->actingAs($actor);
     $entry = AuditTrail::record('core', 'test', 'Before the rename');
 
@@ -179,7 +178,7 @@ it('still checks an older entry that has no stored name', function () {
 });
 
 it('records a self-rename under the name the person had before it', function () {
-    $me = Contact::factory()->level(AccessLevel::Treasurer)->create(['first_name' => 'Thomas', 'last_name' => 'Hardy', 'email' => 'hardy@example.test']);
+    $me = Contact::factory()->inGroup('finance-team')->create(['first_name' => 'Thomas', 'last_name' => 'Hardy', 'email' => 'hardy@example.test']);
     $this->actingAs($me);
 
     $me->update(['last_name' => 'Jefferson']);

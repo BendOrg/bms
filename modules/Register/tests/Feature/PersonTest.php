@@ -12,7 +12,7 @@ uses(RefreshDatabase::class);
 it('writes one audit entry when a contact is created', function () {
     $person = Contact::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Neighbour']);
 
-    $entry = AuditEntry::sole();
+    $entry = AuditEntry::where('subject_type', Contact::class)->sole();
     expect($entry->module)->toBe('core')
         ->and($entry->action)->toBe('create')
         ->and($entry->subject_id)->toBe($person->id)

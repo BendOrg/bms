@@ -1,8 +1,13 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
+use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicyVersion;
+use Modules\Core\Policies\PolicyDrafts;
 use Modules\Core\Policies\PolicyRegistry;
+use Modules\WorkHours\Models\WhPeriod;
+use Modules\WorkHours\Obligations\LatestPeriodStart;
 use Modules\WorkHours\Settings\WorkHoursSettings;
 use Tests\Support\PolicyFixture;
 
@@ -52,7 +57,7 @@ it('refuses that change from a date inside a six-month period', function () {
 
 it('refuses a pattern change dated on or before the latest stored period start', function () {
     $old = sixMonthVersion();
-    app()->bind(Modules\WorkHours\Obligations\LatestPeriodStart::class, fn () => new class extends Modules\WorkHours\Obligations\LatestPeriodStart
+    app()->bind(LatestPeriodStart::class, fn () => new class extends LatestPeriodStart
     {
         public function __invoke(): ?string
         {
@@ -80,7 +85,7 @@ function wcFields(string $from): array
 
 function wcValues(string $months, string $starts): array
 {
-    return array_merge([],[
+    return array_merge([], [
         'wh.period_months' => $months, 'wh.period_starts' => $starts,
         'wh.hours_per_period' => '20', 'wh.hours_per_vacant_lot_period' => '10', 'wh.vacant_lot_owners_owing' => 'one', 'wh.rate_per_hour' => '25',
         'wh.adult_age' => '18', 'wh.exempt_from_age' => '', 'wh.roles_owing' => 'owner', 'wh.cutoff_days' => '', 'wh.max_hours_per_day' => '12',
@@ -91,9 +96,9 @@ function wcValues(string $months, string $starts): array
 
 it('checks a draft against the next accepted version, on draft and on accept', function () {
     $this->travelTo('2026-12-12 10:00:00');
-    $drafts = app(Modules\Core\Policies\PolicyDrafts::class);
-    $author = Modules\Core\Models\Contact::factory()->level(Modules\Core\Access\AccessLevel::Treasurer)->create();
-    $reviewer = Modules\Core\Models\Contact::factory()->level(Modules\Core\Access\AccessLevel::Secretary)->create();
+    $drafts = app(PolicyDrafts::class);
+    $author = Contact::factory()->inGroup('finance-team')->create();
+    $reviewer = Contact::factory()->inGroup('admin-team')->create();
     $policy = app(PolicyRegistry::class)->row('work-contributions');
     PolicyFixture::accept('work-contributions', wcValues('6', '1,7'), '2026-07-01');
     PolicyFixture::accept('work-contributions', wcValues('6', '1,7'), '2027-07-01');
@@ -102,33 +107,33 @@ it('checks a draft against the next accepted version, on draft and on accept', f
     try {
         $drafts->draft($policy, wcFields('2027-01-01'), wcValues('12', '1'), null, $author);
         $this->fail('Expected a refusal.');
-    } catch (Illuminate\Validation\ValidationException $e) {
+    } catch (ValidationException $e) {
         expect($e->errors()['draft'][0])->toContain('Version 2');
     }
 
     // Same pattern as the next version: fine.
     $same = $drafts->draft($policy, wcFields('2027-01-01'), wcValues('6', '1,7'), null, $author);
     $drafts->accept($same, $reviewer);
-    expect($same->fresh()->status)->toBe(Modules\Core\Models\PolicyVersion::ACCEPTED);
+    expect($same->fresh()->status)->toBe(PolicyVersion::ACCEPTED);
 });
 
 it('passes a quarterly draft in front of a six-month version, since 2027-07-01 starts both', function () {
     $this->travelTo('2026-12-12 10:00:00');
-    $drafts = app(Modules\Core\Policies\PolicyDrafts::class);
-    $author = Modules\Core\Models\Contact::factory()->level(Modules\Core\Access\AccessLevel::Treasurer)->create();
+    $drafts = app(PolicyDrafts::class);
+    $author = Contact::factory()->inGroup('finance-team')->create();
     $policy = app(PolicyRegistry::class)->row('work-contributions');
     PolicyFixture::accept('work-contributions', wcValues('6', '1,7'), '2026-07-01');
     PolicyFixture::accept('work-contributions', wcValues('6', '1,7'), '2027-07-01');
 
     $v = $drafts->draft($policy, wcFields('2027-01-01'), wcValues('3', '1,4,7,10'), null, $author);
-    expect($v->status)->toBe(Modules\Core\Models\PolicyVersion::DRAFT);
+    expect($v->status)->toBe(PolicyVersion::DRAFT);
 });
 
 it('checks the next version again on accept', function () {
     $this->travelTo('2026-12-12 10:00:00');
-    $drafts = app(Modules\Core\Policies\PolicyDrafts::class);
-    $author = Modules\Core\Models\Contact::factory()->level(Modules\Core\Access\AccessLevel::Treasurer)->create();
-    $reviewer = Modules\Core\Models\Contact::factory()->level(Modules\Core\Access\AccessLevel::Secretary)->create();
+    $drafts = app(PolicyDrafts::class);
+    $author = Contact::factory()->inGroup('finance-team')->create();
+    $reviewer = Contact::factory()->inGroup('admin-team')->create();
     $policy = app(PolicyRegistry::class)->row('work-contributions');
 
     PolicyFixture::accept('work-contributions', wcValues('6', '1,7'), '2026-07-01');
@@ -136,25 +141,25 @@ it('checks the next version again on accept', function () {
     PolicyFixture::accept('work-contributions', wcValues('6', '1,7'), '2026-07-01');
     PolicyFixture::accept('work-contributions', wcValues('6', '1,7'), '2027-07-01');
 
-    expect(fn () => $drafts->accept($v, $reviewer))->toThrow(Illuminate\Validation\ValidationException::class);
+    expect(fn () => $drafts->accept($v, $reviewer))->toThrow(ValidationException::class);
 });
 
 it('refuses any draft, pattern changed or not, starting on or before the latest stored period, on draft and on accept', function () {
     $this->travelTo('2026-12-12 10:00:00');
-    $drafts = app(Modules\Core\Policies\PolicyDrafts::class);
-    $author = Modules\Core\Models\Contact::factory()->level(Modules\Core\Access\AccessLevel::Treasurer)->create();
-    $reviewer = Modules\Core\Models\Contact::factory()->level(Modules\Core\Access\AccessLevel::Secretary)->create();
+    $drafts = app(PolicyDrafts::class);
+    $author = Contact::factory()->inGroup('finance-team')->create();
+    $reviewer = Contact::factory()->inGroup('admin-team')->create();
     $policy = app(PolicyRegistry::class)->row('work-contributions');
     $v1 = PolicyFixture::accept('work-contributions', wcValues('6', '1,7'), '2026-07-01');
 
     // Entered before the period was stored, accepted after.
     $early = $drafts->draft($policy, wcFields('2027-07-01'), wcValues('6', '1,7'), null, $author);
-    Modules\WorkHours\Models\WhPeriod::query()->create(['starts_on' => '2027-07-01', 'ends_on' => '2027-12-31', 'policy_version_id' => $v1->id]);
+    WhPeriod::query()->create(['starts_on' => '2027-07-01', 'ends_on' => '2027-12-31', 'policy_version_id' => $v1->id]);
     $message = 'A period starting on 2027-07-01 already uses the version in force then. Choose a start date after 2027-07-01.';
     try {
         $drafts->accept($early, $reviewer);
         $this->fail('Expected a refusal.');
-    } catch (Illuminate\Validation\ValidationException $e) {
+    } catch (ValidationException $e) {
         expect($e->errors()['draft'][0])->toBe($message);
     }
     $drafts->withdraw($early, $author, 'Superseded');
@@ -162,11 +167,11 @@ it('refuses any draft, pattern changed or not, starting on or before the latest 
     try {
         $drafts->draft($policy, wcFields('2027-07-01'), wcValues('6', '1,7'), null, $author);
         $this->fail('Expected a refusal.');
-    } catch (Illuminate\Validation\ValidationException $e) {
+    } catch (ValidationException $e) {
         expect($e->errors()['draft'][0])->toBe($message);
     }
 
     $later = $drafts->draft($policy, wcFields('2027-07-02'), wcValues('6', '1,7'), null, $author);
     $drafts->accept($later, $reviewer);
-    expect($later->fresh()->status)->toBe(Modules\Core\Models\PolicyVersion::ACCEPTED);
+    expect($later->fresh()->status)->toBe(PolicyVersion::ACCEPTED);
 });

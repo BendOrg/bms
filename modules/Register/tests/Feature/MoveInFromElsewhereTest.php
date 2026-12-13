@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
@@ -15,7 +14,7 @@ uses(RefreshDatabase::class);
 function livesElsewhere(string $role = 'tenant', array $home = []): array
 {
     PolicyFixture::set('work-contributions', ['wh.roles_owing' => 'owner,tenant,family'], '2020-01-01');
-    test()->actingAs(Contact::factory()->level(AccessLevel::Secretary)->create());
+    test()->actingAs(Contact::factory()->inGroup('admin-team')->create());
 
     $person = Contact::factory()->withoutLogin()->create(['first_name' => 'Made-up', 'last_name' => 'Mover']);
     $old = Household::factory()->create(['lot_id' => Lot::factory()->create(['lot_no' => '5'])->id, 'label' => 'House 5']);

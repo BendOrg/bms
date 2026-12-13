@@ -2,7 +2,6 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -66,7 +65,7 @@ it('lists owners on a day, including an organisation', function () {
 });
 
 it('gives a neighbour the lots they live on, sit for or own, and no others', function () {
-    $user = Contact::factory()->level(AccessLevel::Neighbour)->create();
+    $user = Contact::factory()->inGroup('residents')->create();
     $person = $user;
     $livesOn = Lot::factory()->create();
     $ownsEmpty = Lot::factory()->create();
@@ -87,13 +86,13 @@ it('gives a neighbour the lots they live on, sit for or own, and no others', fun
 });
 
 it('gives a log-in with no person no lots', function () {
-    $user = Contact::factory()->level(AccessLevel::Neighbour)->create();
+    $user = Contact::factory()->inGroup('residents')->create();
 
     expect((new WhoLivesWhere)->visibleLotIds($user))->toBe([]);
 });
 
 it('leaves out lots that have been withdrawn', function () {
-    $user = Contact::factory()->level(AccessLevel::Neighbour)->create();
+    $user = Contact::factory()->inGroup('residents')->create();
     $person = $user;
     $kept = Lot::factory()->create();
     $gone = Lot::factory()->create();

@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\FinalAccount;
@@ -27,7 +26,7 @@ function finalAccountFor(string $last, string $raised = '2026-11-01', ?string $d
 }
 
 it('lists open accounts first, then done ones with who and when', function () {
-    $user = Contact::factory()->level(AccessLevel::Bookkeeper)->create();
+    $user = Contact::factory()->inGroup('bookkeepers')->create();
     finalAccountFor('Doneperson', '2026-11-05', '2026-11-20');
     finalAccountFor('Openperson', '2026-11-01');
 
@@ -38,7 +37,7 @@ it('lists open accounts first, then done ones with who and when', function () {
 });
 
 it('lets the bookkeeper mark an account done, with a note and an audit entry', function () {
-    $user = Contact::factory()->level(AccessLevel::Bookkeeper)->create();
+    $user = Contact::factory()->inGroup('bookkeepers')->create();
     $account = finalAccountFor('Mover');
 
     $this->actingAs($user)->patch("/register/final-accounts/{$account->id}/done", ['notes' => 'Levies paid'])
@@ -54,7 +53,7 @@ it('lets the bookkeeper mark an account done, with a note and an audit entry', f
 });
 
 it('does not mark a done account done again', function () {
-    $user = Contact::factory()->level(AccessLevel::Treasurer)->create();
+    $user = Contact::factory()->inGroup('finance-team')->create();
     $account = finalAccountFor('Again', '2026-11-01', '2026-11-02');
 
     $this->actingAs($user)->patch("/register/final-accounts/{$account->id}/done", ['notes' => 'Later'])->assertRedirect();
@@ -63,7 +62,7 @@ it('does not mark a done account done again', function () {
 });
 
 it('lets the auditor see the list but not mark anything done', function () {
-    $user = Contact::factory()->level(AccessLevel::Auditor)->create();
+    $user = Contact::factory()->inGroup('auditors')->create();
     $account = finalAccountFor('Seen');
 
     $this->actingAs($user)->get('/register/final-accounts')->assertOk();
@@ -71,17 +70,17 @@ it('lets the auditor see the list but not mark anything done', function () {
     expect($account->refresh()->done_on)->toBeNull();
 });
 
-it('keeps neighbours and the secretary out', function (AccessLevel $level) {
-    $user = Contact::factory()->level($level)->create();
+it('keeps neighbours and the secretary out', function (string $level) {
+    $user = Contact::factory()->inGroup($level)->create();
     $account = finalAccountFor('Private');
 
     $this->actingAs($user)->get('/register/final-accounts')->assertForbidden();
     $this->actingAs($user)->patch("/register/final-accounts/{$account->id}/done")->assertForbidden();
     expect($account->refresh()->done_on)->toBeNull();
-})->with([AccessLevel::Neighbour, AccessLevel::Secretary]);
+})->with(['residents', 'admin-team']);
 
 it('counts open accounts as the overview tile does', function () {
-    $user = Contact::factory()->level(AccessLevel::Treasurer)->create();
+    $user = Contact::factory()->inGroup('finance-team')->create();
     finalAccountFor('One');
     finalAccountFor('Two', '2026-11-01', '2026-11-03');
 
@@ -89,7 +88,7 @@ it('counts open accounts as the overview tile does', function () {
 });
 
 it('keeps the moving-out note and adds the done note under it, with the date', function () {
-    $user = Contact::factory()->level(AccessLevel::Bookkeeper)->create();
+    $user = Contact::factory()->inGroup('bookkeepers')->create();
     $account = finalAccountFor('Noted');
     $account->notes = 'Meter read 1234';
     $account->save();
@@ -108,7 +107,7 @@ it('keeps the moving-out note and adds the done note under it, with the date', f
 });
 
 it('names a withdrawn person without a link that would not open', function () {
-    $user = Contact::factory()->level(AccessLevel::Treasurer)->create();
+    $user = Contact::factory()->inGroup('finance-team')->create();
     $open = finalAccountFor('Gonelink');
     $done = finalAccountFor('Gonedone', '2026-11-01', '2026-11-03');
     foreach ([$open, $done] as $account) {

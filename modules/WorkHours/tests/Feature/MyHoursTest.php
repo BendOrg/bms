@@ -2,8 +2,9 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
+use Modules\Core\Models\PolicyVersion;
+use Modules\Core\Policies\PolicyRegistry;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
@@ -11,8 +12,6 @@ use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\tests\Feature\RulesFixture;
-use Modules\Core\Models\PolicyVersion;
-use Modules\Core\Policies\PolicyRegistry;
 use Tests\Support\PolicyFixture;
 
 uses(RefreshDatabase::class);
@@ -25,7 +24,7 @@ beforeEach(function () {
 /** @return array{0: Contact, 1: Contact} */
 function mhTenant(array $person = [], string $since = '2020-01-01'): array
 {
-    $user = Contact::factory()->level(AccessLevel::Neighbour)->create($person + ['details_confirmed_at' => now(), 'birth_date' => '1980-01-01']);
+    $user = Contact::factory()->inGroup('residents')->create($person + ['details_confirmed_at' => now(), 'birth_date' => '1980-01-01']);
     $record = $user;
     $household = Household::factory()->create(['lot_id' => Lot::factory()->create()->id]);
     Occupancy::factory()->create(['contact_id' => $record->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => $since]);

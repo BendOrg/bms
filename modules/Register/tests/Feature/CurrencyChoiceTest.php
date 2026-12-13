@@ -11,9 +11,9 @@ use Tests\Support\PolicyFixture;
 
 uses(RefreshDatabase::class);
 
-function currencyEditor(AccessLevel $level = AccessLevel::Treasurer): Contact
+function currencyEditor(string $level = 'finance-team'): Contact
 {
-    $user = Contact::factory()->level($level)->create();
+    $user = Contact::factory()->inGroup($level)->create();
     test()->actingAs($user);
 
     return $user;
@@ -118,7 +118,7 @@ it('withdraws a mistaken choice with a reason', function () {
 });
 
 it('lets only the secretary and treasurer record a choice', function () {
-    currencyEditor(AccessLevel::Bookkeeper);
+    currencyEditor('bookkeepers');
     $owner = currencyOwner();
 
     $this->post("/register/lot-owners/{$owner->id}/currency", ['currency' => 'dollars', 'effective_from' => '2027-01-01'])->assertForbidden();

@@ -4,7 +4,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
@@ -36,14 +35,14 @@ function ohLine(Task $task, array $over = []): array
 }
 
 it('leaves organisations out of the worker and counts-for lists for staff', function () {
-    $staff = Contact::factory()->level(AccessLevel::Secretary)->create();
+    $staff = Contact::factory()->inGroup('admin-team')->create();
     ohOrganisation();
 
     $this->actingAs($staff)->get('/work-hours/record')->assertOk()->assertDontSee('Made-up Bench Trust');
 });
 
 it('refuses hours worked by an organisation', function () {
-    $staff = Contact::factory()->level(AccessLevel::Treasurer)->create();
+    $staff = Contact::factory()->inGroup('finance-team')->create();
     $task = Task::factory()->approved()->create();
 
     $this->actingAs($staff)->post('/work-hours/record', ohLine($task, ['worker_contact_id' => ohOrganisation()->id]))
@@ -52,7 +51,7 @@ it('refuses hours worked by an organisation', function () {
 });
 
 it('refuses hours credited to an organisation, for staff and for a housemate', function () {
-    $staff = Contact::factory()->level(AccessLevel::Treasurer)->create();
+    $staff = Contact::factory()->inGroup('finance-team')->create();
     $task = Task::factory()->approved()->create();
     $organisation = ohOrganisation();
 
@@ -60,7 +59,7 @@ it('refuses hours credited to an organisation, for staff and for a housemate', f
         ->assertSessionHasErrors(['credit_contact_id' => 'Hours cannot count for an organisation. Pick a person.']);
 
     // An organisation already recorded as living somewhere is not a housemate to count hours for.
-    $neighbour = Contact::factory()->level(AccessLevel::Neighbour)->create(['details_confirmed_at' => now()]);
+    $neighbour = Contact::factory()->inGroup('residents')->create(['details_confirmed_at' => now()]);
     $household = Household::factory()->create();
     foreach ([$neighbour, $organisation] as $who) {
         Occupancy::factory()->create(['contact_id' => $who->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
@@ -73,7 +72,7 @@ it('refuses hours credited to an organisation, for staff and for a housemate', f
 });
 
 it('refuses a paper sheet or an exemption for an organisation and leaves it off their lists', function () {
-    $staff = Contact::factory()->level(AccessLevel::Secretary)->create();
+    $staff = Contact::factory()->inGroup('admin-team')->create();
     $organisation = ohOrganisation();
 
     $this->actingAs($staff)->get('/work-hours/paper')->assertOk()->assertDontSee('Made-up Bench Trust');

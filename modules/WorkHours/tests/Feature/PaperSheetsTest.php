@@ -5,7 +5,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
@@ -30,7 +29,7 @@ beforeEach(function () {
 /** @return array{0: Contact, 1: Contact} */
 function psNeighbour(): array
 {
-    $user = Contact::factory()->level(AccessLevel::Neighbour)->create(['birth_date' => '1980-01-01']);
+    $user = Contact::factory()->inGroup('residents')->create(['birth_date' => '1980-01-01']);
     $record = $user;
     $household = Household::factory()->create(['lot_id' => Lot::factory()->create()->id]);
     Occupancy::factory()->create(['contact_id' => $record->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
@@ -38,9 +37,9 @@ function psNeighbour(): array
     return [$user, $record];
 }
 
-function psStaff(AccessLevel $level = AccessLevel::Treasurer): Contact
+function psStaff(string $level = 'finance-team'): Contact
 {
-    return Contact::factory()->level($level)->create();
+    return Contact::factory()->inGroup($level)->create();
 }
 
 /** @return array<string, mixed> */
@@ -89,13 +88,13 @@ it('refuses a sheet without a person, with a future date or without the total', 
 it('lets the Treasurer, Bookkeeper and Secretary log sheets, and nobody else', function () {
     [$neighbour, $person] = psNeighbour();
 
-    foreach ([AccessLevel::Treasurer, AccessLevel::Bookkeeper, AccessLevel::Secretary] as $level) {
+    foreach (['finance-team', 'bookkeepers', 'admin-team'] as $level) {
         $this->actingAs(psStaff($level))->get('/work-hours/paper')->assertOk()->assertSee('Paper sheets');
     }
     $this->actingAs($neighbour)->get('/work-hours/paper')->assertForbidden();
     $this->actingAs($neighbour)->post('/work-hours/paper', psSheet($person))->assertForbidden();
-    $this->actingAs(psStaff(AccessLevel::Auditor))->get('/work-hours/paper')->assertForbidden();
-    $this->actingAs(psStaff(AccessLevel::Auditor))->post('/work-hours/paper', psSheet($person))->assertForbidden();
+    $this->actingAs(psStaff('auditors'))->get('/work-hours/paper')->assertForbidden();
+    $this->actingAs(psStaff('auditors'))->post('/work-hours/paper', psSheet($person))->assertForbidden();
 
     $sheet = PaperSheet::factory()->create(['contact_id' => $person->id]);
     $this->actingAs($neighbour)->get('/work-hours/paper/'.$sheet->id)->assertForbidden();
@@ -199,7 +198,7 @@ it('keeps the scan on the private disk and serves it only to those who manage sh
         ->and(file_exists(public_path($sheet->scan_path)))->toBeFalse();
 
     $this->actingAs($neighbour)->get('/work-hours/files/paper-sheet/'.$sheet->id)->assertForbidden();
-    $this->actingAs(psStaff(AccessLevel::Auditor))->get('/work-hours/files/paper-sheet/'.$sheet->id)->assertForbidden();
+    $this->actingAs(psStaff('auditors'))->get('/work-hours/files/paper-sheet/'.$sheet->id)->assertForbidden();
 
     $response = $this->actingAs($treasurer)->get('/work-hours/files/paper-sheet/'.$sheet->id);
     $response->assertOk()->assertHeader('Content-Type', 'image/png')->assertHeader('X-Content-Type-Options', 'nosniff');
@@ -243,12 +242,12 @@ it('prints a sheet with the person, the period, 14 lines and the open task codes
     // Someone else's sheet: only for those who manage sheets.
     [, $other] = psNeighbour();
     $this->actingAs($neighbour)->get('/work-hours/paper/print?person='.$other->id)->assertForbidden();
-    $this->actingAs(psStaff(AccessLevel::Secretary))->get('/work-hours/paper/print?person='.$other->id)->assertOk()->assertSee($other->name);
+    $this->actingAs(psStaff('admin-team'))->get('/work-hours/paper/print?person='.$other->id)->assertOk()->assertSee($other->name);
 });
 
 it('withdraws a wrongly logged sheet with a reason, keeps it listed struck through, and takes no lines on it', function () {
     [, $person] = psNeighbour();
-    $bookkeeper = psStaff(AccessLevel::Bookkeeper);
+    $bookkeeper = psStaff('bookkeepers');
     $task = Task::factory()->approved()->create();
     $sheet = psLogged($bookkeeper, $person);
 
@@ -298,7 +297,7 @@ it('keeps the Auditor and residents from withdrawing a sheet', function () {
     [$neighbour, $person] = psNeighbour();
     $sheet = psLogged(psStaff(), $person);
 
-    $this->actingAs(psStaff(AccessLevel::Auditor))->post('/work-hours/paper/'.$sheet->id.'/withdraw', ['reason' => 'Made-up'])->assertForbidden();
+    $this->actingAs(psStaff('auditors'))->post('/work-hours/paper/'.$sheet->id.'/withdraw', ['reason' => 'Made-up'])->assertForbidden();
     $this->actingAs($neighbour)->post('/work-hours/paper/'.$sheet->id.'/withdraw', ['reason' => 'Made-up'])->assertForbidden();
     expect($sheet->fresh()->withdrawn_at)->toBeNull();
 });

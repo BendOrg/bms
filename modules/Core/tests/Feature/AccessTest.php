@@ -12,7 +12,7 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     AbilityFixture::register();
     StarterGroups::ensureAll();
-    $this->admin = Contact::factory()->create();
+    $this->admin = Contact::factory()->inNoGroup()->create();
 });
 
 function group(string $key): AccessGroup
@@ -41,7 +41,7 @@ it('does not remake a group that is there', function () {
 });
 
 it('gives a person in two groups the union and drops one on removal', function () {
-    $p = Contact::factory()->create();
+    $p = Contact::factory()->inNoGroup()->create();
     group('auditors')->addMember($p, $this->admin);
     group('finance-team')->addMember($p, $this->admin);
 
@@ -54,7 +54,7 @@ it('gives a person in two groups the union and drops one on removal', function (
 });
 
 it('gives nothing from a withdrawn group', function () {
-    $p = Contact::factory()->create();
+    $p = Contact::factory()->inNoGroup()->create();
     group('finance-team')->addMember($p, $this->admin);
     expect(app(Access::class)->abilitiesOf($p))->toContain('draft-policies');
 
@@ -64,10 +64,10 @@ it('gives nothing from a withdrawn group', function () {
 });
 
 it('lists the holders of an ability from current groups only', function () {
-    $f = Contact::factory()->create();
-    $a = Contact::factory()->create();
-    $other = Contact::factory()->create();
-    $loner = Contact::factory()->create();
+    $f = Contact::factory()->inNoGroup()->create();
+    $a = Contact::factory()->inNoGroup()->create();
+    $other = Contact::factory()->inNoGroup()->create();
+    $loner = Contact::factory()->inNoGroup()->create();
     group('finance-team')->addMember($f, $this->admin);
     group('admin-team')->addMember($a, $this->admin);
     group('auditors')->addMember($other, $this->admin);

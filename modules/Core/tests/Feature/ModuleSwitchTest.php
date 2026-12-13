@@ -76,7 +76,7 @@ it('never edits or deletes a switch', function () {
 it("refuses an off module's abilities and leaves others alone", function () {
     $registry = testModule();
     Gate::define('test-ability', fn () => true);
-    $user = Contact::factory()->create(['access_level' => 'treasurer']);
+    $user = Contact::factory()->inGroup('finance-team')->create();
     $this->actingAs($user);
 
     expect(Gate::allows('test-ability'))->toBeTrue();

@@ -39,7 +39,7 @@ it('gives the secretary level when asked', function () {
 
 it('refuses once any log-in exists', function () {
     Mail::fake();
-    Contact::factory()->level(AccessLevel::Neighbour)->create();
+    Contact::factory()->inGroup('residents')->create();
 
     $this->artisan('bms:first-login', ['email' => 'first@example.test', 'first_name' => 'Made-up', 'last_name' => 'Officer'])
         ->expectsOutputToContain('already has a log-in')

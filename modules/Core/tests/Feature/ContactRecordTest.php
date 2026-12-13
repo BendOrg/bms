@@ -7,7 +7,7 @@ use Modules\Core\Models\Contact;
 uses(RefreshDatabase::class);
 
 it('keeps a resident\'s details and log-in on one record', function () {
-    $contact = Contact::factory()->level(AccessLevel::Neighbour)->create([
+    $contact = Contact::factory()->inGroup('residents')->create([
         'first_name' => 'Made-up',
         'last_name' => 'Resident',
         'phone' => '0400 000 111',

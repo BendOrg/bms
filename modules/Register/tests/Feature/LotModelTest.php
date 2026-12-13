@@ -3,7 +3,6 @@
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\ElectricityAgreement;
@@ -56,7 +55,7 @@ it('knows the occupancy roles', function () {
 });
 
 it('lets a neighbour see their own lots and the people they look after, and no others', function () {
-    $user = Contact::factory()->level(AccessLevel::Neighbour)->create();
+    $user = Contact::factory()->inGroup('residents')->create();
     $me = $user;
     $child = Contact::factory()->caredForBy($me)->create();
     $stranger = Contact::factory()->create();
@@ -71,6 +70,6 @@ it('lets a neighbour see their own lots and the people they look after, and no o
         ->and($gate->allows('see-person', $child))->toBeTrue()
         ->and($gate->allows('see-person', $stranger))->toBeFalse();
 
-    $secretary = Contact::factory()->level(AccessLevel::Secretary)->create();
+    $secretary = Contact::factory()->inGroup('admin-team')->create();
     expect(Gate::forUser($secretary)->allows('see-lot', $other))->toBeTrue();
 });

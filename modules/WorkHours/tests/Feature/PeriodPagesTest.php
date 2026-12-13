@@ -2,7 +2,6 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\Household;
@@ -42,15 +41,15 @@ function ppRegister(): void
     LotOwner::factory()->create(['lot_id' => $lotC->id, 'contact_id' => $owner->id, 'owned_from' => '2010-01-01']);
 }
 
-function ppUser(AccessLevel $level): Contact
+function ppUser(string $level): Contact
 {
-    return Contact::factory()->level($level)->create();
+    return Contact::factory()->inGroup($level)->create();
 }
 
 it('shows the Bookkeeper the overview with the mover on both lots', function () {
     ppRegister();
 
-    $this->actingAs(ppUser(AccessLevel::Bookkeeper))->get('/work-hours/periods/2027-01-01')
+    $this->actingAs(ppUser('bookkeepers'))->get('/work-hours/periods/2027-01-01')
         ->assertOk()
         ->assertSeeInOrder(['Lot 1', 'Mover Madeup', 'Lot 2', 'Mover Madeup', 'Lot 3', 'Tess Tenant'])
         ->assertSee('Olive Owner')
@@ -59,28 +58,28 @@ it('shows the Bookkeeper the overview with the mover on both lots', function () 
 });
 
 it('redirects the periods index to the current period', function () {
-    $this->actingAs(ppUser(AccessLevel::Treasurer))->get('/work-hours/periods')
+    $this->actingAs(ppUser('finance-team'))->get('/work-hours/periods')
         ->assertRedirect('/work-hours/periods/2027-01-01');
 });
 
 it('lets the Auditor read both pages', function () {
     ppRegister();
-    $auditor = ppUser(AccessLevel::Auditor);
+    $auditor = ppUser('auditors');
 
     $this->actingAs($auditor)->get('/work-hours/periods/2027-01-01')->assertOk();
     $this->actingAs($auditor)->get('/work-hours/periods/2027-01-01/shortfall')->assertOk();
 });
 
-it('keeps everyone else out', function (AccessLevel $level) {
+it('keeps everyone else out', function (string $level) {
     foreach (['/work-hours/periods', '/work-hours/periods/2027-01-01', '/work-hours/periods/2027-01-01/shortfall'] as $url) {
         $this->actingAs(ppUser($level))->get($url)->assertForbidden();
     }
-})->with([AccessLevel::Neighbour, AccessLevel::Convenor, AccessLevel::Secretary]);
+})->with(['residents', 'convenors', 'admin-team']);
 
 it('lists the ticked owner as the payer with the amount on the shortfall list', function () {
     ppRegister();
 
-    $this->actingAs(ppUser(AccessLevel::Bookkeeper))->get('/work-hours/periods/2027-01-01/shortfall')
+    $this->actingAs(ppUser('bookkeepers'))->get('/work-hours/periods/2027-01-01/shortfall')
         ->assertOk()
         ->assertSee('Olive Owner')
         ->assertSee('$500.00')
@@ -91,7 +90,7 @@ it('lists the ticked owner as the payer with the amount on the shortfall list', 
 it('hides amounts and the shortfall link when billing is off', function () {
     RulesFixture::save(['wh.billing_on' => 'no'], '2027-01-01');
     ppRegister();
-    $user = ppUser(AccessLevel::Bookkeeper);
+    $user = ppUser('bookkeepers');
 
     $this->actingAs($user)->get('/work-hours/periods/2027-01-01')
         ->assertOk()
@@ -106,7 +105,7 @@ it('hides amounts and the shortfall link when billing is off', function () {
 });
 
 it('gives 404 for a start that is not a period', function (string $start) {
-    $user = ppUser(AccessLevel::Bookkeeper);
+    $user = ppUser('bookkeepers');
 
     $this->actingAs($user)->get("/work-hours/periods/{$start}")->assertNotFound();
     $this->actingAs($user)->get("/work-hours/periods/{$start}/shortfall")->assertNotFound();
@@ -115,7 +114,7 @@ it('gives 404 for a start that is not a period', function (string $start) {
 it('has no csv link and escapes names', function () {
     ppRegister();
     Contact::query()->where('first_name', 'Olive')->first()->update(['first_name' => '<b>Olive</b>']);
-    $user = ppUser(AccessLevel::Treasurer);
+    $user = ppUser('finance-team');
 
     foreach (['/work-hours/periods/2027-01-01', '/work-hours/periods/2027-01-01/shortfall'] as $url) {
         $this->actingAs($user)->get($url)->assertOk()->assertDontSee('csv', false)->assertDontSee('CSV', false);
@@ -127,7 +126,7 @@ it('shows the currency each billed owner pays in on the overview and the shortfa
     ppRegister();
     $olive = LotOwner::query()->whereHas('contact', fn ($q) => $q->where('first_name', 'Olive'))->sole();
     CurrencyChoice::factory()->create(['lot_owner_id' => $olive->id, 'currency' => 'alternative', 'effective_from' => '2026-01-01']);
-    $bookkeeper = ppUser(AccessLevel::Bookkeeper);
+    $bookkeeper = ppUser('bookkeepers');
 
     $this->actingAs($bookkeeper)->get('/work-hours/periods/2027-01-01')->assertOk()
         ->assertSeeInOrder(['Olive Owner', 'pays in Sapphs'])

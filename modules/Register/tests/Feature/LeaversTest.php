@@ -43,7 +43,7 @@ function runLeavers(): void
 
 it('makes a leaver a former resident and takes them out of their groups', function () {
     leavingSettings();
-    $leaver = Contact::factory()->level(AccessLevel::Convenor)->create();
+    $leaver = Contact::factory()->inGroup('convenors')->create();
     leaverStay($leaver, '2027-02-15');
     $garden = GroupMembership::create(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create()->id]);
     $finance = GroupMembership::create(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create()->id]);
@@ -149,10 +149,10 @@ it('does not connect someone through a carer of a carer', function () {
 
 it('leaves alone the exempt levels', function () {
     leavingSettings();
-    $auditor = Contact::factory()->level(AccessLevel::Auditor)->create();
-    $bookkeeper = Contact::factory()->level(AccessLevel::Bookkeeper)->create();
+    $auditor = Contact::factory()->inGroup('auditors')->create();
+    $bookkeeper = Contact::factory()->inGroup('bookkeepers')->create();
     leaverStay($bookkeeper, '2026-06-01');
-    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
+    $treasurer = Contact::factory()->inGroup('finance-team')->create();
     leaverStay($treasurer, '2026-06-01');
 
     runLeavers();
@@ -220,7 +220,7 @@ it('switches a returning contact back on when the Secretary gives them a level',
     runLeavers();
     expect($leaver->fresh()->active)->toBeFalse();
 
-    $this->actingAs(Contact::factory()->level(AccessLevel::Secretary)->create())
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create())
         ->patch("/contacts/{$leaver->id}/level", ['access_level' => 'neighbour'])->assertSessionHasNoErrors();
 
     $leaver->refresh();
@@ -265,7 +265,7 @@ it('refuses leaving settings it cannot use', function () {
 
 it('gives a Former resident set by hand the day they left, and switches them off on time', function () {
     leavingSettings();
-    $handSet = Contact::factory()->level(AccessLevel::FormerResident)->create();
+    $handSet = Contact::factory()->leavingUser()->create();
     leaverStay($handSet, '2027-02-15');
     $membership = GroupMembership::create(['contact_id' => $handSet->id, 'group_id' => Group::factory()->create()->id]);
 
@@ -294,7 +294,7 @@ it('gives a Former resident set by hand the day they left, and switches them off
 
 it('leaves alone a Former resident set by hand who is still connected', function () {
     leavingSettings();
-    $stillHere = Contact::factory()->level(AccessLevel::FormerResident)->create();
+    $stillHere = Contact::factory()->leavingUser()->create();
     leaverStay($stillHere);
 
     runLeavers();
@@ -308,9 +308,9 @@ it('leaves alone a Former resident set by hand who is still connected', function
 
 it('gives a Former resident set by hand who was never connected today as the day they left, and switches them off on time', function () {
     leavingSettings();
-    $never = Contact::factory()->level(AccessLevel::FormerResident)->create();
+    $never = Contact::factory()->leavingUser()->create();
     // Someone at another level who was never connected (an off-site helper, say) is not a leaver.
-    $helper = Contact::factory()->level(AccessLevel::Neighbour)->create();
+    $helper = Contact::factory()->inGroup('residents')->create();
 
     runLeavers();
 

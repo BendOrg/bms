@@ -43,7 +43,7 @@ it('turns an email taken between the check and the save into the usual message w
 
 it('turns an email taken between the check and the save into the usual message when inviting', function () {
     Mail::fake();
-    $inviter = Contact::factory()->level(AccessLevel::Secretary)->create();
+    $inviter = Contact::factory()->inGroup('admin-team')->create();
     takeEmailJustBeforeSave('raced@example.test');
 
     try {

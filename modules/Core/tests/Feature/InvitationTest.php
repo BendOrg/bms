@@ -76,7 +76,7 @@ it('refuses bad emails, duplicates in the batch and existing log-ins, ignoring c
 it('lets the treasurer and the secretary each invite, switch off and change another level', function (AccessLevel $level) {
     Mail::fake();
     $actor = actingAsLevel($level);
-    $target = Contact::factory()->level(AccessLevel::Neighbour)->create();
+    $target = Contact::factory()->inGroup('residents')->create();
 
     $this->post('/contacts/add-many', ['batch' => 'New, One, new@example.org, neighbour'])->assertRedirect('/contacts');
 
@@ -123,8 +123,8 @@ it('shows the add-many page to the treasurer and the secretary only', function (
     foreach ([AccessLevel::Bookkeeper, AccessLevel::Neighbour, AccessLevel::Auditor, AccessLevel::Convenor] as $level) {
         $this->actingAs(Contact::factory()->level($level)->create())->get('/contacts/add-many')->assertForbidden();
     }
-    $this->actingAs(Contact::factory()->level(AccessLevel::Secretary)->create())->get('/contacts/add-many')->assertOk()->assertSee('Add contacts');
-    $this->actingAs(Contact::factory()->level(AccessLevel::Treasurer)->create())->get('/contacts/add-many')->assertOk();
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create())->get('/contacts/add-many')->assertOk()->assertSee('Add contacts');
+    $this->actingAs(Contact::factory()->inGroup('finance-team')->create())->get('/contacts/add-many')->assertOk();
 });
 
 it('forbids invite, level and switch-off to a bookkeeper and a neighbour', function (AccessLevel $level) {
@@ -221,7 +221,7 @@ it('forbids resend to a bookkeeper', function () {
 });
 
 it('forbids the htmx row routes to a neighbour', function () {
-    $this->actingAs(Contact::factory()->level(AccessLevel::Neighbour)->create());
+    $this->actingAs(Contact::factory()->inGroup('residents')->create());
     $target = Contact::factory()->create();
     $hx = ['HX-Request' => 'true'];
 

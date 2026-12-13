@@ -56,12 +56,12 @@ it('never saves an organisation contact with a log-in level', function () {
 
     expect(fn () => $org->save())->toThrow(InvalidArgumentException::class, 'An organisation contact cannot have a log-in.')
         ->and($org->fresh()->access_level)->toBe(AccessLevel::None)
-        ->and(fn () => Contact::factory()->organisation()->level(AccessLevel::Treasurer)->create())->toThrow(InvalidArgumentException::class);
+        ->and(fn () => Contact::factory()->organisation()->inGroup('finance-team')->create())->toThrow(InvalidArgumentException::class);
 });
 
 it('refuses to invite an organisation contact, leaving it without a log-in', function () {
     Mail::fake();
-    $secretary = Contact::factory()->level(AccessLevel::Secretary)->create();
+    $secretary = Contact::factory()->inGroup('admin-team')->create();
     $org = Contact::factory()->organisation()->create(['email' => 'trust@example.test']);
 
     $this->actingAs($secretary)->get("/contacts/{$org->id}")->assertOk()->assertDontSee('Give a log-in');
@@ -76,7 +76,7 @@ it('refuses to invite an organisation contact, leaving it without a log-in', fun
 });
 
 it('refuses giving an organisation contact a level on its page', function () {
-    $admin = Contact::factory()->level(AccessLevel::Secretary)->create();
+    $admin = Contact::factory()->inGroup('admin-team')->create();
     $org = Contact::factory()->organisation()->create();
 
     $this->actingAs($admin)->patch("/contacts/{$org->id}/level", ['access_level' => 'neighbour'])
@@ -86,7 +86,7 @@ it('refuses giving an organisation contact a level on its page', function () {
 
 it('leaves organisations out of the move-in list and refuses to move one in', function () {
     PolicyFixture::set('work-contributions', ['wh.roles_owing' => 'owner,tenant,family'], '2026-01-01');
-    $this->actingAs(Contact::factory()->level(AccessLevel::Secretary)->create());
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
     $household = Household::factory()->create();
     $organisation = Contact::factory()->organisation('Made-up Bench Trust')->create(['first_name' => 'Jane', 'last_name' => 'Smith']);
 

@@ -105,7 +105,7 @@ describe('auditor is read only', function () {
     });
 
     it('refuses every write method with 403 and runs nothing', function (string $method) {
-        $auditor = Contact::factory()->level(AccessLevel::Auditor)->create();
+        $auditor = Contact::factory()->inGroup('auditors')->create();
 
         $this->actingAs($auditor)->call($method, '/_t/thing')->assertForbidden();
 
@@ -113,13 +113,13 @@ describe('auditor is read only', function () {
     })->with(['POST', 'PUT', 'PATCH', 'DELETE']);
 
     it('lets the auditor read', function () {
-        $auditor = Contact::factory()->level(AccessLevel::Auditor)->create();
+        $auditor = Contact::factory()->inGroup('auditors')->create();
 
         $this->actingAs($auditor)->get('/_t/thing')->assertOk();
     });
 
     it('does not block a neighbour writing', function () {
-        $neighbour = Contact::factory()->level(AccessLevel::Neighbour)->create();
+        $neighbour = Contact::factory()->inGroup('residents')->create();
 
         $this->actingAs($neighbour)->post('/_t/thing')->assertOk();
         expect($GLOBALS['writes'])->toBe(1);

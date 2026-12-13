@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
@@ -11,7 +10,7 @@ uses(RefreshDatabase::class);
 
 function billsEditor(): Contact
 {
-    $user = Contact::factory()->level(AccessLevel::Secretary)->create();
+    $user = Contact::factory()->inGroup('admin-team')->create();
     test()->actingAs($user);
 
     return $user;

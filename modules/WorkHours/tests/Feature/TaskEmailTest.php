@@ -3,7 +3,6 @@
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
@@ -20,9 +19,9 @@ uses(RefreshDatabase::class);
 beforeEach(fn () => Mail::fake());
 
 /** @return array{0: Contact, 1: Contact} */
-function teResident(AccessLevel $level = AccessLevel::Neighbour, string $name = 'Made-up Neighbour'): array
+function teResident(string $level = 'residents', string $name = 'Made-up Neighbour'): array
 {
-    $user = Contact::factory()->level($level)->create(['first_name' => Str::beforeLast($name, ' '), 'last_name' => Str::afterLast($name, ' ')]);
+    $user = Contact::factory()->inGroup($level)->create(['first_name' => Str::beforeLast($name, ' '), 'last_name' => Str::afterLast($name, ' ')]);
     $person = $user;
 
     return [$user, $person];
@@ -75,8 +74,8 @@ it('sends nothing for a task a convenor adds', function () {
 
 it('emails the Secretary when the group has no convenor', function () {
     $project = Project::factory()->create();
-    $secretary = Contact::factory()->level(AccessLevel::Secretary)->create();
-    $treasurer = Contact::factory()->level(AccessLevel::Treasurer)->create();
+    $secretary = Contact::factory()->inGroup('admin-team')->create();
+    $treasurer = Contact::factory()->inGroup('finance-team')->create();
     [$adder] = teResident();
 
     $this->actingAs($adder)->post("/work-hours/projects/{$project->id}/tasks", ['name' => 'Made-up orphan task']);
@@ -89,7 +88,7 @@ it('emails the Secretary when the group has no convenor', function () {
 it('emails the Secretary when the group\'s only convenor added the task', function () {
     $project = Project::factory()->create();
     $convenor = teConvenor($project->group);
-    $secretary = Contact::factory()->level(AccessLevel::Secretary)->create();
+    $secretary = Contact::factory()->inGroup('admin-team')->create();
     $task = Task::factory()->create(['project_id' => $project->id, 'added_by' => $convenor->id, 'approved_by' => null, 'approved_at' => null]);
 
     $notifier = app(TaskNotifier::class);

@@ -3,27 +3,26 @@
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\View\ViewException;
-use Modules\Core\Access\AccessLevel;
 use Modules\Core\Models\Contact;
 
 uses(RefreshDatabase::class);
 
-it('shows the Contacts menu link to those who see contacts, and no Log-ins link', function (AccessLevel $level, bool $sees) {
-    $response = $this->actingAs(Contact::factory()->level($level)->create())->get('/')->assertOk();
+it('shows the Contacts menu link to those who see contacts, and no Log-ins link', function (string $level, bool $sees) {
+    $response = $this->actingAs(Contact::factory()->inGroup($level)->create())->get('/')->assertOk();
 
     $sees ? $response->assertSee('href="/contacts"', false) : $response->assertDontSee('href="/contacts"', false);
     $response->assertDontSee('href="/logins"', false);
 })->with([
-    'treasurer' => [AccessLevel::Treasurer, true],
-    'secretary' => [AccessLevel::Secretary, true],
-    'auditor' => [AccessLevel::Auditor, true],
-    'bookkeeper' => [AccessLevel::Bookkeeper, true],
-    'convenor' => [AccessLevel::Convenor, false],
-    'neighbour' => [AccessLevel::Neighbour, false],
+    'treasurer' => ['finance-team', true],
+    'secretary' => ['admin-team', true],
+    'auditor' => ['auditors', true],
+    'bookkeeper' => ['bookkeepers', true],
+    'convenor' => ['convenors', false],
+    'neighbour' => ['residents', false],
 ]);
 
 it('marks the current page link in the menu', function () {
-    $user = Contact::factory()->level(AccessLevel::Treasurer)->create();
+    $user = Contact::factory()->inGroup('finance-team')->create();
 
     $html = $this->actingAs($user)->get("/contacts/{$user->id}")->assertOk()->getContent();
 
