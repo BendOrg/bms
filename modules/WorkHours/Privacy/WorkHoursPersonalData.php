@@ -52,13 +52,13 @@ class WorkHoursPersonalData implements PersonalData
         return [];
     }
 
+    public function endOnRemoval(Contact $c, string $reason): void {}
+
     /**
      * Deletes the scans of their sheets and the photos of jobs they took; the paths are cleared through the
      * models, so each is audited. A file that will not go stops the removal with the path kept, so it can be
      * retried. Returns how many files were removed (a path whose file was already missing is cleared, not counted).
      */
-    public function endOnRemoval(Contact $c, string $reason): void {}
-
     public function wipeFiles(Contact $c): int
     {
         $removed = 0;

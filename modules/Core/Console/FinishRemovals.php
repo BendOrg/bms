@@ -37,7 +37,9 @@ class FinishRemovals extends Command
             try {
                 $outcome = $this->check($request, $removals, $registry, $today);
             } catch (Throwable $e) {
-                $this->error("Removal request #{$request->id} could not be finished: {$e->getMessage()}");
+                // The message may carry the person's data (a query's values): the log gets it, the console only the kind.
+                report($e);
+                $this->error("Removal request #{$request->id} could not be finished: ".$e::class);
                 $failed++;
 
                 continue;

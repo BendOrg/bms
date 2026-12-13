@@ -16,6 +16,7 @@ use Modules\Core\Models\AuditPersonal;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\IpBlock;
 use Modules\Core\Models\RemovalRequest;
+use Modules\Core\Security\IpGuard;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
 
@@ -281,14 +282,22 @@ class Removals
                 ['login' => $old->value], ['login' => LoginKind::None->value]);
         }
 
-        // Blocks on the addresses the person signed in from would keep their IP: lifted, audited.
+        // Blocks on the addresses the person used would keep their IP: an active one is lifted, and every
+        // one loses its address, in the row and in the entries about it. Blocks hold the address as IpGuard
+        // keeps it (an IPv6 address as its /64).
         $ips = DB::table('sessions')->where('user_id', $person->id)->whereNotNull('ip_address')->pluck('ip_address')
             ->merge(AuditPersonal::query()->where('contact_id', $person->id)->where('slot', 'ip')->whereNotNull('value')->pluck('value'))
+            ->map(fn (string $ip) => IpGuard::subject($ip))
             ->unique()->values()->all();
         if ($ips !== []) {
-            foreach (IpBlock::query()->whereNull('withdrawn_at')->whereIn('ip_address', $ips)->orderBy('id')->get() as $block) {
-                $block->withdraw("Removal request #{$r->id}");
+            foreach (IpBlock::query()->whereIn('ip_address', $ips)->orderBy('id')->get() as $block) {
+                if ($block->withdrawn_at === null) {
+                    $block->withdraw("Removal request #{$r->id}");
+                }
+                $block->forgetAddress("removal request #{$r->id}");
             }
+            // Last, so the entries just written (holding the old address) are wiped too.
+            PersonalText::wipeIpBlockAddresses($ips);
         }
         DB::table('sessions')->where('user_id', $person->id)->delete();
         if ($emails !== []) {

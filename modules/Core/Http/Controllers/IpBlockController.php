@@ -39,6 +39,6 @@ class IpBlockController extends Controller
             return $fresh;
         }, 3);
 
-        return redirect('/ip-blocks')->with('status', "The block on {$lifted->ip_address} is lifted.");
+        return redirect('/ip-blocks')->with('status', 'The block on '.($lifted->ip_address ?? 'a removed address').' is lifted.');
     }
 }

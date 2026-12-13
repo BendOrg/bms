@@ -157,14 +157,15 @@ it('reports a request that fails, finishes the others and exits 1', function () 
         public function finishRest(RemovalRequest $r): void
         {
             if ($r->id === $this->failOn) {
-                throw new RuntimeException('Made-up failure');
+                throw new RuntimeException('Made-up failure naming Fenella');
             }
             parent::finishRest($r);
         }
     });
 
     $this->artisan('core:finish-removals')
-        ->expectsOutput("Removal request #{$first->id} could not be finished: Made-up failure")
+        ->expectsOutput("Removal request #{$first->id} could not be finished: RuntimeException")
+        ->doesntExpectOutputToContain('Made-up failure')
         ->expectsOutput('1 removal request was finished.')
         ->assertExitCode(1);
 

@@ -16,7 +16,7 @@
             <tbody>
                 @foreach ($blocks as $block)
                     <tr>
-                        <td class="font-mono">{{ $block->ip_address }}</td>
+                        <td class="font-mono">{{ $block->ip_address ?? 'removed' }}</td>
                         <td>{{ $block->created_at->timezone(config('app.timezone'))->format('j M Y, g:i a') }}</td>
                         <td>{{ $block->blocked_until->timezone(config('app.timezone'))->format('j M Y, g:i a') }}</td>
                         <td>{{ $block->failures }}</td>
@@ -42,7 +42,7 @@
             <tbody>
                 @foreach ($recent as $block)
                     <tr>
-                        <td class="font-mono">{{ $block->ip_address }}</td>
+                        <td class="font-mono">{{ $block->ip_address ?? 'removed' }}</td>
                         <td>{{ $block->created_at->timezone(config('app.timezone'))->format('j M Y, g:i a') }}</td>
                         <td>
                             @if ($block->withdrawn_at)
