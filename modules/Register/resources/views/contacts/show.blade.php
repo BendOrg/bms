@@ -74,7 +74,12 @@
     </x-card>
     </x-collapsible-section>
 
-    @if ($showStaff)
+    @php
+        // An organisation is not a person: it lives nowhere, joins no group, has no carers and no log-in.
+        // A card still shows when it already holds something, so nothing is left without a way to change it.
+        $isPerson = ! $contact->isOrganisation();
+    @endphp
+    @if ($showStaff && ($isPerson || $contact->hasLogin()))
         <x-collapsible-section tone="orange" id="login">
         <x-slot:heading>Log-in</x-slot:heading>
         <x-card tone="orange">
@@ -83,6 +88,7 @@
         </x-collapsible-section>
     @endif
 
+    @if ($isPerson || $occupancies->isNotEmpty())
     <x-collapsible-section tone="orange" id="homes">
     <x-slot:heading>Where they live or lived</x-slot:heading>
     <x-card tone="orange">
@@ -113,6 +119,7 @@
     </x-table>
     </x-card>
     </x-collapsible-section>
+    @endif
 
     @if ($owned->isNotEmpty())
         <x-collapsible-section tone="teal" id="owns">
@@ -154,6 +161,7 @@
         </x-collapsible-section>
     @endif
 
+    @if ($isPerson || $memberships->isNotEmpty())
     <x-collapsible-section tone="amber" id="groups">
     <x-slot:heading>Groups</x-slot:heading>
     <x-card tone="amber">
@@ -168,8 +176,10 @@
     @endif
     </x-card>
     </x-collapsible-section>
+    @endif
 
     @can('edit-register')
+        @if ($isPerson || $carerLinks->isNotEmpty())
         <x-collapsible-section tone="teal" id="carers">
         <x-slot:heading>Carers and parents</x-slot:heading>
         <x-card tone="teal">
@@ -225,6 +235,7 @@
         @endif
         </x-card>
         </x-collapsible-section>
+        @endif
 
         @unless ($contact->is(auth()->user()))
             <x-collapsible-section tone="amber" id="withdraw">
@@ -245,7 +256,7 @@
             </x-collapsible-section>
         @endunless
     @endcan
-    @if ($removalPanel !== null)
+    @if ($removalPanel !== null && $isPerson)
         @include('core::removals._panel', ['person' => $contact, 'panel' => $removalPanel])
     @endif
 @endsection
