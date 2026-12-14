@@ -8,6 +8,7 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Register\Moves;
 
 uses(RefreshDatabase::class);
 
@@ -33,7 +34,8 @@ it('shows each lot with its current owners and tenants', function () {
     $jane = Contact::factory()->create(['first_name' => 'Jane', 'last_name' => 'Owner', 'address' => '9 Other St', 'address_for_service' => 'PO Box 12', 'email' => 'jane.owner@example.test']);
     $sam = Contact::factory()->create(['first_name' => 'Sam', 'last_name' => 'Tenant', 'address' => '7 Bend Rd', 'address_for_service' => null]);
     rollOwner($lot, $jane, ['agent' => 'Smith & Co, 4 Main St']);
-    rollStay($lot, $sam, ['managing_agent' => 'Bellingen Realty, 2 Hyde St']);
+    $stay = rollStay($lot, $sam);
+    app(Moves::class)->recordHouseholdAgent($stay->household, 'Bellingen Realty, 2 Hyde St', '2025-01-01');
 
     $this->get('/register/roll')->assertOk()
         ->assertSee('NA Roll, printed 20 Jan 2027')
@@ -119,6 +121,33 @@ it('lists the new owner and not the old one on the day the ownership changes', f
     rollOwner($lot, Contact::factory()->create(['first_name' => 'Newowner', 'last_name' => 'Madeup']), ['owned_from' => '2027-01-20']);
 
     $this->get('/register/roll')->assertOk()->assertSee('Newowner')->assertDontSee('Oldowner');
+});
+
+it('shows the household agent in force today on each tenant row', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    $lot = Lot::factory()->create(['lot_no' => '8']);
+    $first = rollStay($lot, Contact::factory()->create(['first_name' => 'Firsttenant', 'last_name' => 'Madeup']));
+    // A second tenant of the same household, who moved in after the agent was recorded.
+    Occupancy::factory()->create(['household_id' => $first->household_id, 'contact_id' => Contact::factory()->create(['first_name' => 'Secondtenant', 'last_name' => 'Madeup'])->id, 'role' => 'tenant', 'moved_in' => '2026-06-01']);
+    $other = rollStay($lot, Contact::factory()->create(['first_name' => 'Lonetenant', 'last_name' => 'Madeup']));
+    app(Moves::class)->recordHouseholdAgent($first->household, 'Household Realty, 3 Main St', '2025-01-01');
+    app(Moves::class)->recordHouseholdAgent($first->household, 'Future Realty', '2027-06-01');
+    $stray = rollStay($lot, Contact::factory()->create(['first_name' => 'Straytenant', 'last_name' => 'Madeup']));
+
+    $html = $this->get('/register/roll')->assertOk()->getContent();
+
+    expect(substr_count($html, 'Household Realty, 3 Main St'))->toBe(2)
+        ->and($html)->not->toContain('Future Realty');
+    expect($other->household_id)->not->toBe($first->household_id)->and($stray->household_id)->not->toBe($first->household_id);
+});
+
+it('shows the agent on a tenant who moved in before the household\'s first agent record', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    $lot = Lot::factory()->create(['lot_no' => '9']);
+    $tenant = rollStay($lot, Contact::factory()->create(['first_name' => 'Earlytenant', 'last_name' => 'Madeup']), ['moved_in' => '2020-01-01']);
+    app(Moves::class)->recordHouseholdAgent($tenant->household, 'Latecomer Realty', '2026-01-01');
+
+    $this->get('/register/roll')->assertOk()->assertSee('Latecomer Realty');
 });
 
 it('gives the Bend home when a person on the roll has neither address', function () {

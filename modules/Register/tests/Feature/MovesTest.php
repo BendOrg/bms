@@ -7,7 +7,6 @@ use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Register\Moves;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\PolicyFixture;
 
 uses(RefreshDatabase::class);
@@ -21,13 +20,13 @@ it('moves a new person in, lower-casing the email and keeping the address for se
 
     [$occupancy, $leftFrom, $raised] = app(Moves::class)->moveIn($household, [
         'first_name' => 'Sam', 'last_name' => 'Renter', 'email' => ' Sam@Example.TEST ', 'address_for_service' => 'PO Box 1',
-        'role' => 'tenant', 'moved_in' => '2026-01-10', 'managing_agent' => 'Bellingen Realty',
+        'role' => 'tenant', 'moved_in' => '2026-01-10', 'household_agent' => 'Bellingen Realty',
     ], false);
 
     $contact = Contact::query()->findOrFail($occupancy->contact_id);
     expect($contact->email)->toBe('sam@example.test')
         ->and($contact->address_for_service)->toBe('PO Box 1')
-        ->and($occupancy->fresh()->managing_agent)->toBe('Bellingen Realty')
+        ->and($household->fresh()->agentOn('2026-01-10')->agent)->toBe('Bellingen Realty')
         ->and($leftFrom)->toBeEmpty()
         ->and($raised)->toBeFalse();
 });
@@ -75,9 +74,3 @@ it('withdraws a stay with its open final account', function () {
         ->and($final->withdrawn_at)->not->toBeNull()
         ->and($final->withdrawal_reason)->toBe('Entered by mistake');
 });
-
-it('refuses a managing agent on a family stay', function () {
-    $family = Occupancy::factory()->create(['role' => 'family']);
-
-    app(Moves::class)->setManagingAgent($family->id, 'Some Agents');
-})->throws(NotFoundHttpException::class);

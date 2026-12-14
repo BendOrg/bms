@@ -18,7 +18,7 @@ class OwnerChange extends Model
     public const KINDS = [
         'moved_in' => 'Moved a tenant in',
         'moved_out' => 'Moved a tenant out',
-        'withdrew' => 'Withdrew a tenant stay',
+        'withdrew' => 'Withdrew a tenant stay or a managing agent record',
         'managing_agent' => 'Changed a managing agent',
         'looked_up' => 'Looked up an email',
         'refused' => 'Was refused a look-up',
@@ -35,7 +35,7 @@ class OwnerChange extends Model
         return ['checked_at' => 'datetime'];
     }
 
-    public static function record(Lot $lot, Contact $owner, string $kind, ?Occupancy $occupancy = null, ?Contact $person = null): self
+    public static function record(Lot $lot, Contact $owner, string $kind, ?Occupancy $occupancy = null, ?Contact $person = null, ?Household $household = null): self
     {
         $change = new self;
         $change->lot_id = $lot->id;
@@ -43,6 +43,7 @@ class OwnerChange extends Model
         $change->kind = $kind;
         $change->occupancy_id = $occupancy?->id;
         $change->contact_id = $person?->id;
+        $change->household_id = $household?->id;
         $change->save();
 
         return $change;
@@ -94,6 +95,12 @@ class OwnerChange extends Model
     public function occupancy(): BelongsTo
     {
         return $this->belongsTo(Occupancy::class);
+    }
+
+    /** @return BelongsTo<Household, $this> */
+    public function household(): BelongsTo
+    {
+        return $this->belongsTo(Household::class);
     }
 
     /** @return BelongsTo<Contact, $this> */

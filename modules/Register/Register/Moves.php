@@ -14,18 +14,20 @@ use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
+use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Occupancy;
 
 /**
- * The rules for moving people in and out of a household, withdrawing a stay and naming a tenant's
- * managing agent. The officers' pages and the owners' pages both use them. Callers check who may act
+ * The rules for moving people in and out of a household, withdrawing a stay and recording a
+ * household's managing agent. The officers' pages and the owners' pages both use them. Callers check who may act
  * and validate the request; the work after that is here. Dates are Bend local dates.
  */
 class Moves
 {
     /**
      * Move a person in. $data holds either contact_id, or first_name, last_name, email, phone and
-     * address_for_service for a new person; plus role, moved_in, expected_until and managing_agent.
+     * address_for_service for a new person; plus role, moved_in, expected_until and household_agent
+     * (optional; offered only while the household has no managing agent on the moving-in date).
      *
      * @param  array<string, mixed>  $data
      * @return array{0: Occupancy, 1: Collection<int, string>, 2: bool} the stay, the homes left, and whether a final account was raised
@@ -75,8 +77,17 @@ class Moves
             $occupancy->role = $data['role'];
             $occupancy->moved_in = $data['moved_in'];
             $occupancy->expected_until = $this->blankToNull($data['expected_until'] ?? null);
-            $occupancy->managing_agent = $this->blankToNull($data['managing_agent'] ?? null);
             $occupancy->save();
+
+            $agent = $this->blankToNull($data['household_agent'] ?? null);
+            if ($agent !== null) {
+                // A record from the same date, even a "none", would clash; one in force with an agent is not ours to replace here.
+                $sameDate = HouseholdAgent::current()->where('household_id', $household->id)->whereDate('applies_from', $data['moved_in'])->exists();
+                if ($sameDate || $household->fresh()->load('agents')->agentOn($data['moved_in'])?->agent !== null) {
+                    throw ValidationException::withMessages(['household_agent' => 'This household already has a managing agent. Change it on the lot page.']);
+                }
+                $this->recordHouseholdAgent($household, $agent, $data['moved_in']);
+            }
 
             return [$occupancy->setRelation('contact', $person), $leftFrom, $raised];
         }, 3);
@@ -114,17 +125,26 @@ class Moves
         }, 3);
     }
 
-    /** The managing agent of a tenant's stay. Refused (404) for any other role, or a stay that has ended. */
-    public function setManagingAgent(int $occupancyId, ?string $agent): Occupancy
+    /**
+     * Record the household's managing agent from a date; blank means none from then. A new record ends the
+     * one before it, which is not changed. Refused when the household already has a record from that date.
+     */
+    public function recordHouseholdAgent(Household $household, ?string $agent, string $from): HouseholdAgent
     {
-        return DB::transaction(function () use ($occupancyId, $agent) {
-            $occupancy = Occupancy::current()->with('household')->lockForUpdate()->findOrFail($occupancyId);
-            abort_unless($occupancy->role === 'tenant', 404);
-            abort_if($occupancy->moved_out !== null && substr((string) $occupancy->moved_out, 0, 10) <= $this->today(), 404);
-            $occupancy->managing_agent = $this->blankToNull($agent);
-            $occupancy->save();
+        return DB::transaction(function () use ($household, $agent, $from) {
+            // One record at a time per household, so two at once cannot both take the same date.
+            Household::query()->lockForUpdate()->findOrFail($household->id);
+            if (HouseholdAgent::current()->where('household_id', $household->id)->whereDate('applies_from', $from)->exists()) {
+                throw ValidationException::withMessages(['applies_from' => 'This household already has a managing agent from that date. Withdraw it first.']);
+            }
 
-            return $occupancy;
+            $record = new HouseholdAgent;
+            $record->household_id = $household->id;
+            $record->agent = $this->blankToNull($agent);
+            $record->applies_from = $from;
+            $record->save();
+
+            return $record;
         }, 3);
     }
 

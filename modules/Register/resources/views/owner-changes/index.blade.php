@@ -24,7 +24,7 @@
                         <td><a href="/register/lots/{{ $change->lot_id }}" class="text-bend-teal underline">Lot {{ $change->lot->lot_no }}</a></td>
                         <td>{{ $change->owner->name }}</td>
                         <td>{{ \Modules\Register\Models\OwnerChange::KINDS[$change->kind] ?? $change->kind }}</td>
-                        <td>{{ $change->person?->name }}</td>
+                        <td>{{ $change->person?->name }}@if ($change->household) Household {{ $change->household->label }}@endif</td>
                         <td>
                             <form method="POST" action="/owner-changes/{{ $change->id }}/checked">
                                 @csrf
@@ -50,7 +50,7 @@
                         <td><a href="/register/lots/{{ $change->lot_id }}" class="text-bend-teal underline">Lot {{ $change->lot->lot_no }}</a></td>
                         <td>{{ $change->owner->name }}</td>
                         <td>{{ \Modules\Register\Models\OwnerChange::KINDS[$change->kind] ?? $change->kind }}</td>
-                        <td>{{ $change->person?->name }}</td>
+                        <td>{{ $change->person?->name }}@if ($change->household) Household {{ $change->household->label }}@endif</td>
                         <td>Checked by {{ $change->checker?->name }} on {{ $when($change->checked_at) }}</td>
                     </tr>
                 @endforeach

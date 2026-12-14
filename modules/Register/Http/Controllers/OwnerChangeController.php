@@ -16,7 +16,7 @@ class OwnerChangeController extends Controller
     public function index(): View
     {
         Gate::authorize('edit-register');
-        $with = ['lot', 'owner', 'person', 'checker'];
+        $with = ['lot', 'owner', 'person', 'household', 'checker'];
 
         return view('register::owner-changes.index', [
             'unchecked' => OwnerChange::query()->unchecked()->with($with)->orderBy('id')->get(),

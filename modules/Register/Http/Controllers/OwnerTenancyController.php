@@ -89,7 +89,7 @@ class OwnerTenancyController extends Controller
             'household_id' => $households->count() === 1 ? ['nullable'] : ['required', 'integer', Rule::in($households->pluck('id')->all())],
             'moved_in' => ['required', 'date_format:Y-m-d', "before_or_equal:{$latest}"],
             'expected_until' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:moved_in'],
-            'managing_agent' => ['nullable', 'string', 'max:500'],
+            'household_agent' => ['nullable', 'string', 'max:500'],
             ...($known === null ? [
                 'first_name' => ['required', 'string', 'max:100'],
                 'last_name' => ['required', 'string', 'max:100'],
@@ -127,7 +127,7 @@ class OwnerTenancyController extends Controller
             'role' => 'tenant',
             'moved_in' => $data['moved_in'],
             'expected_until' => $data['expected_until'] ?? null,
-            'managing_agent' => $data['managing_agent'] ?? null,
+            'household_agent' => $data['household_agent'] ?? null,
         ];
 
         try {
@@ -156,6 +156,10 @@ class OwnerTenancyController extends Controller
             // The setting check may speak; anything else (such as a home elsewhere) would name other households.
             if (isset($e->errors()['setting'])) {
                 return $this->again($lot, $households, $email, $known, $request, []);
+            }
+            // Only the household's own agent message may speak: it names nobody else.
+            if (isset($e->errors()['household_agent'])) {
+                return $this->again($lot, $households, $email, $known, $request, $e->errors()['household_agent']);
             }
             $occupancy = null;
         }
@@ -199,24 +203,6 @@ class OwnerTenancyController extends Controller
         }, 3);
 
         return redirect("/register/lots/{$lot->id}")->with('status', "{$stay->contact->name} has moved out.");
-    }
-
-    public function managingAgent(Request $request, int $lot, int $occupancy): RedirectResponse
-    {
-        $lot = $this->lot($lot);
-        $stay = $this->tenantStay($lot, $occupancy);
-        $data = $request->validate(['managing_agent' => ['nullable', 'string', 'max:500']]);
-
-        $owner = $this->owner();
-        $saved = DB::transaction(function () use ($stay, $data, $lot, $owner) {
-            $saved = $this->moves->setManagingAgent($stay->id, $data['managing_agent'] ?? null);
-            OwnerChange::record($lot, $owner, 'managing_agent', $saved, $stay->contact);
-
-            return $saved;
-        }, 3);
-
-        return redirect("/register/lots/{$lot->id}")
-            ->with('status', $saved->managing_agent === null ? 'The managing agent is cleared.' : 'The managing agent is saved.');
     }
 
     /** Any tenant stay on the lot, started or not, ended or not, as long as it overlaps the owner's ownership. */

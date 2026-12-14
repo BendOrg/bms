@@ -33,7 +33,7 @@
                             <td>{{ $stay->moved_in->format('j M Y') }}</td>
                             <td>@include('register::roll._address', ['contact' => $stay->contact, 'bendHome' => $bendHomes[$stay->contact_id] ?? null])</td>
                             <td></td>
-                            <td>{{ $stay->managing_agent }}</td>
+                            <td>{{ $stay->household->agentOn($today)?->agent }}</td>
                         </tr>
                     @endforeach
                     @if (empty($owners[$lot->id]) && empty($tenants[$lot->id]))

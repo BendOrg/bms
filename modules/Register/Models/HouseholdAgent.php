@@ -1,0 +1,50 @@
+<?php
+
+namespace Modules\Register\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Modules\Core\Models\Concerns\NeverDeleted;
+use Modules\Core\Models\Concerns\RecordsAudit;
+
+/**
+ * The managing agent of a household's tenancy from a date: the agency's name and address as free text,
+ * or null for "no managing agent from this date". A newer record ends the one before it without changing
+ * it; a wrong record is withdrawn with a reason, never edited or deleted.
+ */
+class HouseholdAgent extends Model
+{
+    use NeverDeleted, RecordsAudit {
+        RecordsAudit::auditSummary as private defaultAuditSummary;
+    }
+
+    protected $table = 'household_agents';
+
+    protected $guarded = [];
+
+    protected string $auditModule = 'register';
+
+    protected function casts(): array
+    {
+        return [
+            'applies_from' => 'date',
+            'withdrawn_at' => 'datetime',
+        ];
+    }
+
+    /** No names or agent text: the household and the date say enough. */
+    public function auditSummary(string $action): string
+    {
+        if ($action === 'create') {
+            return 'Managing agent recorded for household #'.$this->household_id.' from '.$this->applies_from->format('j M Y');
+        }
+
+        return $this->defaultAuditSummary($action);
+    }
+
+    /** @return BelongsTo<Household, $this> */
+    public function household(): BelongsTo
+    {
+        return $this->belongsTo(Household::class);
+    }
+}
