@@ -1,4 +1,4 @@
-{{-- A small form to set or clear an agent. Needs $action, $field (the input name), $label and $value. Shown to holders of edit-register only. --}}
+{{-- A small form to set or clear an agent. Needs $action, $field (the input name), $label and $value. Shown to holders of edit-register, and to an owner for the tenant stays on their lot. --}}
 <details class="mb-1 block text-left text-sm print:hidden">
     <summary class="cursor-pointer text-bend-teal underline">{{ $value ? 'Change the '.Str::lower($label) : 'Add a '.Str::lower($label) }}</summary>
     <form method="POST" action="{{ $action }}" class="mt-1 flex flex-wrap items-center gap-1">

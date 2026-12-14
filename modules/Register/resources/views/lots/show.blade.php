@@ -28,6 +28,11 @@
             <a href="/register/lots/{{ $lot->id }}/owners" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Change the owner</a>
         </p>
     @endcan
+    @if ($ownerControls && $households->isNotEmpty())
+        <p class="mt-3 flex flex-wrap gap-2">
+            <a href="/my-lots/{{ $lot->id }}/tenants/new" class="inline-flex items-center rounded-lg border border-transparent bg-bend-orange px-3 py-1.5 text-sm font-semibold text-white hover:bg-bend-orange-bright">Move a tenant in</a>
+        </p>
+    @endif
 
     <p class="mt-7 mb-3 text-sm print:hidden"><button type="button" data-sections-toggle class="text-bend-teal underline">Open all</button></p>
     @php
@@ -151,7 +156,7 @@
                                 {{ $occupancy->contact->name }}
                             @endcan
                             @if (in_array($occupancy->contact_id, $lookedAfter, true))<x-badge>looked after</x-badge>@endif
-                            @can('view-register')@if ($occupancy->role === 'tenant' && $occupancy->managing_agent)<br><span class="text-sm text-bend-soft">Managing agent: {{ $occupancy->managing_agent }}</span>@endif @endcan
+                            @if ($seesAgents && $occupancy->role === 'tenant' && $occupancy->managing_agent)<br><span class="text-sm text-bend-soft">Managing agent: {{ $occupancy->managing_agent }}</span>@endif
                         </td>
                         <td>
                             {{ \Modules\Register\Models\Occupancy::ROLES[$occupancy->role] }}
@@ -194,6 +199,18 @@
                                 @endif
                                 @include('register::partials.withdraw', ['action' => "/register/occupancies/{$occupancy->id}/withdraw", 'what' => 'this entry for '.$occupancy->contact->name])
                             @endcan
+                            @if ($ownerControls && $occupancy->role === 'tenant')
+                                {{-- The owner's own controls, for the tenant stays on their lot. --}}
+                                @if (! $past && $occupancy->moved_out === null && ! $upcoming)
+                                    <a href="/my-lots/{{ $lot->id }}/stays/{{ $occupancy->id }}/move-out" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Move out</a>
+                                @endif
+                                @unless ($past)
+                                    @include('register::partials.agent-form', ['action' => "/my-lots/{$lot->id}/stays/{$occupancy->id}/managing-agent", 'field' => 'managing_agent', 'label' => 'Managing agent', 'value' => $occupancy->managing_agent])
+                                @endunless
+                                @if (in_array($occupancy->id, $ownerWithdrawable, true))
+                                    @include('register::partials.withdraw', ['action' => "/my-lots/{$lot->id}/stays/{$occupancy->id}/withdraw", 'what' => 'this entry for '.$occupancy->contact->name])
+                                @endif
+                            @endif
                         </td>
                     </tr>
                 @empty
