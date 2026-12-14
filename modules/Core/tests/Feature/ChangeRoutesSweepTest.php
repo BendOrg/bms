@@ -14,8 +14,10 @@ use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
+use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\OwnerChange;
 use Modules\Register\Models\PolicySignature;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
@@ -78,6 +80,7 @@ function sweepParameters(Contact $actor): array
         'key' => null, // set per route: a policy key or a module key
         'number' => 1,
         'link' => CarerLink::factory()->create()->id,
+        'change' => OwnerChange::record(Lot::query()->findOrFail($owner->lot_id), Contact::factory()->create(), 'moved_in')->id,
         'choice' => CurrencyChoice::factory()->create(['lot_owner_id' => $owner->id])->id,
         'finalAccount' => $final->id,
         'household' => $household->id,

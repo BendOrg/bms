@@ -16,11 +16,12 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Register\OwnerTenancies;
 use Modules\Register\Register\RoleHelp;
 
 class LotController extends Controller
 {
-    public function show(int $lot)
+    public function show(Request $request, int $lot)
     {
         $lot = Lot::current()->findOrFail($lot);
         Gate::authorize('see-lot', $lot);
@@ -64,8 +65,22 @@ class LotController extends Controller
             }
         }
 
+        // An owner who may manage the lot's tenancies gets the owner controls; an officer keeps their own only.
+        $mayManage = Gate::allows('manage-tenancies-on', $lot);
+        $ownerControls = $mayManage && Gate::denies('edit-register');
+        $ownerWithdrawable = [];
+        if ($ownerControls) {
+            $tenancies = app(OwnerTenancies::class);
+            $ownerWithdrawable = $households->flatMap->occupancies
+                ->filter(fn (Occupancy $o) => $o->role === 'tenant' && $tenancies->overlapsOwnership($request->user(), $o))
+                ->pluck('id')->all();
+        }
+
         return view('register::lots.show', [
             'lot' => $lot,
+            'ownerControls' => $ownerControls,
+            'ownerWithdrawable' => $ownerWithdrawable,
+            'seesAgents' => $mayManage || Gate::allows('view-register'),
             'owners' => $owners,
             'currencyChoices' => $currencyChoices,
             'altCurrencyName' => $altCurrencyName,

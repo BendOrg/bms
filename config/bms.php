@@ -18,6 +18,8 @@ return [
     // One log-in gets a forgot-password link at most once in forgot_link_minutes; one address may ask for at most forgot_max_per_ip_hour of them an hour.
     'forgot_link_minutes' => 15,
     'forgot_max_per_ip_hour' => 5,
+    // Email look-ups one owner may make in a day when adding a tenant, refusals included.
+    'owner_lookups_per_day' => 10,
     'backup_keep_days' => 30,
     'backup_dir' => storage_path('backups'),
     'backup_timeout_seconds' => 1800,

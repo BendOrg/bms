@@ -7,6 +7,7 @@ use Modules\Core\Access\AbilityDefinition;
 use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Lot;
+use Modules\Register\Register\OwnerTenancies;
 use Modules\Register\Register\WhoLivesWhere;
 
 class RegisterAbilities
@@ -23,6 +24,7 @@ class RegisterAbilities
             new AbilityDefinition('view-final-accounts', 'register', 'See final accounts', 'See the final accounts owed by people who moved out.', false),
             new AbilityDefinition('mark-final-accounts', 'register', 'Mark final accounts done', 'Mark a final account as done, with a note.', true),
             new AbilityDefinition('view-roll', 'register', 'See the NA Roll', 'See the NA Roll: every owner and tenant with their address for service and agent.', false),
+            new AbilityDefinition('manage-own-tenancies', 'register', 'Move tenants in and out of a lot you own', 'Move tenants in and out of a lot you own, change their managing agent and withdraw a tenant stay on it. Every change is logged for the Admin Team.', true),
             new AbilityDefinition('see-person', 'register', 'See a person', 'Whoever sees the register, the person themselves, or someone who looks after them.', false, objectRule: true),
             new AbilityDefinition('see-lot', 'register', 'See a lot', 'Whoever sees the register, or someone who lives on, sits for or owns the lot.', false, objectRule: true),
         );
@@ -39,6 +41,9 @@ class RegisterAbilities
             // Only a current link grants anything; a withdrawn contact, on either side, grants nothing.
             return $user->isCarerOf($person);
         });
+
+        // An owner of the lot today with the ability; a system admin passes the ability part only.
+        Gate::define('manage-tenancies-on', fn (Contact $user, Lot $lot) => app(OwnerTenancies::class)->mayManage($user, $lot));
 
         // Whoever sees the roll, or a lot the user lives on, sits for or owns.
         Gate::define('see-lot', fn (Contact $user, Lot $lot) => Gate::forUser($user)->allows('view-register')
