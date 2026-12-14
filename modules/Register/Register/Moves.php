@@ -81,7 +81,9 @@ class Moves
 
             $agent = $this->blankToNull($data['household_agent'] ?? null);
             if ($agent !== null) {
-                if ($household->fresh()->load('agents')->agentOn($data['moved_in']) !== null) {
+                // A record from the same date, even a "none", would clash; one in force with an agent is not ours to replace here.
+                $sameDate = HouseholdAgent::current()->where('household_id', $household->id)->whereDate('applies_from', $data['moved_in'])->exists();
+                if ($sameDate || $household->fresh()->load('agents')->agentOn($data['moved_in'])?->agent !== null) {
                     throw ValidationException::withMessages(['household_agent' => 'This household already has a managing agent. Change it on the lot page.']);
                 }
                 $this->recordHouseholdAgent($household, $agent, $data['moved_in']);

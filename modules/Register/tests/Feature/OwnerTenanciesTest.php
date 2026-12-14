@@ -482,3 +482,15 @@ it('refuses an owner withdrawing a household agent record of another lot', funct
     $this->post("/my-lots/{$this->lot->id}/household-agents/{$foreign->id}/withdraw", ['reason' => 'X'])->assertNotFound();
     expect($foreign->fresh()->withdrawn_at)->toBeNull()->and(OwnerChange::query()->exists())->toBeFalse();
 });
+
+it('shows the field when the latest record is a "none", and refuses a same-date "none" on the form without a refused change', function () {
+    app(Moves::class)->recordHouseholdAgent($this->household, 'Old Realty', '2020-01-01');
+    app(Moves::class)->recordHouseholdAgent($this->household, null, '2021-01-01');
+    $this->actingAs($this->owner);
+    $this->post("/my-lots/{$this->lot->id}/tenants/lookup", ['email' => 'sam@example.test'])->assertOk()->assertSee('name="household_agent"', false);
+
+    app(Moves::class)->recordHouseholdAgent($this->household, null, '2027-01-15');
+    otStore(['email' => 'sam@example.test', 'first_name' => 'Sam', 'last_name' => 'Tenant', 'household_agent' => 'New Realty'])
+        ->assertOk()->assertSee('This household already has a managing agent. Change it on the lot page.');
+    expect(otKinds())->not->toContain('refused')->and(Contact::query()->where('email', 'sam@example.test')->exists())->toBeFalse();
+});

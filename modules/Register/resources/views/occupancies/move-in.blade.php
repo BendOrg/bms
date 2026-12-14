@@ -59,7 +59,7 @@
                 <x-input label="Until about (visitors and house-sitters, optional)" type="date" name="expected_until" :value="old('expected_until')" />
             </div>
 
-            @if ($household->agentOn($today) === null)
+            @if ($household->agentOn(old('moved_in', $today))?->agent === null)
                 <x-input label="Managing agent for this household (optional)" name="household_agent" maxlength="500" :value="old('household_agent')" full />
             @endif
 

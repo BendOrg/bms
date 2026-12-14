@@ -163,6 +163,13 @@
                     'what' => 'the managing agent record from '.$agentNow->applies_from->format('j M Y'),
                 ])
             @endif
+            @foreach ($household->agents->filter(fn ($a) => $a->applies_from->toDateString() > $today)->sortBy('applies_from') as $future)
+                <p class="mb-1 text-sm text-bend-soft">From {{ $future->applies_from->format('j M Y') }}: {{ $future->agent ?: 'no managing agent' }}</p>
+                @include('register::partials.withdraw', [
+                    'action' => Gate::allows('edit-register') ? "/register/household-agents/{$future->id}/withdraw" : "/my-lots/{$lot->id}/household-agents/{$future->id}/withdraw",
+                    'what' => 'the managing agent record from '.$future->applies_from->format('j M Y'),
+                ])
+            @endforeach
         @endif
 
         <x-table>

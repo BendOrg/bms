@@ -57,7 +57,7 @@
                 <x-input label="Lease ends about (optional)" type="date" name="expected_until" :value="$input['expected_until'] ?? ''" />
             </div>
 
-            @if ($households->contains(fn ($h) => $h->agentOn($today) === null))
+            @if ($households->contains(fn ($h) => $h->agentOn($today)?->agent === null))
                 <x-input label="Managing agent for this household (optional)" name="household_agent" maxlength="500" :value="$input['household_agent'] ?? ''" full />
             @endif
 
