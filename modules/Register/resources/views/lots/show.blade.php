@@ -157,6 +157,12 @@
                 'action' => Gate::allows('edit-register') ? "/register/households/{$household->id}/managing-agent" : "/my-lots/{$lot->id}/households/{$household->id}/managing-agent",
                 'field' => 'agent', 'label' => 'Managing agent', 'value' => $agentNow?->agent, 'date' => $today,
             ])
+            @if ($agentNow !== null)
+                @include('register::partials.withdraw', [
+                    'action' => Gate::allows('edit-register') ? "/register/household-agents/{$agentNow->id}/withdraw" : "/my-lots/{$lot->id}/household-agents/{$agentNow->id}/withdraw",
+                    'what' => 'the managing agent record from '.$agentNow->applies_from->format('j M Y'),
+                ])
+            @endif
         @endif
 
         <x-table>
@@ -175,7 +181,6 @@
                                 {{ $occupancy->contact->name }}
                             @endcan
                             @if (in_array($occupancy->contact_id, $lookedAfter, true))<x-badge>looked after</x-badge>@endif
-                            @if ($seesAgents && $occupancy->role === 'tenant' && $occupancy->managing_agent)<br><span class="text-sm text-bend-soft">Managing agent: {{ $occupancy->managing_agent }}</span>@endif
                         </td>
                         <td>
                             {{ \Modules\Register\Models\Occupancy::ROLES[$occupancy->role] }}
@@ -213,9 +218,6 @@
                                 @if (! $past && $occupancy->moved_out === null)
                                     <a href="/register/occupancies/{{ $occupancy->id }}/move-out" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Moving out</a>
                                 @endif
-                                @if ($occupancy->role === 'tenant' && ! $past)
-                                    @include('register::partials.agent-form', ['action' => "/register/occupancies/{$occupancy->id}/managing-agent", 'field' => 'managing_agent', 'label' => 'Managing agent', 'value' => $occupancy->managing_agent])
-                                @endif
                                 @include('register::partials.withdraw', ['action' => "/register/occupancies/{$occupancy->id}/withdraw", 'what' => 'this entry for '.$occupancy->contact->name])
                             @endcan
                             @if ($ownerControls && $occupancy->role === 'tenant')
@@ -223,9 +225,6 @@
                                 @if (! $past && $occupancy->moved_out === null && ! $upcoming)
                                     <a href="/my-lots/{{ $lot->id }}/stays/{{ $occupancy->id }}/move-out" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Move out</a>
                                 @endif
-                                @unless ($past)
-                                    @include('register::partials.agent-form', ['action' => "/my-lots/{$lot->id}/stays/{$occupancy->id}/managing-agent", 'field' => 'managing_agent', 'label' => 'Managing agent', 'value' => $occupancy->managing_agent])
-                                @endunless
                                 @if (in_array($occupancy->id, $ownerWithdrawable, true))
                                     @include('register::partials.withdraw', ['action' => "/my-lots/{$lot->id}/stays/{$occupancy->id}/withdraw", 'what' => 'this entry for '.$occupancy->contact->name])
                                 @endif

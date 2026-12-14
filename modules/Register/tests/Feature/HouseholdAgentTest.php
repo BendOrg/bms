@@ -157,3 +157,28 @@ it('hides the agent from people who do not see agents', function () {
 
     $this->get("/register/lots/{$this->lot->id}")->assertDontSee('Secret Realty');
 });
+
+it('lets an officer withdraw the record in force, falling back to the earlier agent or to none', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    $early = haRecord('Early Realty', '2026-01-01');
+    $late = haRecord('Late Realty', '2026-06-01');
+    $url = fn ($r) => "/register/household-agents/{$r->id}/withdraw";
+    $lotUrl = "/register/lots/{$this->household->lot_id}";
+
+    $this->get($lotUrl)->assertSee('Managing agent: Late Realty')->assertSee($url($late), false);
+    $this->post($url($late), ['reason' => ''])->assertSessionHasErrors('reason');
+    $this->post($url($late), ['reason' => 'Wrong household'])->assertRedirect("{$lotUrl}#household-{$this->household->id}");
+    expect($late->fresh()->withdrawal_reason)->toBe('Wrong household');
+    $this->get($lotUrl)->assertSee('Managing agent: Early Realty');
+
+    $this->post($url($early), ['reason' => 'Also wrong']);
+    $this->get($lotUrl)->assertSee('No managing agent');
+});
+
+it('refuses a resident withdrawing a household agent record', function () {
+    $record = haRecord('Early Realty', '2026-01-01');
+    $this->actingAs(Contact::factory()->inGroup('residents')->create());
+
+    $this->post("/register/household-agents/{$record->id}/withdraw", ['reason' => 'X'])->assertForbidden();
+    expect($record->fresh()->withdrawn_at)->toBeNull();
+});

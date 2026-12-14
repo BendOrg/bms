@@ -41,7 +41,7 @@
 
             <div class="flex flex-col gap-1">
                 <x-input label="Living here as" type="select" name="role" full
-                    hx-get="/register/role-help" hx-trigger="change" hx-include="[name='moved_in'],[name='managing_agent']" hx-target="#role-help" hx-swap="outerHTML">
+                    hx-get="/register/role-help" hx-trigger="change" hx-include="[name='moved_in']" hx-target="#role-help" hx-swap="outerHTML">
                     @foreach ($roles as $key => $label)
                         <option value="{{ $key }}" @selected($selectedRole === $key)>{{ $label }}</option>
                     @endforeach
@@ -55,11 +55,13 @@
 
             <div class="flex flex-wrap gap-2">
                 <x-input label="Moving-in date" type="date" name="moved_in" required :value="old('moved_in', $today)" :max="$latest"
-                    hx-get="/register/role-help" hx-trigger="change" hx-include="[name='role'],[name='managing_agent']" hx-target="#role-help" hx-swap="outerHTML" />
+                    hx-get="/register/role-help" hx-trigger="change" hx-include="[name='role']" hx-target="#role-help" hx-swap="outerHTML" />
                 <x-input label="Until about (visitors and house-sitters, optional)" type="date" name="expected_until" :value="old('expected_until')" />
             </div>
 
-            @include('register::partials.managing-agent', ['show' => $selectedRole === 'tenant'])
+            @if ($household->agentOn($today) === null)
+                <x-input label="Managing agent for this household (optional)" name="household_agent" maxlength="500" :value="old('household_agent')" full />
+            @endif
 
             @if ($errors->has('lives_elsewhere'))
                 {{-- Someone who already has a home: the editor either moves them out of it or stops here. --}}

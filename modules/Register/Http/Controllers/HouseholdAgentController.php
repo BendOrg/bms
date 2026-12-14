@@ -8,8 +8,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
+use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\OwnerChange;
 use Modules\Register\Register\Moves;
@@ -41,6 +43,58 @@ class HouseholdAgentController extends Controller
         abort_unless($owner instanceof Contact, 403);
 
         return $this->save($request, $household, $lot, $owner);
+    }
+
+    /** A wrong record is withdrawn with a reason, never edited or deleted. */
+    public function withdraw(Request $request, int $agent): RedirectResponse
+    {
+        Gate::authorize('edit-register');
+        $reason = $this->reason($request);
+
+        $withdrawn = DB::transaction(function () use ($agent, $reason) {
+            $fresh = HouseholdAgent::current()->with('household')->lockForUpdate()->findOrFail($agent);
+            $fresh->withdraw($reason);
+
+            return $fresh;
+        }, 3);
+
+        return redirect("/register/lots/{$withdrawn->household->lot_id}#household-{$withdrawn->household_id}")
+            ->with('status', 'The managing agent record is withdrawn.');
+    }
+
+    public function withdrawForOwner(Request $request, int $lot, int $agent): RedirectResponse
+    {
+        $lot = Lot::query()->findOrFail($lot);
+        Gate::authorize('manage-tenancies-on', $lot);
+        abort_unless(Lot::current()->whereKey($lot->id)->exists(), 404);
+        $owner = Auth::user();
+        abort_unless($owner instanceof Contact, 403);
+        $reason = $this->reason($request);
+
+        $withdrawn = DB::transaction(function () use ($agent, $reason, $lot, $owner) {
+            $fresh = HouseholdAgent::current()->with('household')
+                ->whereIn('household_id', Household::current()->where('lot_id', $lot->id)->select('id'))
+                ->lockForUpdate()->findOrFail($agent);
+            $fresh->withdraw($reason);
+            OwnerChange::record($lot, $owner, 'withdrew', null, null, $fresh->household);
+
+            return $fresh;
+        }, 3);
+
+        return redirect("/register/lots/{$lot->id}#household-{$withdrawn->household_id}")
+            ->with('status', 'The managing agent record is withdrawn.');
+    }
+
+    private function reason(Request $request): string
+    {
+        $message = 'Give a reason for withdrawing it.';
+        $data = $request->validate(['reason' => ['required', 'string', 'max:200']], ['reason.required' => $message]);
+        $reason = trim($data['reason']);
+        if ($reason === '') {
+            throw ValidationException::withMessages(['reason' => $message]);
+        }
+
+        return $reason;
     }
 
     private function save(Request $request, Household $household, ?Lot $ownersLot = null, ?Contact $owner = null): RedirectResponse

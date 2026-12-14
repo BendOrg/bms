@@ -57,7 +57,9 @@
                 <x-input label="Lease ends about (optional)" type="date" name="expected_until" :value="$input['expected_until'] ?? ''" />
             </div>
 
-            @include('register::partials.managing-agent', ['show' => true, 'value' => $input['managing_agent'] ?? ''])
+            @if ($households->contains(fn ($h) => $h->agentOn($today) === null))
+                <x-input label="Managing agent for this household (optional)" name="household_agent" maxlength="500" :value="$input['household_agent'] ?? ''" full />
+            @endif
 
             <div class="flex gap-2">
                 <x-button>Save</x-button>

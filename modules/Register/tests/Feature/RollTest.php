@@ -132,11 +132,20 @@ it('shows the household agent in force today on each tenant row', function () {
     $other = rollStay($lot, Contact::factory()->create(['first_name' => 'Lonetenant', 'last_name' => 'Madeup']));
     app(Moves::class)->recordHouseholdAgent($first->household, 'Household Realty, 3 Main St', '2025-01-01');
     app(Moves::class)->recordHouseholdAgent($first->household, 'Future Realty', '2027-06-01');
-    $stray = rollStay($lot, Contact::factory()->create(['first_name' => 'Straytenant', 'last_name' => 'Madeup']), ['managing_agent' => 'Old Stay Text']);
+    $stray = rollStay($lot, Contact::factory()->create(['first_name' => 'Straytenant', 'last_name' => 'Madeup']));
 
     $html = $this->get('/register/roll')->assertOk()->getContent();
 
     expect(substr_count($html, 'Household Realty, 3 Main St'))->toBe(2)
-        ->and($html)->not->toContain('Future Realty')->not->toContain('Old Stay Text');
+        ->and($html)->not->toContain('Future Realty');
     expect($other->household_id)->not->toBe($first->household_id)->and($stray->household_id)->not->toBe($first->household_id);
+});
+
+it('shows the agent on a tenant who moved in before the household\'s first agent record', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    $lot = Lot::factory()->create(['lot_no' => '9']);
+    $tenant = rollStay($lot, Contact::factory()->create(['first_name' => 'Earlytenant', 'last_name' => 'Madeup']), ['moved_in' => '2020-01-01']);
+    app(Moves::class)->recordHouseholdAgent($tenant->household, 'Latecomer Realty', '2026-01-01');
+
+    $this->get('/register/roll')->assertOk()->assertSee('Latecomer Realty');
 });

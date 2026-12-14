@@ -18,15 +18,16 @@ use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Occupancy;
 
 /**
- * The rules for moving people in and out of a household, withdrawing a stay and naming a tenant's
- * managing agent. The officers' pages and the owners' pages both use them. Callers check who may act
+ * The rules for moving people in and out of a household, withdrawing a stay and recording a
+ * household's managing agent. The officers' pages and the owners' pages both use them. Callers check who may act
  * and validate the request; the work after that is here. Dates are Bend local dates.
  */
 class Moves
 {
     /**
      * Move a person in. $data holds either contact_id, or first_name, last_name, email, phone and
-     * address_for_service for a new person; plus role, moved_in, expected_until and managing_agent.
+     * address_for_service for a new person; plus role, moved_in, expected_until and household_agent
+     * (optional; offered only while the household has no managing agent on the moving-in date).
      *
      * @param  array<string, mixed>  $data
      * @return array{0: Occupancy, 1: Collection<int, string>, 2: bool} the stay, the homes left, and whether a final account was raised
@@ -76,8 +77,15 @@ class Moves
             $occupancy->role = $data['role'];
             $occupancy->moved_in = $data['moved_in'];
             $occupancy->expected_until = $this->blankToNull($data['expected_until'] ?? null);
-            $occupancy->managing_agent = $this->blankToNull($data['managing_agent'] ?? null);
             $occupancy->save();
+
+            $agent = $this->blankToNull($data['household_agent'] ?? null);
+            if ($agent !== null) {
+                if ($household->fresh()->load('agents')->agentOn($data['moved_in']) !== null) {
+                    throw ValidationException::withMessages(['household_agent' => 'This household already has a managing agent. Change it on the lot page.']);
+                }
+                $this->recordHouseholdAgent($household, $agent, $data['moved_in']);
+            }
 
             return [$occupancy->setRelation('contact', $person), $leftFrom, $raised];
         }, 3);
@@ -112,20 +120,6 @@ class Moves
             $fresh->withdraw($reason);
 
             return $fresh;
-        }, 3);
-    }
-
-    /** The managing agent of a tenant's stay. Refused (404) for any other role, or a stay that has ended. */
-    public function setManagingAgent(int $occupancyId, ?string $agent): Occupancy
-    {
-        return DB::transaction(function () use ($occupancyId, $agent) {
-            $occupancy = Occupancy::current()->with('household')->lockForUpdate()->findOrFail($occupancyId);
-            abort_unless($occupancy->role === 'tenant', 404);
-            abort_if($occupancy->moved_out !== null && substr((string) $occupancy->moved_out, 0, 10) <= $this->today(), 404);
-            $occupancy->managing_agent = $this->blankToNull($agent);
-            $occupancy->save();
-
-            return $occupancy;
         }, 3);
     }
 

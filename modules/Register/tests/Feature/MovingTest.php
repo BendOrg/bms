@@ -5,8 +5,10 @@ use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
+use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\PolicySignature;
+use Modules\Register\Register\Moves;
 use Modules\Register\Register\WhoLivesWhere;
 use Tests\Support\PolicyFixture;
 
@@ -336,6 +338,34 @@ it('asks for the role help with the chosen move-in date', function () {
 
     $this->get("/register/households/{$household->id}/move-in")
         ->assertOk()
-        ->assertSee("hx-include=\"[name='moved_in'],[name='managing_agent']\"", false)
-        ->assertSee("hx-include=\"[name='role'],[name='managing_agent']\"", false);
+        ->assertSee("hx-include=\"[name='moved_in']\"", false)
+        ->assertSee("hx-include=\"[name='role']\"", false);
+});
+
+it('records the household agent from the moving-in date when a tenant moves in', function () {
+    movingUser('admin-team');
+    movingRolesOwing();
+    $household = Household::factory()->create();
+
+    $this->post("/register/households/{$household->id}/move-in", newPersonForm(['role' => 'tenant', 'moved_in' => '2027-02-01', 'household_agent' => ' Bellingen Realty ']))
+        ->assertSessionHasNoErrors();
+
+    $records = HouseholdAgent::query()->where('household_id', $household->id)->get();
+    expect($records)->toHaveCount(1)
+        ->and($records->first()->agent)->toBe('Bellingen Realty')
+        ->and($records->first()->applies_from->toDateString())->toBe('2027-02-01');
+});
+
+it('refuses a household agent on move-in when the household already has one', function () {
+    movingUser('admin-team');
+    movingRolesOwing();
+    $household = Household::factory()->create();
+    app(Moves::class)->recordHouseholdAgent($household, 'First Realty', '2020-01-01');
+
+    $this->from("/register/households/{$household->id}/move-in")
+        ->post("/register/households/{$household->id}/move-in", newPersonForm(['role' => 'tenant', 'moved_in' => '2027-02-01', 'household_agent' => 'Second Realty']))
+        ->assertSessionHasErrors(['household_agent' => 'This household already has a managing agent. Change it on the lot page.']);
+
+    expect(HouseholdAgent::query()->where('household_id', $household->id)->count())->toBe(1)
+        ->and(Occupancy::query()->where('household_id', $household->id)->exists())->toBeFalse();
 });
