@@ -98,6 +98,39 @@ it('gives an officer Edit details for every current agency, back to the lot', fu
         ->assertDontSee('Other lots use this agency.');
 });
 
+it('offers no Edit details for an agency off the list, and names it above the pop-up\'s select', function () {
+    $gone = adListed('Gone Realty');
+    $this->ownership->agent_contact_id = $gone->id;
+    $this->ownership->save();
+    app(Moves::class)->recordHouseholdAgent($this->household, $gone, '2027-01-01');
+    $gone->withdraw('Closed down');
+    $current = 'Now: Gone Realty. It is no longer on the list: choose an agency, or No agent.';
+
+    foreach ([Contact::factory()->inGroup('admin-team')->create(), $this->owner] as $user) {
+        $this->actingAs($user);
+        $page = $this->get("/register/lots/{$this->lot->id}")->assertOk()
+            ->assertSee('Agent: Gone Realty')->assertSee('Managing agent: Gone Realty')
+            ->assertDontSee("/agencies/{$gone->id}", false)
+            ->assertDontSee('Other lots use this agency.')
+            ->assertSee('<option value="unlisted" selected', false);
+        expect(substr_count($page->getContent(), $current))->toBe(2);
+    }
+
+    // With no agency now, the select starts at No agent and names nobody.
+    $this->ownership->agent_contact_id = null;
+    $this->ownership->save();
+    app(Moves::class)->recordHouseholdAgent($this->household, null, '2027-02-01');
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    $this->get("/register/lots/{$this->lot->id}")->assertOk()
+        ->assertDontSee('Now: Gone Realty')->assertDontSee('value="unlisted"', false);
+});
+
+it('refuses a save that leaves the off-list placeholder chosen', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    $this->post("/register/lot-owners/{$this->ownership->id}/agent", ['agency' => 'unlisted'])
+        ->assertSessionHasErrors(['agency' => 'Choose an agency from the list.']);
+});
+
 it('offers listed agencies on both move-in forms when the household has none', function () {
     adListed('Bellingen Realty');
     $hint = 'A new agency? Add it on the lot page after the move-in.';

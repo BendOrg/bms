@@ -1,6 +1,7 @@
 {{-- Under an agency shown on the lot page: "Edit details" for an officer always, and for an owner when no
-     other lot uses the agency; other owners see why not. Needs $agency and $id (the edit dialog's id). --}}
-@if ($changesAgents)
+     other lot uses the agency; other owners see why not. Nothing for an agency off the list (withdrawn or
+     awaiting removal). Needs $agency and $id (the edit dialog's id). --}}
+@if ($changesAgents && $agencies->contains('id', $agency->id))
     <br>
     @if (! $ownerControls)
         @include('register::partials.agency-edit-dialog', ['id' => $id, 'action' => "/register/agencies/{$agency->id}", 'agency' => $agency, 'lot' => $lot->id])

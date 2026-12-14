@@ -76,6 +76,23 @@ it('saves an organisation without a contact person', function () {
     expect($fresh->name)->toBe('Bellingen Realty')->and($fresh->address_for_service)->toBe('3 Hyde St');
 });
 
+it('still needs both names for an organisation that owns a lot today', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    $owningOrg = agAgency('Lot Owning Co-op', ['first_name' => 'Kai', 'last_name' => 'Owner']);
+    $ownership = LotOwner::factory()->create(['contact_id' => $owningOrg->id, 'owned_from' => '2020-01-01']);
+    $blank = ['organisation_name' => 'Lot Owning Co-op', 'first_name' => '', 'last_name' => '', 'address_for_service' => '3 Hyde St'];
+
+    $this->patch("/contacts/{$owningOrg->id}/edit", $blank)
+        ->assertSessionHasErrors(['first_name' => 'A first name is needed.', 'last_name' => 'A last name is needed.']);
+    expect($owningOrg->fresh()->first_name)->toBe('Kai');
+
+    // Once the ownership has ended, the names are optional again.
+    $ownership->owned_to = '2027-02-01';
+    $ownership->save();
+    $this->patch("/contacts/{$owningOrg->id}/edit", $blank)->assertSessionHasNoErrors()->assertRedirect();
+    expect($owningOrg->fresh()->first_name)->toBeNull();
+});
+
 it('records a new agency as a household managing agent', function () {
     $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
     $before = Contact::query()->count();
@@ -110,6 +127,48 @@ it('lets an owner edit an agency only their lot uses', function () {
 
     expect($agency->fresh()->address_for_service)->toBe('9 New St')
         ->and(OwnerChange::query()->where('kind', 'edited_agency')->where('contact_id', $agency->id)->exists())->toBeTrue();
+});
+
+it('answers 404 when the agency acts for none of the lot in the URL, even on another lot of the same owner', function () {
+    $lotB = Lot::factory()->create();
+    LotOwner::factory()->create(['lot_id' => $lotB->id, 'contact_id' => $this->owner->id, 'owned_from' => '2020-01-01']);
+    $agency = agLinked('Bellingen Realty', Household::factory()->create(['lot_id' => $lotB->id]));
+    $this->actingAs($this->owner);
+
+    $this->post("/my-lots/{$this->lot->id}/agencies/{$agency->id}", [
+        'agency_name' => 'Bellingen Realty', 'agency_service_address' => '9 New St',
+    ])->assertNotFound();
+    expect($agency->fresh()->address_for_service)->toBe('2 Hyde St')->and(OwnerChange::query()->exists())->toBeFalse();
+
+    $this->post("/my-lots/{$lotB->id}/agencies/{$agency->id}", [
+        'agency_name' => 'Bellingen Realty', 'agency_service_address' => '9 New St',
+    ])->assertSessionHasNoErrors()->assertRedirect("/register/lots/{$lotB->id}");
+    expect(OwnerChange::query()->where('kind', 'edited_agency')->sole()->lot_id)->toBe($lotB->id);
+});
+
+it('refuses a new or edited agency email that a person uses', function () {
+    Contact::factory()->withoutLogin()->create(['first_name' => 'Pat', 'last_name' => 'Person', 'email' => 'pat@example.test']);
+    Contact::factory()->organisation('Other Org')->create(['email' => 'shared@example.test']);
+    $agency = agLinked('Bellingen Realty');
+    $message = "This email belongs to a person in BMS. Use the agency's own email.";
+    $this->actingAs($this->owner);
+
+    $this->post("/my-lots/{$this->lot->id}/agencies/{$agency->id}", [
+        'agency_name' => 'Bellingen Realty', 'agency_service_address' => '9 New St', 'agency_email' => ' PAT@example.test ',
+    ])->assertSessionHasErrors(['agency_email' => $message]);
+    expect($agency->fresh()->email)->not->toBe('pat@example.test');
+
+    $this->post("/my-lots/{$this->lot->id}/households/{$this->household->id}/managing-agent", [
+        'agency' => 'new', 'agency_name' => 'New Realty', 'agency_service_address' => '1 Main St', 'agency_email' => 'pat@example.test',
+        'applies_from' => '2027-03-01',
+    ])->assertSessionHasErrors(['agency_email' => $message]);
+    expect(Contact::query()->where('organisation_name', 'New Realty')->exists())->toBeFalse();
+
+    // Another organisation's email is fine.
+    $this->post("/my-lots/{$this->lot->id}/agencies/{$agency->id}", [
+        'agency_name' => 'Bellingen Realty', 'agency_service_address' => '9 New St', 'agency_email' => 'shared@example.test',
+    ])->assertSessionHasNoErrors();
+    expect($agency->fresh()->email)->toBe('shared@example.test');
 });
 
 it('refuses the edit when another lot links the agency, even from a future date', function () {

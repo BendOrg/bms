@@ -49,7 +49,8 @@ class AgencyController extends Controller
         $owner = Auth::user();
         abort_unless($owner instanceof Contact, 403);
         $agency = $this->agencies->listed($contact);
-        abort_if($agency === null, 404);
+        // Only an agency acting for this lot, so the change is recorded against a lot it acts for.
+        abort_if($agency === null || ! $this->agencies->actsFor($agency, $lot), 404);
         abort_unless($this->agencies->ownerMayEdit($agency, $owner), 403, self::OTHER_LOTS);
 
         $data = $request->validate($this->agencies->fieldRules(), $this->agencies->messages());

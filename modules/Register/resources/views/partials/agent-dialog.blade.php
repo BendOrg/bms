@@ -2,13 +2,15 @@
      $action (the URL the form posts to), $agencies (Agencies::list()) and $current (the agency now, or null).
      With $date (a Y-m-d), an "Applies from" field starts at that day. $errorBag names the error bag (default
      "default"). A refused save comes back with old('dialog') naming this dialog: it opens again with the
-     errors and what was typed. --}}
+     errors and what was typed. A current agency off the list (withdrawn or awaiting removal) is named above
+     the select, which then starts at a placeholder the server refuses, never at "No agent". --}}
 @php
     $date ??= null;
     $bag = $errors->getBag($errorBag ?? 'default');
     $reopen = old('dialog') === $id && $bag->any();
     $value = fn (string $field, ?string $default = null) => $reopen ? old($field, $default) : $default;
-    $chosen = (string) $value('agency', $current?->id === null ? '' : (string) $current->id);
+    $unlisted = $current !== null && ! $agencies->contains('id', $current->id);
+    $chosen = (string) $value('agency', $current === null ? '' : ($unlisted ? 'unlisted' : (string) $current->id));
 @endphp
 <button type="button" data-dialog-open="{{ $id }}" class="mb-1 inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light print:hidden">{{ $title }}</button>
 <dialog id="{{ $id }}"{{ $reopen ? ' data-open-on-load' : '' }} aria-labelledby="{{ $id }}-title" class="m-auto w-full max-w-lg rounded-lg border border-bend-line bg-white p-5 text-left backdrop:bg-black/40">
@@ -16,7 +18,13 @@
     <form method="POST" action="{{ $action }}" class="flex flex-col gap-3">
         @csrf
         <input type="hidden" name="dialog" value="{{ $id }}">
+        @if ($unlisted)
+            <p class="text-sm text-bend-soft">Now: {{ $current->name }}. It is no longer on the list: choose an agency, or No agent.</p>
+        @endif
         <x-input label="Agency" type="select" name="agency" :error="$reopen ? $bag->first('agency') : null" full>
+            @if ($unlisted)
+                <option value="unlisted" @selected($chosen === 'unlisted')>Choose…</option>
+            @endif
             <option value="">No agent</option>
             @foreach ($agencies as $agency)
                 <option value="{{ $agency->id }}" @selected($chosen === (string) $agency->id)>{{ $agency->name }}</option>

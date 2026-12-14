@@ -11,6 +11,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\HouseholdAgent;
+use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 
 /**
@@ -85,20 +86,30 @@ class Agencies
         ];
     }
 
+    public const PERSON_EMAIL = "This email belongs to a person in BMS. Use the agency's own email.";
+
     /**
-     * Rules for an agency's own six fields, as the edit form posts them.
+     * Rules for an agency's own six fields, as the edit form posts them. The email may not be a person's:
+     * a tenant look-up by that email would then find two contacts and fail.
      *
-     * @return array<string, list<string>>
+     * @return array<string, list<mixed>>
      */
     public function fieldRules(string $prefix = ''): array
     {
+        $notAPerson = function (string $attribute, mixed $value, Closure $fail) {
+            $email = Str::lower(trim((string) $value));
+            if ($email !== '' && Contact::query()->people()->where('email', $email)->exists()) {
+                $fail(self::PERSON_EMAIL);
+            }
+        };
+
         return [
             "{$prefix}agency_name" => ['required', 'string', 'max:120'],
             "{$prefix}agency_first_name" => ['nullable', 'string', 'max:100'],
             "{$prefix}agency_last_name" => ['nullable', 'string', 'max:100'],
             "{$prefix}agency_service_address" => ['required', 'string', 'max:500'],
             "{$prefix}agency_phone" => ['nullable', 'string', 'max:50'],
-            "{$prefix}agency_email" => ['nullable', 'email', 'max:255'],
+            "{$prefix}agency_email" => ['nullable', 'email', 'max:255', $notAPerson],
         ];
     }
 
@@ -166,6 +177,15 @@ class Agencies
             ->values();
 
         return ['owners' => $owners->toBase(), 'households' => $households->toBase()];
+    }
+
+    /** Whether the agency has a current link (see currentLinks()) on the lot. */
+    public function actsFor(Contact $agency, Lot $lot): bool
+    {
+        $links = $this->currentLinks($agency);
+
+        return $links['owners']->contains(fn (LotOwner $o) => $o->lot_id === $lot->id)
+            || $links['households']->contains(fn (HouseholdAgent $h) => $h->household->lot_id === $lot->id);
     }
 
     /** An owner may change an agency's details only when every current link to it is on a lot they manage today. */

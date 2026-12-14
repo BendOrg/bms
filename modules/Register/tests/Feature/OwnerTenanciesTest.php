@@ -81,9 +81,10 @@ it('moves a new tenant in through the wizard', function () {
     expect($sam->first_name)->toBe('Sam')->and($sam->address_for_service)->toBe('PO Box 1')->and($sam->hasLogin())->toBeFalse()
         ->and($stay->household_id)->toBe($this->household->id)->and($stay->role)->toBe('tenant')
         ->and($this->household->fresh()->agentOn('2027-01-15')->agency->organisation_name)->toBe('Bellingen Realty')->and($stay->moved_in->toDateString())->toBe('2027-01-15');
-    $change = OwnerChange::query()->sole();
-    expect($change->kind)->toBe('moved_in')->and($change->occupancy_id)->toBe($stay->id)->and($change->contact_id)->toBe($sam->id)
-        ->and($change->owner_contact_id)->toBe($this->owner->id)->and($change->lot_id)->toBe($this->lot->id);
+    $change = OwnerChange::query()->where('kind', 'moved_in')->sole();
+    expect($change->occupancy_id)->toBe($stay->id)->and($change->contact_id)->toBe($sam->id)
+        ->and($change->owner_contact_id)->toBe($this->owner->id)->and($change->lot_id)->toBe($this->lot->id)
+        ->and(otKinds())->toBe(['moved_in', 'managing_agent']);
 });
 
 it('shows a known person read-only and moves them in', function () {
@@ -457,9 +458,14 @@ it('shows the owner controls on the lot page and hides them from a tenant', func
 
 it('records the household agent and the owner change on a wizard move-in, and offers no field when one is in force', function () {
     $this->actingAs($this->owner);
-    otStore(['email' => 'sam@example.test', 'first_name' => 'Sam', 'last_name' => 'Tenant', 'household_agency' => (string) otAgency('Bellingen Realty')->id])->assertRedirect();
-    expect(otKinds())->toBe(['moved_in'])
+    $agency = otAgency('Bellingen Realty');
+    otStore(['email' => 'sam@example.test', 'first_name' => 'Sam', 'last_name' => 'Tenant', 'household_agency' => (string) $agency->id])->assertRedirect();
+    expect(otKinds())->toBe(['moved_in', 'managing_agent'])
         ->and($this->household->fresh()->agentOn('2027-01-20')->agency->organisation_name)->toBe('Bellingen Realty');
+    $change = OwnerChange::query()->where('kind', 'managing_agent')->sole();
+    expect($change->lot_id)->toBe($this->lot->id)->and($change->owner_contact_id)->toBe($this->owner->id)
+        ->and($change->contact_id)->toBe($agency->id)->and($change->household_id)->toBe($this->household->id)
+        ->and($change->occupancy_id)->toBeNull();
 
     $this->post("/my-lots/{$this->lot->id}/tenants/lookup", ['email' => 'kim@example.test'])->assertOk()
         ->assertDontSee('name="household_agency"', false);
@@ -468,7 +474,7 @@ it('records the household agent and the owner change on a wizard move-in, and of
     otStore(['email' => 'kim@example.test', 'first_name' => 'Kim', 'last_name' => 'Tenant', 'household_agency' => (string) otAgency('Other Realty')->id])
         ->assertOk()->assertSee('This household already has a managing agent. Change it on the lot page.');
     expect(Contact::query()->where('email', 'kim@example.test')->exists())->toBeFalse()
-        ->and(otKinds())->toBe(['moved_in']);
+        ->and(otKinds())->toBe(['moved_in', 'managing_agent']);
 });
 
 it('withdraws the household agent record for an owner, with a reason, and records the change', function () {

@@ -19,6 +19,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Models\Household;
+use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\OwnerChange;
@@ -151,6 +152,12 @@ class OwnerTenancyController extends Controller
 
                 [$occupancy] = $this->moves->moveIn($household, $moveIn, false);
                 OwnerChange::record($lot, $owner, 'moved_in', $occupancy, $occupancy->contact);
+                // A managing agent picked on the way in is a change to the household of its own.
+                if (trim((string) ($moveIn['household_agency'] ?? '')) !== '') {
+                    $agency = HouseholdAgent::current()->where('household_id', $household->id)
+                        ->whereDate('applies_from', $moveIn['moved_in'])->with('agency')->sole()->agency;
+                    OwnerChange::record($lot, $owner, 'managing_agent', null, $agency, $household);
+                }
 
                 return $occupancy;
             }, 3);
