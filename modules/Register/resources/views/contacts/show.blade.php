@@ -57,8 +57,13 @@
             <dt class="text-bend-soft">Email</dt><dd>{{ $contact->email ?? 'none' }}</dd>
             <dt class="text-bend-soft">Phone</dt><dd>{{ $contact->phone ?? 'none' }}</dd>
             <dt class="text-bend-soft">Mobile</dt><dd>{{ $contact->mobile ?? 'none' }}</dd>
-            <dt class="text-bend-soft">Postal address</dt><dd class="whitespace-pre-line">{{ $contact->address ?? 'none' }}</dd>
-            <dt class="text-bend-soft">Address for service</dt><dd class="whitespace-pre-line">{{ $contact->address_for_service ?? 'none, the postal address is used' }}</dd>
+            @php
+                // Where at Bend they live now (homes only, not visits), for an empty postal address.
+                $bendHomes = $occupancies->filter->isCurrentHome()
+                    ->map(fn ($o) => 'Lot '.$o->household->lot->lot_no.', '.$o->household->label)->unique()->values();
+            @endphp
+            <dt class="text-bend-soft">Postal address</dt><dd class="whitespace-pre-line">{{ $contact->address ?? ($bendHomes->isNotEmpty() ? 'none, lives at '.$bendHomes->join(' and ').' at Bend' : 'none') }}</dd>
+            <dt class="text-bend-soft">Address for service</dt><dd class="whitespace-pre-line">{{ $contact->address_for_service ?? ($contact->address ? 'none, the postal address is used' : 'none') }}</dd>
         @endif
         @if ($showStaff)
             <dt class="text-bend-soft">Notes for staff</dt><dd class="whitespace-pre-line">{{ $contact->notes ?? 'none' }}</dd>

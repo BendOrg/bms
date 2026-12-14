@@ -705,3 +705,17 @@ it('shows an organisation name in the details, and no staff notes to the person 
     $self = Contact::factory()->inGroup('residents')->create(['notes' => 'Secret staff note']);
     $this->actingAs($self)->get("/contacts/{$self->id}")->assertOk()->assertSee('Postal address')->assertDontSee('Notes for staff')->assertDontSee('Secret staff note');
 });
+
+it('says where at Bend someone lives when they have no postal address', function () {
+    contactStaff();
+    $lot = Lot::factory()->create(['lot_no' => '1']);
+    $household = Household::factory()->create(['lot_id' => $lot->id, 'label' => 'House 1']);
+    $resident = Contact::factory()->withoutLogin()->create(['address' => null, 'address_for_service' => null]);
+    Occupancy::factory()->create(['contact_id' => $resident->id, 'household_id' => $household->id, 'role' => 'family', 'moved_in' => '2020-02-01']);
+    $visitor = Contact::factory()->withoutLogin()->create(['address' => null]);
+    Occupancy::factory()->create(['contact_id' => $visitor->id, 'household_id' => $household->id, 'role' => 'visitor', 'moved_in' => '2020-02-01']);
+
+    $this->get("/contacts/{$resident->id}")->assertOk()
+        ->assertSeeInOrder(['Postal address', 'none, lives at Lot 1, House 1 at Bend', 'Address for service', 'none']);
+    $this->get("/contacts/{$visitor->id}")->assertOk()->assertDontSee('lives at Lot 1');
+});
