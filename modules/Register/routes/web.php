@@ -11,6 +11,7 @@ use Modules\Register\Http\Controllers\LotController;
 use Modules\Register\Http\Controllers\MyDetailsController;
 use Modules\Register\Http\Controllers\OccupancyController;
 use Modules\Register\Http\Controllers\OverviewController;
+use Modules\Register\Http\Controllers\OwnerChangeController;
 use Modules\Register\Http\Controllers\OwnershipController;
 use Modules\Register\Http\Controllers\OwnerTenancyController;
 use Modules\Register\Http\Controllers\ResidentsCsvController;
@@ -24,6 +25,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/me/confirm', [MyDetailsController::class, 'confirm']);
     Route::post('/me/stays', [StayController::class, 'store']);
     Route::post('/me/stays/{occupancy}/leave', [StayController::class, 'leave'])->whereNumber('occupancy');
+
+    Route::get('/owner-changes', [OwnerChangeController::class, 'index']);
+    Route::post('/owner-changes/{change}/checked', [OwnerChangeController::class, 'checked'])->whereNumber('change');
 
     Route::get('/register', [OverviewController::class, 'index']);
     Route::get('/register/roll', [RollController::class, 'index']);

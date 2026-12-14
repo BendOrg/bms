@@ -32,11 +32,19 @@
                         ));
                         // While an address is blocked, the count also shows as a badge on the closed Admin fold-out, so officers notice it (#78).
                         $blockedNow = $user->can('manage-ip-blocks') ? \Modules\Core\Models\IpBlock::query()->inForce()->count() : 0;
+                        // Owner changes nobody has checked yet count the same way (#99).
+                        $ownerChangesNow = $user->can('edit-register') ? \Modules\Register\Models\OwnerChange::query()->unchecked()->count() : 0;
+                        $adminBadge = $blockedNow + $ownerChangesNow;
+                        $badgeParts = array_filter([
+                            $blockedNow > 0 ? $blockedNow.' blocked '.\Illuminate\Support\Str::plural('address', $blockedNow) : null,
+                            $ownerChangesNow > 0 ? $ownerChangesNow.' owner '.\Illuminate\Support\Str::plural('change', $ownerChangesNow) : null,
+                        ]);
                         $adminItems = $permitted([
                             ['label' => 'Policies', 'href' => '/policies', 'ability' => 'see-policies', 'pattern' => 'policies*'],
                             ['label' => 'Audit trail', 'href' => '/audit', 'ability' => 'view-audit', 'pattern' => null],
                             ['label' => 'Modules', 'href' => '/modules', 'ability' => 'view-modules', 'pattern' => null],
                             ['label' => 'Blocked addresses'.($blockedNow > 0 ? " ({$blockedNow})" : ''), 'href' => '/ip-blocks', 'ability' => 'manage-ip-blocks', 'pattern' => null],
+                            ['label' => 'Changes by owners'.($ownerChangesNow > 0 ? " ({$ownerChangesNow})" : ''), 'href' => '/owner-changes', 'ability' => 'edit-register', 'pattern' => null],
                             ['label' => 'Removals', 'href' => '/removals', 'ability' => 'view-removals', 'pattern' => null],
                             ['label' => 'Access groups', 'href' => '/access-groups', 'ability' => 'view-access-groups', 'pattern' => null],
                         ]);
@@ -46,7 +54,7 @@
                             <x-nav-menu :label="$module->name" :items="$permitted($module->menu)" />
                         @endif
                     @endforeach
-                    <x-nav-menu label="Admin" :items="$adminItems" :badge="$blockedNow" :badge-label="$blockedNow.' blocked '.\Illuminate\Support\Str::plural('address', $blockedNow)" />
+                    <x-nav-menu label="Admin" :items="$adminItems" :badge="$adminBadge" :badge-label="implode(', ', $badgeParts)" />
                 </nav>
                 <div class="flex items-center gap-3 text-sm">
                     <span>{{ auth()->user()->name }}@if (auth()->user()->login !== \Modules\Core\Access\LoginKind::User) <span class="opacity-80">({{ auth()->user()->login->label() }})</span>@endif</span>
