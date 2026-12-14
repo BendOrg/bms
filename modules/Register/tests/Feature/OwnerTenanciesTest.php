@@ -2,6 +2,7 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
@@ -11,6 +12,7 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\OwnerChange;
+use Modules\Register\Register\Moves;
 use Tests\Support\PolicyFixture;
 
 uses(RefreshDatabase::class);
@@ -197,6 +199,32 @@ it('checks the step-2 fields as the officers\' form does', function () {
         ->assertOk()->assertSee('The moving-in date can be at most a year from today (2028-01-20).')
         ->assertSee('Give the date as year-month-day.')->assertSee('name="first_name"', false)->assertSee('x@example.test');
     expect(Contact::query()->where('email', 'x@example.test')->exists())->toBeFalse();
+});
+
+it('shows the setting message once on step 2', function () {
+    DB::table('policy_version_settings')->where('setting_key', 'wh.roles_owing')->delete();
+    $this->actingAs($this->owner);
+
+    $r = otStore(['email' => 'late@example.test', 'first_name' => 'Late', 'last_name' => 'Comer', 'moved_in' => '2027-01-15']);
+    $html = $r->assertOk()->assertSee('name="first_name"', false)->getContent();
+    expect(Occupancy::query()->count())->toBe(0);
+    $message = e(app(Moves::class)->settingErrorFor('2027-01-15'));
+    expect($message)->not->toBe('')->and(substr_count($html, $message))->toBe(1);
+});
+
+it('refuses, as any other step-2 refusal, when the person vanishes before the store', function () {
+    $kim = Contact::factory()->withoutLogin()->create(['first_name' => 'Kim', 'last_name' => 'Gone', 'email' => 'gone@example.test']);
+    $this->actingAs($this->owner);
+    // When the store locks the email rows, the contact's email is cleared, as an officer's edit could.
+    DB::listen(function ($query) use ($kim) {
+        if (str_contains($query->sql, 'for update') && str_contains($query->sql, 'contacts')) {
+            DB::table('contacts')->where('id', $kim->id)->update(['email' => null]);
+        }
+    });
+
+    $this->followingRedirects()->post("/my-lots/{$this->lot->id}/tenants", ['email' => 'gone@example.test', 'moved_in' => '2027-01-15'])
+        ->assertOk()->assertSee(OT_REFUSED, false);
+    expect(otKinds())->toBe(['refused'])->and(Occupancy::query()->count())->toBe(0);
 });
 
 it('counts a step 2 that is not saved as a look-up, and refuses before showing a name', function () {

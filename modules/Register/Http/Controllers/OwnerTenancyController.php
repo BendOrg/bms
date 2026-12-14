@@ -118,8 +118,9 @@ class OwnerTenancyController extends Controller
             return $this->again($lot, $households, $email, $known, $request, $validator->errors()->all());
         }
         $data = $validator->validated();
-        if (($error = $this->moves->settingErrorFor($data['moved_in'])) !== null) {
-            return $this->again($lot, $households, $email, $known, $request, [$error]);
+        if ($this->moves->settingErrorFor($data['moved_in']) !== null) {
+            // details() shows the setting message itself, so it is not passed as a form error as well.
+            return $this->again($lot, $households, $email, $known, $request, []);
         }
 
         $moveIn = [
@@ -137,6 +138,10 @@ class OwnerTenancyController extends Controller
                 if ($person === false || ($person !== null && $this->refusal($person, $lot, $household))) {
                     return null;
                 }
+                // Nobody has the email any more, and the names were not asked for: the ordinary refusal.
+                if ($person === null && ! isset($data['first_name'], $data['last_name'])) {
+                    return null;
+                }
                 $moveIn += $person === null
                     ? ['first_name' => $data['first_name'], 'last_name' => $data['last_name'], 'email' => $email, 'phone' => null,
                         'address_for_service' => $data['address_for_service'] ?? null]
@@ -149,9 +154,8 @@ class OwnerTenancyController extends Controller
             }, 3);
         } catch (ValidationException $e) {
             // The setting check may speak; anything else (such as a home elsewhere) would name other households.
-            $setting = $e->errors()['setting'] ?? null;
-            if ($setting !== null) {
-                return $this->again($lot, $households, $email, $known, $request, $setting);
+            if (isset($e->errors()['setting'])) {
+                return $this->again($lot, $households, $email, $known, $request, []);
             }
             $occupancy = null;
         }

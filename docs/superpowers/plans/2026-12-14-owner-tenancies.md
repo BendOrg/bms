@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Every commit message names `#99`. Never mention Claude or AI anywhere (code, comments, commits, docs).
+- Every commit message names `#99`. Commits, code and docs carry no tool attribution.
 - Code checks abilities only and never names an access group (CLAUDE.md rule 8). The starter-group mapping in `modules/Core/Access/StarterGroups.php` is the one place groups and abilities meet.
 - Every change is audited, nothing is deleted, records are withdrawn rather than edited, and audited models are saved through model instances (rules 2, 3, 9, 10). Audit summaries never contain a name, email or address.
 - A missing setting stops with a clear message; nothing falls back to a default (rule 1). The work-hours role-help setting check applies only while the work hours module is on, as on the officers' form today.
