@@ -21,7 +21,7 @@
                             <td>{{ $owner->contact->name }}</td>
                             <td>Owner</td>
                             <td>{{ $owner->owned_from->format('j M Y') }}</td>
-                            <td>@include('register::roll._address', ['contact' => $owner->contact])</td>
+                            <td>@include('register::roll._address', ['contact' => $owner->contact, 'bendHome' => $bendHomes[$owner->contact_id] ?? null])</td>
                             <td>{{ $owner->contact->email }}</td>
                             <td>{{ $owner->agent }}</td>
                         </tr>
@@ -31,7 +31,7 @@
                             <td>{{ $stay->contact->name }}</td>
                             <td>Tenant</td>
                             <td>{{ $stay->moved_in->format('j M Y') }}</td>
-                            <td>@include('register::roll._address', ['contact' => $stay->contact])</td>
+                            <td>@include('register::roll._address', ['contact' => $stay->contact, 'bendHome' => $bendHomes[$stay->contact_id] ?? null])</td>
                             <td></td>
                             <td>{{ $stay->managing_agent }}</td>
                         </tr>

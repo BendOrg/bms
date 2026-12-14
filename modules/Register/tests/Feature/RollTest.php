@@ -120,3 +120,19 @@ it('lists the new owner and not the old one on the day the ownership changes', f
 
     $this->get('/register/roll')->assertOk()->assertSee('Newowner')->assertDontSee('Oldowner');
 });
+
+it('gives the Bend home when a person on the roll has neither address', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    $lot = Lot::factory()->create(['lot_no' => '4']);
+    $owner = Contact::factory()->create(['first_name' => 'Homey', 'address' => null, 'address_for_service' => null]);
+    rollOwner($lot, $owner);
+    $home = Household::factory()->create(['lot_id' => $lot->id, 'label' => 'House 2']);
+    Occupancy::factory()->create(['household_id' => $home->id, 'contact_id' => $owner->id, 'role' => 'owner', 'moved_in' => '2019-03-01']);
+    $visitor = Contact::factory()->create(['first_name' => 'Visiting', 'address' => null, 'address_for_service' => null]);
+    rollOwner(Lot::factory()->create(), $visitor);
+    Occupancy::factory()->create(['household_id' => $home->id, 'contact_id' => $visitor->id, 'role' => 'visitor', 'moved_in' => '2027-01-01']);
+
+    $this->get('/register/roll')->assertOk()
+        ->assertSeeInOrder(['Homey', 'Lot 4, House 2 at Bend', 'where they live'])
+        ->assertSee('No address given');
+});

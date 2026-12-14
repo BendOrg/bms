@@ -47,20 +47,30 @@
     <x-collapsible-section tone="leaf" id="details">
     <x-slot:heading>Details</x-slot:heading>
     <x-card tone="leaf">
-    @if ($showContacts)
-        <div class="flex flex-wrap gap-3">
-            <x-tile label="Email">{{ $contact->email ?? 'none' }}</x-tile>
-            <x-tile label="Phone">{{ $contact->phone ?? 'none' }}</x-tile>
-            @if ($contact->mobile)<x-tile label="Mobile">{{ $contact->mobile }}</x-tile>@endif
-            @if ($contact->address)<x-tile label="Postal address">{{ $contact->address }}</x-tile>@endif
-            @if ($contact->address_for_service)<x-tile label="Address for service">{{ $contact->address_for_service }}</x-tile>@endif
-        </div>
-    @else
-        <p class="text-sm text-bend-soft">Contact details are shown only to the person and to those whose access groups let them see contacts.</p>
-    @endif
-    @if ($showStaff && $contact->notes)
-        <p class="mt-3 text-sm"><span class="text-bend-soft">Notes for staff:</span> {{ $contact->notes }}</p>
-    @endif
+    <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+        @if ($contact->isOrganisation())
+            <dt class="text-bend-soft">Organisation name</dt><dd>{{ $contact->organisation_name }}</dd>
+        @endif
+        <dt class="text-bend-soft">First name</dt><dd>{{ $contact->first_name }}</dd>
+        <dt class="text-bend-soft">Last name</dt><dd>{{ $contact->last_name }}</dd>
+        @if ($showContacts)
+            <dt class="text-bend-soft">Email</dt><dd>{{ $contact->email ?? 'none' }}</dd>
+            <dt class="text-bend-soft">Phone</dt><dd>{{ $contact->phone ?? 'none' }}</dd>
+            <dt class="text-bend-soft">Mobile</dt><dd>{{ $contact->mobile ?? 'none' }}</dd>
+            @php
+                // Where at Bend they live now (homes only, not visits), for an empty postal address.
+                $bendHome = \Modules\Register\Models\Occupancy::bendHomesOf([$contact->id])->get($contact->id);
+            @endphp
+            <dt class="text-bend-soft">Postal address</dt><dd class="whitespace-pre-line">{{ $contact->address ?? ($bendHome ? 'none, lives at '.$bendHome.' at Bend' : 'none') }}</dd>
+            <dt class="text-bend-soft">Address for service</dt><dd class="whitespace-pre-line">{{ $contact->address_for_service ?? ($contact->address ? 'none, the postal address is used' : 'none') }}</dd>
+        @endif
+        @if ($showStaff)
+            <dt class="text-bend-soft">Notes for staff</dt><dd class="whitespace-pre-line">{{ $contact->notes ?? 'none' }}</dd>
+        @endif
+    </dl>
+    @unless ($showContacts)
+        <p class="mt-3 text-sm text-bend-soft">Contact details are shown only to the person and to those whose access groups let them see contacts.</p>
+    @endunless
     </x-card>
     </x-collapsible-section>
 
