@@ -59,10 +59,9 @@
             <dt class="text-bend-soft">Mobile</dt><dd>{{ $contact->mobile ?? 'none' }}</dd>
             @php
                 // Where at Bend they live now (homes only, not visits), for an empty postal address.
-                $bendHomes = $occupancies->filter->isCurrentHome()
-                    ->map(fn ($o) => 'Lot '.$o->household->lot->lot_no.', '.$o->household->label)->unique()->values();
+                $bendHome = \Modules\Register\Models\Occupancy::bendHomesOf([$contact->id])->get($contact->id);
             @endphp
-            <dt class="text-bend-soft">Postal address</dt><dd class="whitespace-pre-line">{{ $contact->address ?? ($bendHomes->isNotEmpty() ? 'none, lives at '.$bendHomes->join(' and ').' at Bend' : 'none') }}</dd>
+            <dt class="text-bend-soft">Postal address</dt><dd class="whitespace-pre-line">{{ $contact->address ?? ($bendHome ? 'none, lives at '.$bendHome.' at Bend' : 'none') }}</dd>
             <dt class="text-bend-soft">Address for service</dt><dd class="whitespace-pre-line">{{ $contact->address_for_service ?? ($contact->address ? 'none, the postal address is used' : 'none') }}</dd>
         @endif
         @if ($showStaff)
