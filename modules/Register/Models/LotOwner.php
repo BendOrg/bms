@@ -97,10 +97,10 @@ class LotOwner extends Model
         });
     }
 
-    /** A change to the agent alone says so; the text itself is in the entry's before and after values. */
+    /** A change to the agent alone says so; the old and new agency are in the entry's before and after values. */
     public function auditSummary(string $action): string
     {
-        if ($action === 'update' && array_keys(array_diff_key($this->getChanges(), ['updated_at' => 1])) === ['agent']) {
+        if ($action === 'update' && array_keys(array_diff_key($this->getChanges(), ['updated_at' => 1])) === ['agent_contact_id']) {
             return 'Agent changed for lot owner #'.$this->getKey();
         }
 
@@ -127,5 +127,11 @@ class LotOwner extends Model
     public function contact(): BelongsTo
     {
         return $this->belongsTo(Contact::class);
+    }
+
+    /** The agency that receives notices for this owner, if any. @return BelongsTo<Contact, $this> */
+    public function agency(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class, 'agent_contact_id');
     }
 }

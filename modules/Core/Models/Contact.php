@@ -87,7 +87,8 @@ class Contact extends Authenticatable
 
     /**
      * "First Last", or "Organisation (First Last)" for an organisation, whose names are
-     * the person we write to. Read only. @return Attribute<string, never>
+     * the person we write to; an organisation without such a person is its name alone.
+     * Read only. @return Attribute<string, never>
      */
     protected function name(): Attribute
     {
@@ -98,7 +99,11 @@ class Contact extends Authenticatable
             $person = trim(($attributes['first_name'] ?? '').' '.($attributes['last_name'] ?? ''));
             $organisation = trim((string) ($attributes['organisation_name'] ?? ''));
 
-            return $organisation === '' ? $person : "{$organisation} ({$person})";
+            if ($organisation === '') {
+                return $person;
+            }
+
+            return $person === '' ? $organisation : "{$organisation} ({$person})";
         });
     }
 
@@ -133,6 +138,12 @@ class Contact extends Authenticatable
         $postal = trim((string) $this->address);
 
         return $postal !== '' ? $postal : null;
+    }
+
+    /** An agency as the lot page shows it: "Bellingen Realty (Jo Smith), 2 Hyde St", leaving out what is blank. */
+    public function agencyLine(): string
+    {
+        return implode(', ', array_filter([$this->name, $this->serviceAddress() ?? ''], fn (string $part) => $part !== ''));
     }
 
     /** Whether the person gave an address for service of their own, apart from the postal address. */

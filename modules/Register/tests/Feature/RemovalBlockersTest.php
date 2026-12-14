@@ -13,6 +13,7 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Register\Moves;
 use Modules\WorkHours\Models\Entry;
 
 uses(RefreshDatabase::class);
@@ -66,6 +67,23 @@ it('blocks the owner who receives the invoice for a lot', function () {
     expect($owner->fresh()->receives_invoice)->toBeTrue()
         ->and(rbBlockersOf($owner->contact)['invoice-recipient'])->toBe('Receives the invoice for Lot 12')
         ->and(rbWayThroughOf($owner->contact, 'invoice-recipient'))->toBe('Choose another owner of that lot to receive it');
+});
+
+it('blocks an agency acting for an owner or a household, but not one whose links are past', function () {
+    $agency = Contact::factory()->organisation('Made-up Realty')->create();
+    LotOwner::factory()->create(['lot_id' => Lot::factory()->create(['lot_no' => '12'])->id, 'agent_contact_id' => $agency->id]);
+    $messages = collect(app(PersonalDataRegistry::class)->blockers($agency))->where('key', 'current-agent')->pluck('message')->all();
+    expect($messages)->toBe(['Agent for Lot 12'])->and(rbWayThroughOf($agency, 'current-agent'))->toBe('Choose another agency there first');
+
+    $household = Household::factory()->create(['label' => 'Upstairs']);
+    app(Moves::class)->recordHouseholdAgent($household, $agency, '2027-01-01');
+    $messages = collect(app(PersonalDataRegistry::class)->blockers($agency))->where('key', 'current-agent')->pluck('message')->all();
+    expect($messages)->toBe(['Agent for Lot 12', 'Agent for Upstairs']);
+
+    $past = Contact::factory()->organisation('Old Realty')->create();
+    LotOwner::factory()->create(['agent_contact_id' => $past->id, 'owned_to' => '2027-01-01']);
+    app(Moves::class)->recordHouseholdAgent($household, $past, '2020-01-01');
+    expect(rbBlockersOf($past))->not->toHaveKey('current-agent');
 });
 
 it('blocks a carer, naming the person they care for', function () {

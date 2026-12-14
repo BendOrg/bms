@@ -3,6 +3,7 @@
 namespace Modules\Register\Seeders;
 
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\Contact;
@@ -14,6 +15,7 @@ use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\Household;
+use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
@@ -25,7 +27,8 @@ use RuntimeException;
  * A made-up register: 12 lots, about 30 contacts, households, current and past
  * occupancies, two groups, agreements and one open final account. It adds 20 made-up resident log-ins and gives them and some of
  * Core's seeded log-ins a phone and a home, so every starter access group can be tried.
- * It also adds a tenant with no email and an off-site carer, an organisation sharing its contact person's email, and a leaving user.
+ * It also adds a tenant with no email and an off-site carer, an organisation sharing its contact person's email, two agencies
+ * (one managing the co-op's tenancy, one receiving notices for the co-op as owner), and a leaving user.
  * Run CoreSeeder first. Skips when lots already exist.
  */
 class RegisterSeeder extends Seeder
@@ -132,6 +135,18 @@ class RegisterSeeder extends Seeder
         $coopTenant = $this->made('Coop', 'Placeholder');
         $this->occupy($coopTenant, $households['21Main'], 'tenant', '2025-01-10');
         $this->owns($lots['21'], $org, '2020-01-01');
+
+        // Two made-up agencies: one manages the co-op's tenancy, one receives notices for the co-op as owner.
+        $managing = $this->agency('Made-up Realty', 'Jo', 'Example', '2 Example St, Bellingen NSW 2454');
+        $householdAgent = new HouseholdAgent;
+        $householdAgent->household_id = $households['21Main']->id;
+        $householdAgent->agent_contact_id = $managing->id;
+        $householdAgent->applies_from = '2025-01-10';
+        $householdAgent->save();
+        $notices = $this->agency('Made-up Strata Agents', null, null, 'PO Box 1, Bellingen NSW 2454');
+        $coopOwnership = LotOwner::query()->where('lot_id', $lots['21']->id)->firstOrFail();
+        $coopOwnership->agent_contact_id = $notices->id;
+        $coopOwnership->save();
 
         $visitor = $this->made('Visitor', 'Fiction');
         $this->occupy($visitor, $homes[1], 'visitor', '2026-11-20', expectedUntil: '2026-12-20');
@@ -269,6 +284,22 @@ class RegisterSeeder extends Seeder
         $occupancy->save();
 
         return $occupancy;
+    }
+
+    /** A made-up agency: an organisation contact, with or without a contact person. */
+    private function agency(string $name, ?string $first, ?string $last, string $serviceAddress): Contact
+    {
+        $agency = new Contact;
+        $agency->organisation_name = $name;
+        $agency->first_name = $first;
+        $agency->last_name = $last;
+        $agency->address_for_service = $serviceAddress;
+        $agency->phone = $this->nextPhone();
+        $agency->email = Str::slug($name, '.').'@example.test';
+        $agency->login = LoginKind::None;
+        $agency->save();
+
+        return $agency;
     }
 
     private function owns(Lot $lot, Contact $contact, string $from): void

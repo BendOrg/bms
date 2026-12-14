@@ -19,9 +19,11 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Models\Household;
+use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\OwnerChange;
+use Modules\Register\Register\Agencies;
 use Modules\Register\Register\Moves;
 use Modules\Register\Register\OwnerTenancies;
 use Modules\Register\Register\RoleHelp;
@@ -89,7 +91,8 @@ class OwnerTenancyController extends Controller
             'household_id' => $households->count() === 1 ? ['nullable'] : ['required', 'integer', Rule::in($households->pluck('id')->all())],
             'moved_in' => ['required', 'date_format:Y-m-d', "before_or_equal:{$latest}"],
             'expected_until' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:moved_in'],
-            'household_agent' => ['nullable', 'string', 'max:500'],
+            // A listed agency's id; Moves checks it is on the list.
+            'household_agency' => ['nullable', 'string', 'max:20'],
             ...($known === null ? [
                 'first_name' => ['required', 'string', 'max:100'],
                 'last_name' => ['required', 'string', 'max:100'],
@@ -127,7 +130,7 @@ class OwnerTenancyController extends Controller
             'role' => 'tenant',
             'moved_in' => $data['moved_in'],
             'expected_until' => $data['expected_until'] ?? null,
-            'household_agent' => $data['household_agent'] ?? null,
+            'household_agency' => $data['household_agency'] ?? null,
         ];
 
         try {
@@ -149,6 +152,12 @@ class OwnerTenancyController extends Controller
 
                 [$occupancy] = $this->moves->moveIn($household, $moveIn, false);
                 OwnerChange::record($lot, $owner, 'moved_in', $occupancy, $occupancy->contact);
+                // A managing agent picked on the way in is a change to the household of its own.
+                if (trim((string) ($moveIn['household_agency'] ?? '')) !== '') {
+                    $agency = HouseholdAgent::current()->where('household_id', $household->id)
+                        ->whereDate('applies_from', $moveIn['moved_in'])->with('agency')->sole()->agency;
+                    OwnerChange::record($lot, $owner, 'managing_agent', null, $agency, $household);
+                }
 
                 return $occupancy;
             }, 3);
@@ -158,8 +167,8 @@ class OwnerTenancyController extends Controller
                 return $this->again($lot, $households, $email, $known, $request, []);
             }
             // Only the household's own agent message may speak: it names nobody else.
-            if (isset($e->errors()['household_agent'])) {
-                return $this->again($lot, $households, $email, $known, $request, $e->errors()['household_agent']);
+            if (isset($e->errors()['household_agency'])) {
+                return $this->again($lot, $households, $email, $known, $request, $e->errors()['household_agency']);
             }
             $occupancy = null;
         }
@@ -398,6 +407,7 @@ class OwnerTenancyController extends Controller
             'person' => $person === null ? null : ['name' => $person->name, 'address' => $person->address_for_service],
             'input' => $input,
             'formErrors' => $errors,
+            'agencies' => app(Agencies::class)->list(),
             'settingError' => $settingError,
             'roleHelp' => $roleHelp,
             'today' => $this->moves->today(),

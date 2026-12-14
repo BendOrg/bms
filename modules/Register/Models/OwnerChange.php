@@ -20,6 +20,9 @@ class OwnerChange extends Model
         'moved_out' => 'Moved a tenant out',
         'withdrew' => 'Withdrew a tenant stay or a managing agent record',
         'managing_agent' => 'Changed a managing agent',
+        'owner_agent' => "Changed an owner's agent",
+        'added_agency' => 'Added an agency',
+        'edited_agency' => "Changed an agency's details",
         'looked_up' => 'Looked up an email',
         'refused' => 'Was refused a look-up',
     ];

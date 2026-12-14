@@ -23,7 +23,7 @@
                             <td>{{ $owner->owned_from->format('j M Y') }}</td>
                             <td>@include('register::roll._address', ['contact' => $owner->contact, 'bendHome' => $bendHomes[$owner->contact_id] ?? null])</td>
                             <td>{{ $owner->contact->email }}</td>
-                            <td>{{ $owner->agent }}</td>
+                            <td>@if ($owner->agency){{ $owner->agency->name }}<br>@include('register::roll._address', ['contact' => $owner->agency, 'bendHome' => null])@endif</td>
                         </tr>
                     @endforeach
                     @foreach ($tenants[$lot->id] ?? [] as $stay)
@@ -33,7 +33,8 @@
                             <td>{{ $stay->moved_in->format('j M Y') }}</td>
                             <td>@include('register::roll._address', ['contact' => $stay->contact, 'bendHome' => $bendHomes[$stay->contact_id] ?? null])</td>
                             <td></td>
-                            <td>{{ $stay->household->agentOn($today)?->agent }}</td>
+                            @php($agency = $stay->household->agentOn($today)?->agency)
+                            <td>@if ($agency){{ $agency->name }}<br>@include('register::roll._address', ['contact' => $agency, 'bendHome' => null])@endif</td>
                         </tr>
                     @endforeach
                     @if (empty($owners[$lot->id]) && empty($tenants[$lot->id]))

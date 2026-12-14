@@ -85,7 +85,7 @@ function sweepParameters(Contact $actor): array
         'choice' => CurrencyChoice::factory()->create(['lot_owner_id' => $owner->id])->id,
         'finalAccount' => $final->id,
         'household' => $household->id,
-        'agent' => tap(new HouseholdAgent(['household_id' => $household->id, 'agent' => 'Made-up Realty', 'applies_from' => '2027-01-01']))->save()->id,
+        'agent' => tap(new HouseholdAgent(['household_id' => $household->id, 'applies_from' => '2027-01-01']))->save()->id,
         'row' => ElectricityAgreement::factory()->create(['household_id' => $household->id])->id,
         'owner' => $owner->id,
         'lot' => $owner->lot_id,

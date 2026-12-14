@@ -25,6 +25,7 @@ use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Register\Agencies;
 
 /**
  * The Contacts pages: one record per person or organisation. The list and a contact's page, and the
@@ -98,6 +99,8 @@ class ContactController extends Controller
             // The log-in and the notes are for staff.
             'showStaff' => Gate::allows('view-contacts'),
             'removalPanel' => RemovalController::panel($contact, $viewer),
+            // Where an agency acts as an agent today or from a later date.
+            'agentFor' => $contact->isOrganisation() && Gate::allows('view-register') ? app(Agencies::class)->currentLinks($contact) : null,
         ]);
     }
 
@@ -114,7 +117,7 @@ class ContactController extends Controller
         $data = $this->validated($request, null);
 
         // Families have namesakes: warn once, with a link, and save on the second submit.
-        if (! $request->boolean('confirm_duplicate')) {
+        if (! $request->boolean('confirm_duplicate') && $data['first_name'] !== null && $data['last_name'] !== null) {
             $namesakes = Contact::current()
                 ->where('first_name', $data['first_name'])->where('last_name', $data['last_name'])
                 ->orderBy('id')->get();
@@ -286,6 +289,15 @@ class ContactController extends Controller
             ->orderBy('last_name')->orderBy('first_name')->get();
     }
 
+    /** Whether the contact has an unwithdrawn ownership that has not ended. */
+    private function ownsALot(Contact $contact): bool
+    {
+        $today = now()->timezone('Australia/Sydney')->toDateString();
+
+        return LotOwner::current()->where('contact_id', $contact->id)
+            ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $today))->exists();
+    }
+
     /** Why the person cannot become an organisation: a carer link that has not ended, or a stay that has not. */
     private function organisationProblem(Contact $contact): ?string
     {
@@ -308,6 +320,13 @@ class ContactController extends Controller
     /** @return array<string, mixed> */
     private function validated(Request $request, ?Contact $contact): array
     {
+        // An organisation, such as an agency, may have no contact person; a person needs both names. So does an
+        // organisation that owns a lot today: its invoices go to that person.
+        $organisation = $request->exists('organisation_name')
+            ? trim((string) $request->input('organisation_name')) !== ''
+            : (bool) $contact?->isOrganisation();
+        $namesOptional = $organisation && ! ($contact !== null && $this->ownsALot($contact));
+        $nameRule = $namesOptional ? 'nullable' : 'required';
         $data = $request->validate([
             'organisation_name' => ['nullable', 'string', 'max:120', function (string $attribute, mixed $value, Closure $fail) use ($contact) {
                 // The person behind an organisation logs in as themselves, so a contact with a log-in is never one.
@@ -324,8 +343,8 @@ class ContactController extends Controller
                     }
                 }
             }],
-            'first_name' => ['required', 'string', 'max:100'],
-            'last_name' => ['required', 'string', 'max:100'],
+            'first_name' => [$nameRule, 'string', 'max:100'],
+            'last_name' => [$nameRule, 'string', 'max:100'],
             // Contacts without a log-in may share an email; a log-in's email changes through ChangeLoginEmail.
             'email' => ['nullable', 'email', 'max:255', new LoginEmailRule($contact)],
             'phone' => ['nullable', 'string', 'max:50'],
@@ -341,7 +360,8 @@ class ContactController extends Controller
 
         $out = [];
         foreach (['first_name', 'last_name'] as $key) {
-            $out[$key] = trim($data[$key]);
+            $value = trim((string) ($data[$key] ?? ''));
+            $out[$key] = $namesOptional && $value === '' ? null : $value;
         }
         // An edit leaves alone any field the form did not send.
         foreach (['organisation_name', 'email', 'phone', 'mobile', 'address', 'address_for_service', 'notes'] as $key) {
@@ -353,7 +373,7 @@ class ContactController extends Controller
             $out[$key] = $value === '' ? null : ($key === 'email' ? Str::lower($value) : $value);
         }
 
-        if ($out['first_name'] === '' || $out['last_name'] === '') {
+        if (! $namesOptional && ($out['first_name'] === '' || $out['last_name'] === '')) {
             throw ValidationException::withMessages(['first_name' => 'First and last name are needed.']);
         }
 

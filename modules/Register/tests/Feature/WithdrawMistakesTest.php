@@ -140,7 +140,7 @@ it('drops withdrawn entries from the lot page, the overview, the CSV and what a 
 
     $this->get("/register/lots/{$household->lot_id}")->assertOk()
         ->assertDontSee('Mistaken')->assertDontSee('Wrongowner')->assertDontSee('Electricity Agreement v1, signed by')
-        ->assertSee('no Electricity Agreement: nobody receives the bills');
+        ->assertSeeTextInOrder(['Electricity Agreement', 'not signed', 'Nobody receives the bills']);
     $this->get('/register')->assertDontSee('Mistaken')->assertDontSee('Wrongowner');
     expect($this->get('/register/residents.csv')->streamedContent())->not->toContain('Mistaken');
     expect($where->visibleLotIds($login->fresh()))->toBe([]);

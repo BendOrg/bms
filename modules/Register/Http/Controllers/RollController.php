@@ -22,7 +22,7 @@ class RollController extends Controller
             ->whereIn('lot_id', $lots->pluck('id'))
             ->where('owned_from', '<=', $today)
             ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $today))
-            ->with('contact')->orderBy('owned_from')->orderBy('id')->get()
+            ->with(['contact', 'agency'])->orderBy('owned_from')->orderBy('id')->get()
             ->groupBy('lot_id');
 
         $tenants = Occupancy::current()
@@ -30,7 +30,7 @@ class RollController extends Controller
             ->where('moved_in', '<=', $today)
             ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today))
             ->whereHas('household', fn ($q) => $q->current()->whereIn('lot_id', $lots->pluck('id')))
-            ->with(['contact', 'household.agents'])->orderBy('moved_in')->orderBy('id')->get()
+            ->with(['contact', 'household.agents.agency'])->orderBy('moved_in')->orderBy('id')->get()
             ->groupBy(fn (Occupancy $o) => $o->household->lot_id);
 
         return view('register::roll.index', [

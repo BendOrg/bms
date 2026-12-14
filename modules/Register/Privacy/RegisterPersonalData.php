@@ -12,6 +12,7 @@ use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Register\Agencies;
 
 /** What the register holds about a person: where they live, what they own, whom they care for, which groups they convene. */
 class RegisterPersonalData implements PersonalData
@@ -32,6 +33,8 @@ class RegisterPersonalData implements PersonalData
         $references = [
             new ContactReference('group_memberships', 'contact_id', ContactReference::KEPT),
             new ContactReference('lot_owners', 'contact_id', ContactReference::KEPT),
+            new ContactReference('lot_owners', 'agent_contact_id', ContactReference::KEPT),
+            new ContactReference('household_agents', 'agent_contact_id', ContactReference::KEPT),
             new ContactReference('occupancies', 'contact_id', ContactReference::KEPT),
             new ContactReference('electricity_agreements', 'contact_id', ContactReference::KEPT),
             new ContactReference('policy_signatures', 'contact_id', ContactReference::KEPT),
@@ -79,6 +82,17 @@ class RegisterPersonalData implements PersonalData
         $convened = GroupMembership::current()->where('contact_id', $c->id)->where('group_role', 'convenor')->with('group')->get();
         foreach ($convened as $membership) {
             $blockers[] = new Blocker('convenor', 'Convenor of '.$membership->group->label(), 'Choose another convenor');
+        }
+
+        // An agency acting for an owner or a household today, or from a later date, is replaced there first.
+        if ($c->isOrganisation()) {
+            $links = app(Agencies::class)->currentLinks($c);
+            foreach ($links['owners'] as $ownership) {
+                $blockers[] = new Blocker('current-agent', 'Agent for Lot '.$ownership->lot->lot_no, 'Choose another agency there first');
+            }
+            foreach ($links['households'] as $record) {
+                $blockers[] = new Blocker('current-agent', 'Agent for '.$record->household->label, 'Choose another agency there first');
+            }
         }
 
         return $blockers;

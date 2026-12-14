@@ -6,6 +6,7 @@ use Modules\Core\Models\Contact;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\HouseholdAgent;
+use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\PolicySignature;
 use Modules\Register\Register\Moves;
@@ -342,17 +343,30 @@ it('asks for the role help with the chosen move-in date', function () {
         ->assertSee("hx-include=\"[name='role']\"", false);
 });
 
+/** The agency of that name, made once and linked to an ownership elsewhere, so it is on the list. */
+function movingAgency(string $name, ?string $address = null): Contact
+{
+    $found = Contact::query()->where('organisation_name', $name)->first();
+    if ($found !== null) {
+        return $found;
+    }
+    $agency = Contact::factory()->organisation($name)->create(['first_name' => '', 'last_name' => '', 'address_for_service' => $address]);
+    LotOwner::factory()->create(['agent_contact_id' => $agency->id]);
+
+    return $agency;
+}
+
 it('records the household agent from the moving-in date when a tenant moves in', function () {
     movingUser('admin-team');
     movingRolesOwing();
     $household = Household::factory()->create();
 
-    $this->post("/register/households/{$household->id}/move-in", newPersonForm(['role' => 'tenant', 'moved_in' => '2027-02-01', 'household_agent' => ' Bellingen Realty ']))
+    $this->post("/register/households/{$household->id}/move-in", newPersonForm(['role' => 'tenant', 'moved_in' => '2027-02-01', 'household_agency' => (string) movingAgency('Bellingen Realty')->id]))
         ->assertSessionHasNoErrors();
 
     $records = HouseholdAgent::query()->where('household_id', $household->id)->get();
     expect($records)->toHaveCount(1)
-        ->and($records->first()->agent)->toBe('Bellingen Realty')
+        ->and($records->first()->agency->organisation_name)->toBe('Bellingen Realty')
         ->and($records->first()->applies_from->toDateString())->toBe('2027-02-01');
 });
 
@@ -360,11 +374,11 @@ it('refuses a household agent on move-in when the household already has one', fu
     movingUser('admin-team');
     movingRolesOwing();
     $household = Household::factory()->create();
-    app(Moves::class)->recordHouseholdAgent($household, 'First Realty', '2020-01-01');
+    app(Moves::class)->recordHouseholdAgent($household, movingAgency('First Realty'), '2020-01-01');
 
     $this->from("/register/households/{$household->id}/move-in")
-        ->post("/register/households/{$household->id}/move-in", newPersonForm(['role' => 'tenant', 'moved_in' => '2027-02-01', 'household_agent' => 'Second Realty']))
-        ->assertSessionHasErrors(['household_agent' => 'This household already has a managing agent. Change it on the lot page.']);
+        ->post("/register/households/{$household->id}/move-in", newPersonForm(['role' => 'tenant', 'moved_in' => '2027-02-01', 'household_agency' => (string) movingAgency('Second Realty')->id]))
+        ->assertSessionHasErrors(['household_agency' => 'This household already has a managing agent. Change it on the lot page.']);
 
     expect(HouseholdAgent::query()->where('household_id', $household->id)->count())->toBe(1)
         ->and(Occupancy::query()->where('household_id', $household->id)->exists())->toBeFalse();
@@ -374,13 +388,13 @@ it('offers the field and records the agent when the household\'s latest record i
     movingUser('admin-team');
     movingRolesOwing();
     $household = Household::factory()->create();
-    app(Moves::class)->recordHouseholdAgent($household, 'Old Realty', '2020-01-01');
+    app(Moves::class)->recordHouseholdAgent($household, movingAgency('Old Realty'), '2020-01-01');
     app(Moves::class)->recordHouseholdAgent($household, null, '2021-01-01');
 
-    $this->get("/register/households/{$household->id}/move-in")->assertOk()->assertSee('name="household_agent"', false);
-    $this->post("/register/households/{$household->id}/move-in", newPersonForm(['role' => 'tenant', 'moved_in' => '2027-02-01', 'household_agent' => 'New Realty']))
+    $this->get("/register/households/{$household->id}/move-in")->assertOk()->assertSee('name="household_agency"', false);
+    $this->post("/register/households/{$household->id}/move-in", newPersonForm(['role' => 'tenant', 'moved_in' => '2027-02-01', 'household_agency' => (string) movingAgency('New Realty')->id]))
         ->assertSessionHasNoErrors();
-    expect($household->fresh()->agentOn('2027-02-01')->agent)->toBe('New Realty');
+    expect($household->fresh()->agentOn('2027-02-01')->agency->organisation_name)->toBe('New Realty');
 });
 
 it('refuses a household agent on move-in when a "none" record already has that date', function () {
@@ -390,8 +404,8 @@ it('refuses a household agent on move-in when a "none" record already has that d
     app(Moves::class)->recordHouseholdAgent($household, null, '2027-02-01');
 
     $this->from("/register/households/{$household->id}/move-in")
-        ->post("/register/households/{$household->id}/move-in", newPersonForm(['role' => 'tenant', 'moved_in' => '2027-02-01', 'household_agent' => 'New Realty']))
-        ->assertSessionHasErrors('household_agent');
+        ->post("/register/households/{$household->id}/move-in", newPersonForm(['role' => 'tenant', 'moved_in' => '2027-02-01', 'household_agency' => (string) movingAgency('New Realty')->id]))
+        ->assertSessionHasErrors('household_agency');
     expect(Occupancy::query()->where('household_id', $household->id)->exists())->toBeFalse();
 });
 
@@ -400,7 +414,7 @@ it('records the household agent for a family move-in too', function () {
     movingRolesOwing();
     $household = Household::factory()->create();
 
-    $this->post("/register/households/{$household->id}/move-in", newPersonForm(['role' => 'family', 'moved_in' => '2027-02-01', 'household_agent' => 'Family Realty']))
+    $this->post("/register/households/{$household->id}/move-in", newPersonForm(['role' => 'family', 'moved_in' => '2027-02-01', 'household_agency' => (string) movingAgency('Family Realty')->id]))
         ->assertSessionHasNoErrors();
-    expect($household->fresh()->agentOn('2027-02-01')->agent)->toBe('Family Realty');
+    expect($household->fresh()->agentOn('2027-02-01')->agency->organisation_name)->toBe('Family Realty');
 });

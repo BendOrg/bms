@@ -96,7 +96,7 @@ it('warns about a household with no Electricity Agreement and shows one that has
     Occupancy::factory()->create(['contact_id' => $payer->id, 'household_id' => $household->id, 'role' => 'tenant']);
     $version = PolicySignatures::firstElectricityVersion('2020-01-01');
 
-    $this->get("/register/lots/{$lot->id}")->assertSee('no Electricity Agreement signed by Made-up Payer');
+    $this->get("/register/lots/{$lot->id}")->assertSeeTextInOrder(['Electricity Agreement', 'not signed', 'Made-up Payer receives the bills and has not signed']);
 
     PolicySignature::factory()->create(['household_id' => $household->id, 'contact_id' => $payer->id, 'policy_version_id' => $version->id, 'signed_on' => '2024-03-03']);
     $this->get("/register/lots/{$lot->id}")->assertDontSee('no Electricity Agreement signed by')
@@ -149,13 +149,13 @@ it('records when the info pack was given, on the household\'s agreement row', fu
     expect(ElectricityAgreement::count())->toBe(2)
         ->and(ElectricityAgreement::pluck('version')->filter()->all())->toBe([])
         ->and(ElectricityAgreement::pluck('signed_on')->filter()->all())->toBe([]);
-    $this->get("/register/lots/{$household->lot_id}")->assertSee('Info pack given 4 Apr 2024');
+    $this->get("/register/lots/{$household->lot_id}")->assertSeeTextInOrder(['Info pack', 'Given 4 Apr 2024']);
 
     $newer = ElectricityAgreement::orderByDesc('id')->first();
     $this->post("/register/info-packs/{$newer->id}/withdraw", [])->assertSessionHasErrors('reason');
     $this->post("/register/info-packs/{$newer->id}/withdraw", ['reason' => 'Wrong date'])->assertSessionHasNoErrors();
     expect($newer->fresh()->withdrawal_reason)->toBe('Wrong date');
-    $this->get("/register/lots/{$household->lot_id}")->assertSee('Info pack given 3 Mar 2024');
+    $this->get("/register/lots/{$household->lot_id}")->assertSeeTextInOrder(['Info pack', 'Given 3 Mar 2024']);
     $this->post("/register/households/{$household->id}/info-pack", ['info_pack_given_on' => 'soon'])->assertSessionHasErrors('info_pack_given_on');
 });
 

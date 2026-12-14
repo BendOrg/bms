@@ -15,6 +15,7 @@ use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Register\Agencies;
 use Modules\Register\Register\Moves;
 use Modules\Register\Register\RoleHelp;
 
@@ -42,6 +43,7 @@ class OccupancyController extends Controller
             'settingError' => $settingError,
             'roleHelp' => $workHoursOn && $settingError === null ? RoleHelp::for($role, $on) : null,
             'selectedRole' => $role,
+            'agencies' => app(Agencies::class)->list(),
             'today' => $today,
             'latest' => $this->latestMoveIn(),
         ]);
@@ -66,11 +68,12 @@ class OccupancyController extends Controller
             'role' => ['required', Rule::in(array_keys(Occupancy::ROLES))],
             'moved_in' => ['required', 'date_format:Y-m-d', "before_or_equal:{$latest}"],
             'expected_until' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:moved_in'],
-            'household_agent' => ['nullable', 'string', 'max:500'],
+            // A listed agency's id; Moves checks it is on the list.
+            'household_agency' => ['nullable', 'string', 'max:20'],
         ], [
             'first_name.required_without' => 'Choose someone from the list, or type a first name.',
             'last_name.required_without' => 'Choose someone from the list, or type a last name.',
-            'household_agent.max' => 'The managing agent can be at most 500 characters.',
+            'household_agency.max' => 'Choose an agency from the list.',
             'role.required' => 'Choose how they live here.',
             'role.in' => 'Choose how they live here.',
             'moved_in.required' => 'Give the moving-in date as year-month-day.',
