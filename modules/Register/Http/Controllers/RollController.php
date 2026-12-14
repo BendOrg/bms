@@ -30,13 +30,14 @@ class RollController extends Controller
             ->where('moved_in', '<=', $today)
             ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today))
             ->whereHas('household', fn ($q) => $q->current()->whereIn('lot_id', $lots->pluck('id')))
-            ->with(['contact', 'household'])->orderBy('moved_in')->orderBy('id')->get()
+            ->with(['contact', 'household.agents'])->orderBy('moved_in')->orderBy('id')->get()
             ->groupBy(fn (Occupancy $o) => $o->household->lot_id);
 
         return view('register::roll.index', [
             'lots' => $lots,
             'owners' => $owners,
             'tenants' => $tenants,
+            'today' => $today,
             'printedOn' => now()->timezone('Australia/Sydney')->format('j M Y'),
         ]);
     }

@@ -6,6 +6,7 @@ use Modules\Register\Http\Controllers\CarerLinkController;
 use Modules\Register\Http\Controllers\ContactController;
 use Modules\Register\Http\Controllers\ContactLoginController;
 use Modules\Register\Http\Controllers\FinalAccountController;
+use Modules\Register\Http\Controllers\HouseholdAgentController;
 use Modules\Register\Http\Controllers\HouseholdController;
 use Modules\Register\Http\Controllers\LotController;
 use Modules\Register\Http\Controllers\MyDetailsController;
@@ -53,6 +54,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/register/households/{household}/edit', [HouseholdController::class, 'edit'])->whereNumber('household');
     Route::patch('/register/households/{household}/edit', [HouseholdController::class, 'update'])->whereNumber('household');
     Route::post('/register/households/{household}/signatures', [HouseholdController::class, 'signature'])->whereNumber('household');
+    Route::post('/register/households/{household}/managing-agent', [HouseholdAgentController::class, 'store'])->whereNumber('household');
     Route::post('/register/households/{household}/info-pack', [HouseholdController::class, 'infoPack'])->whereNumber('household');
 
     Route::get('/register/households/{household}/move-in', [OccupancyController::class, 'moveInForm'])->whereNumber('household');
@@ -93,6 +95,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/my-lots/{lot}/stays/{occupancy}/move-out', [OwnerTenancyController::class, 'moveOutForm'])->whereNumber(['lot', 'occupancy']);
     Route::post('/my-lots/{lot}/stays/{occupancy}/move-out', [OwnerTenancyController::class, 'moveOut'])->whereNumber(['lot', 'occupancy']);
     Route::post('/my-lots/{lot}/stays/{occupancy}/managing-agent', [OwnerTenancyController::class, 'managingAgent'])->whereNumber(['lot', 'occupancy']);
+    Route::post('/my-lots/{lot}/households/{household}/managing-agent', [HouseholdAgentController::class, 'storeForOwner'])->whereNumber(['lot', 'household']);
     Route::post('/my-lots/{lot}/stays/{occupancy}/withdraw', [OwnerTenancyController::class, 'withdraw'])->whereNumber(['lot', 'occupancy']);
 
     Route::get('/register/role-help', [OccupancyController::class, 'roleHelp']);

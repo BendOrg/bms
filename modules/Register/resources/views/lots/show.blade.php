@@ -140,6 +140,25 @@
             @endcan
         </p>
 
+        @php
+            $agentNow = $household->agentOn($today);
+        @endphp
+        @if ($seesAgents)
+            <p class="mb-2 text-sm">
+                @if ($agentNow?->agent)
+                    Managing agent: {{ $agentNow->agent }} (since {{ $agentNow->applies_from->format('j M Y') }})
+                @else
+                    <span class="text-bend-soft">No managing agent</span>
+                @endif
+            </p>
+        @endif
+        @if ($seesAgents && (Gate::allows('edit-register') || $ownerControls))
+            @include('register::partials.agent-form', [
+                'action' => Gate::allows('edit-register') ? "/register/households/{$household->id}/managing-agent" : "/my-lots/{$lot->id}/households/{$household->id}/managing-agent",
+                'field' => 'agent', 'label' => 'Managing agent', 'value' => $agentNow?->agent, 'date' => $today,
+            ])
+        @endif
+
         <x-table>
             <thead><tr><th>Name</th><th>As</th><th>Moved in</th><th>Moved out</th><th></th></tr></thead>
             <tbody>

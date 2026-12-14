@@ -31,7 +31,7 @@ class LotController extends Controller
 
         $households = Household::current()
             ->where('lot_id', $lot->id)
-            ->with(['occupancies.contact', 'electricityAgreements'])
+            ->with(['occupancies.contact', 'electricityAgreements', 'agents'])
             ->get()
             ->sortBy('label', SORT_NATURAL)
             ->values();

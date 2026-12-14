@@ -14,6 +14,7 @@ use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
+use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Occupancy;
 
 /**
@@ -125,6 +126,29 @@ class Moves
             $occupancy->save();
 
             return $occupancy;
+        }, 3);
+    }
+
+    /**
+     * Record the household's managing agent from a date; blank means none from then. A new record ends the
+     * one before it, which is not changed. Refused when the household already has a record from that date.
+     */
+    public function recordHouseholdAgent(Household $household, ?string $agent, string $from): HouseholdAgent
+    {
+        return DB::transaction(function () use ($household, $agent, $from) {
+            // One record at a time per household, so two at once cannot both take the same date.
+            Household::query()->lockForUpdate()->findOrFail($household->id);
+            if (HouseholdAgent::current()->where('household_id', $household->id)->whereDate('applies_from', $from)->exists()) {
+                throw ValidationException::withMessages(['applies_from' => 'This household already has a managing agent from that date. Withdraw it first.']);
+            }
+
+            $record = new HouseholdAgent;
+            $record->household_id = $household->id;
+            $record->agent = $this->blankToNull($agent);
+            $record->applies_from = $from;
+            $record->save();
+
+            return $record;
         }, 3);
     }
 

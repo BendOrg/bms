@@ -47,6 +47,25 @@ class Household extends Model
         return $this->hasMany(Occupancy::class)->whereNull('occupancies.withdrawn_at');
     }
 
+    /** @return HasMany<HouseholdAgent, $this> */
+    public function agents(): HasMany
+    {
+        return $this->hasMany(HouseholdAgent::class)->whereNull('household_agents.withdrawn_at');
+    }
+
+    /**
+     * The managing agent in force on a day (Y-m-d): the latest unwithdrawn record applying from then or
+     * earlier. Null when there is none; its agent is null when the record says "no managing agent".
+     * Uses the loaded relation when it was eager-loaded.
+     */
+    public function agentOn(string $ymd): ?HouseholdAgent
+    {
+        return $this->agents
+            ->filter(fn (HouseholdAgent $a) => $a->applies_from->toDateString() <= $ymd)
+            ->sortBy(fn (HouseholdAgent $a) => [$a->applies_from->toDateString(), $a->id])
+            ->last();
+    }
+
     /** @return HasMany<ElectricityAgreement, $this> */
     public function electricityAgreements(): HasMany
     {
