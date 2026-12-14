@@ -719,3 +719,27 @@ it('says where at Bend someone lives when they have no postal address', function
         ->assertSeeInOrder(['Postal address', 'none, lives at Lot 1, House 1 at Bend', 'Address for service', 'none']);
     $this->get("/contacts/{$visitor->id}")->assertOk()->assertDontSee('lives at Lot 1');
 });
+
+it('shows an organisation only the cards that fit an organisation', function () {
+    $this->actingAs(Contact::factory()->systemAdmin()->inGroup('admin-team')->create());
+    $agency = Contact::factory()->organisation('Made-up Realty')->create();
+    $person = Contact::factory()->create();
+
+    $this->get("/contacts/{$agency->id}")->assertOk()->assertSee('id="details"', false)
+        ->assertDontSee('id="login"', false)->assertDontSee('id="homes"', false)->assertDontSee('id="groups"', false)
+        ->assertDontSee('id="carers"', false)->assertDontSeeText("Remove this person's data");
+    $this->get("/contacts/{$person->id}")->assertOk()
+        ->assertSee('id="login"', false)->assertSee('id="homes"', false)->assertSee('id="groups"', false)->assertSee('id="carers"', false);
+});
+
+it('keeps organisations out of groups', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    $agency = Contact::factory()->organisation('Made-up Realty')->create(['first_name' => 'Jo', 'last_name' => 'Example']);
+    $group = Group::factory()->create();
+
+    $this->get("/contacts/{$agency->id}/edit")->assertOk()->assertDontSee('name="groups[]"', false);
+    $this->patch("/contacts/{$agency->id}/edit", [
+        'organisation_name' => 'Made-up Realty', 'first_name' => 'Jo', 'last_name' => 'Example', 'groups' => [$group->id],
+    ])->assertSessionHasErrors(['groups' => 'An organisation cannot join a group.']);
+    expect($agency->memberships()->count())->toBe(0);
+});
