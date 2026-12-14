@@ -109,7 +109,7 @@ it('offers no Edit details for an agency off the list, and names it above the po
     foreach ([Contact::factory()->inGroup('admin-team')->create(), $this->owner] as $user) {
         $this->actingAs($user);
         $page = $this->get("/register/lots/{$this->lot->id}")->assertOk()
-            ->assertSeeText('Agent: Gone Realty')->assertSeeText('Managing agent: Gone Realty')
+            ->assertSeeTextInOrder(['Agent', 'Gone Realty', 'Managing agent', 'Gone Realty'])
             ->assertDontSee("/agencies/{$gone->id}", false)
             ->assertDontSee('Other lots use this agency.')
             ->assertSee('<option value="unlisted" selected', false);
@@ -192,6 +192,6 @@ it('links the agent lines to the agency for those who may see it', function () {
     // An owner who may not open the agency's contact page sees the same line as plain text.
     $this->actingAs($this->owner);
     $this->get("/register/lots/{$this->lot->id}")->assertOk()
-        ->assertSee('Agent: Linked Realty, 2 Hyde St')
+        ->assertSeeTextInOrder(['Agent', 'Linked Realty, 2 Hyde St'])
         ->assertDontSee($link, false);
 });

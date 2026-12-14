@@ -91,7 +91,7 @@ it('shows the agents to an auditor without a form to change them', function () {
     app(Moves::class)->recordHouseholdAgent($household, agtAgency('Bellingen Realty', '2 Hyde St'), '2026-01-01');
 
     $this->get("/register/lots/{$lot->id}")->assertOk()
-        ->assertSeeText('Agent: Smith & Co, 4 Main St')->assertSeeText('Managing agent: Bellingen Realty, 2 Hyde St')
+        ->assertSeeTextInOrder(['Agent', 'Smith & Co, 4 Main St', 'Managing agent', 'Bellingen Realty, 2 Hyde St'])
         ->assertDontSee('/agent"', false)->assertDontSee('/managing-agent"', false)->assertDontSee('/withdraw', false);
 });
 

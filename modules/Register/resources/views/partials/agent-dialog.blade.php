@@ -1,4 +1,4 @@
-{{-- Pick, add or clear an agent in a pop-up. Needs $id (the dialog's id), $title (the button and the heading),
+{{-- Pick, add or clear an agent in a pop-up. Needs $id (the dialog's id), $title (the heading, and the link unless $trigger names it),
      $action (the URL the form posts to), $agencies (Agencies::list()) and $current (the agency now, or null).
      With $date (a Y-m-d), an "Applies from" field starts at that day. $errorBag names the error bag (default
      "default"). A refused save comes back with old('dialog') naming this dialog: it opens again with the
@@ -12,7 +12,7 @@
     $unlisted = $current !== null && ! $agencies->contains('id', $current->id);
     $chosen = (string) $value('agency', $current === null ? '' : ($unlisted ? 'unlisted' : (string) $current->id));
 @endphp
-<button type="button" data-dialog-open="{{ $id }}" class="mb-1 inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light print:hidden">{{ $title }}</button>
+<button type="button" data-dialog-open="{{ $id }}" class="text-sm text-bend-teal underline hover:text-bend-teal-dark print:hidden">{{ $trigger ?? $title }}</button>
 <dialog id="{{ $id }}"{{ $reopen ? ' data-open-on-load' : '' }} aria-labelledby="{{ $id }}-title" class="m-auto w-full max-w-lg rounded-lg border border-bend-line bg-white p-5 text-left backdrop:bg-black/40">
     <h2 id="{{ $id }}-title" class="mb-3 text-lg font-semibold text-bend-teal-dark">{{ $title }}</h2>
     <form method="POST" action="{{ $action }}" class="flex flex-col gap-3">

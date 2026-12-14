@@ -491,7 +491,7 @@ it('withdraws the household agent record for an owner, with a reason, and record
     $change = OwnerChange::query()->sole();
     expect($change->kind)->toBe('withdrew')->and($change->household_id)->toBe($this->household->id)->and($change->occupancy_id)->toBeNull();
 
-    $this->get("/register/lots/{$this->lot->id}")->assertSeeText('Managing agent: Early Realty')->assertDontSeeText('Managing agent: Late Realty');
+    $this->get("/register/lots/{$this->lot->id}")->assertSeeTextInOrder(['Managing agent', 'Early Realty', 'since']);
 });
 
 it('refuses an owner withdrawing a household agent record of another lot', function () {

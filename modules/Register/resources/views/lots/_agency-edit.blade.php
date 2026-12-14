@@ -2,7 +2,6 @@
      other lot uses the agency; other owners see why not. Nothing for an agency off the list (withdrawn or
      awaiting removal). Needs $agency and $id (the edit dialog's id). --}}
 @if ($changesAgents && $agencies->contains('id', $agency->id))
-    <br>
     @if (! $ownerControls)
         @include('register::partials.agency-edit-dialog', ['id' => $id, 'action' => "/register/agencies/{$agency->id}", 'agency' => $agency, 'lot' => $lot->id])
     @elseif ($ownerMayEdit[$agency->id] ?? false)

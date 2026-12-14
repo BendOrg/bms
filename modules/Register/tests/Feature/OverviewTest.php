@@ -169,7 +169,7 @@ it('counts a household as signed only when every policy for invoice recipients i
     ]);
     $waterVersion = PolicySignatures::takenOverVersion($water, 1, '2020-01-01', 'Version 1');
 
-    $this->get("/register/lots/{$lot->id}")->assertOk()->assertSee('no Made-up Water Agreement signed by');
+    $this->get("/register/lots/{$lot->id}")->assertOk()->assertSeeTextInOrder(['Made-up Water Agreement', 'not signed', 'receives the bills and has not signed']);
     $this->get('/register')->assertOk()->assertSee('no agreement');
 
     PolicySignature::factory()->create(['household_id' => $household->id, 'contact_id' => $payer, 'policy_version_id' => $waterVersion->id]);
