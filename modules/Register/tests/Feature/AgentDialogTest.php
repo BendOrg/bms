@@ -109,7 +109,7 @@ it('offers no Edit details for an agency off the list, and names it above the po
     foreach ([Contact::factory()->inGroup('admin-team')->create(), $this->owner] as $user) {
         $this->actingAs($user);
         $page = $this->get("/register/lots/{$this->lot->id}")->assertOk()
-            ->assertSee('Agent: Gone Realty')->assertSee('Managing agent: Gone Realty')
+            ->assertSeeText('Agent: Gone Realty')->assertSeeText('Managing agent: Gone Realty')
             ->assertDontSee("/agencies/{$gone->id}", false)
             ->assertDontSee('Other lots use this agency.')
             ->assertSee('<option value="unlisted" selected', false);
@@ -176,4 +176,22 @@ it('lets an officer edit only a listed agency through the agency route', functio
     $this->post("/register/agencies/{$listed->id}", $fields + ['lot' => $this->lot->id])
         ->assertRedirect("/register/lots/{$this->lot->id}");
     expect($listed->fresh()->organisation_name)->toBe('Renamed');
+});
+
+it('links the agent lines to the agency for those who may see it', function () {
+    $agency = adListed('Linked Realty');
+    $this->ownership->agent_contact_id = $agency->id;
+    $this->ownership->save();
+    app(Moves::class)->recordHouseholdAgent($this->household, $agency, '2027-02-01');
+    $link = '<a href="/contacts/'.$agency->id.'"';
+
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    $page = $this->get("/register/lots/{$this->lot->id}")->assertOk()->getContent();
+    expect(substr_count($page, $link))->toBe(2);
+
+    // An owner who may not open the agency's contact page sees the same line as plain text.
+    $this->actingAs($this->owner);
+    $this->get("/register/lots/{$this->lot->id}")->assertOk()
+        ->assertSee('Agent: Linked Realty, 2 Hyde St')
+        ->assertDontSee($link, false);
 });

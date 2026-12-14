@@ -58,7 +58,7 @@
                         @endcan
                         @if (Gate::allows('view-register') || $ownerControls)
                             @if ($owner->agency)
-                                <br><span class="text-sm text-bend-soft">Agent: {{ $owner->agency->agencyLine() }}</span>
+                                <br><span class="text-sm text-bend-soft">Agent: @include('register::partials.agency-link', ['agency' => $owner->agency])</span>
                                 @unless ($past)
                                     @include('register::lots._agency-edit', ['agency' => $owner->agency, 'id' => "agency-edit-owner-{$owner->id}"])
                                 @endunless
@@ -158,7 +158,7 @@
         @if ($seesAgents)
             <div class="mb-2 text-sm">
                 @if ($agentNow?->agency)
-                    Managing agent: {{ $agentNow->agency->agencyLine() }} (since {{ $agentNow->applies_from->format('j M Y') }})
+                    Managing agent: @include('register::partials.agency-link', ['agency' => $agentNow->agency]) (since {{ $agentNow->applies_from->format('j M Y') }})
                     @include('register::lots._agency-edit', ['agency' => $agentNow->agency, 'id' => "agency-edit-household-{$household->id}"])
                 @else
                     <span class="text-bend-soft">No managing agent</span>
@@ -180,7 +180,7 @@
                 ])
             @endif
             @foreach ($household->agents->filter(fn ($a) => $a->applies_from->toDateString() > $today)->sortBy('applies_from') as $future)
-                <p class="mb-1 text-sm text-bend-soft">From {{ $future->applies_from->format('j M Y') }}: {{ $future->agency?->agencyLine() ?? 'no managing agent' }}</p>
+                <p class="mb-1 text-sm text-bend-soft">From {{ $future->applies_from->format('j M Y') }}: @if ($future->agency)@include('register::partials.agency-link', ['agency' => $future->agency])@else no managing agent @endif</p>
                 @include('register::partials.withdraw', [
                     'action' => Gate::allows('edit-register') ? "/register/household-agents/{$future->id}/withdraw" : "/my-lots/{$lot->id}/household-agents/{$future->id}/withdraw",
                     'what' => 'the managing agent record from '.$future->applies_from->format('j M Y'),
