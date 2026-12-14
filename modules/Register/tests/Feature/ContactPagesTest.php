@@ -731,3 +731,15 @@ it('shows an organisation only the cards that fit an organisation', function () 
     $this->get("/contacts/{$person->id}")->assertOk()
         ->assertSee('id="login"', false)->assertSee('id="homes"', false)->assertSee('id="groups"', false)->assertSee('id="carers"', false);
 });
+
+it('keeps organisations out of groups', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    $agency = Contact::factory()->organisation('Made-up Realty')->create(['first_name' => 'Jo', 'last_name' => 'Example']);
+    $group = Group::factory()->create();
+
+    $this->get("/contacts/{$agency->id}/edit")->assertOk()->assertDontSee('name="groups[]"', false);
+    $this->patch("/contacts/{$agency->id}/edit", [
+        'organisation_name' => 'Made-up Realty', 'first_name' => 'Jo', 'last_name' => 'Example', 'groups' => [$group->id],
+    ])->assertSessionHasErrors(['groups' => 'An organisation cannot join a group.']);
+    expect($agency->memberships()->count())->toBe(0);
+});

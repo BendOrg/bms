@@ -183,14 +183,22 @@ class ContactController extends Controller
             unset($data['email']);
         }
 
-        DB::transaction(function () use ($contact, $data, $groups, $newLoginEmail, $request, $changeEmail) {
+        // An organisation joins no group. One it is already in may stay, or be unticked to record that it left.
+        $ticked = array_map('intval', array_unique($groups['groups'] ?? []));
+        $organisationName = array_key_exists('organisation_name', $data) ? $data['organisation_name'] : $contact->organisation_name;
+        if ($organisationName !== null && $organisationName !== ''
+            && array_diff($ticked, $contact->memberships()->pluck('group_id')->all()) !== []) {
+            throw ValidationException::withMessages(['groups' => 'An organisation cannot join a group.']);
+        }
+
+        DB::transaction(function () use ($contact, $data, $ticked, $newLoginEmail, $request, $changeEmail) {
             // An instance save, so the audit entry keeps the before and after.
             $contact->forceFill($data);
             $contact->save();
             if ($newLoginEmail !== null) {
                 $changeEmail($contact, $newLoginEmail, $request->user());
             }
-            $contact->syncGroups(array_map('intval', array_unique($groups['groups'] ?? [])));
+            $contact->syncGroups($ticked);
         });
 
         // The invitation goes out after the commit above, so its outcome is known only now.

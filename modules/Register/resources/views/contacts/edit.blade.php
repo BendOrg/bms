@@ -18,7 +18,10 @@
             @if ($contact->hasLogin())
                 <p class="text-sm text-bend-soft">The email is also their log-in. A system admin can change it here only until they have set a password; the old address gets a notice. A system admin changes the log-in on their page.</p>
             @endif
-            @include('register::partials.groups-field', ['groups' => $groups, 'memberOf' => $memberOf])
+            {{-- An organisation joins no group; one it is still in shows, so it can be unticked. --}}
+            @if (! $contact->isOrganisation() || $memberOf !== [])
+                @include('register::partials.groups-field', ['groups' => $groups, 'memberOf' => $memberOf])
+            @endif
             <p class="text-sm text-bend-soft">Changes are kept in the audit trail with the old and new values.</p>
             <div class="flex gap-2">
                 <x-button>Save</x-button>
