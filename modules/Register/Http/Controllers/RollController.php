@@ -38,6 +38,9 @@ class RollController extends Controller
             'owners' => $owners,
             'tenants' => $tenants,
             'today' => $today,
+            'bendHomes' => Occupancy::bendHomesOf(
+                $owners->flatten()->pluck('contact_id')->merge($tenants->flatten()->pluck('contact_id'))->unique()
+            ),
             'printedOn' => now()->timezone('Australia/Sydney')->format('j M Y'),
         ]);
     }

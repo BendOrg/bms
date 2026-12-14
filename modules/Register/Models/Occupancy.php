@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Modules\Core\Models\Concerns\RecordsAudit;
@@ -95,6 +96,28 @@ class Occupancy extends Model
     public static function currentHomesIn(int $householdId)
     {
         return self::current()->where('household_id', $householdId)->whereNull('moved_out');
+    }
+
+    /**
+     * Where at Bend each of these people lives today, as "Lot 1, House 1" (homes only, not visits or
+     * house-sits; two homes are joined by "and"), keyed by contact id. People with no home are left out.
+     *
+     * @param  iterable<int>  $contactIds
+     * @return Collection<int, string>
+     */
+    public static function bendHomesOf(iterable $contactIds): Collection
+    {
+        $today = now()->timezone('Australia/Sydney')->toDateString();
+
+        return self::current()
+            ->whereIn('contact_id', collect($contactIds)->all())
+            ->whereNotIn('role', self::TEMPORARY)
+            ->where('moved_in', '<=', $today)
+            ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today))
+            ->whereHas('household', fn ($q) => $q->current())
+            ->with('household.lot')->orderBy('moved_in')->orderBy('id')->get()
+            ->groupBy('contact_id')
+            ->map(fn ($stays) => $stays->map(fn (self $o) => 'Lot '.$o->household->lot->lot_no.', '.$o->household->label)->unique()->join(' and '));
     }
 
     /** Living here as a home now: not withdrawn, not moved out, and not a visit or house-sit. */
