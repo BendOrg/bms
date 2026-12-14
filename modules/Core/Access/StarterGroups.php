@@ -55,6 +55,7 @@ final class StarterGroups
         'remove-personal-data' => [self::ADMIN],
         'confirm-bills-settled' => [self::FINANCE],
         'view-removals' => [self::ADMIN, self::FINANCE, self::AUDITORS],
+        'view-roll' => [self::ADMIN, self::FINANCE, self::AUDITORS],
         'view-register' => [self::FINANCE, self::BOOKKEEPERS, self::ADMIN, self::CONVENORS, self::AUDITORS],
         'edit-register' => [self::FINANCE, self::ADMIN],
         'record-signatures' => [self::FINANCE, self::ADMIN],

@@ -13,6 +13,7 @@ use Modules\Register\Http\Controllers\OccupancyController;
 use Modules\Register\Http\Controllers\OverviewController;
 use Modules\Register\Http\Controllers\OwnershipController;
 use Modules\Register\Http\Controllers\ResidentsCsvController;
+use Modules\Register\Http\Controllers\RollController;
 use Modules\Register\Http\Controllers\StayController;
 use Modules\Register\Http\Controllers\WithdrawController;
 
@@ -24,6 +25,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/me/stays/{occupancy}/leave', [StayController::class, 'leave'])->whereNumber('occupancy');
 
     Route::get('/register', [OverviewController::class, 'index']);
+    Route::get('/register/roll', [RollController::class, 'index']);
     Route::get('/register/search', [OverviewController::class, 'search']);
 
     // /register/lots/create is declared before {lot}, and {lot} takes numbers only.
@@ -36,6 +38,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/register/lots/{lot}/owners', [OwnershipController::class, 'create'])->whereNumber('lot');
     Route::post('/register/lots/{lot}/owners', [OwnershipController::class, 'store'])->whereNumber('lot');
     Route::post('/register/lots/{lot}/owners/{owner}/receives-invoice', [OwnershipController::class, 'receivesInvoice'])->whereNumber(['lot', 'owner']);
+    Route::post('/register/lot-owners/{owner}/agent', [OwnershipController::class, 'agent'])->whereNumber('owner');
     Route::post('/register/lot-owners/{owner}/end', [OwnershipController::class, 'end'])->whereNumber('owner');
     Route::post('/register/lot-owners/{owner}/currency', [OwnershipController::class, 'currency'])->whereNumber('owner')->middleware('module:workhours');
     Route::post('/register/currency-choices/{choice}/withdraw', [WithdrawController::class, 'currencyChoice'])->whereNumber('choice')->middleware('module:workhours');
@@ -51,6 +54,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/register/households/{household}/move-in', [OccupancyController::class, 'moveIn'])->whereNumber('household');
     Route::get('/register/occupancies/{occupancy}/move-out', [OccupancyController::class, 'moveOutForm'])->whereNumber('occupancy');
     Route::post('/register/occupancies/{occupancy}/move-out', [OccupancyController::class, 'moveOut'])->whereNumber('occupancy');
+    Route::post('/register/occupancies/{occupancy}/managing-agent', [OccupancyController::class, 'managingAgent'])->whereNumber('occupancy');
     Route::post('/register/occupancies/{occupancy}/receives-bills', [OccupancyController::class, 'receivesBills'])->whereNumber('occupancy');
     Route::post('/register/occupancies/{occupancy}/withdraw', [WithdrawController::class, 'occupancy'])->whereNumber('occupancy');
 

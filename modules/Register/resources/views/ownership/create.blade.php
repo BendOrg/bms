@@ -52,6 +52,9 @@
                 <x-input label="Email (if known)" type="email" name="email" maxlength="255" :value="old('email')" full />
             </fieldset>
 
+            <x-input label="Agent for this owner (optional)" name="agent" maxlength="500" :value="old('agent')" full />
+            <p class="-mt-2 text-sm text-bend-soft">The business that receives notices for the owner, with its address. Leave empty if there is none.</p>
+
             <div class="flex gap-2">
                 <x-button>Save</x-button>
                 <a href="/register/lots/{{ $lot->id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Cancel</a>

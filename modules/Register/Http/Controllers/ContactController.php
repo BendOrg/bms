@@ -331,6 +331,7 @@ class ContactController extends Controller
             'phone' => ['nullable', 'string', 'max:50'],
             'mobile' => ['nullable', 'string', 'max:50'],
             'address' => ['nullable', 'string', 'max:500'],
+            'address_for_service' => ['nullable', 'string', 'max:500'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ], [
             'first_name.required' => 'A first name is needed.',
@@ -343,7 +344,7 @@ class ContactController extends Controller
             $out[$key] = trim($data[$key]);
         }
         // An edit leaves alone any field the form did not send.
-        foreach (['organisation_name', 'email', 'phone', 'mobile', 'address', 'notes'] as $key) {
+        foreach (['organisation_name', 'email', 'phone', 'mobile', 'address', 'address_for_service', 'notes'] as $key) {
             if ($contact !== null && ! $request->exists($key)) {
                 continue;
             }

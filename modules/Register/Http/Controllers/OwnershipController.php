@@ -51,6 +51,7 @@ class OwnershipController extends Controller
             // An organisation has no log-in, so it may share the email of its person's own contact.
             'email' => ['nullable', 'email', 'max:255'],
             'owned_from' => ['required', 'date_format:Y-m-d'],
+            'agent' => ['nullable', 'string', 'max:500'],
         ], [
             'mode.required' => 'Say whether the new owner replaces the current owners or is also an owner.',
             'owner_kind.required' => 'Say whether the new owner is someone on record or a new organisation.',
@@ -91,6 +92,7 @@ class OwnershipController extends Controller
             $new = new LotOwner;
             $new->lot_id = $lot->id;
             $new->owned_from = $data['owned_from'];
+            $new->agent = $this->blankToNull($data['agent'] ?? null);
 
             if ($data['owner_kind'] === 'existing') {
                 $new->contact_id = $data['contact_id'];
@@ -163,6 +165,31 @@ class OwnershipController extends Controller
         } catch (MissingPolicySetting) {
             return null;
         }
+    }
+
+    /** The agent who receives notices for this owner: changed later by whoever edits the register, audited. */
+    public function agent(Request $request, int $owner): RedirectResponse
+    {
+        Gate::authorize('edit-register');
+        $data = $request->validate(['agent' => ['nullable', 'string', 'max:500']]);
+
+        $owner = DB::transaction(function () use ($owner, $data) {
+            $owner = LotOwner::current()->lockForUpdate()->findOrFail($owner);
+            abort_if($owner->owned_to !== null && substr((string) $owner->owned_to, 0, 10) <= now()->timezone('Australia/Sydney')->toDateString(), 404);
+            $owner->agent = $this->blankToNull($data['agent'] ?? null);
+            $owner->save();
+
+            return $owner;
+        }, 3);
+
+        return redirect("/register/lots/{$owner->lot_id}")->with('status', $owner->agent === null ? 'The agent is cleared.' : 'The agent is saved.');
+    }
+
+    private function blankToNull(?string $value): ?string
+    {
+        $value = trim((string) $value);
+
+        return $value === '' ? null : $value;
     }
 
     /** One ownership ends on a date; the other owners stay. */

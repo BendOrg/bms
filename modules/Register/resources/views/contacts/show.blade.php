@@ -53,6 +53,7 @@
             <x-tile label="Phone">{{ $contact->phone ?? 'none' }}</x-tile>
             @if ($contact->mobile)<x-tile label="Mobile">{{ $contact->mobile }}</x-tile>@endif
             @if ($contact->address)<x-tile label="Postal address">{{ $contact->address }}</x-tile>@endif
+            @if ($contact->address_for_service)<x-tile label="Address for service">{{ $contact->address_for_service }}</x-tile>@endif
         </div>
     @else
         <p class="text-sm text-bend-soft">Contact details are shown only to the person and to those whose access groups let them see contacts.</p>

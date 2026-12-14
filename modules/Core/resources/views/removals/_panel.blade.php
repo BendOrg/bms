@@ -7,7 +7,7 @@
 <x-slot:heading>Remove this person's data</x-slot:heading>
 <x-card tone="orange">
     <div class="flex flex-col gap-3 text-sm">
-        <p>BMS wipes the log-in, phones, notes and files at once. The name, email and address go when the bills are settled and the roll keeping period has passed; the roll data itself stays until then.
+        <p>BMS wipes the log-in, phones, notes and files at once. The name, email, address and address for service go when the bills are settled and the roll keeping period has passed; the roll data itself stays until then.
             @unless ($panel['waits'])They were never on the roll and had no bills, so confirming removes everything at once.@endunless</p>
 
         @if ($panel['blockers'] !== [])

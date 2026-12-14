@@ -30,7 +30,7 @@ use Modules\Register\Models\GroupMembership;
  * A person known to Bend, with or without a log-in. The log-in is a property of the
  * contact: a contact whose log-in kind is None cannot sign in.
  */
-#[Fillable(['first_name', 'last_name', 'email', 'password', 'address', 'phone', 'mobile', 'notes'])]
+#[Fillable(['first_name', 'last_name', 'email', 'password', 'address', 'address_for_service', 'phone', 'mobile', 'notes'])]
 #[Hidden(['password', 'remember_token'])]
 class Contact extends Authenticatable
 {
@@ -49,7 +49,7 @@ class Contact extends Authenticatable
     protected array $auditHidden = ['password', 'remember_token'];
 
     /** Kept beside the audit trail, so they can be wiped when the person is removed. */
-    protected array $auditPersonal = ['first_name', 'last_name', 'organisation_name', 'email', 'login_email', 'address', 'phone', 'mobile', 'notes'];
+    protected array $auditPersonal = ['first_name', 'last_name', 'organisation_name', 'email', 'login_email', 'address', 'address_for_service', 'phone', 'mobile', 'notes'];
 
     protected static function newFactory(): ContactFactory
     {
@@ -121,6 +121,24 @@ class Contact extends Authenticatable
 
             return $first === '' ? $last : ($last === '' ? $first : "{$last}, {$first}");
         });
+    }
+
+    /** Where formal notices go: the address for service, else the postal address, else nothing. */
+    public function serviceAddress(): ?string
+    {
+        $own = trim((string) $this->address_for_service);
+        if ($own !== '') {
+            return $own;
+        }
+        $postal = trim((string) $this->address);
+
+        return $postal !== '' ? $postal : null;
+    }
+
+    /** Whether the person gave an address for service of their own, apart from the postal address. */
+    public function hasOwnServiceAddress(): bool
+    {
+        return trim((string) $this->address_for_service) !== '';
     }
 
     /** Whether the person's data was removed on their request: the record stays, de-identified. */

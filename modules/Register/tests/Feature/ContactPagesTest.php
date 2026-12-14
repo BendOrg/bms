@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
@@ -651,4 +652,33 @@ it('lists people as last name, first name, with organisations sorted by their ow
     $this->get('/contacts')->assertOk()
         ->assertSeeInOrder(['Abbott, Zoe', 'Made-up Housing Co-op (Jane Aaron)', 'Young, Adam']);
     $this->get('/contacts?q=Abbott, Z')->assertOk()->assertSee('Abbott, Zoe')->assertDontSee('Young, Adam');
+});
+
+it('saves and shows an address for service', function () {
+    contactStaff();
+
+    $this->post('/contacts', [
+        'first_name' => 'Made-up', 'last_name' => 'Servicable', 'address_for_service' => 'PO Box 12, Bellingen NSW 2454',
+    ])->assertSessionHasNoErrors();
+
+    $person = Contact::where('last_name', 'Servicable')->sole();
+    expect($person->address_for_service)->toBe('PO Box 12, Bellingen NSW 2454');
+    $this->get("/contacts/{$person->id}")->assertOk()->assertSee('Address for service')->assertSee('PO Box 12, Bellingen NSW 2454');
+    $this->get("/contacts/{$person->id}/edit")->assertOk()->assertSee('Address for service (optional)');
+
+    $this->patch("/contacts/{$person->id}/edit", ['first_name' => 'Made-up', 'last_name' => 'Servicable', 'address_for_service' => 'PO Box 99, Bellingen NSW 2454'])
+        ->assertSessionHasNoErrors();
+    $entry = AuditEntry::where('subject_type', Contact::class)->where('subject_id', $person->id)->where('action', 'update')->latest('id')->firstOrFail();
+    expect($entry->summary)->not->toContain('PO Box');
+    expect(DB::table('audit_personal')->where('audit_entry_id', $entry->id)->where('slot', 'like', '%address_for_service')->count())->toBeGreaterThan(0);
+});
+
+it('falls back to the postal address for service', function () {
+    $own = Contact::factory()->create(['address' => 'X', 'address_for_service' => 'Y']);
+    $postal = Contact::factory()->create(['address' => 'X', 'address_for_service' => null]);
+    $none = Contact::factory()->create(['address' => null, 'address_for_service' => null]);
+
+    expect($own->serviceAddress())->toBe('Y')->and($own->hasOwnServiceAddress())->toBeTrue()
+        ->and($postal->serviceAddress())->toBe('X')->and($postal->hasOwnServiceAddress())->toBeFalse()
+        ->and($none->serviceAddress())->toBeNull()->and($none->hasOwnServiceAddress())->toBeFalse();
 });
