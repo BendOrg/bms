@@ -95,6 +95,19 @@ it('shows the agents to an auditor without a form to change them', function () {
         ->assertDontSee('/agent"', false)->assertDontSee('/managing-agent"', false)->assertDontSee('/withdraw', false);
 });
 
+it('gives an editor pop-ups to change both agents', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    $lot = Lot::factory()->create();
+    $owner = LotOwner::factory()->create(['lot_id' => $lot->id]);
+    $household = Household::factory()->create(['lot_id' => $lot->id]);
+
+    $this->get("/register/lots/{$lot->id}")->assertOk()
+        ->assertSee('data-dialog-open="owner-agent-'.$owner->id.'"', false)
+        ->assertSee("/register/lot-owners/{$owner->id}/agent", false)
+        ->assertSee('data-dialog-open="household-agent-'.$household->id.'"', false)
+        ->assertSee("/register/households/{$household->id}/managing-agent", false);
+});
+
 it('offers the listed agencies on move-in, and the role help no longer carries an agent field', function () {
     $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
     $household = Household::factory()->create();

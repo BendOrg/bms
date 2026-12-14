@@ -36,6 +36,17 @@ class Agencies
             ->get();
     }
 
+    /** The listed agency with that id, or null when the id is not on the list. */
+    public function listed(int|string $id): ?Contact
+    {
+        $id = trim((string) $id);
+        if (! ctype_digit($id)) {
+            return null;
+        }
+
+        return $this->list()->first(fn (Contact $c) => $c->id === (int) $id);
+    }
+
     /**
      * Rules for the posted agency: "{$prefix}agency" is blank (none), a listed id, or "new" with the new agency's fields.
      *
@@ -110,7 +121,7 @@ class Agencies
             return null;
         }
         if ($value !== 'new') {
-            $listed = $this->list()->first(fn (Contact $c) => ctype_digit($value) && $c->id === (int) $value);
+            $listed = $this->listed($value);
             if ($listed === null) {
                 throw ValidationException::withMessages(["{$prefix}agency" => 'Choose an agency from the list.']);
             }

@@ -59,11 +59,12 @@
 
             @if ($households->contains(fn ($h) => $h->agentOn($today)?->agent_contact_id === null))
                 <x-input label="Managing agent for this household (optional)" type="select" name="household_agency" full>
-                    <option value="">No managing agent</option>
+                    <option value="">None</option>
                     @foreach ($agencies as $agency)
                         <option value="{{ $agency->id }}" @selected((string) ($input['household_agency'] ?? '') === (string) $agency->id)>{{ $agency->name }}</option>
                     @endforeach
                 </x-input>
+                <p class="-mt-2 text-sm text-bend-soft">A new agency? Add it on the lot page after the move-in.</p>
             @endif
 
             <div class="flex gap-2">

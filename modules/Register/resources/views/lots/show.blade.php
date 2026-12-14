@@ -56,7 +56,22 @@
                         @else
                             {{ $owner->contact->name }}
                         @endcan
-                        @can('view-register')@if ($owner->agency)<br><span class="text-sm text-bend-soft">Agent: {{ $owner->agency->agencyLine() }}</span>@endif @endcan
+                        @if (Gate::allows('view-register') || $ownerControls)
+                            @if ($owner->agency)
+                                <br><span class="text-sm text-bend-soft">Agent: {{ $owner->agency->agencyLine() }}</span>
+                                @unless ($past)
+                                    @include('register::lots._agency-edit', ['agency' => $owner->agency, 'id' => "agency-edit-owner-{$owner->id}"])
+                                @endunless
+                            @endif
+                            @if ($changesAgents && ! $past)
+                                <br>@include('register::partials.agent-dialog', [
+                                    'id' => "owner-agent-{$owner->id}",
+                                    'title' => $owner->agency ? 'Change the agent' : 'Add an agent',
+                                    'action' => $ownerControls ? "/my-lots/{$lot->id}/lot-owners/{$owner->id}/agent" : "/register/lot-owners/{$owner->id}/agent",
+                                    'current' => $owner->agency,
+                                ])
+                            @endif
+                        @endif
                     </td>
                     <td>{{ $owner->owned_from->format('j M Y') }}</td>
                     <td>{{ $owner->owned_to ? $owner->owned_to->format('j M Y') : 'now' }}</td>
@@ -141,15 +156,23 @@
             $agentNow = $household->agentOn($today);
         @endphp
         @if ($seesAgents)
-            <p class="mb-2 text-sm">
+            <div class="mb-2 text-sm">
                 @if ($agentNow?->agency)
                     Managing agent: {{ $agentNow->agency->agencyLine() }} (since {{ $agentNow->applies_from->format('j M Y') }})
+                    @include('register::lots._agency-edit', ['agency' => $agentNow->agency, 'id' => "agency-edit-household-{$household->id}"])
                 @else
                     <span class="text-bend-soft">No managing agent</span>
                 @endif
-            </p>
+            </div>
         @endif
-        @if ($seesAgents && (Gate::allows('edit-register') || $ownerControls))
+        @if ($seesAgents && $changesAgents)
+            @include('register::partials.agent-dialog', [
+                'id' => "household-agent-{$household->id}",
+                'title' => $agentNow?->agency ? 'Change the managing agent' : 'Add a managing agent',
+                'action' => $ownerControls ? "/my-lots/{$lot->id}/households/{$household->id}/managing-agent" : "/register/households/{$household->id}/managing-agent",
+                'current' => $agentNow?->agency,
+                'date' => $today,
+            ])
             @if ($agentNow !== null)
                 @include('register::partials.withdraw', [
                     'action' => Gate::allows('edit-register') ? "/register/household-agents/{$agentNow->id}/withdraw" : "/my-lots/{$lot->id}/household-agents/{$agentNow->id}/withdraw",

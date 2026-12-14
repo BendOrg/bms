@@ -1,4 +1,5 @@
 import htmx from 'htmx.org';
+import './dialogs';
 import './menu';
 import './print';
 import './sections';

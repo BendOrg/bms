@@ -436,6 +436,7 @@ it('shows the owner controls on the lot page and hides them from a tenant', func
         ->assertSee('Move a tenant in')->assertSee("{$lots}/tenants/new", false)
         ->assertSee('Bellingen Realty')
         ->assertSee("{$lots}/stays/{$current->id}/move-out", false)
+        ->assertSee("{$lots}/households/{$this->household->id}/managing-agent", false)
         ->assertSee("{$lots}/household-agents/{$agent->id}/withdraw", false)
         ->assertDontSee("{$lots}/stays/{$current->id}/managing-agent", false)
         ->assertSee("{$lots}/stays/{$current->id}/withdraw", false)
@@ -451,7 +452,7 @@ it('shows the owner controls on the lot page and hides them from a tenant', func
     $officer = Contact::factory()->inGroup('admin-team', 'residents')->create();
     otOwns($officer, $this->lot);
     $this->actingAs($officer)->get("/register/lots/{$this->lot->id}")->assertOk()
-        ->assertDontSee('/my-lots/', false);
+        ->assertDontSee('/my-lots/', false)->assertSee("/register/households/{$this->household->id}/managing-agent", false);
 });
 
 it('records the household agent and the owner change on a wizard move-in, and offers no field when one is in force', function () {
@@ -484,7 +485,7 @@ it('withdraws the household agent record for an owner, with a reason, and record
     $change = OwnerChange::query()->sole();
     expect($change->kind)->toBe('withdrew')->and($change->household_id)->toBe($this->household->id)->and($change->occupancy_id)->toBeNull();
 
-    $this->get("/register/lots/{$this->lot->id}")->assertSee('Managing agent: Early Realty')->assertDontSee('Late Realty');
+    $this->get("/register/lots/{$this->lot->id}")->assertSee('Managing agent: Early Realty')->assertDontSee('Managing agent: Late Realty');
 });
 
 it('refuses an owner withdrawing a household agent record of another lot', function () {

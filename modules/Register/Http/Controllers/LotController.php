@@ -16,6 +16,7 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Register\Agencies;
 use Modules\Register\Register\OwnerTenancies;
 use Modules\Register\Register\RoleHelp;
 
@@ -76,8 +77,26 @@ class LotController extends Controller
                 ->pluck('id')->all();
         }
 
+        // The agent pop-ups, for officers and the lot's owners: the agency list, and for an owner which of
+        // the agencies shown today they may change (only one no other lot uses).
+        $changesAgents = Gate::allows('edit-register') || $ownerControls;
+        $agencies = $changesAgents ? app(Agencies::class)->list() : collect();
+        $ownerMayEdit = [];
+        if ($ownerControls) {
+            $today = $on->toDateString();
+            $shown = $owners->filter(fn (LotOwner $o) => $o->owned_to === null || $o->owned_to->toDateString() > $today)->pluck('agency')
+                ->merge($households->map(fn (Household $h) => $h->agentOn($today)?->agency))
+                ->filter()->unique('id');
+            foreach ($shown as $agency) {
+                $ownerMayEdit[$agency->id] = app(Agencies::class)->ownerMayEdit($agency, $request->user());
+            }
+        }
+
         return view('register::lots.show', [
             'lot' => $lot,
+            'changesAgents' => $changesAgents,
+            'agencies' => $agencies,
+            'ownerMayEdit' => $ownerMayEdit,
             'ownerControls' => $ownerControls,
             'ownerWithdrawable' => $ownerWithdrawable,
             'seesAgents' => $mayManage || Gate::allows('view-register'),

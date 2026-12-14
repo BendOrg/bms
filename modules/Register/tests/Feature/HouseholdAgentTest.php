@@ -94,7 +94,7 @@ it('records no managing agent from a date when the agent is blank', function () 
         ->assertSessionHas('status', 'The managing agent is recorded as none.');
 
     expect(HouseholdAgent::query()->orderByDesc('id')->first()->agent_contact_id)->toBeNull();
-    $this->get("/register/lots/{$this->lot->id}")->assertSee('No managing agent')->assertDontSee('Agency A');
+    $this->get("/register/lots/{$this->lot->id}")->assertSee('No managing agent')->assertDontSee('Managing agent: Agency A');
 });
 
 it('refuses a second agent for the same household and date', function () {
@@ -133,13 +133,17 @@ it('lets a current owner record the agent and lists it for the Admin Team', func
     LotOwner::factory()->create(['lot_id' => $this->lot->id, 'contact_id' => $owner->id, 'owned_from' => '2020-01-01']);
     $this->actingAs($owner);
 
+    $this->get("/register/lots/{$this->lot->id}")->assertOk()
+        ->assertSee('data-dialog-open="household-agent-'.$this->household->id.'"', false)
+        ->assertSee("/my-lots/{$this->lot->id}/households/{$this->household->id}/managing-agent", false);
     $this->post("/my-lots/{$this->lot->id}/households/{$this->household->id}/managing-agent", ['agency' => haId('Owner Realty'), 'applies_from' => '2027-03-01'])
         ->assertRedirect("/register/lots/{$this->lot->id}#household-{$this->household->id}")
         ->assertSessionHas('status', 'The managing agent is saved.');
 
     expect($this->household->fresh()->agentOn('2027-03-01')->agency->organisation_name)->toBe('Owner Realty');
     $change = OwnerChange::query()->firstOrFail();
-    expect($change->kind)->toBe('managing_agent')->and($change->household_id)->toBe($this->household->id);
+    expect($change->kind)->toBe('managing_agent')->and($change->household_id)->toBe($this->household->id)
+        ->and($change->contact_id)->toBe($this->household->fresh()->agentOn('2027-03-01')->agent_contact_id);
 
     $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
     $this->get('/owner-changes')->assertOk()->assertSee('Changed a managing agent')->assertSee('Household 7a');
@@ -213,7 +217,7 @@ it('lists a future record under the agent line and lets an officer withdraw it',
         ->assertSee("/register/household-agents/{$future->id}/withdraw", false)->assertSee("/register/household-agents/{$none->id}/withdraw", false);
 
     $this->post("/register/household-agents/{$future->id}/withdraw", ['reason' => 'Lease fell through'])->assertRedirect();
-    $this->get($lotUrl)->assertDontSee('Coming Realty');
+    $this->get($lotUrl)->assertDontSee('From 1 Sep 2027');
 });
 
 it('refuses an owner whose ownership has ended withdrawing a household agent record', function () {

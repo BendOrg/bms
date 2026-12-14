@@ -28,8 +28,9 @@ class AgencyController extends Controller
     public function update(Request $request, int $contact): RedirectResponse
     {
         Gate::authorize('edit-register');
-        $agency = Contact::offerable()->findOrFail($contact);
-        abort_unless($agency->isOrganisation(), 404);
+        // Only an agency on the list: a lot-owning organisation is changed on its contact page.
+        $agency = $this->agencies->listed($contact);
+        abort_if($agency === null, 404);
 
         $data = $request->validate($this->agencies->fieldRules(), $this->agencies->messages());
         DB::transaction(fn () => $this->agencies->update($agency, $data), 3);
@@ -47,7 +48,7 @@ class AgencyController extends Controller
         abort_unless(Lot::current()->whereKey($lot->id)->exists(), 404);
         $owner = Auth::user();
         abort_unless($owner instanceof Contact, 403);
-        $agency = $this->agencies->list()->first(fn (Contact $c) => $c->id === $contact);
+        $agency = $this->agencies->listed($contact);
         abort_if($agency === null, 404);
         abort_unless($this->agencies->ownerMayEdit($agency, $owner), 403, self::OTHER_LOTS);
 

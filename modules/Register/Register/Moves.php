@@ -81,7 +81,7 @@ class Moves
 
             $agencyId = $this->blankToNull($data['household_agency'] ?? null);
             if ($agencyId !== null) {
-                $agency = app(Agencies::class)->list()->first(fn (Contact $c) => ctype_digit($agencyId) && $c->id === (int) $agencyId);
+                $agency = app(Agencies::class)->listed($agencyId);
                 if ($agency === null) {
                     throw ValidationException::withMessages(['household_agency' => 'Choose an agency from the list.']);
                 }

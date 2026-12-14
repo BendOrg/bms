@@ -1,0 +1,48 @@
+{{-- Pick, add or clear an agent in a pop-up. Needs $id (the dialog's id), $title (the button and the heading),
+     $action (the URL the form posts to), $agencies (Agencies::list()) and $current (the agency now, or null).
+     With $date (a Y-m-d), an "Applies from" field starts at that day. $errorBag names the error bag (default
+     "default"). A refused save comes back with old('dialog') naming this dialog: it opens again with the
+     errors and what was typed. --}}
+@php
+    $date ??= null;
+    $bag = $errors->getBag($errorBag ?? 'default');
+    $reopen = old('dialog') === $id && $bag->any();
+    $value = fn (string $field, ?string $default = null) => $reopen ? old($field, $default) : $default;
+    $chosen = (string) $value('agency', $current?->id === null ? '' : (string) $current->id);
+@endphp
+<button type="button" data-dialog-open="{{ $id }}" class="mb-1 inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light print:hidden">{{ $title }}</button>
+<dialog id="{{ $id }}"{{ $reopen ? ' data-open-on-load' : '' }} aria-labelledby="{{ $id }}-title" class="m-auto w-full max-w-lg rounded-lg border border-bend-line bg-white p-5 text-left backdrop:bg-black/40">
+    <h2 id="{{ $id }}-title" class="mb-3 text-lg font-semibold text-bend-teal-dark">{{ $title }}</h2>
+    <form method="POST" action="{{ $action }}" class="flex flex-col gap-3">
+        @csrf
+        <input type="hidden" name="dialog" value="{{ $id }}">
+        <x-input label="Agency" type="select" name="agency" :error="$reopen ? $bag->first('agency') : null" full>
+            <option value="">No agent</option>
+            @foreach ($agencies as $agency)
+                <option value="{{ $agency->id }}" @selected($chosen === (string) $agency->id)>{{ $agency->name }}</option>
+            @endforeach
+            <option value="new" @selected($chosen === 'new')>New agency…</option>
+        </x-input>
+        <fieldset class="flex flex-col gap-2 rounded-lg border border-bend-line p-3">
+            <legend class="px-1 text-sm font-semibold text-bend-teal-dark">New agency</legend>
+            <p class="text-sm text-bend-soft">Only for "New agency…" above.</p>
+            <x-input label="Agency name" name="agency_name" maxlength="120" :value="$value('agency_name')" :error="$reopen ? $bag->first('agency_name') : null" full />
+            <div class="flex flex-wrap gap-2">
+                <x-input label="Contact first name" name="agency_first_name" maxlength="100" :value="$value('agency_first_name')" :error="$reopen ? $bag->first('agency_first_name') : null" />
+                <x-input label="Contact last name" name="agency_last_name" maxlength="100" :value="$value('agency_last_name')" :error="$reopen ? $bag->first('agency_last_name') : null" />
+            </div>
+            <x-input label="Service address" name="agency_service_address" maxlength="500" :value="$value('agency_service_address')" :error="$reopen ? $bag->first('agency_service_address') : null" full />
+            <div class="flex flex-wrap gap-2">
+                <x-input label="Phone" name="agency_phone" maxlength="50" :value="$value('agency_phone')" :error="$reopen ? $bag->first('agency_phone') : null" />
+                <x-input label="Email" type="email" name="agency_email" maxlength="255" :value="$value('agency_email')" :error="$reopen ? $bag->first('agency_email') : null" />
+            </div>
+        </fieldset>
+        @if ($date !== null)
+            <x-input label="Applies from" type="date" name="applies_from" required :value="$value('applies_from', $date)" :error="$reopen ? $bag->first('applies_from') : null" />
+        @endif
+        <div class="flex gap-2">
+            <x-button size="sm">Save</x-button>
+            <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+        </div>
+    </form>
+</dialog>

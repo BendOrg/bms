@@ -118,7 +118,7 @@ class HouseholdAgentController extends Controller
                 if ($this->agencies->isNew($data)) {
                     OwnerChange::record($ownersLot, $owner, 'added_agency', null, $agency);
                 }
-                OwnerChange::record($ownersLot, $owner, 'managing_agent', null, null, $household);
+                OwnerChange::record($ownersLot, $owner, 'managing_agent', null, $agency, $household);
             }
 
             return $record;
