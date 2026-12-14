@@ -682,3 +682,26 @@ it('falls back to the postal address for service', function () {
         ->and($postal->serviceAddress())->toBe('X')->and($postal->hasOwnServiceAddress())->toBeFalse()
         ->and($none->serviceAddress())->toBeNull()->and($none->hasOwnServiceAddress())->toBeFalse();
 });
+
+it('shows every detail on the contact page, saying none where a detail is empty', function () {
+    contactStaff();
+    $person = Contact::factory()->withoutLogin()->create([
+        'first_name' => 'Minerva', 'last_name' => 'Madeup', 'email' => 'minerva@example.test',
+        'phone' => '0400 000 023', 'mobile' => null, 'address' => '12 Pretend St, Nowhere',
+        'address_for_service' => null, 'notes' => 'Prefers email',
+    ]);
+
+    $this->get("/contacts/{$person->id}")->assertOk()
+        ->assertSeeInOrder(['First name', 'Minerva', 'Last name', 'Madeup', 'Email', 'minerva@example.test',
+            'Phone', '0400 000 023', 'Mobile', 'none', 'Postal address', '12 Pretend St, Nowhere',
+            'Address for service', 'none, the postal address is used', 'Notes for staff', 'Prefers email']);
+});
+
+it('shows an organisation name in the details, and no staff notes to the person themselves', function () {
+    $org = Contact::factory()->organisation('Made-up Land Trust')->create(['first_name' => 'Jane', 'last_name' => 'Madeup', 'notes' => 'Secret staff note']);
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create(['last_name' => 'Staffington-Quill']));
+    $this->get("/contacts/{$org->id}")->assertOk()->assertSeeInOrder(['Organisation name', 'Made-up Land Trust', 'First name', 'Jane']);
+
+    $self = Contact::factory()->inGroup('residents')->create(['notes' => 'Secret staff note']);
+    $this->actingAs($self)->get("/contacts/{$self->id}")->assertOk()->assertSee('Postal address')->assertDontSee('Notes for staff')->assertDontSee('Secret staff note');
+});
