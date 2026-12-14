@@ -56,7 +56,7 @@
                         @else
                             {{ $owner->contact->name }}
                         @endcan
-                        @can('view-register')@if ($owner->agent)<br><span class="text-sm text-bend-soft">Agent: {{ $owner->agent }}</span>@endif @endcan
+                        @can('view-register')@if ($owner->agency)<br><span class="text-sm text-bend-soft">Agent: {{ $owner->agency->agencyLine() }}</span>@endif @endcan
                     </td>
                     <td>{{ $owner->owned_from->format('j M Y') }}</td>
                     <td>{{ $owner->owned_to ? $owner->owned_to->format('j M Y') : 'now' }}</td>
@@ -87,9 +87,6 @@
                                     <x-button variant="secondary" size="sm">Ownership ended</x-button>
                                 </form>
                             @endif
-                            @unless ($past)
-                                @include('register::partials.agent-form', ['action' => "/register/lot-owners/{$owner->id}/agent", 'field' => 'agent', 'label' => 'Agent', 'value' => $owner->agent])
-                            @endunless
                             @include('register::partials.withdraw', ['action' => "/register/lot-owners/{$owner->id}/withdraw", 'what' => 'this ownership'])
                         @endcan
                     </td>
@@ -145,18 +142,14 @@
         @endphp
         @if ($seesAgents)
             <p class="mb-2 text-sm">
-                @if ($agentNow?->agent)
-                    Managing agent: {{ $agentNow->agent }} (since {{ $agentNow->applies_from->format('j M Y') }})
+                @if ($agentNow?->agency)
+                    Managing agent: {{ $agentNow->agency->agencyLine() }} (since {{ $agentNow->applies_from->format('j M Y') }})
                 @else
                     <span class="text-bend-soft">No managing agent</span>
                 @endif
             </p>
         @endif
         @if ($seesAgents && (Gate::allows('edit-register') || $ownerControls))
-            @include('register::partials.agent-form', [
-                'action' => Gate::allows('edit-register') ? "/register/households/{$household->id}/managing-agent" : "/my-lots/{$lot->id}/households/{$household->id}/managing-agent",
-                'field' => 'agent', 'label' => 'Managing agent', 'value' => $agentNow?->agent, 'date' => $today,
-            ])
             @if ($agentNow !== null)
                 @include('register::partials.withdraw', [
                     'action' => Gate::allows('edit-register') ? "/register/household-agents/{$agentNow->id}/withdraw" : "/my-lots/{$lot->id}/household-agents/{$agentNow->id}/withdraw",
@@ -164,7 +157,7 @@
                 ])
             @endif
             @foreach ($household->agents->filter(fn ($a) => $a->applies_from->toDateString() > $today)->sortBy('applies_from') as $future)
-                <p class="mb-1 text-sm text-bend-soft">From {{ $future->applies_from->format('j M Y') }}: {{ $future->agent ?: 'no managing agent' }}</p>
+                <p class="mb-1 text-sm text-bend-soft">From {{ $future->applies_from->format('j M Y') }}: {{ $future->agency?->agencyLine() ?? 'no managing agent' }}</p>
                 @include('register::partials.withdraw', [
                     'action' => Gate::allows('edit-register') ? "/register/household-agents/{$future->id}/withdraw" : "/my-lots/{$lot->id}/household-agents/{$future->id}/withdraw",
                     'what' => 'the managing agent record from '.$future->applies_from->format('j M Y'),

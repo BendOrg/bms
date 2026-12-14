@@ -34,6 +34,19 @@ function otOwns(Contact $person, Lot $lot, array $over = []): LotOwner
     return LotOwner::factory()->create($over + ['lot_id' => $lot->id, 'contact_id' => $person->id, 'owned_from' => '2020-01-01']);
 }
 
+/** The agency of that name, made once and linked to an ownership elsewhere, so it is on the list. */
+function otAgency(string $name): Contact
+{
+    $found = Contact::query()->where('organisation_name', $name)->first();
+    if ($found !== null) {
+        return $found;
+    }
+    $agency = Contact::factory()->organisation($name)->create(['first_name' => '', 'last_name' => '']);
+    LotOwner::factory()->create(['agent_contact_id' => $agency->id]);
+
+    return $agency;
+}
+
 /** A tenant stay in the test lot's household. */
 function otStay(array $over = []): Occupancy
 {
@@ -58,16 +71,16 @@ it('moves a new tenant in through the wizard', function () {
     $this->post("/my-lots/{$this->lot->id}/tenants/lookup", ['email' => '  Sam@Example.TEST '])->assertOk()
         ->assertSee('name="first_name"', false)->assertSee('sam@example.test')->assertDontSee('Already in BMS')
         ->assertDontSee('name="role"', false)->assertDontSee('name="phone"', false)
-        ->assertSee('Managing agent for this household (optional)')->assertSee('name="household_agent"', false);
+        ->assertSee('Managing agent for this household (optional)')->assertSee('name="household_agency"', false);
 
-    otStore(['email' => '  Sam@Example.TEST ', 'first_name' => 'Sam', 'last_name' => 'Tenant', 'address_for_service' => 'PO Box 1', 'household_agent' => 'Bellingen Realty'])
+    otStore(['email' => '  Sam@Example.TEST ', 'first_name' => 'Sam', 'last_name' => 'Tenant', 'address_for_service' => 'PO Box 1', 'household_agency' => (string) otAgency('Bellingen Realty')->id])
         ->assertRedirect("/register/lots/{$this->lot->id}")->assertSessionHas('status');
 
     $sam = Contact::query()->where('email', 'sam@example.test')->sole();
     $stay = Occupancy::query()->where('contact_id', $sam->id)->sole();
     expect($sam->first_name)->toBe('Sam')->and($sam->address_for_service)->toBe('PO Box 1')->and($sam->hasLogin())->toBeFalse()
         ->and($stay->household_id)->toBe($this->household->id)->and($stay->role)->toBe('tenant')
-        ->and($this->household->fresh()->agentOn('2027-01-15')->agent)->toBe('Bellingen Realty')->and($stay->moved_in->toDateString())->toBe('2027-01-15');
+        ->and($this->household->fresh()->agentOn('2027-01-15')->agency->organisation_name)->toBe('Bellingen Realty')->and($stay->moved_in->toDateString())->toBe('2027-01-15');
     $change = OwnerChange::query()->sole();
     expect($change->kind)->toBe('moved_in')->and($change->occupancy_id)->toBe($stay->id)->and($change->contact_id)->toBe($sam->id)
         ->and($change->owner_contact_id)->toBe($this->owner->id)->and($change->lot_id)->toBe($this->lot->id);
@@ -414,7 +427,7 @@ it('offers no move-in to a lot without a household', function () {
 it('shows the owner controls on the lot page and hides them from a tenant', function () {
     $tenant = Contact::factory()->inGroup('residents')->create();
     $current = otStay(['contact_id' => $tenant->id]);
-    $agent = app(Moves::class)->recordHouseholdAgent($this->household, 'Bellingen Realty', '2025-01-01');
+    $agent = app(Moves::class)->recordHouseholdAgent($this->household, otAgency('Bellingen Realty'), '2025-01-01');
     $future = otStay(['moved_in' => '2027-03-01']);
     $family = otStay(['role' => 'family']);
     $lots = "/my-lots/{$this->lot->id}";
@@ -423,7 +436,6 @@ it('shows the owner controls on the lot page and hides them from a tenant', func
         ->assertSee('Move a tenant in')->assertSee("{$lots}/tenants/new", false)
         ->assertSee('Bellingen Realty')
         ->assertSee("{$lots}/stays/{$current->id}/move-out", false)
-        ->assertSee("{$lots}/households/{$this->household->id}/managing-agent", false)
         ->assertSee("{$lots}/household-agents/{$agent->id}/withdraw", false)
         ->assertDontSee("{$lots}/stays/{$current->id}/managing-agent", false)
         ->assertSee("{$lots}/stays/{$current->id}/withdraw", false)
@@ -439,28 +451,28 @@ it('shows the owner controls on the lot page and hides them from a tenant', func
     $officer = Contact::factory()->inGroup('admin-team', 'residents')->create();
     otOwns($officer, $this->lot);
     $this->actingAs($officer)->get("/register/lots/{$this->lot->id}")->assertOk()
-        ->assertDontSee('/my-lots/', false)->assertSee("/register/households/{$this->household->id}/managing-agent", false);
+        ->assertDontSee('/my-lots/', false);
 });
 
 it('records the household agent and the owner change on a wizard move-in, and offers no field when one is in force', function () {
     $this->actingAs($this->owner);
-    otStore(['email' => 'sam@example.test', 'first_name' => 'Sam', 'last_name' => 'Tenant', 'household_agent' => 'Bellingen Realty'])->assertRedirect();
+    otStore(['email' => 'sam@example.test', 'first_name' => 'Sam', 'last_name' => 'Tenant', 'household_agency' => (string) otAgency('Bellingen Realty')->id])->assertRedirect();
     expect(otKinds())->toBe(['moved_in'])
-        ->and($this->household->fresh()->agentOn('2027-01-20')->agent)->toBe('Bellingen Realty');
+        ->and($this->household->fresh()->agentOn('2027-01-20')->agency->organisation_name)->toBe('Bellingen Realty');
 
     $this->post("/my-lots/{$this->lot->id}/tenants/lookup", ['email' => 'kim@example.test'])->assertOk()
-        ->assertDontSee('name="household_agent"', false);
+        ->assertDontSee('name="household_agency"', false);
 
     // A stale form: the household has an agent now, so the move-in is refused and nothing is saved.
-    otStore(['email' => 'kim@example.test', 'first_name' => 'Kim', 'last_name' => 'Tenant', 'household_agent' => 'Other Realty'])
+    otStore(['email' => 'kim@example.test', 'first_name' => 'Kim', 'last_name' => 'Tenant', 'household_agency' => (string) otAgency('Other Realty')->id])
         ->assertOk()->assertSee('This household already has a managing agent. Change it on the lot page.');
     expect(Contact::query()->where('email', 'kim@example.test')->exists())->toBeFalse()
         ->and(otKinds())->toBe(['moved_in']);
 });
 
 it('withdraws the household agent record for an owner, with a reason, and records the change', function () {
-    $early = app(Moves::class)->recordHouseholdAgent($this->household, 'Early Realty', '2026-01-01');
-    $late = app(Moves::class)->recordHouseholdAgent($this->household, 'Late Realty', '2026-06-01');
+    $early = app(Moves::class)->recordHouseholdAgent($this->household, otAgency('Early Realty'), '2026-01-01');
+    $late = app(Moves::class)->recordHouseholdAgent($this->household, otAgency('Late Realty'), '2026-06-01');
     $this->actingAs($this->owner);
 
     $this->post("/my-lots/{$this->lot->id}/household-agents/{$late->id}/withdraw", ['reason' => ' '])->assertSessionHasErrors('reason');
@@ -476,7 +488,7 @@ it('withdraws the household agent record for an owner, with a reason, and record
 });
 
 it('refuses an owner withdrawing a household agent record of another lot', function () {
-    $foreign = app(Moves::class)->recordHouseholdAgent(Household::factory()->create(), 'Elsewhere Realty', '2026-01-01');
+    $foreign = app(Moves::class)->recordHouseholdAgent(Household::factory()->create(), otAgency('Elsewhere Realty'), '2026-01-01');
     $this->actingAs($this->owner);
 
     $this->post("/my-lots/{$this->lot->id}/household-agents/{$foreign->id}/withdraw", ['reason' => 'X'])->assertNotFound();
@@ -484,13 +496,13 @@ it('refuses an owner withdrawing a household agent record of another lot', funct
 });
 
 it('shows the field when the latest record is a "none", and refuses a same-date "none" on the form without a refused change', function () {
-    app(Moves::class)->recordHouseholdAgent($this->household, 'Old Realty', '2020-01-01');
+    app(Moves::class)->recordHouseholdAgent($this->household, otAgency('Old Realty'), '2020-01-01');
     app(Moves::class)->recordHouseholdAgent($this->household, null, '2021-01-01');
     $this->actingAs($this->owner);
-    $this->post("/my-lots/{$this->lot->id}/tenants/lookup", ['email' => 'sam@example.test'])->assertOk()->assertSee('name="household_agent"', false);
+    $this->post("/my-lots/{$this->lot->id}/tenants/lookup", ['email' => 'sam@example.test'])->assertOk()->assertSee('name="household_agency"', false);
 
     app(Moves::class)->recordHouseholdAgent($this->household, null, '2027-01-15');
-    otStore(['email' => 'sam@example.test', 'first_name' => 'Sam', 'last_name' => 'Tenant', 'household_agent' => 'New Realty'])
+    otStore(['email' => 'sam@example.test', 'first_name' => 'Sam', 'last_name' => 'Tenant', 'household_agency' => (string) otAgency('New Realty')->id])
         ->assertOk()->assertSee('This household already has a managing agent. Change it on the lot page.');
     expect(otKinds())->not->toContain('refused')->and(Contact::query()->where('email', 'sam@example.test')->exists())->toBeFalse();
 });

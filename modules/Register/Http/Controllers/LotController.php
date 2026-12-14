@@ -31,7 +31,7 @@ class LotController extends Controller
 
         $households = Household::current()
             ->where('lot_id', $lot->id)
-            ->with(['occupancies.contact', 'electricityAgreements', 'agents'])
+            ->with(['occupancies.contact', 'electricityAgreements', 'agents.agency'])
             ->get()
             ->sortBy('label', SORT_NATURAL)
             ->values();
@@ -50,7 +50,7 @@ class LotController extends Controller
             }
         }
 
-        $owners = LotOwner::current()->where('lot_id', $lot->id)->with('contact')
+        $owners = LotOwner::current()->where('lot_id', $lot->id)->with(['contact', 'agency'])
             ->orderByDesc('owned_from')->orderByDesc('id')->get();
         // Each owner's currency choices for the work-hour bill, newest first, and the alternative's name.
         $currencyChoices = collect();

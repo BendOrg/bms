@@ -1,0 +1,172 @@
+<?php
+
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Core\Models\Contact;
+use Modules\Core\Privacy\Blocker;
+use Modules\Core\Privacy\PersonalDataRegistry;
+use Modules\Register\Models\Household;
+use Modules\Register\Models\HouseholdAgent;
+use Modules\Register\Models\Lot;
+use Modules\Register\Models\LotOwner;
+use Modules\Register\Models\OwnerChange;
+use Modules\Register\Register\Agencies;
+use Modules\Register\Register\Moves;
+use Tests\Support\PolicyFixture;
+
+uses(RefreshDatabase::class);
+
+const AG_REFUSED = 'Other lots use this agency. Ask the Admin Team to change its details.';
+
+beforeEach(function () {
+    $this->travelTo(CarbonImmutable::parse('2027-03-01 10:00', 'Australia/Sydney'));
+    PolicyFixture::set('work-contributions', ['wh.roles_owing' => 'owner,tenant,family'], '2020-01-01');
+    $this->lot = Lot::factory()->create();
+    $this->household = Household::factory()->create(['lot_id' => $this->lot->id, 'label' => '7a']);
+    $this->owner = Contact::factory()->inGroup('residents')->create();
+    LotOwner::factory()->create(['lot_id' => $this->lot->id, 'contact_id' => $this->owner->id, 'owned_from' => '2020-01-01']);
+});
+
+/** An organisation contact, not yet linked to anything. */
+function agAgency(string $name, array $over = []): Contact
+{
+    return Contact::factory()->organisation($name)->create($over + ['address_for_service' => '2 Hyde St']);
+}
+
+/** An agency linked to a household from a date, so it is on the list. */
+function agLinked(string $name, ?Household $household = null, string $from = '2027-01-01'): Contact
+{
+    $agency = agAgency($name);
+    app(Moves::class)->recordHouseholdAgent($household ?? test()->household, $agency, $from);
+
+    return $agency;
+}
+
+it('lists only organisations linked as an agent, by name', function () {
+    agLinked('Zebra Realty');
+    $byOwnership = agAgency('Apple Agents');
+    $ownership = LotOwner::factory()->create();
+    $ownership->agent_contact_id = $byOwnership->id;
+    $ownership->save();
+    agAgency('Unlinked Pty');
+
+    expect(app(Agencies::class)->list()->pluck('organisation_name')->all())->toBe(['Apple Agents', 'Zebra Realty']);
+});
+
+it('names an organisation without a contact person by its name alone', function () {
+    $agency = agAgency('Bellingen Realty', ['first_name' => '', 'last_name' => '']);
+
+    expect($agency->name)->toBe('Bellingen Realty')
+        ->and($agency->agencyLine())->toBe('Bellingen Realty, 2 Hyde St');
+
+    $agency->first_name = 'Jo';
+    $agency->last_name = 'Smith';
+    expect($agency->agencyLine())->toBe('Bellingen Realty (Jo Smith), 2 Hyde St');
+});
+
+it('saves an organisation without a contact person', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    $agency = agAgency('Bellingen Realty');
+
+    $this->patch("/contacts/{$agency->id}/edit", [
+        'organisation_name' => 'Bellingen Realty', 'first_name' => '', 'last_name' => '', 'address_for_service' => '3 Hyde St',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $fresh = $agency->fresh();
+    expect($fresh->name)->toBe('Bellingen Realty')->and($fresh->address_for_service)->toBe('3 Hyde St');
+});
+
+it('records a new agency as a household managing agent', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    $before = Contact::query()->count();
+
+    $this->post("/register/households/{$this->household->id}/managing-agent", [
+        'agency' => 'new', 'agency_name' => 'Bellingen Realty', 'agency_service_address' => '2 Hyde St', 'applies_from' => '2027-03-01',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    expect(Contact::query()->count())->toBe($before + 1)
+        ->and($this->household->fresh()->agentOn('2027-03-01')->agency->organisation_name)->toBe('Bellingen Realty');
+});
+
+it('refuses an agency that is not on the list', function () {
+    $this->actingAs($this->owner);
+    $owningOrg = Contact::factory()->organisation('Made-up Trust')->create();
+    LotOwner::factory()->create(['contact_id' => $owningOrg->id]);
+
+    $this->post("/my-lots/{$this->lot->id}/households/{$this->household->id}/managing-agent", [
+        'agency' => (string) $owningOrg->id, 'applies_from' => '2027-03-01',
+    ])->assertSessionHasErrors(['agency' => 'Choose an agency from the list.']);
+
+    expect(HouseholdAgent::query()->exists())->toBeFalse();
+});
+
+it('lets an owner edit an agency only their lot uses', function () {
+    $agency = agLinked('Bellingen Realty');
+    $this->actingAs($this->owner);
+
+    $this->post("/my-lots/{$this->lot->id}/agencies/{$agency->id}", [
+        'agency_name' => 'Bellingen Realty', 'agency_service_address' => '9 New St',
+    ])->assertSessionHasNoErrors()->assertRedirect("/register/lots/{$this->lot->id}");
+
+    expect($agency->fresh()->address_for_service)->toBe('9 New St')
+        ->and(OwnerChange::query()->where('kind', 'edited_agency')->where('contact_id', $agency->id)->exists())->toBeTrue();
+});
+
+it('refuses the edit when another lot links the agency, even from a future date', function () {
+    $agency = agLinked('Bellingen Realty');
+    $other = Household::factory()->create(['lot_id' => Lot::factory()->create()->id]);
+    app(Moves::class)->recordHouseholdAgent($other, $agency, '2027-03-02');
+    $this->actingAs($this->owner);
+
+    $this->post("/my-lots/{$this->lot->id}/agencies/{$agency->id}", [
+        'agency_name' => 'Bellingen Realty', 'agency_service_address' => '9 New St',
+    ])->assertForbidden()->assertSee(AG_REFUSED);
+
+    expect($agency->fresh()->address_for_service)->toBe('2 Hyde St');
+});
+
+it('ignores past links when deciding who may edit', function () {
+    $agency = agLinked('Bellingen Realty');
+    $other = Household::factory()->create(['lot_id' => Lot::factory()->create()->id]);
+    app(Moves::class)->recordHouseholdAgent($other, $agency, '2026-01-01');
+    app(Moves::class)->recordHouseholdAgent($other, null, '2026-06-01');
+    $this->actingAs($this->owner);
+
+    $this->post("/my-lots/{$this->lot->id}/agencies/{$agency->id}", [
+        'agency_name' => 'Bellingen Realty', 'agency_service_address' => '9 New St',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    expect($agency->fresh()->address_for_service)->toBe('9 New St');
+});
+
+it('lets owners set the agent of an ownership on their lot', function () {
+    $agency = agLinked('Bellingen Realty');
+    $ownership = LotOwner::query()->where('contact_id', $this->owner->id)->firstOrFail();
+    $this->actingAs($this->owner);
+
+    $this->post("/my-lots/{$this->lot->id}/lot-owners/{$ownership->id}/agent", ['agency' => (string) $agency->id])
+        ->assertSessionHasNoErrors()->assertRedirect();
+
+    expect(LotOwner::find($ownership->id)->agent_contact_id)->toBe($agency->id)
+        ->and(OwnerChange::query()->where('kind', 'owner_agent')->exists())->toBeTrue();
+});
+
+it('answers 404 for another lot\'s household or ownership', function () {
+    $agency = agLinked('Bellingen Realty');
+    $lotB = Lot::factory()->create();
+    $householdB = Household::factory()->create(['lot_id' => $lotB->id]);
+    $ownerB = LotOwner::factory()->create(['lot_id' => $lotB->id]);
+    $this->actingAs($this->owner);
+
+    $this->post("/my-lots/{$this->lot->id}/households/{$householdB->id}/managing-agent", ['agency' => (string) $agency->id, 'applies_from' => '2027-03-01'])
+        ->assertNotFound();
+    $this->post("/my-lots/{$this->lot->id}/lot-owners/{$ownerB->id}/agent", ['agency' => (string) $agency->id])
+        ->assertNotFound();
+});
+
+it('blocks removing an agency that is a current agent', function () {
+    $agency = agLinked('Bellingen Realty');
+
+    $keys = collect(app(PersonalDataRegistry::class)->blockers($agency))->map(fn (Blocker $b) => $b->key)->all();
+    expect($keys)->toContain('current-agent');
+});

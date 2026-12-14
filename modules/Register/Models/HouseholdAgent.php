@@ -6,10 +6,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Models\Contact;
 
 /**
- * The managing agent of a household's tenancy from a date: the agency's name and address as free text,
- * or null for "no managing agent from this date". A newer record ends the one before it without changing
+ * The managing agent of a household's tenancy from a date: an organisation contact (the agency),
+ * or none for "no managing agent from this date". A newer record ends the one before it without changing
  * it; a wrong record is withdrawn with a reason, never edited or deleted.
  */
 class HouseholdAgent extends Model
@@ -32,7 +33,7 @@ class HouseholdAgent extends Model
         ];
     }
 
-    /** No names or agent text: the household and the date say enough. */
+    /** No names: the household and the date say enough. */
     public function auditSummary(string $action): string
     {
         if ($action === 'create') {
@@ -46,5 +47,11 @@ class HouseholdAgent extends Model
     public function household(): BelongsTo
     {
         return $this->belongsTo(Household::class);
+    }
+
+    /** @return BelongsTo<Contact, $this> */
+    public function agency(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class, 'agent_contact_id');
     }
 }

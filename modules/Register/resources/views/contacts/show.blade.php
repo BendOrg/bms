@@ -131,6 +131,29 @@
         </x-collapsible-section>
     @endif
 
+    @if ($agentFor !== null && ($agentFor['owners']->isNotEmpty() || $agentFor['households']->isNotEmpty()))
+        <x-collapsible-section tone="teal" id="agent-for">
+        <x-slot:heading>Agent for</x-slot:heading>
+        <x-card tone="teal">
+        <ul class="list-disc pl-5 text-sm">
+            @foreach ($agentFor['owners'] as $owner)
+                <li>
+                    @can('see-lot', $owner->lot)
+                        <a href="/register/lots/{{ $owner->lot_id }}" class="text-bend-teal underline">Lot {{ $owner->lot->lot_no }}</a>@else Lot {{ $owner->lot->lot_no }}@endcan: agent of {{ $owner->contact->name }}
+                </li>
+            @endforeach
+            @foreach ($agentFor['households'] as $record)
+                <li>
+                    @can('see-lot', $record->household->lot)
+                        <a href="/register/lots/{{ $record->household->lot_id }}#household-{{ $record->household_id }}" class="text-bend-teal underline">{{ $record->household->label }}</a>@else {{ $record->household->label }}@endcan:
+                    managing agent {{ $record->applies_from->toDateString() > $today ? 'from' : 'since' }} {{ $record->applies_from->format('j M Y') }}
+                </li>
+            @endforeach
+        </ul>
+        </x-card>
+        </x-collapsible-section>
+    @endif
+
     <x-collapsible-section tone="amber" id="groups">
     <x-slot:heading>Groups</x-slot:heading>
     <x-card tone="amber">

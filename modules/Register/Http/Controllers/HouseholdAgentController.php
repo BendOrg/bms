@@ -14,6 +14,7 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\OwnerChange;
+use Modules\Register\Register\Agencies;
 use Modules\Register\Register\Moves;
 
 /**
@@ -22,7 +23,7 @@ use Modules\Register\Register\Moves;
  */
 class HouseholdAgentController extends Controller
 {
-    public function __construct(private readonly Moves $moves) {}
+    public function __construct(private readonly Moves $moves, private readonly Agencies $agencies) {}
 
     public function store(Request $request, int $household): RedirectResponse
     {
@@ -101,18 +102,22 @@ class HouseholdAgentController extends Controller
     {
         $latest = $this->moves->latestMoveIn();
         $data = $request->validate([
-            'agent' => ['nullable', 'string', 'max:500'],
+            ...$this->agencies->rules(),
             'applies_from' => ['required', 'date_format:Y-m-d', "before_or_equal:{$latest}"],
         ], [
-            'agent.max' => 'The managing agent can be at most 500 characters.',
+            ...$this->agencies->messages(),
             'applies_from.required' => 'Give the date it applies from, as year-month-day.',
             'applies_from.date_format' => 'Give the date it applies from, as year-month-day.',
             'applies_from.before_or_equal' => 'The date can be at most a year from today ('.$latest.').',
         ]);
 
         $record = DB::transaction(function () use ($household, $data, $ownersLot, $owner) {
-            $record = $this->moves->recordHouseholdAgent($household, $data['agent'] ?? null, $data['applies_from']);
+            $agency = $this->agencies->resolve($data);
+            $record = $this->moves->recordHouseholdAgent($household, $agency, $data['applies_from']);
             if ($ownersLot !== null) {
+                if ($this->agencies->isNew($data)) {
+                    OwnerChange::record($ownersLot, $owner, 'added_agency', null, $agency);
+                }
                 OwnerChange::record($ownersLot, $owner, 'managing_agent', null, null, $household);
             }
 
@@ -120,6 +125,6 @@ class HouseholdAgentController extends Controller
         }, 3);
 
         return redirect("/register/lots/{$household->lot_id}#household-{$household->id}")
-            ->with('status', $record->agent === null ? 'The managing agent is recorded as none.' : 'The managing agent is saved.');
+            ->with('status', $record->agent_contact_id === null ? 'The managing agent is recorded as none.' : 'The managing agent is saved.');
     }
 }

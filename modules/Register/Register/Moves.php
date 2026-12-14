@@ -26,8 +26,8 @@ class Moves
 {
     /**
      * Move a person in. $data holds either contact_id, or first_name, last_name, email, phone and
-     * address_for_service for a new person; plus role, moved_in, expected_until and household_agent
-     * (optional; offered only while the household has no managing agent on the moving-in date).
+     * address_for_service for a new person; plus role, moved_in, expected_until and household_agency
+     * (optional: a listed agency's id; offered only while the household has no managing agent on the moving-in date).
      *
      * @param  array<string, mixed>  $data
      * @return array{0: Occupancy, 1: Collection<int, string>, 2: bool} the stay, the homes left, and whether a final account was raised
@@ -79,14 +79,18 @@ class Moves
             $occupancy->expected_until = $this->blankToNull($data['expected_until'] ?? null);
             $occupancy->save();
 
-            $agent = $this->blankToNull($data['household_agent'] ?? null);
-            if ($agent !== null) {
+            $agencyId = $this->blankToNull($data['household_agency'] ?? null);
+            if ($agencyId !== null) {
+                $agency = app(Agencies::class)->list()->first(fn (Contact $c) => ctype_digit($agencyId) && $c->id === (int) $agencyId);
+                if ($agency === null) {
+                    throw ValidationException::withMessages(['household_agency' => 'Choose an agency from the list.']);
+                }
                 // A record from the same date, even a "none", would clash; one in force with an agent is not ours to replace here.
                 $sameDate = HouseholdAgent::current()->where('household_id', $household->id)->whereDate('applies_from', $data['moved_in'])->exists();
-                if ($sameDate || $household->fresh()->load('agents')->agentOn($data['moved_in'])?->agent !== null) {
-                    throw ValidationException::withMessages(['household_agent' => 'This household already has a managing agent. Change it on the lot page.']);
+                if ($sameDate || $household->fresh()->load('agents')->agentOn($data['moved_in'])?->agent_contact_id !== null) {
+                    throw ValidationException::withMessages(['household_agency' => 'This household already has a managing agent. Change it on the lot page.']);
                 }
-                $this->recordHouseholdAgent($household, $agent, $data['moved_in']);
+                $this->recordHouseholdAgent($household, $agency, $data['moved_in']);
             }
 
             return [$occupancy->setRelation('contact', $person), $leftFrom, $raised];
@@ -126,12 +130,12 @@ class Moves
     }
 
     /**
-     * Record the household's managing agent from a date; blank means none from then. A new record ends the
+     * Record the household's managing agent (an agency) from a date; null means none from then. A new record ends the
      * one before it, which is not changed. Refused when the household already has a record from that date.
      */
-    public function recordHouseholdAgent(Household $household, ?string $agent, string $from): HouseholdAgent
+    public function recordHouseholdAgent(Household $household, ?Contact $agency, string $from): HouseholdAgent
     {
-        return DB::transaction(function () use ($household, $agent, $from) {
+        return DB::transaction(function () use ($household, $agency, $from) {
             // One record at a time per household, so two at once cannot both take the same date.
             Household::query()->lockForUpdate()->findOrFail($household->id);
             if (HouseholdAgent::current()->where('household_id', $household->id)->whereDate('applies_from', $from)->exists()) {
@@ -140,7 +144,7 @@ class Moves
 
             $record = new HouseholdAgent;
             $record->household_id = $household->id;
-            $record->agent = $this->blankToNull($agent);
+            $record->agent_contact_id = $agency?->id;
             $record->applies_from = $from;
             $record->save();
 

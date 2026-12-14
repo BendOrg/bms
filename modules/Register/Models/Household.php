@@ -55,7 +55,7 @@ class Household extends Model
 
     /**
      * The managing agent in force on a day (Y-m-d): the latest unwithdrawn record applying from then or
-     * earlier. Null when there is none; its agent is null when the record says "no managing agent".
+     * earlier. Null when there is none; its agency is null when the record says "no managing agent".
      * Uses the loaded relation when it was eager-loaded.
      */
     public function agentOn(string $ymd): ?HouseholdAgent

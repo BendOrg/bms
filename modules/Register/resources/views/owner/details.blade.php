@@ -57,8 +57,13 @@
                 <x-input label="Lease ends about (optional)" type="date" name="expected_until" :value="$input['expected_until'] ?? ''" />
             </div>
 
-            @if ($households->contains(fn ($h) => $h->agentOn($today)?->agent === null))
-                <x-input label="Managing agent for this household (optional)" name="household_agent" maxlength="500" :value="$input['household_agent'] ?? ''" full />
+            @if ($households->contains(fn ($h) => $h->agentOn($today)?->agent_contact_id === null))
+                <x-input label="Managing agent for this household (optional)" type="select" name="household_agency" full>
+                    <option value="">No managing agent</option>
+                    @foreach ($agencies as $agency)
+                        <option value="{{ $agency->id }}" @selected((string) ($input['household_agency'] ?? '') === (string) $agency->id)>{{ $agency->name }}</option>
+                    @endforeach
+                </x-input>
             @endif
 
             <div class="flex gap-2">

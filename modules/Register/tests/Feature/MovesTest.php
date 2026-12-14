@@ -5,6 +5,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
+use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Register\Moves;
 use Tests\Support\PolicyFixture;
@@ -15,18 +16,31 @@ beforeEach(function () {
     PolicyFixture::set('work-contributions', ['wh.roles_owing' => 'owner,tenant,family'], '2020-01-01');
 });
 
+/** The agency of that name, made once and linked to an ownership elsewhere, so it is on the list. */
+function mvAgency(string $name, ?string $address = null): Contact
+{
+    $found = Contact::query()->where('organisation_name', $name)->first();
+    if ($found !== null) {
+        return $found;
+    }
+    $agency = Contact::factory()->organisation($name)->create(['first_name' => '', 'last_name' => '', 'address_for_service' => $address]);
+    LotOwner::factory()->create(['agent_contact_id' => $agency->id]);
+
+    return $agency;
+}
+
 it('moves a new person in, lower-casing the email and keeping the address for service', function () {
     $household = Household::factory()->create();
 
     [$occupancy, $leftFrom, $raised] = app(Moves::class)->moveIn($household, [
         'first_name' => 'Sam', 'last_name' => 'Renter', 'email' => ' Sam@Example.TEST ', 'address_for_service' => 'PO Box 1',
-        'role' => 'tenant', 'moved_in' => '2026-01-10', 'household_agent' => 'Bellingen Realty',
+        'role' => 'tenant', 'moved_in' => '2026-01-10', 'household_agency' => (string) mvAgency('Bellingen Realty')->id,
     ], false);
 
     $contact = Contact::query()->findOrFail($occupancy->contact_id);
     expect($contact->email)->toBe('sam@example.test')
         ->and($contact->address_for_service)->toBe('PO Box 1')
-        ->and($household->fresh()->agentOn('2026-01-10')->agent)->toBe('Bellingen Realty')
+        ->and($household->fresh()->agentOn('2026-01-10')->agency->organisation_name)->toBe('Bellingen Realty')
         ->and($leftFrom)->toBeEmpty()
         ->and($raised)->toBeFalse();
 });

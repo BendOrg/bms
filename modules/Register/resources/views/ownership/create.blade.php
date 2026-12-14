@@ -52,8 +52,13 @@
                 <x-input label="Email (if known)" type="email" name="email" maxlength="255" :value="old('email')" full />
             </fieldset>
 
-            <x-input label="Agent for this owner (optional)" name="agent" maxlength="500" :value="old('agent')" full />
-            <p class="-mt-2 text-sm text-bend-soft">The business that receives notices for the owner, with its address. Leave empty if there is none.</p>
+            <x-input label="Agent for this owner (optional)" type="select" name="agency" :error="$errors->first('agency')" full>
+                <option value="">No agent</option>
+                @foreach ($agencies as $agency)
+                    <option value="{{ $agency->id }}" @selected((string) old('agency') === (string) $agency->id)>{{ $agency->name }}</option>
+                @endforeach
+            </x-input>
+            <p class="-mt-2 text-sm text-bend-soft">The agency that receives notices for the owner. An agency not on the list is added on the lot page.</p>
 
             <div class="flex gap-2">
                 <x-button>Save</x-button>

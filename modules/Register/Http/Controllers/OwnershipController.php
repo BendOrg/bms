@@ -5,6 +5,7 @@ namespace Modules\Register\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -16,9 +17,13 @@ use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
+use Modules\Register\Models\OwnerChange;
+use Modules\Register\Register\Agencies;
 
 class OwnershipController extends Controller
 {
+    public function __construct(private readonly Agencies $agencies) {}
+
     public function create(int $lot)
     {
         Gate::authorize('edit-register');
@@ -28,6 +33,7 @@ class OwnershipController extends Controller
             'lot' => $lot,
             'owners' => LotOwner::current()->where('lot_id', $lot->id)->whereNull('owned_to')->with('contact')->get(),
             'contacts' => Contact::offerable()->orderByRaw('coalesce(organisation_name, last_name)')->orderBy('last_name')->orderBy('first_name')->get(),
+            'agencies' => $this->agencies->list(),
             'today' => now()->timezone('Australia/Sydney')->toDateString(),
         ]);
     }
@@ -51,8 +57,9 @@ class OwnershipController extends Controller
             // An organisation has no log-in, so it may share the email of its person's own contact.
             'email' => ['nullable', 'email', 'max:255'],
             'owned_from' => ['required', 'date_format:Y-m-d'],
-            'agent' => ['nullable', 'string', 'max:500'],
+            ...$this->agencies->rules(),
         ], [
+            ...$this->agencies->messages(),
             'mode.required' => 'Say whether the new owner replaces the current owners or is also an owner.',
             'owner_kind.required' => 'Say whether the new owner is someone on record or a new organisation.',
             'contact_id.required_if' => 'Choose the new owner.',
@@ -92,7 +99,7 @@ class OwnershipController extends Controller
             $new = new LotOwner;
             $new->lot_id = $lot->id;
             $new->owned_from = $data['owned_from'];
-            $new->agent = $this->blankToNull($data['agent'] ?? null);
+            $new->agent_contact_id = $this->agencies->resolve($data)?->id;
 
             if ($data['owner_kind'] === 'existing') {
                 $new->contact_id = $data['contact_id'];
@@ -167,29 +174,55 @@ class OwnershipController extends Controller
         }
     }
 
-    /** The agent who receives notices for this owner: changed later by whoever edits the register, audited. */
+    /** The agency that receives notices for this owner: changed later by whoever edits the register, audited. */
     public function agent(Request $request, int $owner): RedirectResponse
     {
         Gate::authorize('edit-register');
-        $data = $request->validate(['agent' => ['nullable', 'string', 'max:500']]);
+        $data = $request->validate($this->agencies->rules(), $this->agencies->messages());
 
         $owner = DB::transaction(function () use ($owner, $data) {
             $owner = LotOwner::current()->lockForUpdate()->findOrFail($owner);
-            abort_if($owner->owned_to !== null && substr((string) $owner->owned_to, 0, 10) <= now()->timezone('Australia/Sydney')->toDateString(), 404);
-            $owner->agent = $this->blankToNull($data['agent'] ?? null);
+            abort_if($this->hasEnded($owner), 404);
+            $owner->agent_contact_id = $this->agencies->resolve($data)?->id;
             $owner->save();
 
             return $owner;
         }, 3);
 
-        return redirect("/register/lots/{$owner->lot_id}")->with('status', $owner->agent === null ? 'The agent is cleared.' : 'The agent is saved.');
+        return redirect("/register/lots/{$owner->lot_id}")->with('status', $owner->agent_contact_id === null ? 'The agent is cleared.' : 'The agent is saved.');
     }
 
-    private function blankToNull(?string $value): ?string
+    /** An owner sets the agent of an ownership on their own lot; the Admin Team sees what they changed. */
+    public function agentForOwner(Request $request, int $lot, int $owner): RedirectResponse
     {
-        $value = trim((string) $value);
+        $lot = Lot::query()->findOrFail($lot);
+        Gate::authorize('manage-tenancies-on', $lot);
+        abort_unless(Lot::current()->whereKey($lot->id)->exists(), 404);
+        $actor = Auth::user();
+        abort_unless($actor instanceof Contact, 403);
+        $ownership = LotOwner::current()->where('lot_id', $lot->id)->findOrFail($owner);
+        abort_if($this->hasEnded($ownership), 404);
 
-        return $value === '' ? null : $value;
+        $data = $request->validate($this->agencies->rules(), $this->agencies->messages());
+
+        DB::transaction(function () use ($ownership, $data, $lot, $actor) {
+            $fresh = LotOwner::current()->lockForUpdate()->findOrFail($ownership->id);
+            $agency = $this->agencies->resolve($data);
+            if ($this->agencies->isNew($data)) {
+                OwnerChange::record($lot, $actor, 'added_agency', null, $agency);
+            }
+            $fresh->agent_contact_id = $agency?->id;
+            $fresh->save();
+            OwnerChange::record($lot, $actor, 'owner_agent', null, $agency);
+        }, 3);
+
+        return redirect("/register/lots/{$lot->id}")->with('status', 'The agent is saved.');
+    }
+
+    /** An ownership that ended today or before. */
+    private function hasEnded(LotOwner $owner): bool
+    {
+        return $owner->owned_to !== null && $owner->owned_to->toDateString() <= now()->timezone('Australia/Sydney')->toDateString();
     }
 
     /** One ownership ends on a date; the other owners stay. */
