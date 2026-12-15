@@ -19,6 +19,8 @@ use Modules\Core\TwoStep\SetUpTwoStep;
  */
 class TwoStepSetupController extends Controller
 {
+    private const NO_STORE = 'no-store, private';
+
     public function show(Request $request, Authenticator $authenticator)
     {
         $user = $request->user();
@@ -31,10 +33,11 @@ class TwoStepSetupController extends Controller
             $request->session()->put('two_step.new_secret', $secret);
         }
 
-        return view('core::two-step.setup', [
+        // The page shows the secret: the browser must not keep a copy of it.
+        return response()->view('core::two-step.setup', [
             'qr' => $authenticator->qrCodeSvg((string) $user->email, $secret),
             'secretText' => trim(chunk_split($secret, 4, ' ')),
-        ]);
+        ])->header('Cache-Control', self::NO_STORE);
     }
 
     public function store(Request $request, SetUpTwoStep $setUp)
@@ -70,7 +73,7 @@ class TwoStepSetupController extends Controller
             return redirect('/me');
         }
 
-        return view('core::two-step.codes', ['codes' => $codes]);
+        return response()->view('core::two-step.codes', ['codes' => $codes])->header('Cache-Control', self::NO_STORE);
     }
 
     public function renew(Request $request, RecoveryCodes $recoveryCodes)

@@ -154,3 +154,15 @@ it('pauses new recovery codes after five wrong codes, audits each, and lifts the
     $this->travel(16)->minutes();
     $this->post('/me/two-step/codes', ['code' => (new Google2FA)->getCurrentOtp(SETUP_TEST_SECRET)])->assertRedirect('/me/two-step/codes');
 });
+
+it('tells the browser not to keep the set-up page or the recovery codes', function () {
+    Mail::fake();
+    $c = setUpResident();
+
+    $setUp = $this->actingAs($c)->get('/me/two-step')->assertOk();
+    expect($setUp->headers->get('Cache-Control'))->toContain('no-store')->toContain('private');
+
+    $this->post('/me/two-step', ['code' => (new Google2FA)->getCurrentOtp(session('two_step.new_secret'))])->assertRedirect('/me/two-step/codes');
+    $codes = $this->get('/me/two-step/codes')->assertOk();
+    expect($codes->headers->get('Cache-Control'))->toContain('no-store')->toContain('private');
+});
