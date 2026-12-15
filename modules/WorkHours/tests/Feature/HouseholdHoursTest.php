@@ -256,3 +256,11 @@ it('gives a leaving user nothing', function () {
 
     expect(app(HouseholdHours::class)->for(hhPeriod(), $people['Antonia']))->toBe([]);
 });
+
+it('gives a report reader nothing extra when asked for own households only', function () {
+    hhScene();
+    $reader = hhPerson('Rita', 'finance-team');
+
+    expect(app(HouseholdHours::class)->for(hhPeriod(), $reader, null, true))->toBe([])
+        ->and(app(HouseholdHours::class)->for(hhPeriod(), $reader))->toHaveCount(2);
+});

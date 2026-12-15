@@ -1,6 +1,7 @@
 <?php
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicyVersion;
@@ -195,12 +196,14 @@ it('lists the households an owner owns, with people in their own and totals for 
 it('shows a resident only their own household, with its people', function () {
     [, $tess] = mhHouseholds();
 
-    $this->actingAs($tess)->get('/work-hours')
+    $response = $this->actingAs($tess)->get('/work-hours')
         ->assertOk()
         ->assertSee('Households')
         ->assertSee('Front')
         ->assertSee('Olive Madeup')
-        ->assertDontSee('Back');
+        ->assertDontSee('Bram Madeup');
+    // One household row, so one "(Lot N)" tag; the Back household is not listed.
+    expect(substr_count($response->getContent(), '(Lot '))->toBe(1);
 });
 
 it('shows an earlier period with that period figures', function () {
@@ -237,4 +240,25 @@ it('shows no households when a carer views someone they look after', function ()
     \Modules\Register\Models\CarerLink::factory()->create(['contact_id' => $tess->id, 'carer_contact_id' => $olive->id, 'from' => '2020-01-01']);
 
     $this->actingAs($olive)->get('/work-hours?person='.$tess->id)->assertOk()->assertDontSee('Households');
+});
+
+it('gives a reader of the reports only their own households on My hours', function () {
+    [$olive] = mhHouseholds();
+    $reader = Contact::factory()->inGroup('finance-team')->create(['details_confirmed_at' => now()]);
+    expect(Gate::forUser($reader)->allows('view-wh-reports'))->toBeTrue();
+
+    // Owns and lives in nothing: no section, though the reports show everything.
+    $this->actingAs($reader)->get('/work-hours')->assertOk()->assertDontSee('Households');
+
+    // Owns one lot: only that lot's households.
+    $other = Lot::factory()->create(['lot_no' => '77']);
+    Household::factory()->create(['lot_id' => $other->id, 'label' => 'Elsewhere']);
+    $mine = Lot::factory()->create(['lot_no' => '88']);
+    Household::factory()->create(['lot_id' => $mine->id, 'label' => 'Mine']);
+    LotOwner::factory()->create(['lot_id' => $mine->id, 'contact_id' => $reader->id, 'owned_from' => '2015-01-01']);
+
+    $this->actingAs($reader)->get('/work-hours')->assertOk()
+        ->assertSee('Lot 88')
+        ->assertDontSee('Elsewhere')
+        ->assertDontSee('Lot 19');
 });

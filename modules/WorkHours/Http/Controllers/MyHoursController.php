@@ -74,7 +74,7 @@ class MyHoursController extends Controller
             'enteredBy' => $enteredBy,
             'jobs' => $jobs,
             // The viewer's own households only; not shown when looking at someone one cares for.
-            'households' => $person->id === $viewer->id ? $householdHours->for($period, $viewer) : [],
+            'households' => $person->id === $viewer->id ? $householdHours->for($period, $viewer, ownOnly: true) : [],
         ]);
     }
 

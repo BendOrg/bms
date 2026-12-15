@@ -35,7 +35,7 @@ class HouseholdHours
     ) {}
 
     /** @return list<HouseholdFigures> in lot order, each lot's households by label, its vacant share last */
-    public function for(Period $period, Contact $viewer, ?int $lotId = null): array
+    public function for(Period $period, Contact $viewer, ?int $lotId = null, bool $ownOnly = false): array
     {
         // A leaving user sees only their own hours.
         if ($viewer->isLeavingUser()) {
@@ -46,7 +46,8 @@ class HouseholdHours
         $facts = $this->reader->read($period, $this->calendar);
         $overview = (new ObligationCalculator($rules))->overview($facts);
 
-        $readsAll = Gate::forUser($viewer)->allows('view-wh-reports');
+        // With $ownOnly (My hours) a reader of the reports gets nothing extra: only their own lots and homes.
+        $readsAll = ! $ownOnly && Gate::forUser($viewer)->allows('view-wh-reports');
         $owns = $this->lotsOwned($facts, $viewer->id);
         $homes = $this->homes($facts, $viewer->id);
 
