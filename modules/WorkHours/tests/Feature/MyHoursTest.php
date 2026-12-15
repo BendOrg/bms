@@ -7,6 +7,8 @@ use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Policies\PolicyRegistry;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
+use Modules\Register\Models\LotOwner;
+use Modules\Core\Access\LoginKind;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
@@ -159,4 +161,80 @@ it('stops with a 503 naming the setting when hours per period is missing', funct
 
 it('needs a log-in', function () {
     $this->get('/work-hours')->assertRedirect();
+});
+
+/** Lot 19 with two households: Front (the owner Olive, and tenant Tess) and Back (tenant Bram). */
+function mhHouseholds(?string $ownedTo = null): array
+{
+    $lot = Lot::factory()->create(['lot_no' => '19']);
+    $front = Household::factory()->create(['lot_id' => $lot->id, 'label' => 'Front']);
+    $back = Household::factory()->create(['lot_id' => $lot->id, 'label' => 'Back']);
+    $make = fn (string $first, Household $household, string $role) => tap(
+        Contact::factory()->inGroup('residents')->create(['first_name' => $first, 'last_name' => 'Madeup', 'details_confirmed_at' => now()]),
+        fn ($c) => Occupancy::factory()->create(['contact_id' => $c->id, 'household_id' => $household->id, 'role' => $role, 'moved_in' => '2020-01-01']),
+    );
+    $olive = $make('Olive', $front, 'owner');
+    $tess = $make('Tess', $front, 'tenant');
+    $bram = $make('Bram', $back, 'tenant');
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $olive->id, 'owned_from' => '2015-01-01', 'owned_to' => $ownedTo]);
+    mhEntry($olive, 10);
+    mhEntry($tess, 5);
+
+    return [$olive, $tess, $bram];
+}
+
+it('lists the households an owner owns, with people in their own and totals for the other', function () {
+    [$olive] = mhHouseholds();
+
+    $this->actingAs($olive)->get('/work-hours')
+        ->assertOk()
+        ->assertSeeInOrder(['Households', 'Back', 'Lot 19', '24 h', '0 h', '24 h', 'Front', 'Lot 19', '48 h', '15 h', '33 h', 'Olive Madeup', '24 h', '10 h', '14 h', 'Tess Madeup', '24 h', '5 h', '19 h'])
+        ->assertDontSee('Bram Madeup');
+});
+
+it('shows a resident only their own household, with its people', function () {
+    [, $tess] = mhHouseholds();
+
+    $this->actingAs($tess)->get('/work-hours')
+        ->assertOk()
+        ->assertSee('Households')
+        ->assertSee('Front')
+        ->assertSee('Olive Madeup')
+        ->assertDontSee('Back');
+});
+
+it('shows an earlier period with that period figures', function () {
+    [$olive] = mhHouseholds();
+    mhEntry($olive, 7, ['work_date' => '2026-08-10']);
+
+    $this->actingAs($olive)->get('/work-hours?period=2026-07-01')
+        ->assertOk()
+        ->assertSeeInOrder(['Households', 'Front', '48 h', '7 h', '41 h', 'Olive Madeup', '24 h', '7 h', '17 h']);
+});
+
+it('shows a former owner the sold lot in the period they owned it and not after', function () {
+    [$olive] = mhHouseholds('2026-09-30');
+    Occupancy::query()->where('contact_id', $olive->id)->delete();
+    $viewer = Contact::factory()->inGroup('residents')->create(['details_confirmed_at' => now()]);
+    LotOwner::query()->where('contact_id', $olive->id)->update(['contact_id' => $viewer->id]);
+
+    $this->actingAs($viewer)->get('/work-hours?period=2026-07-01')
+        ->assertOk()->assertSee('Households')->assertSee('Lot 19');
+    $this->actingAs($viewer)->get('/work-hours')
+        ->assertOk()->assertDontSee('Households')->assertDontSee('Lot 19');
+});
+
+it('gives a leaving user no households section', function () {
+    [$olive] = mhHouseholds();
+    $olive->login = LoginKind::LeavingUser;
+    $olive->save();
+
+    $this->actingAs($olive)->get('/work-hours')->assertOk()->assertDontSee('Households');
+});
+
+it('shows no households when a carer views someone they look after', function () {
+    [$olive, $tess] = mhHouseholds();
+    \Modules\Register\Models\CarerLink::factory()->create(['contact_id' => $tess->id, 'carer_contact_id' => $olive->id, 'from' => '2020-01-01']);
+
+    $this->actingAs($olive)->get('/work-hours?person='.$tess->id)->assertOk()->assertDontSee('Households');
 });

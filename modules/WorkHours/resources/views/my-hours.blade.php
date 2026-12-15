@@ -61,6 +61,33 @@
             <x-flash>{{ $jobs['count'] }} {{ $jobs['count'] === 1 ? 'job' : 'jobs' }} on the job board{{ $jobs['hours'] > 0 ? ', about '.$plural($jobs['hours'], 'hour') : '' }}. Have a look if any suit you. <a href="/work-hours/board">Open the job board</a></x-flash>
         @endif
 
+        @if ($households !== [])
+            <x-section-heading>Households</x-section-heading>
+            <x-table>
+                <thead>
+                    <tr><th>Household</th><th>Owed</th><th>Done</th><th>Left</th></tr>
+                </thead>
+                <tbody>
+                    @foreach ($households as $household)
+                        <tr>
+                            <td>{{ $household->label }} <span class="text-bend-soft">(Lot {{ $household->lotNo }})</span></td>
+                            <td class="whitespace-nowrap tabular-nums">{{ $number($household->owed) }} h</td>
+                            <td class="whitespace-nowrap tabular-nums">{{ $number($household->done) }} h</td>
+                            <td class="whitespace-nowrap tabular-nums">{{ $number($household->left) }} h</td>
+                        </tr>
+                        @foreach ($household->people ?? [] as $member)
+                            <tr class="text-bend-soft">
+                                <td class="pl-8">{{ $member->name }}</td>
+                                <td class="whitespace-nowrap tabular-nums">{{ $number($member->owed) }} h</td>
+                                <td class="whitespace-nowrap tabular-nums">{{ $number($member->done) }} h</td>
+                                <td class="whitespace-nowrap tabular-nums">{{ $number($member->left) }} h</td>
+                            </tr>
+                        @endforeach
+                    @endforeach
+                </tbody>
+            </x-table>
+        @endif
+
         <x-section-heading>Entries this period</x-section-heading>
         @if ($entries->isEmpty())
             <p class="text-sm text-bend-soft">No entries in this period.</p>

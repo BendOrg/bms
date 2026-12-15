@@ -13,11 +13,12 @@ use Modules\WorkHours\Obligations\ObligationCalculator;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodFactsReader;
 use Modules\WorkHours\Obligations\WorkHoursRules;
+use Modules\WorkHours\Reports\HouseholdHours;
 use Modules\WorkHours\Reports\PeriodEntries;
 
 class MyHoursController extends Controller
 {
-    public function __invoke(Request $request, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings)
+    public function __invoke(Request $request, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, HouseholdHours $householdHours)
     {
         $viewer = $request->user();
         $person = $this->whose($request, $viewer);
@@ -72,6 +73,8 @@ class MyHoursController extends Controller
             'entries' => $entries,
             'enteredBy' => $enteredBy,
             'jobs' => $jobs,
+            // The viewer's own households only; not shown when looking at someone one cares for.
+            'households' => $person->id === $viewer->id ? $householdHours->for($period, $viewer) : [],
         ]);
     }
 
