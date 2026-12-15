@@ -7,6 +7,10 @@
 
     <p class="mb-3 text-sm text-bend-soft print:hidden">Every move-in and move-out on every lot, whoever recorded it, listed by when it was recorded. A move entered late with an earlier date shows on the day it was entered.</p>
 
+    @foreach ($notes as $note)
+        <x-flash warn>{{ $note }}</x-flash>
+    @endforeach
+
     <x-card tone="amber" padding="sm" class="mb-4 print:hidden"><form method="GET" action="/register/comings-and-goings" class="flex flex-wrap items-end gap-3 text-sm">
         <x-input label="Recorded from" type="date" name="from" :value="$from->toDateString()" />
         <x-input label="To" type="date" name="to" :value="$to->toDateString()" />

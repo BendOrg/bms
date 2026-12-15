@@ -3,6 +3,7 @@
 namespace Modules\Register\Reports;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Modules\Core\Models\AuditEntry;
 use Modules\Register\Models\Occupancy;
@@ -36,10 +37,12 @@ class ComingsAndGoings
                 $to->timezone('Australia/Sydney')->endOfDay()->format('Y-m-d H:i:s'),
             ])
             ->where('subject_type', Occupancy::class)
-            ->whereIn('action', ['create', 'update'])
+            // Every create, and only the updates that set a moving-out date. The JSON check leaves out both an
+            // update without the key (the bills tick passed on) and one that sets it to JSON null.
+            ->where(fn (Builder $q) => $q->where('action', 'create')
+                ->orWhere(fn (Builder $q) => $q->where('action', 'update')->whereNotNull('after_values->moved_out')))
             ->orderByDesc('happened_at')->orderByDesc('seq')
-            ->get()
-            ->filter(fn (AuditEntry $e) => $e->action === 'create' || ($e->after_values['moved_out'] ?? null) !== null);
+            ->get();
 
         $ids = $entries->pluck('subject_id')->unique()->values();
         // Withdrawn stays come too: a move entered and taken back stays on the list, struck through.

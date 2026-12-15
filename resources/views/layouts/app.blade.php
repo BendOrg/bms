@@ -43,7 +43,10 @@
                         ]);
                     @endphp
                     <x-nav-menu label="Register" :items="$permitted([
-                        ['label' => 'Overview', 'href' => '/register', 'ability' => 'view-register', 'pattern' => 'register'],
+                        // Overview lights on every register page but the roll and the report, which have their own items.
+                        ['label' => 'Overview', 'href' => '/register', 'ability' => 'view-register',
+                            'pattern' => ['register', 'register/lots/*', 'register/households/*', 'register/occupancies/*', 'register/final-accounts']],
+                        ['label' => 'NA Roll', 'href' => '/register/roll', 'ability' => 'view-roll', 'pattern' => null],
                         ['label' => 'Comings and goings', 'href' => '/register/comings-and-goings', 'ability' => 'view-register', 'pattern' => null],
                     ])" />
                     @can('view-contacts')<x-nav-link href="/contacts">Contacts</x-nav-link>@endcan

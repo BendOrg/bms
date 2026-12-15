@@ -2,6 +2,10 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Gate;
+use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -179,8 +183,106 @@ it('has a print version', function () {
         ->assertSee('Comings and goings, 1 Jan 2027 to 20 Jan 2027, printed 20 Jan 2027');
 });
 
-it('puts the report under the Register menu', function () {
+/** The Register fold-out of the page's menu bar, from its <details data-menu> to its </details>. */
+function cgRegisterMenu(string $html): string
+{
+    expect(preg_match('~<details data-menu[^>]*>\s*<summary[^>]*>Register\b.*?</details>~s', $html, $menu))->toBe(1);
+
+    return $menu[0];
+}
+
+it('puts Overview, NA Roll and the report under the Register menu', function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
-    $this->actingAs($this->officer)->get('/register')->assertOk()
-        ->assertSeeInOrder(['data-menu', 'Register', 'href="/register"', 'Overview', 'href="/register/comings-and-goings"', 'Comings and goings'], false);
+    $menu = cgRegisterMenu($this->actingAs($this->officer)->get('/register')->assertOk()->getContent());
+
+    expect($menu)->toContain('href="/register"')
+        ->and(strpos($menu, '>Overview<'))->toBeLessThan(strpos($menu, '>NA Roll<'))
+        ->and(strpos($menu, '>NA Roll<'))->toBeLessThan(strpos($menu, '>Comings and goings<'))
+        ->and($menu)->toContain('href="/register/roll"')->toContain('href="/register/comings-and-goings"');
+});
+
+it('offers NA Roll only to those who may see the roll', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+    $convenor = Contact::factory()->inGroup('convenors')->create();
+    expect(Gate::forUser($convenor)->allows('view-register'))->toBeTrue()
+        ->and(Gate::forUser($convenor)->allows('view-roll'))->toBeFalse();
+
+    $menu = cgRegisterMenu($this->actingAs($convenor)->get('/register')->assertOk()->getContent());
+    expect($menu)->toContain('>Overview<')->toContain('>Comings and goings<')->not->toContain('NA Roll');
+});
+
+it('lights the Register menu on every register page, and Overview on all but the report and the roll', function (string $page, string $current, string $group = 'admin-team') {
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+    $stay = cgStay(Contact::factory()->create());
+    $url = str_replace(['{lot}', '{household}', '{stay}'], [(string) $this->lot->id, (string) $this->household->id, (string) $stay->id], $page);
+    $menu = cgRegisterMenu($this->actingAs(Contact::factory()->inGroup($group)->create())->get($url)->assertOk()->getContent());
+
+    expect(preg_match('~<summary\s+data-current="true"[^>]*>Register~', $menu))->toBe(1);
+    preg_match_all('~<a [^>]*aria-current="page"[^>]*>([^<]*)</a>~', $menu, $marked);
+    expect($marked[1])->toBe([$current]);
+})->with([
+    'overview' => ['/register', 'Overview'],
+    'a lot' => ['/register/lots/{lot}', 'Overview'],
+    'a household' => ['/register/households/{household}/edit', 'Overview'],
+    'a move-out' => ['/register/occupancies/{stay}/move-out', 'Overview'],
+    'final accounts' => ['/register/final-accounts', 'Overview', 'finance-team'],
+    'the roll' => ['/register/roll', 'NA Roll'],
+    'the report' => ['/register/comings-and-goings', 'Comings and goings'],
+]);
+
+it('lets a menu link match several patterns', function () {
+    app()->instance('request', Request::create('/b/7'));
+
+    $html = Blade::render('<x-nav-link href="/a" :pattern="[\'a\', \'b/*\']">A</x-nav-link><x-nav-link href="/c" :pattern="\'c\'">C</x-nav-link>');
+
+    expect(substr_count($html, 'aria-current="page"'))->toBe(1)
+        ->and(preg_match('~aria-current="page"[^>]*>A</a>~', $html))->toBe(1);
+});
+
+it('falls back to the last 30 days when a date is not understood, and says so', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+
+    $this->actingAs($this->officer)->get('/register/comings-and-goings?from=2027-02-30&to=2027-01-20')->assertOk()
+        ->assertSee('value="2026-12-21"', false)->assertSee('value="2027-01-20"', false)
+        ->assertSee('A date was not understood, so this shows 21 Dec 2026 to 20 Jan 2027.');
+    $this->get('/register/comings-and-goings?from=2027-01-01&to=soon')->assertOk()
+        ->assertSee('value="2027-01-01"', false)->assertSee('value="2027-01-20"', false)
+        ->assertSee('A date was not understood, so this shows 1 Jan 2027 to 20 Jan 2027.');
+    $this->get('/register/comings-and-goings?from=2027-01-01&to=2027-01-20')->assertOk()->assertDontSee('not understood');
+    $this->get('/register/comings-and-goings')->assertOk()->assertDontSee('not understood');
+});
+
+it('shows at most 366 days, ending on the To date, and says so', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+
+    $this->actingAs($this->officer)->get('/register/comings-and-goings?from=2020-01-01&to=2027-01-20')->assertOk()
+        ->assertSee('value="2026-01-20"', false)->assertSee('value="2027-01-20"', false)
+        ->assertSee('A report covers at most 366 days, so this shows 20 Jan 2026 to 20 Jan 2027.');
+    $this->get('/register/comings-and-goings?from=2026-01-20&to=2027-01-20')->assertOk()
+        ->assertSee('value="2026-01-20"', false)->assertDontSee('at most 366 days');
+});
+
+it('adds no row for an update that is not a move', function () {
+    $first = cgStay(Contact::factory()->create(['first_name' => 'Fran', 'last_name' => 'First']));
+    $second = cgStay(Contact::factory()->create(['first_name' => 'Sid', 'last_name' => 'Second']), 'family');
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+
+    // The bills tick passed on: updates whose after_values have no moved_out.
+    $this->actingAs($this->officer)->post("/register/occupancies/{$second->id}/receives-bills")->assertSessionHasNoErrors();
+    // A moving-out date taken back: an update whose moved_out is JSON null.
+    $first->moved_out = '2027-01-19';
+    $first->save();
+    $first->moved_out = null;
+    $first->save();
+
+    // Both kinds of update are on the trail: one without the key, one with it set to JSON null.
+    $updates = fn (Occupancy $stay) => AuditEntry::query()->where('subject_type', Occupancy::class)
+        ->where('subject_id', $stay->id)->where('action', 'update')->get()->pluck('after_values');
+    expect($updates($second)->contains(fn ($v) => ! array_key_exists('moved_out', $v ?? [])))->toBeTrue()
+        ->and($updates($first)->contains(fn ($v) => array_key_exists('moved_out', $v ?? []) && $v['moved_out'] === null))->toBeTrue();
+
+    $rows = app(ComingsAndGoings::class)->between(CarbonImmutable::parse('2027-01-20'), CarbonImmutable::parse('2027-01-20'));
+    expect(array_map(fn ($m) => [$m->stay->contact->name, $m->direction, $m->date->toDateString()], $rows))->toBe([
+        ['Fran First', 'out', '2027-01-19'],
+    ]);
 });
