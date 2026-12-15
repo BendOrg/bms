@@ -21,6 +21,7 @@ use Modules\Core\Logins\LastSystemAdmin;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\Contact;
+use Modules\Core\Models\TwoStepLogin;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\LotOwner;
@@ -38,8 +39,11 @@ class ContactController extends Controller
         Gate::authorize('view-contacts');
         [$search, $login, $group] = $this->filters($request);
 
+        $contacts = $this->found($search, $login, $group);
+
         return view('register::contacts.index', [
-            'contacts' => $this->found($search, $login, $group),
+            'contacts' => $contacts,
+            'twoStepIds' => TwoStepLogin::contactIdsWithCurrent($contacts->pluck('id')),
             'search' => $search,
             'login' => $login,
             'logins' => LoginKind::cases(),
@@ -54,7 +58,9 @@ class ContactController extends Controller
         Gate::authorize('view-contacts');
         [$search, $login, $group] = $this->filters($request);
 
-        return view('register::contacts._rows', ['contacts' => $this->found($search, $login, $group)]);
+        $contacts = $this->found($search, $login, $group);
+
+        return view('register::contacts._rows', ['contacts' => $contacts, 'twoStepIds' => TwoStepLogin::contactIdsWithCurrent($contacts->pluck('id'))]);
     }
 
     public function show(Request $request, int $contact)

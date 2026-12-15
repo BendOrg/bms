@@ -16,6 +16,7 @@ use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\Contact;
+use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\TwoStep\TwoStepRule;
 
@@ -64,6 +65,7 @@ class AccessGroupController extends Controller
             'ticked' => $ticked,
             'locked' => app(TwoStepRule::class)->forGroup($group),
             'members' => $members,
+            'twoStepIds' => TwoStepLogin::contactIdsWithCurrent($members->pluck('contact_id')),
             'isAdmin' => $request->user()->isSystemAdmin(),
             'canManage' => $canManage,
             // Anyone with a log-in that is switched on who is not already in the group, and never the viewer themselves.

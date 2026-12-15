@@ -743,3 +743,25 @@ it('keeps organisations out of groups', function () {
     ])->assertSessionHasErrors(['groups' => 'An organisation cannot join a group.']);
     expect($agency->memberships()->count())->toBe(0);
 });
+
+it('puts the lock after the name of each contact who uses two-step log-in, in the list and the search', function () {
+    contactStaff();
+    $on = Contact::factory()->create(['last_name' => 'Lockwood-Uses']);
+    \Modules\Core\Models\TwoStepLogin::create(['contact_id' => $on->id, 'secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', 'confirmed_at' => now()]);
+    $reset = Contact::factory()->create(['last_name' => 'Lockwood-Reset']);
+    \Modules\Core\Models\TwoStepLogin::create(['contact_id' => $reset->id, 'secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', 'confirmed_at' => now()])->withdrawWithCodes('Lost phone');
+    $off = Contact::factory()->create(['last_name' => 'Lockwood-Without']);
+
+    $row = function (string $html, Contact $c): string {
+        $start = strpos($html, 'href="/contacts/'.$c->id.'"');
+        expect($start)->not->toBeFalse();
+
+        return substr($html, $start, strpos($html, '</td>', $start) - $start);
+    };
+
+    foreach ([$this->get('/contacts')->assertOk()->getContent(), $this->get('/contacts/search?q=Lockwood')->assertOk()->getContent()] as $html) {
+        expect($row($html, $on))->toContain('Uses two-step log-in')
+            ->and($row($html, $reset))->not->toContain('Uses two-step log-in')
+            ->and($row($html, $off))->not->toContain('Uses two-step log-in');
+    }
+});

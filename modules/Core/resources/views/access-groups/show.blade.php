@@ -31,7 +31,7 @@
                     <tbody>
                         @foreach ($members as $member)
                             <tr>
-                                <td><a href="/contacts/{{ $member->contact_id }}" class="text-bend-teal underline">{{ $member->contact->list_name }}</a></td>
+                                <td><a href="/contacts/{{ $member->contact_id }}" class="text-bend-teal underline">{{ $member->contact->list_name }}</a>@if (in_array($member->contact_id, $twoStepIds, true)) <x-two-step-lock label="Uses two-step log-in" class="align-baseline" />@endif</td>
                                 <td>{{ $member->created_at->timezone(config('app.timezone'))->format('j M Y') }}</td>
                                 @if ($canManage)
                                     <td>

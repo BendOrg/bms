@@ -266,3 +266,21 @@ it('puts the lock after the name of each group whose members must use two-step l
         ->and($card('residents'))->not->toContain('Members must use two-step log-in')
         ->and($card('house-sitters'))->not->toContain('Members must use two-step log-in');
 });
+
+it('puts the lock after the name of each member who uses two-step log-in', function () {
+    $this->actingAs(Contact::factory()->inGroup('auditors')->create());
+    $on = Contact::factory()->inGroup('bookkeepers')->create();
+    \Modules\Core\Models\TwoStepLogin::create(['contact_id' => $on->id, 'secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', 'confirmed_at' => now()]);
+    $off = Contact::factory()->inGroup('bookkeepers')->create();
+
+    $html = $this->get('/access-groups/bookkeepers')->assertOk()->getContent();
+    $row = function (Contact $c) use ($html): string {
+        $start = strpos($html, 'href="/contacts/'.$c->id.'"');
+        expect($start)->not->toBeFalse();
+
+        return substr($html, $start, strpos($html, '</td>', $start) - $start);
+    };
+
+    expect($row($on))->toContain('Uses two-step log-in')
+        ->and($row($off))->not->toContain('Uses two-step log-in');
+});

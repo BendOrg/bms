@@ -60,6 +60,22 @@ class TwoStepLogin extends Model
         return static::query()->current()->where('contact_id', $contact->getKey())->latest('id')->first();
     }
 
+    /**
+     * Which of these contacts use two-step log-in now (have a current record), in one query, for lists.
+     *
+     * @param  iterable<int>  $contactIds
+     * @return list<int>
+     */
+    public static function contactIdsWithCurrent(iterable $contactIds): array
+    {
+        $ids = collect($contactIds)->map(fn ($id) => (int) $id)->unique()->values()->all();
+        if ($ids === []) {
+            return [];
+        }
+
+        return static::query()->current()->whereIn('contact_id', $ids)->distinct()->pluck('contact_id')->map(fn ($id) => (int) $id)->all();
+    }
+
     public static function everHad(Contact $contact): bool
     {
         return static::query()->where('contact_id', $contact->getKey())->exists();
