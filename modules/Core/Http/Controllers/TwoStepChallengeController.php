@@ -1,0 +1,110 @@
+<?php
+
+namespace Modules\Core\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Models\Contact;
+use Modules\Core\Models\TwoStepLogin;
+use Modules\Core\Security\LoginThrottle;
+use Modules\Core\TwoStep\RecoveryCodes;
+
+/**
+ * The second log-in step. After a right password, a person with two-step log-in is not logged in until
+ * they give a code from their app or one of their recovery codes. Wrong codes count like wrong passwords.
+ */
+class TwoStepChallengeController extends Controller
+{
+    public function show(Request $request)
+    {
+        if ($this->pending($request) === null) {
+            return $this->again($request);
+        }
+
+        return view('core::auth.two-step', ['recovery' => $request->boolean('recovery')]);
+    }
+
+    public function verify(Request $request, RecoveryCodes $recoveryCodes): RedirectResponse
+    {
+        $pending = $this->pending($request);
+        if ($pending === null) {
+            return $this->again($request);
+        }
+        $data = $request->validate([
+            'code' => ['nullable', 'required_without:recovery', 'string', 'max:20'],
+            'recovery' => ['nullable', 'string', 'max:40'],
+        ]);
+        $useRecovery = filled($data['recovery'] ?? null);
+        $field = $useRecovery ? 'recovery' : 'code';
+        $page = $useRecovery ? '/login/two-step?recovery=1' : '/login/two-step';
+
+        // The log-in may have been switched off, withdrawn or reset since the password was given.
+        $user = Auth::getProvider()->retrieveByCredentials(LoginController::canLogIn() + ['id' => $pending['contact']]);
+        if (! $user instanceof Contact) {
+            $request->session()->forget('two_step.pending');
+
+            return redirect('/login')->withErrors(['email' => LoginController::FAILED]);
+        }
+        $login = TwoStepLogin::currentFor($user);
+        if ($login === null) {
+            return $this->again($request);
+        }
+
+        $throttle = LoginThrottle::logIn($pending['email'], (string) $request->ip());
+        if (($paused = $throttle->attempt()) !== null) {
+            return redirect($page)->withErrors([$field => $paused]);
+        }
+
+        $right = $useRecovery
+            ? $recoveryCodes->use($login, (string) $data['recovery'])
+            : $login->acceptCode((string) $data['code']);
+
+        if (! $right) {
+            AuditTrail::record('core', 'two_step_failed', 'Wrong two-step code for {email}.',
+                personal: AuditTrail::emailSlot($pending['email'], $user->id));
+            $throttle->fail();
+
+            return redirect($page)->withErrors([$field => $useRecovery
+                ? 'That recovery code is not right, or it was used already.'
+                : 'That code is not right. Use the current code from your app, or a recovery code.']);
+        }
+
+        $throttle->clear();
+        $request->session()->forget('two_step.pending');
+        Auth::login($user);
+        $request->session()->regenerate();
+        $how = $useRecovery ? 'with a recovery code' : 'with two-step log-in';
+        AuditTrail::record('core', 'login', "{$user->auditRef()} logged in {$how}.", $user);
+
+        return LoginController::landing($pending['intended']);
+    }
+
+    /**
+     * The log-in waiting for its second step, while it is fresh; a stale one is forgotten.
+     *
+     * @return array{contact: int, email: string, at: int, intended: mixed}|null
+     */
+    private function pending(Request $request): ?array
+    {
+        $pending = $request->session()->get('two_step.pending');
+        if (! is_array($pending) || ! is_int($pending['contact'] ?? null) || ! is_int($pending['at'] ?? null)
+            || ! is_string($pending['email'] ?? null)) {
+            return null;
+        }
+        if (now()->timestamp - $pending['at'] > (int) config('bms.two_step_pending_minutes') * 60) {
+            return null;
+        }
+
+        return $pending + ['intended' => '/'];
+    }
+
+    private function again(Request $request): RedirectResponse
+    {
+        $request->session()->forget('two_step.pending');
+
+        return redirect('/login')->with('status', 'Please log in again.');
+    }
+}

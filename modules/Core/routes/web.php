@@ -12,12 +12,15 @@ use Modules\Core\Http\Controllers\PoliciesController;
 use Modules\Core\Http\Controllers\PolicyVersionsController;
 use Modules\Core\Http\Controllers\RemovalController;
 use Modules\Core\Http\Controllers\SetPasswordController;
+use Modules\Core\Http\Controllers\TwoStepChallengeController;
 use Modules\Core\Http\Controllers\TwoStepSetupController;
 use Modules\Core\Http\Middleware\RefuseBlockedIp;
 
 Route::middleware(RefuseBlockedIp::class)->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
     Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:login');
+    Route::get('/login/two-step', [TwoStepChallengeController::class, 'show']);
+    Route::post('/login/two-step', [TwoStepChallengeController::class, 'verify'])->middleware('throttle:login');
     Route::get('/password/set/{token}', [SetPasswordController::class, 'show'])->name('password.set');
     Route::post('/password/set', [SetPasswordController::class, 'store'])->middleware('throttle:login');
     Route::get('/password/forgot', [ForgotPasswordController::class, 'show'])->middleware('guest')->name('password.forgot');

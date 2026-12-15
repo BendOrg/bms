@@ -55,6 +55,7 @@ const SWEEP_ALLOWED = [
     'POST logout' => 'signing out is not a change to BMS data',
     // Guest routes: without a right password or a valid token they change nothing.
     'POST login' => 'the log-in form; it changes nothing without a right password',
+    'POST login/two-step' => 'the second log-in step; it changes nothing without a pending log-in and a right code',
     'POST password/set' => 'the one-time password link; it changes nothing without a valid token',
     'POST password/forgot' => 'guest only; a logged-in person is sent away and nothing changes',
 ];

@@ -5,10 +5,9 @@ namespace Modules\Core\Http\Controllers;
 use App\Http\Controllers\Controller;
 use DomainException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\RateLimiter;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\TwoStepLogin;
-use Modules\Core\Security\IpGuard;
+use Modules\Core\Security\LoginThrottle;
 use Modules\Core\TwoStep\Authenticator;
 use Modules\Core\TwoStep\RecoveryCodes;
 use Modules\Core\TwoStep\SetUpTwoStep;
@@ -70,7 +69,7 @@ class TwoStepSetupController extends Controller
         return view('core::two-step.codes', ['codes' => $codes]);
     }
 
-    public function renew(Request $request, RecoveryCodes $recoveryCodes, IpGuard $ipGuard)
+    public function renew(Request $request, RecoveryCodes $recoveryCodes)
     {
         $data = $request->validate(['code' => ['required', 'string', 'max:20']]);
         $login = TwoStepLogin::currentFor($request->user());
@@ -78,19 +77,17 @@ class TwoStepSetupController extends Controller
             return redirect('/me')->withErrors(['two_step' => 'Two-step log-in is not set up.']);
         }
         $user = $request->user();
-        $key = 'two-step-renew|'.$user->id;
-        $minutes = (int) config('bms.login_lockout_minutes');
-        if (RateLimiter::tooManyAttempts($key, (int) config('bms.login_max_attempts'))) {
-            return redirect('/me')->withErrors(['code' => "Too many wrong tries. Please wait {$minutes} minutes and try again."]);
+        $throttle = LoginThrottle::newRecoveryCodes($user, (string) $request->ip());
+        if (($paused = $throttle->attempt()) !== null) {
+            return redirect('/me')->withErrors(['code' => $paused]);
         }
         if (! $login->acceptCode($data['code'])) {
-            RateLimiter::hit($key, $minutes * 60);
-            $ipGuard->recordFailure((string) $request->ip());
             AuditTrail::record('core', 'two_step_failed', "Wrong two-step code from {contact:{$user->id}} when making new recovery codes.", $user);
+            $throttle->fail();
 
             return redirect('/me')->withErrors(['code' => 'That code is not right. Use the current code from your app.']);
         }
-        RateLimiter::clear($key);
+        $throttle->clear();
 
         $request->session()->flash('two_step.codes', $recoveryCodes->renew($login, 'New recovery codes made'));
 
