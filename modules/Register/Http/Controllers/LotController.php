@@ -72,7 +72,11 @@ class LotController extends Controller
                     }
                 }
                 $hoursPeriod = $period;
-            } catch (MissingPolicySetting|NoPeriodBefore|\UnexpectedValueException) {
+            } catch (MissingPolicySetting|NoPeriodBefore|\UnexpectedValueException $e) {
+                // Left out of the page, but a malformed setting still reaches the log.
+                if ($e instanceof \UnexpectedValueException) {
+                    report($e);
+                }
                 $householdHours = [];
                 $vacantShare = null;
                 $hoursPeriod = null;
