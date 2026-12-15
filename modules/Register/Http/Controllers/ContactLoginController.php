@@ -16,6 +16,7 @@ use Modules\Core\Logins\InviteUser;
 use Modules\Core\Logins\LastSystemAdmin;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
+use Modules\Core\TwoStep\ResetTwoStep;
 
 /**
  * The log-in controls on a contact's page, all for system admins only: setting the log-in flag (giving a
@@ -116,6 +117,32 @@ class ContactLoginController extends Controller
         $status = $new === LoginKind::None ? "{$contact->name} has no log-in now." : "{$contact->name} is now a {$new->label()}.";
 
         return $this->panelOr($request, $contact, null, fn () => redirect("/contacts/{$contact->id}")->with('status', $status));
+    }
+
+    public function resetTwoStep(Request $request, Contact $contact, ResetTwoStep $reset)
+    {
+        $actor = $request->user();
+        abort_unless($actor->isSystemAdmin(), 403, 'Only a system admin can reset a two-step log-in.');
+        abort_if($contact->is($actor), 403, 'You cannot reset your own two-step log-in.');
+
+        $message = 'Give a reason for resetting this two-step log-in.';
+        $validator = Validator::make($request->all(), ['reason' => ['required', 'string', 'max:200']], ['reason.required' => $message]);
+        $validator->after(function ($v) use ($request, $message) {
+            if (trim((string) $request->input('reason')) === '') {
+                $v->errors()->add('reason', $message);
+            }
+        });
+        if ($validator->fails()) {
+            return $this->panelOr($request, $contact, $validator->errors()->first('reason'), fn () => throw new ValidationException($validator));
+        }
+
+        try {
+            $reset->reset($contact, $actor, trim($request->string('reason')->toString()));
+        } catch (\DomainException $e) {
+            return $this->panelOr($request, $contact, $e->getMessage(), fn () => throw ValidationException::withMessages(['reason' => $e->getMessage()]));
+        }
+
+        return $this->panelOr($request, $contact, null, fn () => redirect("/contacts/{$contact->id}")->with('status', "{$contact->name}'s two-step log-in was reset."));
     }
 
     public function switchOff(Request $request, Contact $contact)

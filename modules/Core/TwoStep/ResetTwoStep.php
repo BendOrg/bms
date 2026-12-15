@@ -1,0 +1,41 @@
+<?php
+
+namespace Modules\Core\TwoStep;
+
+use DomainException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Mail\TwoStepWasReset;
+use Modules\Core\Models\Contact;
+use Modules\Core\Models\TwoStepLogin;
+
+class ResetTwoStep
+{
+    /** $by is null when the reset is done from the server (bms:reset-two-step). */
+    public function reset(Contact $person, ?Contact $by, string $reason): void
+    {
+        if ($by !== null && $by->is($person)) {
+            throw new DomainException('Nobody resets their own two-step log-in.');
+        }
+
+        DB::transaction(function () use ($person, $by, $reason) {
+            Contact::query()->whereKey($person->id)->lockForUpdate()->first();
+            $login = TwoStepLogin::currentFor($person);
+            if ($login === null) {
+                throw new DomainException("{$person->name} has no two-step log-in to reset.");
+            }
+            $login->withdrawWithCodes($reason);
+            $text = AuditTrail::freeText($reason);
+            AuditTrail::record('core', 'two_step_reset', $by === null
+                ? "{$person->auditRef()}'s two-step log-in was reset from the server (bms:reset-two-step): {$text}."
+                : "{$by->auditRef()} reset {$person->auditRef()}'s two-step log-in: {$text}.", $person);
+        });
+
+        try {
+            Mail::to($person->email)->send(new TwoStepWasReset($person->name, $by?->name ?? 'the server', now()->timezone('Australia/Sydney')->format('j F Y')));
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+}
