@@ -69,11 +69,14 @@ class LotController extends Controller
         // An owner who may manage the lot's tenancies gets the owner controls; an officer keeps their own only.
         $mayManage = Gate::allows('manage-tenancies-on', $lot);
         $ownerControls = $mayManage && Gate::denies('edit-register');
+        $ownerActsOn = [];
         $ownerWithdrawable = [];
         if ($ownerControls) {
             $tenancies = app(OwnerTenancies::class);
-            $ownerWithdrawable = $households->flatMap->occupancies
-                ->filter(fn (Occupancy $o) => $o->role === 'tenant' && $tenancies->overlapsOwnership($request->user(), $o))
+            $acts = $households->flatMap->occupancies
+                ->filter(fn (Occupancy $o) => $tenancies->mayActOn($request->user(), $o));
+            $ownerActsOn = $acts->pluck('id')->all();
+            $ownerWithdrawable = $acts->filter(fn (Occupancy $o) => $tenancies->overlapsOwnership($request->user(), $o))
                 ->pluck('id')->all();
         }
 
@@ -98,6 +101,7 @@ class LotController extends Controller
             'agencies' => $agencies,
             'ownerMayEdit' => $ownerMayEdit,
             'ownerControls' => $ownerControls,
+            'ownerActsOn' => $ownerActsOn,
             'ownerWithdrawable' => $ownerWithdrawable,
             'seesAgents' => $mayManage || Gate::allows('view-register'),
             'owners' => $owners,

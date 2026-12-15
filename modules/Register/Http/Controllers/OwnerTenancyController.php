@@ -225,7 +225,7 @@ class OwnerTenancyController extends Controller
     public function withdraw(Request $request, int $lot, int $occupancy): RedirectResponse
     {
         $lot = $this->lot($lot);
-        $stay = $this->tenantStay($lot, $occupancy);
+        $stay = $this->lotStay($lot, $occupancy);
         $owner = $this->owner();
         abort_unless($this->owners->overlapsOwnership($owner, $stay), 403);
 
@@ -268,18 +268,20 @@ class OwnerTenancyController extends Controller
     }
 
     /** A tenant stay in one of the lot's current households, else 404. */
-    private function tenantStay(Lot $lot, int $id): Occupancy
+    private function lotStay(Lot $lot, int $id): Occupancy
     {
-        return Occupancy::current()->with(['contact', 'household'])
-            ->where('role', 'tenant')
+        $stay = Occupancy::current()->with(['contact', 'household'])
             ->whereIn('household_id', Household::current()->where('lot_id', $lot->id)->select('id'))
             ->findOrFail($id);
+        abort_unless($this->owners->mayActOn($this->owner(), $stay), 404);
+
+        return $stay;
     }
 
     /** An open tenant stay that has started, so it can end today at the latest. */
     private function leavingStay(Lot $lot, int $id): Occupancy
     {
-        $stay = $this->tenantStay($lot, $id);
+        $stay = $this->lotStay($lot, $id);
         abort_if($stay->moved_out !== null || $stay->moved_in->toDateString() > $this->moves->today(), 404);
 
         return $stay;

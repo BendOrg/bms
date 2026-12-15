@@ -425,13 +425,12 @@ it('withdraws the stay that holds the bills tick as an officer would', function 
     expect($result($mine))->toBe($result($theirs))->toBe([false, true, true, true, true]);
 });
 
-it('refuses a family stay and another lot\'s stay', function () {
-    $family = otStay(['role' => 'family']);
+it('refuses another lot\'s stay and one in a withdrawn household', function () {
     $foreign = Occupancy::factory()->create(['role' => 'tenant', 'moved_in' => '2025-01-01']);
     $orphan = Occupancy::factory()->create(['role' => 'tenant', 'moved_in' => '2025-01-01', 'household_id' => Household::factory()->create(['withdrawn_at' => now()])->id]);
     $this->actingAs($this->owner);
 
-    foreach ([$family, $foreign, $orphan] as $stay) {
+    foreach ([$foreign, $orphan] as $stay) {
         $this->get("/my-lots/{$this->lot->id}/stays/{$stay->id}/move-out")->assertNotFound();
         $this->post("/my-lots/{$this->lot->id}/stays/{$stay->id}/move-out", ['moved_out' => '2027-01-18'])->assertNotFound();
         $this->post("/my-lots/{$this->lot->id}/stays/{$stay->id}/withdraw", ['reason' => 'X'])->assertNotFound();
@@ -439,6 +438,59 @@ it('refuses a family stay and another lot\'s stay', function () {
         expect($fresh->moved_out)->toBeNull()->and($fresh->withdrawn_at)->toBeNull();
     }
     expect(OwnerChange::query()->exists())->toBeFalse();
+});
+
+it('moves a family member out', function () {
+    $family = otStay(['role' => 'family']);
+    $this->actingAs($this->owner);
+
+    $this->get("/my-lots/{$this->lot->id}/stays/{$family->id}/move-out")->assertOk();
+    $this->post("/my-lots/{$this->lot->id}/stays/{$family->id}/move-out", ['moved_out' => '2027-01-19'])
+        ->assertRedirect("/register/lots/{$this->lot->id}");
+    expect($family->fresh()->moved_out->toDateString())->toBe('2027-01-19')->and(array_slice(otKinds(), -1))->toBe(['moved_out']);
+});
+
+it('lets an owner move themselves out', function () {
+    $mine = otStay(['contact_id' => $this->owner->id, 'role' => 'owner', 'receives_bills' => true]);
+    $family = otStay(['role' => 'family', 'receives_bills' => false]);
+    $this->actingAs($this->owner);
+
+    $this->post("/my-lots/{$this->lot->id}/stays/{$mine->id}/move-out", ['moved_out' => '2027-01-19'])
+        ->assertRedirect("/register/lots/{$this->lot->id}");
+    expect($mine->fresh()->moved_out->toDateString())->toBe('2027-01-19')->and($family->fresh()->receives_bills)->toBeTrue();
+});
+
+it('refuses a co-owner\'s stay, whatever its role', function () {
+    $other = Contact::factory()->inGroup('residents')->create();
+    otOwns($other, $this->lot);
+    $theirs = otStay(['contact_id' => $other->id, 'role' => 'family']);
+    $this->actingAs($this->owner);
+    $lots = "/my-lots/{$this->lot->id}";
+
+    $this->get("{$lots}/stays/{$theirs->id}/move-out")->assertNotFound();
+    $this->post("{$lots}/stays/{$theirs->id}/move-out", ['moved_out' => '2027-01-18'])->assertNotFound();
+    $this->post("{$lots}/stays/{$theirs->id}/withdraw", ['reason' => 'X'])->assertNotFound();
+    $this->get("/register/lots/{$this->lot->id}")->assertOk()
+        ->assertDontSee("{$lots}/stays/{$theirs->id}/", false);
+    expect($theirs->fresh()->moved_out)->toBeNull()->and(OwnerChange::query()->exists())->toBeFalse();
+});
+
+it('treats a former owner as anyone else', function () {
+    $other = Contact::factory()->inGroup('residents')->create();
+    otOwns($other, $this->lot, ['owned_to' => '2026-06-01']);
+    $theirs = otStay(['contact_id' => $other->id, 'role' => 'owner']);
+    $this->actingAs($this->owner);
+
+    $this->post("/my-lots/{$this->lot->id}/stays/{$theirs->id}/move-out", ['moved_out' => '2027-01-18'])->assertRedirect();
+    expect($theirs->fresh()->moved_out)->not->toBeNull();
+});
+
+it('withdraws a family stay that overlaps the ownership', function () {
+    $family = otStay(['role' => 'family']);
+    $this->actingAs($this->owner);
+
+    $this->post("/my-lots/{$this->lot->id}/stays/{$family->id}/withdraw", ['reason' => 'Wrong person'])->assertRedirect();
+    expect($family->fresh()->withdrawn_at)->not->toBeNull();
 });
 
 it('refuses a former owner, a leaving user and a non-owner', function () {
@@ -495,7 +547,8 @@ it('shows the owner controls on the lot page and hides them from a tenant', func
         ->assertSee("{$lots}/stays/{$current->id}/withdraw", false)
         ->assertDontSee("{$lots}/stays/{$future->id}/move-out", false)
         ->assertSee("{$lots}/stays/{$future->id}/withdraw", false)
-        ->assertDontSee("{$lots}/stays/{$family->id}/", false)
+        ->assertSee("{$lots}/stays/{$family->id}/move-out", false)
+        ->assertSee("{$lots}/stays/{$family->id}/withdraw", false)
         ->assertDontSee('/register/occupancies/', false);
 
     $this->actingAs($tenant)->get("/register/lots/{$this->lot->id}")->assertOk()
