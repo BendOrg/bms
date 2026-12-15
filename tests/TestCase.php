@@ -5,6 +5,8 @@ namespace Tests;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Http;
 use Modules\Core\Http\Middleware\RequireTwoStep;
+use Modules\Core\Models\Contact;
+use Modules\Core\Models\TwoStepLogin;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -33,5 +35,20 @@ abstract class TestCase extends BaseTestCase
     protected function enforceTwoStep(): void
     {
         $this->app->offsetUnset(RequireTwoStep::class);
+    }
+
+    /**
+     * Acts as the contact in a session that has passed the second step for their current two-step log-in,
+     * as a real log-in with the code would leave it. A contact without one is simply acted as.
+     */
+    protected function actingAsVerified(Contact $contact): static
+    {
+        $this->actingAs($contact);
+        $login = TwoStepLogin::currentFor($contact);
+        if ($login !== null) {
+            $this->withSession([RequireTwoStep::VERIFIED => $login->getKey()]);
+        }
+
+        return $this;
     }
 }

@@ -7,6 +7,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Http\Middleware\RequireTwoStep;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Security\LoginThrottle;
@@ -76,6 +77,7 @@ class TwoStepChallengeController extends Controller
         $request->session()->forget('two_step.pending');
         Auth::login($user);
         $request->session()->regenerate();
+        $request->session()->put(RequireTwoStep::VERIFIED, $login->getKey());
         $how = $useRecovery ? 'with a recovery code' : 'with two-step log-in';
         AuditTrail::record('core', 'login', "{$user->auditRef()} logged in {$how}.", $user);
 

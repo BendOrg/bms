@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use DomainException;
 use Illuminate\Http\Request;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Http\Middleware\RequireTwoStep;
 use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Security\LoginThrottle;
 use Modules\Core\TwoStep\Authenticator;
@@ -53,6 +54,9 @@ class TwoStepSetupController extends Controller
             return back()->withErrors(['code' => 'That code is not right. Check the code in your app and try again.']);
         }
 
+        // This session typed a right code, so it has passed the second step for the new record; any other
+        // session of the person's is logged out on its next request.
+        $request->session()->put(RequireTwoStep::VERIFIED, TwoStepLogin::currentFor($request->user())?->getKey());
         $request->session()->forget('two_step.new_secret');
         $request->session()->flash('two_step.codes', $codes);
 
