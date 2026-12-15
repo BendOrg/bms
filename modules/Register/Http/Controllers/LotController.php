@@ -3,6 +3,7 @@
 namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,9 @@ use Modules\Register\Models\Occupancy;
 use Modules\Register\Register\Agencies;
 use Modules\Register\Register\OwnerTenancies;
 use Modules\Register\Register\RoleHelp;
+use Modules\WorkHours\Obligations\NoPeriodBefore;
+use Modules\WorkHours\Obligations\PeriodCalendar;
+use Modules\WorkHours\Reports\HouseholdHours;
 
 class LotController extends Controller
 {
@@ -48,6 +52,29 @@ class LotController extends Controller
             } catch (MissingPolicySetting) {
                 $owing = null;
                 $roleHelp = [];
+            }
+        }
+
+        // This period's hours for each household the viewer may see, keyed by household id; the vacant share
+        // (no household) is kept apart. A missing setting or no period yet leaves them out.
+        $householdHours = [];
+        $vacantShare = null;
+        $hoursPeriod = null;
+        if ($workHoursOn) {
+            try {
+                $period = app(PeriodCalendar::class)->containing(CarbonImmutable::parse($on->toDateString()));
+                foreach (app(HouseholdHours::class)->for($period, $request->user(), $lot->id) as $figure) {
+                    if ($figure->householdId === null) {
+                        $vacantShare = $figure;
+                    } else {
+                        $householdHours[$figure->householdId] = $figure;
+                    }
+                }
+                $hoursPeriod = $period;
+            } catch (MissingPolicySetting|NoPeriodBefore) {
+                $householdHours = [];
+                $vacantShare = null;
+                $hoursPeriod = null;
             }
         }
 
@@ -113,6 +140,9 @@ class LotController extends Controller
             'today' => $on->toDateString(),
             'owing' => $owing,
             'roleHelp' => $roleHelp,
+            'householdHours' => $householdHours,
+            'vacantShare' => $vacantShare,
+            'hoursPeriod' => $hoursPeriod,
         ]);
     }
 

@@ -427,3 +427,64 @@ it('refuses a lot without a first household or with no registered households (#7
 
     expect(Lot::where('lot_no', 'L10')->exists())->toBeFalse();
 });
+
+function hoursScene(): array
+{
+    \Modules\WorkHours\tests\Feature\RulesFixture::save(['wh.hours_per_period' => '24', 'wh.roles_owing' => 'owner,tenant,family']);
+    test()->travelTo(\Carbon\CarbonImmutable::parse('2027-01-20 10:00'));
+    $lot = Lot::factory()->create(['lot_no' => '19']);
+    $people = [];
+    $back = Household::factory()->create(['lot_id' => $lot->id, 'label' => 'House 19 Back']);
+    $front = Household::factory()->create(['lot_id' => $lot->id, 'label' => 'House 19 Front']);
+    foreach ([['Antonia', $back, 'owner'], ['Madeline', $back, 'family'], ['Orlando', $front, 'owner'], ['Maria', $front, 'family']] as [$first, $household, $role]) {
+        $people[$first] = Contact::factory()->inGroup('residents')->create(['first_name' => $first, 'last_name' => 'Madeup', 'details_confirmed_at' => now()]);
+        Occupancy::factory()->create(['contact_id' => $people[$first]->id, 'household_id' => $household->id, 'role' => $role, 'moved_in' => '2020-01-01', 'moved_out' => null]);
+    }
+    foreach (['Antonia', 'Orlando'] as $owner) {
+        LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $people[$owner]->id, 'owned_from' => '2015-01-01']);
+    }
+    foreach ([['Antonia', 10], ['Madeline', 5], ['Orlando', 7.5]] as [$first, $hours]) {
+        \Modules\WorkHours\Models\Entry::factory()->create([
+            'worker_contact_id' => $people[$first]->id, 'credit_contact_id' => $people[$first]->id,
+            'task_id' => \Modules\WorkHours\Models\Task::factory()->approved()->create()->id,
+            'work_date' => '2027-01-12', 'hours' => $hours,
+        ]);
+    }
+
+    return [$lot, $people];
+}
+
+it('shows each household its hours this period: people on their own, totals only on the other (#121)', function () {
+    [$lot, $people] = hoursScene();
+    test()->actingAs($people['Antonia']);
+
+    $html = $this->get("/register/lots/{$lot->id}")->assertOk()->getContent();
+    expect($html)->toContain('Jan 2027')->toContain('so far: 48 h owed, 15 h done, 33 h left');
+    $back = Str::before(Str::after($html, 'Household House 19 Back'), 'Household House 19 Front');
+    expect($back)->toContain('so far: 48 h owed, 15 h done, 33 h left')
+        ->toContain('Antonia Madeup')->toContain('Madeline Madeup')
+        ->toContain('24 h owed, 10 h done, 14 h left');
+    $front = Str::after($html, 'Household House 19 Front');
+    expect($front)->toContain('so far: 48 h owed, 7.5 h done, 40.5 h left')
+        ->not->toContain('Maria Madeup: ')->not->toContain('Orlando Madeup: ');
+    $this->get("/register/lots/{$lot->id}")->assertSee('Earlier periods on My hours')->assertSee('href="/work-hours"', false);
+});
+
+it('shows no work hours with the module off, or with the hours setting missing (#121)', function () {
+    [$lot, $people] = hoursScene();
+    test()->actingAs($people['Antonia']);
+    app(\Modules\Core\Modules\ModuleRegistry::class)->switchTo('workhours', false, 'Test');
+    $this->get("/register/lots/{$lot->id}")->assertOk()->assertDontSee('so far:')->assertDontSee('Earlier periods on My hours');
+});
+
+it('shows no work hours line when the hours setting is missing (#121)', function () {
+    $lot = Lot::factory()->create(['lot_no' => '20']);
+    $household = Household::factory()->create(['lot_id' => $lot->id, 'label' => 'House 20']);
+    $owner = Contact::factory()->inGroup('residents')->create();
+    Occupancy::factory()->create(['contact_id' => $owner->id, 'household_id' => $household->id, 'role' => 'owner', 'moved_in' => '2020-01-01', 'moved_out' => null]);
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $owner->id, 'owned_from' => '2015-01-01']);
+    // No work-contributions policy version is accepted, so every setting is missing.
+    $this->travelTo(\Carbon\CarbonImmutable::parse('2027-01-20 10:00'));
+    test()->actingAs($owner);
+    $this->get("/register/lots/{$lot->id}")->assertOk()->assertDontSee('so far:')->assertDontSee('Earlier periods on My hours');
+});

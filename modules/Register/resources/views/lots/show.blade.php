@@ -50,6 +50,10 @@
     </div>
     </x-collapsible-section>
 
+    @if ($vacantShare)
+        <p class="mb-3 text-sm">{{ $vacantShare->label }}, {{ $hoursPeriod->label() }}: {{ rtrim(rtrim(number_format($vacantShare->owed, 2), '0'), '.') }} h owed, {{ rtrim(rtrim(number_format($vacantShare->done, 2), '0'), '.') }} h done, {{ rtrim(rtrim(number_format($vacantShare->left, 2), '0'), '.') }} h left</p>
+    @endif
+
     @foreach ($households as $household)
         @php
             $livingNow = $household->occupancies->filter(fn ($o) => $o->moved_in->toDateString() <= $today
