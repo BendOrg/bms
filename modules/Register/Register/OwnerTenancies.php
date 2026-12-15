@@ -29,7 +29,6 @@ class OwnerTenancies
             && $this->ownershipOf($c, $lot) !== null;
     }
 
-    /** Whether the stay overlaps any ownership of its lot by this person. */
     /** Any stay on the lot, unless it is another current owner's: only that owner or an officer ends it. */
     public function mayActOn(Contact $owner, Occupancy $stay): bool
     {
@@ -42,6 +41,7 @@ class OwnerTenancies
         return $other === null || $this->ownershipOf($other, $lot) === null;
     }
 
+    /** Whether the stay overlaps any ownership of its lot by this person. */
     public function overlapsOwnership(Contact $c, Occupancy $o): bool
     {
         $lotId = $o->household()->value('lot_id');

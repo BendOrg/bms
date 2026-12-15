@@ -29,8 +29,8 @@ use Modules\Register\Register\OwnerTenancies;
 use Modules\Register\Register\RoleHelp;
 
 /**
- * An owner keeps the tenancy records of their own lot: moves a tenant in (email first), moves one out,
- * changes a tenant's managing agent and withdraws a tenant stay. Every change is logged for the Admin
+ * An owner keeps the tenancy records of their own lot: moves a person in (email first) in any role,
+ * moves one out, changes their managing agent and withdraws a stay. Every change is logged for the Admin
  * Team. An owner learns as little as possible about people already in BMS: for a known email only the
  * name and address for service, read-only, and nothing at all when the answer is no.
  */
@@ -41,13 +41,22 @@ class OwnerTenancyController extends Controller
     public const TOO_MANY = 'Too many look-ups today. Try again tomorrow, or ask the Admin Team.';
 
     /** The roles an owner may give someone moving in: anything but owner. */
+    /** How each role reads after "as" in the move-in message. */
+    private const ROLE_PHRASES = [
+        'tenant' => 'a tenant',
+        'family' => 'family or partner',
+        'visitor' => 'a visitor',
+        'house_sitter' => 'a house-sitter',
+        'other' => 'other',
+    ];
+
     public const OWNER_ROLES = ['tenant', 'family', 'visitor', 'house_sitter', 'other'];
 
     private const DAY = 86400;
 
     public function __construct(private readonly Moves $moves, private readonly OwnerTenancies $owners) {}
 
-    /** Step 1: the tenant's email. */
+    /** Step 1: the email of the person moving in. */
     public function create(int $lot): View
     {
         $lot = $this->lot($lot);
@@ -184,7 +193,7 @@ class OwnerTenancyController extends Controller
             $this->refuse($lot, $owner, true);
         }
 
-        return redirect("/register/lots/{$lot->id}")->with('status', "{$occupancy->contact->name} now lives in {$household->label}, as ".Str::lower(Occupancy::ROLES[$occupancy->role]).'.');
+        return redirect("/register/lots/{$lot->id}")->with('status', "{$occupancy->contact->name} now lives in {$household->label}, as ".(self::ROLE_PHRASES[$occupancy->role] ?? 'other').'.');
     }
 
     public function moveOutForm(int $lot, int $occupancy): View
@@ -221,7 +230,7 @@ class OwnerTenancyController extends Controller
         return redirect("/register/lots/{$lot->id}")->with('status', "{$stay->contact->name} has moved out.");
     }
 
-    /** Any tenant stay on the lot, started or not, ended or not, as long as it overlaps the owner's ownership. */
+    /** Any stay on the lot, started or not, ended or not, except another current owner's own stay: only that owner or an officer withdraws it. */
     public function withdraw(Request $request, int $lot, int $occupancy): RedirectResponse
     {
         $lot = $this->lot($lot);
@@ -255,7 +264,7 @@ class OwnerTenancyController extends Controller
     }
 
     /**
-     * The lot's current households. Without one there is nowhere to move a tenant in (404).
+     * The lot's current households. Without one there is nowhere to move anyone in (404).
      *
      * @return Collection<int, Household>
      */
@@ -267,7 +276,7 @@ class OwnerTenancyController extends Controller
         return $households;
     }
 
-    /** A tenant stay in one of the lot's current households, else 404. */
+    /** A stay in one of the lot's current households, else 404. */
     private function lotStay(Lot $lot, int $id): Occupancy
     {
         $stay = Occupancy::current()->with(['contact', 'household'])
@@ -278,7 +287,7 @@ class OwnerTenancyController extends Controller
         return $stay;
     }
 
-    /** An open tenant stay that has started, so it can end today at the latest. */
+    /** An open stay that has started, so it can end today at the latest. */
     private function leavingStay(Lot $lot, int $id): Occupancy
     {
         $stay = $this->lotStay($lot, $id);
