@@ -154,6 +154,21 @@ it('gives a house-sitter nothing', function () {
     expect(app(HouseholdHours::class)->for(hhPeriod(), $sitter))->toBe([]);
 });
 
+it('leaves lines with nothing owed and nothing done out of the people, but keeps the household', function () {
+    [$lot, , $back] = hhScene();
+    hhLives(hhPerson('Hugo', 'house-sitters'), $back, 'house_sitter', '2027-01-05');
+    $empty = Household::factory()->create(['lot_id' => $lot->id, 'label' => 'Granny flat']);
+    hhLives(hhPerson('Vera', 'house-sitters'), $empty, 'visitor', '2027-01-05');
+
+    $figures = hhFigures(hhPerson('Audrey', 'auditors'));
+
+    expect(array_keys(hhPeople($figures['Back'])))->toEqualCanonicalizing(['Oscar Madeup', 'Fern Madeup'])
+        ->and($figures['Back']->owed)->toBe(48.0)
+        ->and($figures['Granny flat']->people)->toBe([])
+        ->and($figures['Granny flat']->owed)->toBe(0.0)
+        ->and($figures['Granny flat']->left)->toBe(0.0);
+});
+
 it('gives a GM-report reader everything', function () {
     [$lot, , , $people] = hhScene();
     $auditor = hhPerson('Audrey', 'auditors');

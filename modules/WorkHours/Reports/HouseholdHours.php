@@ -90,8 +90,11 @@ class HouseholdHours
                 $done = $this->sum($people, 'done');
                 // Where a household shares its hours, one person's spare hours cover another's.
                 $left = $rules->householdOffset ? $this->left($owed, $done) : $this->sum($people, 'left');
+                // A line with nothing owed and nothing done (a visitor, say) adds nothing, so it is not listed.
+                // The household itself still shows, even when no line is left.
+                $listed = array_values(array_filter($people, fn (PersonFigures $p): bool => $p->owed != 0.0 || $p->done != 0.0));
                 $figures[] = new HouseholdFigures($householdId, (string) ($labels[$householdId] ?? ''), $lot->id, $lot->lotNo,
-                    $owed, $done, $left, $lives ? $people : null);
+                    $owed, $done, $left, $lives ? $listed : null);
             }
             if ($vacant !== []) {
                 $shares = array_map($this->person(...), $vacant);
