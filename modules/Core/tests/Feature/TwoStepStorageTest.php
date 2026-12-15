@@ -7,6 +7,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Models\TwoStepRecoveryCode;
 use Modules\Core\Privacy\PersonalDataRegistry;
+use Modules\Core\Security\SecurityConfig;
 use Modules\Core\TwoStep\Authenticator;
 use Modules\Core\TwoStep\RecoveryCodes;
 use Modules\Core\TwoStep\TwoStepRule;
@@ -35,9 +36,12 @@ it('never puts the secret, a code or a hash in the audit trail', function () {
     app(RecoveryCodes::class)->use($login, $codes[0]);
     $login->useStep(12345);
 
-    $text = AuditEntry::all()->map(fn ($e) => $e->summary.json_encode($e->before_values).json_encode($e->after_values))->implode("\n");
+    // Unescaped slashes: a hash or the base64 ciphertext holds "/", which json_encode would hide as "\/".
+    $text = AuditEntry::all()->map(fn ($e) => $e->summary.$e->text()
+        .json_encode($e->before_values, JSON_UNESCAPED_SLASHES).json_encode($e->after_values, JSON_UNESCAPED_SLASHES))->implode("\n");
 
-    expect($text)->not->toContain('JBSWY3DPEHPK3PXP');
+    expect($text)->not->toContain('JBSWY3DPEHPK3PXP')
+        ->and($text)->not->toContain((string) DB::table('two_step_logins')->value('secret'));
     foreach ($codes as $code) {
         expect($text)->not->toContain($code);
     }
@@ -139,4 +143,21 @@ it('withdraws two-step log-in when a removal ends the log-in', function () {
 
     expect(TwoStepLogin::currentFor($c))->toBeNull()
         ->and(TwoStepRecoveryCode::query()->current()->count())->toBe(0);
+});
+
+it('stops with a clear message when a two-step setting is missing, instead of reading 0', function () {
+    expect(SecurityConfig::int('two_step_window'))->toBe(1);
+
+    config(['bms.two_step_window' => null]);
+
+    expect(fn () => app(Authenticator::class)->acceptedStep('JBSWY3DPEHPK3PXP', '123456', null))
+        ->toThrow(RuntimeException::class, 'Config bms.two_step_window is missing.');
+});
+
+it('keeps the secret and the code hashes out of a model turned into an array', function () {
+    $login = makeLogin();
+    app(RecoveryCodes::class)->store($login, ['abcde-fghjk']);
+
+    expect($login->fresh()->toArray())->not->toHaveKey('secret')
+        ->and(TwoStepRecoveryCode::first()->toArray())->not->toHaveKey('code_hash');
 });

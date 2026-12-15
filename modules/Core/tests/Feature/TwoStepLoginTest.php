@@ -344,3 +344,16 @@ it('keeps a session that passed the code working across requests', function () {
     $this->get('/me')->assertOk();
     $this->assertAuthenticatedAs($c);
 });
+
+it('forgets a waiting second step when someone logs in without two-step log-in', function () {
+    $officer = twoStepResident();
+    withTwoStep($officer);
+    $plain = twoStepResident();
+
+    passwordStep($this, $officer)->assertRedirect('/login/two-step');
+    expect(session('two_step.pending'))->not->toBeNull();
+
+    passwordStep($this, $plain)->assertRedirect('/');
+    $this->assertAuthenticatedAs($plain);
+    expect(session('two_step.pending'))->toBeNull();
+});

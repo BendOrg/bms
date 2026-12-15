@@ -18,6 +18,8 @@ class TwoStepRecoveryCode extends Model
 
     protected array $auditHidden = ['code_hash'];
 
+    protected $hidden = ['code_hash'];
+
     protected $guarded = [];
 
     protected static function booted(): void

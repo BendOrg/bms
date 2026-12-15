@@ -72,6 +72,8 @@ class LoginController extends Controller
         }
 
         $throttle->clear();
+        // An earlier password step that is still waiting for its code must not outlive this log-in.
+        $request->session()->forget('two_step.pending');
         Auth::login($user);
         $request->session()->regenerate();
         $this->audit->record('core', 'login', "{$user->auditRef()} logged in.", $user);

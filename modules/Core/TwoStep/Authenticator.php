@@ -6,6 +6,7 @@ use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
+use Modules\Core\Security\SecurityConfig;
 use PragmaRX\Google2FA\Google2FA;
 
 /** Authenticator-app codes: making a secret, its QR code, and checking a typed code. */
@@ -35,7 +36,7 @@ class Authenticator
         }
 
         // The library returns true, not the step, when the old step is null; -1 means "none yet".
-        $step = $this->google2fa->verifyKeyNewer($secret, $code, $lastStep ?? -1, (int) config('bms.two_step_window'));
+        $step = $this->google2fa->verifyKeyNewer($secret, $code, $lastStep ?? -1, SecurityConfig::int('two_step_window'));
 
         return $step === false ? null : (int) $step;
     }

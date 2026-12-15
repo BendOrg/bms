@@ -11,6 +11,7 @@ use Modules\Core\Http\Middleware\RequireTwoStep;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Security\LoginThrottle;
+use Modules\Core\Security\SecurityConfig;
 use Modules\Core\TwoStep\RecoveryCodes;
 
 /**
@@ -109,7 +110,7 @@ class TwoStepChallengeController extends Controller
         if ($pending['ip'] !== (string) $request->ip()) {
             return null;
         }
-        if (now()->timestamp - $pending['at'] > (int) config('bms.two_step_pending_minutes') * 60) {
+        if (now()->timestamp - $pending['at'] > SecurityConfig::int('two_step_pending_minutes') * 60) {
             return null;
         }
 

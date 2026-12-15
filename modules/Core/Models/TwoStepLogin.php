@@ -24,6 +24,8 @@ class TwoStepLogin extends Model
 
     protected array $auditHidden = ['secret', 'last_used_step'];
 
+    protected $hidden = ['secret'];
+
     protected $guarded = [];
 
     protected static function booted(): void

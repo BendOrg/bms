@@ -65,7 +65,7 @@ final class LoginThrottle
      */
     public function attempt(): ?string
     {
-        $max = (int) config('bms.login_max_attempts');
+        $max = SecurityConfig::int('login_max_attempts');
 
         if (RateLimiter::tooManyAttempts($this->lock(), 1)) {
             return $this->refuse(RateLimiter::availableIn($this->lock()));
@@ -84,7 +84,7 @@ final class LoginThrottle
     /** The secret was wrong: the try stays counted, the limit sets the pause, and the address is told. */
     public function fail(): void
     {
-        if ($this->count !== null && $this->count >= (int) config('bms.login_max_attempts')) {
+        if ($this->count !== null && $this->count >= SecurityConfig::int('login_max_attempts')) {
             RateLimiter::hit($this->lock(), $this->decay());
         }
         $this->count = null;
@@ -113,7 +113,7 @@ final class LoginThrottle
 
     public static function pausedMessage(): string
     {
-        $minutes = (int) config('bms.login_lockout_minutes');
+        $minutes = SecurityConfig::int('login_lockout_minutes');
 
         return "Too many wrong tries. Please wait {$minutes} minutes and try again.";
     }
@@ -135,6 +135,6 @@ final class LoginThrottle
 
     private function decay(): int
     {
-        return (int) config('bms.login_lockout_minutes') * 60;
+        return SecurityConfig::int('login_lockout_minutes') * 60;
     }
 }

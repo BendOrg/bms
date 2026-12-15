@@ -27,12 +27,12 @@ class TwoStepRule
         return $contact->isSystemAdmin() || $this->reasons($contact) !== [];
     }
 
-    /** @return list<AbilityDefinition> */
     public function mustSetUp(Contact $contact): bool
     {
         return TwoStepLogin::currentFor($contact) === null && ($this->needs($contact) || TwoStepLogin::everHad($contact));
     }
 
+    /** @return list<AbilityDefinition> */
     public function reasons(Contact $contact): array
     {
         if ($contact->isLeavingUser()) {

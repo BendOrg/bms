@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Models\TwoStepRecoveryCode;
+use Modules\Core\Security\SecurityConfig;
 
 class RecoveryCodes
 {
@@ -16,7 +17,7 @@ class RecoveryCodes
     {
         $codes = [];
         $max = strlen(self::ALPHABET) - 1;
-        while (count($codes) < (int) config('bms.two_step_recovery_codes')) {
+        while (count($codes) < SecurityConfig::int('two_step_recovery_codes')) {
             $code = '';
             for ($i = 0; $i < 10; $i++) {
                 $code .= self::ALPHABET[random_int(0, $max)];
