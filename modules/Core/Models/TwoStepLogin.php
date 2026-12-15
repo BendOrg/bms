@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\TwoStep\Authenticator;
 
 /**
  * A contact's two-step log-in: the encrypted authenticator secret. Never edited, except last_used_step
@@ -76,6 +77,29 @@ class TwoStepLogin extends Model
     {
         $this->last_used_step = $step;
         $this->save();
+    }
+
+    /**
+     * Accepts an authenticator code once. The row is locked and its step re-read first, so two requests with
+     * the same code cannot both pass.
+     */
+    public function acceptCode(string $code): bool
+    {
+        return DB::transaction(function () use ($code) {
+            $row = static::query()->whereKey($this->getKey())->lockForUpdate()->first();
+            if ($row === null) {
+                return false;
+            }
+            $step = app(Authenticator::class)->acceptedStep($row->secret, $code, $row->last_used_step);
+            if ($step === null) {
+                return false;
+            }
+            $row->useStep($step);
+            $this->last_used_step = $step;
+            $this->syncOriginalAttribute('last_used_step');
+
+            return true;
+        });
     }
 
     /** Withdraws the login and all its current recovery codes together. */

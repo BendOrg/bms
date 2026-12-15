@@ -12,6 +12,7 @@ use Modules\Core\Http\Controllers\PoliciesController;
 use Modules\Core\Http\Controllers\PolicyVersionsController;
 use Modules\Core\Http\Controllers\RemovalController;
 use Modules\Core\Http\Controllers\SetPasswordController;
+use Modules\Core\Http\Controllers\TwoStepSetupController;
 use Modules\Core\Http\Middleware\RefuseBlockedIp;
 
 Route::middleware(RefuseBlockedIp::class)->group(function () {
@@ -54,6 +55,11 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/ip-blocks', [IpBlockController::class, 'index']);
     Route::post('/ip-blocks/{block}/lift', [IpBlockController::class, 'lift']);
+
+    Route::get('/me/two-step', [TwoStepSetupController::class, 'show']);
+    Route::post('/me/two-step', [TwoStepSetupController::class, 'store']);
+    Route::get('/me/two-step/codes', [TwoStepSetupController::class, 'codes']);
+    Route::post('/me/two-step/codes', [TwoStepSetupController::class, 'renew']);
 
     Route::get('/removals', [RemovalController::class, 'index']);
     Route::post('/me/removal', [RemovalController::class, 'askSelf']);
