@@ -86,3 +86,13 @@ it('shows the heading, the column headers and each person\'s role', function () 
         ->assertSeeInOrder(['Who', 'What', 'Person', 'Role'])
         ->assertSeeInOrder(['Moved someone in', 'Fay Family', 'Family or partner']);
 });
+
+it('leaves the Role cell blank when the change has no stay', function () {
+    // occupancy_id is a foreign key and a stay is never deleted, so "no stay" is the only way to have no role.
+    $person = Contact::factory()->create(['first_name' => 'Nora', 'last_name' => 'Nostay']);
+    OwnerChange::record($this->lot, $this->owner, 'looked_up', null, $person);
+
+    $html = $this->actingAs(Contact::factory()->inGroup('admin-team')->create())->get('/owner-changes')->assertOk()->getContent();
+
+    expect(preg_match('~<td>\s*Nora Nostay\s*</td>\s*<td>\s*</td>~', $html))->toBe(1);
+});

@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
+use Modules\Core\Modules\ModuleRegistry;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -90,10 +91,53 @@ it('moves a new tenant in through the wizard', function () {
 it('lets an owner choose any role but owner', function () {
     $this->actingAs($this->owner);
 
+    $html = $this->post("/my-lots/{$this->lot->id}/tenants/lookup", ['email' => 'new@example.test'])->assertOk()
+        ->assertSee('name="role"', false)->getContent();
+
+    preg_match('~<select[^>]*name="role".*?</select>~s', $html, $select);
+    preg_match_all('~<option value="([^"]*)"[^>]*>([^<]*)</option>~', $select[0] ?? '', $options, PREG_SET_ORDER);
+    $offered = collect($options)->mapWithKeys(fn (array $o) => [$o[1] => trim($o[2])])->all();
+
+    expect($offered)->toBe([
+        '' => 'Choose a role',
+        'tenant' => 'Tenant',
+        'family' => 'Family or partner',
+        'visitor' => 'Visitor',
+        'house_sitter' => 'House-sitter',
+        'other' => 'Other',
+    ])->and($html)->not->toContain('value="owner"');
+});
+
+it('says naturally how the person moved in, for each role', function (string $role, string $phrase) {
+    $this->actingAs($this->owner);
+
+    otStore(['email' => "{$role}@example.test", 'first_name' => 'Pat', 'last_name' => 'Person', 'role' => $role, 'expected_until' => '2027-03-01'])
+        ->assertRedirect("/register/lots/{$this->lot->id}")
+        ->assertSessionHas('status', "Pat Person now lives in 7a, as {$phrase}.");
+})->with([
+    'tenant' => ['tenant', 'a tenant'],
+    'family' => ['family', 'family or partner'],
+    'visitor' => ['visitor', 'a visitor'],
+    'house-sitter' => ['house_sitter', 'a house-sitter'],
+    'other' => ['other', 'other'],
+]);
+
+it('shows the role help on the wizard while Work hours is on', function () {
+    $this->actingAs($this->owner);
+
+    $this->post("/my-lots/{$this->lot->id}/tenants/lookup", ['email' => 'new@example.test'])->assertOk()
+        ->assertSee('(i) Tenant: Rents a home here and lives here long term; this role is responsible for work hours.')
+        ->assertSee('(i) Visitor: Stays here for a short time; this role is not responsible for work hours.')
+        ->assertDontSee('(i) Owner:');
+});
+
+it('shows no role help on the wizard while Work hours is off', function () {
+    app(ModuleRegistry::class)->switchTo('workhours', false, 'Test');
+    $this->actingAs($this->owner);
+
     $this->post("/my-lots/{$this->lot->id}/tenants/lookup", ['email' => 'new@example.test'])->assertOk()
         ->assertSee('name="role"', false)
-        ->assertSee('Tenant')->assertSee('Family or partner')->assertSee('Visitor')->assertSee('House-sitter')->assertSee('Other')
-        ->assertDontSee('value="owner"', false);
+        ->assertDontSee('responsible for work hours');
 });
 
 it('moves a family member in', function () {

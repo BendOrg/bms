@@ -105,8 +105,9 @@ class LotController extends Controller
         $ownerWithdrawable = [];
         if ($ownerControls) {
             $tenancies = app(OwnerTenancies::class);
+            $lotOwnerIds = $tenancies->ownerIdsOf($lot);
             $acts = $households->flatMap->occupancies
-                ->filter(fn (Occupancy $o) => $tenancies->mayActOn($request->user(), $o));
+                ->filter(fn (Occupancy $o) => $tenancies->mayActOnAmong($request->user(), $o, $lotOwnerIds));
             $ownerActsOn = $acts->pluck('id')->all();
             $ownerWithdrawable = $acts->filter(fn (Occupancy $o) => $tenancies->overlapsOwnership($request->user(), $o))
                 ->pluck('id')->all();

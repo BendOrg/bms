@@ -40,7 +40,6 @@ class OwnerTenancyController extends Controller
 
     public const TOO_MANY = 'Too many look-ups today. Try again tomorrow, or ask the Admin Team.';
 
-    /** The roles an owner may give someone moving in: anything but owner. */
     /** How each role reads after "as" in the move-in message. */
     private const ROLE_PHRASES = [
         'tenant' => 'a tenant',
@@ -50,6 +49,7 @@ class OwnerTenancyController extends Controller
         'other' => 'other',
     ];
 
+    /** The roles an owner may give someone moving in: anything but owner. */
     public const OWNER_ROLES = ['tenant', 'family', 'visitor', 'house_sitter', 'other'];
 
     private const DAY = 86400;
