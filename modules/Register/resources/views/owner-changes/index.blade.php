@@ -1,8 +1,8 @@
 @extends('layouts.app')
-@section('title', 'Changes by owners')
+@section('title', 'Changes by owners and residents')
 @section('content')
-    <x-page-heading>Changes by owners</x-page-heading>
-    <p class="mb-4 text-sm text-bend-soft">What owners have done to the tenants on their lots. Look each one over and press Checked.</p>
+    <x-page-heading>Changes by owners and residents</x-page-heading>
+    <p class="mb-4 text-sm text-bend-soft">What owners and residents have recorded themselves. Look each one over and press Checked.</p>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
     @endif
@@ -16,7 +16,7 @@
         <p class="mb-6 text-sm text-bend-soft">Nothing to check.</p>
     @else
         <x-table class="mb-6">
-            <thead><tr><th>When</th><th>Lot</th><th>Owner</th><th>What</th><th>Tenant</th><th></th></tr></thead>
+            <thead><tr><th>When</th><th>Lot</th><th>Who</th><th>What</th><th>Person</th><th>Role</th><th></th></tr></thead>
             <tbody>
                 @foreach ($unchecked as $change)
                     <tr>
@@ -25,6 +25,7 @@
                         <td>{{ $change->owner->name }}</td>
                         <td>{{ \Modules\Register\Models\OwnerChange::KINDS[$change->kind] ?? $change->kind }}</td>
                         <td>{{ $change->person?->name }}@if ($change->household) Household {{ $change->household->label }}@endif</td>
+                        <td>{{ \Modules\Register\Models\Occupancy::ROLES[$change->occupancy?->role] ?? '' }}</td>
                         <td>
                             <form method="POST" action="/owner-changes/{{ $change->id }}/checked">
                                 @csrf
@@ -42,7 +43,7 @@
         <p class="text-sm text-bend-soft">None yet.</p>
     @else
         <x-table>
-            <thead><tr><th>When</th><th>Lot</th><th>Owner</th><th>What</th><th>Tenant</th><th>Checked</th></tr></thead>
+            <thead><tr><th>When</th><th>Lot</th><th>Who</th><th>What</th><th>Person</th><th>Role</th><th>Checked</th></tr></thead>
             <tbody>
                 @foreach ($checked as $change)
                     <tr>
@@ -51,6 +52,7 @@
                         <td>{{ $change->owner->name }}</td>
                         <td>{{ \Modules\Register\Models\OwnerChange::KINDS[$change->kind] ?? $change->kind }}</td>
                         <td>{{ $change->person?->name }}@if ($change->household) Household {{ $change->household->label }}@endif</td>
+                        <td>{{ \Modules\Register\Models\Occupancy::ROLES[$change->occupancy?->role] ?? '' }}</td>
                         <td>Checked by {{ $change->checker?->name }} on {{ $when($change->checked_at) }}</td>
                     </tr>
                 @endforeach

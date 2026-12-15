@@ -16,9 +16,10 @@ class OwnerChange extends Model
 
     /** Kind key => label. */
     public const KINDS = [
-        'moved_in' => 'Moved a tenant in',
-        'moved_out' => 'Moved a tenant out',
-        'withdrew' => 'Withdrew a tenant stay or a managing agent record',
+        'moved_in' => 'Moved someone in',
+        'moved_out' => 'Moved someone out',
+        'withdrew' => 'Withdrew a stay or a managing agent record',
+        'moved_self_out' => 'Recorded their own move-out',
         'managing_agent' => 'Changed a managing agent',
         'owner_agent' => "Changed an owner's agent",
         'added_agency' => 'Added an agency',

@@ -37,14 +37,14 @@
                         $adminBadge = $blockedNow + $ownerChangesNow;
                         $badgeParts = array_filter([
                             $blockedNow > 0 ? $blockedNow.' blocked '.\Illuminate\Support\Str::plural('address', $blockedNow) : null,
-                            $ownerChangesNow > 0 ? $ownerChangesNow.' owner '.\Illuminate\Support\Str::plural('change', $ownerChangesNow) : null,
+                            $ownerChangesNow > 0 ? $ownerChangesNow.' owner or resident '.\Illuminate\Support\Str::plural('change', $ownerChangesNow) : null,
                         ]);
                         $adminItems = $permitted([
                             ['label' => 'Policies', 'href' => '/policies', 'ability' => 'see-policies', 'pattern' => 'policies*'],
                             ['label' => 'Audit trail', 'href' => '/audit', 'ability' => 'view-audit', 'pattern' => null],
                             ['label' => 'Modules', 'href' => '/modules', 'ability' => 'view-modules', 'pattern' => null],
                             ['label' => 'Blocked addresses'.($blockedNow > 0 ? " ({$blockedNow})" : ''), 'href' => '/ip-blocks', 'ability' => 'manage-ip-blocks', 'pattern' => null],
-                            ['label' => 'Changes by owners'.($ownerChangesNow > 0 ? " ({$ownerChangesNow})" : ''), 'href' => '/owner-changes', 'ability' => 'edit-register', 'pattern' => null],
+                            ['label' => 'Changes by owners and residents'.($ownerChangesNow > 0 ? " ({$ownerChangesNow})" : ''), 'href' => '/owner-changes', 'ability' => 'edit-register', 'pattern' => null],
                             ['label' => 'Removals', 'href' => '/removals', 'ability' => 'view-removals', 'pattern' => null],
                             ['label' => 'Access groups', 'href' => '/access-groups', 'ability' => 'view-access-groups', 'pattern' => null],
                         ]);
