@@ -15,5 +15,6 @@ final class AbilityDefinition
         public readonly string $description,
         public readonly bool $changes,
         public readonly bool $objectRule = false,
+        public readonly bool $selfService = false,
     ) {}
 }

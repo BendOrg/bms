@@ -18,12 +18,12 @@ class WorkHoursAbilities
     public static function register(AbilityRegistry $registry): void
     {
         $registry->add(
-            new AbilityDefinition('record-own-hours', 'workhours', 'Record my own hours', 'Record hours one worked, and withdraw one\'s own entries while their date can still be recorded.', true),
+            new AbilityDefinition('record-own-hours', 'workhours', 'Record my own hours', 'Record hours one worked, and withdraw one\'s own entries while their date can still be recorded.', true, selfService: true),
             new AbilityDefinition('record-for-others', 'workhours', 'Record hours for others', 'Record hours that someone else worked.', true),
-            new AbilityDefinition('add-task', 'workhours', 'Add tasks', 'Add a task to a group\'s project, for its convenors to approve.', true),
-            new AbilityDefinition('use-board', 'workhours', 'Use the job board', 'Post, take, give back and claim jobs on the job board.', true),
+            new AbilityDefinition('add-task', 'workhours', 'Add tasks', 'Add a task to a group\'s project, for its convenors to approve.', true, selfService: true),
+            new AbilityDefinition('use-board', 'workhours', 'Use the job board', 'Post, take, give back and claim jobs on the job board.', true, selfService: true),
             new AbilityDefinition('manage-any-group-tasks', 'workhours', 'Manage every group\'s tasks', 'Approve, decline and close tasks, and run projects and board jobs, for any group.', true),
-            new AbilityDefinition('manage-convened-group-tasks', 'workhours', 'Manage tasks of groups one convenes', 'Approve, decline and close tasks, and run projects and board jobs, for a group one convenes.', true),
+            new AbilityDefinition('manage-convened-group-tasks', 'workhours', 'Manage tasks of groups one convenes', 'Approve, decline and close tasks, and run projects and board jobs, for a group one convenes.', true, selfService: true),
             new AbilityDefinition('review-tasks', 'workhours', 'Decline late tasks', 'Decline a task even after its hours can no longer be recorded.', true),
             new AbilityDefinition('receive-task-review-emails', 'workhours', 'Get emails about tasks with no convenor', 'Get the email about a new task when its group has no other convenor to ask.', false),
             new AbilityDefinition('check-convenor-board-jobs', 'workhours', 'Check convenors\' board jobs', 'Check a board job that a convenor of its own group did.', true),

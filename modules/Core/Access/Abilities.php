@@ -22,7 +22,7 @@ class Abilities
             new AbilityDefinition('remove-personal-data', 'core', 'Remove a person\'s data', 'Record a request to remove a person\'s data, prepare it, or confirm one someone else prepared.', true),
             new AbilityDefinition('confirm-bills-settled', 'core', 'Say a person\'s bills are settled', 'Record that every bill of a person whose data is to be removed is paid or written off.', true),
             new AbilityDefinition('view-removals', 'core', 'See the removal requests', 'See the requests to remove people\'s data and where each stands.', false),
-            new AbilityDefinition('edit-my-details', 'core', 'Change my own details', 'Change one\'s own details, groups and stays on My details, and those of a person one looks after.', true),
+            new AbilityDefinition('edit-my-details', 'core', 'Change my own details', 'Change one\'s own details, groups and stays on My details, and those of a person one looks after.', true, selfService: true),
         );
     }
 }
