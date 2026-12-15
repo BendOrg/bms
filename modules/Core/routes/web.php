@@ -57,9 +57,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/ip-blocks/{block}/lift', [IpBlockController::class, 'lift']);
 
     Route::get('/me/two-step', [TwoStepSetupController::class, 'show']);
-    Route::post('/me/two-step', [TwoStepSetupController::class, 'store']);
+    Route::post('/me/two-step', [TwoStepSetupController::class, 'store'])->middleware('throttle:login');
     Route::get('/me/two-step/codes', [TwoStepSetupController::class, 'codes']);
-    Route::post('/me/two-step/codes', [TwoStepSetupController::class, 'renew']);
+    Route::post('/me/two-step/codes', [TwoStepSetupController::class, 'renew'])->middleware('throttle:login');
 
     Route::get('/removals', [RemovalController::class, 'index']);
     Route::post('/me/removal', [RemovalController::class, 'askSelf']);

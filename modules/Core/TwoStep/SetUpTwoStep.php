@@ -43,7 +43,12 @@ class SetUpTwoStep
         });
 
         if ($codes !== null) {
-            Mail::to($contact->email)->send(new TwoStepSetUp($contact->name, now()->timezone('Australia/Sydney')->format('j F Y')));
+            // The login is saved; a mail that fails must not cost the person their recovery codes.
+            try {
+                Mail::to($contact->email)->send(new TwoStepSetUp($contact->name, now()->timezone('Australia/Sydney')->format('j F Y')));
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         return $codes;

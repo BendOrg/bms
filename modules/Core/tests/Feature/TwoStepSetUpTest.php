@@ -4,6 +4,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
 use Modules\Core\Mail\TwoStepSetUp;
+use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\TwoStep\RecoveryCodes;
@@ -122,4 +123,34 @@ it('shows nothing about two-step log-in on another person\'s page', function () 
     $child = Contact::factory()->caredForBy($carer)->create(['first_name' => 'Little', 'last_name' => 'One']);
 
     $this->actingAs($carer)->get("/me?person={$child->id}")->assertOk()->assertSee('Little')->assertDontSee('Two-step log-in');
+});
+
+it('still shows the codes when the set-up mail fails', function () {
+    Mail::shouldReceive('to')->andThrow(new RuntimeException('SMTP down'));
+    $c = setUpResident();
+
+    $this->actingAs($c)->withSession(['two_step.new_secret' => SETUP_TEST_SECRET])
+        ->post('/me/two-step', ['code' => (new Google2FA)->getCurrentOtp(SETUP_TEST_SECRET)])->assertRedirect('/me/two-step/codes');
+
+    $page = $this->get('/me/two-step/codes')->assertOk();
+    expect(preg_match_all('/\b[a-z0-9]{5}-[a-z0-9]{5}\b/', $page->getContent()))->toBe(10)
+        ->and(TwoStepLogin::query()->current()->where('contact_id', $c->id)->count())->toBe(1);
+});
+
+it('pauses new recovery codes after five wrong codes, audits each, and lifts the pause later', function () {
+    $c = setUpResident();
+    setUpLoginFor($c);
+    $this->actingAs($c);
+
+    for ($i = 0; $i < 5; $i++) {
+        $this->post('/me/two-step/codes', ['code' => '000000'])->assertSessionHasErrors('code');
+    }
+    $right = (new Google2FA)->getCurrentOtp(SETUP_TEST_SECRET);
+    $this->post('/me/two-step/codes', ['code' => $right])->assertRedirect('/me')
+        ->assertSessionHasErrors(['code' => 'Too many wrong tries. Please wait 15 minutes and try again.']);
+
+    expect(AuditEntry::where('action', 'two_step_failed')->count())->toBe(5);
+
+    $this->travel(16)->minutes();
+    $this->post('/me/two-step/codes', ['code' => (new Google2FA)->getCurrentOtp(SETUP_TEST_SECRET)])->assertRedirect('/me/two-step/codes');
 });
