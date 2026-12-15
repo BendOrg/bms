@@ -3,8 +3,8 @@
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\StarterGroups;
-use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\AccessGroup;
+use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Modules\ModuleRegistry;
