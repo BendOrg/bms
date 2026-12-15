@@ -16,13 +16,6 @@
             </a>
             @auth
                 <nav class="flex flex-1 flex-wrap gap-1" aria-label="Pages">
-                    @can('view-register')<x-nav-link href="/register">Register</x-nav-link>@endcan
-                    @can('view-contacts')<x-nav-link href="/contacts">Contacts</x-nav-link>@endcan
-                    @cannot('view-register')
-                        @php $myLots = auth()->user()->isLeavingUser() ? [] : app(\Modules\Register\Register\WhoLivesWhere::class)->visibleLotIds(auth()->user()); @endphp
-                        @if ($myLots !== [])<x-nav-link :href="count($myLots) === 1 ? '/register/lots/'.$myLots[0] : '/register'">Where I live</x-nav-link>@endif
-                    @endcannot
-                    <x-nav-link href="/me">My details</x-nav-link>
                     @php
                         $registry = app(\Modules\Core\Modules\ModuleRegistry::class);
                         $user = auth()->user();
@@ -49,6 +42,16 @@
                             ['label' => 'Access groups', 'href' => '/access-groups', 'ability' => 'view-access-groups', 'pattern' => null],
                         ]);
                     @endphp
+                    <x-nav-menu label="Register" :items="$permitted([
+                        ['label' => 'Overview', 'href' => '/register', 'ability' => 'view-register', 'pattern' => 'register'],
+                        ['label' => 'Comings and goings', 'href' => '/register/comings-and-goings', 'ability' => 'view-register', 'pattern' => null],
+                    ])" />
+                    @can('view-contacts')<x-nav-link href="/contacts">Contacts</x-nav-link>@endcan
+                    @cannot('view-register')
+                        @php $myLots = auth()->user()->isLeavingUser() ? [] : app(\Modules\Register\Register\WhoLivesWhere::class)->visibleLotIds(auth()->user()); @endphp
+                        @if ($myLots !== [])<x-nav-link :href="count($myLots) === 1 ? '/register/lots/'.$myLots[0] : '/register'">Where I live</x-nav-link>@endif
+                    @endcannot
+                    <x-nav-link href="/me">My details</x-nav-link>
                     @foreach ($registry->all() as $module)
                         @if ($module->menu !== [] && $registry->isOn($module->key))
                             <x-nav-menu :label="$module->name" :items="$permitted($module->menu)" />

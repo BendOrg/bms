@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Register\Http\Controllers\AddContactsController;
 use Modules\Register\Http\Controllers\AgencyController;
 use Modules\Register\Http\Controllers\CarerLinkController;
+use Modules\Register\Http\Controllers\ComingsAndGoingsController;
 use Modules\Register\Http\Controllers\ContactController;
 use Modules\Register\Http\Controllers\ContactLoginController;
 use Modules\Register\Http\Controllers\FinalAccountController;
@@ -37,6 +38,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/register', [OverviewController::class, 'index']);
     Route::get('/register/roll', [RollController::class, 'index']);
+    Route::get('/register/comings-and-goings', [ComingsAndGoingsController::class, 'index']);
     Route::get('/register/search', [OverviewController::class, 'search']);
 
     // /register/lots/create is declared before {lot}, and {lot} takes numbers only.

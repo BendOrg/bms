@@ -1,0 +1,90 @@
+<?php
+
+namespace Modules\Register\Reports;
+
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+use Modules\Core\Models\AuditEntry;
+use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\OwnerChange;
+
+/**
+ * Every move-in and move-out recorded in a period, whoever recorded it. It reads the trail: a move-in is
+ * the entry that created the stay, a move-out the entry that set its moving-out date. It goes by when a
+ * move was recorded, not the date of the move, so one entered late still turns up for the next reader.
+ */
+class ComingsAndGoings
+{
+    /** OwnerChange kinds that mark a move as made by an owner or by the resident themselves. */
+    private const KINDS = [
+        'in' => ['moved_in' => 'owner'],
+        'out' => ['moved_out' => 'owner', 'moved_self_out' => 'resident'],
+    ];
+
+    /**
+     * Recorded from the start of $from to the end of $to, Sydney time.
+     *
+     * @return list<Movement> newest first
+     */
+    public function between(CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $entries = AuditEntry::query()
+            ->with('personal')
+            ->where('module', 'register')
+            ->whereBetween('happened_at', [
+                $from->timezone('Australia/Sydney')->startOfDay()->format('Y-m-d H:i:s'),
+                $to->timezone('Australia/Sydney')->endOfDay()->format('Y-m-d H:i:s'),
+            ])
+            ->where('subject_type', Occupancy::class)
+            ->whereIn('action', ['create', 'update'])
+            ->orderByDesc('happened_at')->orderByDesc('seq')
+            ->get()
+            ->filter(fn (AuditEntry $e) => $e->action === 'create' || ($e->after_values['moved_out'] ?? null) !== null);
+
+        $ids = $entries->pluck('subject_id')->unique()->values();
+        // Withdrawn stays come too: a move entered and taken back stays on the list, struck through.
+        $stays = Occupancy::query()->whereIn('id', $ids)->with(['household.lot', 'contact'])->get()->keyBy('id');
+        $changes = OwnerChange::query()->whereIn('occupancy_id', $ids)
+            ->whereIn('kind', ['moved_in', 'moved_out', 'moved_self_out'])
+            ->get(['occupancy_id', 'owner_contact_id', 'kind']);
+
+        $rows = [];
+        foreach ($entries as $entry) {
+            $stay = $stays->get($entry->subject_id);
+            if ($stay === null) {
+                continue;
+            }
+            $values = $entry->after_values ?? [];
+            $directions = $entry->action === 'create'
+                ? array_filter(['in' => $values['moved_in'] ?? null, 'out' => $values['moved_out'] ?? null], fn ($v) => $v !== null)
+                : ['out' => $values['moved_out']];
+
+            foreach ($directions as $direction => $date) {
+                $rows[] = new Movement(
+                    CarbonImmutable::parse($entry->happened_at),
+                    $stay,
+                    $direction,
+                    CarbonImmutable::parse($date)->startOfDay(),
+                    $entry->user_id === null ? 'BMS' : ($entry->actorShown() ?? 'BMS'),
+                    $this->actingAs($entry, $direction, $changes),
+                );
+            }
+        }
+
+        return $rows;
+    }
+
+    /** @param  Collection<int, OwnerChange>  $changes */
+    private function actingAs(AuditEntry $entry, string $direction, Collection $changes): string
+    {
+        if ($entry->user_id === null) {
+            return 'system';
+        }
+        // The change the same person logged for this stay and this kind of move.
+        $change = $changes->first(fn (OwnerChange $c) => (int) $c->occupancy_id === $entry->subject_id
+            && (int) $c->owner_contact_id === $entry->user_id
+            && isset(self::KINDS[$direction][$c->kind]));
+
+        return $change === null ? 'officer' : self::KINDS[$direction][$change->kind];
+    }
+}
