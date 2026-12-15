@@ -48,7 +48,10 @@ class SelfMoveOutController extends Controller
             OwnerChange::record($lot, $user, 'moved_self_out', $fresh, $user);
         }, 3);
 
-        return redirect("/register/lots/{$lot->id}")->with('status', "You have moved out of {$stay->household->label}.");
+        // A resident who no longer lives on the lot cannot see its page, so they land on their own details.
+        $to = Gate::allows('see-lot', $lot) ? "/register/lots/{$lot->id}" : '/me';
+
+        return redirect($to)->with('status', "You have moved out of {$stay->household->label}.");
     }
 
     /** The person's own open home that has started, else 403 or 404. */

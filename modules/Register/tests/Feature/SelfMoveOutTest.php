@@ -6,6 +6,7 @@ use Modules\Core\Models\Contact;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
+use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\OwnerChange;
 use Tests\Support\PolicyFixture;
@@ -32,7 +33,7 @@ it('lets a resident record their own move-out', function () {
     $this->get("/register/lots/{$this->lot->id}")->assertOk()->assertSee("/me/homes/{$stay->id}/move-out", false)->assertSee('Move out');
     $this->get("/me/homes/{$stay->id}/move-out")->assertOk();
     $this->post("/me/homes/{$stay->id}/move-out", ['moved_out' => '2027-01-19'])
-        ->assertRedirect("/register/lots/{$this->lot->id}")->assertSessionHas('status');
+        ->assertRedirect('/me')->assertSessionHas('status');
 
     expect($stay->fresh()->moved_out->toDateString())->toBe('2027-01-19');
     $change = OwnerChange::query()->sole();
@@ -96,3 +97,33 @@ it('refuses a stay that has not started or has ended', function () {
     $this->get("/me/homes/{$past->id}/move-out")->assertNotFound();
     $this->post("/me/homes/{$past->id}/move-out", ['moved_out' => '2027-01-19'])->assertNotFound();
 });
+
+it('lands a resident who no longer sees the lot on their own page, with the status shown', function () {
+    $stay = smStay($this->me);
+    $this->actingAs($this->me);
+
+    $this->followingRedirects()->post("/me/homes/{$stay->id}/move-out", ['moved_out' => '2027-01-19'])
+        ->assertOk()->assertSee('You have moved out of 7a.');
+});
+
+it('keeps an owner on the lot page after they move out, with the status shown', function () {
+    LotOwner::factory()->create(['lot_id' => $this->lot->id, 'contact_id' => $this->me->id, 'owned_from' => '2020-01-01']);
+    $stay = smStay($this->me);
+    $this->actingAs($this->me);
+
+    $this->followingRedirects()->post("/me/homes/{$stay->id}/move-out", ['moved_out' => '2027-01-19'])
+        ->assertOk()->assertSee('You have moved out of 7a.')->assertSee('Lot ');
+});
+
+it('refuses a moving-out date before the moving-in date, after today, or empty', function (string $date, string $message) {
+    $stay = smStay($this->me, ['moved_in' => '2026-06-01']);
+    $this->actingAs($this->me);
+
+    $this->post("/me/homes/{$stay->id}/move-out", ['moved_out' => $date])
+        ->assertSessionHasErrors(['moved_out' => $message]);
+    expect($stay->fresh()->moved_out)->toBeNull()->and(OwnerChange::query()->exists())->toBeFalse();
+})->with([
+    'before moving in' => ['2026-05-31', 'The moving-out date is before the day you moved in (2026-06-01).'],
+    'after today' => ['2027-01-21', 'The moving-out date cannot be after today (2027-01-20).'],
+    'empty' => ['', 'Give the moving-out date as year-month-day.'],
+]);

@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'I am moving out')
+@section('title', 'I have moved out')
 @section('content')
     <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $lot->id }}" class="text-bend-teal underline">Lot {{ $lot->lot_no }}</a> › Moving out</p>
     <x-page-heading>I have moved out</x-page-heading>

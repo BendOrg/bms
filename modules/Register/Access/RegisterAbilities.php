@@ -47,13 +47,14 @@ class RegisterAbilities
         // An owner of the lot today with the ability; a system admin passes the ability part only.
         Gate::define('manage-tenancies-on', fn (Contact $user, Lot $lot) => app(OwnerTenancies::class)->mayManage($user, $lot));
 
-        // Whoever sees the roll, or a lot the user lives on, sits for or owns.
+        // The person's own open home stay, not a visit, for someone who may record their own move-out.
         Gate::define('move-out-self', fn (Contact $user, Occupancy $stay) => Gate::forUser($user)->allows('record-own-move-out')
             && ! $user->isLeavingUser()
             && $stay->contact_id === $user->id
             && $stay->withdrawn_at === null
             && ! $stay->isStay());
 
+        // Whoever sees the roll, or a lot the user lives on, sits for or owns.
         Gate::define('see-lot', fn (Contact $user, Lot $lot) => Gate::forUser($user)->allows('view-register')
             || in_array($lot->id, (new WhoLivesWhere)->visibleLotIds($user), true));
     }
