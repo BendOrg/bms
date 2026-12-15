@@ -64,7 +64,8 @@ class LoginController extends Controller
             $throttle->release();
             $request->session()->regenerate();
             $request->session()->put('two_step.pending', [
-                'contact' => $user->getKey(), 'email' => $email, 'at' => now()->timestamp, 'intended' => $intended,
+                'contact' => $user->getKey(), 'email' => $email, 'at' => now()->timestamp, 'ip' => (string) $request->ip(),
+                'intended' => $intended,
             ]);
 
             return redirect('/login/two-step');

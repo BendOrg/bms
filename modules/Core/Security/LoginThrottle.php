@@ -10,7 +10,7 @@ use Modules\Core\Models\Contact;
 
 /**
  * The pause after too many wrong tries (a password, a two-step code or a recovery code). One throttle
- * counts the tries of one subject; it is made with logIn() or newRecoveryCodes().
+ * counts the tries of one subject; it is made with logIn(), secondStep() or newRecoveryCodes().
  *
  * A try is counted before its secret is checked, so tries sent at the same moment cannot get past the
  * limit while none of them has failed yet. A wrong try keeps its count, a right password that still
@@ -28,6 +28,7 @@ final class LoginThrottle
         private readonly string $ip,
         private readonly ?int $contactId,
         private readonly bool $auditPause,
+        private readonly bool $tellsIpGuard = true,
     ) {}
 
     /** Log-in tries for an email from one address: today's key "email|ip". */
@@ -36,6 +37,17 @@ final class LoginThrottle
         $email = Str::lower($email);
 
         return new self($email.'|'.$ip, $email, $ip, null, true);
+    }
+
+    /**
+     * Codes typed at the second step of a log-in, counted per contact from every address. A password gives
+     * a pending step to whoever typed it, so without this count each address would get its own five
+     * guesses. The same try is also counted by logIn() for the email and address, which tells the IP
+     * guard; this throttle does not, so a wrong code counts once towards an IP block.
+     */
+    public static function secondStep(Contact $contact): self
+    {
+        return new self('two-step|'.$contact->getKey(), (string) $contact->email, '', (int) $contact->getKey(), true, false);
     }
 
     /**
@@ -76,7 +88,9 @@ final class LoginThrottle
             RateLimiter::hit($this->lock(), $this->decay());
         }
         $this->count = null;
-        app(IpGuard::class)->recordFailure($this->ip);
+        if ($this->tellsIpGuard) {
+            app(IpGuard::class)->recordFailure($this->ip);
+        }
     }
 
     /** The password was right but the second step is still to come: this try does not count. */

@@ -277,3 +277,70 @@ it('counts a try before the secret is checked, so tries at once cannot pass the 
     }
     expect($throttle()->attempt())->toBe('Too many wrong tries. Please wait 15 minutes and try again.');
 });
+
+it('limits wrong codes per person, whatever address they come from', function () {
+    $c = twoStepResident();
+    $secret = withTwoStep($c);
+
+    foreach (range(1, 5) as $i) {
+        $this->withServerVariables(['REMOTE_ADDR' => "198.51.100.{$i}"]);
+        passwordStep($this, $c)->assertRedirect('/login/two-step');
+        $this->post('/login/two-step', ['code' => wrongOtp($secret)])
+            ->assertSessionHasErrors(['code' => 'That code is not right. Use the current code from your app, or a recovery code.']);
+    }
+
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.6']);
+    passwordStep($this, $c)->assertRedirect('/login/two-step');
+    $this->post('/login/two-step', ['code' => otp($secret)])
+        ->assertSessionHasErrors(['code' => 'Too many wrong tries. Please wait 15 minutes and try again.']);
+    $this->assertGuest();
+});
+
+it('counts and audits a wrong recovery code towards the same limit', function () {
+    $c = twoStepResident();
+    withTwoStep($c);
+    $rc = app(RecoveryCodes::class);
+    $codes = $rc->generate();
+    $rc->store(TwoStepLogin::currentFor($c), $codes);
+
+    foreach (range(1, 5) as $i) {
+        $this->withServerVariables(['REMOTE_ADDR' => "198.51.100.{$i}"]);
+        passwordStep($this, $c);
+        $this->post('/login/two-step', ['recovery' => 'aaaaa-aaaaa'])->assertSessionHasErrors('recovery');
+    }
+    expect(AuditEntry::query()->where('action', 'two_step_failed')->count())->toBe(5);
+
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.6']);
+    passwordStep($this, $c);
+    $this->post('/login/two-step', ['recovery' => $codes[0]])
+        ->assertSessionHasErrors(['recovery' => 'Too many wrong tries. Please wait 15 minutes and try again.']);
+    $this->assertGuest();
+    expect(TwoStepLogin::currentFor($c)->codesLeft())->toBe(10);
+});
+
+it('refuses a pending step used from another address', function () {
+    $c = twoStepResident();
+    $secret = withTwoStep($c);
+
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.10']);
+    passwordStep($this, $c)->assertRedirect('/login/two-step');
+
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.11']);
+    $this->post('/login/two-step', ['code' => otp($secret)])
+        ->assertRedirect('/login')->assertSessionHas('status', 'Please log in again.');
+    $this->assertGuest();
+    expect(session('two_step.pending'))->toBeNull();
+});
+
+it('keeps a session that passed the code working across requests', function () {
+    $this->enforceTwoStep();
+    $c = twoStepResident();
+    $secret = withTwoStep($c);
+
+    passwordStep($this, $c);
+    $this->post('/login/two-step', ['code' => otp($secret)])->assertRedirect('/');
+
+    $this->get('/')->assertOk();
+    $this->get('/me')->assertOk();
+    $this->assertAuthenticatedAs($c);
+});

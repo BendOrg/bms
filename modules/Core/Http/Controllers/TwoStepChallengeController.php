@@ -15,7 +15,8 @@ use Modules\Core\TwoStep\RecoveryCodes;
 
 /**
  * The second log-in step. After a right password, a person with two-step log-in is not logged in until
- * they give a code from their app or one of their recovery codes. Wrong codes count like wrong passwords.
+ * they give a code from their app or one of their recovery codes. Wrong codes count like wrong passwords,
+ * and also per person from every address. The pending step works only from the address that gave the password.
  */
 class TwoStepChallengeController extends Controller
 {
@@ -58,6 +59,12 @@ class TwoStepChallengeController extends Controller
         if (($paused = $throttle->attempt()) !== null) {
             return redirect($page)->withErrors([$field => $paused]);
         }
+        $person = LoginThrottle::secondStep($user);
+        if (($paused = $person->attempt()) !== null) {
+            $throttle->release();
+
+            return redirect($page)->withErrors([$field => $paused]);
+        }
 
         $right = $useRecovery
             ? $recoveryCodes->use($login, (string) $data['recovery'])
@@ -67,6 +74,7 @@ class TwoStepChallengeController extends Controller
             AuditTrail::record('core', 'two_step_failed', 'Wrong two-step code for {email}.',
                 personal: AuditTrail::emailSlot($pending['email'], $user->id));
             $throttle->fail();
+            $person->fail();
 
             return redirect($page)->withErrors([$field => $useRecovery
                 ? 'That recovery code is not right, or it was used already.'
@@ -74,6 +82,7 @@ class TwoStepChallengeController extends Controller
         }
 
         $throttle->clear();
+        $person->clear();
         $request->session()->forget('two_step.pending');
         Auth::login($user);
         $request->session()->regenerate();
@@ -85,15 +94,19 @@ class TwoStepChallengeController extends Controller
     }
 
     /**
-     * The log-in waiting for its second step, while it is fresh; a stale one is forgotten.
+     * The log-in waiting for its second step, while it is fresh and asked for from the address that gave
+     * the password; any other is forgotten.
      *
-     * @return array{contact: int, email: string, at: int, intended: mixed}|null
+     * @return array{contact: int, email: string, at: int, ip: string, intended: mixed}|null
      */
     private function pending(Request $request): ?array
     {
         $pending = $request->session()->get('two_step.pending');
         if (! is_array($pending) || ! is_int($pending['contact'] ?? null) || ! is_int($pending['at'] ?? null)
-            || ! is_string($pending['email'] ?? null)) {
+            || ! is_string($pending['email'] ?? null) || ! is_string($pending['ip'] ?? null)) {
+            return null;
+        }
+        if ($pending['ip'] !== (string) $request->ip()) {
             return null;
         }
         if (now()->timestamp - $pending['at'] > (int) config('bms.two_step_pending_minutes') * 60) {
