@@ -3,6 +3,7 @@
 namespace Modules\Register\Register;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Lot;
@@ -48,7 +49,6 @@ class OwnerTenancies
         return $other === null || $this->ownershipOf($other, $lot) === null;
     }
 
-    /** Whether the stay overlaps any ownership of its lot by this person. */
     /**
      * As mayActOn, for a stay on the lot whose owners today are $lotOwnerIds (from ownerIdsOf). Reads the
      * stay's contact relation, so load it with the stays.
@@ -62,6 +62,7 @@ class OwnerTenancies
             || ! in_array($stay->contact_id, $lotOwnerIds, true);
     }
 
+    /** Whether the stay overlaps any ownership of its lot by this person. */
     public function overlapsOwnership(Contact $c, Occupancy $o): bool
     {
         $lotId = $o->household()->value('lot_id');
@@ -74,6 +75,31 @@ class OwnerTenancies
             ->when($o->moved_out !== null, fn ($q) => $q->where('owned_from', '<', $o->moved_out->toDateString()))
             ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $movedIn))
             ->exists();
+    }
+
+    /**
+     * The person's ownerships of the lot, past and present (not withdrawn): one query, so a page that checks
+     * many stays of the lot (see overlapsAmong) needs none per stay.
+     *
+     * @return Collection<int, LotOwner>
+     */
+    public function ownershipsOn(Contact $c, Lot $lot): Collection
+    {
+        return LotOwner::current()->where('lot_id', $lot->id)->where('contact_id', $c->id)->get();
+    }
+
+    /**
+     * As overlapsOwnership, for a stay on the lot whose ownerships by the person were read with ownershipsOn.
+     *
+     * @param  Collection<int, LotOwner>  $ownerships
+     */
+    public function overlapsAmong(Occupancy $o, Collection $ownerships): bool
+    {
+        $movedIn = $o->moved_in->toDateString();
+        $movedOut = $o->moved_out?->toDateString();
+
+        return $ownerships->contains(fn (LotOwner $l) => ($movedOut === null || $l->owned_from->toDateString() < $movedOut)
+            && ($l->owned_to === null || $l->owned_to->toDateString() > $movedIn));
     }
 
     /** @return Builder<LotOwner> */
