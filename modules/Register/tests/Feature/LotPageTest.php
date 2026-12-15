@@ -470,7 +470,7 @@ it('shows each household its hours this period: people on their own, totals only
     $this->get("/register/lots/{$lot->id}")->assertSee('Earlier periods on My hours')->assertSee('href="/work-hours"', false);
 });
 
-it('shows no work hours with the module off, or with the hours setting missing (#121)', function () {
+it('shows no work hours with the module off (#121)', function () {
     [$lot, $people] = hoursScene();
     test()->actingAs($people['Antonia']);
     app(\Modules\Core\Modules\ModuleRegistry::class)->switchTo('workhours', false, 'Test');
@@ -487,4 +487,34 @@ it('shows no work hours line when the hours setting is missing (#121)', function
     $this->travelTo(\Carbon\CarbonImmutable::parse('2027-01-20 10:00'));
     test()->actingAs($owner);
     $this->get("/register/lots/{$lot->id}")->assertOk()->assertDontSee('so far:')->assertDontSee('Earlier periods on My hours');
+});
+
+it('shows no work hours line when the hours setting is malformed (#121)', function (string $value) {
+    $lot = Lot::factory()->create(['lot_no' => '21']);
+    $household = Household::factory()->create(['lot_id' => $lot->id, 'label' => 'House 21']);
+    $owner = Contact::factory()->inGroup('residents')->create();
+    Occupancy::factory()->create(['contact_id' => $owner->id, 'household_id' => $household->id, 'role' => 'owner', 'moved_in' => '2020-01-01', 'moved_out' => null]);
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $owner->id, 'owned_from' => '2015-01-01']);
+    \Modules\WorkHours\tests\Feature\RulesFixture::save(['wh.hours_per_period' => $value]);
+    $this->travelTo(\Carbon\CarbonImmutable::parse('2027-01-20 10:00'));
+    test()->actingAs($owner);
+    $this->get("/register/lots/{$lot->id}")->assertOk()->assertDontSee('so far:')->assertDontSee('Earlier periods on My hours');
+})->with(['empty' => [''], 'not a number' => ['abc']]);
+
+it('shows an owner the vacant lot share and a tenant not (#121)', function () {
+    \Modules\WorkHours\tests\Feature\RulesFixture::save(['wh.hours_per_period' => '24', 'wh.roles_owing' => 'owner,tenant,family']);
+    test()->travelTo(\Carbon\CarbonImmutable::parse('2027-01-20 10:00'));
+    $lot = Lot::factory()->create(['lot_no' => '23']);
+    $household = Household::factory()->create(['lot_id' => $lot->id, 'label' => 'Main']);
+    $victor = Contact::factory()->inGroup('residents')->create(['first_name' => 'Victor']);
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $victor->id, 'owned_from' => '2015-01-01']);
+    $tess = Contact::factory()->inGroup('residents')->create(['first_name' => 'Tess']);
+    Occupancy::factory()->create(['contact_id' => $tess->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2027-01-10', 'moved_out' => null]);
+
+    test()->actingAs($victor);
+    // Empty 1 to 9 January: 9 of 181 days of 10 h.
+    $this->get("/register/lots/{$lot->id}")->assertOk()->assertSee('Vacant lot share')->assertSee('0.5 h owed');
+
+    test()->actingAs($tess);
+    $this->get("/register/lots/{$lot->id}")->assertOk()->assertDontSee('Vacant lot share');
 });

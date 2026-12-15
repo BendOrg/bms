@@ -61,6 +61,7 @@ class LotController extends Controller
         $vacantShare = null;
         $hoursPeriod = null;
         if ($workHoursOn) {
+            // A malformed setting (empty or not a number) is left out like a missing one.
             try {
                 $period = app(PeriodCalendar::class)->containing(CarbonImmutable::parse($on->toDateString()));
                 foreach (app(HouseholdHours::class)->for($period, $request->user(), $lot->id) as $figure) {
@@ -71,7 +72,7 @@ class LotController extends Controller
                     }
                 }
                 $hoursPeriod = $period;
-            } catch (MissingPolicySetting|NoPeriodBefore) {
+            } catch (MissingPolicySetting|NoPeriodBefore|\UnexpectedValueException) {
                 $householdHours = [];
                 $vacantShare = null;
                 $hoursPeriod = null;
