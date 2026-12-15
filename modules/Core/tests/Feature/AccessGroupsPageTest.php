@@ -249,3 +249,20 @@ it('says nothing about two-step log-in for a group of self-service abilities', f
 
     $this->get('/access-groups/residents')->assertOk()->assertDontSee('Members must use two-step log-in');
 });
+
+it('puts the lock after the name of each group whose members must use two-step log-in', function () {
+    $this->actingAs(Contact::factory()->inGroup('auditors')->create());
+
+    $html = $this->get('/access-groups')->assertOk()->getContent();
+    $card = function (string $key) use ($html): string {
+        $start = strpos($html, 'id="group-'.$key.'"');
+        expect($start)->not->toBeFalse();
+
+        return substr($html, $start, strpos($html, '</h3>', $start) - $start);
+    };
+
+    expect($card('auditors'))->toContain('Members must use two-step log-in')
+        ->and($card('finance-team'))->toContain('Members must use two-step log-in')
+        ->and($card('residents'))->not->toContain('Members must use two-step log-in')
+        ->and($card('house-sitters'))->not->toContain('Members must use two-step log-in');
+});
