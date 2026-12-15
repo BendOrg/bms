@@ -2,7 +2,6 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AbilityRegistry;
-use Modules\Core\Access\Access;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
@@ -41,7 +40,7 @@ it('ignores abilities of a switched-off module', function () {
 
     app(ModuleRegistry::class)->switchTo('workhours', false, 'test');
 
-    $rule = new TwoStepRule(app(Access::class), app(AbilityRegistry::class), app(ModuleRegistry::class));
+    $rule = app(TwoStepRule::class);
     expect($rule->needs($member))->toBeFalse()->and($rule->reasons($member))->toBe([]);
 });
 
@@ -65,4 +64,25 @@ it('lists a group\'s reasons', function () {
     $group->tick('record-own-hours', null);
 
     expect(array_map(fn ($a) => $a->key, app(TwoStepRule::class)->forGroup($group)))->toBe(['view-audit']);
+});
+
+it('reads ticks, membership and module state fresh on the same instance', function () {
+    $rule = app(TwoStepRule::class);
+    $group = AccessGroup::factory()->create(['name' => 'Fresh']);
+    $person = Contact::factory()->inNoGroup()->create();
+
+    expect($rule->needs($person))->toBeFalse();
+
+    $group->addMember($person, $person);
+    $group->tick('view-audit', null);
+    expect($rule->needs($person))->toBeTrue();
+
+    $group->untick('view-audit', $person, 'test');
+    expect($rule->needs($person))->toBeFalse();
+
+    $group->tick('view-wh-periods', null);
+    expect($rule->needs($person))->toBeTrue();
+
+    app(ModuleRegistry::class)->switchTo('workhours', false, 'test');
+    expect($rule->needs($person))->toBeFalse();
 });

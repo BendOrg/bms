@@ -15,9 +15,6 @@ use Modules\Core\Modules\ModuleRegistry;
  */
 class TwoStepRule
 {
-    /** @var array<int, list<AbilityDefinition>> */
-    private array $cache = [];
-
     public function __construct(
         private readonly Access $access,
         private readonly AbilityRegistry $abilities,
@@ -36,7 +33,7 @@ class TwoStepRule
             return [];
         }
 
-        return $this->cache[$contact->id] ??= $this->locked($this->access->abilitiesOf($contact));
+        return $this->locked($this->access->abilitiesOf($contact));
     }
 
     /** @return list<AbilityDefinition> */
