@@ -4,6 +4,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
+use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -12,6 +13,8 @@ use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
+use Modules\WorkHours\Obligations\PeriodFactsReader;
+use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\Reports\HouseholdFigures;
 use Modules\WorkHours\Reports\HouseholdHours;
 use Modules\WorkHours\Reports\PersonFigures;
@@ -167,6 +170,49 @@ it('leaves lines with nothing owed and nothing done out of the people, but keeps
         ->and($figures['Granny flat']->people)->toBe([])
         ->and($figures['Granny flat']->owed)->toBe(0.0)
         ->and($figures['Granny flat']->left)->toBe(0.0);
+});
+
+it('gives a visitor nothing and leaves their stay out of the people', function () {
+    [, , $back] = hhScene();
+    $visitor = hhPerson('Vince');
+    hhLives($visitor, $back, 'visitor', '2027-01-05');
+
+    expect(app(HouseholdHours::class)->for(hhPeriod(), $visitor))->toBe([])
+        ->and(array_keys(hhPeople(hhFigures(hhPerson('Audrey', 'auditors'))['Back'])))->toEqualCanonicalizing(['Oscar Madeup', 'Fern Madeup']);
+});
+
+it('counts nobody whose stay ended before the period or starts after it', function () {
+    [, $front] = hhScene();
+    $gone = hhPerson('Gina');
+    hhLives($gone, $front, 'tenant', '2019-01-01', '2026-12-01');
+    $later = hhPerson('Lars');
+    hhLives($later, $front, 'tenant', '2027-07-15');
+
+    $figure = hhFigures(hhPerson('Audrey', 'auditors'))['Front'];
+
+    expect(array_keys(hhPeople($figure)))->toEqualCanonicalizing(['Antonia Madeup', 'Madeline Madeup'])
+        ->and($figure->owed)->toBe(48.0)
+        ->and($figure->done)->toBe(15.0)
+        ->and(app(HouseholdHours::class)->for(hhPeriod(), $gone))->toBe([])
+        ->and(app(HouseholdHours::class)->for(hhPeriod(), $later))->toBe([]);
+});
+
+it('gives the same figures from facts already read as from the period', function () {
+    [, , , $people] = hhScene();
+    $period = hhPeriod();
+    $rules = WorkHoursRules::forPeriod($period, app(PolicySettings::class));
+    $facts = app(PeriodFactsReader::class)->read($period, app(PeriodCalendar::class));
+
+    expect(app(HouseholdHours::class)->fromFacts($rules, $facts, $people['Antonia']))
+        ->toEqual(app(HouseholdHours::class)->for($period, $people['Antonia']));
+});
+
+it('formats hours as the pages show them', function () {
+    $figure = new HouseholdFigures(1, 'Front', 1, '19', 48.0, 7.5, 40.25, null);
+
+    expect($figure->summary())->toBe('48 h owed, 7.5 h done, 40.25 h left')
+        ->and($figure->owedHours())->toBe('48 h')
+        ->and((new PersonFigures(1, 'Ann', 0.0, 1234.5, 0.0))->summary())->toBe('0 h owed, 1234.5 h done, 0 h left');
 });
 
 it('gives a GM-report reader everything', function () {

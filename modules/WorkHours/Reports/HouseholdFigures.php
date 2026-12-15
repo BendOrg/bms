@@ -8,6 +8,8 @@ namespace Modules\WorkHours\Reports;
  */
 final readonly class HouseholdFigures
 {
+    use ShowsHours;
+
     /** @param list<PersonFigures>|null $people */
     public function __construct(public ?int $householdId, public string $label, public int $lotId, public string $lotNo,
         public float $owed, public float $done, public float $left, public ?array $people) {}

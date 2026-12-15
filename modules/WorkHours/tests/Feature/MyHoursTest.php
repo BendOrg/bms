@@ -1,15 +1,17 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Policies\PolicyRegistry;
+use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
-use Modules\Core\Access\LoginKind;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
@@ -237,7 +239,7 @@ it('gives a leaving user no households section', function () {
 
 it('shows no households when a carer views someone they look after', function () {
     [$olive, $tess] = mhHouseholds();
-    \Modules\Register\Models\CarerLink::factory()->create(['contact_id' => $tess->id, 'carer_contact_id' => $olive->id, 'from' => '2020-01-01']);
+    CarerLink::factory()->create(['contact_id' => $tess->id, 'carer_contact_id' => $olive->id, 'from' => '2020-01-01']);
 
     $this->actingAs($olive)->get('/work-hours?person='.$tess->id)->assertOk()->assertDontSee('Households');
 });
@@ -261,4 +263,26 @@ it('gives a reader of the reports only their own households on My hours', functi
         ->assertSee('Lot 88')
         ->assertDontSee('Elsewhere')
         ->assertDontSee('Lot 19');
+});
+
+it('shows an owner the vacant share of their lot', function () {
+    $owner = Contact::factory()->inGroup('residents')->create(['details_confirmed_at' => now()]);
+    $lot = Lot::factory()->create(['lot_no' => '23']);
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $owner->id, 'owned_from' => '2015-01-01']);
+    $household = Household::factory()->create(['lot_id' => $lot->id, 'label' => 'Main']);
+    Occupancy::factory()->create(['contact_id' => Contact::factory()->create()->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2027-04-01']);
+
+    // Empty 1 January to 31 March: 90 of 181 days of 10 h.
+    $this->actingAs($owner)->get('/work-hours')->assertOk()
+        ->assertSeeInOrder(['Households', 'Main', 'Lot 23', 'Vacant lot share', 'Lot 23', '4.97 h', '0 h', '4.97 h']);
+});
+
+it('reads the period facts once', function () {
+    [$olive] = mhHouseholds();
+
+    DB::enableQueryLog();
+    $this->actingAs($olive)->get('/work-hours')->assertOk()->assertSee('Households');
+    $reads = collect(DB::getQueryLog())->filter(fn (array $q) => str_contains($q['query'], 'from `wh_exemptions`'))->count();
+
+    expect($reads)->toBe(1);
 });

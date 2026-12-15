@@ -35,14 +35,11 @@
         $hours = $householdHours[$household->id] ?? null;
     @endphp
     @if ($hours)
-        @php
-            $h = fn (float $v) => rtrim(rtrim(number_format($v, 2), '0'), '.');
-        @endphp
         <x-fact label="Work hours">
-            {{ $hoursPeriod->label() }}, so far: {{ $h($hours->owed) }} h owed, {{ $h($hours->done) }} h done, {{ $h($hours->left) }} h left
+            {{ $hoursPeriod->label() }}, so far: {{ $hours->summary() }}
             @if ($hours->people !== null)
                 @foreach ($hours->people as $person)
-                    <span class="block text-sm">{{ $person->name }}: {{ $h($person->owed) }} h owed, {{ $h($person->done) }} h done, {{ $h($person->left) }} h left</span>
+                    <span class="block text-sm">{{ $person->name }}: {{ $person->summary() }}</span>
                 @endforeach
             @endif
             <x-slot:actions>

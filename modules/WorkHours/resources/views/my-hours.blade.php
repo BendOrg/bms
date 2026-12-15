@@ -71,16 +71,16 @@
                     @foreach ($households as $household)
                         <tr>
                             <td>{{ $household->label }} <span class="text-bend-soft">(Lot {{ $household->lotNo }})</span></td>
-                            <td class="whitespace-nowrap tabular-nums">{{ $number($household->owed) }} h</td>
-                            <td class="whitespace-nowrap tabular-nums">{{ $number($household->done) }} h</td>
-                            <td class="whitespace-nowrap tabular-nums">{{ $number($household->left) }} h</td>
+                            <td class="whitespace-nowrap tabular-nums">{{ $household->owedHours() }}</td>
+                            <td class="whitespace-nowrap tabular-nums">{{ $household->doneHours() }}</td>
+                            <td class="whitespace-nowrap tabular-nums">{{ $household->leftHours() }}</td>
                         </tr>
                         @foreach ($household->people ?? [] as $member)
                             <tr class="text-bend-soft">
                                 <td class="pl-8">{{ $member->name }}</td>
-                                <td class="whitespace-nowrap tabular-nums">{{ $number($member->owed) }} h</td>
-                                <td class="whitespace-nowrap tabular-nums">{{ $number($member->done) }} h</td>
-                                <td class="whitespace-nowrap tabular-nums">{{ $number($member->left) }} h</td>
+                                <td class="whitespace-nowrap tabular-nums">{{ $member->owedHours() }}</td>
+                                <td class="whitespace-nowrap tabular-nums">{{ $member->doneHours() }}</td>
+                                <td class="whitespace-nowrap tabular-nums">{{ $member->leftHours() }}</td>
                             </tr>
                         @endforeach
                     @endforeach

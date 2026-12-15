@@ -3,11 +3,14 @@
 namespace Modules\WorkHours\Reports;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Household;
+use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Modules\WorkHours\Obligations\Facts\LotFact;
 use Modules\WorkHours\Obligations\Facts\OwnershipFact;
 use Modules\WorkHours\Obligations\Facts\StayFact;
 use Modules\WorkHours\Obligations\ObligationCalculator;
@@ -37,13 +40,29 @@ class HouseholdHours
     /** @return list<HouseholdFigures> in lot order, each lot's households by label, its vacant share last */
     public function for(Period $period, Contact $viewer, ?int $lotId = null, bool $ownOnly = false): array
     {
-        // A leaving user sees only their own hours.
-        if ($viewer->isLeavingUser()) {
+        // A leaving user sees only their own hours; on one lot, a viewer with no tie to it and no reports sees nothing.
+        // Either way there is nothing to read.
+        if ($viewer->isLeavingUser() || ($lotId !== null && ! $this->mayShowLot($period, $viewer, $lotId, $ownOnly))) {
             return [];
         }
 
         $rules = WorkHoursRules::forPeriod($period, $this->settings);
-        $facts = $this->reader->read($period, $this->calendar);
+
+        return $this->fromFacts($rules, $this->reader->read($period, $this->calendar), $viewer, $lotId, $ownOnly);
+    }
+
+    /**
+     * As for(), from the rules and facts of the period that the caller has already read (My hours reads them for
+     * the person's own figures), so they are not read twice.
+     *
+     * @return list<HouseholdFigures>
+     */
+    public function fromFacts(WorkHoursRules $rules, PeriodFacts $facts, Contact $viewer, ?int $lotId = null, bool $ownOnly = false): array
+    {
+        if ($viewer->isLeavingUser()) {
+            return [];
+        }
+
         $overview = (new ObligationCalculator($rules))->overview($facts);
 
         // With $ownOnly (My hours) a reader of the reports gets nothing extra: only their own lots and homes.
@@ -51,7 +70,8 @@ class HouseholdHours
         $owns = $this->lotsOwned($facts, $viewer->id);
         $homes = $this->homes($facts, $viewer->id);
 
-        $shown = [];
+        /** @var list<array{lot: LotFact, households: list<array{id: int, members: list<PersonLine>, lives: bool}>, vacant: list<PersonLine>}> $shownLots */
+        $shownLots = [];
         foreach ($overview->lots as $line) {
             $lot = $line->lot;
             if ($lotId !== null && $lot->id !== $lotId) {
@@ -59,34 +79,38 @@ class HouseholdHours
             }
             $owner = $readsAll || isset($owns[$lot->id]);
 
-            $households = [];
+            $members = [];
             $vacant = [];
             foreach ($line->people as $person) {
                 if ($person->vacantOwner) {
                     $vacant[] = $person;
                 } else {
-                    $households[(int) $person->householdId][] = $person;
+                    // PersonLine::householdId is ?int, but a resident's line always carries one; the cast only narrows the type.
+                    $members[(int) $person->householdId][] = $person;
                 }
             }
 
-            $lotFigures = [];
-            foreach ($households as $householdId => $members) {
+            $households = [];
+            foreach ($members as $householdId => $people) {
                 $lives = $readsAll || isset($homes[$householdId]);
                 if ($owner || $lives) {
-                    $lotFigures[] = [$householdId, $members, $lives];
+                    $households[] = ['id' => $householdId, 'members' => $people, 'lives' => $lives];
                 }
             }
-            $shown[] = [$lot, $lotFigures, $owner ? $vacant : []];
+            $shownLots[] = ['lot' => $lot, 'households' => $households, 'vacant' => $owner ? $vacant : []];
         }
 
-        $householdIds = array_merge(...array_map(fn (array $lot): array => array_column($lot[1], 0), $shown));
+        $householdIds = array_merge([], ...array_map(fn (array $shown): array => array_column($shown['households'], 'id'), $shownLots));
         $labels = $householdIds === [] ? [] : Household::query()->whereIn('id', $householdIds)->pluck('label', 'id')->all();
+        $label = fn (int $householdId): string => (string) ($labels[$householdId] ?? '');
 
         $figures = [];
-        foreach ($shown as [$lot, $lotFigures, $vacant]) {
-            usort($lotFigures, fn (array $a, array $b): int => strnatcmp((string) ($labels[$a[0]] ?? ''), (string) ($labels[$b[0]] ?? '')) ?: $a[0] <=> $b[0]);
-            foreach ($lotFigures as [$householdId, $members, $lives]) {
-                $people = array_map($this->person(...), $members);
+        foreach ($shownLots as $shown) {
+            $lot = $shown['lot'];
+            $households = $shown['households'];
+            usort($households, fn (array $a, array $b): int => strnatcmp($label($a['id']), $label($b['id'])) ?: $a['id'] <=> $b['id']);
+            foreach ($households as $household) {
+                $people = array_map($this->person(...), $household['members']);
                 $owed = $this->sum($people, 'owed');
                 $done = $this->sum($people, 'done');
                 // Where a household shares its hours, one person's spare hours cover another's.
@@ -94,17 +118,42 @@ class HouseholdHours
                 // A line with nothing owed and nothing done (a visitor, say) adds nothing, so it is not listed.
                 // The household itself still shows, even when no line is left.
                 $listed = array_values(array_filter($people, fn (PersonFigures $p): bool => $p->owed != 0.0 || $p->done != 0.0));
-                $figures[] = new HouseholdFigures($householdId, (string) ($labels[$householdId] ?? ''), $lot->id, $lot->lotNo,
-                    $owed, $done, $left, $lives ? $listed : null);
+                $figures[] = new HouseholdFigures($household['id'], $label($household['id']), $lot->id, $lot->lotNo,
+                    $owed, $done, $left, $household['lives'] ? $listed : null);
             }
-            if ($vacant !== []) {
-                $shares = array_map($this->person(...), $vacant);
+            if ($shown['vacant'] !== []) {
+                $shares = array_map($this->person(...), $shown['vacant']);
                 $figures[] = new HouseholdFigures(null, self::VACANT_LABEL, $lot->id, $lot->lotNo,
                     $this->sum($shares, 'owed'), $this->sum($shares, 'done'), $this->sum($shares, 'left'), null);
             }
         }
 
         return $figures;
+    }
+
+    /**
+     * Whether the viewer could see any figure on the lot in the period: a reader of the reports (unless own only),
+     * an owner of the lot in the period, or someone whose home was in one of its households. Read the way the
+     * period's facts are read, so a viewer this turns away would have got nothing anyway.
+     */
+    private function mayShowLot(Period $period, Contact $viewer, int $lotId, bool $ownOnly): bool
+    {
+        if (! $ownOnly && Gate::forUser($viewer)->allows('view-wh-reports')) {
+            return true;
+        }
+        $start = $period->start->toDateString();
+        $end = $period->end->toDateString();
+
+        return LotOwner::current()->where('lot_id', $lotId)->where('contact_id', $viewer->id)
+            ->where('owned_from', '<=', $end)
+            ->where(fn (Builder $q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $start))
+            ->exists()
+            || Occupancy::current()->where('contact_id', $viewer->id)
+                ->whereNotIn('role', Occupancy::TEMPORARY)
+                ->whereIn('household_id', Household::current()->where('lot_id', $lotId)->select('id'))
+                ->where('moved_in', '<=', $end)
+                ->where(fn (Builder $q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $start))
+                ->exists();
     }
 
     /** @return array<int, true> the lots the person owned at some point in the period */
