@@ -1,8 +1,8 @@
 @extends('layouts.app')
-@section('title', 'A tenant is moving in')
+@section('title', 'Someone is moving in')
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $lot->id }}" class="text-bend-teal underline">Lot {{ $lot->lot_no }}</a> › A tenant is moving in</p>
-    <x-page-heading>A tenant is moving in</x-page-heading>
+    <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $lot->id }}" class="text-bend-teal underline">Lot {{ $lot->lot_no }}</a> › Someone is moving in</p>
+    <x-page-heading>Someone is moving in</x-page-heading>
 
     @if ($settingError)
         <x-flash warn>{{ $settingError }}</x-flash>
@@ -28,7 +28,7 @@
                 </div>
             @else
                 <fieldset class="flex flex-col gap-2 rounded-lg border border-bend-line p-3">
-                    <legend class="px-1 text-sm font-semibold text-bend-teal-dark">The tenant</legend>
+                    <legend class="px-1 text-sm font-semibold text-bend-teal-dark">The person</legend>
                     <div class="flex flex-wrap gap-2">
                         <x-input label="First name" name="first_name" required maxlength="100" :value="$input['first_name'] ?? ''" />
                         <x-input label="Last name" name="last_name" required maxlength="100" :value="$input['last_name'] ?? ''" />
@@ -45,16 +45,26 @@
                     @endforeach
                 </x-input>
             @else
-                <p class="text-sm">Moving into household {{ $households->first()->label }}, as a tenant.</p>
+                <p class="text-sm">Moving into household {{ $households->first()->label }}.</p>
             @endif
 
+            <x-input label="How they will live here" type="select" name="role" required full>
+                <option value="">Choose a role</option>
+                @foreach (\Modules\Register\Http\Controllers\OwnerTenancyController::OWNER_ROLES as $role)
+                    <option value="{{ $role }}" @selected(($input['role'] ?? '') === $role)>{{ \Modules\Register\Models\Occupancy::ROLES[$role] }}</option>
+                @endforeach
+            </x-input>
             @if ($roleHelp !== null)
-                @include('register::partials.role-help', ['text' => $roleHelp, 'missing' => false])
+                <ul class="-mt-2 flex flex-col gap-1">
+                    @foreach ($roleHelp as $role => $text)
+                        <li class="text-sm text-bend-soft">(i) {{ \Modules\Register\Models\Occupancy::ROLES[$role] }}: {{ $text }}</li>
+                    @endforeach
+                </ul>
             @endif
 
             <div class="flex flex-wrap gap-2">
                 <x-input label="Moving-in date" type="date" name="moved_in" required :value="$input['moved_in'] ?? $today" :max="$latest" />
-                <x-input label="Lease ends about (optional)" type="date" name="expected_until" :value="$input['expected_until'] ?? ''" />
+                <x-input label="Expected end (needed for a visitor or house-sitter)" type="date" name="expected_until" :value="$input['expected_until'] ?? ''" />
             </div>
 
             @if ($households->contains(fn ($h) => $h->agentOn($today)?->agent_contact_id === null))

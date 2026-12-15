@@ -40,6 +40,9 @@ class OwnerTenancyController extends Controller
 
     public const TOO_MANY = 'Too many look-ups today. Try again tomorrow, or ask the Admin Team.';
 
+    /** The roles an owner may give someone moving in: anything but owner. */
+    public const OWNER_ROLES = ['tenant', 'family', 'visitor', 'house_sitter', 'other'];
+
     private const DAY = 86400;
 
     public function __construct(private readonly Moves $moves, private readonly OwnerTenancies $owners) {}
@@ -89,8 +92,9 @@ class OwnerTenancyController extends Controller
         }
         $validator = Validator::make($request->all(), [
             'household_id' => $households->count() === 1 ? ['nullable'] : ['required', 'integer', Rule::in($households->pluck('id')->all())],
+            'role' => ['required', Rule::in(self::OWNER_ROLES)],
             'moved_in' => ['required', 'date_format:Y-m-d', "before_or_equal:{$latest}"],
-            'expected_until' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:moved_in'],
+            'expected_until' => ['nullable', 'required_if:role,visitor,house_sitter', 'date_format:Y-m-d', 'after_or_equal:moved_in'],
             // A listed agency's id; Moves checks it is on the list.
             'household_agency' => ['nullable', 'string', 'max:20'],
             ...($known === null ? [
@@ -102,11 +106,14 @@ class OwnerTenancyController extends Controller
             'household_id.required' => 'Choose the household.',
             'household_id.integer' => 'Choose the household.',
             'household_id.in' => 'Choose the household.',
+            'role.required' => 'Choose how they will live here.',
+            'role.in' => 'Choose how they will live here.',
             'first_name.required' => 'Give a first name.',
             'last_name.required' => 'Give a last name.',
             'moved_in.required' => 'Give the moving-in date as year-month-day.',
             'moved_in.date_format' => 'Give the moving-in date as year-month-day.',
             'moved_in.before_or_equal' => 'The moving-in date can be at most a year from today ('.$latest.').',
+            'expected_until.required_if' => 'A visitor or house-sitter needs an expected end date.',
             'expected_until.date_format' => 'Give the date as year-month-day.',
             'expected_until.after_or_equal' => 'The expected end cannot be before the moving-in date.',
         ]);
@@ -127,7 +134,7 @@ class OwnerTenancyController extends Controller
         }
 
         $moveIn = [
-            'role' => 'tenant',
+            'role' => $data['role'],
             'moved_in' => $data['moved_in'],
             'expected_until' => $data['expected_until'] ?? null,
             'household_agency' => $data['household_agency'] ?? null,
@@ -177,7 +184,7 @@ class OwnerTenancyController extends Controller
             $this->refuse($lot, $owner, true);
         }
 
-        return redirect("/register/lots/{$lot->id}")->with('status', "{$occupancy->contact->name} now lives in {$household->label}, as a tenant.");
+        return redirect("/register/lots/{$lot->id}")->with('status', "{$occupancy->contact->name} now lives in {$household->label}, as ".Str::lower(Occupancy::ROLES[$occupancy->role]).'.');
     }
 
     public function moveOutForm(int $lot, int $occupancy): View
@@ -290,8 +297,8 @@ class OwnerTenancyController extends Controller
     private function email(Request $request, Lot $lot): string
     {
         $data = $request->validate(['email' => ['required', 'string', 'email', 'max:255']], [
-            'email.required' => 'Give the tenant\'s email.',
-            'email.email' => 'Give the tenant\'s email.',
+            'email.required' => 'Give their email.',
+            'email.email' => 'Give their email.',
         ]);
 
         return Str::lower(trim($data['email']));
@@ -394,7 +401,11 @@ class OwnerTenancyController extends Controller
         $roleHelp = null;
         if ($settingError === null && app(ModuleRegistry::class)->isOn('workhours')) {
             try {
-                $roleHelp = RoleHelp::for('tenant', RoleHelp::dayFor($this->moves->day($movedIn)));
+                $day = RoleHelp::dayFor($this->moves->day($movedIn));
+                $roleHelp = [];
+                foreach (self::OWNER_ROLES as $role) {
+                    $roleHelp[$role] = RoleHelp::for($role, $day);
+                }
             } catch (MissingPolicySetting $e) {
                 $settingError = $e->getMessage();
             }

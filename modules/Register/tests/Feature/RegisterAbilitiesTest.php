@@ -65,3 +65,8 @@ it('does not let a withdrawn carer or a withdrawn cared-for person grant see-per
 
     expect(Gate::forUser($user2->fresh())->allows('see-person', $child2->fresh()))->toBeFalse();
 });
+
+it('labels the owner tenancy ability for every role', function () {
+    $ability = app(\Modules\Core\Access\AbilityRegistry::class)->get('manage-own-tenancies');
+    expect($ability->label)->toBe('Move people in and out of a lot you own');
+});
