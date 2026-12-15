@@ -85,6 +85,35 @@ it('tells an owner\'s move-in from an officer\'s move-out of the same stay', fun
     ]);
 });
 
+it('shows a stay a resident records and leaves themselves as by the resident', function () {
+    $visitor = Contact::factory()->inGroup('residents')->create(['first_name' => 'Vic', 'last_name' => 'Visitor']);
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+    $this->actingAs($visitor)->post('/me/stays', ['household_id' => $this->household->id, 'role' => 'visitor', 'expected_until' => '2027-02-01'])
+        ->assertSessionHasNoErrors();
+    $stay = Occupancy::query()->where('contact_id', $visitor->id)->sole();
+    $this->post("/me/stays/{$stay->id}/leave")->assertSessionHasNoErrors();
+
+    $rows = app(ComingsAndGoings::class)->between(CarbonImmutable::parse('2027-01-20'), CarbonImmutable::parse('2027-01-20'));
+    expect(array_map(fn ($m) => [$m->direction, $m->date->toDateString(), $m->by, $m->as], $rows))->toBe([
+        ['out', '2027-01-20', 'Vic Visitor', 'resident'],
+        ['in', '2027-01-20', 'Vic Visitor', 'resident'],
+    ]);
+    $html = $this->actingAs($this->officer)->get('/register/comings-and-goings')->assertOk()
+        ->assertSeeInOrder(['Moved out 20 Jan 2027', 'Vic Visitor', 'as resident', 'Moved in 20 Jan 2027', 'Vic Visitor', 'as resident'])
+        ->assertDontSee('as officer')->getContent();
+    expect(cgRows($html))->toBe(2);
+});
+
+it('still shows an owner moving themselves out through the owner pages as the owner', function () {
+    $own = cgStay($this->owner, 'owner');
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+    $this->actingAs($this->owner)->post("/my-lots/{$this->lot->id}/stays/{$own->id}/move-out", ['moved_out' => '2027-01-19'])
+        ->assertSessionHasNoErrors();
+
+    $rows = app(ComingsAndGoings::class)->between(CarbonImmutable::parse('2027-01-20'), CarbonImmutable::parse('2027-01-20'));
+    expect(array_map(fn ($m) => [$m->direction, $m->by, $m->as], $rows))->toBe([['out', 'Opal Owner', 'owner']]);
+});
+
 it('lists a back-dated move by when it was recorded', function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
     $this->actingAs($this->owner)->post("/my-lots/{$this->lot->id}/tenants", [

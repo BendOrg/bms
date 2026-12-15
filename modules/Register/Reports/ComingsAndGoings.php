@@ -66,7 +66,7 @@ class ComingsAndGoings
                     $direction,
                     CarbonImmutable::parse($date)->startOfDay(),
                     $entry->user_id === null ? 'BMS' : ($entry->actorShown() ?? 'BMS'),
-                    $this->actingAs($entry, $direction, $changes),
+                    $this->actingAs($entry, $stay, $direction, $changes),
                 );
             }
         }
@@ -75,7 +75,7 @@ class ComingsAndGoings
     }
 
     /** @param  Collection<int, OwnerChange>  $changes */
-    private function actingAs(AuditEntry $entry, string $direction, Collection $changes): string
+    private function actingAs(AuditEntry $entry, Occupancy $stay, string $direction, Collection $changes): string
     {
         if ($entry->user_id === null) {
             return 'system';
@@ -85,6 +85,11 @@ class ComingsAndGoings
             && (int) $c->owner_contact_id === $entry->user_id
             && isset(self::KINDS[$direction][$c->kind]));
 
-        return $change === null ? 'officer' : self::KINDS[$direction][$change->kind];
+        if ($change !== null) {
+            return self::KINDS[$direction][$change->kind];
+        }
+
+        // A visit or house-sit the resident records and leaves on My details writes no owner change.
+        return $entry->user_id === (int) $stay->contact_id ? 'resident' : 'officer';
     }
 }
