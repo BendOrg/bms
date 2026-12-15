@@ -60,9 +60,14 @@ class SelfMoveOutController extends Controller
         $user = auth()->user();
         abort_unless($user instanceof Contact, 403);
 
-        $stay = Occupancy::current()->with('household.lot', 'contact')->findOrFail($id);
+        // Only a live stay is found: not withdrawn, in a household that is not withdrawn, started and not
+        // ended. Anything else is 404 for everyone; the gate then only tells someone else's home from your own.
+        $stay = Occupancy::current()->with('household.lot', 'contact')
+            ->whereHas('household', fn ($q) => $q->current())
+            ->whereNull('moved_out')
+            ->where('moved_in', '<=', $this->moves->today())
+            ->findOrFail($id);
         Gate::authorize('move-out-self', $stay);
-        abort_if($stay->moved_out !== null || $stay->moved_in->toDateString() > $this->moves->today(), 404);
 
         return $stay;
     }

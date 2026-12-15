@@ -46,12 +46,13 @@ it('lets a resident record their own move-out', function () {
 it('raises a final account and moves the bills tick', function () {
     $mine = smStay($this->me, ['receives_bills' => true]);
     $other = smStay(Contact::factory()->create(), ['moved_in' => '2025-06-01']);
-    expect($mine->fresh()->receives_bills)->toBeTrue();
+    expect($mine->fresh()->receives_bills)->toBeTrue()->and($other->fresh()->receives_bills)->toBeFalse();
 
     $this->actingAs($this->me);
     $this->post("/me/homes/{$mine->id}/move-out", ['moved_out' => '2027-01-19'])->assertRedirect();
 
-    expect($other->fresh()->receives_bills)->toBeTrue()
+    expect($mine->fresh()->receives_bills)->toBeFalse()
+        ->and($other->fresh()->receives_bills)->toBeTrue()
         ->and(FinalAccount::query()->where('occupancy_id', $mine->id)->exists())->toBeTrue();
 });
 
@@ -96,6 +97,32 @@ it('refuses a stay that has not started or has ended', function () {
     $this->actingAs($me2);
     $this->get("/me/homes/{$past->id}/move-out")->assertNotFound();
     $this->post("/me/homes/{$past->id}/move-out", ['moved_out' => '2027-01-19'])->assertNotFound();
+});
+
+it('answers 404, not 403, for someone else\'s ended stay', function () {
+    $past = smStay(Contact::factory()->inGroup('residents')->create(), ['moved_in' => '2024-01-01', 'moved_out' => '2025-01-01']);
+    $this->actingAs($this->me);
+
+    $this->get("/me/homes/{$past->id}/move-out")->assertNotFound();
+    $this->post("/me/homes/{$past->id}/move-out", ['moved_out' => '2027-01-19'])->assertNotFound();
+});
+
+it('answers 404 for someone else\'s withdrawn stay', function () {
+    $stay = smStay(Contact::factory()->inGroup('residents')->create());
+    $stay->withdraw('Entered by mistake');
+    $this->actingAs($this->me);
+
+    $this->get("/me/homes/{$stay->id}/move-out")->assertNotFound();
+});
+
+it('answers 404 for the person\'s own stay in a withdrawn household', function () {
+    $stay = smStay($this->me);
+    $this->household->withdraw('Entered by mistake');
+    $this->actingAs($this->me);
+
+    $this->get("/me/homes/{$stay->id}/move-out")->assertNotFound();
+    $this->post("/me/homes/{$stay->id}/move-out", ['moved_out' => '2027-01-19'])->assertNotFound();
+    expect($stay->fresh()->moved_out)->toBeNull()->and(OwnerChange::query()->exists())->toBeFalse();
 });
 
 it('lands a resident who no longer sees the lot on their own page, with the status shown', function () {
