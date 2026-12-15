@@ -287,4 +287,4 @@
 
 - [ ] **Step 1:** Add to `docs/hosting.md` under the system-admin recovery paragraph: `bms:reset-two-step <email> "<reason>"` for a system admin who has lost their phone and codes, and that it mails the person.
 - [ ] **Step 2:** By hand on the local stack (`scripts/start.sh`, then `sail artisan migrate:fresh --seed`): log in as `auditors@example.test`, set up with a real authenticator app, log out, log in with a code, log in with a recovery code, reset from `finance-team@example.test` (system admin), confirm the mails in Mailpit.
-- [ ] **Step 3:** Commit the docs change (`#<parent>`), push the branch, and open one pull request into `develop` with `.github/pull_request_template.md`, closing the parent and its sub-issues.
+- [ ] **Step 3:** Commit the docs change (`#109`), push the branch, and open one pull request into `develop` with `.github/pull_request_template.md`, closing the parent and its sub-issues.

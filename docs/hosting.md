@@ -188,6 +188,8 @@ BMS has no root log-in and no secret in `.env` for this. If every system admin i
 
 The same command is the way in when the only system admin has lost access to their mailbox, because "Forgot your password?" sends its link to that mailbox. Anyone who still reads their mailbox does not need it.
 
+A system admin who has lost their phone and their recovery codes asks another system admin to reset their two-step log-in on their contact page. Nobody can reset their own. If there is no other system admin, someone with SSH runs, in the current release's folder, `php artisan bms:reset-two-step <email> "<reason>"`. The same command works for anyone when no system admin can do it. Like `bms:make-system-admin`, it writes an audit entry saying it was done from the server, and it mails the person, as a reset on the page does. At their next log-in the person sets up two-step log-in again.
+
 ### The electricity agreement and signatures
 
 The electricity agreement is a document policy. To record signatures, an officer creates a document policy titled exactly "Electricity Agreement" (key `doc-electricity-agreement`), signed by "invoice recipients". They enter its first version with the adopted PDF, and a second officer accepts it. Until then the household page shows a hint instead of the signature form. Staging does not get this policy from the reset: enter it there by hand in the same way, with a made-up PDF. Only the local demo data (`DemoSeeder`, through `RegisterSeeder`) creates it.
@@ -271,7 +273,9 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
    - `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, the site's Cloudflare Turnstile keys. Log-ins are refused while the secret is missing. `docs/new-cpanel-account.md` (step 6) says how to create them.
    - `BMS_IP_WHITELIST`, optional: addresses or ranges that are never blocked after failed log-ins and not held to 5 "Forgot your password?" requests an hour, comma-separated.
 
-   **Warning:** never regenerate `APP_KEY` once an environment is live. It breaks every session and anything encrypted with it.
+   **Warning:** never regenerate `APP_KEY` once an environment is live. It breaks every session and anything encrypted with it. Every two-step log-in secret is encrypted with `APP_KEY`, so losing or changing the key locks every officer out of two-step log-in, and each would need a reset. If the key must be rotated, put the old one in `APP_PREVIOUS_KEYS` (comma-separated), so that Laravel can still decrypt what the old key encrypted.
+
+   Sessions are kept in the database (`SESSION_DRIVER=database`) and are not encrypted. While a person sets up two-step log-in, the new secret waits in their session until they type the first code, and the recovery codes sit there until the next page shows them. For those few minutes both are in the `sessions` table, and so in any backup taken then. `SESSION_ENCRYPT=true` encrypts the sessions and avoids it.
 5. Put `scripts/cron-deploy.sh` from the repository into `$APP_ROOT/scripts/` by hand (cPanel file manager or `scp` from your machine). Later deploys keep it up to date.
 
    Staging still has the older cron script from before the archive deploy, which does not know the `request-deploy` file and would never answer. Copy the new script from the `feature/51-archive-deploy` branch to `~/bms-staging.bend.org.au/scripts/cron-deploy.sh` by hand **before** that pull request is merged: the merge into `develop` itself starts the deploy, and the server must already run the new script when it does. The new script ignores everything the old protocol left behind, so it is safe to put in place early.
