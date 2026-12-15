@@ -225,3 +225,27 @@ it('loads a group that still holds the retired birth-date ability and does not l
     $this->get("/access-groups/{$group->key}")->assertOk()->assertDontSee('See birth dates')->assertDontSee('view-birthdates');
     expect(Gate::allows('view-birthdates'))->toBeFalse();
 });
+
+it('shows the lock after each ability that needs two-step log-in and not after self-service ones', function () {
+    $this->actingAs(Contact::factory()->inGroup('finance-team')->create());
+
+    $html = $this->get('/access-groups/residents')->assertOk()->getContent();
+    $li = fn (string $key) => (string) str($html)->after('id="ability-'.$key.'"')->before('</li>');
+
+    expect($li('view-contacts'))->toContain('Needs two-step log-in')
+        ->and($li('edit-my-details'))->not->toContain('Needs two-step log-in');
+});
+
+it('says why members must use two-step log-in', function () {
+    $this->actingAs(Contact::factory()->inGroup('finance-team')->create());
+
+    $this->get('/access-groups/auditors')->assertOk()
+        ->assertSee('Members must use two-step log-in because of:')
+        ->assertSee('See the audit trail');
+});
+
+it('says nothing about two-step log-in for a group of self-service abilities', function () {
+    $this->actingAs(Contact::factory()->inGroup('finance-team')->create());
+
+    $this->get('/access-groups/residents')->assertOk()->assertDontSee('Members must use two-step log-in');
+});

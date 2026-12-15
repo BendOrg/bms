@@ -71,6 +71,9 @@
 
     <x-section-heading tone="teal">What the group may do</x-section-heading>
     <p class="mb-3 text-sm text-bend-soft">"Reads" only shows things; "changes" also changes them. @if ($mayChange) A tick takes effect at once; taking one away needs a reason. @endif</p>
+    @if ($locked !== [])
+        <p class="mb-3 text-sm text-bend-soft">Members must use two-step log-in because of: {{ collect($locked)->map(fn ($a) => $a->label)->implode(', ') }}</p>
+    @endif
     @foreach ($byModule as $module)
         @php($tickedHere = collect($module['abilities'])->filter(fn ($a) => in_array($a->key, $ticked, true))->count())
         <x-collapsible-section :tone="$module['on'] ? 'teal' : 'amber'" id="module-{{ \Illuminate\Support\Str::slug($module['name']) }}"
@@ -84,6 +87,7 @@
                             <input type="checkbox" disabled @checked($has) aria-label="{{ $ability->label }}: {{ $has ? 'ticked' : 'not ticked' }}" class="mt-1">
                             <div class="min-w-60 flex-1">
                                 <span class="font-semibold">{{ $ability->label }}</span>
+                                @unless ($ability->selfService || $ability->objectRule)<x-two-step-lock />@endunless
                                 <x-badge :kind="$ability->changes ? 'warn' : 'muted'">{{ $ability->changes ? 'changes' : 'reads' }}</x-badge>
                                 @unless ($module['on'])<span class="text-bend-soft">(module switched off)</span>@endunless
                                 <p class="text-bend-soft">{{ $ability->description }}</p>

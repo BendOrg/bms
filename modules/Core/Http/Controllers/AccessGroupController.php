@@ -56,6 +56,7 @@ class AccessGroupController extends Controller
             'group' => $group,
             'byModule' => $this->byModule(),
             'ticked' => $ticked,
+            'locked' => app(\Modules\Core\TwoStep\TwoStepRule::class)->forGroup($group),
             'members' => $members,
             'isAdmin' => $request->user()->isSystemAdmin(),
             'canManage' => $canManage,
