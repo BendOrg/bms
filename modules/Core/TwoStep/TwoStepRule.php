@@ -7,6 +7,7 @@ use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Access\Access;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
+use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Modules\ModuleRegistry;
 
 /**
@@ -27,6 +28,11 @@ class TwoStepRule
     }
 
     /** @return list<AbilityDefinition> */
+    public function mustSetUp(Contact $contact): bool
+    {
+        return TwoStepLogin::currentFor($contact) === null && ($this->needs($contact) || TwoStepLogin::everHad($contact));
+    }
+
     public function reasons(Contact $contact): array
     {
         if ($contact->isLeavingUser()) {
