@@ -299,17 +299,41 @@ it('adds and edits a household', function () {
     lotUser('admin-team');
     $lot = Lot::factory()->create();
 
-    $this->post("/register/lots/{$lot->id}/households", ['label' => '4a', 'pays_electricity' => '1', 'does_work_hours' => '0'])
+    $this->post("/register/lots/{$lot->id}/households", ['label' => '4a', 'pays_electricity' => '1'])
         ->assertRedirect("/register/lots/{$lot->id}")->assertSessionHasNoErrors();
     $household = Household::sole();
-    expect($household->label)->toBe('4a')->and($household->pays_electricity)->toBeTrue()->and($household->does_work_hours)->toBeFalse();
+    expect($household->label)->toBe('4a')->and($household->pays_electricity)->toBeTrue();
 
     $this->get("/register/households/{$household->id}/edit")->assertOk()->assertSee('4a');
-    $this->patch("/register/households/{$household->id}/edit", ['label' => '4b', 'pays_electricity' => '0', 'does_work_hours' => '1'])
+    $this->patch("/register/households/{$household->id}/edit", ['label' => '4b', 'pays_electricity' => '0'])
         ->assertRedirect("/register/lots/{$lot->id}");
     expect($household->fresh()->label)->toBe('4b');
     $entry = AuditEntry::where('action', 'update')->where('subject_type', Household::class)->sole();
     expect($entry->before_values['label'])->toBe('4a');
+});
+
+it('offers no does-work-hours tick on a household and ignores one sent anyway', function () {
+    // Hours belong to people: only a person is exempted, never a whole household (ruling of 16 Dec 2026).
+    lotUser('admin-team');
+    $lot = Lot::factory()->create();
+    $household = Household::factory()->create(['lot_id' => $lot->id, 'label' => '4a', 'does_work_hours' => true]);
+
+    $this->get("/register/lots/{$lot->id}")->assertOk()
+        ->assertDontSee('does_work_hours', false)
+        ->assertDontSee('Does work hours')
+        ->assertDontSee('does work hours')
+        ->assertDontSee('no work hours');
+    $this->get("/register/households/{$household->id}/edit")->assertOk()
+        ->assertDontSee('does_work_hours', false)
+        ->assertDontSee('Does work hours');
+
+    $this->patch("/register/households/{$household->id}/edit", ['label' => '4a', 'pays_electricity' => '1', 'does_work_hours' => '0'])
+        ->assertRedirect("/register/lots/{$lot->id}")->assertSessionHasNoErrors();
+    $this->post("/register/lots/{$lot->id}/households", ['label' => '4b', 'pays_electricity' => '1', 'does_work_hours' => '0'])
+        ->assertRedirect("/register/lots/{$lot->id}")->assertSessionHasNoErrors();
+
+    expect($household->fresh()->does_work_hours)->toBeTrue()
+        ->and(Household::current()->where('label', '4b')->sole()->does_work_hours)->toBeTrue();
 });
 
 it('keeps every write to those who edit the register', function (string $level) {

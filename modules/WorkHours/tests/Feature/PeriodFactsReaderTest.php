@@ -85,6 +85,7 @@ function pfrRegister(): array
 
     $hA = Household::factory()->create(['lot_id' => $lotA->id]);
     $hB = Household::factory()->create(['lot_id' => $lotB->id]);
+    // A household that was once marked "does no work hours" still counts: hours belong to people (ruling of 16 Dec).
     Household::factory()->create(['lot_id' => $lotB->id, 'does_work_hours' => false]);
     $hC = Household::factory()->create(['lot_id' => $lotC->id]);
     Household::factory()->create(['lot_id' => $lotC->id]);
@@ -157,14 +158,14 @@ function pfrRead(): PeriodFacts
     return (new PeriodFactsReader)->read($calendar->containing('2026-08-15'), $calendar);
 }
 
-it('reads the lots with their work-hour households, in lot-number order', function () {
+it('reads the lots with every current household, in lot-number order', function () {
     $r = pfrRegister();
     $f = pfrRead();
 
     expect($f->period->key())->toBe('2026-07-01')
         ->and(array_keys($f->lots))->toBe([$r['lotB']->id, $r['lotA']->id, $r['lotC']->id])
         ->and($f->lots[$r['lotA']->id]->lotNo)->toBe('9')
-        ->and(array_map(fn ($lot) => $lot->workHourHouseholds, array_values($f->lots)))->toBe([1, 1, 2]);
+        ->and(array_map(fn ($lot) => $lot->households, array_values($f->lots)))->toBe([2, 1, 2]);
 });
 
 it('reads the stays overlapping the period, with the last day lived there', function () {

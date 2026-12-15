@@ -74,10 +74,6 @@
                 <x-input label="Label (such as 4a)" name="label" required maxlength="60" />
                 <input type="hidden" name="pays_electricity" value="0">
                 <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="pays_electricity" value="1" checked> Pays electricity</label>
-                @module('workhours')
-                    <input type="hidden" name="does_work_hours" value="0">
-                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="does_work_hours" value="1" checked> Does work hours</label>
-                @endmodule
                 <x-button>Add</x-button>
             </form>
         </x-card>
