@@ -18,6 +18,7 @@ use Modules\Register\Http\Controllers\OwnershipController;
 use Modules\Register\Http\Controllers\OwnerTenancyController;
 use Modules\Register\Http\Controllers\ResidentsCsvController;
 use Modules\Register\Http\Controllers\RollController;
+use Modules\Register\Http\Controllers\SelfMoveOutController;
 use Modules\Register\Http\Controllers\StayController;
 use Modules\Register\Http\Controllers\WithdrawController;
 
@@ -27,6 +28,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/me/confirm', [MyDetailsController::class, 'confirm']);
     Route::post('/me/stays', [StayController::class, 'store']);
     Route::post('/me/stays/{occupancy}/leave', [StayController::class, 'leave'])->whereNumber('occupancy');
+
+    Route::get('/me/homes/{occupancy}/move-out', [SelfMoveOutController::class, 'form'])->whereNumber('occupancy');
+    Route::post('/me/homes/{occupancy}/move-out', [SelfMoveOutController::class, 'store'])->whereNumber('occupancy');
 
     Route::get('/owner-changes', [OwnerChangeController::class, 'index']);
     Route::post('/owner-changes/{change}/checked', [OwnerChangeController::class, 'checked'])->whereNumber('change');

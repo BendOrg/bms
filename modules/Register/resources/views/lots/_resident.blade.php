@@ -61,6 +61,10 @@
                     <x-slot:actions>
                         <a href="/my-lots/{{ $lot->id }}/stays/{{ $occupancy->id }}/move-out" class="text-sm text-bend-teal underline hover:text-bend-teal-dark">Move out</a>
                     </x-slot:actions>
+                @elseif (! $upcoming && Gate::allows('move-out-self', $occupancy))
+                    <x-slot:actions>
+                        <a href="/me/homes/{{ $occupancy->id }}/move-out" class="text-sm text-bend-teal underline hover:text-bend-teal-dark">Move out</a>
+                    </x-slot:actions>
                 @endif
             @endif
         </x-fact>
