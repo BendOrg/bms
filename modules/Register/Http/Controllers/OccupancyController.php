@@ -8,9 +8,10 @@ use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 use Modules\Core\Models\Contact;
+use Modules\Register\Http\Requests\MoveOutRules;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Register\Agencies;
@@ -20,9 +21,8 @@ class OccupancyController extends Controller
 {
     public function __construct(private readonly Moves $moves) {}
 
-    public function moveInForm(Request $request, int $household)
+    public function moveInForm(Request $request, int $household): View
     {
-        Gate::authorize('edit-register');
         $household = Household::current()->with('lot')->findOrFail($household);
         $today = $this->today();
 
@@ -45,7 +45,6 @@ class OccupancyController extends Controller
 
     public function moveIn(Request $request, int $household): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $household = Household::current()->findOrFail($household);
         $latest = $this->latestMoveIn();
 
@@ -88,9 +87,8 @@ class OccupancyController extends Controller
         return redirect("/register/lots/{$household->lot_id}")->with('status', $status);
     }
 
-    public function moveOutForm(int $occupancy)
+    public function moveOutForm(int $occupancy): View
     {
-        Gate::authorize('edit-register');
         $occupancy = $this->openOccupancy($occupancy);
 
         return view('register::occupancies.move-out', [
@@ -102,20 +100,9 @@ class OccupancyController extends Controller
 
     public function moveOut(Request $request, int $occupancy): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $occupancy = $this->openOccupancy($occupancy);
-        $today = $this->today();
-        $movedIn = $occupancy->moved_in->toDateString();
 
-        $data = $request->validate([
-            'moved_out' => ['required', 'date_format:Y-m-d', "after_or_equal:{$movedIn}", "before_or_equal:{$today}"],
-            'notes' => ['nullable', 'string', 'max:1000'],
-        ], [
-            'moved_out.required' => 'Give the moving-out date as year-month-day.',
-            'moved_out.date_format' => 'Give the moving-out date as year-month-day.',
-            'moved_out.after_or_equal' => 'The moving-out date is before the day they moved in ('.$movedIn.').',
-            'moved_out.before_or_equal' => 'The moving-out date cannot be after today ('.$today.').',
-        ]);
+        $data = MoveOutRules::validate($request, $occupancy, $this->today());
 
         [, $raised] = $this->moves->moveOut($occupancy->id, $data['moved_out'], $data['notes'] ?? null);
 
@@ -129,8 +116,6 @@ class OccupancyController extends Controller
     /** The household's bills go to this resident. The tick only moves to someone living there as their home. */
     public function receivesBills(int $occupancy): RedirectResponse
     {
-        Gate::authorize('edit-register');
-
         $chosen = DB::transaction(function () use ($occupancy) {
             $chosen = Occupancy::current()->with(['contact', 'household'])->whereNull('moved_out')->lockForUpdate()->findOrFail($occupancy);
             abort_if($chosen->isStay(), 404);

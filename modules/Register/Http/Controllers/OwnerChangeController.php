@@ -4,7 +4,6 @@ namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Modules\Register\Models\OwnerChange;
 
@@ -15,7 +14,6 @@ class OwnerChangeController extends Controller
 
     public function index(): View
     {
-        Gate::authorize('edit-register');
         $with = ['lot', 'owner', 'person', 'household', 'occupancy', 'checker'];
 
         return view('register::owner-changes.index', [
@@ -27,7 +25,6 @@ class OwnerChangeController extends Controller
 
     public function checked(int $change): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $change = OwnerChange::query()->findOrFail($change);
         // Nobody checks their own work: an officer who owns a lot made this change themselves (#195).
         abort_if((int) $change->owner_contact_id === (int) auth()->id(), 403, 'Another officer checks a change you made.');

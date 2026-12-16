@@ -3,9 +3,8 @@
 @php
     // For each policy the bill recipient owes a signature of, whether the version in force is signed.
     $payer = $household->occupancies->first(fn ($o) => $o->receives_bills && $o->isCurrentHome());
-    $owed = \Modules\Register\Register\PolicySignatures::statusFor($household, $today);
-    $recorded = \Modules\Register\Models\PolicySignature::current()->where('household_id', $household->id)
-        ->with(['contact', 'version.policy'])->orderByDesc('signed_on')->orderByDesc('id')->get();
+    $owed = $owedByHousehold[$household->id] ?? [];
+    $recorded = $recordedByHousehold->get($household->id, collect());
     $infoPack = $household->electricityAgreements->whereNotNull('info_pack_given_on')->sortByDesc(fn ($r) => [$r->info_pack_given_on->toDateString(), $r->id])->first();
     $occupancies = $household->occupancies
         ->sortBy(fn ($o) => [$o->moved_out !== null && $o->moved_out->toDateString() <= $today ? 1 : 0, $o->moved_in->toDateString(), $o->id])
@@ -46,12 +45,7 @@
     @endforeach
 
     @can('record-signatures')
-        @php
-            $signable = \Modules\Core\Models\PolicyVersion::query()->with('policy')->where('status', 'accepted')
-                ->whereIn('policy_id', \Modules\Core\Models\Policy::query()->where('signed_by', 'invoice_recipients')->select('id'))
-                ->get()->sortBy(fn ($v) => [$v->policy->title, -$v->number]);
-            $signDialog = "signature-{$household->id}";
-        @endphp
+        @php($signDialog = "signature-{$household->id}")
         <x-fact label="Signatures recorded">
             @forelse ($recorded as $signature)
                 <span class="flex flex-wrap items-center gap-2 text-sm">

@@ -3,12 +3,14 @@
 namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Contacts\LoginEmailRule;
@@ -17,12 +19,16 @@ use Modules\Core\Logins\LastSystemAdmin;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
 use Modules\Core\TwoStep\ResetTwoStep;
+use Modules\Register\Http\Requests\WithdrawRequest;
 
 /**
  * The log-in controls on a contact's page, all for system admins only: setting the log-in flag (giving a
  * log-in in some access groups, which sends the invitation; making a log-in a user or a system admin;
  * ending it), and switching it off and on. Nobody changes their own log-in, and the
  * last system admin stays. An htmx request gets the log-in panel back.
+ *
+ * Each action finds the contact by id among all contacts, withdrawn ones included, as the route binding
+ * used to; flag() and switchOn() refuse a withdrawn one with their own message.
  */
 class ContactLoginController extends Controller
 {
@@ -31,8 +37,9 @@ class ContactLoginController extends Controller
      * leavers job. Giving a log-in may put the person into access groups in the same step. The last system
      * admin is never made a user or left without a log-in.
      */
-    public function flag(Request $request, Contact $contact, InviteUser $invite)
+    public function flag(Request $request, int $contact, InviteUser $invite): View|RedirectResponse
     {
+        $contact = Contact::query()->findOrFail($contact);
         $actor = $request->user();
         abort_unless($actor->isSystemAdmin(), 403, 'Only a system admin can change a log-in.');
         abort_if($contact->is($actor), 403, 'You cannot change your own log-in.');
@@ -119,19 +126,14 @@ class ContactLoginController extends Controller
         return $this->panelOr($request, $contact, null, fn () => redirect("/contacts/{$contact->id}")->with('status', $status));
     }
 
-    public function resetTwoStep(Request $request, Contact $contact, ResetTwoStep $reset)
+    public function resetTwoStep(Request $request, int $contact, ResetTwoStep $reset): View|RedirectResponse
     {
+        $contact = Contact::query()->findOrFail($contact);
         $actor = $request->user();
         abort_unless($actor->isSystemAdmin(), 403, 'Only a system admin can reset a two-step log-in.');
         abort_if($contact->is($actor), 403, 'You cannot reset your own two-step log-in.');
 
-        $message = 'Give a reason for resetting this two-step log-in.';
-        $validator = Validator::make($request->all(), ['reason' => ['required', 'string', 'max:200']], ['reason.required' => $message]);
-        $validator->after(function ($v) use ($request, $message) {
-            if (trim((string) $request->input('reason')) === '') {
-                $v->errors()->add('reason', $message);
-            }
-        });
+        $validator = WithdrawRequest::reasonValidator($request->all(), 'Give a reason for resetting this two-step log-in.');
         if ($validator->fails()) {
             return $this->panelOr($request, $contact, $validator->errors()->first('reason'), fn () => throw new ValidationException($validator));
         }
@@ -145,19 +147,14 @@ class ContactLoginController extends Controller
         return $this->panelOr($request, $contact, null, fn () => redirect("/contacts/{$contact->id}")->with('status', "{$contact->name}'s two-step log-in was reset."));
     }
 
-    public function switchOff(Request $request, Contact $contact)
+    public function switchOff(Request $request, int $contact): View|RedirectResponse
     {
+        $contact = Contact::query()->findOrFail($contact);
         abort_unless($request->user()->isSystemAdmin(), 403, 'Only a system admin can switch a log-in off.');
         abort_if($contact->is($request->user()), 403, 'You cannot switch off your own log-in.');
         abort_unless($contact->hasLogin(), 422, 'This contact has no log-in to switch off.');
 
-        $message = 'Give a reason for switching this log-in off.';
-        $validator = Validator::make($request->all(), ['reason' => ['required', 'string', 'max:200']], ['reason.required' => $message]);
-        $validator->after(function ($v) use ($request, $message) {
-            if (trim((string) $request->input('reason')) === '') {
-                $v->errors()->add('reason', $message);
-            }
-        });
+        $validator = WithdrawRequest::reasonValidator($request->all(), 'Give a reason for switching this log-in off.');
         if ($validator->fails()) {
             return $this->panelOr($request, $contact, $validator->errors()->first('reason'), fn () => throw new ValidationException($validator));
         }
@@ -187,8 +184,9 @@ class ContactLoginController extends Controller
         return $this->panelOr($request, $contact, null, fn () => redirect("/contacts/{$contact->id}")->with('status', "{$contact->name}'s log-in is switched off."));
     }
 
-    public function switchOn(Request $request, Contact $contact)
+    public function switchOn(Request $request, int $contact): View|RedirectResponse
     {
+        $contact = Contact::query()->findOrFail($contact);
         abort_unless($request->user()->isSystemAdmin(), 403, 'Only a system admin can switch a log-in on.');
         abort_if($contact->withdrawn_at !== null, 422, 'A withdrawn log-in cannot be switched on.');
         abort_unless($contact->hasLogin(), 422, 'This contact has no log-in to switch on.');
@@ -211,7 +209,7 @@ class ContactLoginController extends Controller
      *
      * @param  list<AccessGroup>  $groups
      */
-    private function giveLogin(Request $request, Contact $contact, LoginKind $kind, array $groups, InviteUser $invite)
+    private function giveLogin(Request $request, Contact $contact, LoginKind $kind, array $groups, InviteUser $invite): View|RedirectResponse
     {
         $inviter = $request->user();
         $user = DB::transaction(function () use ($contact, $kind, $groups, $invite, $inviter) {
@@ -235,7 +233,7 @@ class ContactLoginController extends Controller
     }
 
     /** The log-in panel for an htmx request, with any problem shown in it; otherwise the page's own answer. */
-    private function panelOr(Request $request, Contact $contact, ?string $error, \Closure $otherwise)
+    private function panelOr(Request $request, Contact $contact, ?string $error, \Closure $otherwise): View|RedirectResponse
     {
         if ($request->hasHeader('HX-Request')) {
             return view('register::contacts._login', ['contact' => $contact->refresh(), 'error' => $error]);

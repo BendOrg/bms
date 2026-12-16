@@ -3,18 +3,18 @@
 namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\FinalAccount;
 
 class FinalAccountController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): View
     {
-        Gate::authorize('view-final-accounts');
-
         $accounts = FinalAccount::current()
             ->with(['occupancy.contact', 'occupancy.household.lot'])
             ->orderByDesc('raised_on')
@@ -31,10 +31,8 @@ class FinalAccountController extends Controller
         ]);
     }
 
-    public function done(Request $request, FinalAccount $finalAccount)
+    public function done(Request $request, FinalAccount $finalAccount): RedirectResponse
     {
-        Gate::authorize('mark-final-accounts');
-
         $data = $request->validate(['notes' => ['nullable', 'string', 'max:1000']]);
         $note = trim((string) ($data['notes'] ?? ''));
 
