@@ -93,3 +93,14 @@ it("lists the module's owns items inside the switch-off fold", function () {
         expect($m[1])->toContain(e($item));
     }
 });
+
+it('shows the switch history fifty to a page (#178)', function () {
+    $this->actingAs(Contact::factory()->systemAdmin()->create());
+    foreach (range(1, 26) as $i) {
+        app(ModuleRegistry::class)->switchTo('workhours', false, "Off {$i}");
+        app(ModuleRegistry::class)->switchTo('workhours', true, "On {$i}");
+    }
+
+    $this->get('/modules')->assertOk()->assertSee('On 26')->assertDontSee('Off 1<', false)->assertSee('page=2', false);
+    $this->get('/modules?page=2')->assertOk()->assertSee('Off 1<', false);
+});

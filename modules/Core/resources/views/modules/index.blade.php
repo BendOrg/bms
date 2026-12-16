@@ -25,19 +25,19 @@
 
         @foreach ($modules as $key => $module)
             @php
-                $on = app(\Modules\Core\Modules\ModuleRegistry::class)->isOn($key);
+                $isOn = $on[$key];
                 $failed = $errors->any() && old('module') === $key;
                 $lower = mb_strtolower($module->name);
             @endphp
-            <x-card :tone="$on ? 'leaf' : 'amber'" id="module-{{ $key }}">
+            <x-card :tone="$isOn ? 'leaf' : 'amber'" id="module-{{ $key }}">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
                     <h2 class="text-lg font-semibold text-bend-teal-dark">{{ $module->name }}</h2>
-                    <x-badge :kind="$on ? 'signed' : 'warn'">{{ $on ? 'On' : 'Off' }}</x-badge>
+                    <x-badge :kind="$isOn ? 'signed' : 'warn'">{{ $isOn ? 'On' : 'Off' }}</x-badge>
                 </div>
                 <p class="mt-1 text-sm text-bend-soft">{{ $module->description }}</p>
 
                 @can('switch-modules')
-                    @if ($on)
+                    @if ($isOn)
                         <details data-section data-switch-off @if ($failed) open @endif class="mt-3 rounded-lg border border-bend-line bg-white/60 print:hidden">
                             <summary class="cursor-pointer px-3 py-2 text-sm font-semibold text-bend-teal focus-visible:outline-2 focus-visible:outline-bend-teal">Switch off…</summary>
                             <form method="POST" action="/modules/{{ $key }}/switch" @if ($failed) data-return-here @endif class="flex flex-col gap-3 px-3 pb-3">
@@ -86,5 +86,6 @@
                 @endforeach
             </tbody>
         </x-table>
+        <div class="mt-4">{{ $history->links() }}</div>
     @endif
 @endsection

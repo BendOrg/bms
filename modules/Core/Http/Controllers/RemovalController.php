@@ -24,19 +24,17 @@ class RemovalController extends Controller
         Gate::authorize('view-removals');
 
         // Which waiting requests need Finance Team's statement, a first time or again (one made before a
-        // period they were in closed, or before their final account was done, no longer counts).
-        $requests = RemovalRequest::query()->with('contact')->orderByDesc('id')->get();
-        $needsStatement = [];
-        foreach ($requests as $r) {
-            if ($r->status === RemovalRequest::WAITING && $registry->needsBillsStatement($r->contact, $r->bills_settled_at)) {
-                $needsStatement[$r->id] = true;
-            }
-        }
+        // period they were in closed, or before their final account was done, no longer counts). Only the
+        // waiting ones are asked, and they are shown first, on every page, so the Finance Team sees them at
+        // once; then every other request, newest first, fifty to a page (#178).
+        $needing = RemovalRequest::query()->with('contact')->where('status', RemovalRequest::WAITING)->orderByDesc('id')->get()
+            ->filter(fn (RemovalRequest $r) => $registry->needsBillsStatement($r->contact, $r->bills_settled_at))->values();
+        $others = RemovalRequest::query()->with('contact')->whereNotIn('id', $needing->pluck('id'))->orderByDesc('id')->paginate(50);
 
         return view('core::removals.index', [
-            // Those first, so the Finance Team sees them at once; then the newest.
-            'requests' => $requests->sortBy(fn (RemovalRequest $r) => isset($needsStatement[$r->id]) ? 0 : 1)->values(),
-            'needsStatement' => $needsStatement,
+            'requests' => $needing->concat($others->getCollection()),
+            'pages' => $others,
+            'needsStatement' => array_fill_keys($needing->pluck('id')->all(), true),
             'canSettle' => Gate::allows('confirm-bills-settled'),
         ]);
     }

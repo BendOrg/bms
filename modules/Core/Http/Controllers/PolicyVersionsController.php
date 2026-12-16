@@ -10,14 +10,21 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
+use Modules\Core\Models\PolicyVersion;
+use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Policies\PolicyDrafts;
 use Modules\Core\Policies\PolicyLookup;
-use Modules\Core\Policies\PolicyRegistry;
+use Modules\Core\Settings\SettingRegistry;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PolicyVersionsController extends Controller
 {
-    public function __construct(private readonly PolicyLookup $lookup, private readonly PolicyDrafts $drafts, private readonly PolicyRegistry $registry) {}
+    public function __construct(
+        private readonly PolicyLookup $lookup,
+        private readonly PolicyDrafts $drafts,
+        private readonly SettingRegistry $settings,
+        private readonly ModuleRegistry $modules,
+    ) {}
 
     public function draft(Request $request, string $key): RedirectResponse
     {
@@ -36,7 +43,7 @@ class PolicyVersionsController extends Controller
         return redirect("/policies/{$policy->key}/versions/{$version->number}")->with('status', 'The draft was saved. Someone else must review it.');
     }
 
-    public function show(string $key, string $number): View
+    public function show(Request $request, string $key, string $number): View
     {
         Gate::authorize('see-policies');
         $policy = $this->lookup->find($key);
@@ -50,6 +57,11 @@ class PolicyVersionsController extends Controller
             'values' => $version->values(),
             'groups' => $policy->kind === Policy::SETTINGS ? $this->grouped($policy->key) : [],
             'people' => Contact::query()->whereIn('id', $ids)->get()->keyBy('id'),
+            'modules' => $this->modules->all(),
+            'canReview' => $this->drafts->mayReview($version, $request->user()),
+            'canWithdraw' => $this->drafts->mayWithdraw($version, $request->user()),
+            // Someone who may review, looking at their own draft: told why they cannot.
+            'ownDraftToReview' => $version->status === PolicyVersion::DRAFT && Gate::allows('review-policies') && (int) $version->created_by === (int) $request->user()->id,
         ]);
     }
 
@@ -93,7 +105,7 @@ class PolicyVersionsController extends Controller
     private function grouped(string $policyKey): array
     {
         $groups = [];
-        foreach ($this->registry->settingsOf($policyKey) as $definition) {
+        foreach ($this->settings->forPolicy($policyKey) as $definition) {
             $groups[$definition->module][] = $definition;
         }
 

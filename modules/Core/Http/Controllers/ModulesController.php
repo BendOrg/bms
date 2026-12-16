@@ -19,11 +19,13 @@ class ModulesController extends Controller
     {
         Gate::authorize('view-modules');
 
-        $history = ModuleSwitch::query()->orderByDesc('id')->get();
-        $people = Contact::query()->whereIn('id', $history->pluck('created_by')->filter()->unique())->get()->keyBy('id');
+        $history = ModuleSwitch::query()->orderByDesc('id')->paginate(50);
+        $people = Contact::query()->whereIn('id', $history->getCollection()->pluck('created_by')->filter()->unique())->get()->keyBy('id');
+        $modules = $this->modules->all();
 
         return view('core::modules.index', [
-            'modules' => $this->modules->all(),
+            'modules' => $modules,
+            'on' => array_map(fn (string $key) => $this->modules->isOn($key), array_combine(array_keys($modules), array_keys($modules))),
             'history' => $history,
             'people' => $people,
         ]);

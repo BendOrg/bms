@@ -2,6 +2,7 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\Contact;
@@ -279,4 +280,27 @@ it('keeps who signs a policy once a version of it is accepted (#177)', function 
         ->assertSessionHasNoErrors();
 
     expect($policy->fresh()->signed_by)->toBe('nobody')->and($policy->fresh()->title)->toBe('Pets at Bend');
+});
+
+it('lists the policies with the same number of queries however many versions they have (#178)', function () {
+    $this->actingAs(policy_user('finance-team'));
+    $count = function () {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->get('/policies')->assertOk();
+
+        return count(DB::getQueryLog());
+    };
+    foreach (['a', 'b', 'c'] as $i => $name) {
+        Policy::create(['key' => "doc-{$name}", 'kind' => Policy::DOCUMENT, 'title' => "Doc {$name}", 'description' => '', 'signed_by' => 'nobody']);
+    }
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '6']);
+    $count(); // the first request also fills caches
+    $few = $count();
+
+    PolicyFixture::accept('work-contributions', ['wh.period_months' => '6']);
+    PolicyFixture::accept('work-contributions', ['wh.period_months' => '6'], '2030-01-01');
+    PolicyFixture::draft('bms-application', ['core.leaving_user_months' => '7'], '2031-01-01');
+
+    expect($count())->toBe($few);
 });

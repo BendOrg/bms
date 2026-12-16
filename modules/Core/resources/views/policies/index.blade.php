@@ -12,10 +12,7 @@
 
     <div class="mb-8 flex flex-col gap-4">
         @foreach ($rows as $row)
-            @php
-                $policy = $row['policy'];
-                $modules = app(\Modules\Core\Modules\ModuleRegistry::class)->all();
-            @endphp
+            @php($policy = $row['policy'])
             <x-card :tone="$policy->kind === 'document' ? 'amber' : 'teal'" id="policy-{{ $policy->key }}">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
                     <h2 class="text-lg font-semibold text-bend-teal-dark"><a href="/policies/{{ $policy->key }}" class="text-inherit">{{ $policy->title }}</a></h2>

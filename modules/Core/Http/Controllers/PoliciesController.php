@@ -14,30 +14,46 @@ use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
+use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Policies\PolicyDefinition;
 use Modules\Core\Policies\PolicyLookup;
-use Modules\Core\Policies\PolicyRegistry;
+use Modules\Core\Settings\SettingRegistry;
 
 class PoliciesController extends Controller
 {
-    public function __construct(private readonly PolicyLookup $lookup, private readonly PolicyRegistry $registry) {}
+    public function __construct(
+        private readonly PolicyLookup $lookup,
+        private readonly SettingRegistry $settings,
+        private readonly ModuleRegistry $modules,
+    ) {}
 
     public function index(): View
     {
         Gate::authorize('see-policies');
 
         $today = now()->toDateString();
+        $policies = $this->lookup->listed();
+        // Every accepted version and draft of the listed policies in one query, grouped by policy (#178).
+        $versions = PolicyVersion::query()
+            ->whereIn('policy_id', collect($policies)->filter(fn (Policy $p) => $p->exists)->pluck('id'))
+            ->whereIn('status', [PolicyVersion::ACCEPTED, PolicyVersion::DRAFT])
+            ->orderBy('in_effect_from')->orderBy('id')
+            ->get()->groupBy('policy_id');
+
         $rows = [];
-        foreach ($this->lookup->listed() as $policy) {
+        foreach ($policies as $policy) {
+            $mine = $versions->get($policy->id, collect());
+            $accepted = $mine->where('status', PolicyVersion::ACCEPTED);
             $rows[] = [
                 'policy' => $policy,
-                'inForce' => $policy->exists ? PolicyVersion::inForce($policy, $today) : null,
-                'waiting' => $policy->exists ? $policy->versions()->where('status', PolicyVersion::ACCEPTED)->whereDate('in_effect_from', '>', $today)->orderBy('in_effect_from')->first() : null,
-                'draft' => $policy->exists ? $policy->versions()->where('status', PolicyVersion::DRAFT)->first() : null,
+                // As PolicyVersion::inForce: the latest start on or before today, the newest on a tie.
+                'inForce' => $accepted->filter(fn (PolicyVersion $v) => $v->in_effect_from->toDateString() <= $today)->last(),
+                'waiting' => $accepted->first(fn (PolicyVersion $v) => $v->in_effect_from->toDateString() > $today),
+                'draft' => $mine->firstWhere('status', PolicyVersion::DRAFT),
             ];
         }
 
-        return view('core::policies.index', ['rows' => $rows]);
+        return view('core::policies.index', ['rows' => $rows, 'modules' => $this->modules->all()]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -84,7 +100,8 @@ class PoliciesController extends Controller
         return view('core::policies.show', [
             'policy' => $policy,
             'versions' => $versions,
-            'definitions' => $policy->kind === Policy::SETTINGS ? $this->registry->settingsOf($policy->key) : [],
+            'definitions' => $policy->kind === Policy::SETTINGS ? $this->settings->forPolicy($policy->key) : [],
+            'modules' => $this->modules->all(),
             'prefill' => $basis?->values() ?? [],
             'inForce' => $inForce,
             'hasDraft' => $versions->contains('status', PolicyVersion::DRAFT),

@@ -11,6 +11,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Models\PolicyVersionSetting;
+use Modules\Core\Settings\SettingRegistry;
 use Modules\Core\Settings\SettingValueRules;
 use RuntimeException;
 
@@ -20,7 +21,7 @@ use RuntimeException;
  */
 class PolicyDrafts
 {
-    public function __construct(private readonly PolicyRegistry $registry) {}
+    public function __construct(private readonly PolicyRegistry $registry, private readonly SettingRegistry $settings) {}
 
     /**
      * @param  array{adopted_on?: mixed, adopted_by?: mixed, in_effect_from?: mixed, note?: mixed}  $fields
@@ -119,7 +120,7 @@ class PolicyDrafts
             // A setting may have been defined since the draft was entered (#177).
             if ($policy->kind === Policy::SETTINGS) {
                 $missing = array_diff_key(
-                    array_column(array_map(fn ($d) => ['key' => $d->key, 'label' => $d->label], $this->registry->settingsOf($policy->key)), 'label', 'key'),
+                    array_column(array_map(fn ($d) => ['key' => $d->key, 'label' => $d->label], $this->settings->forPolicy($policy->key)), 'label', 'key'),
                     $locked->values(),
                 );
                 if ($missing !== []) {
@@ -182,6 +183,28 @@ class PolicyDrafts
         }, 3);
     }
 
+    /** Whether $reviewer may accept or reject $version: a draft, and someone who may review but did not enter it. */
+    public function mayReview(PolicyVersion $version, Contact $reviewer): bool
+    {
+        return $version->status === PolicyVersion::DRAFT
+            && Gate::forUser($reviewer)->allows('review-policies')
+            && (int) $version->created_by !== (int) $reviewer->id;
+    }
+
+    /** Whether $actor may withdraw $version: their own draft, or an accepted version that has not taken effect. */
+    public function mayWithdraw(PolicyVersion $version, Contact $actor): bool
+    {
+        if (! Gate::forUser($actor)->allows('draft-policies')) {
+            return false;
+        }
+
+        return match ($version->status) {
+            PolicyVersion::DRAFT => (int) $version->created_by === (int) $actor->id,
+            PolicyVersion::ACCEPTED => $version->in_effect_from->toDateString() > now()->toDateString(),
+            default => false,
+        };
+    }
+
     /**
      * The first version of a policy may start in the past: nothing has been
      * in force before it, so no period, bill or signature can change. Once a
@@ -225,7 +248,7 @@ class PolicyDrafts
     {
         $errors = [];
         $clean = [];
-        $definitions = $this->registry->settingsOf($policy->key);
+        $definitions = $this->settings->forPolicy($policy->key);
 
         foreach ($definitions as $definition) {
             $key = $definition->key;

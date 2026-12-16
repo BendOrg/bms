@@ -21,7 +21,7 @@ use RuntimeException;
  */
 class MoveSettingLines
 {
-    public function __construct(private readonly PolicyRegistry $policies) {}
+    public function __construct(private readonly PolicyRegistry $policies, private readonly SettingRegistry $settings) {}
 
     public function __invoke(): void
     {
@@ -30,7 +30,7 @@ class MoveSettingLines
             return;
         }
 
-        $known = array_keys(app(SettingRegistry::class)->all());
+        $known = array_keys($this->settings->all());
         $unknown = $lines->pluck('setting_key')->unique()->diff($known)->values()->all();
         if ($unknown !== []) {
             throw new RuntimeException('Cannot move the old policy settings into versions: no policy defines '.implode(', ', $unknown).'. Nothing was changed.');
@@ -39,7 +39,7 @@ class MoveSettingLines
         // The old lines were decided before; they are copied as they are, outside a draft (#171).
         DB::transaction(fn () => PolicyVersionSetting::outsideDraft(function () use ($lines) {
             foreach (array_keys($this->policies->all()) as $policyKey) {
-                $keys = array_map(fn (SettingDefinition $s) => $s->key, $this->policies->settingsOf($policyKey));
+                $keys = array_map(fn (SettingDefinition $s) => $s->key, $this->settings->forPolicy($policyKey));
                 $mine = $lines->filter(fn (PolicySetting $l) => in_array($l->setting_key, $keys, true));
                 if ($mine->isEmpty()) {
                     continue;
