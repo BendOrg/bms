@@ -1,6 +1,6 @@
 # BMS: Bend Management System
 
-BMS is the web application the residents of the Bend eco neighbourhood use to run their organisation: the resident roll, work hours, electricity, budgets and finance. This is a rebuild (Project Phoenix) of a rough prototype. Read the design before large work: `docs/superpowers/specs/2026-12-03-bms-rebuild-design.md`. Hosting facts are in `docs/hosting.md`.
+BMS is the web application the residents of the Bend eco neighbourhood use to run their organisation: the resident roll, work hours, electricity, budgets and finance. This is a rebuild (Project Phoenix) of a rough prototype. Read the design before large work: `docs/superpowers/specs/2026-12-03-bms-rebuild-design.md`. Hosting facts and the operations runbook are in `docs/operations.md`.
 
 `For Carsten/prototype/` is reference only. Its README and behaviour are the specification for M1. Never copy its code and never edit anything under `For Carsten/`.
 
