@@ -8,7 +8,7 @@ namespace Modules\WorkHours\Obligations;
 final readonly class Owed
 {
     /**
-     * @param  list<string>  $notes
+     * @param  list<Note>  $notes
      */
     public function __construct(
         public float $hours,

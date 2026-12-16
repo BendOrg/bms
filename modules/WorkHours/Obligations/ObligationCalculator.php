@@ -3,7 +3,6 @@
 namespace Modules\WorkHours\Obligations;
 
 use Carbon\CarbonImmutable;
-use Modules\Core\Pages\Format;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Values\Hours;
 use Modules\Core\Values\Money;
@@ -18,10 +17,20 @@ use UnexpectedValueException;
  * The calculation works in Hours (whole hundredths) and Money (whole cents), so sums are exact; a share
  * of hours and a price at a rate are each rounded once, to the hundredth or the cent (#206). The lines
  * it returns carry plain numbers for the pages, converted at the end.
+ *
+ * It says why with Note values and the bill-to mode with BillMode; ObligationWords writes the words (#205).
+ * The rules are parsed once, when they are read (WorkHoursRules), and the values derived from them are
+ * fixed here, in the constructor, so the calculation never looks a setting up half way through.
  */
 final class ObligationCalculator
 {
-    public function __construct(private readonly WorkHoursRules $rules) {}
+    /** The rate an organisation is billed at: wh.org_rate, or the normal rate when it is left empty. */
+    private readonly Money $orgRate;
+
+    public function __construct(private readonly WorkHoursRules $rules)
+    {
+        $this->orgRate = $rules->orgRate ?? $rules->ratePerHour;
+    }
 
     /**
      * Hours a person owes in the period, on one lot when a lot is given.
@@ -45,7 +54,7 @@ final class ObligationCalculator
     /**
      * The figures of owed(), the hours as Hours.
      *
-     * @return array{Hours, int, list<string>}
+     * @return array{Hours, int, list<Note>}
      */
     private function owe(PeriodFacts $f, int $personId, ?int $lotId = null): array
     {
@@ -73,7 +82,7 @@ final class ObligationCalculator
 
         if ($days === 0) {
             if ($otherRoles) {
-                $notes[] = 'staying temporarily (visitor or house-sitter) – no hours owed here';
+                $notes[] = Note::notOwingRole();
             }
 
             return [Hours::zero(), 0, $notes];
@@ -83,7 +92,7 @@ final class ObligationCalculator
         array_push($notes, ...$exemptNotes);
 
         if ($days < Days::between($from, $to)) {
-            $notes[] = 'part of the period ('.$days.' days)';
+            $notes[] = Note::partOfPeriod($days);
         }
 
         // In hundredths of a day, as an exemption's share is in hundredths.
@@ -97,7 +106,7 @@ final class ObligationCalculator
      * within the owing days, with a note for each exemption that counts on at least one day.
      *
      * @param  list<array{CarbonImmutable, CarbonImmutable}>  $owing  merged owing ranges
-     * @return array{int, list<string>}
+     * @return array{int, list<Note>}
      */
     private function exemptDays(PeriodFacts $f, int $personId, array $owing, int $days, CarbonImmutable $periodEnd): array
     {
@@ -151,8 +160,7 @@ final class ObligationCalculator
             if (! isset($counted[$n])) {
                 continue;
             }
-            $full = $exemption->share >= 1 && $counted[$n] === $days;
-            $notes[] = ($full ? 'exempt' : 'partly exempt').' ('.$exemption->decisionRef.')';
+            $notes[] = Note::exempt($exemption->decisionRef, $exemption->share >= 1 && $counted[$n] === $days);
         }
 
         return [min($exemptDays, $days * 100), $notes];
@@ -202,9 +210,7 @@ final class ObligationCalculator
             }
             $vacant = $this->vacantDays($f, $lot->id);
             $hours = $hours->plus($this->vacantHours($f, $vacant));
-            $notes[] = 'owner of lot '.$lot->lotNo.($vacant < $f->period->days()
-                ? ', without residents for '.$vacant.' days'
-                : ', which has no residents');
+            $notes[] = Note::ownsLotWithoutResidents($lot->lotNo, $vacant, $f->period->days());
         }
 
         return new Owed($hours->toFloat(), $days, $notes);
@@ -228,7 +234,7 @@ final class ObligationCalculator
                 continue;
             }
             $organisation = $line->kind === LotKind::Organisation;
-            $rate = $organisation ? $this->orgRate() : $this->rules->ratePerHour;
+            $rate = $organisation ? $this->orgRate : $this->rules->ratePerHour;
 
             if ($line->mode === BillMode::EachHousehold) {
                 array_push($lines, ...$this->householdShortfall($line, $rate, $label));
@@ -239,7 +245,7 @@ final class ObligationCalculator
                 foreach ($line->people as $person) {
                     if ($person->billed > 0) {
                         $lines[] = new ShortfallLine($person->name, $line->lot->lotNo, $person->billed,
-                            self::h($person->billed)->atRate($rate)->toFloat(), "work hours short, {$label}");
+                            self::h($person->billed)->atRate($rate)->toFloat(), new ShortfallReason(ShortfallKind::HoursShort, $label));
                     }
                 }
 
@@ -250,50 +256,50 @@ final class ObligationCalculator
             }
             if ($organisation && $this->rules->orgBilling === OrgBilling::AllHours) {
                 $hours = $this->orgHours($line->lot)->toFloat();
-                $description = "all hours owed by {$line->lot->households} households, {$label}";
+                $reason = new ShortfallReason(ShortfallKind::AllHoursOwed, $label, households: $line->lot->households);
             } else {
                 $hours = $line->short;
-                $description = "work hours short, {$label}".$this->whose($line);
+                $reason = new ShortfallReason(ShortfallKind::HoursShort, $label, $this->billedParts($line, $line->people));
             }
-            $lines[] = new ShortfallLine($line->billTo, $line->lot->lotNo, $hours, $line->amount, $description, $line->payerCurrency ?? '');
+            $lines[] = new ShortfallLine($line->billTo, $line->lot->lotNo, $hours, $line->amount, $reason, $line->payerCurrency ?? '');
         }
 
         return $lines;
     }
 
-    /** The name a currency choice is shown under: Dollars, the alternative currency's name, or 'not recorded'. */
+    /**
+     * The words for the currency an owner pays in. An unknown choice, or the alternative currency
+     * with no wh.alt_currency_name in force, stops with a clear message; only such a bill needs the name.
+     */
     private function currencyName(?string $currency, string $periodStart): string
     {
-        return match ($currency) {
-            null => 'not recorded',
-            'dollars' => 'Dollars',
-            'alternative' => $this->rules->altCurrencyName ?? throw MissingPolicySetting::for('wh.alt_currency_name', $periodStart),
-            default => throw new UnexpectedValueException("Unknown currency '{$currency}' in an owner's currency choice."),
-        };
-    }
-
-    /** How a person appears on the invoice: their name, or "vacant lot", naming the owner when several owe it. */
-    private function billedName(LotLine $line, PersonLine $person): string
-    {
-        if (! $person->vacantOwner) {
-            return $person->name;
+        $choice = $currency === null ? null
+            : PayCurrency::tryFrom($currency) ?? throw new UnexpectedValueException("Unknown currency '{$currency}' in an owner's currency choice.");
+        if ($choice === PayCurrency::Alternative && $this->rules->altCurrencyName === null) {
+            throw MissingPolicySetting::for('wh.alt_currency_name', $periodStart);
         }
-        $owners = count(array_filter($line->people, fn (PersonLine $p): bool => $p->vacantOwner));
 
-        return $owners > 1 ? "vacant lot ({$person->name})" : 'vacant lot';
+        return ObligationWords::currency($choice, $this->rules->altCurrencyName);
     }
 
-    /** Whose hours a lot's payer is billed for, for the invoice: ": Alex Smith 4 h, vacant lot 12 h". */
-    private function whose(LotLine $line): string
+    /**
+     * Whose hours a bill covers: each billed person of $people, a vacant-lot owner named only when
+     * several owners of the lot owe its hours.
+     *
+     * @param  list<PersonLine>  $people
+     * @return list<BilledPart>
+     */
+    private function billedParts(LotLine $line, array $people): array
     {
+        $owners = count(array_filter($line->people, fn (PersonLine $p): bool => $p->vacantOwner));
         $parts = [];
-        foreach ($line->people as $person) {
+        foreach ($people as $person) {
             if ($person->billed > 0) {
-                $parts[] = $this->billedName($line, $person).' '.$this->hours($person->billed).' h';
+                $parts[] = new BilledPart($person->name, $person->billed, $person->vacantOwner, ! $person->vacantOwner || $owners > 1);
             }
         }
 
-        return $parts === [] ? '' : ': '.implode(', ', $parts);
+        return $parts;
     }
 
     /**
@@ -329,7 +335,7 @@ final class ObligationCalculator
 
         // Where each person or each household gets a bill, the lot's amount is the sum of those bills,
         // each priced on its own, so "To invoice" agrees with the shortfall list to the cent (#206).
-        $rate = $organisation ? $this->orgRate() : $this->rules->ratePerHour;
+        $rate = $organisation ? $this->orgRate : $this->rules->ratePerHour;
         $billedAmount = match (true) {
             $perPerson => Money::sum(array_map(fn (PersonLine $p): Money => self::h($p->billed)->atRate($rate), $people)),
             $perHousehold => Money::sum(array_map(fn (array $members): Money => $this->billedHours($members)->atRate($rate), $this->householdGroups($people))),
@@ -345,7 +351,7 @@ final class ObligationCalculator
         }
         $passOnTo = $passOn->isPositive() ? $this->rules->orgPassOnTo : '';
         if ($passOn->isPositive()) {
-            $notes[] = 'pass on '.Format::money($passOn).' to '.$passOnTo;
+            $notes[] = Note::passOn($passOn, $passOnTo);
         }
 
         $mode = match (true) {
@@ -398,7 +404,7 @@ final class ObligationCalculator
      * covered a housemate ('lent') come from the members with hours to spare, in proportion to
      * their spare hours, so the same hours are not spent again on a vacant lot (#197).
      *
-     * @return list<array{id: int, household: int, owed: Hours, done: Hours, short: Hours, notes: list<string>, billed: Hours, lent: Hours}>
+     * @return list<array{id: int, household: int, owed: Hours, done: Hours, short: Hours, notes: list<Note>, billed: Hours, lent: Hours}>
      */
     private function residentRows(PeriodFacts $f, LotFact $lot): array
     {
@@ -412,7 +418,7 @@ final class ObligationCalculator
                 $overall = $this->owe($f, $personId)[0];
                 if ($overall->greaterThan($onLot)) {
                     $done = $done->share($onLot->hundredths, $overall->hundredths);
-                    $notes[] = 'also owed hours in another lot this period';
+                    $notes[] = Note::owedOnAnotherLot();
                 }
             }
             $short = $nobodyShort ? Hours::zero() : $onLot->minus($done)->atLeastZero();
@@ -496,7 +502,7 @@ final class ObligationCalculator
         $short = $owed->minus($done)->atLeastZero();
 
         return new PersonLine($ownerId, $f->people[$ownerId]->name ?? $owner->ownerName, $owed->toFloat(), $done->toFloat(), $short->toFloat(), [
-            $vacant === $f->period->days() ? 'owner of a vacant lot' : 'owner – lot without residents for '.$vacant.' days',
+            Note::vacantLotOwner($vacant, $f->period->days()),
         ], $short->toFloat(), vacantOwner: true);
     }
 
@@ -504,24 +510,18 @@ final class ObligationCalculator
      * The amount, pass-on and notes for a lot owned by an organisation. $billed is the price of the
      * hours short, as the lot's bills price them.
      *
-     * @return array{Money, Money, list<string>}
+     * @return array{Money, Money, list<Note>}
      */
     private function organisationCharge(LotFact $lot, OrgBilling $orgBilling, Hours $owed, Hours $done, Money $billed): array
     {
-        $rate = $this->orgRate();
-        $notes = [match ($orgBilling) {
-            OrgBilling::AllHours => 'the organisation pays for all hours owed',
-            OrgBilling::Shortfall => 'the organisation pays for hours not worked',
-            OrgBilling::Residents => 'each resident is billed for their own shortfall',
-            OrgBilling::None => 'not billed',
-        }.' (policy setting)'];
+        $rate = $this->orgRate;
+        $notes = [Note::organisationBilling($orgBilling)];
 
         $amount = $orgBilling === OrgBilling::None ? Money::zero() : $billed;
         $passOnHours = $done->min($owed);
         if ($orgBilling === OrgBilling::AllHours) {
             $orgHours = $this->orgHours($lot);
-            $notes[] = $lot->households.' households × '.$this->hours($this->rules->hoursPerPeriod).' h = '
-                .$this->hours($orgHours).' h at $'.Format::number($rate);
+            $notes[] = Note::organisationAllHours($lot->households, $this->rules->hoursPerPeriod, $orgHours, $rate);
             $amount = $orgHours->atRate($rate);
             $passOnHours = $done->min($orgHours);
         }
@@ -636,11 +636,6 @@ final class ObligationCalculator
         return $this->rules->hoursPerPeriod->times($lot->households);
     }
 
-    private function orgRate(): Money
-    {
-        return $this->rules->orgRate ?? $this->rules->ratePerHour;
-    }
-
     /** The hours credited to the person in the period. */
     private function doneBy(PeriodFacts $f, int $personId): Hours
     {
@@ -656,11 +651,6 @@ final class ObligationCalculator
     private function name(PeriodFacts $f, int $personId): string
     {
         return $f->people[$personId]->name ?? "Person {$personId}";
-    }
-
-    private function hours(Hours|float $hours): string
-    {
-        return Format::hours($hours);
     }
 
     /**
@@ -681,7 +671,7 @@ final class ObligationCalculator
         $payers = [];
         foreach ($people as $person) {
             if ($person->vacantOwner) {
-                $payers[0] = $payer?->ownerName ?? 'no owner recorded';
+                $payers[0] = $payer?->ownerName ?? ObligationWords::billTo(BillMode::NoOwner, null);
 
                 continue;
             }
@@ -710,9 +700,9 @@ final class ObligationCalculator
         $lines = [];
         foreach ($this->householdGroups($line->people) as $household => $members) {
             $hours = $this->billedHours($members);
-            $whose = implode(', ', array_map(fn (PersonLine $p): string => $this->billedName($line, $p).' '.$this->hours($p->billed).' h', $members));
-            $lines[] = new ShortfallLine($line->householdPayers[$household] ?? 'no one recorded', $line->lot->lotNo, $hours->toFloat(),
-                $hours->atRate($rate)->toFloat(), "work hours short, {$label}: {$whose}", $household === 0 ? ($line->payerCurrency ?? '') : '');
+            $reason = new ShortfallReason(ShortfallKind::HoursShort, $label, $this->billedParts($line, $members));
+            $lines[] = new ShortfallLine($line->householdPayers[$household] ?? ObligationWords::noPayer(), $line->lot->lotNo, $hours->toFloat(),
+                $hours->atRate($rate)->toFloat(), $reason, $household === 0 ? ($line->payerCurrency ?? '') : '');
         }
 
         return $lines;

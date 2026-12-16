@@ -5,6 +5,7 @@ use Modules\WorkHours\Obligations\BillMode;
 use Modules\WorkHours\Obligations\LotKind;
 use Modules\WorkHours\Obligations\LotLine;
 use Modules\WorkHours\Obligations\ObligationCalculator;
+use Modules\WorkHours\Obligations\ObligationWords;
 use Modules\WorkHours\Obligations\PeriodOverview;
 use Modules\WorkHours\Obligations\PersonLine;
 use Modules\WorkHours\Obligations\UnknownSettingValue;
@@ -70,7 +71,7 @@ it('splits a mover\'s hours between the two lots', function () {
     expect([$a->owed, $a->done, $a->short])->toBe([12.0, 6.0, 6.0])
         ->and([$b->owed, $b->done, $b->short])->toBe([12.0, 6.0, 6.0])
         ->and($o->totals()['short'])->toBe(12.0)
-        ->and($a->people[0]->notes)->toContain('also owed hours in another lot this period');
+        ->and(ObligationWords::notes($a->people[0]->notes))->toContain('also owed hours in another lot this period');
 });
 
 it('bills the owner of a lot without residents for the vacant-lot hours', function () {
@@ -89,7 +90,7 @@ it('bills the owner of a lot without residents for the vacant-lot hours', functi
 
     expect($vacant->kind)->toBe(LotKind::Vacant)
         ->and([$line->owed, $line->done, $line->short])->toBe([24.0, 10.0, 14.0])
-        ->and($line->notes)->toBe(['owner of a vacant lot'])
+        ->and(ObligationWords::notes($line->notes))->toBe(['owner of a vacant lot'])
         ->and($vacant->billTo)->toBe('Person 5')
         ->and($vacant->amount)->toBe(350.0)
         ->and([$home->owed, $home->done])->toBe([0.0, 0.0]);
@@ -106,7 +107,7 @@ it('counts the days a lot is left without residents', function () {
 
     expect($calc->vacantDays($f, 10))->toBe(92)
         ->and($owner->owed)->toBe(12.0)
-        ->and($owner->notes)->toBe(['owner – lot without residents for 92 days'])
+        ->and(ObligationWords::notes($owner->notes))->toBe(['owner – lot without residents for 92 days'])
         ->and($line->kind)->toBe(LotKind::Residents);
 });
 
@@ -235,7 +236,7 @@ it('adds the vacant-lot hours to the owner\'s own figure', function () {
     $mine = ovCalculator()->myHours($f, 5);
 
     expect($mine->hours)->toBe(36.0)
-        ->and($mine->notes)->toBe(['part of the period (92 days)', 'owner of lot 10, which has no residents']);
+        ->and(ObligationWords::notes($mine->notes))->toBe(['part of the period (92 days)', 'owner of lot 10, which has no residents']);
 });
 
 it('notes the days without residents in the owner\'s own figure', function () {
@@ -246,7 +247,7 @@ it('notes the days without residents in the owner\'s own figure', function () {
     $mine = ovCalculator()->myHours($f, 5);
 
     expect($mine->hours)->toBe(12.0)
-        ->and($mine->notes)->toBe(['owner of lot 10, without residents for 92 days']);
+        ->and(ObligationWords::notes($mine->notes))->toBe(['owner of lot 10, without residents for 92 days']);
 });
 
 it('counts each person\'s hours once in the totals', function () {

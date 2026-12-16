@@ -18,6 +18,7 @@ use Modules\WorkHours\Obligations\Facts\StayFact;
 use Modules\WorkHours\Obligations\LotKind;
 use Modules\WorkHours\Obligations\LotLine;
 use Modules\WorkHours\Obligations\ObligationCalculator;
+use Modules\WorkHours\Obligations\ObligationWords;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodFacts;
@@ -241,7 +242,7 @@ it('gives the overview the mover split', function () {
 
     expect([$a->owed, $a->done, $a->short])->toBe([12.0, 6.0, 6.0])
         ->and([$b->owed, $b->done, $b->short])->toBe([12.0, 6.0, 6.0])
-        ->and($a->notes)->toContain('also owed hours in another lot this period')
+        ->and(ObligationWords::notes($a->notes))->toContain('also owed hours in another lot this period')
         ->and(pfrLine($o->lots, $r['lotA']->id)->billTo)->toBe('Buyer Madeup')
         ->and($org->kind)->toBe(LotKind::Organisation)
         ->and($org->billTo)->toBe('Made-up Housing Co-op (Jane Smith)')

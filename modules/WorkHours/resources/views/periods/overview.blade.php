@@ -62,12 +62,12 @@
                                 {{ $person->name }}
                                 <span class="text-bend-soft tabular-nums">(@hours($person->done) of @hours($person->owed))</span>
                                 @foreach ($person->notes as $note)
-                                    <span class="block text-xs text-bend-soft">{{ ucfirst($note) }}</span>
+                                    <span class="block text-xs text-bend-soft">{{ ucfirst(\Modules\WorkHours\Obligations\ObligationWords::note($note)) }}</span>
                                 @endforeach
                             </p>
                         @endforeach
                         @foreach ($line->notes as $note)
-                            <p class="text-xs text-bend-soft">{{ ucfirst($note) }}</p>
+                            <p class="text-xs text-bend-soft">{{ ucfirst(\Modules\WorkHours\Obligations\ObligationWords::note($note)) }}</p>
                         @endforeach
                     </td>
                     <td class="text-right tabular-nums">@hours($line->owed)</td>

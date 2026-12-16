@@ -8,7 +8,7 @@ namespace Modules\WorkHours\Obligations;
 final readonly class PersonLine
 {
     /**
-     * @param  list<string>  $notes
+     * @param  list<Note>  $notes
      * @param  float  $billed  hours this person is billed for when each person is billed: their own
      *                         short, or their share of the household's short when hours are shared
      * @param  bool  $vacantOwner  the owner's line for the days the lot is without residents
