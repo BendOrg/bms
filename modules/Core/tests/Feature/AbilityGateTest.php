@@ -74,7 +74,7 @@ it('refuses even a system admin the abilities of a switched-off module', functio
 });
 
 it('takes every ability away from a withdrawn contact, at once', function () {
-    $person = Contact::factory()->inGroup('finance-team', 'auditors')->create();
+    $person = Contact::factory()->inGroup('finance-team', 'bookkeepers')->create();
     expect(app(Access::class)->abilitiesOf($person))->not->toBeEmpty();
 
     $person->withdraw('Made-up duplicate');
