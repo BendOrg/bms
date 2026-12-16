@@ -55,7 +55,7 @@ class RecordEntry
         $date = $this->workDate($input['work_date'] ?? null, $sheet);
         $hours = $this->hours($input['hours'] ?? null, $date, $allowBoard ? $worker : null);
         $note = $this->note($input['note'] ?? null);
-        $countIn = $this->countInPeriod($credit, $date, $input['count_in_period'] ?? null);
+        $countIn = $this->countInPeriod($credit, $date, $input['count_in_period'] ?? null, $sheet);
 
         $taskId = $input['task_id'] ?? null;
         if ($taskId !== null && $taskId !== '') {
@@ -309,7 +309,7 @@ class RecordEntry
      * they were worked in (left blank, or that period chosen). Anything else must be the
      * previous or next period and be allowed for the person the hours count for.
      */
-    private function countInPeriod(Contact $credit, CarbonImmutable $date, mixed $raw): ?CarbonImmutable
+    private function countInPeriod(Contact $credit, CarbonImmutable $date, mixed $raw, ?PaperSheet $sheet): ?CarbonImmutable
     {
         $raw = is_string($raw) ? trim($raw) : '';
         if ($raw === '') {
@@ -325,6 +325,12 @@ class RecordEntry
             if ($choice->key() === $raw) {
                 if (! $this->carryOver->allowed($credit->id, $worked)) {
                     throw ValidationException::withMessages(['count_in_period' => 'These hours cannot be counted in another period for this person.']);
+                }
+                // A period closed for recording takes no carried hours either: the day of recording
+                // (on a paper sheet, the day it was handed in) must still be within its cut-off (#200).
+                $recordedOn = $sheet !== null ? CarbonImmutable::parse($sheet->received_date->toDateString()) : CarbonImmutable::now();
+                if ($choice->start < $this->window->earliest($recordedOn)) {
+                    throw ValidationException::withMessages(['count_in_period' => 'The period '.$choice->label().' is closed for recording, so hours can no longer be counted in it.']);
                 }
 
                 return $choice->start;
