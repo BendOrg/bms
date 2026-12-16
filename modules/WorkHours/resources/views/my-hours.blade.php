@@ -38,9 +38,8 @@
 
         <x-card tone="leaf" class="max-w-3xl">
             <p class="text-2xl font-bold tabular-nums">{{ $number($done) }} of {{ $number($owed->hours) }} <span class="text-base font-normal text-bend-soft">hours done</span></p>
-            <div class="my-3 h-3 overflow-hidden rounded-full bg-gray-100" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $percent }}">
-                <div class="h-full bg-bend-leaf" style="width: {{ $percent }}%"></div>
-            </div>
+            {{-- A native progress bar, drawn with Tailwind only: no style attribute, for the coming CSP (#213). --}}
+            <progress value="{{ $percent }}" max="100" aria-label="Hours done" class="my-3 block h-3 w-full appearance-none overflow-hidden rounded-full bg-gray-100 text-bend-leaf [&::-moz-progress-bar]:bg-bend-leaf [&::-webkit-progress-bar]:bg-gray-100 [&::-webkit-progress-value]:bg-bend-leaf">{{ $percent }}%</progress>
             @if ($left > 0)
                 <p class="font-semibold">{{ $plural($left, 'hour') }} to go</p>
             @elseif ($owed->hours > 0)

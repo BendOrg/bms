@@ -19,6 +19,9 @@ use Modules\Core\Audit\AuditTrail;
  * whose values are personal text: the entry holds `{before.<field>}` or
  * `{after.<field>}` and the value goes to the audit side table, belonging to
  * auditPersonOwner(), so it can be wiped when that person is removed.
+ * `protected array $auditSafe` lists the text columns that may go into the trail
+ * as they are (codes, names of things). Every text column must be in one of the
+ * four lists: AuditColumnsDeclaredTest fails otherwise (#166).
  *
  * @mixin Model
  */

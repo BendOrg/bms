@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Change the owner of lot '.$lot->lot_no)
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $lot->id }}" class="text-bend-teal underline">Lot {{ $lot->lot_no }}</a> › Change the owner</p>
+    <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $lot->id }}">Lot {{ $lot->lot_no }}</a> › Change the owner</p>
     <x-page-heading>Change the owner of lot {{ $lot->lot_no }}</x-page-heading>
 
     @if ($errors->any())
@@ -62,7 +62,7 @@
 
             <div class="flex gap-2">
                 <x-button>Save</x-button>
-                <a href="/register/lots/{{ $lot->id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Cancel</a>
+                <a href="/register/lots/{{ $lot->id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
             </div>
         </form>
     </x-card>

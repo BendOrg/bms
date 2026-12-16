@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'NA Roll')
 @section('content')
-    <p class="text-sm text-bend-soft print:hidden"><a href="/register" class="text-bend-teal underline">Residents</a> › NA Roll</p>
+    <p class="text-sm text-bend-soft print:hidden"><a href="/register">Residents</a> › NA Roll</p>
     <x-page-heading>NA Roll</x-page-heading>
     <div class="mb-3 hidden print:block"><p class="text-sm">NA Roll, printed {{ $printedOn }}</p></div>
 

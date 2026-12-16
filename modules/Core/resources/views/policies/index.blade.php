@@ -18,7 +18,7 @@
             @endphp
             <x-card :tone="$policy->kind === 'document' ? 'amber' : 'teal'" id="policy-{{ $policy->key }}">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 class="text-lg font-semibold text-bend-teal-dark"><a href="/policies/{{ $policy->key }}" class="underline">{{ $policy->title }}</a></h3>
+                    <h3 class="text-lg font-semibold text-bend-teal-dark"><a href="/policies/{{ $policy->key }}" class="text-inherit">{{ $policy->title }}</a></h3>
                     @if ($policy->kind === 'settings')
                         <x-badge kind="muted">{{ $modules[$policy->module]->name ?? ucfirst((string) $policy->module) }}</x-badge>
                     @else
@@ -38,7 +38,7 @@
                         <li>Version {{ $row['waiting']->number }} takes effect {{ $row['waiting']->in_effect_from->format('j M Y') }}</li>
                     @endif
                     @if ($row['draft'])
-                        <li><a href="/policies/{{ $policy->key }}/versions/{{ $row['draft']->number }}" class="text-bend-teal underline">Draft: version {{ $row['draft']->number }}</a> waits for review</li>
+                        <li><a href="/policies/{{ $policy->key }}/versions/{{ $row['draft']->number }}">Draft: version {{ $row['draft']->number }}</a> waits for review</li>
                     @endif
                 </ul>
             </x-card>

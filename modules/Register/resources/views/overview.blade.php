@@ -22,20 +22,20 @@
 
     <form method="GET" action="/register" class="mb-4 flex flex-wrap items-center gap-2" role="search">
         <input type="search" name="q" value="{{ $search }}" placeholder="Search a name, lot or household" aria-label="Search a name, lot or household"
-            class="min-w-60 flex-1 rounded-lg border border-bend-line bg-white px-3 py-1.5"
+            class="min-w-60 flex-1 rounded-lg border border-bend-field bg-white px-3 py-1.5 text-base"
             hx-get="/register/search" hx-trigger="input changed delay:250ms, search" hx-target="#lot-rows" hx-swap="innerHTML">
         <x-button>Search</x-button>
         @can('view-contacts')
-            <a href="/register/residents.csv" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Download (CSV)</a>
+            <a href="/register/residents.csv" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Download (CSV)</a>
         @endcan
         @can('view-roll')
-            <a href="/register/roll" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">NA Roll</a>
+            <a href="/register/roll" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">NA Roll</a>
         @endcan
         @can('manage-groups')
             <a href="/register/groups" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Community groups</a>
         @endcan
         @can('edit-register')
-            <a href="/register/lots/create" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Add a lot</a>
+            <a href="/register/lots/create" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Add a lot</a>
         @endcan
     </form>
 

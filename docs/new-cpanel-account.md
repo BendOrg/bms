@@ -102,6 +102,7 @@ Then create `APP_ROOT/.env` from `.env.example` and set at least these values. M
 | `BACKUP_MYSQLDUMP` | only if `mysqldump` is not on cron's path: its full path | the same |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | the site's Cloudflare Turnstile keys (see below) | its own keys |
 | `BMS_IP_WHITELIST` | addresses or ranges never blocked after failed log-ins and not held to 5 "Forgot your password?" requests an hour, comma-separated; production should list Bend's own address before the bulk invitations | the same |
+| `BMS_OPS_EMAIL` | who is mailed when a nightly job fails, comma-separated | the same |
 
 The rest of `.env.example` (time zone `Australia/Sydney`, database sessions and cache) is right as it is.
 
@@ -138,7 +139,7 @@ The deploy job finds releases and staging resets in `deploy-queue/` and carries 
 * * * * * PHP_BIN=/usr/local/bin/ea-php83 bash /home/<user>/bms-staging.bend.org.au/scripts/cron-deploy.sh /home/<user>/bms-staging.bend.org.au
 ```
 
-The scheduler job runs Laravel's scheduled tasks: the nightly backup at 03:30 (`bms:backup`), the leavers job at 02:30 (`register:leavers`), and the job that finishes data removals, also at 02:30 (`core:finish-removals`). Every minute it also works the mail queue, which sends the "Forgot your password?" mails, so without it nobody can get a first or a new password:
+The scheduler job runs Laravel's scheduled tasks: the leavers job at 01:10 (`register:leavers`), the job that finishes data removals at 01:30 (`core:finish-removals`), and the nightly backup at 04:30 (`bms:backup`); a failure in any of them mails `BMS_OPS_EMAIL`. Every minute it also works the mail queue, which sends the "Forgot your password?" mails, so without it nobody can get a first or a new password:
 
 ```
 * * * * * cd /home/<user>/bms-staging.bend.org.au/current && /usr/local/bin/ea-php83 artisan schedule:run >> /dev/null 2>&1
@@ -204,6 +205,6 @@ If it fails at "Wait for the server to deploy", the cron job did not answer: che
 ## 14. Check it once
 
 - Make one wrong log-in, then open the Audit trail as an officer and compare the IP address in the entry with your own public address. If they differ, a proxy sits in front of PHP and every visitor shares one log-in limit; tell the other developer before going live.
-- The next morning, check that `APP_ROOT/storage/backups/` holds a backup from 03:30. If not, run `php artisan bms:backup` over SSH and read its error (usually `mysqldump` missing from the path: set `BACKUP_MYSQLDUMP`).
+- The next morning, check that `APP_ROOT/storage/backups/` holds a backup from 04:30. If not, run `php artisan bms:backup` over SSH and read its error (usually `mysqldump` missing from the path: set `BACKUP_MYSQLDUMP`).
 - Send yourself an invitation from the Contacts page and check it arrives, not in spam. Then use "Forgot your password?" on the log-in page with that email and check the link arrives within a couple of minutes; that proves the scheduler cron job and the queue work.
 - Arrange for `storage/backups/` to be copied off the server regularly; a backup on the same server is lost with it.

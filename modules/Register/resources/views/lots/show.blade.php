@@ -2,7 +2,7 @@
 @section('title', 'Lot '.$lot->lot_no)
 @section('content')
     @can('view-register')
-        <p class="text-sm text-bend-soft"><a href="/register" class="text-bend-teal underline">Residents</a> › Lot {{ $lot->lot_no }}</p>
+        <p class="text-sm text-bend-soft"><a href="/register">Residents</a> › Lot {{ $lot->lot_no }}</p>
     @endcan
     <x-page-heading>Lot {{ $lot->lot_no }}</x-page-heading>
 
@@ -25,13 +25,13 @@
     @endif
     @can('edit-register')
         <p class="mt-3 flex flex-wrap gap-2">
-            <a href="/register/lots/{{ $lot->id }}/edit" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Edit the lot</a>
-            <a href="/register/lots/{{ $lot->id }}/owners" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Change the owner</a>
+            <a href="/register/lots/{{ $lot->id }}/edit" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Edit the lot</a>
+            <a href="/register/lots/{{ $lot->id }}/owners" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Change the owner</a>
         </p>
     @endcan
     @if ($ownerControls && $households->isNotEmpty())
         <p class="mt-3 flex flex-wrap gap-2">
-            <a href="/my-lots/{{ $lot->id }}/tenants/new" class="inline-flex items-center rounded-lg border border-transparent bg-bend-orange px-3 py-1.5 text-sm font-semibold text-white hover:bg-bend-orange-bright">Someone is moving in</a>
+            <a href="/my-lots/{{ $lot->id }}/tenants/new" class="inline-flex items-center rounded-lg border border-transparent bg-bend-orange px-3 py-1.5 text-sm font-semibold text-white hover:bg-bend-orange-bright no-underline">Someone is moving in</a>
         </p>
     @endif
 

@@ -183,16 +183,28 @@ class Removals
                 $person->email_verified_at = null;
                 $person->address = null;
                 $person->address_for_service = null;
+                // A typed reason such as "Deceased" or "Duplicate of ..." goes with the names (#165).
+                $person->withdrawal_reason = null;
                 $person->removed_at = now();
                 $person->removal_request_id = $fresh->id;
                 $person->save();
 
+                // The notes and reasons typed on the person's removal requests go too, this one's included.
+                $requests = RemovalRequest::query()->where('contact_id', $person->id)->whereKeyNot($fresh->id)
+                    ->where(fn ($q) => $q->whereNotNull('bills_note')->orWhereNotNull('withdrawal_reason'))->get();
+                foreach ($requests->push($fresh) as $request) {
+                    $request->bills_note = null;
+                    $request->withdrawal_reason = null;
+                }
+                $fresh->status = RemovalRequest::DONE;
+                $fresh->rest_wiped_at = now();
+                foreach ($requests as $request) {
+                    $request->save();
+                }
+
                 // Last, so the entries just written (holding the old values) are wiped too.
                 PersonalText::wipe($person->id);
 
-                $fresh->status = RemovalRequest::DONE;
-                $fresh->rest_wiped_at = now();
-                $fresh->save();
                 AuditTrail::record('core', 'removed', "A person's data was removed on request #{$fresh->id}.", $fresh);
             });
             $r->setRawAttributes($fresh->getAttributes(), true);

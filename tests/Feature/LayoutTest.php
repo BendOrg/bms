@@ -95,10 +95,38 @@ it('renders the input with label, field classes and error', function () {
     $html = Blade::render('<x-input label="Name" name="name" value="Ann" error="Too short" />');
 
     expect($html)->toContain('Name')->toContain('name="name"')->toContain('value="Ann"')
-        ->toContain('rounded-lg border border-bend-line bg-white px-2 py-1')->toContain('Too short');
+        ->toContain('rounded-lg border bg-white px-2 py-1 text-base')->toContain('Too short');
 
     expect(Blade::render('<x-input type="select" name="x"><option>a</option></x-input>'))->toContain('<select')->toContain('<option>a</option>');
     expect(Blade::render('<x-input type="textarea" name="x">hi</x-input>'))->toContain('<textarea')->toContain('hi</textarea>');
+});
+
+it('ties the label, hint and error to the field and marks an invalid field', function () {
+    $html = Blade::render('<x-input label="Reason" name="reason" error="Say why" />');
+
+    expect($html)->toMatch('/<label for="(field-[a-z0-9]+)">Reason<\/label>/');
+    preg_match('/<label for="(field-[a-z0-9]+)">/', $html, $m);
+    $id = $m[1];
+
+    expect($html)->toContain('id="'.$id.'"')
+        ->toContain('aria-describedby="'.$id.'-hint '.$id.'-error"')
+        ->toContain('aria-invalid="true"')
+        ->toContain('id="'.$id.'-hint"')
+        ->toContain('<span id="'.$id.'-error"')
+        ->toContain('border-red-700')->not->toContain('border-bend-field')
+        // The error and hint sit outside the label, so they are not part of the field's name.
+        ->not->toMatch('/<label[^>]*>[^<]*<span/');
+});
+
+it('leaves a valid field without aria-invalid, keeps a chosen id and an own describedby, and says optional', function () {
+    $html = Blade::render('<x-input label="Phone" name="phone" id="the-phone" aria-describedby="phone-note" optional />');
+
+    expect($html)->toContain('<label for="the-phone">Phone <span class="text-bend-soft">(optional)</span></label>')
+        ->toContain('id="the-phone"')
+        ->toContain('aria-describedby="phone-note"')
+        ->toContain('border-bend-field')
+        ->toContain('pointer-coarse:min-h-11')
+        ->not->toContain('aria-invalid');
 });
 
 it('puts the table caller classes on the wrapper', function () {

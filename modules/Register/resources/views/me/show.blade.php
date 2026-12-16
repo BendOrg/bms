@@ -14,7 +14,7 @@
 
     @php $action = $isSelf ? '' : '?person='.$person->id; @endphp
     @if (! $isSelf)
-        <p class="mb-4 text-sm text-bend-soft">You look after {{ $person->name }}. <a href="/me" class="text-bend-teal underline">Back to my details</a></p>
+        <p class="mb-4 text-sm text-bend-soft">You look after {{ $person->name }}. <a href="/me">Back to my details</a></p>
     @endif
 
     <div class="grid items-start gap-4 md:grid-cols-2">
@@ -40,8 +40,8 @@
                 @if ($showGroups)<input type="hidden" name="groups_sent" value="1">@endif
                 <x-section-heading tone="orange">{{ $isSelf ? 'About you' : 'About '.$person->name }}</x-section-heading>
                 <div class="flex flex-wrap gap-2">
-                    <x-input label="First name" name="first_name" required maxlength="100" :value="old('first_name', $person->first_name)" :error="$errors->first('first_name')" />
-                    <x-input label="Last name" name="last_name" required maxlength="100" :value="old('last_name', $person->last_name)" :error="$errors->first('last_name')" />
+                    <x-input label="First name" :autocomplete="$isSelf ? 'given-name' : 'off'" name="first_name" required maxlength="100" :value="old('first_name', $person->first_name)" :error="$errors->first('first_name')" />
+                    <x-input label="Last name" :autocomplete="$isSelf ? 'family-name' : 'off'" name="last_name" required maxlength="100" :value="old('last_name', $person->last_name)" :error="$errors->first('last_name')" />
                 </div>
                 @unless ($emailEditable)
                     <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
@@ -51,13 +51,13 @@
                 @endunless
                 <div class="flex flex-wrap gap-2">
                     @if ($emailEditable)
-                        <x-input label="Email" type="email" name="email" maxlength="255" :value="old('email', $email)" :error="$errors->first('email')" />
+                        <x-input label="Email" :autocomplete="$isSelf ? 'email' : 'off'" type="email" name="email" maxlength="255" :value="old('email', $email)" :error="$errors->first('email')" />
                     @endif
-                    <x-input label="Phone" type="tel" name="phone" maxlength="50" :value="old('phone', $person->phone)" />
-                    <x-input label="Mobile" type="tel" name="mobile" maxlength="50" :value="old('mobile', $person->mobile)" />
+                    <x-input label="Phone" optional :autocomplete="$isSelf ? 'tel' : 'off'" type="tel" name="phone" maxlength="50" :value="old('phone', $person->phone)" />
+                    <x-input label="Mobile" optional :autocomplete="$isSelf ? 'tel' : 'off'" type="tel" name="mobile" maxlength="50" :value="old('mobile', $person->mobile)" />
                 </div>
-                <x-input label="Postal address (if not living at Bend)" name="address" maxlength="500" full :value="old('address', $person->address)" />
-                <x-input label="Address for service (optional)" name="address_for_service" maxlength="500" full :value="old('address_for_service', $person->address_for_service)" />
+                <x-input label="Postal address (if not living at Bend)" :autocomplete="$isSelf ? 'street-address' : 'off'" name="address" maxlength="500" full :value="old('address', $person->address)" />
+                <x-input label="Address for service (optional)" autocomplete="off" name="address_for_service" maxlength="500" full :value="old('address_for_service', $person->address_for_service)" />
                 <p class="text-sm text-bend-soft">Where Bend sends formal notices, if not your postal address.</p>
                 @if ($isSelf)
                     <p class="text-sm text-bend-soft">Only you, the people who look after you and those who keep the contacts see your phone and email. Your email is also what you log in with; changing it changes your log-in, and the old address gets a notice.</p>
@@ -168,7 +168,7 @@
         <x-section-heading tone="teal">People you look after</x-section-heading>
         <ul class="mt-2 list-disc pl-5">
             @foreach ($looksAfter as $child)
-                <li><a href="/me?person={{ $child->id }}" class="text-bend-teal underline">{{ $child->name }}</a></li>
+                <li><a href="/me?person={{ $child->id }}">{{ $child->name }}</a></li>
             @endforeach
         </ul>
     @endif

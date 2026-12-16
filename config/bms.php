@@ -20,8 +20,18 @@ return [
     'forgot_max_per_ip_hour' => 5,
     // Email look-ups one owner may make in a day when adding a tenant, refusals included.
     'owner_lookups_per_day' => 10,
+    // Who is mailed when a nightly job fails, comma-separated in .env. With none set, the failure is only logged.
+    'ops_email' => array_values(array_filter(array_map('trim', explode(',', (string) env('BMS_OPS_EMAIL', ''))))),
+    // Failed queue jobs (a forgot mail that could not be sent, with its address) are pruned after this many hours.
+    'failed_jobs_keep_hours' => 168,
     'backup_keep_days' => 30,
-    'backup_dir' => storage_path('backups'),
+    // BACKUP_DIR only for the backup-and-restore check (scripts/test-backup-restore.sh); leave it unset on the servers.
+    'backup_dir' => env('BACKUP_DIR', storage_path('backups')),
+    // The uploaded files (policy PDFs, paper sheets, board photos) go into a tar next to each dump (#233).
+    'backup_files_dir' => storage_path('app/private'),
+    // Transient tables: their structure is dumped, their rows never are (sessions can hold two-step secrets,
+    // password_reset_tokens live links). failed_jobs holds the payloads of failed mails, addresses included.
+    'backup_structure_only_tables' => ['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'password_reset_tokens'],
     'backup_timeout_seconds' => 1800,
     'backup_mysqldump' => env('BACKUP_MYSQLDUMP', 'mysqldump'),
     // Shared password for the made-up log-ins. Set in .env; the seeder refuses when empty.
@@ -29,4 +39,9 @@ return [
     'two_step_pending_minutes' => 5,
     'two_step_window' => 1,
     'seed_password' => env('SEED_PASSWORD'),
+    // Strict-Transport-Security is sent only in these APP_ENV values, which are served over HTTPS (#234).
+    // A day to start with, so a certificate problem cannot lock browsers out for long; raise it to a
+    // year (31536000) once HTTPS has run without trouble.
+    'hsts_environments' => ['production', 'staging'],
+    'hsts_max_age' => 86400,
 ];

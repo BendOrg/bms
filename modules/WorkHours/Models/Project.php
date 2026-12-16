@@ -21,6 +21,9 @@ class Project extends Model
 
     protected string $auditModule = 'workhours';
 
+    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    protected array $auditSafe = ['name', 'budget_line_ref', 'withdrawal_reason'];
+
     protected static function newFactory(): ProjectFactory
     {
         return ProjectFactory::new();

@@ -8,6 +8,9 @@
     @vite(['resources/css/app.css', 'resources/ts/app.ts'])
 </head>
 <body class="flex min-h-screen flex-col bg-bend-ground font-sans text-base leading-normal text-bend-ink antialiased">
+    {{-- Shared by every htmx request (resources/ts/app.ts, #213): a bar while one is on its way, and a message when one fails. --}}
+    <div id="htmx-busy" hidden class="fixed inset-x-0 top-0 z-50 h-1 animate-pulse bg-bend-teal print:hidden" aria-hidden="true"></div>
+    <div id="htmx-problem" role="alert" class="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-xl print:hidden"></div>
     <header class="relative bg-bend-orange pb-[17px] text-white print:hidden">
         <div class="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 pt-3 sm:px-6">
             <a href="/" class="flex items-center gap-2.5 text-lg font-bold text-white no-underline">

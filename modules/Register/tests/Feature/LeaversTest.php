@@ -337,7 +337,7 @@ it('is scheduled every night', function () {
     $events = collect(app(Schedule::class)->events())
         ->filter(fn ($event) => str_contains($event->command, 'register:leavers'));
 
-    expect($events)->toHaveCount(1)->and($events->first()->expression)->toBe('30 2 * * *');
+    expect($events)->toHaveCount(1)->and($events->first()->expression)->toBe('10 1 * * *');
 });
 
 it('takes the latest last day of an ownership or stay as the day connection ended', function () {

@@ -15,7 +15,7 @@
                 <p class="font-semibold">What stops it now</p>
                 <ul class="list-disc pl-5">
                     @foreach ($panel['blockers'] as $blocker)
-                        <li>{{ $blocker->message }}. <span class="text-bend-soft">Way through: {{ $blocker->wayThrough }}</span>@if ($blocker->link) <a href="{{ $blocker->link }}" class="text-bend-teal underline">Open</a>@endif</li>
+                        <li>{{ $blocker->message }}. <span class="text-bend-soft">Way through: {{ $blocker->wayThrough }}</span>@if ($blocker->link) <a href="{{ $blocker->link }}">Open</a>@endif</li>
                     @endforeach
                 </ul>
             </div>

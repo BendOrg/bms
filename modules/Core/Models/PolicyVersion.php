@@ -22,6 +22,9 @@ class PolicyVersion extends Model
 
     protected string $auditModule = 'core';
 
+    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    protected array $auditSafe = ['status', 'adopted_by', 'note', 'file_path', 'status_reason'];
+
     protected $guarded = [];
 
     protected static function booted(): void

@@ -21,7 +21,7 @@
                 @foreach ($unchecked as $change)
                     <tr>
                         <td>{{ $when($change->created_at) }}</td>
-                        <td><a href="/register/lots/{{ $change->lot_id }}" class="text-bend-teal underline">Lot {{ $change->lot->lot_no }}</a></td>
+                        <td><a href="/register/lots/{{ $change->lot_id }}">Lot {{ $change->lot->lot_no }}</a></td>
                         <td>{{ $change->owner->name }}</td>
                         <td>{{ \Modules\Register\Models\OwnerChange::KINDS[$change->kind] ?? $change->kind }}</td>
                         <td>{{ $change->person?->name }}@if ($change->household) Household {{ $change->household->label }}@endif</td>
@@ -52,7 +52,7 @@
                 @foreach ($checked as $change)
                     <tr>
                         <td>{{ $when($change->created_at) }}</td>
-                        <td><a href="/register/lots/{{ $change->lot_id }}" class="text-bend-teal underline">Lot {{ $change->lot->lot_no }}</a></td>
+                        <td><a href="/register/lots/{{ $change->lot_id }}">Lot {{ $change->lot->lot_no }}</a></td>
                         <td>{{ $change->owner->name }}</td>
                         <td>{{ \Modules\Register\Models\OwnerChange::KINDS[$change->kind] ?? $change->kind }}</td>
                         <td>{{ $change->person?->name }}@if ($change->household) Household {{ $change->household->label }}@endif</td>

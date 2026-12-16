@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', $group->label())
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/register/groups" class="text-bend-teal underline">Community groups</a> › {{ $group->label() }}</p>
+    <p class="text-sm text-bend-soft"><a href="/register/groups">Community groups</a> › {{ $group->label() }}</p>
     <x-page-heading>{{ $group->label() }}</x-page-heading>
     <p class="mb-4 text-sm text-bend-soft">{{ \Modules\Register\Models\Group::KINDS[$group->kind] ?? $group->kind }}</p>
 
