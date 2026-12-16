@@ -140,7 +140,7 @@ it('runs every night at half past one', function () {
 it('seeds the keeping period as 7', function () {
     PolicySeeding::seed('bms-application');
 
-    expect(PolicySeeding::VALUES['bms-application']['core.roll_keep_years'])->toBe('7')
+    expect(PolicySeeding::values('bms-application')['core.roll_keep_years'])->toBe('7')
         ->and(app(PolicySettings::class)->get('core.roll_keep_years', '2027-01-20'))->toBe('7');
 });
 

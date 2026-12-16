@@ -2,11 +2,21 @@
 
 namespace Modules\Register;
 
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
+use Modules\Core\Access\AbilityDefinition;
 use Modules\Core\Access\AbilityRegistry;
+use Modules\Core\Access\LeavingUserPages;
+use Modules\Core\Access\StarterGroups;
+use Modules\Core\Console\NightlyJobs;
 use Modules\Core\Contacts\CarerLinks;
 use Modules\Core\Models\Contact;
+use Modules\Core\Modules\DemoSeeders;
+use Modules\Core\Pages\Menu;
+use Modules\Core\Pages\MenuItem;
 use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Core\Settings\SettingRegistry;
@@ -15,9 +25,13 @@ use Modules\Register\Console\Leavers;
 use Modules\Register\Contacts\RegisterCarerLinks;
 use Modules\Register\Database\Factories\CarerStates;
 use Modules\Register\Http\Controllers\StayController;
+use Modules\Register\Http\Middleware\WelcomeFirst;
+use Modules\Register\Models\OwnerChange;
 use Modules\Register\Privacy\RegisterPersonalData;
 use Modules\Register\Register\GroupMemberships;
 use Modules\Register\Register\MoveInChecks;
+use Modules\Register\Register\WhoLivesWhere;
+use Modules\Register\Seeders\RegisterSeeder;
 use Throwable;
 
 class RegisterServiceProvider extends ServiceProvider
@@ -39,7 +53,27 @@ class RegisterServiceProvider extends ServiceProvider
             CarerStates::register();
         }
 
-        RegisterAbilities::register($this->app->make(AbilityRegistry::class));
+        $abilities = $this->app->make(AbilityRegistry::class);
+        RegisterAbilities::register($abilities);
+        $abilities->add(
+            // Gates on a record that RegisterAbilities defines, declared so the central gate and the Access groups page know them.
+            new AbilityDefinition('manage-tenancies-on', 'register', 'Manage the tenancies of a lot', 'An owner of the lot today who may manage their own tenancies.', true, objectRule: true),
+            new AbilityDefinition('move-out-self', 'register', 'Record one\'s own move-out', 'One\'s own open home stay, for someone who may record their own move-out.', true, objectRule: true),
+        );
+        // Which starter groups hold the register's abilities when a new BMS makes them (StarterGroups).
+        $abilities->starterTicks([
+            'view-roll' => [StarterGroups::ADMIN, StarterGroups::FINANCE, StarterGroups::AUDITORS],
+            'view-register' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::ADMIN, StarterGroups::CONVENORS, StarterGroups::AUDITORS],
+            'manage-own-tenancies' => [StarterGroups::RESIDENTS],
+            'record-own-move-out' => [StarterGroups::RESIDENTS],
+            'edit-register' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
+            'manage-groups' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
+            'record-signatures' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
+            'view-contacts' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::ADMIN, StarterGroups::AUDITORS],
+            'add-contacts' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
+            'view-final-accounts' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::AUDITORS],
+            'mark-final-accounts' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS],
+        ]);
         $this->app->make(PersonalDataRegistry::class)->add(new RegisterPersonalData);
 
         $this->app->make(SettingRegistry::class)->define(
@@ -81,6 +115,28 @@ class RegisterServiceProvider extends ServiceProvider
             ),
         );
 
+        // The made-up values a test site's seeded first versions hold (PolicySeeding).
+        $this->app->make(SettingRegistry::class)->demoValues([
+            'core.leaving_user_months' => '3',
+            'core.groups_not_leaving' => StarterGroups::AUDITORS.','.StarterGroups::BOOKKEEPERS,
+            Leavers::GRACE => '14',
+            StayController::SETTING => '6',
+        ]);
+        $this->app->make(DemoSeeders::class)->add(RegisterSeeder::class);
+
+        $this->menu($this->app->make(Menu::class));
+
+        // Someone who has not yet checked their details sees the welcome first; after Core's own web middleware.
+        $this->app->make(HttpKernel::class)->appendMiddlewareToGroup('web', WelcomeFirst::class);
+
+        // A leaving user still sees and confirms their own details.
+        $leaving = $this->app->make(LeavingUserPages::class);
+        $leaving->allow('GET', 'me');
+        $leaving->allow('PATCH', 'me');
+        $leaving->allow('POST', 'me/confirm');
+
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => NightlyJobs::add($schedule, 'register', 'register:leavers', '01:10'));
+
         if ($this->app->runningInConsole()) {
             $this->commands([Leavers::class]);
         }
@@ -91,6 +147,40 @@ class RegisterServiceProvider extends ServiceProvider
         if (! $this->app->routesAreCached()) {
             Route::middleware('web')->group(__DIR__.'/routes/web.php');
         }
+    }
+
+    /** The Register fold-out, Contacts, Where I live and My details, and the owners' changes under Admin. */
+    private function menu(Menu $menu): void
+    {
+        $menu->fold('register', 'Register', 10);
+        $menu->add('register',
+            // Overview lights on every register page but the roll and the report, which have their own items.
+            new MenuItem('register', 'Overview', '/register', 'view-register', order: 10,
+                pattern: ['register', 'register/lots/*', 'register/households/*', 'register/occupancies/*', 'register/final-accounts']),
+            new MenuItem('register', 'NA Roll', '/register/roll', 'view-roll', order: 20),
+            new MenuItem('register', 'Comings and goings', '/register/comings-and-goings', 'view-register', order: 30),
+        );
+        $menu->add(null,
+            new MenuItem('register', 'Contacts', '/contacts', 'view-contacts', order: 20),
+            // For someone who does not see the whole register: the lot they live on, sit for or own, or the list of them.
+            new MenuItem('register', 'Where I live', function (Contact $user): ?string {
+                if ($user->can('view-register') || $user->isLeavingUser()) {
+                    return null;
+                }
+                $lots = app(WhoLivesWhere::class)->visibleLotIds($user);
+
+                return match (count($lots)) {
+                    0 => null,
+                    1 => '/register/lots/'.$lots[0],
+                    default => '/register',
+                };
+            }, order: 30),
+            new MenuItem('register', 'My details', '/me', order: 40),
+        );
+        // Owner changes nobody has checked yet count on the Admin badge too (#99).
+        $menu->add('admin', new MenuItem('register', 'Changes by owners and residents', '/owner-changes', 'edit-register', order: 50,
+            count: fn () => OwnerChange::query()->unchecked()->count(),
+            countLabel: fn (int $n) => $n.' owner or resident '.Str::plural('change', $n)));
     }
 
     /** A setting check from a parser that throws on a bad value. */

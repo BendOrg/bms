@@ -3,9 +3,12 @@
 namespace Modules\Core;
 
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Database\Events\TransactionRolledBack;
+use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\Blade;
@@ -15,9 +18,11 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Modules\Core\Access\Abilities;
 use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Access\Access;
+use Modules\Core\Access\LeavingUserPages;
 use Modules\Core\Console\Backup;
 use Modules\Core\Console\CheckAuditTrail;
 use Modules\Core\Console\CheckConfig;
@@ -25,24 +30,37 @@ use Modules\Core\Console\FinishRemovals;
 use Modules\Core\Console\FirstLogin;
 use Modules\Core\Console\LiftIpBlock;
 use Modules\Core\Console\MakeSystemAdmin;
+use Modules\Core\Console\NightlyJobs;
 use Modules\Core\Console\ResetTwoStepCommand;
+use Modules\Core\Console\UnheldAbilities;
 use Modules\Core\Contacts\CarerLinks;
 use Modules\Core\Contacts\NoCarerLinks;
+use Modules\Core\Http\Middleware\EnsureActive;
+use Modules\Core\Http\Middleware\LeavingUserLimits;
 use Modules\Core\Http\Middleware\ModuleOn;
+use Modules\Core\Http\Middleware\RequireTwoStep;
 use Modules\Core\Http\Middleware\SecurityHeaders;
 use Modules\Core\Models\Contact;
+use Modules\Core\Models\IpBlock;
+use Modules\Core\Modules\DemoSeeders;
 use Modules\Core\Modules\ModuleRegistry;
+use Modules\Core\Pages\Menu;
+use Modules\Core\Pages\MenuItem;
 use Modules\Core\Pages\PageSlots;
+use Modules\Core\Pages\StopPages;
 use Modules\Core\Policies\PolicyDefinition;
 use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Privacy\CorePersonalData;
 use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Core\Security\IpGuard;
 use Modules\Core\Security\SecurityConfig;
+use Modules\Core\Security\TurnstileNotConfigured;
+use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Core\Settings\SettingRegistry;
 use Modules\Core\TwoStep\TwoStepRule;
+use Throwable;
 
 /**
  * Template for every module's service provider: copy it, change the name.
@@ -61,6 +79,10 @@ class CoreServiceProvider extends ServiceProvider
         // One per request or job: it remembers the versions it has read (#172).
         $this->app->scoped(PolicySettings::class);
         $this->app->singleton(PageSlots::class);
+        $this->app->singleton(Menu::class);
+        $this->app->singleton(StopPages::class);
+        $this->app->singleton(LeavingUserPages::class);
+        $this->app->singleton(DemoSeeders::class);
         // Nobody looks after anybody until a module that keeps carer links binds its own (Register does).
         $this->app->singletonIf(CarerLinks::class, NoCarerLinks::class);
     }
@@ -91,6 +113,7 @@ class CoreServiceProvider extends ServiceProvider
                     ? null : 'Give a whole number of years from 1 to 100, or leave it empty.',
             ),
         );
+        $this->app->make(SettingRegistry::class)->demoValues(['core.roll_keep_years' => '7']);
 
         // The one central check. A switched-off module refuses its abilities and object rules to everyone;
         // an object rule then runs its own Gate::define, for system admins too; a tickable ability is
@@ -116,15 +139,47 @@ class CoreServiceProvider extends ServiceProvider
         // @pageSlot('slot.name', [context]): what the switched-on modules add to the page here (PageSlots).
         Blade::directive('pageSlot', fn (string $expression) => '<?php echo app(\\'.PageSlots::class.'::class)->render('.$expression.'); ?>');
         Route::aliasMiddleware('module', ModuleOn::class);
-        // First in the web group, so every page the group answers carries the headers (#234). Through the
-        // HTTP kernel, not the router: the kernel copies its own groups over the router's when it is built.
-        $this->app->make(HttpKernel::class)->prependMiddlewareToGroup('web', SecurityHeaders::class);
+        // Through the HTTP kernel, not the router: the kernel copies its own groups over the router's when it
+        // is built. First in the web group, so every page the group answers carries the headers (#234); the
+        // others after Laravel's own, in this order, and after them those of the modules (Register's welcome).
+        $kernel = $this->app->make(HttpKernel::class);
+        $kernel->prependMiddlewareToGroup('web', SecurityHeaders::class);
+        $kernel->appendMiddlewareToGroup('web', EnsureActive::class);
+        $kernel->appendMiddlewareToGroup('web', RequireTwoStep::class);
+        $kernel->appendMiddlewareToGroup('web', LeavingUserLimits::class);
+
+        // Exceptions that stop a page with a message (a module adds its own to StopPages), rendered one way.
+        $stops = $this->app->make(StopPages::class);
+        $stops->add(MissingPolicySetting::class, 'A policy setting is missing', policyHint: true);
+        $stops->add(TurnstileNotConfigured::class, 'Log-in is switched off');
+        $this->callAfterResolving(ExceptionHandler::class, function (ExceptionHandler $handler) {
+            if ($handler instanceof Handler) {
+                $handler->renderable(fn (Throwable $e) => app(StopPages::class)->render($e));
+            }
+        });
+
+        // What a leaving user may still reach of Core's: the home page, logging in and out, setting a
+        // password, and their own log-in email and two-step log-in. Modules add theirs.
+        $leaving = $this->app->make(LeavingUserPages::class);
+        $leaving->allow('GET', '/', 'login', 'login/two-step', 'password/set/{token}', 'me/email', 'me/email/{token}', 'me/two-step', 'me/two-step/codes');
+        $leaving->allow('POST', 'login', 'login/two-step', 'logout', 'password/set', 'me/email', 'me/email/{token}', 'me/two-step', 'me/two-step/codes');
+
+        $this->menu($this->app->make(Menu::class));
+
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
+            NightlyJobs::add($schedule, 'core', 'queue:prune-failed --hours='.config('bms.failed_jobs_keep_hours'), '00:45');
+            NightlyJobs::add($schedule, 'core', 'core:finish-removals', '01:30');
+            NightlyJobs::add($schedule, 'core', 'bms:backup', '04:30');
+            // Sends the queued mails (the forgot mail, the work-hours mails) every minute. It mails nobody on
+            // failure: a mail it cannot send stays in failed_jobs.
+            $schedule->command('queue:work --stop-when-empty --tries=1 --max-time=50')->everyMinute()->withoutOverlapping(5);
+        });
 
         // Text people type (task names, notes) goes into markdown mails: escape it so it cannot add links or images.
         Markdown::withSecuredEncoding();
 
         if ($this->app->runningInConsole()) {
-            $this->commands([CheckAuditTrail::class, CheckConfig::class, Backup::class, FinishRemovals::class, FirstLogin::class, LiftIpBlock::class, MakeSystemAdmin::class, ResetTwoStepCommand::class]);
+            $this->commands([CheckAuditTrail::class, CheckConfig::class, Backup::class, FinishRemovals::class, FirstLogin::class, LiftIpBlock::class, MakeSystemAdmin::class, ResetTwoStepCommand::class, UnheldAbilities::class]);
         }
 
         // Coarse per-address cap on log-in posts, so rotating emails cannot grow the audit trail without bound.
@@ -137,6 +192,23 @@ class CoreServiceProvider extends ServiceProvider
         if (! $this->app->routesAreCached()) {
             Route::middleware('web')->group(__DIR__.'/routes/web.php');
         }
+    }
+
+    /** The Admin fold-out with Core's pages in it, and their badge. Modules add their own entries. */
+    private function menu(Menu $menu): void
+    {
+        $menu->fold('admin', 'Admin', 100);
+        $menu->add('admin',
+            new MenuItem('core', 'Policies', '/policies', 'see-policies', pattern: 'policies*', order: 10),
+            new MenuItem('core', 'Audit trail', '/audit', 'view-audit', order: 20),
+            new MenuItem('core', 'Modules', '/modules', 'view-modules', order: 30),
+            // While an address is blocked, the count also shows as a badge on the closed Admin fold-out, so officers notice it (#78).
+            new MenuItem('core', 'Blocked addresses', '/ip-blocks', 'manage-ip-blocks', order: 40,
+                count: fn () => IpBlock::query()->inForce()->count(),
+                countLabel: fn (int $n) => $n.' blocked '.Str::plural('address', $n)),
+            new MenuItem('core', 'Removals', '/removals', 'view-removals', order: 60),
+            new MenuItem('core', 'Access groups', '/access-groups', 'view-access-groups', order: 70),
+        );
     }
 
     /**

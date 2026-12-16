@@ -6,6 +6,7 @@ use Illuminate\Database\Seeder;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\Contact;
+use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Security\SecurityConfig;
 use RuntimeException;
 
@@ -19,9 +20,7 @@ class CoreSeeder extends Seeder
 {
     public function run(): void
     {
-        if (app()->environment('production')) {
-            throw new RuntimeException('Refusing to seed: APP_ENV is production. Seeders generate made-up data and never run there.');
-        }
+        SeedGuard::refuseProduction();
 
         $password = self::seedPassword();
 
@@ -32,7 +31,7 @@ class CoreSeeder extends Seeder
             StarterGroups::ensure($group['key'])->addMember($user, null);
         }
 
-        foreach (array_keys(PolicySeeding::VALUES) as $policyKey) {
+        foreach (array_keys(app(PolicyRegistry::class)->all()) as $policyKey) {
             PolicySeeding::seed($policyKey);
         }
     }

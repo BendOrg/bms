@@ -14,6 +14,9 @@ class AbilityRegistry
     /** @var array<string, AbilityDefinition> */
     private array $abilities = [];
 
+    /** @var array<string, list<string>> ability => the starter groups that tick it on a new BMS */
+    private array $starterTicks = [];
+
     public function add(AbilityDefinition ...$abilities): void
     {
         foreach ($abilities as $ability) {
@@ -22,6 +25,33 @@ class AbilityRegistry
             }
             $this->abilities[$ability->key] = $ability;
         }
+    }
+
+    /**
+     * Which of the starter groups (StarterGroups) tick each of the module's abilities when a new BMS makes
+     * them. Only a new site's groups get these ticks: on a running site a system admin ticks a new ability
+     * on the Access groups page (php artisan bms:unheld-abilities lists the ones nobody holds yet).
+     *
+     * @param  array<string, list<string>>  $ticks  ability key => starter group keys
+     */
+    public function starterTicks(array $ticks): void
+    {
+        foreach ($ticks as $key => $groups) {
+            $ability = $this->abilities[$key] ?? throw new LogicException("Starter ticks for '{$key}', which is not declared.");
+            if ($ability->objectRule) {
+                throw new LogicException("'{$key}' is an object rule; it is never ticked.");
+            }
+            if (isset($this->starterTicks[$key])) {
+                throw new LogicException("The starter ticks of '{$key}' are already given.");
+            }
+            $this->starterTicks[$key] = $groups;
+        }
+    }
+
+    /** @return list<string> the starter groups that tick the ability on a new BMS */
+    public function starterGroupsOf(string $key): array
+    {
+        return $this->starterTicks[$key] ?? [];
     }
 
     public function get(string $key): ?AbilityDefinition

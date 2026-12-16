@@ -48,6 +48,7 @@ class ModuleRegistry
         if (mb_strlen($note) > 200) {
             throw new InvalidArgumentException('The note can be at most 200 characters.');
         }
+        $this->refuseBreakingRequirements($definition, $on);
 
         $switch = new ModuleSwitch;
         $switch->forceFill([
@@ -62,6 +63,26 @@ class ModuleRegistry
         $this->forget();
 
         return $switch;
+    }
+
+    /** A module stays off while one it requires is off, and on while one that requires it is on. */
+    private function refuseBreakingRequirements(ModuleDefinition $definition, bool $on): void
+    {
+        if ($on) {
+            foreach ($definition->requires as $required) {
+                if (! $this->isOn($required)) {
+                    $name = $this->definitions[$required]->name;
+                    throw new InvalidArgumentException("{$definition->name} needs {$name}: switch {$name} on first.");
+                }
+            }
+
+            return;
+        }
+        foreach ($this->definitions as $other) {
+            if ($other->key !== $definition->key && in_array($definition->key, $other->requires, true) && $this->isOn($other->key)) {
+                throw new InvalidArgumentException("{$other->name} needs {$definition->name}: switch {$other->name} off first.");
+            }
+        }
     }
 
     public function forget(): void

@@ -173,7 +173,9 @@ it('makes every seeder refuse production', function () {
     $missing = [];
     foreach ($files as $file) {
         $code = SourceScan::code($file, keepStrings: true);
-        if (preg_match("/if\s*\(\s*app\(\)->environment\(\s*'production'\s*\)\s*\)\s*\{\s*throw new/", $code) !== 1) {
+        // Either the check itself or Core's SeedGuard, which holds it once.
+        if (preg_match("/if\s*\(\s*app\(\)->environment\(\s*'production'\s*\)\s*\)\s*\{\s*throw new/", $code) !== 1
+            && preg_match('/SeedGuard::refuseProduction\(\)/', $code) !== 1) {
             $missing[] = $file;
         }
     }
