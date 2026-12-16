@@ -16,6 +16,7 @@ BMS is built by a small team for the Bend neighbourhood. `CLAUDE.md` is the rule
 Once a migration is released, it is frozen: production has run it and will never run it again, so a change to it would reach the tests but never the live database. `tests/Unit/Architecture/MigrationsTest.php` checks every migration listed in `tests/Support/released-migrations.sha256` against its SHA-256 and fails when one has changed, moved or gone.
 
 - To change the schema, add a new migration (`sail artisan make:migration`, in the module's `database/migrations/`), even to fix a released one.
+- Keep the timestamp `make:migration` gives it. Every module's migrations run in one list sorted by name, so the timestamp is the order: it must be later than every existing migration, and a foreign key to another module's table must come after the migration that creates that table. Use `Schema::` and `DB::table()`, never a model or a module class (CLAUDE.md rule 16).
 - A migration that is not yet in the list may still be edited.
 - When a migration is released, append its line to the list, in the pull request that releases it or the first one after:
 
