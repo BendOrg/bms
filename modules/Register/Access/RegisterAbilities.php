@@ -21,7 +21,9 @@ class RegisterAbilities
                 // Its forms show what the register and the contact list show (#190).
                 requires: ['view-register', 'view-contacts']),
             // Until residents sign for themselves (#73), whoever edits the register records paper signatures.
-            new AbilityDefinition('record-signatures', 'register', 'Record signatures', 'Record that a household signed an agreement on paper, or withdraw that record.', true),
+            new AbilityDefinition('record-signatures', 'register', 'Record signatures', 'Record that a household signed an agreement on paper, or withdraw that record.', true,
+                // On the household's part of the lot page (#285).
+                requires: ['view-register']),
             new AbilityDefinition('view-contacts', 'register', 'See the contacts', 'See the list of contacts, their contact details and their log-ins.', false),
             new AbilityDefinition('add-contacts', 'register', 'Add many contacts', 'Add many contacts at once from a list (giving them log-ins also needs a system admin).', true, requires: ['view-contacts']),
             new AbilityDefinition('view-final-accounts', 'register', 'See final accounts', 'See the final accounts owed by people who moved out.', false),
