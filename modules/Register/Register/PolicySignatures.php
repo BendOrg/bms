@@ -58,15 +58,58 @@ class PolicySignatures
      */
     public static function statusFor(Household $household, string $ymd): array
     {
-        $payer = $household->billRecipient();
+        return self::statusForMany(collect([$household]), $ymd)[$household->id];
+    }
 
-        return Policy::query()->where('signed_by', 'invoice_recipients')->orderBy('title')->get()
-            ->map(fn (Policy $policy) => [
-                'policy' => $policy,
-                'version' => PolicyVersion::inForce($policy, $ymd),
-                'payer' => $payer,
-                'signature' => $payer === null ? null : self::signature($policy, $payer->contact_id, $household->id, $ymd),
-            ])->all();
+    /**
+     * statusFor() for many households at once, keyed by household id. The bill recipients, the policies,
+     * the versions in force and the signatures are each read once for all of them, so the number of
+     * queries does not grow with the households (#187).
+     *
+     * @param  Collection<int, Household>  $households
+     * @return array<int, list<array{policy: Policy, version: ?PolicyVersion, payer: ?Occupancy, signature: ?PolicySignature}>>
+     */
+    public static function statusForMany(Collection $households, string $ymd): array
+    {
+        if ($households->isEmpty()) {
+            return [];
+        }
+        $ids = $households->pluck('id')->all();
+
+        // As Household::billRecipient(): the ticked resident living there now, the first if ever several.
+        $payers = Occupancy::current()->whereIn('household_id', $ids)->whereNull('moved_out')
+            ->where('receives_bills', true)->with('contact')->orderBy('id')->get()
+            ->groupBy('household_id')->map(fn (Collection $rows) => $rows->first());
+
+        $policies = Policy::query()->where('signed_by', 'invoice_recipients')->orderBy('title')->get();
+        $versions = $policies->mapWithKeys(fn (Policy $policy) => [$policy->id => PolicyVersion::inForce($policy, $ymd)]);
+        $versionIds = $versions->filter()->map(fn (PolicyVersion $version) => $version->id)->values()->all();
+
+        $signatures = $versionIds === [] || $payers->isEmpty() ? collect() : PolicySignature::current()
+            ->whereIn('policy_version_id', $versionIds)
+            ->whereIn('household_id', $payers->keys()->all())
+            ->orderByDesc('signed_on')->orderByDesc('id')
+            ->get();
+
+        $status = [];
+        foreach ($households as $household) {
+            $payer = $payers->get($household->id);
+            $status[$household->id] = $policies->map(function (Policy $policy) use ($versions, $payer, $signatures, $household) {
+                $version = $versions->get($policy->id);
+
+                return [
+                    'policy' => $policy,
+                    'version' => $version,
+                    'payer' => $payer,
+                    'signature' => $payer === null || $version === null ? null : $signatures->first(
+                        fn (PolicySignature $s) => (int) $s->policy_version_id === (int) $version->id
+                            && (int) $s->contact_id === (int) $payer->contact_id
+                            && (int) $s->household_id === (int) $household->id),
+                ];
+            })->all();
+        }
+
+        return $status;
     }
 
     /** The Electricity Agreement policy if it exists; reading never creates it. */

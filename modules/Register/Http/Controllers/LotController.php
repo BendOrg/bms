@@ -8,18 +8,23 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use Modules\Core\Models\Policy;
+use Modules\Core\Models\PolicyVersion;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\PolicySignature;
 use Modules\Register\Register\Agencies;
 use Modules\Register\Register\OwnerTenancies;
+use Modules\Register\Register\PolicySignatures;
 use Modules\Register\Register\Withdrawals;
 
 class LotController extends Controller
 {
-    public function show(Request $request, int $lot)
+    public function show(Request $request, int $lot): View
     {
         $lot = Lot::current()->findOrFail($lot);
         Gate::authorize('see-lot', $lot);
@@ -91,6 +96,13 @@ class LotController extends Controller
             'seesAgents' => $mayManage || Gate::allows('view-register'),
             'owners' => $owners,
             'households' => $households,
+            // What each household owes and has signed, read once for all of them rather than in the view (#187).
+            'owedByHousehold' => PolicySignatures::statusForMany($households, $today),
+            'recordedByHousehold' => Gate::allows('record-signatures') ? PolicySignature::current()->whereIn('household_id', $households->pluck('id'))
+                ->with(['contact', 'version.policy'])->orderByDesc('signed_on')->orderByDesc('id')->get()->groupBy('household_id') : collect(),
+            'signable' => Gate::allows('record-signatures') ? PolicyVersion::query()->with('policy')->where('status', PolicyVersion::ACCEPTED)
+                ->whereIn('policy_id', Policy::query()->where('signed_by', 'invoice_recipients')->select('id'))
+                ->get()->sortBy(fn (PolicyVersion $v) => [(string) $v->policy->getAttribute('title'), -$v->number]) : collect(),
             // People looked after by a carer today, for the "looked after" badge.
             'lookedAfter' => CarerLink::query()->inForce()->pluck('contact_id')->all(),
             'today' => $today,
@@ -98,16 +110,13 @@ class LotController extends Controller
         ]);
     }
 
-    public function create()
+    public function create(): View
     {
-        Gate::authorize('edit-register');
-
         return view('register::lots.create');
     }
 
     public function store(Request $request): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $data = $this->validated($request, null);
         $label = $data['household_label'];
         unset($data['household_label']);
@@ -129,10 +138,8 @@ class LotController extends Controller
         return redirect("/register/lots/{$lot->id}")->with('status', "Lot {$lot->lot_no} is added, with its household.");
     }
 
-    public function edit(int $lot)
+    public function edit(int $lot): View
     {
-        Gate::authorize('edit-register');
-
         $lot = Lot::current()->findOrFail($lot);
 
         return view('register::lots.edit', ['lot' => $lot, 'blockers' => app(Withdrawals::class)->lotBlockers($lot)]);
@@ -140,7 +147,6 @@ class LotController extends Controller
 
     public function update(Request $request, int $lot): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $lot = Lot::current()->findOrFail($lot);
 
         // An instance save, so the audit entry keeps the before and after.

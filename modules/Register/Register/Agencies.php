@@ -3,6 +3,7 @@
 namespace Modules\Register\Register;
 
 use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as BaseCollection;
 use Illuminate\Support\Facades\Gate;
@@ -28,16 +29,10 @@ class Agencies
      */
     public function list(): Collection
     {
-        return Contact::offerable()
-            ->whereNotNull('organisation_name')->where('organisation_name', '!=', '')
-            ->where(fn ($q) => $q
-                ->whereIn('id', HouseholdAgent::query()->whereNull('withdrawn_at')->whereNotNull('agent_contact_id')->select('agent_contact_id'))
-                ->orWhereIn('id', LotOwner::query()->whereNull('withdrawn_at')->whereNotNull('agent_contact_id')->select('agent_contact_id')))
-            ->orderBy('organisation_name')->orderBy('id')
-            ->get();
+        return $this->listQuery()->orderBy('organisation_name')->orderBy('id')->get();
     }
 
-    /** The listed agency with that id, or null when the id is not on the list. */
+    /** The listed agency with that id, or null when the id is not on the list. One query, not the whole list (#187). */
     public function listed(int|string $id): ?Contact
     {
         $id = trim((string) $id);
@@ -45,7 +40,17 @@ class Agencies
             return null;
         }
 
-        return $this->list()->first(fn (Contact $c) => $c->id === (int) $id);
+        return $this->listQuery()->whereKey((int) $id)->first();
+    }
+
+    /** @return Builder<Contact> */
+    private function listQuery(): Builder
+    {
+        return Contact::offerable()
+            ->whereNotNull('organisation_name')->where('organisation_name', '!=', '')
+            ->where(fn ($q) => $q
+                ->whereIn('id', HouseholdAgent::query()->whereNull('withdrawn_at')->whereNotNull('agent_contact_id')->select('agent_contact_id'))
+                ->orWhereIn('id', LotOwner::query()->whereNull('withdrawn_at')->whereNotNull('agent_contact_id')->select('agent_contact_id')));
     }
 
     /**

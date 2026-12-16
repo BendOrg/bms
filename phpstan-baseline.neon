@@ -793,12 +793,6 @@ parameters:
 			path: modules/Register/Http/Controllers/OccupancyController.php
 
 		-
-			message: '#^Cannot call method toDateString\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: modules/Register/Http/Controllers/OccupancyController.php
-
-		-
 			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
 			identifier: property.notFound
 			count: 4
@@ -813,7 +807,7 @@ parameters:
 		-
 			message: '#^Cannot call method toDateString\(\) on string\.$#'
 			identifier: method.nonObject
-			count: 3
+			count: 2
 			path: modules/Register/Http/Controllers/OwnerTenancyController.php
 
 		-
@@ -826,25 +820,7 @@ parameters:
 			message: '#^Cannot call method toDateString\(\) on string\.$#'
 			identifier: method.nonObject
 			count: 1
-			path: modules/Register/Http/Controllers/OwnershipController.php
-
-		-
-			message: '#^Property Modules\\Core\\Models\\Contact\:\:\$login \(string\) does not accept Modules\\Core\\Access\\LoginKind\:\:None\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: modules/Register/Http/Controllers/OwnershipController.php
-
-		-
-			message: '#^Cannot call method toDateString\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 1
 			path: modules/Register/Http/Controllers/ResidentsCsvController.php
-
-		-
-			message: '#^Cannot call method toDateString\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: modules/Register/Http/Controllers/SelfMoveOutController.php
 
 		-
 			message: '#^Cannot call method toDateString\(\) on string\.$#'
@@ -1253,12 +1229,6 @@ parameters:
 			identifier: assign.propertyType
 			count: 1
 			path: modules/Register/Register/Agencies.php
-
-		-
-			message: '#^Method Modules\\Register\\Register\\LotOverview\:\:rows\(\) should return Illuminate\\Support\\Collection\<int, array\{lot\: Modules\\Register\\Models\\Lot, owners\: Illuminate\\Support\\Collection, households\: Illuminate\\Support\\Collection\<int, array\{household\: Modules\\Register\\Models\\Household, residents\: Illuminate\\Support\\Collection, agreement\: bool\}\>, agreements_signed\: int\}\> but returns Illuminate\\Support\\Collection\<int, array\{lot\: Modules\\Register\\Models\\Lot, owners\: Illuminate\\Support\\Collection\<\(int\|string\), mixed\>, households\: Illuminate\\Support\\Collection\<int, array\{household\: Modules\\Register\\Models\\Household, residents\: Illuminate\\Support\\Collection\<\(int\|string\), mixed\>, agreement\: bool\}\>, agreements_signed\: int\}\>\.$#'
-			identifier: return.type
-			count: 2
-			path: modules/Register/Register/LotOverview.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Collection\<int, Modules\\Core\\Models\\Contact\>\|Modules\\Core\\Models\\Contact\:\:\$name\.$#'

@@ -9,6 +9,7 @@ use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
+use Modules\Register\Models\Occupancy;
 
 /** What the overview page shows: a row per lot as it stands on a day, the search over those rows, and the tiles. */
 class LotOverview
@@ -16,11 +17,26 @@ class LotOverview
     public function __construct(private readonly WhoLivesWhere $where) {}
 
     /**
-     * Lots by lot number, in natural order (2 before 10), each with its owners, households and residents on the day.
+     * The whole overview page: its rows and its tiles, which share one read of who lives where.
      *
-     * @return Collection<int, array{lot: Lot, owners: Collection, households: Collection<int, array{household: Household, residents: Collection, agreement: bool}>, agreements_signed: int}>
+     * @return array{rows: Collection<int, array{lot: Lot, owners: Collection<array-key, mixed>, households: Collection<int, array{household: Household, residents: Collection<array-key, mixed>, agreement: bool}>, agreements_signed: int}>, tiles: array{lots: int, households: int, residents: int, empty_households: int, final_accounts: int, unconfirmed: int}}
      */
-    public function rows(CarbonInterface $on, string $search = ''): Collection
+    public function page(CarbonInterface $on, string $search = ''): array
+    {
+        $residents = $this->where->residentsByHousehold($on);
+
+        return ['rows' => $this->rows($on, $search, $residents), 'tiles' => $this->tiles($on, $residents)];
+    }
+
+    /**
+     * Lots by lot number, in natural order (2 before 10), each with its owners, households and residents on the day.
+     * The search is applied before the agreements are worked out, and the agreements of every household left are
+     * read at once, so the number of queries does not grow with the lots (#187).
+     *
+     * @param  Collection<int, Collection<int, Occupancy>>|null  $residents  residents by household on the day, when already read
+     * @return Collection<int, array{lot: Lot, owners: Collection<array-key, mixed>, households: Collection<int, array{household: Household, residents: Collection<array-key, mixed>, agreement: bool}>, agreements_signed: int}>
+     */
+    public function rows(CarbonInterface $on, string $search = '', ?Collection $residents = null): Collection
     {
         $lots = Lot::current()
             ->with('households')
@@ -29,39 +45,43 @@ class LotOverview
             ->values();
 
         $owners = $this->where->ownersByLot($on);
-        $residents = $this->where->residentsByHousehold($on);
-        $ymd = $on->toDateString();
+        $residents ??= $this->where->residentsByHousehold($on);
 
-        $rows = $lots->map(function (Lot $lot) use ($owners, $residents, $ymd) {
-            $households = $lot->households->sortBy('label', SORT_NATURAL)->values()->map(fn (Household $household) => [
+        $rows = $lots->map(fn (Lot $lot) => [
+            'lot' => $lot,
+            'owners' => $owners->get($lot->id, collect()),
+            'households' => $lot->households->sortBy('label', SORT_NATURAL)->values()->map(fn (Household $household) => [
                 'household' => $household,
                 'residents' => $residents->get($household->id, collect()),
-                'agreement' => $this->signedAll($household, $ymd),
-            ]);
+            ]),
+        ]);
+
+        $needle = mb_strtolower(trim($search));
+        if ($needle !== '') {
+            $rows = $rows->filter(fn (array $row) => $this->matches($row, $needle));
+        }
+
+        $signed = $this->signedAll($rows->flatMap(fn (array $row) => $row['households']->pluck('household')), $on->toDateString());
+
+        return $rows->map(function (array $row) use ($signed) {
+            $households = $row['households']->map(fn (array $entry) => $entry + ['agreement' => $signed[$entry['household']->id] ?? false]);
 
             return [
-                'lot' => $lot,
-                'owners' => $owners->get($lot->id, collect()),
+                ...$row,
                 'households' => $households,
                 'agreements_signed' => $households->where('agreement', true)->count(),
             ];
-        });
-
-        $needle = mb_strtolower(trim($search));
-        if ($needle === '') {
-            return $rows->values();
-        }
-
-        return $rows->filter(fn (array $row) => $this->matches($row, $needle))->values();
+        })->values();
     }
 
     /**
+     * @param  Collection<int, Collection<int, Occupancy>>|null  $residents  residents by household on the day, when already read
      * @return array{lots: int, households: int, residents: int, empty_households: int, final_accounts: int, unconfirmed: int}
      */
-    public function tiles(CarbonInterface $on): array
+    public function tiles(CarbonInterface $on, ?Collection $residents = null): array
     {
         $households = Household::current()->whereHas('lot', fn ($q) => $q->current())->pluck('id');
-        $residents = $this->where->residentsByHousehold($on);
+        $residents ??= $this->where->residentsByHousehold($on);
 
         $now = $residents->flatten()->filter(fn ($o) => $households->contains($o->household_id))->pluck('contact')->unique('id');
         $lookedAfter = CarerLink::query()->inForce(CarbonImmutable::parse($on->toDateString()))->pluck('contact_id')->all();
@@ -80,12 +100,16 @@ class LotOverview
     /**
      * The same rule as the lot page: whoever receives the household's bills has signed the version in force of
      * every policy signed by invoice recipients. With no such policy there is nothing signed.
+     *
+     * @param  Collection<int, Household>  $households
+     * @return array<int, bool> by household id
      */
-    private function signedAll(Household $household, string $ymd): bool
+    private function signedAll(Collection $households, string $ymd): array
     {
-        $status = PolicySignatures::statusFor($household, $ymd);
-
-        return $status !== [] && collect($status)->every(fn (array $entry) => $entry['signature'] !== null);
+        return array_map(
+            fn (array $status) => $status !== [] && collect($status)->every(fn (array $entry) => $entry['signature'] !== null),
+            PolicySignatures::statusForMany($households, $ymd),
+        );
     }
 
     private function matches(array $row, string $needle): bool
