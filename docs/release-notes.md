@@ -2,6 +2,44 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## Change abilities need their view abilities (#285)
+
+From this release an ability that changes something needs the abilities that show the pages it is used on. A group cannot tick it without them, nor untick one of them while it is ticked; the *Access groups* page says why. The pairs are:
+
+| The change ability | needs |
+| --- | --- |
+| `edit-register` (Change the register) | `view-register`, `view-contacts` |
+| `add-contacts` (Add many contacts) | `view-contacts` |
+| `mark-final-accounts` (Mark final accounts done) | `view-final-accounts` |
+| `record-signatures` (Record signatures) | `view-register` |
+| `switch-modules` (Switch modules on and off) | `view-modules` |
+| `draft-policies`, `review-policies` (Draft and review policy versions) | `see-policies` |
+| `manage-group-members` (Add and remove group members) | `view-access-groups` |
+| `remove-personal-data`, `confirm-bills-settled` (Removals) | `view-removals` |
+| `bill-wh-periods`, `keep-doubles` (Mark periods billed, Keep possible doubles) | `view-wh-periods` |
+| `manage-exemptions` (Manage exemptions) | `view-exemptions` |
+
+The starter groups already hold these together, so a new site and a reset staging site need nothing. A group set up by hand before this release may hold a change ability without what it needs. The check applies only when a tick changes, so such a group keeps its ticks as they are, and its members still cannot open the pages behind the view ability they lack. The contact edit form, the new-owner form and the owner changes page also check `view-contacts`, so a group with `edit-register` but not `view-contacts` loses those pages. Before the release into `main`, a system admin opens each group on the *Access groups* page and, for every pair above, ticks the view ability or unticks the change ability. Over SSH, this query lists the groups that hold a change ability without one of its view abilities (add a pair to the list if a later release declares one):
+
+```sql
+SELECT g.name, a.ability, n.needs
+FROM access_group_abilities a
+JOIN access_groups g ON g.id = a.access_group_id AND g.withdrawn_at IS NULL
+JOIN (SELECT 'edit-register' ability, 'view-register' needs UNION ALL SELECT 'edit-register', 'view-contacts'
+      UNION ALL SELECT 'add-contacts', 'view-contacts' UNION ALL SELECT 'mark-final-accounts', 'view-final-accounts'
+      UNION ALL SELECT 'record-signatures', 'view-register' UNION ALL SELECT 'switch-modules', 'view-modules'
+      UNION ALL SELECT 'draft-policies', 'see-policies' UNION ALL SELECT 'review-policies', 'see-policies'
+      UNION ALL SELECT 'manage-group-members', 'view-access-groups' UNION ALL SELECT 'remove-personal-data', 'view-removals'
+      UNION ALL SELECT 'confirm-bills-settled', 'view-removals' UNION ALL SELECT 'bill-wh-periods', 'view-wh-periods'
+      UNION ALL SELECT 'keep-doubles', 'view-wh-periods' UNION ALL SELECT 'manage-exemptions', 'view-exemptions') n
+  ON n.ability = a.ability
+WHERE a.withdrawn_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM access_group_abilities b
+                  WHERE b.access_group_id = a.access_group_id AND b.ability = n.needs AND b.withdrawn_at IS NULL);
+```
+
+An empty answer means nothing needs doing.
+
 ## The owner of each personal slot in the fingerprint (#175)
 
 From this release the fingerprint of an audit entry covers who each personal slot belongs to. The formula changed outright, so a trail written before it no longer checks: the *Audit trail* page and `bms:audit-check` report it broken at its first entry with personal text. After the deploy, run "reset staging data" on staging (see "Resetting staging data"), and rebuild a local database with `sail artisan migrate:fresh --seed`. Production holds no trail yet, so it needs nothing.
