@@ -27,6 +27,12 @@ case "$2" in
     # MIGRATE_APPLIES=1: one migration is recorded before the failure.
     if [ "${FAIL_MIGRATE:-0}" = 1 ]; then
       if [ "${MIGRATE_APPLIES:-0}" = 1 ]; then echo $(($(cat "$APP/ran" 2>/dev/null || echo 3) + 1)) >"$APP/ran"; fi
+      if [ "${MIGRATE_SQL:-0}" = 1 ]; then
+        # As a QueryException prints, wrapped over several lines.
+        echo "  SQLSTATE[23000]: Integrity constraint violation: 1062 Duplicate entry"
+        echo "  'jane@example.test' for key 'email' (Connection: mariadb, SQL: insert"
+        echo "  into contacts (email) values ('jane@example.test'))"
+      fi
       echo "migration error"; exit 1
     fi
     echo $(($(cat "$APP/ran" 2>/dev/null || echo 3) + 1)) >"$APP/ran"
@@ -806,6 +812,24 @@ expect "unsafe .env: up not called" "$(calls)" \
   "$A down --retry=60;$A bms:backup;$B migrate:status --no-ansi;$B migrate --force;$B optimize;$B bms:check-config --no-ansi;"
 expect "unsafe .env: current is the new release" "$(current)" "releases/$B"
 check "unsafe .env: still in maintenance" test -e "$app/storage/framework/down"
+
+echo "--- 25. leaks (#249)"
+new_app 25
+mkdir -p "$app/storage/framework/views"
+echo "<?php // compiled for an old release" >"$app/storage/framework/views/0123abcd.php"
+echo "keep" >"$app/storage/framework/views/.gitignore"
+deploy_ok "$A"
+check "old compiled views are cleared before optimize" test ! -e "$app/storage/framework/views/0123abcd.php"
+check "other files in the views folder stay" test -e "$app/storage/framework/views/.gitignore"
+
+new_app 25b
+deploy_ok "$A"; : >"$CALLS"
+release "$B"; request "$B"; FAIL_MIGRATE=1 MIGRATE_APPLIES=1 MIGRATE_SQL=1 run
+expect "SQL error: state" "$(state_head)" "failed $B"
+check "SQL error: the SQL is not in the state" bash -c '! grep -qE "SQLSTATE|jane@example|insert" "$1"' _ "$(q state)"
+check "SQL error: the state says it was left out" grep -q "an SQL error is left out here" "$(q state)"
+check "SQL error: the SQL is in the server's log" logged "jane@example.test"
+check "SQL error: the reason line is in the state" grep -q "site left in maintenance on releases/$B" "$(q state)"
 
 [ "$failures" -eq 0 ] || { echo "$failures check(s) failed" >&2; exit 1; }
 echo "All cron-deploy checks passed"

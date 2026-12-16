@@ -72,10 +72,21 @@ main() {
 
   # The first line is "failed <token> <reason>"; the workflow matches on
   # "failed <token>" followed by a space or the end of the line.
+  # The workflow prints the state into the Actions log, so an error that carries SQL
+  # (and with it, perhaps, data) is left out there, from its line to the next line
+  # of ours; the whole of it stays in deploy.log on the server (#249).
+  log_tail() {
+    tail -n 40 "$log" | awk '
+      /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9] / { skip = 0 }
+      skip { next }
+      /SQLSTATE|SQL: / { print "[an SQL error is left out here; see storage/logs/deploy.log on the server]"; skip = 1; next }
+      { print }'
+  }
+
   write_failed() { # token, reason
     say "deploy $1 FAILED: $2"
     write_state "failed $1 $2
-$(tail -n 40 "$log")"
+$(log_tail)"
   }
 
   older_than_minutes() { # file, minutes
@@ -412,6 +423,9 @@ WARNING: public.pre-release-$stamp/.user.ini is no longer in use. If its PHP set
   fi
   if "$php_bin" "$rel/artisan" migrate --force >>"$log" 2>&1; then
     migrated=1
+    # Compiled views are named after the release's path, so each release adds its own
+    # set to the shared storage; drop the old ones before optimize compiles the new (#249).
+    find "$app/storage/framework/views" -maxdepth 1 -type f -name '*.php' -delete 2>>"$log" || true
     if "$php_bin" "$rel/artisan" optimize >>"$log" 2>&1; then
       if [ -f "$rel/bootstrap/cache/config.php" ]; then chmod 600 "$rel/bootstrap/cache/config.php"; fi
       # An unsafe .env (debug on, APP_ENV not production or staging, ...) keeps
