@@ -88,6 +88,17 @@ class LotOwner extends Model
             ->where(fn (Builder $q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $day));
     }
 
+    /**
+     * Owning on some day from $from to $to (both inclusive): owned from $to or before, and not ended by $from.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeOwningBetween(Builder $query, string $from, string $to): void
+    {
+        $query->where('owned_from', '<=', $to)
+            ->where(fn (Builder $q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $from));
+    }
+
     /** owningOn() for one row. */
     public function isOwningOn(string $day): bool
     {

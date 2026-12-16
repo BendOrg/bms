@@ -1,10 +1,11 @@
-{{-- The currency the owner who receives the invoices pays their work-hour bill in, dated like a signed policy,
-     as one line of the owner's fact sheet. Other owners only show the history they kept from when they received
-     the invoices, so a mistake can be withdrawn. --}}
+{{-- Slot register.lot.owner: the currency the owner who receives the invoices pays their work-hour bill in, dated
+     like a signed policy, as one line of the owner's fact sheet. Other owners only show the history they kept from
+     when they received the invoices, so a mistake can be withdrawn. Every owner, past ones too: an earlier period's
+     bill may still go to them. --}}
 @php
     $chooses = $owner->receives_invoice && $owner->hasNotEndedBy($today);
     $todayChoice = $choices->first(fn ($c) => $c->effective_from->toDateString() <= $today);
-    $label = fn (string $currency) => \Modules\Register\Models\CurrencyChoice::label($currency, $altCurrencyName);
+    $label = fn (string $currency) => \Modules\WorkHours\Models\CurrencyChoice::label($currency, $altCurrencyName);
     $dialog = "currency-{$owner->id}";
 @endphp
 @if ($chooses || $choices->isNotEmpty())

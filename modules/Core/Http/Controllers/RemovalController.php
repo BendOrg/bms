@@ -90,29 +90,6 @@ class RemovalController extends Controller
         return back()->with('status', "Removal request #{$r->id} is withdrawn.");
     }
 
-    /**
-     * What the removal section of a contact's page shows: the open request, what stops it now, and what
-     * is wiped at once and what waits. Null when the viewer may not act on removals.
-     *
-     * @return array<string, mixed>|null
-     */
-    public static function panel(Contact $person, Contact $viewer): ?array
-    {
-        if (! Gate::forUser($viewer)->allows('remove-personal-data')) {
-            return null;
-        }
-        $registry = app(PersonalDataRegistry::class);
-        $request = RemovalRequest::query()->where('contact_id', $person->id)->whereIn('status', RemovalRequest::OPEN)->first();
-        $everOnRoll = $registry->onRoll($person) || $registry->leftRollOn($person) !== null;
-
-        return [
-            'request' => $request,
-            'blockers' => $registry->blockers($person),
-            'waits' => $everOnRoll || $registry->hadBills($person),
-            'canConfirm' => $request !== null && $request->status === RemovalRequest::PREPARED && (int) $request->prepared_by !== $viewer->id,
-        ];
-    }
-
     /** Removals::ask lets only the person, a current carer or an officer ask. */
     private function ask(Request $request, Removals $removals, Contact $person, bool $forOthers): RedirectResponse
     {

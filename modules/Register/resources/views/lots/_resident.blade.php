@@ -36,12 +36,7 @@
         </x-fact>
         <x-fact label="Lives here as">
             {{ $role }}
-            @if (! $past && isset($roleHelp[$occupancy->role]))
-                <span class="ml-0.5 inline-flex size-5 cursor-help items-center justify-center rounded-full bg-bend-teal-light text-xs font-semibold italic text-bend-teal-dark" tabindex="0" role="img" title="{{ $roleHelp[$occupancy->role] }}" aria-label="{{ $roleHelp[$occupancy->role] }}">i</span>
-                @if ($owing !== null && ! in_array($occupancy->role, $owing, true))
-                    <span class="text-sm text-bend-soft">(no work hours)</span>
-                @endif
-            @endif
+            @pageSlot('register.lot.resident.role', ['occupancy' => $occupancy, 'past' => $past])
         </x-fact>
         <x-fact label="Moved in">{{ $occupancy->moved_in->format('j M Y') }}</x-fact>
         <x-fact label="Moved out">

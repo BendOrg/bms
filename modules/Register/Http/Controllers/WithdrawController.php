@@ -8,7 +8,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
-use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
@@ -81,21 +80,6 @@ class WithdrawController extends Controller
         }, 3);
 
         return redirect("/register/lots/{$withdrawn->household->lot_id}")->with('status', 'The info pack date is withdrawn.');
-    }
-
-    public function currencyChoice(Request $request, int $choice): RedirectResponse
-    {
-        Gate::authorize('edit-register');
-        $reason = $this->reason($request);
-
-        $withdrawn = DB::transaction(function () use ($choice, $reason) {
-            $fresh = CurrencyChoice::current()->with('lotOwner')->lockForUpdate()->findOrFail($choice);
-            $fresh->withdraw($reason);
-
-            return $fresh;
-        }, 3);
-
-        return redirect("/register/lots/{$withdrawn->lotOwner->lot_id}")->with('status', 'The currency choice is withdrawn.');
     }
 
     /** A household added by mistake, refused while anything hangs off it (#186). */

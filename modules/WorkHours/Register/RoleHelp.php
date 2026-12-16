@@ -1,14 +1,14 @@
 <?php
 
-namespace Modules\Register\Register;
+namespace Modules\WorkHours\Register;
 
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
-use Modules\Register\Models\Occupancy;
+use Modules\Register\Api\RegisterReader;
 
-/** The little (i) text beside the role choice, built from the policy setting in force. */
+/** The little (i) text beside a role in the register (whether it owes work hours), built from the policy setting in force. */
 class RoleHelp
 {
     private const MEANING = [
@@ -49,7 +49,7 @@ class RoleHelp
     /** @throws MissingPolicySetting when no line is in force on the day. */
     public static function for(string $role, CarbonInterface $on): string
     {
-        if (! array_key_exists($role, Occupancy::ROLES)) {
+        if (! array_key_exists($role, RegisterReader::ROLES)) {
             throw new \InvalidArgumentException("Unknown role '{$role}'.");
         }
 

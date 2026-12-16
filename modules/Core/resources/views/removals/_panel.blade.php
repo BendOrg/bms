@@ -43,7 +43,7 @@
                 @endif
             </div>
         @else
-            <form method="POST" action="/contacts/{{ $person->id }}/removal" class="flex flex-wrap items-end gap-2">
+            <form method="POST" action="{{ route('removals.ask-for', $person->id, false) }}" class="flex flex-wrap items-end gap-2">
                 @csrf
                 <x-input type="select" label="How was it asked?" name="asked_how">
                     <option value="email">By email</option>

@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Gate;
 use Modules\Core\Access\AbilityDefinition;
 use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Models\Contact;
+use Modules\Register\Api\Groups;
 use Modules\Register\Models\Group;
-use Modules\Register\Models\GroupMembership;
 use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
@@ -94,12 +94,7 @@ class WorkHoursAbilities
             return $group->withdrawn_at === null
                 && Gate::forUser($user)->allows('check-convenor-board-jobs')
                 && $job->taken_by_contact_id !== null
-                && GroupMembership::query()
-                    ->where('contact_id', $job->taken_by_contact_id)
-                    ->where('group_id', $group->id)
-                    ->where('group_role', 'convenor')
-                    ->whereNull('withdrawn_at')
-                    ->exists();
+                && app(Groups::class)->convenes((int) $job->taken_by_contact_id, $group);
         });
 
         // Withdrawing a board job: its poster, or the group's managers; only someone who uses the board.
@@ -132,12 +127,7 @@ class WorkHoursAbilities
             return false;
         }
 
-        return GroupMembership::query()
-            ->where('contact_id', $user->id)
-            ->where('group_id', $group->id)
-            ->where('group_role', 'convenor')
-            ->whereNull('withdrawn_at')
-            ->exists();
+        return app(Groups::class)->convenes($user->id, $group);
     }
 
     /** Whether the user is the person who took (and so did) the board job. */

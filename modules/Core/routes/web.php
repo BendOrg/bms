@@ -72,7 +72,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/removals', [RemovalController::class, 'index']);
     Route::post('/me/removal', [RemovalController::class, 'askSelf']);
-    Route::post('/contacts/{contact}/removal', [RemovalController::class, 'askFor'])->whereNumber('contact');
+    Route::post('/contacts/{contact}/removal', [RemovalController::class, 'askFor'])->whereNumber('contact')->name('removals.ask-for');
     Route::post('/removals/{removal}/prepare', [RemovalController::class, 'prepare'])->whereNumber('removal');
     Route::post('/removals/{removal}/confirm', [RemovalController::class, 'confirm'])->whereNumber('removal');
     Route::post('/removals/{removal}/bills-settled', [RemovalController::class, 'billsSettled'])->whereNumber('removal');

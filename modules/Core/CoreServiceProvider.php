@@ -24,10 +24,13 @@ use Modules\Core\Console\FirstLogin;
 use Modules\Core\Console\LiftIpBlock;
 use Modules\Core\Console\MakeSystemAdmin;
 use Modules\Core\Console\ResetTwoStepCommand;
+use Modules\Core\Contacts\CarerLinks;
+use Modules\Core\Contacts\NoCarerLinks;
 use Modules\Core\Http\Middleware\ModuleOn;
 use Modules\Core\Http\Middleware\SecurityHeaders;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleRegistry;
+use Modules\Core\Pages\PageSlots;
 use Modules\Core\Policies\PolicyDefinition;
 use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Privacy\CorePersonalData;
@@ -52,6 +55,9 @@ class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(SettingRegistry::class);
         $this->app->singleton(ModuleRegistry::class);
         $this->app->singleton(PersonalDataRegistry::class);
+        $this->app->singleton(PageSlots::class);
+        // Nobody looks after anybody until a module that keeps carer links binds its own (Register does).
+        $this->app->singletonIf(CarerLinks::class, NoCarerLinks::class);
     }
 
     public function boot(): void
@@ -99,6 +105,8 @@ class CoreServiceProvider extends ServiceProvider
             return $user->isSystemAdmin() || in_array($ability, app(Access::class)->abilitiesOf($user), true);
         });
         Blade::if('module', fn (string $key) => app(ModuleRegistry::class)->isOn($key));
+        // @pageSlot('slot.name', [context]): what the switched-on modules add to the page here (PageSlots).
+        Blade::directive('pageSlot', fn (string $expression) => '<?php echo app(\\'.PageSlots::class.'::class)->render('.$expression.'); ?>');
         Route::aliasMiddleware('module', ModuleOn::class);
         // First in the web group, so every page the group answers carries the headers (#234). Through the
         // HTTP kernel, not the router: the kernel copies its own groups over the router's when it is built.

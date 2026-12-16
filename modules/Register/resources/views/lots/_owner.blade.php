@@ -92,12 +92,8 @@
             </x-fact>
         @endif
 
-        {{-- Every owner, past ones too: an earlier period's bill may still go to them. --}}
-        @module('workhours')
-            @can('view-register')
-                @include('register::partials.currency-choice', ['owner' => $owner, 'choices' => $currencyChoices[$owner->id] ?? collect()])
-            @endcan
-        @endmodule
+        {{-- Other modules' facts about the ownership (Work hours: the currency the bill is paid in). --}}
+        @pageSlot('register.lot.owner', ['lot' => $lot, 'owner' => $owner, 'today' => $today])
     </dl>
 
     @can('edit-register')

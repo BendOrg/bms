@@ -25,7 +25,7 @@ use Modules\Register\Http\Controllers\StayController;
 use Modules\Register\Http\Controllers\WithdrawController;
 
 Route::middleware('auth')->group(function () {
-    Route::get('/me', [MyDetailsController::class, 'show']);
+    Route::get('/me', [MyDetailsController::class, 'show'])->name('me');
     Route::patch('/me', [MyDetailsController::class, 'update']);
     Route::post('/me/confirm', [MyDetailsController::class, 'confirm']);
     Route::post('/me/stays', [StayController::class, 'store']);
@@ -55,8 +55,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/register/lot-owners/{owner}/agent', [OwnershipController::class, 'agent'])->whereNumber('owner');
     Route::post('/register/agencies/{contact}', [AgencyController::class, 'update'])->whereNumber('contact');
     Route::post('/register/lot-owners/{owner}/end', [OwnershipController::class, 'end'])->whereNumber('owner');
-    Route::post('/register/lot-owners/{owner}/currency', [OwnershipController::class, 'currency'])->whereNumber('owner')->middleware('module:workhours');
-    Route::post('/register/currency-choices/{choice}/withdraw', [WithdrawController::class, 'currencyChoice'])->whereNumber('choice')->middleware('module:workhours');
     Route::post('/register/lot-owners/{owner}/withdraw', [WithdrawController::class, 'owner'])->whereNumber('owner');
     Route::post('/register/info-packs/{row}/withdraw', [WithdrawController::class, 'infoPack'])->whereNumber('row');
     Route::post('/register/signatures/{signature}/withdraw', [WithdrawController::class, 'signature'])->whereNumber('signature');
@@ -83,7 +81,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/contacts', [ContactController::class, 'store']);
     Route::get('/contacts/add-many', [AddContactsController::class, 'create']);
     Route::post('/contacts/add-many', [AddContactsController::class, 'store']);
-    Route::get('/contacts/{contact}', [ContactController::class, 'show'])->whereNumber('contact');
+    Route::get('/contacts/{contact}', [ContactController::class, 'show'])->whereNumber('contact')->name('contacts.show');
     Route::get('/contacts/{contact}/edit', [ContactController::class, 'edit'])->whereNumber('contact');
     Route::patch('/contacts/{contact}/edit', [ContactController::class, 'update'])->whereNumber('contact');
     Route::patch('/contacts/{contact}/withdraw', [ContactController::class, 'withdraw'])->whereNumber('contact');
@@ -111,8 +109,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/my-lots/{lot}/agencies/{contact}', [AgencyController::class, 'updateForOwner'])->whereNumber(['lot', 'contact']);
     Route::post('/my-lots/{lot}/household-agents/{agent}/withdraw', [HouseholdAgentController::class, 'withdrawForOwner'])->whereNumber(['lot', 'agent']);
     Route::post('/my-lots/{lot}/stays/{occupancy}/withdraw', [OwnerTenancyController::class, 'withdraw'])->whereNumber(['lot', 'occupancy']);
-
-    Route::get('/register/role-help', [OccupancyController::class, 'roleHelp']);
 
     // Community groups: focus groups, teams and committees, and their convenors (#186).
     Route::get('/register/groups', [GroupController::class, 'index']);

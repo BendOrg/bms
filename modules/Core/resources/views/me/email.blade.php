@@ -16,7 +16,7 @@
                 @endif
                 <div><x-button>Send the link</x-button></div>
             </form>
-            <p class="text-sm"><a href="/me" class="text-bend-teal underline">Back to my details</a></p>
+            <p class="text-sm"><a href="{{ route('me', [], false) }}" class="text-bend-teal underline">Back to my details</a></p>
         </div>
     </x-card>
 @endsection

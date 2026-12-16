@@ -7,8 +7,7 @@ use Illuminate\Support\Facades\Storage;
 use Modules\Core\Models\Contact;
 use Modules\Core\Privacy\ContactReference;
 use Modules\Core\Privacy\PersonalData;
-use Modules\Register\Models\LotOwner;
-use Modules\Register\Models\Occupancy;
+use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\WhPeriod;
@@ -143,12 +142,11 @@ class WorkHoursPersonalData implements PersonalData
     /** Whether they lived on or owned a lot during the period. */
     private function wasIn(Contact $c, WhPeriod $period): bool
     {
-        $from = $period->starts_on->toDateString();
-        $to = $period->ends_on->toDateString();
+        $register = app(RegisterReader::class);
+        $from = CarbonImmutable::parse($period->starts_on);
+        $to = CarbonImmutable::parse($period->ends_on);
 
-        return Occupancy::current()->where('contact_id', $c->id)->where('moved_in', '<=', $to)
-            ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $from))->exists()
-            || LotOwner::current()->where('contact_id', $c->id)->where('owned_from', '<=', $to)
-                ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $from))->exists();
+        return $register->staysBetween($from, $to, contactId: $c->id) !== []
+            || $register->ownershipsBetween($from, $to, contactId: $c->id) !== [];
     }
 }

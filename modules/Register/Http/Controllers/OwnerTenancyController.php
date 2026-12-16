@@ -16,9 +16,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
-use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Security\SecurityConfig;
-use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Lot;
@@ -27,7 +25,6 @@ use Modules\Register\Models\OwnerChange;
 use Modules\Register\Register\Agencies;
 use Modules\Register\Register\Moves;
 use Modules\Register\Register\OwnerTenancies;
-use Modules\Register\Register\RoleHelp;
 
 /**
  * An owner keeps the tenancy records of their own lot: moves a person in (email first) in any role,
@@ -415,19 +412,8 @@ class OwnerTenancyController extends Controller
     private function details(Lot $lot, Collection $households, string $email, ?Contact $person, array $input, array $errors = []): View
     {
         $movedIn = (string) ($input['moved_in'] ?? $this->moves->today());
-        $settingError = $this->moves->isDate($movedIn) ? $this->moves->settingErrorFor($movedIn) : null;
-        $roleHelp = null;
-        if ($settingError === null && app(ModuleRegistry::class)->isOn('workhours')) {
-            try {
-                $day = RoleHelp::dayFor($this->moves->day($movedIn));
-                $roleHelp = [];
-                foreach (self::OWNER_ROLES as $role) {
-                    $roleHelp[$role] = RoleHelp::for($role, $day);
-                }
-            } catch (MissingPolicySetting $e) {
-                $settingError = $e->getMessage();
-            }
-        }
+        // A date not yet valid is read as today, as the help beside the roles is.
+        $settingError = $this->moves->settingErrorFor($movedIn);
 
         return view('register::owner.details', [
             'lot' => $lot,
@@ -438,7 +424,6 @@ class OwnerTenancyController extends Controller
             'formErrors' => $errors,
             'agencies' => app(Agencies::class)->list(),
             'settingError' => $settingError,
-            'roleHelp' => $roleHelp,
             'today' => $this->moves->today(),
             'latest' => $this->moves->latestMoveIn(),
         ]);

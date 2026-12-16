@@ -5,19 +5,40 @@ namespace Modules\Register;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Modules\Core\Access\AbilityRegistry;
+use Modules\Core\Contacts\CarerLinks;
+use Modules\Core\Models\Contact;
 use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Core\Settings\SettingRegistry;
 use Modules\Register\Access\RegisterAbilities;
 use Modules\Register\Console\Leavers;
+use Modules\Register\Contacts\RegisterCarerLinks;
+use Modules\Register\Database\Factories\CarerStates;
 use Modules\Register\Http\Controllers\StayController;
 use Modules\Register\Privacy\RegisterPersonalData;
+use Modules\Register\Register\GroupMemberships;
+use Modules\Register\Register\MoveInChecks;
 use Throwable;
 
 class RegisterServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        // Core asks who looks after whom; the register's carer links answer.
+        $this->app->singleton(CarerLinks::class, RegisterCarerLinks::class);
+        // What other modules need before someone moves in; they add their checks in their providers.
+        $this->app->singleton(MoveInChecks::class);
+    }
+
     public function boot(): void
     {
+        // What Register adds to Core's contact: its group memberships, and the factory's carer states.
+        Contact::resolveRelationUsing('memberships', GroupMemberships::relation(...));
+        // The factories are development-only (autoload-dev); a release has neither them nor ContactFactory (#240).
+        if (class_exists(CarerStates::class)) {
+            CarerStates::register();
+        }
+
         RegisterAbilities::register($this->app->make(AbilityRegistry::class));
         $this->app->make(PersonalDataRegistry::class)->add(new RegisterPersonalData);
 

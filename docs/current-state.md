@@ -27,6 +27,15 @@ Last checked on 16 December 2026, with Core, Register and Work hours built and E
 
 `specs/2026-12-04-work-hours-design.md`, except that the settings and the periods now come from versions of the Work Contributions Policy (`specs/2026-12-12-policies-design.md`) and the rights from access groups.
 
+## How the modules meet
+
+Modules sit in layers: Core at the bottom, then Register, then Work hours. A module uses the ones below it and never one above, and `tests/Unit/Architecture/ModulesTest.php` checks this. Where a lower module needs something from a higher one, the lower module offers a place and the higher one fills it from its service provider, as the abilities, settings, personal data and module switch already do:
+
+- **Page slots** (`Modules\Core\Pages\PageSlots`). A host page marks a place with `@pageSlot('register.lot.household', [...context])`; a module adds its view there with `$slots->add(slot, module key, view, data closure)`. A contribution shows only while its module is switched on, and its closure returns null to show nothing. The register's slots are `register.lot`, `register.lot.household`, `register.lot.owner`, `register.lot.resident.role`, `register.me.home`, `register.move-in.role` and `register.owner-move-in.roles`; Work hours fills them in `modules/WorkHours/Register/RegisterPages.php`.
+- **Move-in checks** (`Modules\Register\Register\MoveInChecks`). A module that needs something before someone moves in adds a check that returns why not, or null. Work hours checks that its roles setting is in force.
+- **Carer links** (`Modules\Core\Contacts\CarerLinks`). Core asks who looks after whom; Register binds the answer. Register also adds the contact's `memberships()` relation and the contact factory's `child()` and `caredForBy()` states.
+- **Reading the register** (`Modules\Register\Api`). Other modules read lots, households, stays, ownerships, housemates, groups and convenors through `RegisterReader` and `Groups`, never through Register's models; `Group` alone may be named, as the target of a relation. The records give a stay's or ownership's last day, so nobody else needs to know that the register stores the first day gone.
+
 ## Running the sites
 
 `docs/operations.md` (the runbook: deploys, backups, the scheduler, the settings in `.env`, the go-live checklist, what to do when something breaks), `docs/release-notes.md` (one-off steps for particular releases) and `docs/new-cpanel-account.md` (setting up a new hosting account). Rulings are listed in `docs/decisions.md`.

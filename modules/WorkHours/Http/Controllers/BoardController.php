@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Modules\Register\Api\Groups;
 use Modules\Register\Models\Group;
 use Modules\WorkHours\Board\BoardJobs;
 use Modules\WorkHours\Entries\DoubleCheck;
@@ -26,9 +27,7 @@ class BoardController extends Controller
     {
         $user = $request->user();
 
-        $groups = Group::query()->whereNull('withdrawn_at')->with('parent')->get()
-            ->sortBy(fn (Group $group) => $group->label(), SORT_NATURAL | SORT_FLAG_CASE)
-            ->values();
+        $groups = app(Groups::class)->current();
         $projects = Project::query()
             ->whereNull('completed_at')
             ->whereNull('withdrawn_at')
