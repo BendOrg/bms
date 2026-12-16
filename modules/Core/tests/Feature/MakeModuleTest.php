@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\Facades\Blade;
 use Modules\Core\Console\MakeModule;
 use Modules\Core\Modules\DemoSeeders;
 use Modules\Core\Modules\ModuleRegistry;
@@ -61,6 +62,18 @@ it('writes a provider that defines the module with its code and its demo seeder'
         ->and(app(DemoSeeders::class)->all())->toContain('Modules\Orchard\Seeders\OrchardSeeder')
         // Its own config file is merged under its key (#148).
         ->and(config('orchard'))->toBe([]);
+});
+
+it('gives the module a Blade component namespace under its key (#145)', function () {
+    $this->artisan('bms:make-module', ['name' => 'Grove', 'code' => 'grv', '--path' => $this->dir])->assertSuccessful();
+    mkdir("{$this->dir}/Grove/resources/views/components", recursive: true);
+    file_put_contents("{$this->dir}/Grove/resources/views/components/tree.blade.php", "@props(['kind'])\n<p>A {{ \$kind }} tree</p>\n");
+
+    require_once "{$this->dir}/Grove/Seeders/GroveSeeder.php";
+    require_once "{$this->dir}/Grove/GroveServiceProvider.php";
+    $this->app->register('Modules\Grove\GroveServiceProvider');
+
+    expect(Blade::render('<x-grove::tree kind="pear" />'))->toContain('A pear tree');
 });
 
 it('refuses a bad name, a bad code, a code or key in use, and a module that exists', function (array $arguments) {

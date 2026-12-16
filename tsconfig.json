@@ -10,5 +10,5 @@
         "isolatedModules": true,
         "moduleDetection": "force"
     },
-    "include": ["resources/ts", "vite.config.ts", "vitest.config.ts", "eslint.config.ts"]
+    "include": ["resources/ts", "modules/*/resources/ts", "vite.config.ts", "node-fs.d.ts", "vitest.config.ts", "eslint.config.ts"]
 }

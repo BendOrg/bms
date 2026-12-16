@@ -6,8 +6,8 @@
         "build": "vite build",
         "dev": "vite",
         "typecheck": "node node_modules/typescript-7/bin/tsc",
-        "lint": "eslint && prettier --check resources/ts \"*.config.ts\"",
-        "format": "prettier --write resources/ts \"*.config.ts\"",
+        "lint": "eslint && prettier --check --no-error-on-unmatched-pattern resources/ts \"modules/*/resources/ts\" \"*.config.ts\"",
+        "format": "prettier --write --no-error-on-unmatched-pattern resources/ts \"modules/*/resources/ts\" \"*.config.ts\"",
         "test": "vitest run"
     },
     "devDependencies": {

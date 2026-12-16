@@ -8,7 +8,7 @@ BMS is the web application the residents of the Bend eco neighbourhood use to ru
 
 - PHP 8.3 (host runs 8.3.37), Laravel 13, MariaDB 11.4 (host runs 11.4.14).
 - Pest for tests. Tests run against the MariaDB `testing` database (see `phpunit.xml`).
-- Vite, Tailwind 4, TypeScript (strict) in `resources/ts/`, htmx 2.
+- Vite, Tailwind 4, TypeScript (strict) in `resources/ts/` and `modules/<Name>/resources/ts/`, htmx 2.
 - Base layout: `resources/views/layouts/app.blade.php`; pages use `@yield('content')`. `resources/ts/app.ts` adds the CSRF header to htmx requests.
 - Local environment is Laravel Sail (Docker). Composer and Node are not needed on the host.
 
@@ -77,7 +77,8 @@ Ability keys, setting keys and tables sit in production rows and the audit trail
 ## Front end
 
 - Blade plus htmx first. Add TypeScript only for what htmx cannot do (for example the meter reading form with its plausibility check).
-- TypeScript only, in `resources/ts/`. No plain JavaScript files.
+- TypeScript only. No plain JavaScript files. Shared scripts live in `resources/ts/` and load on every page through `app.ts`. A module's own scripts live in `modules/<Name>/resources/ts/`: each `.ts` file directly in that folder is a Vite entry of its own, which a page loads with `@push('scripts') @vite('modules/<Name>/resources/ts/<entry>.ts') @endpush` (the layout has `@stack('scripts')`); helpers an entry imports go in a subfolder. The typecheck, ESLint, Prettier and Vitest cover both places (#145).
+- Blade components: shared ones in `resources/views/components/` (`<x-name>`), a module's own in `modules/<Name>/resources/views/components/` (`<x-<key>::name>`, registered by `ModuleServiceProvider`). Prefer a component with props to an `@include` partial for UI a module repeats. `/styleguide` (not on production; system admins) shows every shared component in each variant: add a new component or variant there too (`StyleguideTest` checks).
 - Tailwind only for styling. No custom CSS files beyond the Tailwind entry point.
 - The server never runs Node: GitHub Actions builds the assets.
 
