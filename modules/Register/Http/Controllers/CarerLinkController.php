@@ -42,6 +42,8 @@ class CarerLinkController extends Controller
         }
 
         DB::transaction(function () use ($person, $carer, $data) {
+            // The person looked after is locked before the check, so two at once cannot both add the link (#193).
+            Contact::current()->lockForUpdate()->findOrFail($person->id);
             // A new link runs on from its start, so any link for the pair not ended by then would overlap it.
             $open = CarerLink::query()->whereNull('withdrawn_at')
                 ->where('contact_id', $person->id)->where('carer_contact_id', $carer->id)

@@ -97,12 +97,37 @@ final class StarterGroups
             $group = new AccessGroup(['key' => $key, 'name' => $starter['name'], 'description' => $starter['description'],
                 'read_only' => in_array($key, self::READ_ONLY, true)]);
             $group->save();
-            foreach ($starter['abilities'] as $ability) {
+            foreach (self::prerequisitesFirst($starter['abilities']) as $ability) {
                 $group->tick($ability, $by);
             }
 
             return $group;
         });
+    }
+
+    /**
+     * The abilities in an order that ticks each one's prerequisites (AbilityDefinition::$requires) before it.
+     * One the list cannot satisfy is left to the end, where tick() refuses it with its message.
+     *
+     * @param  list<string>  $abilities
+     * @return list<string>
+     */
+    private static function prerequisitesFirst(array $abilities): array
+    {
+        $registry = app(AbilityRegistry::class);
+        $ordered = [];
+        $left = $abilities;
+        do {
+            $before = count($left);
+            foreach ($left as $i => $key) {
+                if (array_diff($registry->get($key)->requires ?? [], $ordered) === []) {
+                    $ordered[] = $key;
+                    unset($left[$i]);
+                }
+            }
+        } while ($left !== [] && count($left) < $before);
+
+        return [...$ordered, ...array_values($left)];
     }
 
     /** All seven, or none of them, as one batch of audit entries (#170). */

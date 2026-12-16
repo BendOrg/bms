@@ -47,13 +47,24 @@ class CurrencyChoiceController extends Controller
             'effective_from.unique' => 'This owner already has a choice starting that day; withdraw it first.',
         ]);
 
-        $choice = new CurrencyChoice;
-        $choice->lot_owner_id = $owner->id;
-        $choice->currency = $data['currency'];
-        $choice->effective_from = $data['effective_from'];
-        $notes = trim((string) ($data['notes'] ?? ''));
-        $choice->notes = $notes === '' ? null : $notes;
-        $choice->save();
+        // The ownership is locked before the date is checked again, so a double click cannot record the choice twice (#193).
+        $choice = DB::transaction(function () use ($owner, $data) {
+            $this->register->lockOwnership($owner->id) ?? abort(404);
+            $taken = CurrencyChoice::current()->where('lot_owner_id', $owner->id)->whereDate('effective_from', $data['effective_from'])->exists();
+            if ($taken) {
+                throw ValidationException::withMessages(['effective_from' => 'This owner already has a choice starting that day; withdraw it first.']);
+            }
+
+            $choice = new CurrencyChoice;
+            $choice->lot_owner_id = $owner->id;
+            $choice->currency = $data['currency'];
+            $choice->effective_from = $data['effective_from'];
+            $notes = trim((string) ($data['notes'] ?? ''));
+            $choice->notes = $notes === '' ? null : $notes;
+            $choice->save();
+
+            return $choice;
+        }, 3);
 
         $name = CurrencyChoice::label($choice->currency, self::alternativeName());
         $person = Contact::query()->find($owner->contactId)?->name;

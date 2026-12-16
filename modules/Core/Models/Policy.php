@@ -5,7 +5,7 @@ namespace Modules\Core\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Modules\Core\Audit\AuditTrail;
-use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Models\Concerns\AuditsChanges;
 use Modules\Core\Policies\PolicyDefinition;
 
 /**
@@ -15,7 +15,7 @@ use Modules\Core\Policies\PolicyDefinition;
  */
 class Policy extends Model
 {
-    use RecordsAudit;
+    use AuditsChanges;
 
     public const SETTINGS = 'settings';
 

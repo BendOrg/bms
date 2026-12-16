@@ -5,7 +5,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Modules\Core\Models\AuditEntry;
-use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Models\Concerns\AuditsChanges;
+use Modules\Core\Models\Concerns\NeverDeleted;
+use Modules\Register\Models\OwnerChange;
 use Modules\WorkHours\Models\Entry;
 
 uses(RefreshDatabase::class);
@@ -20,7 +22,7 @@ function auditedModels(): array
     $models = [];
     foreach (glob(base_path('modules/*/Models/*.php')) as $file) {
         $class = 'Modules\\'.str_replace(['/', '.php'], ['\\', ''], substr($file, strlen(base_path('modules/'))));
-        if (class_exists($class) && in_array(RecordsAudit::class, class_uses_recursive($class), true)) {
+        if (class_exists($class) && in_array(AuditsChanges::class, class_uses_recursive($class), true)) {
             $models[] = new $class;
         }
     }
@@ -73,8 +75,23 @@ it('names whose personal text it is: a contact_id column, or auditPersonOwner() 
             continue;
         }
         $file = (new ReflectionMethod($model, 'auditPersonOwner'))->getFileName();
-        expect($file)->not->toEndWith('Concerns/RecordsAudit.php', class_basename($model).' has personal columns but no contact_id: say whose they are in auditPersonOwner()');
+        expect($file)->not->toEndWith('Concerns/AuditsChanges.php', class_basename($model).' has personal columns but no contact_id: say whose they are in auditPersonOwner()');
     }
+});
+
+// withdraw() and current() write and read the withdrawal columns; a model that is never withdrawn opts out of them (#194).
+it('gives every withdrawable model the withdrawal columns, and one that is never withdrawn no withdraw()', function () {
+    $missing = [];
+    foreach (auditedModels() as $model) {
+        $withdrawable = in_array(NeverDeleted::class, class_uses_recursive($model), true);
+        expect(method_exists($model, 'withdraw'))->toBe($withdrawable, class_basename($model));
+        if ($withdrawable && ! Schema::hasColumns($model->getTable(), ['withdrawn_at', 'withdrawn_by', 'withdrawal_reason'])) {
+            $missing[] = class_basename($model);
+        }
+    }
+    expect($missing)->toBe([], 'These can be withdrawn but their tables have no withdrawal columns')
+        ->and(in_array(NeverDeleted::class, class_uses_recursive(OwnerChange::class), true))->toBeFalse()
+        ->and(fn () => (new OwnerChange)->delete())->toThrow(LogicException::class, 'OwnerChanges are kept, never deleted.');
 });
 
 it('keeps a work-hours note in a slot of the person who worked, and its withdrawal reason too', function () {

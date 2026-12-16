@@ -7,16 +7,19 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
 use LogicException;
-use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Models\Concerns\AuditsChanges;
 use Modules\Core\Models\Contact;
 
 /**
  * One thing an owner did to the tenancies on their lot, or a resident recorded for themselves (a move-out,
  * a stay), kept for the Admin Team to check. owner_contact_id is whoever did it.
+ *
+ * A log, added to and checked, never withdrawn: it has no withdrawal columns, so it is audited
+ * (AuditsChanges) without RecordsAudit's withdraw() and current() (#194).
  */
 class OwnerChange extends Model
 {
-    use RecordsAudit;
+    use AuditsChanges;
 
     /** Kind key => label. */
     public const KINDS = [

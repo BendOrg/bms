@@ -349,12 +349,6 @@ parameters:
 			path: modules/Core/Models/IpBlock.php
 
 		-
-			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Core\\Models\\ModuleSwitch\) and ''auditPersonOwner'' will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: modules/Core/Models/ModuleSwitch.php
-
-		-
 			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Core\\Models\\ModuleSwitch\) and ''auditModule'' will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
@@ -373,12 +367,6 @@ parameters:
 			path: modules/Core/Models/ModuleSwitch.php
 
 		-
-			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Core\\Models\\Policy\) and ''auditPersonOwner'' will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: modules/Core/Models/Policy.php
-
-		-
 			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Core\\Models\\Policy\) and ''auditModule'' will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
@@ -395,12 +383,6 @@ parameters:
 			identifier: isset.property
 			count: 1
 			path: modules/Core/Models/Policy.php
-
-		-
-			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Core\\Models\\PolicyVersion\) and ''auditPersonOwner'' will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: modules/Core/Models/PolicyVersion.php
 
 		-
 			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Core\\Models\\PolicyVersion\) and ''auditModule'' will always evaluate to true\.$#'
@@ -425,12 +407,6 @@ parameters:
 			identifier: nullsafe.neverNull
 			count: 1
 			path: modules/Core/Models/PolicyVersion.php
-
-		-
-			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Core\\Models\\PolicyVersionSetting\) and ''auditPersonOwner'' will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: modules/Core/Models/PolicyVersionSetting.php
 
 		-
 			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Core\\Models\\PolicyVersionSetting\) and ''auditModule'' will always evaluate to true\.$#'
@@ -1153,12 +1129,6 @@ parameters:
 			path: modules/Register/Models/Occupancy.php
 
 		-
-			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Register\\Models\\OwnerChange\) and ''auditPersonOwner'' will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: modules/Register/Models/OwnerChange.php
-
-		-
 			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Register\\Models\\OwnerChange\) and ''auditModule'' will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
@@ -1831,12 +1801,6 @@ parameters:
 			path: modules/WorkHours/Models/PeriodBill.php
 
 		-
-			message: '#^Call to function method_exists\(\) with \$this\(Modules\\WorkHours\\Models\\PeriodBillLine\) and ''auditPersonOwner'' will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: modules/WorkHours/Models/PeriodBillLine.php
-
-		-
 			message: '#^Call to function property_exists\(\) with \$this\(Modules\\WorkHours\\Models\\PeriodBillLine\) and ''auditModule'' will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
@@ -1907,12 +1871,6 @@ parameters:
 			identifier: isset.property
 			count: 1
 			path: modules/WorkHours/Models/Task.php
-
-		-
-			message: '#^Call to function method_exists\(\) with \$this\(Modules\\WorkHours\\Models\\WhPeriod\) and ''auditPersonOwner'' will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: modules/WorkHours/Models/WhPeriod.php
 
 		-
 			message: '#^Call to function property_exists\(\) with \$this\(Modules\\WorkHours\\Models\\WhPeriod\) and ''auditModule'' will always evaluate to true\.$#'

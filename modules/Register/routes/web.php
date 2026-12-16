@@ -58,8 +58,10 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/register/roll', [RollController::class, 'index'])->middleware('can:view-roll')->name('register.roll');
 
+    // A page or form of the register that shows contact details also needs view-contacts, as a group's
+    // ticks may give edit-register without it (#190); AbilityDefinition::$requires keeps them together.
     Route::middleware('can:edit-register')->group(function () {
-        Route::get('/owner-changes', [OwnerChangeController::class, 'index'])->name('register.owner-changes.index');
+        Route::get('/owner-changes', [OwnerChangeController::class, 'index'])->middleware('can:view-contacts')->name('register.owner-changes.index');
         Route::post('/owner-changes/{change}/checked', [OwnerChangeController::class, 'checked'])->whereNumber('change')->name('register.owner-changes.checked');
 
         // /register/lots/create is declared before {lot}, and {lot} takes numbers only.
@@ -68,7 +70,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/register/lots/{lot}/edit', [LotController::class, 'edit'])->whereNumber('lot')->name('register.lots.edit');
         Route::patch('/register/lots/{lot}/edit', [LotController::class, 'update'])->whereNumber('lot')->name('register.lots.update');
         Route::post('/register/lots/{lot}/households', [HouseholdController::class, 'store'])->whereNumber('lot')->name('register.lots.households.store');
-        Route::get('/register/lots/{lot}/owners', [OwnershipController::class, 'create'])->whereNumber('lot')->name('register.lots.owners.create');
+        Route::get('/register/lots/{lot}/owners', [OwnershipController::class, 'create'])->whereNumber('lot')->middleware('can:view-contacts')->name('register.lots.owners.create');
         Route::post('/register/lots/{lot}/owners', [OwnershipController::class, 'store'])->whereNumber('lot')->name('register.lots.owners.store');
         Route::post('/register/lots/{lot}/owners/{owner}/receives-invoice', [OwnershipController::class, 'receivesInvoice'])->whereNumber(['lot', 'owner'])->name('register.lots.owners.receives-invoice');
         Route::post('/register/lot-owners/{owner}/agent', [OwnershipController::class, 'agent'])->whereNumber('owner')->name('register.lot-owners.agent');
@@ -94,8 +96,8 @@ Route::middleware('auth')->group(function () {
         // Contacts. /contacts/create is declared before {contact}, and {contact} takes numbers only.
         Route::get('/contacts/create', [ContactController::class, 'create'])->name('register.contacts.create');
         Route::post('/contacts', [ContactController::class, 'store'])->name('register.contacts.store');
-        Route::get('/contacts/{contact}/edit', [ContactController::class, 'edit'])->whereNumber('contact')->name('register.contacts.edit');
-        Route::patch('/contacts/{contact}/edit', [ContactController::class, 'update'])->whereNumber('contact')->name('register.contacts.update');
+        Route::get('/contacts/{contact}/edit', [ContactController::class, 'edit'])->whereNumber('contact')->middleware('can:view-contacts')->name('register.contacts.edit');
+        Route::patch('/contacts/{contact}/edit', [ContactController::class, 'update'])->whereNumber('contact')->middleware('can:view-contacts')->name('register.contacts.update');
         Route::patch('/contacts/{contact}/withdraw', [ContactController::class, 'withdraw'])->whereNumber('contact')->name('register.contacts.withdraw');
         Route::post('/contacts/{contact}/carers', [CarerLinkController::class, 'store'])->whereNumber('contact')->name('register.contacts.carers.store');
 
