@@ -8,6 +8,7 @@ Bend's own rules (hours owed, rates, keeping periods) are not recorded here. The
 
 | Date | Decision | Where |
 | --- | --- | --- |
+| 2026-12-17 | The audit fingerprint now covers who owns each personal slot. The formula was changed outright before go-live, with no older form kept, and staging is reset; once production holds a trail, the formula must never change without a versioned one (#175). | #175, `modules/Core/Audit/AuditTrail.php` |
 | 2026-12-17 | Who signs a policy can never be changed once a version of it is accepted (#177). | #177, `modules/Core/Http/Controllers/PoliciesController.php` |
 | 2026-12-17 | No nightly audit-check email; `bms:audit-check` and the *Audit trail* page run the check on demand (#55, closed). | #55 |
 | 2026-12-17 | Invoiced work-hour records keep the payers' names; a data removal leaves `wh_period_bill_lines` alone (#202). | #202 |

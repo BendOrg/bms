@@ -32,6 +32,7 @@ class AuditTrailController extends Controller
         return view('core::audit.index', [
             'chain' => $chain,
             'line' => $chain->line(),
+            'wipes' => ChainCheck::wipesLine(ChainCheck::wipesWithoutRemoval()),
             'wholeCheck' => self::wholeCheck(),
             'entries' => $this->query($filters)->orderByDesc('audit_entries.seq')->paginate(50)->withQueryString(),
             'filters' => $filters,

@@ -4,9 +4,25 @@ namespace Modules\Core\Audit;
 
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Modules\Core\Models\RemovalRequest;
 
 /**
- * Walks the audit trail in seq order and confirms every fingerprint.
+ * Walks the audit trail in seq order and confirms every fingerprint, and lists the personal text
+ * wiped with no confirmed removal behind it.
+ *
+ * What an intact chain proves: every entry still holds what was written when its fingerprint was
+ * made, none is missing or out of order, the trail ends where the head row says, every personal
+ * value still matches its salted digest, and every personal slot still belongs to the person it was
+ * written for (#175). A wiped value (no value, no salt) is checked by its digest alone, so wiping
+ * does not break the chain; wipesWithoutRemoval() lists the wipes of a person who has no confirmed
+ * removal request, which only data removal should cause.
+ *
+ * What it cannot prove: the fingerprints are computed by BMS from what is in the database, with no
+ * secret. Someone who can write to the database can change an entry and then work out every
+ * fingerprint again from that entry to the end, and the chain reads intact. The fingerprints show
+ * that the trail is consistent with itself, not who wrote it. A fingerprint noted outside BMS (in
+ * the minutes, say) and looked up with contains() is what shows that the trail up to that entry is
+ * the one seen then.
  */
 class ChainCheck
 {
@@ -72,7 +88,7 @@ class ChainCheck
         foreach ($chunks as $chunk) {
             $personal = DB::table('audit_personal')
                 ->whereIn('audit_entry_id', $chunk->pluck('id')->all())
-                ->get(['audit_entry_id', 'slot', 'value', 'salt', 'digest'])
+                ->get(['audit_entry_id', 'slot', 'contact_id', 'value', 'salt', 'digest'])
                 ->groupBy('audit_entry_id');
 
             foreach ($chunk as $row) {
@@ -112,6 +128,51 @@ class ChainCheck
     }
 
     /**
+     * Every personal slot that holds no value (wiped, or blanked by hand) and belongs to a person who has
+     * no confirmed removal request (one that is waiting for its bills or done). Only a confirmed removal
+     * wipes text, so each of these was wiped some other way. Slots that belong to nobody (the address of
+     * a failed log-in, an email typed that matches no one) are left out: a removal wipes those beside the
+     * person's own and nothing ties them to the person afterwards (#175).
+     *
+     * @return list<array{seq: int, slot: string, contact_id: int}>
+     */
+    public static function wipesWithoutRemoval(): array
+    {
+        return DB::table('audit_personal')
+            ->join('audit_entries', 'audit_entries.id', '=', 'audit_personal.audit_entry_id')
+            ->whereNotNull('audit_personal.contact_id')
+            ->where(fn ($q) => $q->whereNull('audit_personal.value')->orWhereNull('audit_personal.salt')->orWhereNotNull('audit_personal.wiped_at'))
+            ->whereNotExists(fn ($q) => $q->from('removal_requests')
+                ->whereColumn('removal_requests.contact_id', 'audit_personal.contact_id')
+                ->whereNotNull('removal_requests.confirmed_at')
+                ->whereIn('removal_requests.status', [RemovalRequest::WAITING, RemovalRequest::DONE]))
+            ->orderBy('audit_entries.seq')
+            ->orderBy('audit_personal.slot')
+            ->get(['audit_entries.seq', 'audit_personal.slot', 'audit_personal.contact_id'])
+            ->map(fn ($row) => ['seq' => (int) $row->seq, 'slot' => (string) $row->slot, 'contact_id' => (int) $row->contact_id])
+            ->all();
+    }
+
+    /**
+     * One line for the page and the console about wipesWithoutRemoval(), null when there are none. It
+     * names the entries (up to ten) and the contact numbers, never the text.
+     *
+     * @param  list<array{seq: int, slot: string, contact_id: int}>  $wipes
+     */
+    public static function wipesLine(array $wipes): ?string
+    {
+        if ($wipes === []) {
+            return null;
+        }
+        $count = count($wipes);
+        $shown = array_map(fn (array $w) => "entry {$w['seq']} ({$w['slot']}, contact {$w['contact_id']})", array_slice($wipes, 0, 10));
+        $more = $count > 10 ? ' and '.($count - 10).' more' : '';
+
+        return ($count === 1 ? '1 personal value was' : "{$count} personal values were")
+            .' wiped without a confirmed removal of the person they belong to: '.implode(', ', $shown).$more;
+    }
+
+    /**
      * The anchor check: is this fingerprint (for example one noted in the
      * minutes) still in the trail?
      */
@@ -137,14 +198,14 @@ class ChainCheck
             return null;
         }
 
-        $digests = [];
+        $rows = [];
         foreach ($texts as $text) {
             if ($text->value !== null && ($text->salt === null || ! hash_equals((string) $text->digest, hash('sha256', $text->salt.$text->value)))) {
                 return null;
             }
-            $digests[(string) $text->slot] = (string) $text->digest;
+            $rows[] = ['slot' => (string) $text->slot, 'contact_id' => $text->contact_id, 'digest' => (string) $text->digest];
         }
-        $personalDigest = AuditTrail::personalDigest($digests);
+        $personalDigest = AuditTrail::personalDigest($rows);
         if ($personalDigest !== $row->personal_digest) {
             return null;
         }
