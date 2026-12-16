@@ -11,6 +11,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -29,7 +30,7 @@ class LotController extends Controller
         $lot = Lot::current()->findOrFail($lot);
         Gate::authorize('see-lot', $lot);
 
-        $today = now()->timezone('Australia/Sydney')->toDateString();
+        $today = BendDate::todayString();
         // Who owned the lot and lived on it before is the officers' and auditors' to see; a resident, visitor
         // or owner sees the current and upcoming records only (#192).
         $history = Gate::allows('view-register');

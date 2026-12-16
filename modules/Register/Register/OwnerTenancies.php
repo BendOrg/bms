@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -162,6 +163,6 @@ class OwnerTenancies
 
     private function today(): string
     {
-        return now()->timezone('Australia/Sydney')->toDateString();
+        return BendDate::todayString();
     }
 }

@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\Contact;
 use Modules\Core\Pages\PageSlots;
 use Modules\Core\Settings\MissingPolicySetting;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Api\RegisterReader;
 use Modules\Register\Register\MoveInChecks;
 use Modules\Register\Register\Moves;
@@ -62,7 +63,7 @@ final class RegisterPages
             if ($c['past']) {
                 return null;
             }
-            $on = now()->timezone('Australia/Sydney');
+            $on = BendDate::now();
             try {
                 return ['help' => RoleHelp::for($c['occupancy']->role, $on), 'owes' => in_array($c['occupancy']->role, RoleHelp::owing($on), true)];
             } catch (MissingPolicySetting) {
@@ -73,7 +74,7 @@ final class RegisterPages
         // My details: what the role of each home means for work hours. Context: occupancy.
         $slots->add('register.me.home', 'workhours', 'workhours::register.home-role-help', function (array $c): array {
             try {
-                return ['help' => RoleHelp::for($c['occupancy']->role, now()->timezone('Australia/Sydney'))];
+                return ['help' => RoleHelp::for($c['occupancy']->role, BendDate::now())];
             } catch (MissingPolicySetting) {
                 return ['help' => null];
             }

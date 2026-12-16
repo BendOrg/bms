@@ -7,6 +7,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Privacy\Blocker;
 use Modules\Core\Privacy\ContactReference;
 use Modules\Core\Privacy\PersonalData;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\GroupMembership;
@@ -56,7 +57,7 @@ class RegisterPersonalData implements PersonalData
     public function blockers(Contact $c): array
     {
         $blockers = [];
-        $today = CarbonImmutable::today()->toDateString();
+        $today = BendDate::todayString();
 
         $living = Occupancy::current()->where('contact_id', $c->id)->with('household')
             ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today))->get();
@@ -101,7 +102,7 @@ class RegisterPersonalData implements PersonalData
     /** Care of the person that has not ended is withdrawn, so no carer acts for a removed person. */
     public function endOnRemoval(Contact $c, string $reason): void
     {
-        $today = CarbonImmutable::today()->toDateString();
+        $today = BendDate::todayString();
         $links = CarerLink::query()->whereNull('withdrawn_at')->where('contact_id', $c->id)
             ->where(fn ($q) => $q->whereNull('to')->orWhere('to', '>', $today))->orderBy('id')->get();
         foreach ($links as $link) {
@@ -117,7 +118,7 @@ class RegisterPersonalData implements PersonalData
     /** A current ownership, or a current home as a tenant. */
     public function isOnRoll(Contact $c): bool
     {
-        $today = CarbonImmutable::today()->toDateString();
+        $today = BendDate::todayString();
 
         return LotOwner::current()->where('contact_id', $c->id)
             ->where('owned_from', '<=', $today)->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $today))->exists()

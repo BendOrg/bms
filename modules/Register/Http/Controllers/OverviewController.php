@@ -7,6 +7,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Register\LotOverview;
 use Modules\Register\Register\WhoLivesWhere;
 
@@ -28,7 +29,7 @@ class OverviewController extends Controller
             return redirect('/me');
         }
 
-        $on = now()->timezone('Australia/Sydney');
+        $on = BendDate::now();
         $search = trim((string) $request->query('q'));
 
         return view('register::overview', [...$this->overview->page($on, $search), 'search' => $search]);
@@ -38,7 +39,7 @@ class OverviewController extends Controller
     public function search(Request $request): View
     {
         return view('register::partials.lot-rows', [
-            'rows' => $this->overview->rows(now()->timezone('Australia/Sydney'), trim((string) $request->query('q'))),
+            'rows' => $this->overview->rows(BendDate::now(), trim((string) $request->query('q'))),
         ]);
     }
 }

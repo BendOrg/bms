@@ -19,6 +19,7 @@ use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Pages\Format;
 use Modules\Core\Security\LoginThrottle;
 use Modules\Core\Security\SecurityConfig;
+use Modules\Core\Support\BendDate;
 use Modules\Core\TwoStep\RecoveryCodes;
 
 /**
@@ -103,7 +104,7 @@ class TwoStepChallengeController extends Controller
             $left = $login->codesLeft();
             DB::afterCommit(function () use ($user, $left) {
                 try {
-                    Mail::to($user->email)->send(new RecoveryCodeUsed((string) $user->getAttribute('name'), Format::dateLong(now()->timezone('Australia/Sydney')), $left));
+                    Mail::to($user->email)->send(new RecoveryCodeUsed((string) $user->getAttribute('name'), Format::dateLong(BendDate::now()), $left));
                 } catch (\Throwable $e) {
                     report($e);
                 }

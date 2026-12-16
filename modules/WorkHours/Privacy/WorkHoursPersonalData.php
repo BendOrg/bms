@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Storage;
 use Modules\Core\Models\Contact;
 use Modules\Core\Privacy\ContactReference;
 use Modules\Core\Privacy\PersonalData;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\PaperSheet;
@@ -114,7 +115,7 @@ class WorkHoursPersonalData implements PersonalData
     /** They belong to a lot or household that a period still running bills. */
     public function billsStillOpen(Contact $c): bool
     {
-        $today = CarbonImmutable::today()->toDateString();
+        $today = BendDate::todayString();
 
         foreach (WhPeriod::query()->where('starts_on', '<=', $today)->where('ends_on', '>=', $today)->get() as $period) {
             if ($this->wasIn($c, $period)) {
@@ -128,11 +129,11 @@ class WorkHoursPersonalData implements PersonalData
     /** The start of the day after the last period they were in that has ended: when it closed. */
     public function billsClosedAt(Contact $c): ?CarbonImmutable
     {
-        $today = CarbonImmutable::today()->toDateString();
+        $today = BendDate::todayString();
 
         foreach (WhPeriod::query()->where('ends_on', '<', $today)->orderByDesc('ends_on')->get() as $period) {
             if ($this->wasIn($c, $period)) {
-                return CarbonImmutable::parse($period->ends_on->toDateString(), config('app.timezone'))->addDay()->startOfDay();
+                return CarbonImmutable::parse($period->ends_on->toDateString(), BendDate::TIMEZONE)->addDay()->startOfDay();
             }
         }
 

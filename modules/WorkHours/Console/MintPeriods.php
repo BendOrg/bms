@@ -2,10 +2,10 @@
 
 namespace Modules\WorkHours\Console;
 
-use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Settings\MissingPolicySetting;
+use Modules\Core\Support\BendDate;
 use Modules\WorkHours\Obligations\NoPeriodBefore;
 use Modules\WorkHours\Obligations\PeriodMinter;
 
@@ -29,7 +29,7 @@ class MintPeriods extends Command
         }
 
         try {
-            $period = $minter->periodFor(CarbonImmutable::today(config('app.timezone')));
+            $period = $minter->periodFor(BendDate::today());
         } catch (MissingPolicySetting|NoPeriodBefore $e) {
             // Expected before the first Work Contributions version: one line, no stack trace.
             $this->error($e->getMessage());

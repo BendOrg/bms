@@ -16,6 +16,7 @@ use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Privacy\Removals;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
@@ -39,7 +40,7 @@ class MyDetailsController extends Controller
         // and nobody is welcomed. A leaving user keeps the form, as their own page.
         $readOnly = self::readOnly($viewer);
         $welcome = ! $readOnly && $isSelf && $person->details_confirmed_at === null && $person->carers()->isEmpty() && ! $request->has('person');
-        $today = now()->timezone('Australia/Sydney');
+        $today = BendDate::now();
 
         $homes = Occupancy::current()->where('contact_id', $person->id)
             ->where('moved_in', '<=', $today->toDateString())
@@ -137,7 +138,7 @@ class MyDetailsController extends Controller
 
     private function homeText(Contact $person): string
     {
-        $households = (new WhoLivesWhere)->householdsOf($person, now()->timezone('Australia/Sydney'))->load('lot');
+        $households = (new WhoLivesWhere)->householdsOf($person, BendDate::now())->load('lot');
 
         return $households->isEmpty()
             ? 'Not living at Bend'

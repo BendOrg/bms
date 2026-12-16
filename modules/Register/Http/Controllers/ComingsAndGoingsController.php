@@ -7,6 +7,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Modules\Core\Pages\Format;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Reports\ComingsAndGoings;
 
 class ComingsAndGoingsController extends Controller
@@ -16,7 +17,7 @@ class ComingsAndGoingsController extends Controller
 
     public function index(Request $request, ComingsAndGoings $report): View
     {
-        $today = CarbonImmutable::now('Australia/Sydney')->startOfDay();
+        $today = BendDate::today();
 
         $askedFrom = $request->query('from');
         $askedTo = $request->query('to');
@@ -64,6 +65,6 @@ class ComingsAndGoingsController extends Controller
             return null;
         }
 
-        return CarbonImmutable::createFromFormat('!Y-m-d', $value, 'Australia/Sydney');
+        return BendDate::startOf($value);
     }
 }

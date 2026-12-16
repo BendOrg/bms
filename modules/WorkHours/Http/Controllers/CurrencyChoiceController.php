@@ -11,6 +11,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\MissingPolicySetting;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Models\CurrencyChoice;
 
@@ -26,7 +27,7 @@ class CurrencyChoiceController extends Controller
     {
         Gate::authorize('edit-register');
         $owner = $this->register->ownership($owner) ?? abort(404);
-        $today = now()->timezone('Australia/Sydney')->toDateString();
+        $today = BendDate::todayString();
         // Only the owner who pays the invoices chooses how they pay the work-hour bill.
         if (! $owner->receivesInvoice || ($owner->to !== null && $owner->to->toDateString() < $today)) {
             throw ValidationException::withMessages(['currency' => 'Only the owner who receives the invoices chooses the work hours currency.']);
@@ -97,7 +98,7 @@ class CurrencyChoiceController extends Controller
     public static function alternativeName(): ?string
     {
         try {
-            return trim(setting('wh.alt_currency_name', now()->timezone('Australia/Sydney'))) ?: null;
+            return trim(setting('wh.alt_currency_name', BendDate::now())) ?: null;
         } catch (MissingPolicySetting) {
             return null;
         }

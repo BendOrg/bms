@@ -10,6 +10,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Pages\Format;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Api\Events\OwnershipChanged;
 use Modules\Register\Api\RegisterReader;
 use Modules\Register\Http\Middleware\LotOwnerControls;
@@ -34,7 +35,7 @@ class OwnershipController extends Controller
             'latest' => app(Moves::class)->latestMoveIn(),
             'contacts' => Contact::offerable()->orderByRaw('coalesce(organisation_name, last_name)')->orderBy('last_name')->orderBy('first_name')->get(),
             'agencies' => $this->agencies->list(),
-            'today' => now()->timezone('Australia/Sydney')->toDateString(),
+            'today' => BendDate::todayString(),
         ]);
     }
 
@@ -133,7 +134,7 @@ class OwnershipController extends Controller
         // An owner of today, a seller whose settlement is entered ahead included (#182).
         $owner = LotOwner::currentOwnersOf(LotOwner::query()->findOrFail($owner)->lot_id)->findOrFail($owner);
         $from = $owner->owned_from->toDateString();
-        $today = now()->timezone('Australia/Sydney')->toDateString();
+        $today = BendDate::todayString();
 
         $data = $request->validate([
             'owned_to' => ['required', 'date_format:Y-m-d', "after_or_equal:{$from}", "before_or_equal:{$today}"],

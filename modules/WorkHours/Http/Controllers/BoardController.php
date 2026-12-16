@@ -3,7 +3,6 @@
 namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -11,6 +10,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Modules\Core\Pages\Format;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Api\Groups;
 use Modules\Register\Models\Group;
 use Modules\WorkHours\Board\BoardJobs;
@@ -53,7 +53,7 @@ class BoardController extends Controller
             'groups' => $groups,
             'projects' => $projects,
             'canPost' => $this->onRegister($request),
-            'today' => CarbonImmutable::today(),
+            'today' => BendDate::today(),
         ]);
     }
 
@@ -71,7 +71,7 @@ class BoardController extends Controller
             // Taken and claimed jobs come first, so the pages only push back done ones (#208).
             ->paginate(50);
 
-        $today = CarbonImmutable::today();
+        $today = BendDate::today();
 
         return view('workhours::board.mine', [
             'jobs' => $jobs,

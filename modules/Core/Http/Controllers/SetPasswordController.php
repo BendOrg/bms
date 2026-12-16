@@ -21,6 +21,7 @@ use Modules\Core\Security\IpGuard;
 use Modules\Core\Security\SecurityConfig;
 use Modules\Core\Security\Turnstile;
 use Modules\Core\Security\TurnstileNotConfigured;
+use Modules\Core\Support\BendDate;
 
 class SetPasswordController extends Controller
 {
@@ -74,7 +75,7 @@ class SetPasswordController extends Controller
         if ($owner instanceof Contact) {
             DB::afterCommit(function () use ($owner) {
                 try {
-                    Mail::to($owner->email)->send(new PasswordWasSet((string) $owner->getAttribute('name'), Format::dateLong(now()->timezone('Australia/Sydney'))));
+                    Mail::to($owner->email)->send(new PasswordWasSet((string) $owner->getAttribute('name'), Format::dateLong(BendDate::now())));
                 } catch (\Throwable $e) {
                     report($e);
                 }

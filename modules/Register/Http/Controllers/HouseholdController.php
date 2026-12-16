@@ -12,6 +12,7 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -69,7 +70,7 @@ class HouseholdController extends Controller
     public function signature(Request $request, int $household): RedirectResponse
     {
         $household = Household::current()->findOrFail($household);
-        $today = now()->timezone('Australia/Sydney')->toDateString();
+        $today = BendDate::todayString();
 
         $data = $request->validate([
             'policy_version_id' => ['required', 'integer'],

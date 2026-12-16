@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Database\Factories\LotOwnerFactory;
 
 class LotOwner extends Model
@@ -126,7 +127,7 @@ class LotOwner extends Model
 
     public static function today(): string
     {
-        return now()->timezone('Australia/Sydney')->toDateString();
+        return BendDate::todayString();
     }
 
     /** Invoices for the lot go to this owner: the tick is cleared on the lot's other current owners, each change audited. */
