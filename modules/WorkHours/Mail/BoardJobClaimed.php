@@ -5,6 +5,7 @@ namespace Modules\WorkHours\Mail;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Queue\SerializesModels;
 use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Models\BoardJob;
 
@@ -14,6 +15,8 @@ use Modules\WorkHours\Models\BoardJob;
  */
 class BoardJobClaimed extends Mailable
 {
+    use SerializesModels;
+
     public function __construct(public BoardJob $job)
     {
         $job->loadMissing('task.project.group', 'taker', 'claimEntry');
