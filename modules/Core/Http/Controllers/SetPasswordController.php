@@ -13,6 +13,7 @@ use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Contact;
 use Modules\Core\Security\IpGuard;
+use Modules\Core\Security\SecurityConfig;
 use Modules\Core\Security\Turnstile;
 use Modules\Core\Security\TurnstileNotConfigured;
 
@@ -34,7 +35,7 @@ class SetPasswordController extends Controller
             'email' => ['required', 'string', 'email'],
             // Long enough and not known from data breaches; no rules about digits or symbols (#78).
             'password' => ['required', 'string', 'max:72', 'confirmed',
-                PasswordRule::min((int) config('bms.password_min_length'))->uncompromised()],
+                PasswordRule::min(SecurityConfig::int('password_min_length'))->uncompromised()],
             Turnstile::FIELD => [new Turnstile($request->ip())],
         ], [
             'password.uncompromised' => 'This password appears in known data breaches. Please choose another one.',

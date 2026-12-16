@@ -14,6 +14,7 @@ use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Logins\SendForgotLink;
 use Modules\Core\Models\Contact;
 use Modules\Core\Security\IpGuard;
+use Modules\Core\Security\SecurityConfig;
 use Modules\Core\Security\Turnstile;
 use Modules\Core\Security\TurnstileNotConfigured;
 
@@ -27,7 +28,7 @@ class ForgotPasswordController extends Controller
     /** The one answer to every request, so it never shows whether the email has a log-in. */
     public static function answer(): string
     {
-        $hours = (int) config('bms.password_link_hours');
+        $hours = SecurityConfig::int('password_link_hours');
 
         return 'If this email has a BMS log-in, we have sent it a link to choose a new password. The link works once, for '.$hours.' '.($hours === 1 ? 'hour' : 'hours').'. Check your spam folder if nothing arrives.';
     }
@@ -54,7 +55,7 @@ class ForgotPasswordController extends Controller
         $ip = (string) $request->ip();
 
         if (! $this->ipGuard->isWhitelisted($ip)
-            && ! RateLimiter::attempt('forgot-ip|'.IpGuard::subject($ip), (int) config('bms.forgot_max_per_ip_hour'), fn () => true, 3600)) {
+            && ! RateLimiter::attempt('forgot-ip|'.IpGuard::subject($ip), SecurityConfig::int('forgot_max_per_ip_hour'), fn () => true, 3600)) {
             throw ValidationException::withMessages([
                 'email' => 'Too many requests from your internet address. Please try again in an hour.',
             ]);
@@ -70,8 +71,8 @@ class ForgotPasswordController extends Controller
 
         if ($login === null) {
             $this->audit->record('core', 'password_forgot_unknown', 'Forgot-password request for {email}: no log-in.', personal: AuditTrail::emailSlot($email));
-        } elseif (! Cache::add(SendForgotLink::windowKey($login->id), true, (int) config('bms.forgot_link_minutes') * 60)) {
-            $minutes = (int) config('bms.forgot_link_minutes');
+        } elseif (! Cache::add(SendForgotLink::windowKey($login->id), true, SecurityConfig::int('forgot_link_minutes') * 60)) {
+            $minutes = SecurityConfig::int('forgot_link_minutes');
             $this->audit->record('core', 'password_forgot_throttled', "Forgot-password request for {email} within {$minutes} minutes of the last one: no mail sent.", $login, personal: AuditTrail::emailSlot($email, $login->id));
         } else {
             $this->audit->record('core', 'password_forgot_requested', 'Forgot-password link requested for {email}.', $login, personal: AuditTrail::emailSlot($email, $login->id));

@@ -12,6 +12,7 @@
             <form method="POST" action="/me/two-step" class="flex flex-wrap items-end gap-2">
                 @csrf
                 <x-input label="The 6-digit code the app shows" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="20" :error="$errors->first('code')" />
+                <x-input label="Your current password" type="password" name="current_password" required autocomplete="current-password" :error="$errors->first('current_password')" />
                 <x-button>Turn on two-step log-in</x-button>
             </form>
             <p class="text-sm"><a href="/me">Back to my details</a></p>

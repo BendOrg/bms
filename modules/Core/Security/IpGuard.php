@@ -2,6 +2,7 @@
 
 namespace Modules\Core\Security;
 
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\IpBlock;
@@ -68,11 +69,10 @@ class IpGuard
         }
 
         $subject = self::subject($ip);
-        $window = (int) config('bms.ip_block_window_minutes') * 60;
-        $limit = (int) config('bms.ip_block_failures');
+        $window = SecurityConfig::int('ip_block_window_minutes') * 60;
+        $limit = SecurityConfig::int('ip_block_failures');
 
-        // One request at a time per address, so two failures at once cannot both create a block.
-        Cache::lock('ip-guard|'.$subject, 10)->block(5, function () use ($subject, $window, $limit) {
+        $count = function () use ($subject, $window, $limit) {
             $key = 'ip-failures|'.$subject;
             $since = now()->getTimestamp() - $window;
             $times = array_values(array_filter((array) Cache::get($key, []), fn ($t) => $t > $since));
@@ -92,9 +92,19 @@ class IpGuard
                 IpBlock::query()->create([
                     'ip_address' => $subject,
                     'failures' => $limit,
-                    'blocked_until' => now()->addHours((int) config('bms.ip_block_hours')),
+                    'blocked_until' => now()->addHours(SecurityConfig::int('ip_block_hours')),
                 ]);
             });
-        });
+        };
+
+        // One request at a time per address, so two failures at once cannot both create a block. A lock that
+        // does not come free in time must not turn a failed log-in into an error page (#160): the failure is
+        // then counted without it.
+        try {
+            Cache::lock('ip-guard|'.$subject, 10)->block(5, $count);
+        } catch (LockTimeoutException $e) {
+            report($e);
+            $count();
+        }
     }
 }

@@ -6,6 +6,7 @@ use Illuminate\Database\Seeder;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\Contact;
+use Modules\Core\Security\SecurityConfig;
 use RuntimeException;
 
 /**
@@ -40,7 +41,7 @@ class CoreSeeder extends Seeder
     public static function seedPassword(): string
     {
         $password = (string) config('bms.seed_password');
-        $min = (int) config('bms.password_min_length');
+        $min = SecurityConfig::int('password_min_length');
 
         if ($password === '') {
             throw new RuntimeException('Refusing to seed log-ins: SEED_PASSWORD is empty. Set it in .env (staging: the server .env).');

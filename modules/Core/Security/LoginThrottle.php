@@ -3,14 +3,16 @@
 namespace Modules\Core\Security;
 
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Mail\LoginPaused as LoginPausedMail;
 use Modules\Core\Models\Contact;
 
 /**
  * The pause after too many wrong tries (a password, a two-step code or a recovery code). One throttle
- * counts the tries of one subject; it is made with logIn(), secondStep() or newRecoveryCodes().
+ * counts the tries of one subject; it is made with logIn(), account(), secondStep(), newRecoveryCodes() or reauthenticate().
  *
  * A try is counted before its secret is checked, so tries sent at the same moment cannot get past the
  * limit while none of them has failed yet. A wrong try keeps its count, a right password that still
@@ -29,14 +31,30 @@ final class LoginThrottle
         private readonly ?int $contactId,
         private readonly bool $auditPause,
         private readonly bool $tellsIpGuard = true,
+        private readonly string $maxSetting = 'login_max_attempts',
+        private readonly bool $mailsOwner = false,
     ) {}
 
-    /** Log-in tries for an email from one address, under the key "email|ip". */
+    /**
+     * Log-in tries for an email from one address, keyed "email|subject". The subject is the IP guard's: an
+     * IPv4 address, or a whole IPv6 /64, so moving to a fresh address in the same range gets no fresh tries (#156).
+     */
     public static function logIn(string $email, string $ip): self
     {
         $email = Str::lower($email);
 
-        return new self($email.'|'.$ip, $email, $ip, null, true);
+        return new self($email.'|'.IpGuard::subject($ip), $email, $ip, null, true);
+    }
+
+    /**
+     * Password tries for one log-in from every address together (#156). The email typed may be written in
+     * many ways the database takes as the same, and each address gets its own count above, so only this
+     * count bounds guessing at one account from many places. Its limit, login_account_max_attempts, is
+     * higher than the per-address one; reaching it pauses the log-in and mails its owner.
+     */
+    public static function account(Contact $contact): self
+    {
+        return new self('account|'.$contact->getKey(), (string) $contact->email, '', (int) $contact->getKey(), true, false, 'login_account_max_attempts', true);
     }
 
     /**
@@ -60,12 +78,22 @@ final class LoginThrottle
     }
 
     /**
+     * The current password (and code) a logged-in person types again before changing their log-in email or
+     * setting up two-step log-in (#155): one count per contact from every address. A pause is audited, and
+     * each wrong try tells the IP guard, as a wrong log-in does.
+     */
+    public static function reauthenticate(Contact $contact, string $ip): self
+    {
+        return new self('reauth|'.$contact->getKey(), (string) $contact->email, $ip, (int) $contact->getKey(), true);
+    }
+
+    /**
      * Counts this try. Returns null when it may go on to check its secret, or the message to show when
      * the subject is paused (writing login_paused once per pause).
      */
     public function attempt(): ?string
     {
-        $max = SecurityConfig::int('login_max_attempts');
+        $max = SecurityConfig::int($this->maxSetting);
 
         if (RateLimiter::tooManyAttempts($this->lock(), 1)) {
             return $this->refuse(RateLimiter::availableIn($this->lock()));
@@ -81,11 +109,30 @@ final class LoginThrottle
         return null;
     }
 
+    /**
+     * Whether the subject is paused now, without counting a try: the message to show, or null. A cheap check
+     * that runs before the robot check calls Cloudflare (#159).
+     */
+    public function paused(): ?string
+    {
+        if (RateLimiter::tooManyAttempts($this->lock(), 1)) {
+            return $this->refuse(RateLimiter::availableIn($this->lock()));
+        }
+        if (RateLimiter::attempts($this->key) >= SecurityConfig::int($this->maxSetting)) {
+            return $this->refuse(RateLimiter::availableIn($this->key));
+        }
+
+        return null;
+    }
+
     /** The secret was wrong: the try stays counted, the limit sets the pause, and the address is told. */
     public function fail(): void
     {
-        if ($this->count !== null && $this->count >= SecurityConfig::int('login_max_attempts')) {
+        if ($this->count !== null && $this->count >= SecurityConfig::int($this->maxSetting)) {
             RateLimiter::hit($this->lock(), $this->decay());
+            if ($this->mailsOwner && Cache::add('paused-mailed|'.$this->key, true, $this->decay())) {
+                $this->tellOwner();
+            }
         }
         $this->count = null;
         if ($this->tellsIpGuard) {
@@ -126,6 +173,17 @@ final class LoginThrottle
         }
 
         return self::pausedMessage();
+    }
+
+    /** The owner learns that someone is guessing their password; a mail that fails is audited, never thrown. */
+    private function tellOwner(): void
+    {
+        try {
+            Mail::to($this->email)->send(new LoginPausedMail(SecurityConfig::int('login_lockout_minutes')));
+        } catch (\Throwable $e) {
+            AuditTrail::record('core', 'login_paused_mail_failed', 'The notice of a paused log-in to {email} failed ('.$e::class.').',
+                personal: AuditTrail::emailSlot($this->email, $this->contactId));
+        }
     }
 
     private function lock(): string

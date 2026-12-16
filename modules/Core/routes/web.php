@@ -7,6 +7,7 @@ use Modules\Core\Http\Controllers\AuditTrailController;
 use Modules\Core\Http\Controllers\ForgotPasswordController;
 use Modules\Core\Http\Controllers\IpBlockController;
 use Modules\Core\Http\Controllers\LoginController;
+use Modules\Core\Http\Controllers\LoginEmailController;
 use Modules\Core\Http\Controllers\ModulesController;
 use Modules\Core\Http\Controllers\PoliciesController;
 use Modules\Core\Http\Controllers\PolicyVersionsController;
@@ -58,6 +59,11 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/ip-blocks', [IpBlockController::class, 'index']);
     Route::post('/ip-blocks/{block}/lift', [IpBlockController::class, 'lift']);
+
+    Route::get('/me/email', [LoginEmailController::class, 'show']);
+    Route::post('/me/email', [LoginEmailController::class, 'store'])->middleware('throttle:login');
+    Route::get('/me/email/{token}', [LoginEmailController::class, 'confirmShow'])->where('token', '[A-Za-z0-9]{64}');
+    Route::post('/me/email/{token}', [LoginEmailController::class, 'confirm'])->where('token', '[A-Za-z0-9]{64}');
 
     Route::get('/me/two-step', [TwoStepSetupController::class, 'show']);
     Route::post('/me/two-step', [TwoStepSetupController::class, 'store'])->middleware('throttle:login');

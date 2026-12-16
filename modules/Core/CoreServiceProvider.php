@@ -32,6 +32,8 @@ use Modules\Core\Policies\PolicyDefinition;
 use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Privacy\CorePersonalData;
 use Modules\Core\Privacy\PersonalDataRegistry;
+use Modules\Core\Security\IpGuard;
+use Modules\Core\Security\SecurityConfig;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Core\Settings\SettingRegistry;
 use Modules\Core\TwoStep\TwoStepRule;
@@ -109,8 +111,9 @@ class CoreServiceProvider extends ServiceProvider
             $this->commands([CheckAuditTrail::class, CheckConfig::class, Backup::class, FinishRemovals::class, FirstLogin::class, LiftIpBlock::class, MakeSystemAdmin::class, ResetTwoStepCommand::class]);
         }
 
-        // Coarse per-IP cap on log-in posts, so rotating emails cannot grow the audit trail without bound.
-        RateLimiter::for('login', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
+        // Coarse per-address cap on log-in posts, so rotating emails cannot grow the audit trail without bound.
+        // Counted per IP guard subject, so a whole IPv6 /64 shares one cap (#156).
+        RateLimiter::for('login', fn (Request $request) => Limit::perMinute(SecurityConfig::int('login_posts_per_minute'))->by(IpGuard::subject((string) $request->ip())));
 
         $this->loadMigrationsFrom(__DIR__.'/database/migrations');
         $this->loadViewsFrom(__DIR__.'/resources/views', 'core');

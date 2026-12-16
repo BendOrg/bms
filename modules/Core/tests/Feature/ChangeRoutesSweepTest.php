@@ -110,6 +110,7 @@ function sweepParameters(Contact $actor): array
         'project' => $project->id,
         'task' => $task->id,
         'path' => 'made-up.txt',
+        'token' => str_repeat('a', 64),
         'start' => '2026-07-01',
         'bill' => tap(new PeriodBill(['period_start' => '2026-07-01', 'period_end' => '2026-12-31', 'hours' => 0, 'amount' => 0, 'billed_by' => $removalPerson->id]))->save()->id,
     ];

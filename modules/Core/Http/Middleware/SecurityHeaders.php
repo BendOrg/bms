@@ -5,6 +5,7 @@ namespace Modules\Core\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Vite;
+use Modules\Core\Security\SecurityConfig;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -31,7 +32,7 @@ class SecurityHeaders
         $headers->set('Referrer-Policy', 'same-origin');
 
         if (app()->environment((array) config('bms.hsts_environments'))) {
-            $headers->set('Strict-Transport-Security', 'max-age='.(int) config('bms.hsts_max_age'));
+            $headers->set('Strict-Transport-Security', 'max-age='.SecurityConfig::int('hsts_max_age'));
         }
 
         return $response;
