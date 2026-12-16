@@ -157,5 +157,37 @@ it('leaves a valid field without aria-invalid, keeps a chosen id and an own desc
 it('puts the table caller classes on the wrapper', function () {
     $html = Blade::render('<x-table class="mt-3"><tbody></tbody></x-table>');
 
-    expect($html)->toMatch('/^\s*<div class="[^"]*mt-3[^"]*">\s*<table class="(?![^"]*mt-3)/s');
+    expect($html)->toMatch('/^\s*<div [^>]*class="[^"]*mt-3[^"]*"[^>]*>\s*<table class="(?![^"]*mt-3)/s');
+});
+
+it('gives the table header cells a scope, names an empty one, and lets the scrolling wrapper take focus', function () {
+    $html = Blade::render(<<<'BLADE'
+        <x-table label="Members"><thead><tr><th>Name</th><th class="w-8">Since</th><th scope="colgroup">Kept</th><th></th></tr></thead>
+        <tbody><tr><th>Ann</th><td>2020</td></tr></tbody></x-table>
+    BLADE);
+
+    expect($html)->toContain('<th scope="col">Name</th>')
+        ->toContain('<th scope="col" class="w-8">Since</th>')
+        ->toContain('<th scope="colgroup">Kept</th>')
+        ->toContain('<th scope="col"><span class="sr-only">Actions</span></th>')
+        ->toContain('<th scope="row">Ann</th>')
+        ->toMatch('/<div [^>]*role="region"[^>]*>/')
+        ->toContain('tabindex="0"')
+        ->toContain('aria-label="Members"')
+        ->not->toContain('<thead scope');
+});
+
+it('renders the collapsible section heading as a real heading', function () {
+    $h2 = Blade::render("<x-collapsible-section>\n<x-slot name=\"heading\">Members</x-slot>\nBody\n</x-collapsible-section>");
+    $h3 = Blade::render("<x-collapsible-section level=\"3\">\n<x-slot name=\"heading\">Rename</x-slot>\nBody\n</x-collapsible-section>");
+
+    expect($h2)->toMatch('/<summary[^>]*>.*<h2 class="[^"]*">Members<\/h2>.*<\/summary>/s')
+        ->and($h3)->toContain('>Rename</h3>');
+});
+
+it('offers a skip link to the page content', function () {
+    $this->actingAs(Contact::factory()->create())->get('/')->assertOk()
+        ->assertSee('<a href="#main"', false)
+        ->assertSee('<main id="main"', false);
+    $this->get('/login')->assertOk()->assertSee('<a href="#main"', false)->assertSee('<main id="main"', false);
 });

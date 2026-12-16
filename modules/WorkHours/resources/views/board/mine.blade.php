@@ -15,7 +15,7 @@
     @forelse ($jobs as $job)
         <x-card class="mb-4 max-w-3xl" padding="sm" :tone="$job->state === 'done' ? 'leaf' : 'teal'" id="job-{{ $job->id }}">
             <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <h3 class="text-lg font-semibold text-bend-teal-dark">{{ $job->task->name }}</h3>
+                <h2 class="text-lg font-semibold text-bend-teal-dark">{{ $job->task->name }}</h2>
                 @if ($job->state === 'taken')
                     <x-badge>Taken</x-badge>
                 @elseif ($job->state === 'claimed')

@@ -18,7 +18,7 @@
             @endphp
             <x-card :tone="$policy->kind === 'document' ? 'amber' : 'teal'" id="policy-{{ $policy->key }}">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 class="text-lg font-semibold text-bend-teal-dark"><a href="/policies/{{ $policy->key }}" class="text-inherit">{{ $policy->title }}</a></h3>
+                    <h2 class="text-lg font-semibold text-bend-teal-dark"><a href="/policies/{{ $policy->key }}" class="text-inherit">{{ $policy->title }}</a></h2>
                     @if ($policy->kind === 'settings')
                         <x-badge kind="muted">{{ $modules[$policy->module]->name ?? ucfirst((string) $policy->module) }}</x-badge>
                     @else

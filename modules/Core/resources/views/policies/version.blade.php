@@ -79,7 +79,7 @@
         <x-collapsible-section tone="teal" id="values" :summary="count($values).' '.Str::plural('setting', count($values))">
             <x-slot:heading>Values</x-slot:heading>
             @foreach ($groups as $module => $definitions)
-                <h4 class="mb-2 text-sm font-semibold tracking-wide text-bend-teal-dark uppercase">{{ $modules[$module]->name ?? ucfirst($module) }}</h4>
+                <h3 class="mb-2 text-sm font-semibold tracking-wide text-bend-teal-dark uppercase">{{ $modules[$module]->name ?? ucfirst($module) }}</h3>
                 @foreach ($definitions as $def)
                     <x-card tone="teal" class="mb-3" id="setting-{{ $def->key }}">
                         <div class="flex flex-wrap items-baseline justify-between gap-2">
