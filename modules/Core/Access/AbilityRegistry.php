@@ -3,6 +3,7 @@
 namespace Modules\Core\Access;
 
 use LogicException;
+use Modules\Core\Modules\ModuleRegistry;
 
 /**
  * Every ability a module declares in its service provider (AbilityDefinition), by key. The Access groups
@@ -17,12 +18,16 @@ class AbilityRegistry
     /** @var array<string, list<string>> ability => the starter groups that tick it on a new BMS */
     private array $starterTicks = [];
 
+    /** @param  ModuleRegistry|null  $modules  checks each ability's module exists; a bare registry in a unit test has none */
+    public function __construct(private readonly ?ModuleRegistry $modules = null) {}
+
     public function add(AbilityDefinition ...$abilities): void
     {
         foreach ($abilities as $ability) {
             if (isset($this->abilities[$ability->key])) {
                 throw new LogicException("The ability '{$ability->key}' is already declared.");
             }
+            $this->modules?->mustHave($ability->module, "The ability '{$ability->key}'");
             $this->abilities[$ability->key] = $ability;
         }
     }

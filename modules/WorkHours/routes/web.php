@@ -13,11 +13,12 @@ use Modules\WorkHours\Http\Controllers\PeriodController;
 use Modules\WorkHours\Http\Controllers\ProjectController;
 use Modules\WorkHours\Http\Controllers\RecordController;
 use Modules\WorkHours\Http\Controllers\ReportController;
-use Modules\WorkHours\Http\Controllers\RoleHelpController;
 use Modules\WorkHours\Http\Controllers\TaskListController;
 use Modules\WorkHours\Http\Controllers\UploadController;
 
-Route::middleware(['auth', 'module:workhours'])->group(function () {
+// WorkHoursServiceProvider (ModuleServiceProvider) loads this file behind `web` and `module:workhours`, so every
+// route here answers 404 while work hours is off. A route that must answer while it is off goes in routes/open.php.
+Route::middleware('auth')->group(function () {
     Route::get('/work-hours', MyHoursController::class)->name('wh.my-hours');
     Route::get('/work-hours/record', [RecordController::class, 'create'])->name('wh.record');
     Route::post('/work-hours/record', [RecordController::class, 'store'])->name('wh.record.store');
@@ -64,9 +65,7 @@ Route::middleware(['auth', 'module:workhours'])->group(function () {
 });
 
 // Work hours' parts of the register's pages (shown there through page slots), at the register's addresses.
-Route::middleware(['auth', 'module:workhours'])->group(function () {
+Route::middleware('auth')->group(function () {
     Route::post('/register/lot-owners/{owner}/currency', [CurrencyChoiceController::class, 'store'])->whereNumber('owner')->name('wh.currency.store');
     Route::post('/register/currency-choices/{choice}/withdraw', [CurrencyChoiceController::class, 'withdraw'])->whereNumber('choice')->name('wh.currency-choices.withdraw');
 });
-// Answers an empty help while work hours is off, as the move-in form may still ask.
-Route::get('/register/role-help', RoleHelpController::class)->middleware('auth')->name('wh.role-help');

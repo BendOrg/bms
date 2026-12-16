@@ -9,7 +9,7 @@ import tseslint from 'typescript-eslint';
 export default defineConfig(
     { ignores: ['public/**', 'vendor/**', 'node_modules/**', 'storage/**', 'For Carsten/**'] },
     {
-        files: ['resources/ts/**/*.ts', '*.config.ts'],
+        files: ['resources/ts/**/*.ts', 'modules/*/resources/ts/**/*.ts', '*.config.ts'],
         extends: [js.configs.recommended, tseslint.configs.recommendedTypeChecked, prettier],
         languageOptions: {
             globals: globals.browser,

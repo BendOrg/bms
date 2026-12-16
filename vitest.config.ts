@@ -4,6 +4,6 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
     test: {
         environment: 'jsdom',
-        include: ['resources/ts/**/*.test.ts'],
+        include: ['resources/ts/**/*.test.ts', 'modules/*/resources/ts/**/*.test.ts'],
     },
 });

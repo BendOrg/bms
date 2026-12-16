@@ -12,7 +12,7 @@ Pick the module's name (StudlyCase, such as `Electricity`) and its code, the sho
 sail artisan bms:make-module Electricity el
 ```
 
-It writes `modules/Electricity/` with the folders `CLAUDE.md` lists, a service provider that defines the module with its key (`electricity`) and code, an empty routes file behind the `module:electricity` middleware, an empty `config/electricity.php` that the provider merges under the module key, and a demo seeder that refuses production. It changes no existing file. It prints the three it cannot edit for you:
+It writes `modules/Electricity/` with the folders `CLAUDE.md` lists, a service provider that extends `Modules\Core\Modules\ModuleServiceProvider` and defines the module with its key (`electricity`) and code, an empty routes file, an empty `config/electricity.php`, and a demo seeder that refuses production. It changes no existing file. It prints the three it cannot edit for you:
 
 1. Add `Modules\Electricity\ElectricityServiceProvider::class` to `bootstrap/providers.php`, after the providers of the modules it uses. The order matters: a provider defines its settings after the policy they belong to is declared, and its demo seeder runs after those of the modules it stands on.
 2. Add `'Electricity' => ['Core', 'Register']` (the modules it may use) to `MODULE_LAYERS` in `tests/Unit/Architecture/ModulesTest.php`. A module uses the ones below it and never one above.
@@ -22,21 +22,31 @@ Nothing else needs an edit to pick the module up. `composer.json` autoloads `Mod
 
 ## Fill in the service provider
 
-Everything a module adds to BMS, it adds from its own service provider. `bootstrap/app.php`, `routes/console.php` and the layout name no module, and `ModulesTest` keeps it that way. `modules/WorkHours/WorkHoursServiceProvider.php` is the fullest example to copy from. Most modules need these:
+Everything a module adds to BMS, it adds from its own service provider. `bootstrap/app.php`, `routes/console.php` and the layout name no module, and `ModulesTest` keeps it that way.
 
-1. The module definition (`ModuleRegistry::define`), with what it owns in words for the Modules page, and `requires` if it stands on another switchable module. The skeleton writes it.
-2. Its abilities (`AbilityRegistry::add`, with `AbilityDefinition`s naming the module's key) and the starter groups that hold them on a new site (`starterTicks`). Code checks abilities only, never a group. After the release that brings them, `bms:unheld-abilities` lists the abilities nobody holds yet, and a system admin ticks them (`docs/operations.md`, "A new module's abilities").
-3. Its settings policy (`PolicyRegistry::declare` with a `PolicyDefinition`), its settings (`SettingRegistry::define`), and the made-up value of each for test sites (`SettingRegistry::demoValues`). A setting added after release goes into the existing versions blank, from a migration of its own, with `AddSettingToVersions`.
-4. What it holds about a person, for data removal: a class extending `Modules\Core\Privacy\BasePersonalData` (which implements `PersonalData`), added to the `PersonalDataRegistry`. It must name the module and every column that points at a contact (`PersonalDataDeclaredTest` checks the columns); the other questions answer "nothing here" until the module overrides them: `blockers` and `endOnRemoval` for what it holds, `wipeFiles` if it keeps files of people, and the bill questions if it bills them. Only the register answers the roll questions.
-5. Its menu: a fold-out (`Menu::fold`) and its items (`Menu::add` with `MenuItem`s), each naming its page by route name and the route names it lights up on (`pattern: 'el.readings.*'`), with the ability it needs and, for a badge, a count closure.
+Every provider, Core's included, extends `Modules\Core\Modules\ModuleServiceProvider` (#137; `ModuleBaseTest` checks it). It names the module's key in `const KEY` and answers a few methods; the base adds the answers to Core's registries in a fixed order and loads the rest from the module's folders:
+
+- `config/<key>.php`, merged under the key;
+- `database/migrations`, and `resources/views` as `<key>::`;
+- `resources/views/components` as `<x-<key>::name>` components (see the shared ones first, in every variant, on `/styleguide` of a development or test site);
+- `routes/web.php` behind `web` and, for a switchable module, `module:<key>`, so every page closes while the module is off; `routes/open.php`, if there is one, behind `web` only, for the few routes another module's page asks while this one is off (Work hours' role help).
+
+Its `register()` and `boot()` are final: put container bindings in `registerModule()` and everything else in `bootModule()`. Every registry throws on a key given twice and on a declaration that names a module nobody defined, so a typo in a module key stops the site at boot instead of slipping past the module switch. `modules/WorkHours/WorkHoursServiceProvider.php` is the fullest example to copy from. Most modules need these:
+
+1. The module definition (`definition()`), with what it owns in words for the Modules page, and `requires` if it stands on another switchable module. The skeleton writes it.
+2. Its abilities (`abilities()`, which adds `AbilityDefinition`s naming `self::KEY` to the `AbilityRegistry`, and defines any Gates on records) and the starter groups that hold them on a new site (`starterTicks`). Code checks abilities only, never a group. After the release that brings them, `bms:unheld-abilities` lists the abilities nobody holds yet, and a system admin ticks them (`docs/operations.md`, "A new module's abilities").
+3. Its settings policy (`policies()`, a list of `PolicyDefinition`s), its settings (`settings()`), and the made-up value of each for test sites (`demoValues()`). A setting added after release goes into the existing versions blank, from a migration of its own, with `AddSettingToVersions`.
+4. What it holds about a person, for data removal (`personalData()`): a class extending `Modules\Core\Privacy\BasePersonalData` (which implements `PersonalData`). It must name the module and every column that points at a contact (`PersonalDataDeclaredTest` checks the columns); the other questions answer "nothing here" until the module overrides them: `blockers` and `endOnRemoval` for what it holds, `wipeFiles` if it keeps files of people, and the bill questions if it bills them. Only the register answers the roll questions.
+5. In `bootModule()`, its menu: a fold-out (`Menu::fold`) and its items (`Menu::add` with `MenuItem`s), each naming its page by route name and the route names it lights up on (`pattern: 'el.readings.*'`), with the ability it needs and, for a badge, a count closure.
 6. Its parts of other modules' pages: `PageSlots::add` for the slots the register offers (`register.lot`, `register.lot.household`, `register.me.home` and the others listed in `docs/current-state.md`), and `MoveInChecks` if a move-in needs something of it first.
 7. The pages a leaving user may still reach (`LeavingUserPages::allow`); every other page is closed to them.
 8. The exceptions that stop a page with a message (`StopPages::add`), such as its own "missing setting" exception.
-9. Its nightly jobs, with `NightlyJobs::add` inside `callAfterResolving(Schedule::class, ...)`, so they do not run while the module is off, and its commands (`$this->commands([...])` when running in the console).
+9. Its nightly jobs, with `NightlyJobs::add($schedule, self::KEY, ...)` in `schedule()`, so they do not run while the module is off, and its commands in `consoleCommands()`.
 10. Its web middleware, if any, appended through the HTTP kernel (`appendMiddlewareToGroup('web', ...)`), as `CoreServiceProvider` does.
-11. Its demo seeder (`DemoSeeders::add`), which the skeleton registers. Every seeder starts with `SeedGuard::refuseProduction()`.
-12. Its technical limits (never business rules, which are policy settings) in `config/<key>.php`, merged by `mergeConfigFrom` in `register()` and read as `config('<key>.<name>')`, as Register's `owner_lookups_per_day` is. The skeleton writes the file and the call. `env()` is allowed there, since merged config is cached with the rest; keep an existing env variable's name when a key moves, because the servers' `.env` files use it.
-13. Its listeners for the domain events of the modules below it (`Event::listen`, for example on `Modules\Register\Api\Events\PersonMovedOut`). A module never calls one above it; it announces its own changes as events (CLAUDE.md rule 17).
+11. Its demo seeder (`demoSeeder()`), which the skeleton names. Every seeder starts with `SeedGuard::refuseProduction()`.
+12. Its technical limits (never business rules, which are policy settings) in `config/<key>.php`, which the base merges under the key, read as `config('<key>.<name>')`, as Register's `owner_lookups_per_day` is. The skeleton writes the file. `env()` is allowed there, since merged config is cached with the rest; keep an existing env variable's name when a key moves, because the servers' `.env` files use it.
+13. Its own scripts, if htmx cannot do the job: `resources/ts/<entry>.ts`, a Vite entry of its own, loaded by the page that needs it with `@push('scripts') @vite('modules/<Name>/resources/ts/<entry>.ts') @endpush` (CLAUDE.md, "Front end").
+14. Its listeners for the domain events of the modules below it (`Event::listen`, for example on `Modules\Register\Api\Events\PersonMovedOut`). A module never calls one above it; it announces its own changes as events (CLAUDE.md rule 17).
 
 ## Name things the way they will stay
 
