@@ -6,7 +6,7 @@
         <x-flash>{{ session('status') }}</x-flash>
     @endif
     <p class="mb-4 text-sm text-bend-soft">Type the email you log in with. We will send it a link to choose a new password.</p>
-    <form method="POST" action="{{ route('core.password.forgot', [], false) }}" class="space-y-4">
+    <form method="POST" action="{{ route('core.password.forgot.send', [], false) }}" class="space-y-4">
         @csrf
         <x-field label="Email" name="email" type="email" required autofocus autocomplete="username" full />
         @include('core::auth.turnstile')

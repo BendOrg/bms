@@ -14,7 +14,7 @@
 
     <x-card tone="leaf">
         <h2 class="mb-2 text-base font-semibold">Log a handed-in sheet</h2>
-        <form method="POST" action="{{ route('wh.paper.index', [], false) }}" enctype="multipart/form-data" class="flex flex-col gap-3">
+        <form method="POST" action="{{ route('wh.paper.store', [], false) }}" enctype="multipart/form-data" class="flex flex-col gap-3">
             @csrf
             <div class="flex flex-wrap items-end gap-3">
                 <x-field type="select" name="contact_id" label="Whose sheet" required>

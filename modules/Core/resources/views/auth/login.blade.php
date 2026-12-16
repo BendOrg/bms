@@ -5,7 +5,7 @@
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
     @endif
-    <form method="POST" action="{{ route('core.login', [], false) }}" class="space-y-4">
+    <form method="POST" action="{{ route('core.login.attempt', [], false) }}" class="space-y-4">
         @csrf
         <x-field label="Email" name="email" type="email" required autofocus autocomplete="username" full />
         <x-field label="Password" name="password" type="password" required autocomplete="current-password" full :error="null" />

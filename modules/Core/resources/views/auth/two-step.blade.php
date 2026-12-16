@@ -2,7 +2,7 @@
 @section('title', 'Two-step log-in')
 @section('content')
     <h2 class="mb-4 text-lg font-semibold text-bend-teal-dark">Two-step log-in</h2>
-    <form method="POST" action="{{ route('core.login.two-step', [], false) }}" class="space-y-4">
+    <form method="POST" action="{{ route('core.login.two-step.verify', [], false) }}" class="space-y-4">
         @csrf
         @if ($recovery)
             <p class="text-sm">Type one of the recovery codes you saved when you set up two-step log-in. Each code works once.</p>
