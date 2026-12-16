@@ -40,7 +40,11 @@
                     <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
                         <dt class="text-bend-soft">Email</dt><dd>{{ $email }}</dd>
                     </dl>
-                    <p class="text-sm text-bend-soft">{{ $person->first_name }}'s email is also their log-in, so {{ $person->first_name }} or a system admin changes it.</p>
+                    @if ($isSelf)
+                        <p class="text-sm text-bend-soft">Your email is also your log-in. <a href="/me/email" class="text-bend-teal underline">Change your log-in email</a></p>
+                    @else
+                        <p class="text-sm text-bend-soft">{{ $person->first_name }}'s email is also their log-in, so {{ $person->first_name }} or a system admin changes it.</p>
+                    @endif
                 @endunless
                 <div class="flex flex-wrap gap-2">
                     @if ($emailEditable)
@@ -53,7 +57,7 @@
                 <x-input label="Address for service (optional)" autocomplete="off" name="address_for_service" maxlength="500" full :value="old('address_for_service', $person->address_for_service)" />
                 <p class="text-sm text-bend-soft">Where Bend sends formal notices, if not your postal address.</p>
                 @if ($isSelf)
-                    <p class="text-sm text-bend-soft">Only you, the people who look after you and those who keep the contacts see your phone and email. Your email is also what you log in with; changing it changes your log-in, and the old address gets a notice.</p>
+                    <p class="text-sm text-bend-soft">Only you, the people who look after you and those who keep the contacts see your phone and email. Your email is also what you log in with.</p>
                 @else
                     <p class="text-sm text-bend-soft">Only {{ $person->first_name }}, the people who look after {{ $person->first_name }} (you among them) and those who keep the contacts see {{ $person->first_name }}'s phone and email.</p>
                 @endif

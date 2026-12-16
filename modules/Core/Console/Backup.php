@@ -5,6 +5,7 @@ namespace Modules\Core\Console;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Security\SecurityConfig;
 use Symfony\Component\Process\Exception\ProcessStartFailedException;
 use Symfony\Component\Process\Process;
 use Throwable;
@@ -29,7 +30,7 @@ class Backup extends Command
         $gz = null;
 
         try {
-            if ((int) config('bms.backup_keep_days') < 1) {
+            if (SecurityConfig::int('backup_keep_days') < 1) {
                 throw new BackupFailure('bms.backup_keep_days must be at least 1; backups were not run');
             }
             if (! is_dir($dir) && ! @mkdir($dir, 0700, true) && ! is_dir($dir)) {
@@ -116,7 +117,7 @@ class Backup extends Command
             '--no-tablespaces',
             '--skip-routines',
         ], $arguments));
-        $process->setTimeout((float) config('bms.backup_timeout_seconds'));
+        $process->setTimeout((float) SecurityConfig::int('backup_timeout_seconds'));
         // A test can bind 'core.backup.gzwrite' to simulate a full disk.
         $write = app()->bound('core.backup.gzwrite') ? app('core.backup.gzwrite') : 'gzwrite';
         $tail = '';
@@ -159,7 +160,7 @@ class Backup extends Command
         $oldMask = umask(0077);
         try {
             $process = new Process(['tar', '-czf', $part, '-C', dirname($source), basename($source)]);
-            $process->setTimeout((float) config('bms.backup_timeout_seconds'));
+            $process->setTimeout((float) SecurityConfig::int('backup_timeout_seconds'));
             try {
                 $process->run();
             } catch (ProcessStartFailedException $e) {
@@ -203,7 +204,7 @@ class Backup extends Command
     /** Delete backup copies older than the keep period, and stale .part files older than a day; never the files just written. */
     private function removeOld(string $dir, array $keep): void
     {
-        $limit = time() - (int) config('bms.backup_keep_days') * 86400;
+        $limit = time() - SecurityConfig::int('backup_keep_days') * 86400;
         foreach (array_merge(glob($dir.'/bms-*.sql.gz') ?: [], glob($dir.'/bms-*-files.tar.gz') ?: []) as $file) {
             if (! in_array($file, $keep, true) && is_file($file) && filemtime($file) < $limit) {
                 @unlink($file);

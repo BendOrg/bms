@@ -4,6 +4,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Logins\ChangeLoginEmail;
+use Modules\Core\Mail\ConfirmLoginEmail;
 use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -114,8 +115,12 @@ it('changes the log-in email with the person email, for an officer too, and tell
     Mail::fake();
     [$user, $me] = myResident('finance-team', ['details_confirmed_at' => now()], ['email' => 'old@example.test']);
 
-    $this->actingAs($user)->patch('/me', ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => 'New@Example.test', 'groups_sent' => 1])
-        ->assertSessionHasNoErrors();
+    $this->actingAs($user)->post('/me/email', ['email' => 'New@Example.test', 'current_password' => 'password'])->assertSessionHasNoErrors();
+    Mail::assertSent(ConfirmLoginEmail::class, function ($m) {
+        $this->post(parse_url($m->url, PHP_URL_PATH))->assertRedirect('/me');
+
+        return $m->hasTo('new@example.test');
+    });
 
     expect($user->fresh()->email)->toBe('new@example.test')->and($me->fresh()->email)->toBe('new@example.test');
     Mail::assertSent(LoginEmailChanged::class, fn ($m) => $m->hasTo('old@example.test'));

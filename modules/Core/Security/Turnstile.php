@@ -6,6 +6,7 @@ use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 /**
  * Asks Cloudflare whether the Turnstile token from the form is good (#78). Cloudflare also
@@ -39,6 +40,15 @@ class Turnstile implements ValidationRule
         }
 
         if ($answer->json('success') !== true) {
+            $fail('The robot check did not pass. Please try again.');
+
+            return;
+        }
+
+        // A token solved on another site does not count. Cloudflare's test keys answer for a made-up host,
+        // and production refuses those keys, so the host is checked only with real keys (#159).
+        $host = parse_url((string) config('app.url'), PHP_URL_HOST);
+        if (! TurnstileNotConfigured::isTestKey((string) $secret) && Str::lower((string) $answer->json('hostname')) !== Str::lower((string) $host)) {
             $fail('The robot check did not pass. Please try again.');
         }
     }

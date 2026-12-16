@@ -17,6 +17,7 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleRegistry;
+use Modules\Core\Security\SecurityConfig;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\HouseholdAgent;
@@ -360,7 +361,7 @@ class OwnerTenancyController extends Controller
     private function countLookUp(Lot $lot, Contact $owner): void
     {
         $key = 'owner-lookup:'.$owner->id;
-        if (RateLimiter::tooManyAttempts($key, (int) config('bms.owner_lookups_per_day'))) {
+        if (RateLimiter::tooManyAttempts($key, SecurityConfig::int('owner_lookups_per_day'))) {
             $this->stop($lot, self::TOO_MANY);
         }
         RateLimiter::hit($key, self::DAY);

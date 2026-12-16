@@ -7,6 +7,7 @@ use DomainException;
 use Illuminate\Http\Request;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Http\Middleware\RequireTwoStep;
+use Modules\Core\Logins\Reauthenticate;
 use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Security\LoginThrottle;
 use Modules\Core\TwoStep\Authenticator;
@@ -40,12 +41,16 @@ class TwoStepSetupController extends Controller
         ])->header('Cache-Control', self::NO_STORE);
     }
 
-    public function store(Request $request, SetUpTwoStep $setUp)
+    public function store(Request $request, SetUpTwoStep $setUp, Reauthenticate $reauthenticate)
     {
         $data = $request->validate(['code' => ['required', 'string', 'max:20']]);
         $secret = $request->session()->get('two_step.new_secret');
         if (! is_string($secret)) {
             return redirect('/me/two-step');
+        }
+        // An open session alone must not bind an authenticator: after that, the person's other sessions end (#155).
+        if (TwoStepLogin::currentFor($request->user()) === null) {
+            $reauthenticate->check($request->user(), $request->input(Reauthenticate::PASSWORD), null, (string) $request->ip(), 'set up two-step log-in');
         }
 
         try {

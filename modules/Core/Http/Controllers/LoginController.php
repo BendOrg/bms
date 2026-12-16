@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\LoginKind;
@@ -35,10 +37,14 @@ class LoginController extends Controller
         $credentials = $request->validate([
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string'],
-            Turnstile::FIELD => [new Turnstile($request->ip())],
         ]);
         $email = Str::lower($credentials['email']);
         $throttle = LoginThrottle::logIn($email, (string) $request->ip());
+        // A paused email and address is told so before Cloudflare is asked: that call is slow (#159).
+        if (($paused = $throttle->paused()) !== null) {
+            throw ValidationException::withMessages(['email' => $paused]);
+        }
+        $request->validate([Turnstile::FIELD => [new Turnstile($request->ip())]]);
         if (($paused = $throttle->attempt()) !== null) {
             throw ValidationException::withMessages(['email' => $paused]);
         }
@@ -47,9 +53,23 @@ class LoginController extends Controller
         $provider = Auth::getProvider();
         $user = $provider->retrieveByCredentials($check);
 
+        // The log-in's own count, from every address and however the email was written (#156). A paused
+        // log-in is refused before its password is checked, and the try still counts against the address.
+        $account = $user instanceof Contact ? LoginThrottle::account($user) : null;
+        if ($account !== null && ($paused = $account->attempt()) !== null) {
+            $throttle->fail();
+
+            throw ValidationException::withMessages(['email' => $paused]);
+        }
+
+        if (! $user instanceof Contact) {
+            // As slow as a wrong password for a known email, so the answer's time does not tell which emails have a log-in (#157).
+            Hash::check($credentials['password'], self::dummyHash());
+        }
         if (! $user instanceof Contact || ! $provider->validateCredentials($user, $check)) {
             $this->audit->record('core', 'login_failed', 'Failed log-in for {email}.', personal: AuditTrail::emailSlot($email));
             $throttle->fail();
+            $account?->fail();
 
             throw ValidationException::withMessages(['email' => self::FAILED]);
         }
@@ -62,6 +82,7 @@ class LoginController extends Controller
         if (TwoStepLogin::currentFor($user) !== null) {
             // Not logged in yet: the code comes first. Earlier wrong tries stay counted until it does.
             $throttle->release();
+            $account->release();
             $request->session()->regenerate();
             $request->session()->put('two_step.pending', [
                 'contact' => $user->getKey(), 'email' => $email, 'at' => now()->timestamp, 'ip' => (string) $request->ip(),
@@ -72,6 +93,7 @@ class LoginController extends Controller
         }
 
         $throttle->clear();
+        $account->clear();
         // An earlier password step that is still waiting for its code must not outlive this log-in.
         $request->session()->forget('two_step.pending');
         Auth::login($user);
@@ -107,6 +129,17 @@ class LoginController extends Controller
             'active' => true,
             fn ($query) => $query->whereNull('withdrawn_at')->where('login', '!=', LoginKind::None->value),
         ];
+    }
+
+    /**
+     * A hash of no one's password, made with the current hashing settings so that checking against it costs what
+     * checking a real one does. Made once and kept; a change of settings (bcrypt rounds) makes a new one.
+     */
+    public static function dummyHash(): string
+    {
+        $settings = md5((string) json_encode([config('hashing.driver'), config('hashing.bcrypt'), config('hashing.argon')]));
+
+        return Cache::rememberForever('login-dummy-hash|'.$settings, fn () => Hash::make(Str::random(40)));
     }
 
     /** Where a log-in lands: the page asked for, but a partial is a fragment for htmx, never a page to land on. */
