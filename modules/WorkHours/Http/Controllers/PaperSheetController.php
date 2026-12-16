@@ -14,6 +14,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Register\Api\Groups;
 use Modules\Register\Models\Group;
 use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Entries\RecordingWindow;
@@ -116,9 +117,7 @@ class PaperSheetController extends Controller
         $received = CarbonImmutable::parse($sheet->received_date->toDateString());
         $rules = WorkHoursRules::forPeriod((new PeriodCalendar($settings))->containing($received), $settings);
 
-        $groups = Group::query()->whereNull('withdrawn_at')->with('parent')->get()
-            ->sortBy(fn (Group $group) => $group->label(), SORT_NATURAL | SORT_FLAG_CASE)
-            ->values();
+        $groups = app(Groups::class)->current();
         $projects = Project::query()
             ->whereNull('completed_at')
             ->whereNull('withdrawn_at')

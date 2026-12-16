@@ -1,0 +1,131 @@
+<?php
+
+namespace Modules\Register\Api;
+
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Modules\Register\Models\Household;
+use Modules\Register\Models\Lot;
+use Modules\Register\Models\LotOwner;
+use Modules\Register\Models\Occupancy;
+
+/**
+ * What other modules read from the register: lots, households, who lived where and who owned what between
+ * two dates. They use this, never Register's models, so the register's rules (withdrawn rows left out, an
+ * end date being the first day no longer there, which roles are stays) are stated here once.
+ *
+ * Dates are taken as calendar days (their toDateString()); both ends of a range count. The records give
+ * the first and the last day.
+ */
+class RegisterReader
+{
+    /** @return list<LotRecord> the current lots, in natural lot-number order */
+    public function lots(): array
+    {
+        return Lot::current()->get()
+            ->sort(fn (Lot $a, Lot $b): int => strnatcmp($a->lot_no, $b->lot_no) ?: $a->id <=> $b->id)
+            ->map(fn (Lot $lot) => new LotRecord($lot->id, (string) $lot->lot_no))
+            ->values()->all();
+    }
+
+    /**
+     * @param  list<int>  $lotIds
+     * @return array<int, HouseholdRecord> the current households on those lots, by id
+     */
+    public function households(array $lotIds): array
+    {
+        return Household::current()->whereIn('lot_id', $lotIds)->get()
+            ->mapWithKeys(fn (Household $h) => [$h->id => new HouseholdRecord($h->id, (int) $h->lot_id, (string) $h->label)])
+            ->all();
+    }
+
+    /**
+     * The labels of the households, withdrawn ones too (a record may still point at one).
+     *
+     * @param  list<int>  $ids
+     * @return array<int, string>
+     */
+    public function householdLabels(array $ids): array
+    {
+        return $ids === [] ? [] : Household::query()->whereIn('id', $ids)->pluck('label', 'id')->map(fn ($label) => (string) $label)->all();
+    }
+
+    /**
+     * Stays and homes that ran on some day from $from to $to, by person, first day and id.
+     *
+     * @param  list<int>|null  $householdIds  only in these households
+     * @return list<StayRecord>
+     */
+    public function staysBetween(CarbonInterface $from, CarbonInterface $to, ?array $householdIds = null, ?int $contactId = null): array
+    {
+        return Occupancy::current()
+            ->livingBetween($from->toDateString(), $to->toDateString())
+            ->when($householdIds !== null, fn ($q) => $q->whereIn('household_id', $householdIds))
+            ->when($contactId !== null, fn ($q) => $q->where('contact_id', $contactId))
+            ->orderBy('contact_id')->orderBy('moved_in')->orderBy('id')
+            ->get()->map($this->stay(...))->all();
+    }
+
+    /**
+     * The person's homes (not stays, as Occupancy::isStay() decides) that ran on some day from $from to $to.
+     *
+     * @return list<StayRecord>
+     */
+    public function homesBetween(int $contactId, CarbonInterface $from, CarbonInterface $to): array
+    {
+        return Occupancy::current()->homes()->where('contact_id', $contactId)
+            ->livingBetween($from->toDateString(), $to->toDateString())
+            ->orderBy('moved_in')->orderBy('id')
+            ->get()->map($this->stay(...))->all();
+    }
+
+    /**
+     * Ownerships that ran on some day from $from to $to, by lot, first day and id.
+     *
+     * @param  list<int>|null  $lotIds  only of these lots
+     * @return list<OwnershipRecord>
+     */
+    public function ownershipsBetween(CarbonInterface $from, CarbonInterface $to, ?array $lotIds = null, ?int $contactId = null): array
+    {
+        return LotOwner::current()
+            ->owningBetween($from->toDateString(), $to->toDateString())
+            ->when($lotIds !== null, fn ($q) => $q->whereIn('lot_id', $lotIds))
+            ->when($contactId !== null, fn ($q) => $q->where('contact_id', $contactId))
+            ->orderBy('lot_id')->orderBy('owned_from')->orderBy('id')
+            ->get()
+            ->map(fn (LotOwner $o) => new OwnershipRecord($o->id, (int) $o->lot_id, (int) $o->contact_id,
+                self::day($o->owned_from), self::lastDay($o->owned_to), (bool) $o->receives_invoice))
+            ->all();
+    }
+
+    /**
+     * Everyone who lives in a household with the person on the day (stays included), the person too.
+     *
+     * @return list<int>
+     */
+    public function housemateIds(int $contactId, CarbonInterface $on): array
+    {
+        $day = $on->toDateString();
+        $households = Occupancy::current()->where('contact_id', $contactId)->livingBetween($day, $day)->select('household_id');
+
+        return Occupancy::current()->whereIn('household_id', $households)->livingBetween($day, $day)
+            ->distinct()->pluck('contact_id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    private function stay(Occupancy $o): StayRecord
+    {
+        return new StayRecord($o->id, (int) $o->contact_id, (int) $o->household_id, (string) $o->role,
+            self::day($o->moved_in), self::lastDay($o->moved_out), (bool) $o->receives_bills, ! $o->isStay());
+    }
+
+    private static function day(CarbonInterface $date): CarbonImmutable
+    {
+        return CarbonImmutable::parse($date->toDateString())->startOfDay();
+    }
+
+    /** The last day there, from the register's first day no longer there. */
+    private static function lastDay(?CarbonInterface $firstDayGone): ?CarbonImmutable
+    {
+        return $firstDayGone === null ? null : self::day($firstDayGone)->subDay();
+    }
+}

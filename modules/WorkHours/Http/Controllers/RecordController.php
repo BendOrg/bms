@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Register\Api\Groups;
 use Modules\Register\Models\Group;
 use Modules\WorkHours\Entries\CarryOver;
 use Modules\WorkHours\Entries\RecordEntry;
@@ -41,9 +42,7 @@ class RecordController extends Controller
             ? array_values(array_filter($carryOver->choices($thisPeriod), fn ($choice) => $choice->start >= $window->earliest($today)))
             : [];
 
-        $groups = Group::query()->whereNull('withdrawn_at')->with('parent')->get()
-            ->sortBy(fn (Group $group) => $group->label(), SORT_NATURAL | SORT_FLAG_CASE)
-            ->values();
+        $groups = app(Groups::class)->current();
         $projects = Project::query()
             ->whereNull('completed_at')
             ->whereNull('withdrawn_at')

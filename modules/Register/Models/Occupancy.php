@@ -196,6 +196,18 @@ class Occupancy extends Model
     }
 
     /**
+     * Occupancies that run on some day from $from to $to (both inclusive): moved in by $to, and not moved out
+     * by $from (moved_out is the first day no longer there). The expected end of a stay plays no part.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeLivingBetween(Builder $query, string $from, string $to): void
+    {
+        $query->where('moved_in', '<=', $to)
+            ->where(fn (Builder $q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $from));
+    }
+
+    /**
      * Occupancies that count on the day: moved in by then, not yet moved out, and, for a stay, not past
      * its expected end. A stay nobody ended still shows on the lot page, so it can be ended there, but it
      * stops granting anything the day after its expected end (#180).
