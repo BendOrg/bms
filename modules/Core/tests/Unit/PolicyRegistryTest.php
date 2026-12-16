@@ -18,5 +18,5 @@ it('declares the two settings policies with all their settings', function () {
     $r = app(PolicyRegistry::class);
     expect(array_keys($r->all()))->toContain('work-contributions', 'bms-application');
     expect(collect($r->settingsOf('work-contributions'))->pluck('key'))->toContain('wh.period_months', 'wh.alt_currency_name')->toHaveCount(18);
-    expect(collect($r->settingsOf('bms-application'))->pluck('key')->all())->toBe(['core.roll_keep_years', 'core.leaving_user_months', 'core.groups_not_leaving']);
+    expect(collect($r->settingsOf('bms-application'))->pluck('key')->all())->toBe(['core.roll_keep_years', 'core.leaving_user_months', 'core.groups_not_leaving', 'register.stay_max_months']);
 });

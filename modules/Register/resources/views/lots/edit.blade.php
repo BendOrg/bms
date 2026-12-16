@@ -22,4 +22,15 @@
             </div>
         </form>
     </x-card>
+
+    <x-card class="mt-6 max-w-2xl">
+        <x-section-heading>Withdraw this lot</x-section-heading>
+        @if ($blockers !== [])
+            <p class="mb-1 text-sm text-bend-soft">Only a lot added by mistake is withdrawn, and only once nothing hangs off it:</p>
+            <ul class="list-disc pl-5 text-sm text-bend-soft">@foreach ($blockers as $blocker)<li>{{ $blocker }}</li>@endforeach</ul>
+        @else
+            <p class="mb-2 text-sm text-bend-soft">For a lot added by mistake. Its households go with it. Nothing is deleted: it is kept, marked withdrawn, with your reason.</p>
+            @include('register::partials.withdraw', ['action' => "/register/lots/{$lot->id}/withdraw", 'what' => 'lot '.$lot->lot_no])
+        @endif
+    </x-card>
 @endsection

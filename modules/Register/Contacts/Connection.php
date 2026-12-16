@@ -41,26 +41,27 @@ final class Connection
         return $lastDay === null ? null : CarbonImmutable::parse($lastDay, $today->getTimezone());
     }
 
-    /**
-     * The days the contact owned or lived on a lot, as [first day, last day or null when open], dates as
-     * Y-m-d. Records that never ran a day (ended on the day they began) are left out.
-     *
-     * @return list<array{0: string, 1: ?string}>
-     */
     /** Whether the contact never lived, owned or looked after someone here, at any time. */
     public static function never(Contact $contact): bool
     {
         return self::ownSpans($contact->id) === [] && self::carerSpans($contact->id) === [];
     }
 
+    /**
+     * The days the contact owned or lived on a lot, as [first day, last day or null when open], dates as
+     * Y-m-d. Records that never ran a day (ended on the day they began) are left out. A stay ends at its
+     * expected end even when nobody recorded the move-out, so a stay "until 2099" cannot keep a log-in (#180).
+     *
+     * @return list<array{0: string, 1: ?string}>
+     */
     private static function ownSpans(int $contactId): array
     {
         $spans = [];
         foreach (LotOwner::current()->where('contact_id', $contactId)->get(['owned_from', 'owned_to']) as $owner) {
             $spans[] = self::span($owner->owned_from, $owner->owned_to);
         }
-        foreach (Occupancy::current()->where('contact_id', $contactId)->get(['moved_in', 'moved_out']) as $stay) {
-            $spans[] = self::span($stay->moved_in, $stay->moved_out);
+        foreach (Occupancy::current()->where('contact_id', $contactId)->get(['role', 'moved_in', 'moved_out', 'expected_until']) as $stay) {
+            $spans[] = self::span($stay->moved_in, $stay->countsUntil());
         }
 
         return array_values(array_filter($spans));

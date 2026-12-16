@@ -9,7 +9,10 @@ use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
 
-/** One thing an owner did to the tenancies on their lot, kept for the Admin Team to check. */
+/**
+ * One thing an owner did to the tenancies on their lot, or a resident recorded for themselves (a move-out,
+ * a stay), kept for the Admin Team to check. owner_contact_id is whoever did it.
+ */
 class OwnerChange extends Model
 {
     use RecordsAudit;
@@ -20,6 +23,7 @@ class OwnerChange extends Model
         'moved_out' => 'Moved someone out',
         'withdrew' => 'Withdrew a stay or a managing agent record',
         'moved_self_out' => 'Recorded their own move-out',
+        'declared_stay' => 'Recorded their own stay',
         'managing_agent' => 'Changed a managing agent',
         'owner_agent' => "Changed an owner's agent",
         'added_agency' => 'Added an agency',

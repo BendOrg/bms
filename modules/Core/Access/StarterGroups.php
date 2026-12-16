@@ -60,6 +60,7 @@ final class StarterGroups
         'manage-own-tenancies' => [self::RESIDENTS],
         'record-own-move-out' => [self::RESIDENTS],
         'edit-register' => [self::FINANCE, self::ADMIN],
+        'manage-groups' => [self::FINANCE, self::ADMIN],
         'record-signatures' => [self::FINANCE, self::ADMIN],
         'view-contacts' => [self::FINANCE, self::BOOKKEEPERS, self::ADMIN, self::AUDITORS],
         'add-contacts' => [self::FINANCE, self::ADMIN],

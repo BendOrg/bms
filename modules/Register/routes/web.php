@@ -8,6 +8,7 @@ use Modules\Register\Http\Controllers\ComingsAndGoingsController;
 use Modules\Register\Http\Controllers\ContactController;
 use Modules\Register\Http\Controllers\ContactLoginController;
 use Modules\Register\Http\Controllers\FinalAccountController;
+use Modules\Register\Http\Controllers\GroupController;
 use Modules\Register\Http\Controllers\HouseholdAgentController;
 use Modules\Register\Http\Controllers\HouseholdController;
 use Modules\Register\Http\Controllers\LotController;
@@ -59,6 +60,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/register/lot-owners/{owner}/withdraw', [WithdrawController::class, 'owner'])->whereNumber('owner');
     Route::post('/register/info-packs/{row}/withdraw', [WithdrawController::class, 'infoPack'])->whereNumber('row');
     Route::post('/register/signatures/{signature}/withdraw', [WithdrawController::class, 'signature'])->whereNumber('signature');
+    Route::post('/register/lots/{lot}/withdraw', [WithdrawController::class, 'lot'])->whereNumber('lot');
+    Route::post('/register/households/{household}/withdraw', [WithdrawController::class, 'household'])->whereNumber('household');
     Route::get('/register/households/{household}/edit', [HouseholdController::class, 'edit'])->whereNumber('household');
     Route::patch('/register/households/{household}/edit', [HouseholdController::class, 'update'])->whereNumber('household');
     Route::post('/register/households/{household}/signatures', [HouseholdController::class, 'signature'])->whereNumber('household');
@@ -110,4 +113,13 @@ Route::middleware('auth')->group(function () {
     Route::post('/my-lots/{lot}/stays/{occupancy}/withdraw', [OwnerTenancyController::class, 'withdraw'])->whereNumber(['lot', 'occupancy']);
 
     Route::get('/register/role-help', [OccupancyController::class, 'roleHelp']);
+
+    // Community groups: focus groups, teams and committees, and their convenors (#186).
+    Route::get('/register/groups', [GroupController::class, 'index']);
+    Route::post('/register/groups', [GroupController::class, 'store']);
+    Route::get('/register/groups/{communityGroup}', [GroupController::class, 'show'])->whereNumber('communityGroup');
+    Route::patch('/register/groups/{communityGroup}', [GroupController::class, 'rename'])->whereNumber('communityGroup');
+    Route::post('/register/groups/{communityGroup}/withdraw', [GroupController::class, 'withdraw'])->whereNumber('communityGroup');
+    Route::post('/register/groups/{communityGroup}/convenors', [GroupController::class, 'addConvenor'])->whereNumber('communityGroup');
+    Route::post('/register/groups/{communityGroup}/convenors/{contact}/stand-down', [GroupController::class, 'standDown'])->whereNumber(['communityGroup', 'contact']);
 });

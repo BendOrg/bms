@@ -157,6 +157,18 @@ it('gives a house-sitter nothing', function () {
     expect(app(HouseholdHours::class)->for(hhPeriod(), $sitter))->toBe([]);
 });
 
+it('gives an "other" stay with an expected end nothing, but an "other" home its household (#180)', function () {
+    [, , $back] = hhScene();
+    $stayer = hhPerson('Olga');
+    Occupancy::factory()->create(['contact_id' => $stayer->id, 'household_id' => $back->id, 'role' => 'other', 'moved_in' => '2027-01-05', 'expected_until' => '2027-03-01']);
+    $living = hhPerson('Otto');
+    hhLives($living, $back, 'other', '2027-01-05');
+
+    expect(app(HouseholdHours::class)->for(hhPeriod(), $stayer))->toBe([])
+        ->and(app(HouseholdHours::class)->for(hhPeriod(), $stayer, $back->lot_id))->toBe([])
+        ->and(array_keys(hhFigures($living)))->toBe(['Back']);
+});
+
 it('leaves lines with nothing owed and nothing done out of the people, but keeps the household', function () {
     [$lot, , $back] = hhScene();
     hhLives(hhPerson('Hugo', 'house-sitters'), $back, 'house_sitter', '2027-01-05');
