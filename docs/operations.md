@@ -269,7 +269,7 @@ On a new server, set the account up as in `docs/new-cpanel-account.md`, let the 
 
 ## When the audit chain check reports a break
 
-The Audit trail page (Admin) checks the chain of fingerprints each time someone opens it, and `$PHP current/artisan bms:audit-check` checks the whole chain over SSH. A break reads `Chain broken at entry N` with a reason: an entry missing or out of order, a link to the previous entry that does not match, an entry changed after it was written, or a trail that does not end where its record of the end says.
+The Audit trail page (Admin) checks the entries written since the last check each time someone opens it, and says when the whole chain was last checked and what that found; `$PHP current/artisan bms:audit-check` checks the whole chain over SSH (it never starts from the last check). While the last check of the whole chain found a break, the page checks the whole chain each time it opens. A break reads `Chain broken at entry N` with a reason: an entry missing or out of order, a link to the previous entry that does not match, an entry changed after it was written, or a trail that does not end where its record of the end says.
 
 BMS itself never changes an entry, so a break means someone changed the database directly, or a restore went wrong. Do this:
 
