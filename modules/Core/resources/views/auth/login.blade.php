@@ -1,7 +1,7 @@
 @extends('core::layouts.guest')
 @section('title', 'Log in')
 @section('content')
-    <h2 class="mb-4 text-lg font-semibold text-bend-teal-dark">Log in</h2>
+    <x-card-title class="mb-4">Log in</x-card-title>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
     @endif

@@ -43,9 +43,9 @@
     $text = $type === 'textarea' && $slot->isEmpty() ? (string) $value : $slot;
 @endphp
 <div class="{{ \Illuminate\Support\Arr::toCssClasses(array_filter(['flex flex-col gap-1 text-sm', 'w-full' => $full, $wrapper])) }}">
-    @if ($label !== null)<label for="{{ $id }}">{{ $label }}@if ($optional) <span class="text-bend-soft">(optional)</span>@endif</label>@endif
-    @if ($personalNote)<span id="{{ $id }}-hint" class="text-xs text-bend-soft">Don't name people here; it stays after they leave.</span>@endif
-    @if ($help !== null)<span id="{{ $id }}-help" class="text-xs text-bend-soft">{{ $help }}</span>@endif
-    @if ($error)<span id="{{ $id }}-error" class="font-semibold text-red-700">{{ $error }}</span>@endif
+    @if ($label !== null)<label for="{{ $id }}">{{ $label }}@if ($optional) <span class="text-muted">(optional)</span>@endif</label>@endif
+    @if ($personalNote)<span id="{{ $id }}-hint" class="text-xs text-muted">Don't name people here; it stays after they leave.</span>@endif
+    @if ($help !== null)<span id="{{ $id }}-help" class="text-xs text-muted">{{ $help }}</span>@endif
+    @if ($error)<span id="{{ $id }}-error" class="font-semibold text-danger">{{ $error }}</span>@endif
     <x-input :type="$type" :name="$name" :invalid="(bool) $error" :full="$full" :attributes="$control">{{ $text }}</x-input>
 </div>

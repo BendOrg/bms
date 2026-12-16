@@ -6,10 +6,10 @@
     <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
         <a href="{{ route('wh.periods.unapproved', $period->key(), false) }}">&larr; Hours on unapproved tasks</a>
     </p>
-    <p class="mb-4 max-w-3xl text-sm text-bend-soft">{{ $task->project->group->label() }}: {{ $task->project->name }}. The entries that count in this period, and the withdrawn ones struck through. This page is for staff only; the GM reports name nobody.</p>
+    <x-help class="mb-4 max-w-3xl">{{ $task->project->group->label() }}: {{ $task->project->name }}. The entries that count in this period, and the withdrawn ones struck through. This page is for staff only; the GM reports name nobody.</x-help>
 
     @if ($entries->isEmpty())
-        <p class="text-sm text-bend-soft">No hours on this task count in this period.</p>
+        <x-empty>No hours on this task count in this period.</x-empty>
     @else
         <x-table>
             <thead>

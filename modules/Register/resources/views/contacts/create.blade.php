@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Add a contact')
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="{{ route('register.contacts.index', [], false) }}">Contacts</a> › Add a contact</p>
+    <x-breadcrumb :trail="[['Contacts', route('register.contacts.index', [], false)]]">Add a contact</x-breadcrumb>
     <x-page-heading>Add a contact</x-page-heading>
 
     <x-flash-messages />
@@ -22,11 +22,11 @@
                 <input type="hidden" name="confirm_duplicate" value="1">
             @endif
             @include('register::contacts._fields', ['contact' => null])
-            <p class="text-sm text-bend-soft">A new contact has no log-in. Give them one on their page once they are added.</p>
-            <div class="flex gap-2">
+            <x-help>A new contact has no log-in. Give them one on their page once they are added.</x-help>
+            <x-form-actions>
                 <x-button>{{ session('namesakes') ? 'Add anyway' : 'Add' }}</x-button>
-                <a href="{{ route('register.contacts.index', [], false) }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
-            </div>
+                <x-button :href="route('register.contacts.index', [], false)" variant="secondary">Cancel</x-button>
+            </x-form-actions>
         </form>
     </x-card>
 @endsection

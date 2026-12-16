@@ -43,24 +43,24 @@
             <x-slot:actions>
                 <x-dialog :id="$signDialog" title="Record a signature">
                     @if ($signable->isEmpty())
-                        <p class="text-sm text-bend-soft">There is no accepted version of the Electricity Agreement to sign yet.
-                            An officer enters it under @can('see-policies')<a href="{{ route('core.policies.index', [], false) }}">Policies</a>@else Policies @endcan.</p>
+                        <x-help>There is no accepted version of the Electricity Agreement to sign yet.
+                            An officer enters it under @can('see-policies')<a href="{{ route('core.policies.index', [], false) }}">Policies</a>@else Policies @endcan.</x-help>
                         <x-button type="button" variant="secondary" size="sm" data-dialog-close class="mt-3">Close</x-button>
                     @else
                         <form method="POST" action="{{ route('register.households.signatures.store', $household->id, false) }}" class="flex flex-col gap-3">
                             @csrf
                             <input type="hidden" name="dialog" value="{{ $signDialog }}">
-                            <p class="text-sm text-bend-soft">{{ $card->payer ? 'Signed by '.$card->payer->contact->name.', who receives the household bills.' : 'Nobody here receives the household bills yet, so nobody can sign.' }}</p>
+                            <x-help>{{ $card->payer ? 'Signed by '.$card->payer->contact->name.', who receives the household bills.' : 'Nobody here receives the household bills yet, so nobody can sign.' }}</x-help>
                             <x-field label="Version signed" type="select" name="policy_version_id" required full :error="null">
                                 @foreach ($signable as $version)
                                     <option value="{{ $version->id }}">{{ $version->policy->title }} v{{ $version->number }}, in effect from @date($version->in_effect_from)</option>
                                 @endforeach
                             </x-field>
                             <x-field label="Signed on" type="date" name="signed_on" required :error="null" :old="false" />
-                            <div class="flex gap-2">
+                            <x-form-actions>
                                 <x-button size="sm">Record</x-button>
                                 <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
-                            </div>
+                            </x-form-actions>
                         </form>
                     @endif
                 </x-dialog>
@@ -120,10 +120,10 @@
                         @csrf
                         <input type="hidden" name="dialog" value="{{ $packDialog }}">
                         <x-field label="Info pack given on" type="date" name="info_pack_given_on" required :error="null" :old="false" />
-                        <div class="flex gap-2">
+                        <x-form-actions>
                             <x-button size="sm">Record</x-button>
                             <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
-                        </div>
+                        </x-form-actions>
                     </form>
                 </x-dialog>
             </x-slot:actions>
@@ -136,12 +136,12 @@
     @forelse ($card->occupancies as $occupancy)
         @include('register::lots._resident', ['occupancy' => $occupancy])
     @empty
-        <p class="text-sm text-bend-soft">{{ $history ? 'Nobody has lived here yet.' : 'Nobody lives here now.' }}</p>
+        <x-help>{{ $history ? 'Nobody has lived here yet.' : 'Nobody lives here now.' }}</x-help>
     @endforelse
 </div>
 
 @can('edit-register')
     <p class="mt-4 print:hidden">
-        <a href="{{ route('register.households.move-in', $household->id, false) }}" class="inline-flex items-center rounded-lg border border-transparent bg-bend-orange px-3 py-1.5 text-sm font-semibold text-white hover:bg-bend-orange-dark no-underline">Someone is moving in</a>
+        <x-button :href="route('register.households.move-in', $household->id, false)">Someone is moving in</x-button>
     </p>
 @endcan

@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', $policy->title)
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="{{ route('core.policies.index', [], false) }}">Policies</a> › {{ $policy->title }}</p>
+    <x-breadcrumb :trail="[['Policies', route('core.policies.index', [], false)]]">{{ $policy->title }}</x-breadcrumb>
     <x-page-heading>{{ $policy->title }}</x-page-heading>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
@@ -9,7 +9,7 @@
     @if ($errors->any() && old('form') === null)
         <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
-    @if ($policy->description !== '')<p class="mb-3 text-sm text-bend-soft">{{ $policy->description }}</p>@endif
+    @if ($policy->description !== '')<x-help class="mb-3">{{ $policy->description }}</x-help>@endif
     <p class="mb-4 text-sm">
         @if ($inForce)
             In force: <strong>Version {{ $inForce->number }}</strong>, from @date($inForce->in_effect_from).
@@ -21,7 +21,7 @@
         @endif
     </p>
 
-    <p class="mt-4 mb-3 text-sm print:hidden"><button type="button" data-sections-toggle class="text-bend-teal underline">Open all</button></p>
+    <p class="mt-4 mb-3 text-sm print:hidden"><x-link data-sections-toggle>Open all</x-link></p>
 
     @can('draft-policies')
         @php($editFailed = $errors->any() && old('form') === 'edit')
@@ -46,9 +46,9 @@
         <x-collapsible-section tone="orange" id="new-draft" :open="$draftFailed">
             <x-slot:heading>New draft</x-slot:heading>
             @if ($hasDraft && ! $draftFailed)
-                <p class="text-sm text-bend-soft">This policy already has a draft. Withdraw or review it before entering another.</p>
+                <x-help>This policy already has a draft. Withdraw or review it before entering another.</x-help>
             @else
-                @if ($inForce)<p class="mb-3 text-sm text-bend-soft">The values start as version {{ $inForce->number }}, which is in force today. Change what is changing.</p>@endif
+                @if ($inForce)<x-help class="mb-3">The values start as version {{ $inForce->number }}, which is in force today. Change what is changing.</x-help>@endif
                 @include('core::policies._draft-form', ['failed' => $draftFailed])
             @endif
         </x-collapsible-section>
@@ -57,7 +57,7 @@
     <x-collapsible-section tone="leaf" id="versions" :summary="$versions->count().' '.Str::plural('version', $versions->count())">
         <x-slot:heading>Versions</x-slot:heading>
         @if ($versions->isEmpty())
-            <p class="text-sm text-bend-soft">No versions yet.</p>
+            <x-empty>No versions yet.</x-empty>
         @else
             <x-table>
                 <thead><tr><th>Version</th><th>Status</th><th>Adopted</th><th>In effect from</th><th>Accepted</th><th>Entered by</th><th>Reviewed by</th><th>Decision</th><th></th></tr></thead>

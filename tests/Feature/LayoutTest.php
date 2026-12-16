@@ -101,7 +101,7 @@ it('renders the flash as a div that can hold a list, with a role that fits its k
 
     expect($status)->toStartWith('<div')->toContain('role="status"')
         ->and($warn)->toStartWith('<div')->not->toContain('role=')
-        ->and($error)->toContain('role="alert"')->toContain('border-red-700')->toMatch('/<div[^>]*>\s*<ul><li>One<\/li><\/ul>\s*<\/div>/')
+        ->and($error)->toContain('role="alert"')->toContain('border-danger')->toMatch('/<div[^>]*>\s*<ul><li>One<\/li><\/ul>\s*<\/div>/')
         ->and($chosen)->toContain('role="alert"')->and(substr_count($chosen, 'role='))->toBe(1);
 });
 
@@ -122,15 +122,15 @@ it('renders the field with label, field classes and error', function () {
     $html = Blade::render('<x-field label="Name" name="name" value="Ann" error="Too short" />');
 
     expect($html)->toContain('Name')->toContain('name="name"')->toContain('value="Ann"')
-        ->toContain('rounded-lg border bg-white px-2 py-1 text-base')->toContain('Too short');
+        ->toContain('rounded-lg border bg-surface px-2 py-1 text-base')->toContain('Too short');
 
     expect(Blade::render('<x-field type="select" name="x"><option>a</option></x-field>'))->toContain('<select')->toContain('<option>a</option>');
     expect(Blade::render('<x-field type="textarea" name="x">hi</x-field>'))->toContain('<textarea')->toContain('hi</textarea>');
 });
 
 it('offers the bare input, select and textarea the field wraps', function () {
-    expect(Blade::render('<x-input name="a" value="1" />'))->toContain('<input type="text" name="a"')->toContain('value="1"')->toContain('border-bend-field')
-        ->and(Blade::render('<x-input name="a" invalid />'))->toContain('border-red-700')->not->toContain('border-bend-field')
+    expect(Blade::render('<x-input name="a" value="1" />'))->toContain('<input type="text" name="a"')->toContain('value="1"')->toContain('border-field-border')
+        ->and(Blade::render('<x-input name="a" invalid />'))->toContain('border-danger')->not->toContain('border-field-border')
         ->and(Blade::render('<x-select name="b"><option>x</option></x-select>'))->toContain('<select name="b"')->toContain('<option>x</option></select>')
         ->and(Blade::render('<x-textarea name="c" rows="2">hi</x-textarea>'))->toContain('<textarea name="c"')->toContain('rows="2"')->toContain('>hi</textarea>');
 });
@@ -146,9 +146,9 @@ it('ties the label, note, help and error to the field and marks an invalid field
         ->toContain('aria-describedby="'.$id.'-hint '.$id.'-help '.$id.'-error"')
         ->toContain('aria-invalid="true"')
         ->toContain('id="'.$id.'-hint"')
-        ->toContain('<span id="'.$id.'-help" class="text-xs text-bend-soft">One line</span>')
+        ->toContain('<span id="'.$id.'-help" class="text-xs text-muted">One line</span>')
         ->toContain('<span id="'.$id.'-error"')
-        ->toContain('border-red-700')->not->toContain('border-bend-field')
+        ->toContain('border-danger')->not->toContain('border-field-border')
         // The error and hint sit outside the label, so they are not part of the field's name.
         ->not->toMatch('/<label[^>]*>[^<]*<span/');
 });
@@ -180,10 +180,10 @@ it('takes the error from the form errors and the value from the old input', func
 it('leaves a valid field without aria-invalid, keeps a chosen id and an own describedby, and says optional', function () {
     $html = Blade::render('<x-field label="Phone" name="phone" id="the-phone" aria-describedby="phone-note" optional />');
 
-    expect($html)->toContain('<label for="the-phone">Phone <span class="text-bend-soft">(optional)</span></label>')
+    expect($html)->toContain('<label for="the-phone">Phone <span class="text-muted">(optional)</span></label>')
         ->toContain('id="the-phone"')
         ->toContain('aria-describedby="phone-note"')
-        ->toContain('border-bend-field')
+        ->toContain('border-field-border')
         ->toContain('pointer-coarse:min-h-11')
         ->not->toContain('aria-invalid');
 });

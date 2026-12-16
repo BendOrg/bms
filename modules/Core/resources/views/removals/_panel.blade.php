@@ -20,12 +20,12 @@
                 </ul>
             </div>
         @else
-            <p class="text-bend-soft">Nothing stops a removal now.</p>
+            <x-empty size="base">Nothing stops a removal now.</x-empty>
         @endif
 
         @if ($request)
             <p><b>Request #{{ $request->id }}:</b> {{ $labels[$request->status] ?? $request->status }}. How asked: {{ \Modules\Core\Models\RemovalRequest::HOW[$request->asked_how] ?? $request->asked_how }}, @date($request->asked_at->timezone(config('app.timezone'))).</p>
-            <div class="flex flex-wrap items-end gap-3">
+            <x-form-row>
                 @if ($request->status === 'asked')
                     <form method="POST" action="{{ route('core.removals.prepare', $request->id, false) }}">@csrf<x-button>Prepare</x-button></form>
                 @endif
@@ -41,7 +41,7 @@
                         <x-button variant="secondary">Withdraw</x-button>
                     </form>
                 @endif
-            </div>
+            </x-form-row>
         @else
             <form method="POST" action="{{ route('core.removals.ask-for', $person->id, false) }}" class="flex flex-wrap items-end gap-2">
                 @csrf

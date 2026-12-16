@@ -2,7 +2,7 @@
 <div>
     <div class="cf-turnstile" data-sitekey="{{ config('bms.turnstile_site_key') }}" data-language="en-AU"></div>
     @error(\Modules\Core\Security\Turnstile::FIELD)
-        <p class="mt-1 text-sm text-red-700">{{ $message }}</p>
+        <p class="mt-1 text-sm text-danger">{{ $message }}</p>
     @enderror
 </div>
 @once

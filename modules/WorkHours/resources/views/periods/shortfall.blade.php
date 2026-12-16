@@ -8,17 +8,17 @@
 
     <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
         <a href="{{ route('wh.periods.show', $period->key(), false) }}">&larr; Overview</a>
-        <button type="button" data-print class="cursor-pointer rounded-lg border border-bend-teal px-2.5 py-1 text-bend-teal-dark hover:bg-white print:hidden">Print</button>
+        <x-button type="button" variant="outline" size="sm" data-print class="print:hidden">Print</x-button>
     </p>
 
     @include('workhours::periods._billed')
 
     @if (! $billingOn)
-        <p class="max-w-3xl text-sm text-bend-soft">Billing is switched off, so there is nothing to invoice for this period.</p>
+        <x-help class="max-w-3xl">Billing is switched off, so there is nothing to invoice for this period.</x-help>
     @elseif ($lines === [])
-        <p class="max-w-3xl text-sm text-bend-soft">Nobody is short this period, so there is nothing to invoice.</p>
+        <x-help class="max-w-3xl">Nobody is short this period, so there is nothing to invoice.</x-help>
     @else
-        <p class="mb-4 max-w-3xl text-sm text-bend-soft">Work from this list when entering invoices. Each line is one invoice.</p>
+        <x-help class="mb-4 max-w-3xl">Work from this list when entering invoices. Each line is one invoice.</x-help>
         <x-table>
             <thead>
                 <tr><th>Bill to</th><th>Lot</th><th class="text-right">Hours</th><th class="text-right">Amount</th><th>Pays in</th><th>Description</th></tr>
@@ -36,10 +36,10 @@
                 @endforeach
             </tbody>
             <tfoot>
-                <tr class="text-lg font-bold">
-                    <td class="px-3 py-2" colspan="2">Total</td>
-                    <td class="px-3 py-2 text-right tabular-nums">@hours($hours)</td>
-                    <td class="px-3 py-2 text-right tabular-nums">@money($amount)</td>
+                <tr>
+                    <td colspan="2">Total</td>
+                    <td class="text-right tabular-nums">@hours($hours)</td>
+                    <td class="text-right tabular-nums">@money($amount)</td>
                     <td></td>
                     <td></td>
                 </tr>

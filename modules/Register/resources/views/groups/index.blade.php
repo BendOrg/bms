@@ -2,14 +2,14 @@
 @section('title', 'Community groups')
 @section('content')
     <x-page-heading>Community groups</x-page-heading>
-    <p class="mb-4 max-w-3xl text-sm text-bend-soft">Focus groups, teams and committees. People tick the groups they belong to on their own details; here you add a group, rename it, withdraw it, and name its convenors.</p>
+    <x-help class="mb-4 max-w-3xl">Focus groups, teams and committees. People tick the groups they belong to on their own details; here you add a group, rename it, withdraw it, and name its convenors.</x-help>
 
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
     @endif
 
     @if ($groups->isEmpty())
-        <p class="mb-6 text-sm text-bend-soft">No groups yet.</p>
+        <x-empty class="mb-6">No groups yet.</x-empty>
     @else
         <x-table class="mb-6">
             <thead><tr><th>Group</th><th>Kind</th><th>Members</th><th>Convenors</th></tr></thead>

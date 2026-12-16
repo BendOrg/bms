@@ -2,7 +2,7 @@
 @section('title', 'Policies')
 @section('content')
     <x-page-heading>Policies</x-page-heading>
-    <p class="mb-6 text-sm text-bend-soft">Each policy is a numbered set of versions. A new version is entered as a draft, reviewed by someone else, and takes effect on its date. Nothing is edited or deleted: a wrong version is withdrawn with a reason.</p>
+    <x-help class="mb-6">Each policy is a numbered set of versions. A new version is entered as a draft, reviewed by someone else, and takes effect on its date. Nothing is edited or deleted: a wrong version is withdrawn with a reason.</x-help>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
     @endif
@@ -15,14 +15,14 @@
             @php($policy = $row['policy'])
             <x-card :tone="$policy->kind === 'document' ? 'amber' : 'teal'" id="policy-{{ $policy->key }}">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
-                    <h2 class="text-lg font-semibold text-bend-teal-dark"><a href="{{ route('core.policies.show', $policy->key, false) }}" class="text-inherit">{{ $policy->title }}</a></h2>
+                    <x-card-title><a href="{{ route('core.policies.show', $policy->key, false) }}" class="text-inherit">{{ $policy->title }}</a></x-card-title>
                     @if ($policy->kind === 'settings')
                         <x-badge kind="muted">{{ $modules[$policy->module]->name ?? ucfirst((string) $policy->module) }}</x-badge>
                     @else
                         <x-badge kind="muted">document</x-badge>
                     @endif
                 </div>
-                @if ($policy->description !== '')<p class="mt-1 text-sm text-bend-soft">{{ $policy->description }}</p>@endif
+                @if ($policy->description !== '')<x-help class="mt-1">{{ $policy->description }}</x-help>@endif
                 <ul class="mt-2 text-sm">
                     <li>
                         @if ($row['inForce'])
@@ -46,7 +46,7 @@
         @php($failed = $errors->any() && old('form') === 'new-policy')
         <x-collapsible-section tone="amber" id="new-policy" :open="$failed">
             <x-slot:heading>New policy</x-slot:heading>
-            <p class="mb-3 text-sm text-bend-soft">For a policy that is a document, such as the pet policy. Give it a title and say who signs it; its first version is entered as a draft with the file.</p>
+            <x-help class="mb-3">For a policy that is a document, such as the pet policy. Give it a title and say who signs it; its first version is entered as a draft with the file.</x-help>
             <form method="POST" action="{{ route('core.policies.store', [], false) }}" @if ($failed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
                 @csrf
                 <input type="hidden" name="form" value="new-policy">
