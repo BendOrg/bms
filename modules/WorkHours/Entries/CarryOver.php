@@ -48,9 +48,9 @@ class CarryOver
     }
 
     /**
-     * The person owes a lot's vacant-lot hours in the period, by the calculator's own owner rule
-     * (an owner on the period's last day, as wh.vacant_lot_owners_owing picks them, #209), and has no
-     * stay of their own on that lot in the period.
+     * The person owes some of a lot's vacant-lot hours in the period, by the calculator's own owner
+     * rule (they owned it on a day it was without residents, as wh.vacant_lot_owners_owing picks the
+     * owners of that day, #209), and has no stay of their own on that lot in the period.
      */
     private function ownsVacantLotAwayFrom(int $personId, Period $worked, WorkHoursRules $rules): bool
     {
