@@ -402,7 +402,8 @@ final class ObligationCalculator
      * each household's short is shared among its members who are short themselves, in
      * proportion to their own short, the rounding remainder going to the last. The hours that
      * covered a housemate ('lent') come from the members with hours to spare, in proportion to
-     * their spare hours, so the same hours are not spent again on a vacant lot (#197).
+     * their spare hours, so the same hours are not spent again on a vacant lot (#197). A member
+     * who owes nothing counts all their done hours there, as spare (#197, ruled 17 Dec 2026).
      *
      * @return list<array{id: int, household: int, owed: Hours, done: Hours, short: Hours, notes: list<Note>, billed: Hours, lent: Hours}>
      */
@@ -420,6 +421,10 @@ final class ObligationCalculator
                     $done = $done->share($onLot->hundredths, $overall->hundredths);
                     $notes[] = Note::owedOnAnotherLot();
                 }
+            } elseif ($this->rules->householdOffset && ! $this->owe($f, $personId)[0]->isPositive() && $this->lastLot($f, $personId) === $lot->id) {
+                // Someone who owes nothing (exempt, or in a role that owes no hours) still counts
+                // towards their housemates when hours are shared, on the lot they lived on last (#197).
+                $done = $this->doneBy($f, $personId);
             }
             $short = $nobodyShort ? Hours::zero() : $onLot->minus($done)->atLeastZero();
             $rows[] = ['id' => $personId, 'household' => $householdId, 'owed' => $onLot, 'done' => $done, 'short' => $short, 'notes' => $notes, 'billed' => $short, 'lent' => Hours::zero()];
@@ -553,6 +558,25 @@ final class ObligationCalculator
         }
 
         return array_map(fn ($stay): int => $stay->householdId, $latest);
+    }
+
+    /**
+     * The lot the person lived on last in the period (the stay that started latest), or null.
+     */
+    private function lastLot(PeriodFacts $f, int $personId): ?int
+    {
+        $period = $f->period;
+        $last = null;
+        foreach ($f->stays as $stay) {
+            if ($stay->personId !== $personId || $stay->from > $period->end || ($stay->to !== null && $stay->to < $period->start)) {
+                continue;
+            }
+            if ($last === null || $stay->from >= $last->from) {
+                $last = $stay;
+            }
+        }
+
+        return $last?->lotId;
     }
 
     /**

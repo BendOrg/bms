@@ -481,6 +481,58 @@ it('spends an owner\'s spare hours once: on the household offset, not again on t
         ->and(ovLot($o, 20)->short)->toBe(0.0);
 });
 
+it('counts the hours of a housemate who owes nothing towards the household when hours are shared (#197)', function (string $how) {
+    $f = FactsBuilder::halfYear()->person(1)->person(2)
+        ->stay(1, 20, $how === 'role' ? 'house_sitter' : 'owner', '2020-01-01')
+        ->stay(2, 20, 'owner', '2020-01-01')
+        ->owner(20, 2, '2020-01-01')
+        ->done(1, 10)->done(2, 14);
+    if ($how === 'exempt') {
+        $f->exemption(1, '2020-01-01', null, 1.0, 'GM 1/2020');
+    }
+    $f = $f->build();
+
+    $on = ovLot(ovCalculator(['householdOffset' => true])->overview($f), 20);
+    $off = ovLot(ovCalculator()->overview($f), 20);
+
+    expect([$on->owed, $on->done, $on->short])->toBe([24.0, 24.0, 0.0])
+        ->and(ovPeople($on, 1)[0]->done)->toBe(10.0)
+        ->and($off->short)->toBe(10.0)
+        ->and(ovPeople($off, 1)[0]->done)->toBe(0.0);
+})->with(['exempt', 'role']);
+
+it('spends the spare hours of an exempt owner of a vacant lot once (#197)', function () {
+    $f = FactsBuilder::halfYear()->person(1)->person(2)
+        ->stay(1, 20, 'owner', '2020-01-01')
+        ->stay(2, 20, 'owner', '2020-01-01')
+        ->owner(20, 2, '2020-01-01')
+        ->lot(10)->owner(10, 1, '2020-01-01')
+        ->exemption(1, '2020-01-01', null, 1.0, 'GM 1/2020')
+        ->done(1, 30)->done(2, 14)->build();
+
+    $o = ovCalculator(['householdOffset' => true])->overview($f);
+    $t = $o->totals();
+
+    // 10 of person 1's 30 hours cover person 2; the other 20 go to the vacant lot's 24.
+    expect(ovLot($o, 20)->short)->toBe(0.0)
+        ->and([ovLot($o, 10)->owed, ovLot($o, 10)->done, ovLot($o, 10)->short])->toBe([24.0, 20.0, 4.0])
+        ->and([$t['owed'], $t['done'], $t['short']])->toBe([48.0, 44.0, 4.0]);
+});
+
+it('counts the hours of someone who owes nothing on one lot only when they moved (#197)', function () {
+    $f = FactsBuilder::halfYear()->person(1)->person(2)->person(3)
+        ->stay(1, 20, 'house_sitter', '2020-01-01', '2026-09-30')
+        ->stay(1, 30, 'house_sitter', '2026-10-01')
+        ->stay(2, 20, 'owner', '2020-01-01')->owner(20, 2, '2020-01-01')
+        ->stay(3, 30, 'owner', '2020-01-01')->owner(30, 3, '2020-01-01')
+        ->done(1, 10)->done(2, 14)->done(3, 14)->build();
+
+    $o = ovCalculator(['householdOffset' => true])->overview($f);
+
+    expect(ovLot($o, 20)->short)->toBe(10.0)
+        ->and(ovLot($o, 30)->short)->toBe(0.0);
+});
+
 it('gives each line a bill mode to branch on, apart from the words shown (#205)', function () {
     $f = FactsBuilder::halfYear()->person(1)->person(5)->stay(1, 10, 'tenant', '2020-01-01')->owner(10, 5, '2015-01-01')->build();
 
