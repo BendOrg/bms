@@ -4,9 +4,12 @@
      The label is tied to the control by id (pass `id` to choose it); the notes and the error are tied by
      aria-describedby, so they are read with the control but are not part of its name. An error marks it aria-invalid.
      - error: by default the form's error for `name` (`values[rate]` reads `values.rate`), from the error bag `bag`.
-       A page that shows the error elsewhere, or has two forms with the same field, passes its own, null included.
+       A page that shows the error elsewhere passes its own, null included.
      - value: by default the old input for `name`, else `value`; `:old="false"` keeps `value` as given. Passwords and
        files never refill. A textarea takes its slot if there is one, else the same value.
+     - returned: whether this field's form is the one that came back refused (default true). A page with several
+       forms, or a dialog that reopens, passes its own test (`:returned="$failed"`): when false the field shows
+       no error and keeps `value`, so the errors and old input of another form stay out of it.
      - help: a short line under the label.
      - required and optional (#215): a required field carries `required`; an optional one says so, either in its
        label text or with `optional`, which adds "(optional)" to the label. Unmarked fields are not flagged either way.
@@ -17,13 +20,13 @@
     $errorGiven = $attributes->has('error');
 @endphp
 @props(['label' => null, 'name', 'type' => 'text', 'error' => null, 'bag' => 'default', 'value' => null, 'old' => true,
-    'full' => false, 'wrapper' => '', 'help' => null, 'personalNote' => false, 'optional' => false])
+    'full' => false, 'wrapper' => '', 'help' => null, 'personalNote' => false, 'optional' => false, 'returned' => true])
 @php
     $key = trim(str_replace(['[]', '[', ']'], ['', '.', ''], $name), '.');
     if (! $errorGiven) {
-        $error = isset($errors) ? $errors->getBag($bag)->first($key) : null;
+        $error = $returned && isset($errors) ? $errors->getBag($bag)->first($key) : null;
     }
-    $refills = $old && ! in_array($type, ['password', 'file', 'select'], true) && request()->hasSession();
+    $refills = $returned && $old && ! in_array($type, ['password', 'file', 'select'], true) && request()->hasSession();
     if ($refills) {
         $value = old($key, $value);
     }

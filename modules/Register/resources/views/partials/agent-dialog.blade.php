@@ -19,7 +19,7 @@
         @if ($unlisted)
             <x-help>Now: {{ $current->name }}. It is no longer on the list: choose an agency, or No agent.</x-help>
         @endif
-        <x-field label="Agency" type="select" name="agency" :error="$reopen ? $bag->first('agency') : null" full>
+        <x-field label="Agency" type="select" name="agency" :bag="$errorBag ?? 'default'" :returned="$reopen" full>
             @if ($unlisted)
                 <option value="unlisted" @selected($chosen === 'unlisted')>Choose…</option>
             @endif
@@ -31,19 +31,19 @@
         </x-field>
         <x-fieldset legend="New agency">
             <x-help>Only for "New agency…" above.</x-help>
-            <x-field label="Agency name" name="agency_name" maxlength="120" :value="$value('agency_name')" :error="$reopen ? $bag->first('agency_name') : null" full :old="false" />
+            <x-field label="Agency name" name="agency_name" maxlength="120" full :bag="$errorBag ?? 'default'" :returned="$reopen" />
             <div class="flex flex-wrap gap-2">
-                <x-field label="Contact first name" name="agency_first_name" maxlength="100" :value="$value('agency_first_name')" :error="$reopen ? $bag->first('agency_first_name') : null" :old="false" />
-                <x-field label="Contact last name" name="agency_last_name" maxlength="100" :value="$value('agency_last_name')" :error="$reopen ? $bag->first('agency_last_name') : null" :old="false" />
+                <x-field label="Contact first name" name="agency_first_name" maxlength="100" :bag="$errorBag ?? 'default'" :returned="$reopen" />
+                <x-field label="Contact last name" name="agency_last_name" maxlength="100" :bag="$errorBag ?? 'default'" :returned="$reopen" />
             </div>
-            <x-field label="Service address" name="agency_service_address" maxlength="500" :value="$value('agency_service_address')" :error="$reopen ? $bag->first('agency_service_address') : null" full :old="false" />
+            <x-field label="Service address" name="agency_service_address" maxlength="500" full :bag="$errorBag ?? 'default'" :returned="$reopen" />
             <div class="flex flex-wrap gap-2">
-                <x-field label="Phone" name="agency_phone" maxlength="50" :value="$value('agency_phone')" :error="$reopen ? $bag->first('agency_phone') : null" :old="false" />
-                <x-field label="Email" type="email" name="agency_email" maxlength="255" :value="$value('agency_email')" :error="$reopen ? $bag->first('agency_email') : null" :old="false" />
+                <x-field label="Phone" name="agency_phone" maxlength="50" :bag="$errorBag ?? 'default'" :returned="$reopen" />
+                <x-field label="Email" type="email" name="agency_email" maxlength="255" :bag="$errorBag ?? 'default'" :returned="$reopen" />
             </div>
         </x-fieldset>
         @if ($date !== null)
-            <x-field label="Applies from" type="date" name="applies_from" required :value="$value('applies_from', $date)" :error="$reopen ? $bag->first('applies_from') : null" :old="false" />
+            <x-field label="Applies from" type="date" name="applies_from" required :value="$date" :bag="$errorBag ?? 'default'" :returned="$reopen" />
         @endif
         <x-form-actions>
             <x-button size="sm">Save</x-button>
