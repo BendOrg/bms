@@ -496,10 +496,9 @@ final class ObligationCalculator
             [$onLot, , $notes] = $this->owe($f, $personId, $lot->id);
             $done = Hours::zero();
             if ($onLot->isPositive()) {
-                $done = $this->doneBy($f, $personId);
                 $overall = $this->owe($f, $personId)[0];
+                $done = $this->doneOnLot($f, $personId, $lot->id, $onLot, $overall);
                 if ($overall->greaterThan($onLot)) {
-                    $done = $done->share($onLot->hundredths, $overall->hundredths);
                     $notes[] = Note::owedOnAnotherLot();
                 }
             } elseif ($this->rules->householdOffset && ! $this->owe($f, $personId)[0]->isPositive() && $this->lastLot($f, $personId) === $lot->id) {
@@ -545,6 +544,39 @@ final class ObligationCalculator
         }
 
         return $rows;
+    }
+
+    /**
+     * A mover's done hours on one lot, in proportion to the hours they owe there. Each lot's share is
+     * rounded on its own, and the lot of their latest stay in an owing role takes the leftover
+     * hundredth, as for the hours owed, so the lots add up to the done total exactly (#288).
+     */
+    private function doneOnLot(PeriodFacts $f, int $personId, int $lotId, Hours $onLot, Hours $overall): Hours
+    {
+        $done = $this->doneBy($f, $personId);
+        if (! $overall->greaterThan($onLot)) {
+            return $done;
+        }
+        $lots = $this->owingLots($f, $personId);
+        if (array_key_last($lots) !== $lotId) {
+            return $done->share($onLot->hundredths, $overall->hundredths);
+        }
+        $left = $done;
+        $owedElsewhere = Hours::zero();
+        foreach (array_keys($lots) as $other) {
+            if ($other !== $lotId) {
+                $owedThere = $this->owe($f, $personId, $other)[0];
+                $owedElsewhere = $owedElsewhere->plus($owedThere);
+                $left = $left->minus($done->share($owedThere->hundredths, $overall->hundredths));
+            }
+        }
+        // Only when the lots' owed hours make up the total; stays overlapping on two lots, which the
+        // register should not hold, keep the plain share.
+        if ($owedElsewhere->plus($onLot)->hundredths !== $overall->hundredths) {
+            return $done->share($onLot->hundredths, $overall->hundredths);
+        }
+
+        return $left;
     }
 
     /**

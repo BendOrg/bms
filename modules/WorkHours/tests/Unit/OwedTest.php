@@ -135,6 +135,30 @@ it('keeps the lots of a mover summing to their hours on the overview (#288)', fu
     expect(round($owed, 2))->toBe(24.0);
 });
 
+it('gives the leftover hundredth of a mover\'s done hours to the lot of their latest stay, either way (#288)', function (float $done, array $perLot) {
+    // Owed 0.91, 1.04 and 22.05 on lots 10, 20 and 30. Each lot's share of 1.04 h done rounds up
+    // (0.04, 0.05, 0.96: 1.05 in all); each lot's share of 1.17 h rounds down (0.04, 0.05, 1.07: 1.16).
+    $f = halfYear()->person(1)
+        ->stay(1, 10, 'tenant', '2026-01-01', '2026-07-07')
+        ->stay(1, 20, 'tenant', '2026-07-08', '2026-07-15')
+        ->stay(1, 30, 'tenant', '2026-07-16')
+        ->done(1, $done)
+        ->build();
+
+    $byLot = [];
+    foreach (calculator()->overview($f)->lots as $line) {
+        foreach ($line->people as $person) {
+            $byLot[$line->lot->id] = $person->done;
+        }
+    }
+
+    expect($byLot)->toBe($perLot)
+        ->and(round(array_sum($byLot), 2))->toBe($done);
+})->with([
+    'rounding up' => [1.04, [10 => 0.04, 20 => 0.05, 30 => 0.95]],
+    'rounding down' => [1.17, [10 => 0.04, 20 => 0.05, 30 => 1.08]],
+]);
+
 it('owes nothing for a house-sitter unless the rules say so', function () {
     $f = halfYear()->person(1)->stay(1, 10, 'house_sitter', '2026-07-01')->build();
 
