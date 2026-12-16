@@ -18,6 +18,7 @@ use Modules\Register\Register\Agencies;
 use Modules\Register\Register\Moves;
 use Modules\Register\Register\Ownerships;
 
+/** A lot's owners: adding and ending an ownership, the owner who receives the invoices, and the owner's agency. */
 class OwnershipController extends Controller
 {
     public function __construct(private readonly Agencies $agencies) {}

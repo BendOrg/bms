@@ -18,6 +18,10 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\PolicySignature;
 use Modules\Register\Register\Withdrawals;
 
+/**
+ * A lot's households: adding one, editing its label, and the date its electricity info pack was given
+ * (edit-register), and recording a signature of a policy version for it (record-signatures).
+ */
 class HouseholdController extends Controller
 {
     public function store(Request $request, int $lot): RedirectResponse

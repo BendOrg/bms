@@ -17,6 +17,7 @@ use Modules\Register\Models\Occupancy;
 use Modules\Register\Register\Agencies;
 use Modules\Register\Register\Moves;
 
+/** Moving a resident into a household and out again, and which resident receives its bills (edit-register). */
 class OccupancyController extends Controller
 {
     public function __construct(private readonly Moves $moves) {}
