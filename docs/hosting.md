@@ -95,6 +95,30 @@ cd ~/bms-staging.bend.org.au && rm -f artisan composer.json composer.lock packag
 
 Once the site has worked for a while, also delete `public.pre-release-<timestamp>`. Look inside it first: if cPanel put anything of its own there (for example `.well-known/` or `cgi-bin/`), decide whether you still need it.
 
+### Changing `.env` on a running site
+
+The site does not read `.env` on each request. Every deploy runs `artisan optimize`, which copies the settings into `bootstrap/cache/config.php`, and the site serves those until the next deploy. So after editing `.env` by hand, rebuild that cache and lock it down again, because it holds `APP_KEY` and the passwords:
+
+```
+cd ~/bms-staging.bend.org.au      # or the production app root
+/usr/local/bin/ea-php83 current/artisan optimize
+chmod 600 current/bootstrap/cache/config.php
+```
+
+Nothing needs restarting. No PHP process stays running: each web request, and the scheduler that starts every minute, reads the new cache from then on.
+
+### When mail does not arrive
+
+On staging, first check the address. After a reset only the `@example.test` log-ins exist, those addresses receive nothing, and "Forgot your password?" answers the same whether or not an address has a log-in. Give a contact your own address and a log-in to test it.
+
+If the address is right, look in `storage/logs/laravel*.log` for the mailer's error. `535 Incorrect authentication data` means the mail server refused the username or password: check that the password works in webmail, that it is quoted in `.env` (see step 4 of "Setting up a new environment"), and that the config cache was rebuilt after the change. Too many failed attempts in a row can make cPanel block the address for a while.
+
+Invitations go out at once, but the forgot mail waits on the queue until the scheduler cron job sends it, so a forgot mail that fails turns up in `$PHP current/artisan queue:failed`, and one that never leaves the queue means the scheduler cron job is not running (see "The scheduler cron job"). Clear failed forgot mails with `queue:flush` and ask for a new link; an old one is no use. To send a test mail by hand:
+
+```
+$PHP current/artisan tinker --execute="Mail::raw('Mail test', fn (\$m) => \$m->to('you@example.com')->subject('BMS mail test'));"
+```
+
 ### Recovering a stuck deploy
 
 Start with `storage/logs/deploy.log` and `deploy-queue/state` on the server; they say what the cron job did and why.
@@ -268,7 +292,7 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
    - `LOG_STACK=daily` and `LOG_DAILY_DAYS=30`, so the log starts a file a day and deletes files older than 30 days, as the backups age out (see "Removing a person's data").
    - `DB_CONNECTION=mariadb` and `DB_HOST=localhost`
    - `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` for that environment's database (from step 2).
-   - Mail (invitations are sent by email). In cPanel, Email Accounts, create a mailbox such as `bms@bend.org.au` and set its password there; keep the password out of this file. Then set `MAIL_MAILER=smtp`, `MAIL_HOST` to the mail host cPanel shows for that mailbox (its "Configure Mail Client" settings), `MAIL_PORT=465`, `MAIL_SCHEME=smtps` (SSL, port 465), `MAIL_USERNAME` to the full mailbox address, `MAIL_PASSWORD` to the mailbox password, and `MAIL_FROM_ADDRESS` to the same mailbox address.
+   - Mail (invitations are sent by email). In cPanel, Email Accounts, create a mailbox such as `bms@bend.org.au` and set its password there; keep the password out of this file. Then set `MAIL_MAILER=smtp`, `MAIL_HOST` to the mail host cPanel shows for that mailbox (its "Configure Mail Client" settings), `MAIL_PORT=465`, `MAIL_SCHEME=smtps` (SSL, port 465), `MAIL_USERNAME` to the full mailbox address, `MAIL_PASSWORD` to the mailbox password, and `MAIL_FROM_ADDRESS` to the same mailbox address. Put the password in double quotes, `MAIL_PASSWORD="…"`: an unquoted value ends at the first space or `#`, so a password with either of them reaches the mail server cut short. If the password holds a `$` or a `"`, use single quotes instead, because inside double quotes `${…}` is read as a variable.
    - `SESSION_SECURE_COOKIE=true`
    - `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, the site's Cloudflare Turnstile keys. Log-ins are refused while the secret is missing. `docs/new-cpanel-account.md` (step 6) says how to create them.
    - `BMS_IP_WHITELIST`, optional: addresses or ranges that are never blocked after failed log-ins and not held to 5 "Forgot your password?" requests an hour, comma-separated.
