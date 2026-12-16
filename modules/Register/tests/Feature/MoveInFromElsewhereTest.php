@@ -74,7 +74,7 @@ it('does not warn about a visit or house-sit elsewhere', function () {
 it('does not warn when they only come to stay as a visitor', function () {
     [$person, $home, $new] = livesElsewhere();
 
-    $this->post("/register/households/{$new->id}/move-in", moveInForm($person, ['role' => 'visitor']))->assertSessionHasNoErrors();
+    $this->post("/register/households/{$new->id}/move-in", moveInForm($person, ['role' => 'visitor', 'expected_until' => '2030-01-01']))->assertSessionHasNoErrors();
 
     expect($home->fresh()->moved_out)->toBeNull();
 });
@@ -90,4 +90,25 @@ it('refuses to move them out on a future date or before they moved in there', fu
 
     expect($home->fresh()->moved_out)->toBeNull()
         ->and(Occupancy::query()->where('household_id', $new->id)->exists())->toBeFalse();
+});
+
+it("needs an expected end date for a visitor or house-sitter on the officer's form, as on the owner's (#279)", function (string $role) {
+    [$person, $home, $new] = livesElsewhere();
+
+    $this->post("/register/households/{$new->id}/move-in", moveInForm($person, ['role' => $role]))
+        ->assertSessionHasErrors(['expected_until' => 'A visitor or house-sitter needs an expected end date.']);
+    expect(Occupancy::query()->where('household_id', $new->id)->exists())->toBeFalse();
+
+    $this->post("/register/households/{$new->id}/move-in", moveInForm($person, ['role' => $role, 'expected_until' => '2030-01-01']))
+        ->assertSessionHasNoErrors();
+    expect(Occupancy::query()->where('household_id', $new->id)->sole()->expected_until->toDateString())->toBe('2030-01-01');
+})->with(['visitor', 'house_sitter']);
+
+it("leaves the expected end date optional for anyone else on the officer's form, and says on the form who needs it (#279)", function () {
+    [$person, $home, $new] = livesElsewhere();
+
+    $this->get("/register/households/{$new->id}/move-in")->assertOk()
+        ->assertSeeText('Expected end (needed for a visitor or house-sitter)');
+    $this->post("/register/households/{$new->id}/move-in", moveInForm($person, ['role' => 'tenant', 'move_out_elsewhere' => '1']))
+        ->assertSessionHasNoErrors();
 });

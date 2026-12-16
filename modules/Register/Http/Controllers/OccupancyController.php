@@ -61,7 +61,7 @@ class OccupancyController extends Controller
             'phone' => ['nullable', 'string', 'max:50'],
             'role' => ['required', Rule::in(array_keys(Occupancy::ROLES))],
             'moved_in' => ['required', 'date_format:Y-m-d', "before_or_equal:{$latest}"],
-            'expected_until' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:moved_in'],
+            'expected_until' => ['nullable', 'required_if:role,visitor,house_sitter', 'date_format:Y-m-d', 'after_or_equal:moved_in'],
             // A listed agency's id; Moves checks it is on the list.
             'household_agency' => ['nullable', 'string', 'max:20'],
         ], [
@@ -73,6 +73,7 @@ class OccupancyController extends Controller
             'moved_in.required' => 'Give the moving-in date as year-month-day.',
             'moved_in.date_format' => 'Give the moving-in date as year-month-day.',
             'moved_in.before_or_equal' => 'The moving-in date can be at most a year from today ('.$latest.').',
+            'expected_until.required_if' => 'A visitor or house-sitter needs an expected end date.',
             'expected_until.date_format' => 'Give the date as year-month-day.',
             'expected_until.after_or_equal' => 'The expected end cannot be before the moving-in date.',
         ]);
