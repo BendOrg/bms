@@ -4,6 +4,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
+use Modules\Core\Models\PolicyVersionSetting;
+use Modules\Core\Policies\AddSettingToVersions;
 use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\VersionValues;
@@ -70,4 +72,50 @@ it('returns the same policy row when asked twice', function () {
     $b = app(PolicyRegistry::class)->row('work-contributions');
     expect($a->id)->toBe($b->id)
         ->and(Policy::query()->where('key', 'work-contributions')->count())->toBe(1);
+});
+
+it('refuses a new setting line on a version that is not a draft (#171)', function () {
+    $v = PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '6']);
+
+    $line = new PolicyVersionSetting;
+    $line->policy_version_id = $v->id;
+    $line->setting_key = 'core.roll_keep_years';
+    $line->value = '7';
+
+    expect(fn () => $line->save())->toThrow(LogicException::class, 'only into a draft')
+        ->and($v->values())->toBe(['core.leaving_user_months' => '6']);
+});
+
+it('adds a setting line to a draft', function () {
+    $v = PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '6']);
+    $draft = PolicyVersion::query()->findOrFail($v->id)->replicate();
+    $draft->number = 2;
+    $draft->status = PolicyVersion::DRAFT;
+    $draft->in_effect_from = '2030-01-01';
+    $draft->save();
+
+    $line = new PolicyVersionSetting;
+    $line->policy_version_id = $draft->id;
+    $line->setting_key = 'core.roll_keep_years';
+    $line->value = '7';
+    $line->save();
+
+    expect($draft->values())->toBe(['core.roll_keep_years' => '7']);
+});
+
+it('adds a new setting to existing versions only as a blank (#171)', function () {
+    $v = PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '6']);
+
+    expect(fn () => app(AddSettingToVersions::class)('core.roll_keep_years', '7'))->toThrow(LogicException::class, 'blank')
+        ->and(fn () => app(AddSettingToVersions::class)('core.roll_keep_years', ' 0 '))->toThrow(LogicException::class, 'blank')
+        ->and($v->values())->toBe(['core.leaving_user_months' => '6'])
+        ->and(app(AddSettingToVersions::class)('core.roll_keep_years'))->toBe(1)
+        ->and($v->values()['core.roll_keep_years'])->toBe('');
+});
+
+it('passes over a setting that is no longer defined (#171)', function () {
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '6']);
+
+    expect(app(AddSettingToVersions::class)('core.no_such_setting', ''))->toBe(0)
+        ->and(PolicyVersionSetting::query()->where('setting_key', 'core.no_such_setting')->exists())->toBeFalse();
 });

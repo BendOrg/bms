@@ -36,7 +36,8 @@ class MoveSettingLines
             throw new RuntimeException('Cannot move the old policy settings into versions: no policy defines '.implode(', ', $unknown).'. Nothing was changed.');
         }
 
-        DB::transaction(function () use ($lines) {
+        // The old lines were decided before; they are copied as they are, outside a draft (#171).
+        DB::transaction(fn () => PolicyVersionSetting::outsideDraft(function () use ($lines) {
             foreach (array_keys($this->policies->all()) as $policyKey) {
                 $keys = array_map(fn (SettingDefinition $s) => $s->key, $this->policies->settingsOf($policyKey));
                 $mine = $lines->filter(fn (PolicySetting $l) => in_array($l->setting_key, $keys, true));
@@ -45,7 +46,7 @@ class MoveSettingLines
                 }
                 $this->moveOne($policyKey, $keys, $mine);
             }
-        });
+        }));
     }
 
     private function moveOne(string $policyKey, array $keys, $lines): void

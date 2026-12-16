@@ -27,13 +27,15 @@ final class PolicyFixture
         $version->note = 'Test decision';
         $version->save();
 
-        foreach ($values as $key => $value) {
-            $line = new PolicyVersionSetting;
-            $line->policy_version_id = $version->id;
-            $line->setting_key = $key;
-            $line->value = (string) $value;
-            $line->save();
-        }
+        PolicyVersionSetting::outsideDraft(function () use ($values, $version) {
+            foreach ($values as $key => $value) {
+                $line = new PolicyVersionSetting;
+                $line->policy_version_id = $version->id;
+                $line->setting_key = $key;
+                $line->value = (string) $value;
+                $line->save();
+            }
+        });
 
         return $version;
     }
