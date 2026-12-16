@@ -5,10 +5,12 @@ namespace Modules\Core\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Audit\ChainCheck;
+use Modules\Core\Audit\ChainCheckpoint;
 use Modules\Core\Audit\ChainResult;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -24,11 +26,13 @@ class AuditTrailController extends Controller
     {
         Gate::authorize('view-audit');
         $filters = $this->filters($request);
-        $chain = ChainCheck::run();
+        // The entries since the last check, or all of them when asked for (#168).
+        $chain = ChainCheck::current(whole: $request->query('check') === 'whole');
 
         return view('core::audit.index', [
             'chain' => $chain,
             'line' => self::chainLine($chain),
+            'wholeCheckedAt' => self::wholeCheckedAt(),
             'entries' => $this->query($filters)->orderByDesc('audit_entries.seq')->paginate(50)->withQueryString(),
             'filters' => $filters,
             'modules' => DB::table('audit_entries')->distinct()->orderBy('module')->pluck('module'),
@@ -40,7 +44,7 @@ class AuditTrailController extends Controller
     {
         Gate::authorize('view-audit');
         $filters = $this->filters($request);
-        $chain = ChainCheck::run();
+        $chain = ChainCheck::current();
         $maxSeq = $chain->intact ? $chain->checked : null;
 
         // The free-text search can be a person's name, so only the fact that it was used is kept.
@@ -95,6 +99,14 @@ class AuditTrailController extends Controller
         };
 
         return ($chain->brokenAtSeq === null ? 'Chain broken at the end of the trail' : "Chain broken at entry {$chain->brokenAtSeq}").": {$reason}";
+    }
+
+    /** When the whole chain was last found intact, for the page; null when it never was. */
+    private static function wholeCheckedAt(): ?string
+    {
+        $at = ChainCheckpoint::get()['whole_at'] ?? null;
+
+        return $at === null ? null : Carbon::parse($at)->format('j M Y, H:i');
     }
 
     private static function guard(mixed $value): mixed

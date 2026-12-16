@@ -7,6 +7,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Concerns\RecordsAudit;
 
+/**
+ * A policy of the organisation, such as the BMS Application Policy. A settings policy (SETTINGS) holds the
+ * rule values BMS reads, declared by modules in the PolicyRegistry; a document policy (DOCUMENT) holds an
+ * adopted PDF that people sign, such as the Electricity Agreement. What a policy says lives in its versions.
+ */
 class Policy extends Model
 {
     use RecordsAudit;

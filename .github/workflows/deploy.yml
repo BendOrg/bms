@@ -87,6 +87,7 @@ jobs:
             --exclude='./scripts/test-cron-deploy.sh' \
             --exclude='./scripts/test-backup-restore.sh' \
             --exclude='./scripts/github-setup.sh' \
+            --exclude='./scripts/dev-env.sh' \
             .
           (cd "$RUNNER_TEMP" && sha256sum release.tar.gz | cut -d' ' -f1 >release.sha256)
           tar --list --gzip --file "$RUNNER_TEMP/release.tar.gz" >"$RUNNER_TEMP/release.list"

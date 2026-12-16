@@ -1,5 +1,7 @@
 # The NA Roll (#94)
 
+Where this stands (16 December 2026): Built. How the owner's agent is stored changed with `2026-12-14-agent-contacts-design.md`. This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
+
 Short design, approved 14 December 2026.
 
 ## What we want and why

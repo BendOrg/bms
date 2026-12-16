@@ -8,6 +8,11 @@ use Modules\Core\Models\Policy;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Core\Settings\SettingRegistry;
 
+/**
+ * The settings policies that the modules declare in their service providers. row() makes a policy's
+ * database row from its declaration the first time it is needed, and settingsOf() lists the settings
+ * (declared in the SettingRegistry) that every version of the policy must hold.
+ */
 class PolicyRegistry
 {
     /** @var array<string, PolicyDefinition> */

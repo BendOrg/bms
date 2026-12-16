@@ -1,5 +1,7 @@
 # Managing Agent on the Household Implementation Plan
 
+Where this stands (16 December 2026): Built. A plan records how the work was done; for what holds now, read the design it implements. This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Move a tenant's managing agent from each stay to the household, as a dated record, and show it on the lot page, the move-in forms and the NA Roll.

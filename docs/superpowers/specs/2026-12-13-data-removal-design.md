@@ -1,5 +1,7 @@
 # Removing a person's data
 
+Where this stands (16 December 2026): Built. This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
+
 Issue: #76. Related: #94 (the NA Roll items the Act requires).
 
 ## What is this for?

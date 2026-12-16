@@ -11,6 +11,11 @@ use Modules\Core\Mail\TwoStepWasReset;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
 
+/**
+ * Resets someone's two-step log-in, from their contact page by another system admin or from the server
+ * (bms:reset-two-step). It withdraws the old secret and codes, ends the person's sessions, writes an audit
+ * entry and mails the person. At their next log-in they set up two-step log-in again.
+ */
 class ResetTwoStep
 {
     /** $by is null when the reset is done from the server (bms:reset-two-step). */

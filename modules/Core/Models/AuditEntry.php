@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Modules\Core\Audit\AuditTrailIsAppendOnly;
+use Modules\Core\Models\Concerns\RefusesBulkWrites;
 
 /**
  * One entry in the audit trail. Only AuditTrail::record() creates entries;
@@ -32,6 +33,8 @@ use Modules\Core\Audit\AuditTrailIsAppendOnly;
  */
 class AuditEntry extends Model
 {
+    use RefusesBulkWrites;
+
     public $timestamps = false;
 
     protected $guarded = [];

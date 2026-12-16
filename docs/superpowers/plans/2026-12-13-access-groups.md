@@ -1,5 +1,7 @@
 # Access Groups Implementation Plan
 
+Where this stands (16 December 2026): Built. A plan records how the work was done; for what holds now, read the design it implements. This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace the ten fixed access levels with fine-grained abilities in code, access groups kept in BMS, and a user / system-admin / leaving-user log-in flag.

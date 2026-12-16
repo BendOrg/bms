@@ -2,7 +2,9 @@
 @section('title', 'Audit trail')
 @section('content')
     <x-page-heading>Audit trail</x-page-heading>
-    <p class="mb-4 text-sm text-bend-soft">Every change in BMS is written here and never altered. The chain is checked each time this page opens.</p>
+    <p class="mb-4 text-sm text-bend-soft">Every change in BMS is written here and never altered. Each time this page opens, BMS checks the entries written since the last check.
+        {{ $wholeCheckedAt === null ? 'No check of the whole chain has found it intact yet.' : "A check of the whole chain last found it intact on {$wholeCheckedAt}." }}
+        <a href="/audit?check=whole" data-check-whole>Check the whole chain now</a></p>
     @if ($chain->intact)
         <p class="mb-4"><x-badge kind="signed" class="whitespace-normal break-all">{{ $line }}</x-badge></p>
     @else

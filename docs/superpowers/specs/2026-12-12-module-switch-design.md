@@ -1,5 +1,7 @@
 # Switching modules on and off
 
+Where this stands (16 December 2026): Built. This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
+
 Issue: #75. Status: design, waiting for approval.
 
 ## Why we want it

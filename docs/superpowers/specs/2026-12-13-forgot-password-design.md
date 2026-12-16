@@ -1,5 +1,7 @@
 # Forgot your password? (design)
 
+Where this stands (16 December 2026): Built. This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
+
 Status: approved, 13 December 2026 (#90). Builds on the access-groups work (#88).
 
 Today only a system admin can get someone a new password. They press "Send a new password link" on the contact's page, and BMS mails a one-time link that works for 7 days. A resident who forgets their password has to find a system admin and wait. A lone system admin who forgets theirs needs someone with SSH to run `php artisan bms:make-system-admin` for a second log-in, who then sends the link. With this change everybody with a log-in helps themselves. The log-in page gets a "Forgot your password?" link, the person types their email, and BMS mails them a link that works once, for 24 hours. The same flow sets the first password of a new log-in, so invitations no longer carry a link at all.

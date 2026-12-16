@@ -82,7 +82,7 @@ Generate a separate app key for each environment on your own machine:
 ./vendor/bin/sail artisan key:generate --show
 ```
 
-Then create `APP_ROOT/.env` from `.env.example` and set at least these values. Make it readable by the account only: `chmod 600 .env`.
+Then create `APP_ROOT/.env` from `.env.example`. Its values are the safe ones for production, and its `#dev` lines are for a developer's own machine and stay comments here. Fill in or check at least these values. Make it readable by the account only: `chmod 600 .env`.
 
 | Key | Staging | Production |
 | --- | --- | --- |
@@ -91,22 +91,24 @@ Then create `APP_ROOT/.env` from `.env.example` and set at least these values. M
 | `APP_URL` | `https://phoenix.bend.org.au` | `https://bms.bend.org.au` (forgot-password links are built from it, so it must be exact) |
 | `APP_KEY` | its own key | its own key |
 | `LOG_LEVEL` | `error` | `error` |
+| `LOG_STACK`, `LOG_DAILY_DAYS` | `daily`, `30` | `daily`, `30` |
 | `DB_CONNECTION`, `DB_HOST` | `mariadb`, `localhost` | `mariadb`, `localhost` |
 | `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | from step 4 | from step 4 |
 | `MAIL_MAILER`, `MAIL_SCHEME`, `MAIL_PORT` | `smtp`, `smtps`, `465` | `smtp`, `smtps`, `465` |
 | `MAIL_HOST` | from step 5 | from step 5 |
 | `MAIL_USERNAME`, `MAIL_FROM_ADDRESS` | the full mailbox address | the full mailbox address |
 | `MAIL_PASSWORD` | the mailbox password | the mailbox password |
-| `SESSION_SECURE_COOKIE` | `true` | `true` |
+| `SESSION_SECURE_COOKIE`, `SESSION_ENCRYPT` | `true`, `true` | `true`, `true` |
 | `SEED_PASSWORD` | 12 characters or more, made up, used for every made-up log-in | leave out |
 | `BACKUP_MYSQLDUMP` | only if `mysqldump` is not on cron's path: its full path | the same |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | the site's Cloudflare Turnstile keys (see below) | its own keys |
 | `BMS_IP_WHITELIST` | addresses or ranges never blocked after failed log-ins and not held to 5 "Forgot your password?" requests an hour, comma-separated; production should list Bend's own address before the bulk invitations | the same |
+| `TRUSTED_PROXIES` | leave empty unless a proxy sits in front of PHP (see "Visitor addresses and proxies" in `docs/hosting.md`) | the same |
 | `BMS_OPS_EMAIL` | who is mailed when a nightly job fails, comma-separated | the same |
 
-The rest of `.env.example` (time zone `Australia/Sydney`, database sessions and cache) is right as it is.
+The rest of `.env.example` (time zone `Australia/Sydney`, database sessions and cache) is right as it is. Every deploy runs `php artisan bms:check-config`, which stops the deploy with the site in maintenance mode when a setting is unsafe for a server (debug on, `APP_ENV` other than `production` or `staging`, plain `http` in `APP_URL`, mailpit, and the like) and lists what to fix; once a release is in place you can run it by hand after any change to `.env`.
 
-The log-in and password pages ask Cloudflare Turnstile whether the visitor is a person, and refuse every log-in while the secret key is missing. Create a widget for the site in the Cloudflare dashboard (Turnstile, "Add widget", managed mode, with the site's host name) and put its site key and secret key into `.env`. Cloudflare's published test keys in `.env.example` always pass, which is fine on your own machine and acceptable on staging for a while, but production needs real keys.
+The log-in and password pages ask Cloudflare Turnstile whether the visitor is a person, and refuse every log-in while the secret key is missing. Create a widget for the site in the Cloudflare dashboard (Turnstile, "Add widget", managed mode, with the site's host name) and put its site key and secret key into `.env`. Cloudflare's published test keys (the `#dev` lines in `.env.example`) always pass, which is fine on your own machine and acceptable on staging for a while, but production needs real keys.
 
 Never change `APP_KEY` once the environment is in use: it ends every session and makes anything encrypted with it unreadable.
 
@@ -197,14 +199,14 @@ If it fails at "Wait for the server to deploy", the cron job did not answer: che
 
 **Production** has no reset and every seeder refuses to run there. Over SSH, in `APP_ROOT/current`, while production holds no real data:
 
-1. `php artisan migrate:fresh --force` (with the PHP binary from step 8). Never run this again once real data is in.
+1. `php artisan migrate --force` (with the PHP binary from step 8). The first deploy has usually run it already, and then it has nothing to do. BMS refuses `migrate:fresh` and `db:wipe` on production (#167); if the database holds old tables from testing, drop it and create it again in cPanel (step 4, same name, user and privileges) before you migrate. Never drop it once real data is in.
 2. `php artisan bms:first-login <email> <first name> <last name>` makes a system admin and emails the invitation. When no access group exists it asks "Create the starter access groups?" (default yes) and makes the seven starter groups. It only works while nobody has a log-in. If every system admin is ever gone, `php artisan bms:make-system-admin <email>` over SSH makes an existing, active log-in a system admin and writes an audit entry saying so; keep at least two system admins so you never need it.
 3. The system admin opens the log-in page, chooses "Forgot your password?" and types the email the invitation went to. A link arrives within a couple of minutes (the scheduler cron job sends it), and they choose their password there and sign in. Production starts with no policy versions. Before go-live, someone with the right to draft enters, and a different person with the right to review accepts, the first versions of the BMS Application Policy and the Work Contributions Policy (Admin, Policies). The Application Policy carries the three settings the nightly leavers job needs, `core.leaving_user_months`, `core.groups_not_leaving` and `core.leaving_grace_days`. The Work Contributions Policy must be in effect from the first day of a work-hours period under its own period pattern. A policy's first version may start in the past; every later one starts today or later. Until it exists the nightly `wh:mint-periods` job prints a one-line message and fails harmlessly.
 4. To record electricity agreement signatures, an officer creates a document policy titled exactly "Electricity Agreement" (key `doc-electricity-agreement`), signed by "invoice recipients", enters its first version with the adopted PDF, and a second officer accepts it. Until then the household page shows a hint instead of the signature form. "Releasing the contacts rebuild" in `docs/hosting.md` has the details.
 
 ## 14. Check it once
 
-- Make one wrong log-in, then open the Audit trail as an officer and compare the IP address in the entry with your own public address. If they differ, a proxy sits in front of PHP and every visitor shares one log-in limit; tell the other developer before going live.
+- Make one wrong log-in, then open the Audit trail as an officer and compare the IP address in the entry with your own public address. If they differ, a proxy sits in front of PHP and every visitor shares one log-in limit; set `TRUSTED_PROXIES` as "Visitor addresses and proxies" in `docs/hosting.md` describes, and record the result there.
 - The next morning, check that `APP_ROOT/storage/backups/` holds a backup from 04:30. If not, run `php artisan bms:backup` over SSH and read its error (usually `mysqldump` missing from the path: set `BACKUP_MYSQLDUMP`).
 - Send yourself an invitation from the Contacts page and check it arrives, not in spam. Then use "Forgot your password?" on the log-in page with that email and check the link arrives within a couple of minutes; that proves the scheduler cron job and the queue work.
 - Arrange for `storage/backups/` to be copied off the server regularly; a backup on the same server is lost with it.

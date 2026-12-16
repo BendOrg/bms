@@ -32,7 +32,7 @@ class RegisterAbilities
             new AbilityDefinition('see-lot', 'register', 'See a lot', 'Whoever sees the register, or someone who lives on, sits for or owns the lot.', false, objectRule: true),
         );
 
-        // Whoever sees the roll, the person themselves, or the person they look after.
+        // Whoever may view the register (view-register), the person themselves, or the person they look after.
         Gate::define('see-person', function (Contact $user, Contact $person) {
             if (Gate::forUser($user)->allows('view-register')) {
                 return true;
@@ -55,7 +55,7 @@ class RegisterAbilities
             && $stay->withdrawn_at === null
             && ! $stay->isStay());
 
-        // Whoever sees the roll, or a lot the user lives on, sits for or owns.
+        // Whoever may view the register (view-register), or a lot the user lives on, sits for or owns.
         Gate::define('see-lot', fn (Contact $user, Lot $lot) => Gate::forUser($user)->allows('view-register')
             || in_array($lot->id, (new WhoLivesWhere)->visibleLotIds($user), true));
     }

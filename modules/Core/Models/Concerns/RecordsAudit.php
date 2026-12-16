@@ -23,11 +23,14 @@ use Modules\Core\Audit\AuditTrail;
  * as they are (codes, names of things). Every text column must be in one of the
  * four lists: AuditColumnsDeclaredTest fails otherwise (#166).
  *
+ * Writes that would skip the trail throw: bulk writes on a query and saves with the events switched
+ * off (RefusesBulkWrites, #169).
+ *
  * @mixin Model
  */
 trait RecordsAudit
 {
-    use NeverDeleted;
+    use NeverDeleted, RefusesBulkWrites;
 
     public static function bootRecordsAudit(): void
     {
