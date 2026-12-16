@@ -97,7 +97,9 @@ class WhoLivesWhere
     }
 
     /**
-     * Lots the user lives on, sits for or owns today. A withdrawn contact sees none.
+     * Lots the user lives on, sits for or owns today. A withdrawn contact sees none. A stay past its
+     * expected end opens nothing, and nor does a stay the person recorded for themselves: nobody at the
+     * household has vouched for it (#180).
      *
      * @return list<int>
      */
@@ -111,8 +113,8 @@ class WhoLivesWhere
 
         $lived = Occupancy::current()
             ->where('contact_id', $person->id)
-            ->where('moved_in', '<=', $today)
-            ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today))
+            ->where('self_declared', false)
+            ->countingOn($today)
             ->pluck('household_id');
 
         $livedLots = Household::current()->whereIn('id', $lived)->pluck('lot_id');

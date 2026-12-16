@@ -3,12 +3,14 @@
 namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Models\Exemption;
+use Modules\WorkHours\Obligations\BilledPeriods;
 
 class ExemptionController extends Controller
 {
@@ -22,7 +24,7 @@ class ExemptionController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, BilledPeriods $billed)
     {
         Gate::authorize('manage-exemptions');
 
@@ -47,6 +49,11 @@ class ExemptionController extends Controller
             'decision_ref.max' => 'The decision reference can be at most 80 characters.',
         ]);
 
+        $bill = $billed->billedWithin(CarbonImmutable::parse($data['from']), ($data['to'] ?? null) ? CarbonImmutable::parse($data['to']) : null);
+        if ($bill !== null) {
+            $billed->refuse($bill, 'from', 'An exemption on these days');
+        }
+
         (new Exemption([
             'contact_id' => $data['contact_id'],
             'from_date' => $data['from'],
@@ -58,7 +65,7 @@ class ExemptionController extends Controller
         return redirect('/work-hours/exemptions')->with('status', 'The exemption is recorded.');
     }
 
-    public function withdraw(Request $request, Exemption $exemption)
+    public function withdraw(Request $request, Exemption $exemption, BilledPeriods $billed)
     {
         Gate::authorize('manage-exemptions');
 
@@ -68,6 +75,10 @@ class ExemptionController extends Controller
         );
 
         if ($exemption->withdrawn_at === null) {
+            $bill = $billed->billedWithin(CarbonImmutable::parse($exemption->from_date->toDateString()), $exemption->to_date === null ? null : CarbonImmutable::parse($exemption->to_date->toDateString()));
+            if ($bill !== null) {
+                $billed->refuse($bill, 'exemption', 'Withdrawing this exemption');
+            }
             $exemption->withdraw(trim($data['reason']));
         }
 

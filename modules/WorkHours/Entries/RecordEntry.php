@@ -16,6 +16,7 @@ use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Obligations\BilledPeriods;
 use Modules\WorkHours\Obligations\NoPeriodBefore;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\WorkHoursRules;
@@ -34,6 +35,7 @@ class RecordEntry
         private readonly AddTask $addTask,
         private readonly DoubleCheck $doubles,
         private readonly CarryOver $carryOver,
+        private readonly BilledPeriods $billed,
     ) {}
 
     /**
@@ -53,7 +55,7 @@ class RecordEntry
         $date = $this->workDate($input['work_date'] ?? null, $sheet);
         $hours = $this->hours($input['hours'] ?? null, $date, $allowBoard ? $worker : null);
         $note = $this->note($input['note'] ?? null);
-        $countIn = $this->countInPeriod($credit, $date, $input['count_in_period'] ?? null);
+        $countIn = $this->countInPeriod($credit, $date, $input['count_in_period'] ?? null, $sheet);
 
         $taskId = $input['task_id'] ?? null;
         if ($taskId !== null && $taskId !== '') {
@@ -64,9 +66,9 @@ class RecordEntry
             $newTask = $this->newTask($by, $input);
         }
 
-        $confirmed = $this->checkDoubles($worker, $credit, $date, $task, $hours, $input['not_a_double'] ?? null, $allowBoard);
+        $tick = $input['not_a_double'] ?? null;
 
-        return DB::transaction(function () use ($by, $worker, $credit, $date, $hours, $note, $task, $newTask, $confirmed, $countIn, $sheet) {
+        return DB::transaction(function () use ($by, $worker, $credit, $date, $hours, $note, $task, $newTask, $countIn, $sheet, $tick, $allowBoard) {
             // Read the sheet again under a lock, so it cannot be withdrawn or checked while the line goes in.
             if ($sheet !== null) {
                 $locked = PaperSheet::query()->lockForUpdate()->find($sheet->id);
@@ -74,6 +76,12 @@ class RecordEntry
                     throw ValidationException::withMessages(['paper_sheet_id' => 'This sheet is withdrawn or checked, so it takes no new lines.']);
                 }
             }
+            // Lock the worker's row before the doubles check and the day's maximum, so a second submit
+            // for the same worker waits here and then sees this line (#203).
+            Contact::query()->whereKey($worker->id)->lockForUpdate()->first(['id']);
+            $confirmed = $this->checkDoubles($worker, $credit, $date, $task, $hours, $tick, $allowBoard);
+            // A billed period's figures stay as invoiced (#202).
+            $this->billed->refuseOn($countIn ?? $date, $countIn !== null ? 'count_in_period' : 'work_date', 'Hours counted there');
             if ($task === null) {
                 [$project, $name, $scope] = $newTask;
                 $task = $this->addTask->handle($by, $project, $name, $scope);
@@ -301,7 +309,7 @@ class RecordEntry
      * they were worked in (left blank, or that period chosen). Anything else must be the
      * previous or next period and be allowed for the person the hours count for.
      */
-    private function countInPeriod(Contact $credit, CarbonImmutable $date, mixed $raw): ?CarbonImmutable
+    private function countInPeriod(Contact $credit, CarbonImmutable $date, mixed $raw, ?PaperSheet $sheet): ?CarbonImmutable
     {
         $raw = is_string($raw) ? trim($raw) : '';
         if ($raw === '') {
@@ -317,6 +325,12 @@ class RecordEntry
             if ($choice->key() === $raw) {
                 if (! $this->carryOver->allowed($credit->id, $worked)) {
                     throw ValidationException::withMessages(['count_in_period' => 'These hours cannot be counted in another period for this person.']);
+                }
+                // A period closed for recording takes no carried hours either: the day of recording
+                // (on a paper sheet, the day it was handed in) must still be within its cut-off (#200).
+                $recordedOn = $sheet !== null ? CarbonImmutable::parse($sheet->received_date->toDateString()) : CarbonImmutable::now();
+                if ($choice->start < $this->window->earliest($recordedOn)) {
+                    throw ValidationException::withMessages(['count_in_period' => 'The period '.$choice->label().' is closed for recording, so hours can no longer be counted in it.']);
                 }
 
                 return $choice->start;

@@ -15,6 +15,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Group;
 use Modules\WorkHours\Entries\RecordEntry;
+use Modules\WorkHours\Obligations\BilledPeriods;
 use Modules\WorkHours\Mail\BoardJobClaimed;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
@@ -37,6 +38,7 @@ class BoardJobs
         private readonly TaskNotifier $notifier,
         private readonly RecordEntry $record,
         private readonly PolicySettings $settings,
+        private readonly BilledPeriods $billed,
     ) {}
 
     public function post(Contact $by, Group $g, ?Project $p, string $what, ?string $details, ?float $estHours, ?string $neededBy): BoardJob
@@ -226,6 +228,10 @@ class BoardJobs
 
             $entry = $locked->claim_entry_id === null ? null : Entry::query()->find($locked->claim_entry_id);
             if ($entry !== null && $entry->withdrawn_at === null) {
+                $bill = $this->billed->billedForEntry($entry);
+                if ($bill !== null) {
+                    $this->billed->refuse($bill, 'job', 'Taking back the claimed hours');
+                }
                 $entry->withdraw($note);
             }
 

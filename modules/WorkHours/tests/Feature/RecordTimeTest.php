@@ -4,6 +4,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -317,3 +318,33 @@ it('goes back only to a known page: a trailing newline or another host falls bac
     'trailing newline' => ["/work-hours/paper/1\n"],
     'another host' => ['//evil.example/work-hours/paper/1'],
 ]);
+
+it('checks doubles and the day\'s maximum after locking the worker, inside the saving transaction (#203)', function () {
+    [$user, $person] = rtResident();
+    $task = rtTask();
+
+    // A second submit waits on the lock on the worker's row, then sees the first line in its checks.
+    $log = [];
+    DB::listen(function ($query) use (&$log) {
+        $sql = strtolower($query->sql);
+        $log[] = match (true) {
+            str_contains($sql, 'for update') && str_contains($sql, '`contacts`') => 'lock',
+            str_contains($sql, 'select') && str_contains($sql, '`wh_entries`') && ! str_contains($sql, 'for update') => 'check',
+            str_starts_with($sql, 'insert into `wh_entries`') => 'insert',
+            default => 'other',
+        };
+    });
+
+    app(RecordEntry::class)->handle($user, rtInput($task, ['hours' => '10']));
+
+    $log = array_values(array_filter($log, fn ($kind) => $kind !== 'other'));
+    $lock = array_search('lock', $log, true);
+    $insert = array_search('insert', $log, true);
+    expect($lock)->not->toBeFalse()
+        ->and($insert)->toBeGreaterThan($lock)
+        ->and(array_slice($log, $lock + 1, $insert - $lock - 1))->toContain('check');
+
+    // The checks inside see a line saved meanwhile: the same line again is refused above the day's maximum.
+    expect(fn () => app(RecordEntry::class)->handle($user, rtInput($task, ['hours' => '10'])))->toThrow(ValidationException::class);
+    expect(Entry::query()->count())->toBe(1);
+});

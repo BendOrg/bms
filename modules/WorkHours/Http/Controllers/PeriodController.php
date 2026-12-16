@@ -10,6 +10,7 @@ use Modules\Core\Settings\PolicySettings;
 use Modules\WorkHours\Entries\DoubleCheck;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Obligations\BilledPeriods;
 use Modules\WorkHours\Obligations\ObligationCalculator;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodFactsReader;
@@ -51,7 +52,7 @@ class PeriodController extends Controller
         ]);
     }
 
-    public function shortfall(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings)
+    public function shortfall(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, BilledPeriods $billed)
     {
         Gate::authorize('view-wh-periods');
         [$period, $rules, $overview, $calculator] = $this->load($start, $calendar, $reader, $settings);
@@ -64,6 +65,9 @@ class PeriodController extends Controller
             'lines' => $lines,
             'hours' => round(array_sum(array_map(fn ($line) => $line->hours, $lines)), 2),
             'amount' => round(array_sum(array_map(fn ($line) => $line->amount, $lines)), 2),
+            'bill' => $billed->current($period)?->load('lines', 'billedBy'),
+            'mayBill' => Gate::allows('bill-wh-periods'),
+            'ended' => CarbonImmutable::now()->startOfDay() > $period->end,
         ]);
     }
 
