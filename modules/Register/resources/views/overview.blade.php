@@ -31,6 +31,9 @@
         @can('view-roll')
             <a href="/register/roll" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">NA Roll</a>
         @endcan
+        @can('manage-groups')
+            <a href="/register/groups" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Community groups</a>
+        @endcan
         @can('edit-register')
             <a href="/register/lots/create" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Add a lot</a>
         @endcan

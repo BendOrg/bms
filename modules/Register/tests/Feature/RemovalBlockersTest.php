@@ -104,7 +104,7 @@ it('blocks the convenor of a group', function () {
     $membership = GroupMembership::factory()->create(['group_role' => 'convenor']);
 
     expect(rbBlockersOf($membership->contact)['convenor'])->toBe('Convenor of '.$membership->group->label())
-        ->and(rbWayThroughOf($membership->contact, 'convenor'))->toBe('Choose another convenor');
+        ->and(rbWayThroughOf($membership->contact, 'convenor'))->toBe('Choose another convenor, or stand them down');
     expect(rbBlockersOf(GroupMembership::factory()->create()->contact))->not->toHaveKey('convenor');
 });
 

@@ -20,6 +20,7 @@ use Modules\Register\Models\Occupancy;
 use Modules\Register\Register\Agencies;
 use Modules\Register\Register\OwnerTenancies;
 use Modules\Register\Register\RoleHelp;
+use Modules\Register\Register\Withdrawals;
 use Modules\WorkHours\Obligations\NoPeriodBefore;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Reports\HouseholdHours;
@@ -188,7 +189,9 @@ class LotController extends Controller
     {
         Gate::authorize('edit-register');
 
-        return view('register::lots.edit', ['lot' => Lot::current()->findOrFail($lot)]);
+        $lot = Lot::current()->findOrFail($lot);
+
+        return view('register::lots.edit', ['lot' => $lot, 'blockers' => app(Withdrawals::class)->lotBlockers($lot)]);
     }
 
     public function update(Request $request, int $lot): RedirectResponse
@@ -207,7 +210,7 @@ class LotController extends Controller
     private function validated(Request $request, ?Lot $lot): array
     {
         $data = $request->validate([
-            'lot_no' => ['required', 'string', 'max:20', Rule::unique('lots', 'lot_no')->ignore($lot?->id)],
+            'lot_no' => ['required', 'string', 'max:20', Rule::unique('lots', 'lot_no')->whereNull('withdrawn_at')->ignore($lot?->id)],
             'unit_entitlement' => ['required', 'numeric', 'min:0', 'max:999999.99'],
             'households_count' => ['required', 'integer', 'min:1', 'max:20'],
             'notes' => ['nullable', 'string', 'max:2000'],

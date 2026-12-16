@@ -13,6 +13,7 @@ use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
+use Modules\Register\Models\Group;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Lot;
@@ -84,6 +85,7 @@ function sweepParameters(Contact $actor): array
 
     return [
         'group' => StarterGroups::ensure('residents')->key,
+        'communityGroup' => Group::factory()->create()->id,
         'contact' => Contact::factory()->create()->id,
         'block' => $block->id,
         'removal' => $removal->id,

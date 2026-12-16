@@ -117,7 +117,7 @@
                     <summary class="w-fit cursor-pointer rounded-lg border border-bend-teal px-2 py-1 text-sm text-bend-teal">Staying at another house for a while?</summary>
                     <form method="POST" action="/me/stays" class="mt-2 flex flex-col gap-2">
                         @csrf
-                        <p class="text-sm text-bend-soft">As a visitor, a house-sitter or something else. Your own home is not changed here.</p>
+                        <p class="text-sm text-bend-soft">As a visitor, a house-sitter or something else. Your own home is not changed here. The Admin Team sees each stay recorded here. To see that lot's page, ask its owner or the Admin Team to record your stay.</p>
                         <x-input type="select" label="Which house?" name="household_id" required full :error="$errors->first('household_id')">
                             <option value="">Choose a house</option>
                             @foreach ($stayHouseholds as $household)
