@@ -9,6 +9,7 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 
+/** The NA Roll (view-roll). */
 class RollController extends Controller
 {
     /** The NA Roll: each lot with its owners and tenants as they stand today, and where to write to each. */
