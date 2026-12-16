@@ -60,12 +60,12 @@ class PaperSheetController extends Controller
         return redirect('/work-hours/paper/'.$sheet->id)->with('status', 'Sheet '.$sheet->ref.' is logged. Write the number on the paper sheet, then enter its lines.');
     }
 
-    public function show(PaperSheet $sheet, RecordingWindow $window, PolicySettings $settings): View
+    public function show(PaperSheet $sheet, RecordingWindow $window, PolicySettings $settings, PeriodCalendar $calendar): View
     {
         Gate::authorize('manage-paper-sheets');
 
         $received = CarbonImmutable::parse($sheet->received_date->toDateString());
-        $rules = WorkHoursRules::forPeriod((new PeriodCalendar($settings))->containing($received), $settings);
+        $rules = WorkHoursRules::forPeriod($calendar->containing($received), $settings);
 
         $groups = app(Groups::class)->current();
         $projects = ProjectLists::open($groups);

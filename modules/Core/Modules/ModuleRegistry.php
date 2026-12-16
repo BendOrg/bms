@@ -2,20 +2,22 @@
 
 namespace Modules\Core\Modules;
 
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Facades\Auth;
 use InvalidArgumentException;
 use Modules\Core\Models\ModuleSwitch;
 
 /**
  * Knows which modules exist and whether each is switched on. A module with no switch row is on.
+ * The definitions live here, in a singleton; the switch states are read through ModuleStates,
+ * which is scoped to one request or job (#147).
  */
 class ModuleRegistry
 {
     /** @var array<string, ModuleDefinition> */
     private array $definitions = [];
 
-    /** @var array<string, string>|null newest state per module, loaded once per request */
-    private ?array $states = null;
+    public function __construct(private readonly Container $container) {}
 
     public function define(ModuleDefinition $definition): void
     {
@@ -87,17 +89,13 @@ class ModuleRegistry
 
     public function forget(): void
     {
-        $this->states = null;
+        $this->container->make(ModuleStates::class)->forget();
     }
 
     /** @return array<string, string> */
     private function states(): array
     {
-        if ($this->states === null) {
-            $newest = ModuleSwitch::query()->selectRaw('max(id)')->groupBy('module');
-            $this->states = ModuleSwitch::query()->whereIn('id', $newest)->pluck('state', 'module')->all();
-        }
-
-        return $this->states;
+        // Resolved on each call, not kept: a singleton must not hold on to a scoped instance.
+        return $this->container->make(ModuleStates::class)->all();
     }
 }

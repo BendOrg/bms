@@ -26,6 +26,7 @@ use Modules\WorkHours\Access\WorkHoursAbilities;
 use Modules\WorkHours\Console\MintPeriods;
 use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Obligations\NoPeriodBefore;
+use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Privacy\WorkHoursPersonalData;
 use Modules\WorkHours\Register\RegisterPages;
 use Modules\WorkHours\Seeders\WorkHoursSeeder;
@@ -36,7 +37,9 @@ class WorkHoursServiceProvider extends ServiceProvider
     public function register(): void
     {
         // One window per request: the gate asks it once per entry row, and it reads the settings once per day asked about.
-        $this->app->scoped(RecordingWindow::class, fn ($app) => RecordingWindow::fromSettings($app->make(PolicySettings::class)));
+        $this->app->scoped(RecordingWindow::class, fn ($app) => RecordingWindow::fromSettings($app->make(PolicySettings::class), $app->make(PeriodCalendar::class)));
+        // Scoped like the PolicySettings it reads through: one per request or job.
+        $this->app->scoped(PeriodCalendar::class);
     }
 
     public function boot(): void

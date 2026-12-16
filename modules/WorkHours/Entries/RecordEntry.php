@@ -36,6 +36,7 @@ class RecordEntry
         private readonly DoubleCheck $doubles,
         private readonly CarryOver $carryOver,
         private readonly BilledPeriods $billed,
+        private readonly PeriodCalendar $calendar,
     ) {}
 
     /**
@@ -219,7 +220,7 @@ class RecordEntry
             throw ValidationException::withMessages(['work_date' => 'Hours can be recorded only for today or earlier.']);
         }
         try {
-            (new PeriodCalendar($this->settings))->containing($date);
+            $this->calendar->containing($date);
         } catch (NoPeriodBefore $e) {
             throw ValidationException::withMessages(['work_date' => $e->getMessage()]);
         }
@@ -238,7 +239,7 @@ class RecordEntry
     /** @param  ?Contact  $claimer  the worker of a board claim, who is told what is left of the day */
     private function hours(float $hours, CarbonImmutable $date, ?Contact $claimer = null): float
     {
-        $period = (new PeriodCalendar($this->settings))->containing($date);
+        $period = $this->calendar->containing($date);
         $max = WorkHoursRules::forPeriod($period, $this->settings)->maxHoursPerDay;
         if ($hours > $max) {
             throw ValidationException::withMessages(['hours' => $claimer !== null
@@ -290,7 +291,7 @@ class RecordEntry
             return null;
         }
 
-        $worked = (new PeriodCalendar($this->settings))->containing($date);
+        $worked = $this->calendar->containing($date);
         if ($raw === $worked->key()) {
             return null;
         }
