@@ -1,5 +1,7 @@
 # The managing agent belongs to the household
 
+Where this stands (16 December 2026): Built. How the agent is stored changed with `2026-12-14-agent-contacts-design.md`. This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
+
 Issue #103. A short design, approved on 14 December 2026.
 
 ## Why

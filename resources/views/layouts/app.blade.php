@@ -1,13 +1,10 @@
 <!DOCTYPE html>
 <html lang="en-AU">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Bend BMS')</title>
-    @vite(['resources/css/app.css', 'resources/ts/app.ts'])
+    @include('partials.head')
 </head>
 <body class="flex min-h-screen flex-col bg-bend-ground font-sans text-base leading-normal text-bend-ink antialiased">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:font-semibold focus:text-bend-teal-dark focus:shadow-lg">Skip to the page</a>
     {{-- Shared by every htmx request (resources/ts/app.ts, #213): a bar while one is on its way, and a message when one fails. --}}
     <div id="htmx-busy" hidden class="fixed inset-x-0 top-0 z-50 h-1 animate-pulse bg-bend-teal print:hidden" aria-hidden="true"></div>
     <div id="htmx-problem" role="alert" class="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-xl print:hidden"></div>
@@ -18,7 +15,14 @@
                 Bend BMS
             </a>
             @auth
-                <nav class="flex flex-1 flex-wrap gap-1" aria-label="Pages">
+                {{-- Below md the menu folds away behind this toggle (#216). Without JavaScript it is a link to
+                     the menu, which then shows by :target; resources/ts/menu.ts makes it a real toggle button. --}}
+                <a href="#site-nav" data-nav-toggle aria-controls="site-nav" class="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-white/70 px-3 py-1.5 text-sm font-semibold text-white no-underline hover:bg-bend-orange-dark hover:text-white pointer-coarse:min-h-11 md:hidden">
+                    <svg class="size-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M2 4.75A.75.75 0 0 1 2.75 4h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 4.75Zm0 5A.75.75 0 0 1 2.75 9h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 9.75Zm0 5a.75.75 0 0 1 .75-.75h14.5a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1-.75-.75Z" clip-rule="evenodd"/></svg>
+                    Menu
+                </a>
+                <div id="site-nav" class="max-md:hidden max-md:w-full max-md:flex-col max-md:gap-3 max-md:pb-2 max-md:target:flex max-md:data-open:flex md:contents">
+                <nav class="flex flex-1 flex-wrap gap-1 max-md:flex-col" aria-label="Pages">
                     @php
                         $registry = app(\Modules\Core\Modules\ModuleRegistry::class);
                         $user = auth()->user();
@@ -66,23 +70,37 @@
                     <x-nav-menu label="Admin" :items="$adminItems" :badge="$adminBadge" :badge-label="implode(', ', $badgeParts)" />
                 </nav>
                 <div class="flex items-center gap-3 text-sm">
-                    <span>{{ auth()->user()->name }}@if (auth()->user()->login !== \Modules\Core\Access\LoginKind::User) <span class="opacity-80">({{ auth()->user()->login->label() }})</span>@endif</span>
+                    <span>{{ auth()->user()->name }}@if (auth()->user()->login !== \Modules\Core\Access\LoginKind::User) <span>({{ auth()->user()->login->label() }})</span>@endif</span>
                     <form method="POST" action="/logout">
                         @csrf
-                        <button type="submit" class="cursor-pointer rounded-lg border border-white/70 px-2.5 py-1 text-white hover:bg-white/15">Log out</button>
+                        <button type="submit" class="cursor-pointer rounded-lg border border-white/70 px-2.5 py-1 text-white hover:bg-bend-orange-dark">Log out</button>
                     </form>
+                </div>
                 </div>
             @endauth
         </div>
         <div class="absolute inset-x-0 bottom-0 h-1.5 bg-[linear-gradient(90deg,var(--color-bend-amber)_0_25%,var(--color-bend-teal)_25%_55%,var(--color-bend-leaf)_55%_75%,var(--color-bend-butter)_75%_100%)]" aria-hidden="true"></div>
     </header>
 
-    <main class="mx-auto w-full max-w-[1180px] flex-1 px-4 py-6 sm:px-6">
+    <main id="main" tabindex="-1" class="focus:outline-none mx-auto w-full max-w-[1180px] flex-1 px-4 py-6 sm:px-6">
         {{-- Every Admin page warns the system admins while they are only one, so that nobody is locked out. --}}
         @if (auth()->user()?->isSystemAdmin()
             && request()->is('policies', 'policies/*', 'audit', 'audit/*', 'modules', 'modules/*', 'ip-blocks', 'ip-blocks/*', 'access-groups', 'access-groups/*', 'removals')
             && \Modules\Core\Logins\LastSystemAdmin::count() === 1)
             <x-flash warn role="alert">BMS has only one system admin. Make a second one so that nobody is locked out.</x-flash>
+        @endif
+        {{-- Optional page slots (#216): a breadcrumb above the heading; `heading` with `actions` draws the
+             page heading with the page's buttons beside it. Pages that draw their own heading leave them out. --}}
+        @hasSection('breadcrumb')
+            <nav aria-label="Breadcrumb" class="text-sm text-bend-soft print:hidden">@yield('breadcrumb')</nav>
+        @endif
+        @hasSection('heading')
+            <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+                <x-page-heading>@yield('heading')</x-page-heading>
+                @hasSection('actions')
+                    <div class="mb-4 flex flex-wrap items-center gap-2 print:hidden">@yield('actions')</div>
+                @endif
+            </div>
         @endif
         @yield('content')
     </main>
@@ -95,5 +113,6 @@
             @endif
         </div>
     </footer>
+    @stack('scripts')
 </body>
 </html>

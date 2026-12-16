@@ -3,6 +3,7 @@
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\LoginKind;
+use Modules\Core\Mail\ConfirmLoginEmail;
 use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -22,17 +23,19 @@ function editSelf(string $level = 'residents', array $attributes = []): Contact
     ]);
 }
 
-it('lets a resident change their own phone, mobile, address and email', function () {
+it('lets a resident change their own phone, mobile and address, and keeps the log-in email', function () {
     Mail::fake();
     $me = editSelf();
 
+    // The same address in other letters is no change; a log-in's email moves only on /me/email (#155).
     $this->actingAs($me)->patch('/me', [
-        'email' => 'New@Example.test', 'phone' => '0400 111 222', 'mobile' => '0411 222 333', 'address' => '1 Example Street',
+        'email' => 'Self@Example.test', 'phone' => '0400 111 222', 'mobile' => '0411 222 333', 'address' => '1 Example Street',
     ])->assertRedirect('/me')->assertSessionHasNoErrors();
 
     $me->refresh();
     expect($me->phone)->toBe('0400 111 222')->and($me->mobile)->toBe('0411 222 333')
-        ->and($me->address)->toBe('1 Example Street')->and($me->email)->toBe('new@example.test');
+        ->and($me->address)->toBe('1 Example Street')->and($me->email)->toBe('self@example.test');
+    Mail::assertNothingSent();
 
     $entries = AuditEntry::where('subject_type', Contact::class)->where('subject_id', $me->id)->where('user_id', $me->id)->get();
     expect($entries->where('action', 'update')->isNotEmpty())->toBeTrue()
@@ -145,8 +148,15 @@ it('lets a former resident still change their own details', function () {
     Mail::fake();
     $former = editSelf('leaving-user');
 
-    $this->actingAs($former)->patch('/me', ['email' => 'moved@example.test', 'phone' => '0400 222 333', 'mobile' => '0411', 'address' => '9 Elsewhere Road'])
+    $this->actingAs($former)->patch('/me', ['phone' => '0400 222 333', 'mobile' => '0411', 'address' => '9 Elsewhere Road'])
         ->assertRedirect('/me')->assertSessionHasNoErrors();
+    // Their log-in email too, with their password and a link to the new address (#155).
+    $this->post('/me/email', ['email' => 'moved@example.test', 'current_password' => 'password'])->assertRedirect('/me')->assertSessionHasNoErrors();
+    Mail::assertSent(ConfirmLoginEmail::class, function ($m) {
+        $this->post(parse_url($m->url, PHP_URL_PATH))->assertRedirect('/me');
+
+        return $m->hasTo('moved@example.test');
+    });
 
     $former->refresh();
     expect($former->phone)->toBe('0400 222 333')->and($former->address)->toBe('9 Elsewhere Road')->and($former->email)->toBe('moved@example.test');
@@ -157,7 +167,12 @@ it('tells the old address when a log-in email changes', function () {
     Mail::fake();
     $me = editSelf();
 
-    $this->actingAs($me)->patch('/me', ['email' => 'other@example.test'])->assertSessionHasNoErrors();
+    $this->actingAs($me)->post('/me/email', ['email' => 'other@example.test', 'current_password' => 'password'])->assertSessionHasNoErrors();
+    Mail::assertSent(ConfirmLoginEmail::class, function ($m) {
+        $this->post(parse_url($m->url, PHP_URL_PATH))->assertRedirect('/me');
+
+        return $m->hasTo('other@example.test');
+    });
 
     Mail::assertSent(LoginEmailChanged::class, fn ($m) => $m->hasTo('self@example.test') && $m->newEmail === 'other@example.test');
     expect(AuditEntry::where('action', 'email_change')->where('subject_id', $me->id)->count())->toBe(1);

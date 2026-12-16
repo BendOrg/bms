@@ -1,5 +1,7 @@
 # Access groups: who may do what in BMS
 
+Where this stands (16 December 2026): Built. This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
+
 Status: design, 2026-12-13. Replaces the ten fixed access levels.
 
 ## What problem does this solve?

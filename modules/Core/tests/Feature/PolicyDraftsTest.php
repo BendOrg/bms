@@ -49,7 +49,7 @@ function fields(array $over = []): array
 
 function goodValues(array $over = []): array
 {
-    return array_merge(['core.groups_not_leaving' => '', 'core.leaving_user_months' => '6', 'core.roll_keep_years' => '', 'core.test_cap' => '50'], $over);
+    return array_merge(['core.groups_not_leaving' => '', 'core.leaving_grace_days' => '7', 'core.leaving_user_months' => '6', 'core.roll_keep_years' => '', 'core.test_cap' => '50', 'register.stay_max_months' => '6'], $over);
 }
 
 function errorsOf(Closure $do): array

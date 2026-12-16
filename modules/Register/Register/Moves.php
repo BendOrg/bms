@@ -57,6 +57,7 @@ class Moves
                 if ($alreadyHere) {
                     throw ValidationException::withMessages(['contact_id' => $person->name.' already lives here.']);
                 }
+                $this->refuseOverlaps($person, $household, $data);
                 [$leftFrom, $raised] = $this->leaveOtherHomes($person, $household, $data, $moveOutElsewhere, $today);
             } else {
                 $person = new Contact;
@@ -241,6 +242,33 @@ class Moves
         }
 
         return [$homes->map(fn (Occupancy $o) => $o->household->label)->values(), $raised];
+    }
+
+    /**
+     * Nobody is a home resident of two households on the same day, nor stays twice in one household at once
+     * (#185). The new stay runs open from its moving-in date, so an ended stay overlaps it when it ends after
+     * that date. Open homes elsewhere are left to leaveOtherHomes(), which ends them on the moving-in date.
+     * Visits and house-sits elsewhere may overlap a home. Called under the household lock; the person's
+     * stays are locked too.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function refuseOverlaps(Contact $person, Household $household, array $data): void
+    {
+        $from = $data['moved_in'];
+        $incoming = new Occupancy(['role' => $data['role'], 'expected_until' => $this->blankToNull($data['expected_until'] ?? null)]);
+
+        $clash = Occupancy::current()->with('household.lot')
+            ->where('contact_id', $person->id)
+            ->whereNotNull('moved_out')->where('moved_out', '>', $from)
+            ->where(fn ($q) => $incoming->isStay()
+                ? $q->where('household_id', $household->id)
+                : $q->where('household_id', $household->id)->orWhere(fn ($q) => $q->homes()))
+            ->orderBy('moved_in')->lockForUpdate()->first();
+        if ($clash !== null) {
+            $where = "{$clash->household->label} (Lot {$clash->household->lot->lot_no})";
+            throw ValidationException::withMessages(['contact_id' => "{$person->name} lived in {$where} until {$clash->moved_out->toDateString()}, after this moving-in date. Check the dates, or ask the Admin Team."]);
+        }
     }
 
     private function blankToNull(?string $value): ?string

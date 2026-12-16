@@ -1,5 +1,7 @@
 # Contacts: one record for every person and organisation
 
+Where this stands (16 December 2026): Built. Who may do what changed later to access groups (`2026-12-13-access-groups-design.md`). This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
+
 Status: design, waiting for approval. Replaces the separate log-ins list, the register's people and the organisations table.
 
 Today the Secretary keeps two lists of the same people. The log-ins page holds a name, an email, a password and an access level. The register holds the same person again with their first and last name, email, phone, address and birthdate, and links to the log-in if there is one. An organisation that owns a lot is a third kind of record again: a name and a pointer to one register person. Keeping the two lists in step is work, the email exists twice and has to be kept the same by hand, and it is hard to explain to anyone which list a change belongs in.

@@ -2,7 +2,7 @@
      as one line of the owner's fact sheet. Other owners only show the history they kept from when they received
      the invoices, so a mistake can be withdrawn. --}}
 @php
-    $chooses = $owner->receives_invoice && $owner->owned_to === null;
+    $chooses = $owner->receives_invoice && $owner->hasNotEndedBy($today);
     $todayChoice = $choices->first(fn ($c) => $c->effective_from->toDateString() <= $today);
     $label = fn (string $currency) => \Modules\Register\Models\CurrencyChoice::label($currency, $altCurrencyName);
     $dialog = "currency-{$owner->id}";

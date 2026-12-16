@@ -6,7 +6,7 @@
         <x-flash>{{ session('status') }}</x-flash>
     @endif
     @if ($errors->any())
-        <x-flash warn>{{ $errors->first() }}</x-flash>
+        <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
     <p class="mb-4 max-w-3xl text-sm text-bend-soft">A person is fully or partly exempt from work hours by a decision. The share is the part of their hours they do not owe: 1 is fully exempt, 0.5 is half. The exemption runs from the first day to the last day, both included. A wrong entry is withdrawn with a reason and entered again; it stays on the list, struck through.</p>

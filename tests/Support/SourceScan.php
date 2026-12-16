@@ -1,0 +1,200 @@
+<?php
+
+namespace Tests\Support;
+
+/**
+ * Reads the project's own source for the architecture tests (#133): which files there are, which
+ * classes a file names, and its code with comments and strings taken out. Paths are relative to the
+ * project root, with forward slashes, so a failure names the file as `git` does.
+ */
+final class SourceScan
+{
+    public static function root(): string
+    {
+        return dirname(__DIR__, 2);
+    }
+
+    /**
+     * Every .php file (Blade views included) under the given folders, relative to the root and sorted.
+     *
+     * @param  list<string>  $dirs  folders relative to the root, globs allowed (modules/*)
+     * @return list<string>
+     */
+    public static function files(array $dirs): array
+    {
+        $root = self::root();
+        $out = [];
+        foreach ($dirs as $pattern) {
+            foreach (glob($root.'/'.$pattern, GLOB_ONLYDIR) ?: [] as $dir) {
+                $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
+                foreach ($it as $file) {
+                    if ($file->isFile() && str_ends_with($file->getFilename(), '.php')) {
+                        $out[] = substr(str_replace('\\', '/', $file->getPathname()), strlen($root) + 1);
+                    }
+                }
+            }
+        }
+        $out = array_values(array_unique($out));
+        sort($out);
+
+        return $out;
+    }
+
+    /**
+     * The production code of the modules: everything under modules/ but their tests.
+     *
+     * @return list<string>
+     */
+    public static function moduleCode(): array
+    {
+        return array_values(array_filter(self::files(['modules']), fn (string $f) => ! self::isTest($f)));
+    }
+
+    /** @return list<string> */
+    public static function testCode(): array
+    {
+        return array_values(array_filter(self::files(['modules', 'tests']), fn (string $f) => self::isTest($f) && ! str_starts_with($f, 'tests/Unit/Architecture/')));
+    }
+
+    public static function isTest(string $file): bool
+    {
+        return str_starts_with($file, 'tests/') || preg_match('#^modules/[^/]+/tests/#', $file) === 1;
+    }
+
+    public static function isMigration(string $file): bool
+    {
+        return str_contains($file, '/migrations/');
+    }
+
+    public static function isBlade(string $file): bool
+    {
+        return str_ends_with($file, '.blade.php');
+    }
+
+    /** The module a file under modules/ belongs to, null for any other file. */
+    public static function module(string $file): ?string
+    {
+        return preg_match('#^modules/([^/]+)/#', $file, $m) === 1 ? $m[1] : null;
+    }
+
+    public static function read(string $file): string
+    {
+        return (string) file_get_contents(self::root().'/'.$file);
+    }
+
+    /**
+     * The classes a file names under Modules\, with the line: imports, fully qualified names and
+     * (in Blade views, which are not tokenised) any Modules\... text. Comments and strings do not count.
+     *
+     * @return list<array{line: int, name: string}>
+     */
+    public static function moduleNames(string $file): array
+    {
+        $source = self::read($file);
+        $out = [];
+        if (self::isBlade($file)) {
+            foreach (explode("\n", $source) as $i => $line) {
+                if (preg_match_all('/\\\\?Modules\\\\[A-Za-z0-9_\\\\]+/', $line, $m) > 0) {
+                    foreach ($m[0] as $name) {
+                        $out[] = ['line' => $i + 1, 'name' => ltrim($name, '\\')];
+                    }
+                }
+            }
+
+            return $out;
+        }
+        foreach (token_get_all($source) as $token) {
+            if (is_array($token) && in_array($token[0], [T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED], true)) {
+                $name = ltrim($token[1], '\\');
+                if (str_starts_with($name, 'Modules\\')) {
+                    $out[] = ['line' => $token[2], 'name' => $name];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The file's code with comments taken out and every string literal replaced by '' (so a word in a
+     * message does not count as code). Line breaks stay where they were, so line numbers still hold.
+     * Blade views are returned as they are.
+     */
+    public static function code(string $file, bool $keepStrings = false): string
+    {
+        $source = self::read($file);
+        if (self::isBlade($file)) {
+            return $source;
+        }
+        $out = '';
+        foreach (token_get_all($source) as $token) {
+            if (! is_array($token)) {
+                $out .= $token;
+
+                continue;
+            }
+            [$id, $text] = $token;
+            $out .= match (true) {
+                in_array($id, [T_COMMENT, T_DOC_COMMENT], true) => str_repeat("\n", substr_count($text, "\n")),
+                ! $keepStrings && in_array($id, [T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE], true) => "''".str_repeat("\n", substr_count($text, "\n")),
+                default => $text,
+            };
+        }
+
+        return $out;
+    }
+
+    /**
+     * The places in a file's code (comments and strings taken out) that match $pattern.
+     *
+     * @return list<string> "path:line: matched text"
+     */
+    public static function grep(string $file, string $pattern, bool $keepStrings = false): array
+    {
+        $out = [];
+        foreach (explode("\n", self::code($file, $keepStrings)) as $i => $line) {
+            if (preg_match($pattern, $line, $m) === 1) {
+                $out[] = $file.':'.($i + 1).': '.trim($m[0]);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The file's code cut into statements at each ";", each with the line it starts on. Rough, but
+     * enough to see a chained call (Model::query()->where(...)->update(...)) as one piece.
+     *
+     * @return list<array{line: int, text: string}>
+     */
+    public static function statements(string $file): array
+    {
+        $code = self::code($file);
+        $out = [];
+        $line = 1;
+        foreach (explode(';', $code) as $piece) {
+            $lead = strlen($piece) - strlen(ltrim($piece));
+            $out[] = ['line' => $line + substr_count(substr($piece, 0, $lead), "\n"), 'text' => preg_replace('/\s+/', ' ', trim($piece)) ?? ''];
+            $line += substr_count($piece, "\n");
+        }
+
+        return $out;
+    }
+
+    /**
+     * Compares what the code does with a list of known exceptions: new breaks and stale entries both
+     * fail, so the list only shrinks.
+     *
+     * @param  list<string>  $found
+     * @param  list<string>  $allowed
+     */
+    public static function expectOnlyKnown(array $found, array $allowed, string $rule): void
+    {
+        $found = array_values(array_unique($found));
+        $new = array_values(array_diff($found, $allowed));
+        $stale = array_values(array_diff($allowed, $found));
+
+        expect($new)->toBe([], "{$rule}. New breaks (fix them; do not add them to the list without an issue):\n".implode("\n", $new))
+            ->and($stale)->toBe([], "These listed exceptions are gone: take them off the list.\n".implode("\n", $stale));
+    }
+}

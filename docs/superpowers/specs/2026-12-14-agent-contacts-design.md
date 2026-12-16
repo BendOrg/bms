@@ -1,5 +1,7 @@
 # Agents as organisation contacts (#105)
 
+Where this stands (16 December 2026): Built. This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
+
 Status: approved 14 December 2026. A short design; it changes how #94 (owner's agent) and #103 (household managing agent) store an agent.
 
 ## Why change it?

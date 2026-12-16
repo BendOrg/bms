@@ -5,4 +5,8 @@
         <p class="mt-1 text-sm text-red-700">{{ $message }}</p>
     @enderror
 </div>
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+@once
+    @push('scripts')
+        <script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}" src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    @endpush
+@endonce

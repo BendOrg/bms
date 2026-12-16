@@ -59,19 +59,24 @@ trait NeverDeleted
                 $this->withdrawing = false;
             }
 
-            // The reason is typed text: its braces must not read as slots in the summary.
+            // A record that belongs to a person keeps the reason in a slot of theirs, so it is wiped when they
+            // are removed (#165). The reason is typed text: its braces must not read as slots where it is shown.
+            $owner = method_exists($this, 'auditPersonOwner') ? $this->auditPersonOwner() : null;
             $typed = AuditTrail::freeText($reason);
+            $personal = $owner === null || $reason === '' ? [] : ['reason' => ['contact' => $owner, 'value' => $typed]];
+            $shown = $personal === [] ? $typed : '{reason}';
             AuditTrail::record(
                 $this->auditModuleName(),
                 'withdraw',
-                Str::limit(method_exists($this, 'withdrawalSummary') ? $this->withdrawalSummary($typed) : class_basename($this).' #'.$this->getKey().' withdrawn: '.$typed, 255, ''),
+                Str::limit(method_exists($this, 'withdrawalSummary') ? $this->withdrawalSummary($shown) : class_basename($this).' #'.$this->getKey().' withdrawn: '.$shown, 255, ''),
                 $this,
                 ['withdrawn_at' => null, 'withdrawn_by' => null, 'withdrawal_reason' => null],
                 [
                     'withdrawn_at' => $this->getRawOriginal('withdrawn_at'),
                     'withdrawn_by' => $this->getRawOriginal('withdrawn_by'),
-                    'withdrawal_reason' => $reason,
+                    'withdrawal_reason' => $personal === [] ? $reason : '{reason}',
                 ],
+                $personal,
             );
         });
     }

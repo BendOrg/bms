@@ -14,7 +14,7 @@
 
     @if ($policy->kind === 'settings')
         @foreach ($groups as $module => $entries)
-            <h4 class="text-sm font-semibold tracking-wide text-bend-teal-dark uppercase">{{ $modules[$module]->name ?? ucfirst($module) }}</h4>
+            <h3 class="text-sm font-semibold tracking-wide text-bend-teal-dark uppercase">{{ $modules[$module]->name ?? ucfirst($module) }}</h3>
             @foreach ($entries as $def)
                 @php
                     $current = $typed[$def->key] ?? ($prefill[$def->key] ?? '');

@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
 use Modules\Register\Models\FinalAccount;
@@ -62,8 +63,9 @@ it('shows owners, residents per household and the agreement on each row', functi
 it('does not list people who moved out or owners who sold', function () {
     overviewUser('admin-team');
     [$lot, $household, $person] = overviewLot('7', 'Leaver', 'Seller');
-    Occupancy::query()->update(['moved_out' => '2026-01-01']);
-    LotOwner::query()->update(['owned_to' => '2026-01-01']);
+    // Straight to the tables: audited models refuse bulk writes (#169).
+    DB::table((new Occupancy)->getTable())->update(['moved_out' => '2026-01-01']);
+    DB::table((new LotOwner)->getTable())->update(['owned_to' => '2026-01-01']);
 
     $this->get('/register')->assertOk()->assertDontSee('Leaver')->assertDontSee('Seller');
 });
@@ -154,7 +156,7 @@ it('has no house-number column, since each household carries its own label', fun
     $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
     overviewLot('77');
 
-    $this->get('/register')->assertOk()->assertDontSee('<th>House</th>', false)->assertSee('<th>Lot</th><th>Unit ent.</th>', false);
+    $this->get('/register')->assertOk()->assertDontSee('>House</th>', false)->assertSee('<th scope="col">Lot</th><th scope="col">Unit ent.</th>', false);
 });
 
 it('counts a household as signed only when every policy for invoice recipients is signed, as the lot page does', function () {

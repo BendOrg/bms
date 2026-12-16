@@ -92,6 +92,7 @@ it('tells an owner\'s move-in from an officer\'s move-out of the same stay', fun
 it('shows a stay a resident records and leaves themselves as by the resident', function () {
     $visitor = Contact::factory()->inGroup('residents')->create(['first_name' => 'Vic', 'last_name' => 'Visitor']);
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+    PolicyFixture::set('bms-application', ['register.stay_max_months' => '6'], '2020-01-01');
     $this->actingAs($visitor)->post('/me/stays', ['household_id' => $this->household->id, 'role' => 'visitor', 'expected_until' => '2027-02-01'])
         ->assertSessionHasNoErrors();
     $stay = Occupancy::query()->where('contact_id', $visitor->id)->sole();

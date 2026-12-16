@@ -20,6 +20,7 @@ use Modules\Register\Models\Occupancy;
 use Modules\Register\Register\Agencies;
 use Modules\Register\Register\OwnerTenancies;
 use Modules\Register\Register\RoleHelp;
+use Modules\Register\Register\Withdrawals;
 use Modules\WorkHours\Obligations\NoPeriodBefore;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Reports\HouseholdHours;
@@ -34,9 +35,17 @@ class LotController extends Controller
         $on = now()->timezone('Australia/Sydney');
         $workHoursOn = app(ModuleRegistry::class)->isOn('workhours');
 
+        $today = $on->toDateString();
+        // Who owned the lot and lived on it before is the officers' and auditors' to see; a resident, visitor
+        // or owner sees the current and upcoming records only (#192).
+        $history = Gate::allows('view-register');
+
         $households = Household::current()
             ->where('lot_id', $lot->id)
-            ->with(['occupancies.contact', 'electricityAgreements', 'agents.agency'])
+            ->with([
+                'occupancies' => fn ($q) => $q->when(! $history, fn ($q) => $q->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today))),
+                'occupancies.contact', 'electricityAgreements', 'agents.agency',
+            ])
             ->get()
             ->sortBy('label', SORT_NATURAL)
             ->values();
@@ -84,6 +93,7 @@ class LotController extends Controller
         }
 
         $owners = LotOwner::current()->where('lot_id', $lot->id)->with(['contact', 'agency'])
+            ->when(! $history, fn ($q) => $q->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $today)))
             ->orderByDesc('owned_from')->orderByDesc('id')->get();
         // Each owner's currency choices for the work-hour bill, newest first, and the alternative's name.
         $currencyChoices = collect();
@@ -103,6 +113,7 @@ class LotController extends Controller
         $ownerControls = $mayManage && Gate::denies('edit-register');
         $ownerActsOn = [];
         $ownerWithdrawable = [];
+        $ownerWithdrawableAgents = [];
         if ($ownerControls) {
             $tenancies = app(OwnerTenancies::class);
             $lotOwnerIds = $tenancies->ownerIdsOf($lot);
@@ -110,7 +121,12 @@ class LotController extends Controller
                 ->filter(fn (Occupancy $o) => $tenancies->mayActOnAmong($request->user(), $o, $lotOwnerIds));
             $ownerActsOn = $acts->pluck('id')->all();
             $ownerships = $tenancies->ownershipsOn($request->user(), $lot);
-            $ownerWithdrawable = $acts->filter(fn (Occupancy $o) => $tenancies->overlapsAmong($o, $ownerships))
+            $withFinal = $tenancies->withFinalAccounts($acts->pluck('id')->all());
+            $ownerWithdrawable = $acts->filter(fn (Occupancy $o) => $tenancies->mayWithdrawAmong($o, $ownerships, $withFinal))
+                ->pluck('id')->all();
+            // Household agent records an owner may withdraw: those that began during their ownership (#183).
+            $ownerWithdrawableAgents = $households->flatMap->agents
+                ->filter(fn ($record) => $tenancies->beganDuring($record->applies_from->toDateString(), $ownerships))
                 ->pluck('id')->all();
         }
 
@@ -120,7 +136,6 @@ class LotController extends Controller
         $agencies = $changesAgents ? app(Agencies::class)->list() : collect();
         $ownerMayEdit = [];
         if ($ownerControls) {
-            $today = $on->toDateString();
             $shown = $owners->filter(fn (LotOwner $o) => $o->owned_to === null || $o->owned_to->toDateString() > $today)->pluck('agency')
                 ->merge($households->map(fn (Household $h) => $h->agentOn($today)?->agency))
                 ->filter()->unique('id');
@@ -137,6 +152,7 @@ class LotController extends Controller
             'ownerControls' => $ownerControls,
             'ownerActsOn' => $ownerActsOn,
             'ownerWithdrawable' => $ownerWithdrawable,
+            'ownerWithdrawableAgents' => $ownerWithdrawableAgents,
             'seesAgents' => $mayManage || Gate::allows('view-register'),
             'owners' => $owners,
             'currencyChoices' => $currencyChoices,
@@ -144,7 +160,8 @@ class LotController extends Controller
             'households' => $households,
             // People looked after by a carer today, for the "looked after" badge.
             'lookedAfter' => CarerLink::query()->inForce()->pluck('contact_id')->all(),
-            'today' => $on->toDateString(),
+            'today' => $today,
+            'history' => $history,
             'owing' => $owing,
             'roleHelp' => $roleHelp,
             'householdHours' => $householdHours,
@@ -188,7 +205,9 @@ class LotController extends Controller
     {
         Gate::authorize('edit-register');
 
-        return view('register::lots.edit', ['lot' => Lot::current()->findOrFail($lot)]);
+        $lot = Lot::current()->findOrFail($lot);
+
+        return view('register::lots.edit', ['lot' => $lot, 'blockers' => app(Withdrawals::class)->lotBlockers($lot)]);
     }
 
     public function update(Request $request, int $lot): RedirectResponse
@@ -207,7 +226,7 @@ class LotController extends Controller
     private function validated(Request $request, ?Lot $lot): array
     {
         $data = $request->validate([
-            'lot_no' => ['required', 'string', 'max:20', Rule::unique('lots', 'lot_no')->ignore($lot?->id)],
+            'lot_no' => ['required', 'string', 'max:20', Rule::unique('lots', 'lot_no')->whereNull('withdrawn_at')->ignore($lot?->id)],
             'unit_entitlement' => ['required', 'numeric', 'min:0', 'max:999999.99'],
             'households_count' => ['required', 'integer', 'min:1', 'max:20'],
             'notes' => ['nullable', 'string', 'max:2000'],

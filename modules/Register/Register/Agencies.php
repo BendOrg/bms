@@ -188,10 +188,20 @@ class Agencies
             || $links['households']->contains(fn (HouseholdAgent $h) => $h->household->lot_id === $lot->id);
     }
 
-    /** An owner may change an agency's details only when every current link to it is on a lot they manage today. */
+    /**
+     * An owner may change an agency's details only when every current link to it is theirs: an ownership
+     * of their own (not a co-owner's), or a household on a lot they manage today. Never an organisation that
+     * owns a lot, now or before: its details are its owner's, changed on its contact page (#184).
+     */
     public function ownerMayEdit(Contact $agency, Contact $owner): bool
     {
+        if (LotOwner::current()->where('contact_id', $agency->id)->exists()) {
+            return false;
+        }
         $links = $this->currentLinks($agency);
+        if ($links['owners']->contains(fn (LotOwner $o) => (int) $o->contact_id !== (int) $owner->id)) {
+            return false;
+        }
         $lots = $links['owners']->map(fn (LotOwner $o) => $o->lot)
             ->merge($links['households']->map(fn (HouseholdAgent $h) => $h->household->lot));
         if ($lots->isEmpty()) {

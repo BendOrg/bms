@@ -3,11 +3,7 @@
 @section('content')
     <x-page-heading>Welcome to the new BMS!</x-page-heading>
 
-    @if ($errors->any())
-        <x-flash warn>
-            <ul class="list-disc pl-5">@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul>
-        </x-flash>
-    @endif
+    <x-flash-messages />
 
     <x-card tone="teal" class="max-w-xl">
         <form method="POST" action="/me/confirm" class="flex flex-col gap-4">
@@ -27,12 +23,14 @@
 
             <x-section-heading tone="orange">How to reach you</x-section-heading>
             <div class="flex flex-wrap gap-2">
-                <x-input label="Email" autocomplete="email" type="email" name="email" required maxlength="255" :value="old('email', $person->email)" :error="$errors->first('email')" />
                 <x-input label="Phone" optional autocomplete="tel" type="tel" name="phone" maxlength="50" :value="old('phone', $person->phone)" />
                 <x-input label="Mobile" optional autocomplete="tel" type="tel" name="mobile" maxlength="50" :value="old('mobile', $person->mobile)" />
             </div>
             <x-input label="Postal address (if not living at Bend)" autocomplete="street-address" name="address" maxlength="500" full :value="old('address', $person->address)" />
-            <p class="text-sm text-bend-soft">Only you, the people who look after you and those who keep the contacts see your phone and email. Your email is also what you log in with.</p>
+            <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                <dt class="text-bend-soft">Email</dt><dd>{{ $person->email }}</dd>
+            </dl>
+            <p class="text-sm text-bend-soft">Only you, the people who look after you and those who keep the contacts see your phone and email. Your email is also what you log in with; to change it, use <a href="/me/email">Change your log-in email</a>.</p>
 
             @if ($showGroups)
                 <x-section-heading tone="orange">Groups you're part of</x-section-heading>

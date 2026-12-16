@@ -19,6 +19,12 @@
 # allowlist, so a missing or odd value never wipes anything), with the same
 # token check and 15-minute age limit as a deploy.
 #
+# Before migrating, the live release runs `artisan bms:backup`; no backup, no
+# deploy, and the site comes back up unchanged. If migrate then fails before any
+# migration is recorded, current goes back to the old release and the site up.
+# After `optimize`, the new release runs `artisan bms:check-config`; an unsafe
+# .env leaves the site in maintenance mode, with the reasons in the log tail.
+#
 # Layout under <app-root>, all links relative:
 #   releases/<token>/      one unpacked release each; newest 3 are kept
 #   current -> releases/<token>
@@ -152,6 +158,40 @@ deploy() {
     rm -f "$archive" "$sumfile"
   }
 
+  # Prints how many migrations the database has recorded as run, as the given
+  # release's migrate:status shows them. Fails if it cannot tell.
+  count_ran() { # release folder
+    local out
+    out=$("$php_bin" "$1/artisan" migrate:status --no-ansi 2>>"$log") || return 1
+    printf '%s\n' "$out" | grep -cE '\] Ran[[:space:]]*$' || true
+  }
+
+  # migrate failed before any migration ran: current goes back to the release
+  # that was live, with its own cron script, and the site comes back up.
+  switch_back() {
+    local back
+    back="releases/$(basename "$old")"
+    rm -f "$app/current.tmp"
+    ln -s "$back" "$app/current.tmp"
+    if ! mv -T "$app/current.tmp" "$app/current" 2>>"$log"; then
+      rm -f "$app/current.tmp"
+      write_failed "$token" "migrate failed before any migration ran, but current could not be switched back; site left in maintenance on releases/$token"
+      return 0
+    fi
+    say "deploy $token: migrate failed before any migration ran; current is $back again"
+    if [ -f "$old/scripts/cron-deploy.sh" ] && bash -n "$old/scripts/cron-deploy.sh" 2>>"$log"; then
+      cp "$old/scripts/cron-deploy.sh" "$app/scripts/cron-deploy.sh.new"
+      mv "$app/scripts/cron-deploy.sh.new" "$app/scripts/cron-deploy.sh"
+    fi
+    "$php_bin" "$old/artisan" optimize >>"$log" 2>&1 || say "warning: artisan optimize failed on $back"
+    if [ -f "$old/bootstrap/cache/config.php" ]; then chmod 600 "$old/bootstrap/cache/config.php"; fi
+    if "$php_bin" "$old/artisan" up >>"$log" 2>&1; then
+      write_failed "$token" "migrate failed before any migration ran; switched back to $back and the site is up"
+    else
+      write_failed "$token" "migrate failed before any migration ran; switched back to $back, but artisan up failed; site left in maintenance"
+    fi
+  }
+
   if older_than_minutes "$queue/request-deploy" "$too_old_minutes"; then
     write_failed "$token" "request too old (cron was not running?)"
     finish_request
@@ -251,13 +291,17 @@ deploy() {
   fi
 
   # 4. Maintenance mode, with the live release's artisan. The flag file is in
-  # the shared storage/, so it stays across the switch.
+  # the shared storage/, so it stays across the switch. took_down=1 when this
+  # deploy put the site into maintenance itself, so it may also bring it back.
+  local took_down=0 backed_up=0
   if [ -z "$old" ] || [ ! -f "$old/artisan" ]; then
-    say "deploy $token: no current release yet, skipping down"
+    say "deploy $token: no current release yet, skipping down and the backup"
   elif [ "$old" = "$rel" ]; then
+    # A run that died after the switch: the backup ran before the switch.
     :
   elif "$php_bin" "$old/artisan" down --retry=60 >>"$log" 2>&1; then
     say "deploy $token: site is in maintenance mode"
+    took_down=1
   elif [ -f "$app/storage/framework/down" ]; then
     # The live release cannot boot (a bad earlier deploy), but the site is
     # already in maintenance mode. Go on, so this deploy can bring the fix.
@@ -267,6 +311,32 @@ deploy() {
     write_failed "$token" "artisan down failed; the live site is unchanged"
     finish_request
     return 0
+  fi
+
+  # 4b. A fresh backup of the database before anything migrates it, with the
+  # live release. If that release cannot boot (it was already down), the new
+  # release takes it; it has the same command and has not touched the schema.
+  # No backup, no deploy: the site comes back up unchanged.
+  if [ -n "$old" ] && [ -f "$old/artisan" ] && [ "$old" != "$rel" ]; then
+    if "$php_bin" "$old/artisan" bms:backup >>"$log" 2>&1; then
+      backed_up=1
+    elif [ "$took_down" = 0 ] && "$php_bin" "$rel/artisan" bms:backup >>"$log" 2>&1; then
+      backed_up=1
+    fi
+    if [ "$backed_up" = 1 ]; then
+      say "deploy $token: database backed up before migrating"
+    else
+      rm -rf "$rel"
+      if [ "$took_down" = 0 ]; then
+        write_failed "$token" "bms:backup failed, so nothing was migrated; the site was already in maintenance mode and stays so on the old release"
+      elif "$php_bin" "$old/artisan" up >>"$log" 2>&1; then
+        write_failed "$token" "bms:backup failed, so nothing was migrated; the site is back up, unchanged"
+      else
+        write_failed "$token" "bms:backup failed, so nothing was migrated, and artisan up failed; site left in maintenance on the old release"
+      fi
+      finish_request
+      return 0
+    fi
   fi
 
   # 5. Switch current atomically: a new link renamed over the old one.
@@ -331,21 +401,46 @@ WARNING: public.pre-release-$stamp/.user.ini is no longer in use. If its PHP set
   # 7. Migrate, rebuild the caches, come back up, all with the new release.
   # The cached config holds APP_KEY and the database password, so only we may
   # read it.
-  local ok=0
+  # When this deploy took the site down from a working release, count the
+  # migrations that have run first: if migrate then fails before any of them is
+  # recorded, the old release still matches the schema and can come back.
+  local ok=0 migrated=0 unsafe=0 ran_before="" ran_after="" can_return=0
   rm -f "$rel"/bootstrap/cache/config.php "$rel"/bootstrap/cache/events.php "$rel"/bootstrap/cache/routes-*.php
-  if "$php_bin" "$rel/artisan" migrate --force >>"$log" 2>&1 \
-    && "$php_bin" "$rel/artisan" optimize >>"$log" 2>&1; then
-    if [ -f "$rel/bootstrap/cache/config.php" ]; then chmod 600 "$rel/bootstrap/cache/config.php"; fi
-    if "$php_bin" "$rel/artisan" up >>"$log" 2>&1; then ok=1; fi
+  if [ "$took_down" = 1 ]; then
+    can_return=1
+    ran_before=$(count_ran "$rel") || ran_before=""
+  fi
+  if "$php_bin" "$rel/artisan" migrate --force >>"$log" 2>&1; then
+    migrated=1
+    if "$php_bin" "$rel/artisan" optimize >>"$log" 2>&1; then
+      if [ -f "$rel/bootstrap/cache/config.php" ]; then chmod 600 "$rel/bootstrap/cache/config.php"; fi
+      # An unsafe .env (debug on, APP_ENV not production or staging, ...) keeps
+      # the site down; the check lists what to fix in the log.
+      if "$php_bin" "$rel/artisan" bms:check-config --no-ansi >>"$log" 2>&1; then
+        if "$php_bin" "$rel/artisan" up >>"$log" 2>&1; then ok=1; fi
+      else
+        unsafe=1
+      fi
+    fi
   fi
   if [ -f "$rel/bootstrap/cache/config.php" ]; then chmod 600 "$rel/bootstrap/cache/config.php"; fi
+  if [ "$ok" = 0 ] && [ "$migrated" = 0 ] && [ "$can_return" = 1 ]; then
+    ran_after=$(count_ran "$rel") || ran_after=""
+  fi
   if [ "$ok" = 1 ]; then
     say "deploy $token done"
     write_state "done $token$warnings"
+  elif [ "$unsafe" = 1 ] && [ -z "$old" ]; then
+    write_failed "$token" "bms:check-config found unsafe settings in .env (see the log lines); first deploy, so the site was never in maintenance mode"
+  elif [ "$unsafe" = 1 ]; then
+    write_failed "$token" "bms:check-config found unsafe settings in .env (see the log lines); fix .env, then artisan optimize and up; site left in maintenance on releases/$token"
   elif [ -z "$old" ]; then
     # First deploy: there was no earlier release, so nothing put the site
     # into maintenance, and it may now be serving errors.
     write_failed "$token" "migrate, optimize or up failed on releases/$token; first deploy, so the site was never in maintenance mode"
+  elif [ "$migrated" = 0 ] && [ "$can_return" = 1 ] && [[ "$ran_before" =~ ^[1-9][0-9]*$ ]] && [ "$ran_after" = "$ran_before" ]; then
+    # Nothing was migrated: switch back to the old release and bring it up.
+    switch_back
   else
     write_failed "$token" "migrate, optimize or up failed; site left in maintenance on releases/$token"
   fi

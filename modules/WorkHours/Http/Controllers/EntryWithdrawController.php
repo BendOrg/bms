@@ -6,10 +6,11 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Modules\WorkHours\Models\Entry;
+use Modules\WorkHours\Obligations\BilledPeriods;
 
 class EntryWithdrawController extends Controller
 {
-    public function __invoke(Request $request, Entry $entry)
+    public function __invoke(Request $request, Entry $entry, BilledPeriods $billed)
     {
         Gate::authorize('withdraw-entry', $entry);
 
@@ -17,6 +18,11 @@ class EntryWithdrawController extends Controller
             ['reason' => ['required', 'string', 'max:255']],
             ['reason.required' => 'Say why the entry is withdrawn.'],
         );
+
+        $bill = $billed->billedForEntry($entry);
+        if ($bill !== null) {
+            $billed->refuse($bill, 'entry', 'Withdrawing this entry');
+        }
 
         $entry->withdraw(trim($data['reason']));
 

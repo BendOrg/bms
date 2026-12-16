@@ -13,6 +13,7 @@ use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
+use Modules\Register\Models\Group;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Lot;
@@ -24,6 +25,7 @@ use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Models\PaperSheet;
+use Modules\WorkHours\Models\PeriodBill;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\tests\Feature\RulesFixture;
@@ -84,6 +86,7 @@ function sweepParameters(Contact $actor): array
 
     return [
         'group' => StarterGroups::ensure('residents')->key,
+        'communityGroup' => Group::factory()->create()->id,
         'contact' => Contact::factory()->create()->id,
         'block' => $block->id,
         'removal' => $removal->id,
@@ -107,6 +110,9 @@ function sweepParameters(Contact $actor): array
         'project' => $project->id,
         'task' => $task->id,
         'path' => 'made-up.txt',
+        'token' => str_repeat('a', 64),
+        'start' => '2026-07-01',
+        'bill' => tap(new PeriodBill(['period_start' => '2026-07-01', 'period_end' => '2026-12-31', 'hours' => 0, 'amount' => 0, 'billed_by' => $removalPerson->id]))->save()->id,
     ];
 }
 

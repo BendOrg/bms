@@ -25,6 +25,9 @@ class HouseholdAgent extends Model
 
     protected string $auditModule = 'register';
 
+    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    protected array $auditSafe = ['withdrawal_reason'];
+
     protected function casts(): array
     {
         return [

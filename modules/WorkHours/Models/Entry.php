@@ -20,6 +20,9 @@ class Entry extends Model
 
     protected string $auditModule = 'workhours';
 
+    /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
+    protected array $auditPersonal = ['note', 'withdrawal_reason'];
+
     protected static function newFactory(): EntryFactory
     {
         return EntryFactory::new();
@@ -54,5 +57,13 @@ class Entry extends Model
     public function paperSheet(): BelongsTo
     {
         return $this->belongsTo(PaperSheet::class);
+    }
+
+    /** An entry's note and reasons are about the person who worked, else the person credited. */
+    public function auditPersonOwner(): ?int
+    {
+        $id = $this->getAttribute('worker_contact_id') ?? $this->getAttribute('credit_contact_id');
+
+        return $id === null ? null : (int) $id;
     }
 }

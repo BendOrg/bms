@@ -54,8 +54,7 @@ class WhoLivesWhere
         return LotOwner::current()
             ->with('contact')
             ->where('lot_id', $lot->id)
-            ->where('owned_from', '<=', $day)
-            ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $day))
+            ->owningOn($day)
             ->orderBy('id')
             ->get();
     }
@@ -89,15 +88,16 @@ class WhoLivesWhere
 
         return LotOwner::current()
             ->with('contact')
-            ->where('owned_from', '<=', $day)
-            ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $day))
+            ->owningOn($day)
             ->orderBy('id')
             ->get()
             ->groupBy('lot_id');
     }
 
     /**
-     * Lots the user lives on, sits for or owns today. A withdrawn contact sees none.
+     * Lots the user lives on, sits for or owns today. A withdrawn contact sees none. A stay past its
+     * expected end opens nothing, and nor does a stay the person recorded for themselves: nobody at the
+     * household has vouched for it (#180).
      *
      * @return list<int>
      */
@@ -111,16 +111,15 @@ class WhoLivesWhere
 
         $lived = Occupancy::current()
             ->where('contact_id', $person->id)
-            ->where('moved_in', '<=', $today)
-            ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today))
+            ->where('self_declared', false)
+            ->countingOn($today)
             ->pluck('household_id');
 
         $livedLots = Household::current()->whereIn('id', $lived)->pluck('lot_id');
 
         $ownedLots = LotOwner::current()
             ->where('contact_id', $person->id)
-            ->where('owned_from', '<=', $today)
-            ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $today))
+            ->owningOn($today)
             ->pluck('lot_id');
 
         return Lot::current()

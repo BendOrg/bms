@@ -88,13 +88,13 @@
     </dl>
 
     @if ($officerMore || ($ownerMore && in_array($occupancy->id, $ownerWithdrawable, true)))
-        <p class="mt-2 border-t border-bend-line pt-2 text-sm text-bend-soft print:hidden">
+        <div class="mt-2 border-t border-bend-line pt-2 text-sm text-bend-soft print:hidden">
             More:
             @if ($officerMore)
                 @include('register::partials.withdraw', ['action' => "/register/occupancies/{$occupancy->id}/withdraw", 'what' => 'this entry for '.$occupancy->contact->name])
             @else
                 @include('register::partials.withdraw', ['action' => "/my-lots/{$lot->id}/stays/{$occupancy->id}/withdraw", 'what' => 'this entry for '.$occupancy->contact->name])
             @endif
-        </p>
+        </div>
     @endif
 </x-fold-card>

@@ -9,7 +9,8 @@ use Modules\Core\Models\Contact;
 /**
  * The seven groups a new BMS starts with: names, descriptions and ticks. Only seed data, seeders,
  * bms:first-login and test factories know these keys; application code never names a group.
- * Once made, a group belongs to the people who run it and may be changed freely.
+ * Once made, a group belongs to the people who run it: its name, ticks and members may change, but a
+ * read-only group (the auditors') never takes an ability that changes things (#158).
  */
 final class StarterGroups
 {
@@ -26,6 +27,9 @@ final class StarterGroups
     private const HOUSE_SITTERS = 'house-sitters';
 
     private const AUDITORS = 'auditors';
+
+    /** Groups made read-only: they only ever read (CLAUDE.md rule 8). */
+    private const READ_ONLY = [self::AUDITORS];
 
     private const TAKING_PART = [self::FINANCE, self::ADMIN, self::BOOKKEEPERS, self::CONVENORS, self::RESIDENTS, self::HOUSE_SITTERS];
 
@@ -60,6 +64,7 @@ final class StarterGroups
         'manage-own-tenancies' => [self::RESIDENTS],
         'record-own-move-out' => [self::RESIDENTS],
         'edit-register' => [self::FINANCE, self::ADMIN],
+        'manage-groups' => [self::FINANCE, self::ADMIN],
         'record-signatures' => [self::FINANCE, self::ADMIN],
         'view-contacts' => [self::FINANCE, self::BOOKKEEPERS, self::ADMIN, self::AUDITORS],
         'add-contacts' => [self::FINANCE, self::ADMIN],
@@ -70,6 +75,7 @@ final class StarterGroups
         'manage-convened-group-tasks' => self::TAKING_PART,
         'view-wh-periods' => [self::FINANCE, self::BOOKKEEPERS, self::AUDITORS],
         'keep-doubles' => [self::FINANCE, self::BOOKKEEPERS],
+        'bill-wh-periods' => [self::FINANCE, self::BOOKKEEPERS],
         'view-wh-reports' => [self::FINANCE, self::BOOKKEEPERS, self::ADMIN, self::AUDITORS],
         'manage-exemptions' => [self::FINANCE, self::ADMIN],
         'view-exemptions' => [self::FINANCE, self::ADMIN, self::AUDITORS],
@@ -83,6 +89,12 @@ final class StarterGroups
         'review-tasks' => [self::FINANCE, self::ADMIN],
         'receive-task-review-emails' => [self::ADMIN],
     ];
+
+    /** @return list<string> */
+    public static function readOnlyKeys(): array
+    {
+        return self::READ_ONLY;
+    }
 
     /** @return list<array{key: string, name: string, description: string, abilities: list<string>}> */
     public static function all(): array
@@ -113,7 +125,8 @@ final class StarterGroups
 
         // One step: a failure part-way leaves no group with only some of its ticks.
         return DB::transaction(function () use ($key, $starter, $by) {
-            $group = new AccessGroup(['key' => $key, 'name' => $starter['name'], 'description' => $starter['description']]);
+            $group = new AccessGroup(['key' => $key, 'name' => $starter['name'], 'description' => $starter['description'],
+                'read_only' => in_array($key, self::READ_ONLY, true)]);
             $group->save();
             foreach ($starter['abilities'] as $ability) {
                 $group->tick($ability, $by);

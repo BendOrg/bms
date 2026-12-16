@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\Contact;
+use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
@@ -102,14 +103,61 @@ class OwnerTenancies
             && ($l->owned_to === null || $l->owned_to->toDateString() > $movedIn));
     }
 
+    /**
+     * Whether the owner may withdraw the stay themselves (#183): it began during one of their ownerships of
+     * its lot, has not ended by today and has no final account. Anything else, history from before them, an
+     * ended stay or one whose final account is with Finance, is the officers' to withdraw.
+     */
+    public function mayWithdraw(Contact $c, Occupancy $o): bool
+    {
+        $lot = Lot::query()->find($o->household()->value('lot_id'));
+
+        return $lot !== null && $this->mayWithdrawAmong($o, $this->ownershipsOn($c, $lot), $this->withFinalAccounts([$o->id]));
+    }
+
+    /**
+     * As mayWithdraw, for a stay on the lot whose ownerships by the person were read with ownershipsOn, and
+     * the stays with a final account with withFinalAccounts.
+     *
+     * @param  Collection<int, LotOwner>  $ownerships
+     * @param  list<int>  $withFinal
+     */
+    public function mayWithdrawAmong(Occupancy $o, Collection $ownerships, array $withFinal): bool
+    {
+        return ($o->moved_out === null || $o->moved_out->toDateString() > $this->today())
+            && ! in_array($o->id, $withFinal, true)
+            && $this->beganDuring($o->moved_in->toDateString(), $ownerships);
+    }
+
+    /**
+     * Whether a record that starts on the day began during one of these ownerships. Used for stays and for
+     * household agent records alike: an owner changes only what began in their time (#183).
+     *
+     * @param  Collection<int, LotOwner>  $ownerships
+     */
+    public function beganDuring(string $day, Collection $ownerships): bool
+    {
+        return $ownerships->contains(fn (LotOwner $l) => $l->isOwningOn($day));
+    }
+
+    /**
+     * Which of these stays have a final account that is not withdrawn, done or not.
+     *
+     * @param  list<int>  $occupancyIds
+     * @return list<int>
+     */
+    public function withFinalAccounts(array $occupancyIds): array
+    {
+        return FinalAccount::current()->whereIn('occupancy_id', $occupancyIds)
+            ->distinct()->pluck('occupancy_id')->map(fn ($id) => (int) $id)->values()->all();
+    }
+
     /** @return Builder<LotOwner> */
     private function owningToday(Lot $lot): Builder
     {
         $today = $this->today();
 
-        return LotOwner::current()->where('lot_id', $lot->id)
-            ->where('owned_from', '<=', $today)
-            ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $today));
+        return LotOwner::current()->where('lot_id', $lot->id)->owningOn($today);
     }
 
     private function today(): string

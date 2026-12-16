@@ -7,7 +7,7 @@
 - Staging (testing) site: `phoenix.bend.org.au`, deployed from `develop`, permanent.
 - Production site: `bms.bend.org.au`, deployed from `main`, live from 1 January 2027.
 - Document roots: `~/bms-staging.bend.org.au/public` (staging) and `~/bms-production.bend.org.au/public` (production).
-- Databases: staging `eckelman_bms_staging`, production `eckelman_bms_prod`. Each has a database user of the same name.
+- Databases: staging `<prefix>_bms_staging`, production `<prefix>_bms_prod`. Each has a database user of the same name. `<prefix>` is the database prefix cPanel puts in front of every database and database user (usually the account name).
 
 ## Deploys
 
@@ -50,10 +50,11 @@ If the subdomain gets PHP 8.3 without a handler block (because 8.3 is the accoun
 5. The cron job (every minute) finds the request. A request more than 15 minutes old means the cron job was not running while the workflow waited, and nobody is watching any more, so it answers `failed <token> request too old (cron was not running?)` and does nothing else; migrations never run unwatched hours later. Otherwise it checks the archive against its checksum. If either file is missing or they do not match, the upload may not be finished, so it leaves the request and tries again the next minute. After 10 minutes (counted from when the request arrived) it gives up and writes `failed <token>`.
 6. It lists the archive first and refuses it if any member is a symbolic or hard link, has an absolute name or a `..` in its name: such a member could write or point outside the release. Then it unpacks the archive (without the owners and permissions recorded in it) into `releases/.tmp-<token>`, replaces the release's `storage/` with the link to the shared one, links `.env`, makes sure `bootstrap/cache/` is writable, and deletes any cached config, events and routes (`config.php`, `events.php`, `routes-*.php`, never `packages.php` or `services.php`). Only then does it rename the folder to `releases/<token>`. If the archive is refused, does not unpack, or has no `artisan`, `public/` or `vendor/autoload.php`, it writes `failed` and nothing on the live site has changed.
 7. It puts the site into maintenance mode with the live release's `php artisan down --retry=60`. The flag is in the shared `storage/framework/`, so it stays across the switch. On the first deploy there is no live release yet, and this step is skipped. If `artisan down` fails but the site is already in maintenance mode (for example because the previous deploy left the app unable to boot), it goes on, so the deploy that fixes it can run. If `down` fails otherwise, it writes `failed`, deletes the new release, and the live site is unchanged.
+   Then it takes a fresh backup of the database with the live release's `php artisan bms:backup` (see "Backups"), so that a bad migration never leaves us with only last night's dump. If the live release could not go down because it cannot boot, the new release takes the backup instead; it has the same command and has not touched the database yet. If the backup fails, nothing is migrated: the new release is deleted, `artisan up` brings the live site back unchanged (or, if it was already in maintenance mode, leaves it so), and the deploy fails with `bms:backup failed` in its reason. The first deploy has no live release and takes no backup.
 8. It switches `current` to `releases/<token>` atomically: it makes a new link and renames it over the old one. If that fails, it writes `failed` and deletes the new release; the old release stays live, in maintenance mode.
 9. On the first deploy only, `public/` is still the real folder cPanel created. The cron job moves it aside to `public.pre-release-<timestamp>` and puts the link to `current/public` in its place, with the warning described above if the old folder had a cPanel PHP handler block or a `.user.ini`.
 10. It installs the release's `scripts/cron-deploy.sh` over the running one (by copy and rename, after `bash -n` checks that it parses), so the cron script always matches the live code.
-11. It runs `php artisan migrate --force && php artisan optimize && php artisan up` with the new release and writes `done <token>`. The cached config that `optimize` writes, `bootstrap/cache/config.php`, holds `APP_KEY` and the database password, so the cron job makes it chmod 600. On failure it writes `failed <token>` plus the last 40 log lines, and `current` points at the new release. On a later deploy the site stays in maintenance mode, so a half-migrated database is never served. On the first deploy nothing put the site into maintenance mode (there was no earlier release to do it with), so the site may now show errors; the failure message says which case it was.
+11. It runs `php artisan migrate --force && php artisan optimize && php artisan bms:check-config && php artisan up` with the new release and writes `done <token>`. `bms:check-config` refuses a `.env` that is unsafe for a server (see step 4 of "Setting up a new environment"); then the site stays in maintenance mode and the reason says `bms:check-config found unsafe settings`, with the list in the log lines. The cached config that `optimize` writes, `bootstrap/cache/config.php`, holds `APP_KEY` and the database password, so the cron job makes it chmod 600. On failure it writes `failed <token>` plus the last 40 log lines. If `migrate` failed before any migration was recorded (it counts the `Ran` lines of `migrate:status` before and after), and this deploy took the site down from a working release, the database still matches the old release: the cron job switches `current` back to it, puts back its cron script, runs its `optimize` and `up`, and the reason says `switched back to releases/<old token> and the site is up`. A migration that failed half way may still have left a new table or column behind on MariaDB, which commits each schema change at once; older code ignores those. Otherwise (a migration was recorded, the count could not be read, or `optimize` or `up` failed) `current` points at the new release and the site stays in maintenance mode, so a half-migrated database is never served. On the first deploy nothing put the site into maintenance mode (there was no earlier release to do it with), so the site may now show errors; the failure message says which case it was.
 12. It deletes all but the newest three releases, never the one `current` points to or the one that was live before this deploy, then the request, the archive and the checksum. The workflow sees the answer: `failed` prints the log lines and fails the run, `done` goes on to `scripts/smoke-test.sh`.
 
 For up to about two minutes after `up`, PHP may still run some requests from the previous release, because PHP keeps a cache of resolved paths (`realpath_cache_ttl`, 120 seconds by default) and `public` is a link. The previous release is still on disk, so this is harmless as long as its code works with the new database schema, which is the case for migrations that only add tables or columns.
@@ -125,15 +126,28 @@ Start with `storage/logs/deploy.log` and `deploy-queue/state` on the server; the
 
 If the workflow failed with "server cron did not answer", the cron job did not run in time. The request stays queued. If the cron job runs within 15 minutes of the request it still deploys the release, without a workflow waiting for it; after that it answers `request too old` and deploys nothing. Check the cron job in cPanel and `storage/logs/deploy.log`, then re-run the workflow from the Actions tab, which deploys again under a new token.
 
-If a migration failed on a later deploy, the site stays in maintenance mode on the new release. (On the first deploy there was no maintenance mode to stay in; the message says so.) Fix the migration and push; the next deploy goes ahead even if the broken release cannot boot, because the site is already in maintenance mode. To get the site back up before that, roll back as above, or, if the new release works apart from the migration, run `php current/artisan up`.
+If a migration failed on a later deploy before any migration ran, the cron job has already switched back to the old release and the site is up; fix the migration and push. If a migration had already run, the site stays in maintenance mode on the new release, and the backup taken just before the deploy is the newest in `storage/backups/`. (On the first deploy there was no maintenance mode to stay in; the message says so.) Fix the migration and push; the next deploy goes ahead even if the broken release cannot boot, because the site is already in maintenance mode. To get the site back up before that, roll back as above, or, if the new release works apart from the migration, run `php current/artisan up`.
 
 If `artisan down` failed and the site was not in maintenance mode, nothing changed; the live release is still serving. The log tail in the workflow output says why `down` failed.
+
+If the deploy failed with `bms:backup failed`, nothing was migrated and the live release is serving again. The log tail says why the backup failed; run `$PHP current/artisan bms:backup` over SSH to try it by hand, fix the cause (disk space, `BACKUP_MYSQLDUMP`), and re-run the workflow.
 
 If the cron job stopped part way (the host killed it, for example), the request is still there and the next minute's run starts that deploy again. A `releases/.tmp-<token>` folder left behind is deleted by the next deploy.
 
 ## Backups
 
-The app saves a gzipped dump of the whole database every night at 04:30 (`php artisan bms:backup`, run by Laravel's scheduler). Each backup is `<app root>/storage/backups/bms-YYYYMMDD-HHMMSS.sql.gz`, readable only by the cPanel user. Backups older than 30 days (`backup_keep_days`) are deleted by the same command. Each run, and each failure, writes an audit entry.
+The app saves a backup every night at 04:30 (`php artisan bms:backup`, run by Laravel's scheduler), and every deploy takes one just before it migrates (see "What a deploy does"). Each backup is two files in `<app root>/storage/backups/`, readable only by the cPanel user:
+
+- `bms-YYYYMMDD-HHMMSS.sql.gz`, a gzipped dump of the database. The transient tables (`sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `password_reset_tokens`; the list is `backup_structure_only_tables` in `config/bms.php`) are in it with their structure only, never their rows: sessions can hold a two-step secret for a few minutes, reset tokens are live links, and the rest is rebuilt by itself. A restored site therefore logs everyone out.
+- `bms-YYYYMMDD-HHMMSS-files.tar.gz`, a tar of `storage/app/private`: the adopted policy PDFs, the scanned paper sheets and the board photos. Restore it with the dump that has the same time, or rows will point at files that are not there.
+
+Backups older than 30 days (`backup_keep_days`) are deleted by the same command. Each run, and each failure, writes an audit entry. A failure's entry says only what went wrong in general terms (for example `mysqldump exited with code 2`); the program's own message, which can name the database user and host, goes to `storage/logs/laravel.log`.
+
+CI checks the backup on every pull request: `scripts/test-backup-restore.sh` backs up a seeded database with the real `mariadb-dump`, restores it into a second database, compares the two, and runs `bms:audit-check` on the copy. In Sail run it with `DB_HOST=mariadb DB_USERNAME=sail DB_PASSWORD=password DB_DATABASE=testing_<name> bash scripts/test-backup-restore.sh` inside the container.
+
+### What the backups do not hold: `.env` and `APP_KEY`
+
+`.env` is not in any backup, and it must not be: it holds the database and mail passwords and `APP_KEY`. Without `APP_KEY` a restored database is of little use, because every two-step log-in secret is encrypted with it (see the warning in "Setting up a new environment"). So keep a copy of each environment's whole `.env`, `APP_KEY` included, in the committee's password manager, as a secure note per environment, and update it whenever `.env` changes on the server. Never put `.env` or `APP_KEY` in the off-site copies below, in email or in the repository.
 
 ### The scheduler cron job
 
@@ -171,7 +185,31 @@ Backups keep removed data until they age out. A person removed today is still in
 
 ### Copy backups off the server
 
-A backup on the same server does not help if the server is lost. Copy `storage/backups/` somewhere else regularly: for example, download the folder over FTP or SFTP once a month, and keep the copies somewhere only the committee can reach. Backups hold real personal data on production, so treat them like the database itself.
+A backup on the same server does not help if the server or the hosting account is lost. Production's backups go off the server every day, encrypted, by a pull from a machine the committee controls (a small always-on computer or a NAS at Bend, say). A pull means the web server holds no credentials for anywhere else, so a break-in on the host cannot reach or delete the off-site copies.
+
+Set it up once:
+
+1. Pick the machine. It needs to run a daily scheduled job, `sftp` (or `lftp` or `curl` for FTPS) and [`age`](https://age-encryption.org) for encryption.
+2. Give it read access to `<app root>/storage/backups/` and nothing else. Either add its fixed public IP address to the host's SSH allow-list and give it its own SSH key, or create a separate FTP account in cPanel restricted to `bms-production.bend.org.au/storage/backups`. Keep the key or the FTP password on that machine and in the password manager, nowhere else.
+3. Make an encryption key pair with `age-keygen -o bms-backup.key`. Put the private key (`bms-backup.key`) in the password manager and delete it from the machine; keep only the public key (the `age1...` line) there. The machine can then encrypt but not read the copies, so losing the machine does not expose them.
+4. Schedule a daily job for after 04:30 (05:30, say) that downloads the newest `bms-*.sql.gz` and `bms-*-files.tar.gz`, encrypts each with `age -r <public key> -o <name>.age <name>`, deletes the unencrypted download, and deletes `.age` files older than 30 days, so that removed people age out of the copies as they do on the server (see "Removing a person's data"). Have the job report a failure to someone (an email from the machine, for example); a copy that silently stopped a month ago is the usual way backups fail.
+5. Once a month, check that the newest `.age` files are from last night and that one of them decrypts (`age -d -i bms-backup.key`, with the key from the password manager).
+
+Staging holds made-up data only and needs no off-site copy.
+
+### Restore drill on staging
+
+Do one restore on staging before go-live, and again after any change to the backup or the database layout, and write down how it went. On the staging server, over SSH (`APP_ROOT=~/bms-staging.bend.org.au`, `PHP=/usr/local/bin/ea-php83`):
+
+1. Note the time. Run `$PHP current/artisan bms:backup` and note the two file names it prints.
+2. Make a visible change, for example add a made-up contact, so you can tell the restore worked.
+3. `$PHP current/artisan down`.
+4. Restore the dump as in "Restoring a backup" below, into the staging database, and unpack the files over the old ones: `tar -xzf storage/backups/bms-<time>-files.tar.gz -C "$APP_ROOT/storage/app"`.
+5. `$PHP current/artisan bms:audit-check` must say the chain is intact. Then `$PHP current/artisan up`.
+6. Log in (everyone has to, the sessions were not in the backup), check that the made-up contact from step 2 is gone, and open a policy PDF and a paper-sheet scan.
+7. Record the date, who did it, the backup's name, how long it took and anything that went wrong, in the issue for the drill or in the committee's notes. Fix this document where it was wrong.
+
+Then do the same with an off-site copy: decrypt it on your own machine, upload it to staging, and restore that, so that the whole way back has been walked once.
 
 ### Restoring a backup
 
@@ -181,7 +219,7 @@ Put the database in a known state first (an empty database, or the one you mean 
 gunzip -c bms-YYYYMMDD-HHMMSS.sql.gz | mysql --defaults-extra-file=/path/to/my.cnf <database name>
 ```
 
-`my.cnf` is a private file (chmod 600) with a `[client]` section holding `user=`, `password=` and `host=`, so the password stays out of the shell history and the process list. Delete it afterwards. Check the audit trail with `php artisan bms:audit-check` after a restore.
+`my.cnf` is a private file (chmod 600) with a `[client]` section holding `user=`, `password=` and `host=`, so the password stays out of the shell history and the process list. Delete it afterwards. Then unpack the files tar with the same time into `storage/app` (`tar -xzf bms-YYYYMMDD-HHMMSS-files.tar.gz -C <app root>/storage/app`), which recreates `storage/app/private`. Check the audit trail with `php artisan bms:audit-check` after a restore. On a new server, `.env` comes from the password manager; its `APP_KEY` must be the one the backup was made under.
 
 ## Resetting staging data
 
@@ -201,10 +239,10 @@ After this release reaches staging, run the staging reset (see "Resetting stagin
 
 Production has no reset workflow, and every seeder refuses to run there, so nothing makes a log-in for us. Before go-live, someone with SSH access to the server does this once, in the current release's folder, in this order:
 
-1. Run `php artisan migrate:fresh --force`. That empties the database, which is fine only while production holds no real data. Never run it again after go-live.
+1. Make sure the database holds exactly the current tables. BMS refuses `migrate:fresh`, `db:wipe` and the other commands that drop tables on production (#167), so this is done in cPanel. If production was deployed before the contacts rebuild, or ever held tables from testing, drop the production database in cPanel's MySQL Databases and create it again with the same name, add the same user to it with all privileges, then run `php artisan migrate --force`. On a database that has only ever had the current releases deployed to it, the deploys have already run the migrations, and `php artisan migrate --force` just says there is nothing to migrate. Never drop the database after go-live.
 2. Make the first log-in with `php artisan bms:first-login <email> <first name> <last name>`, for example `php artisan bms:first-login officer@example.test Made-up Officer`. It makes a system admin, who can do everything and sets up the access groups. When no access group exists yet, it asks "Create the starter access groups?" (the default is yes), and answering yes makes the seven starter groups (Finance Team, Admin Team, Bookkeepers, Convenors, Residents, House-sitters and Auditors) so nobody builds them by hand. It works only while nobody has a log-in, so it cannot be used to add a second one later. It types no password: the system admin gets the usual invitation email. If the mail does not go out, it makes nothing and says so; fix the mail settings in `.env` and run it again.
 3. The system admin opens the log-in page, chooses "Forgot your password?" and types the email the invitation went to. BMS then mails a link that works once, for 24 hours (up to a minute later, see "The scheduler cron job"), and the system admin chooses their password there.
-4. Production starts with no policy versions. Before go-live, someone in a group with the right to draft (Finance Team) enters, and a different person with the right to review (Admin Team or Finance Team) accepts, the first versions of two policies on the Policies page (Admin, Policies): the BMS Application Policy and the Work Contributions Policy. The Application Policy carries the two leaving settings (`core.leaving_user_months` and `core.groups_not_leaving`, see below). The Work Contributions Policy must be in effect from the first day of a work-hours period under its own period pattern; no work-hours period exists before it. Because these are the first versions, their start date may lie in the past, so a version starting 1 January can still be entered and accepted after go-live has slipped a week. Every later version must start today or later, and a first version that has taken effect can no longer be withdrawn, so check its start date before accepting it. Until the first Work Contributions version is accepted, the work-hours pages show "There is no work-hours period yet".
+4. Production starts with no policy versions. Before go-live, someone in a group with the right to draft (Finance Team) enters, and a different person with the right to review (Admin Team or Finance Team) accepts, the first versions of two policies on the Policies page (Admin, Policies): the BMS Application Policy and the Work Contributions Policy. The Application Policy carries the three leaving settings (`core.leaving_user_months`, `core.groups_not_leaving` and `core.leaving_grace_days`, see below). The Work Contributions Policy must be in effect from the first day of a work-hours period under its own period pattern; no work-hours period exists before it. Because these are the first versions, their start date may lie in the past, so a version starting 1 January can still be entered and accepted after go-live has slipped a week. Every later version must start today or later, and a first version that has taken effect can no longer be withdrawn, so check its start date before accepting it. Until the first Work Contributions version is accepted, the work-hours pages show "There is no work-hours period yet".
 
    The register can be entered before or after then: a move-in dated before the first version (a resident who moved in years ago) is checked against that version's roles. The system admin first gives a second person a log-in on the Contacts page and adds them to a group that can draft or review, so that two people can do the drafting and the reviewing. A system admin passes every check that a group can grant, but a policy's reviewer is still never its author.
 5. Make a second system admin: open their contact's page and set the log-in flag to system admin. BMS should always have at least two, so that nobody is locked out; while there is only one, every system admin sees a warning at the top of the Admin pages. A system admin who forgets their password uses "Forgot your password?" on the log-in page, like everyone else, so a lone system admin is not stuck either. Two are still wise, because a second one can fix a mistake in the first one's log-in. The last system admin cannot be removed or made an ordinary user.
@@ -230,7 +268,7 @@ The job `wh:mint-periods` (00:15, run by the existing scheduler cron) makes the 
 
 Policy PDFs can be up to 20 MB. The host's PHP `upload_max_filesize` and `post_max_size` must allow that, with headroom for the form (25M is enough); otherwise uploads fail before BMS sees them. `docs/new-cpanel-account.md` says where to set it.
 
-The nightly job `register:leavers` (01:10, run by the scheduler) needs two policy settings: `core.leaving_user_months` and `core.groups_not_leaving`. Both sit in the BMS Application Policy. On staging the reset seeds a made-up version of it, so nothing needs entering there. On production, enter both in the Application Policy (Admin, Policies) before the job's first night: `core.leaving_user_months` is the number of months a leaving user keeps their log-in (today's value is 3), and `core.groups_not_leaving` lists the access-group keys whose members are never treated as having left (`auditors,bookkeepers`). A system admin is never treated as having left either. Until both exist the job stops each night with an error naming the missing setting, and nothing changes.
+The nightly job `register:leavers` (01:10, run by the scheduler) needs three policy settings: `core.leaving_user_months`, `core.groups_not_leaving` and `core.leaving_grace_days`. All three sit in the BMS Application Policy. On staging the reset seeds a made-up version of it, so nothing needs entering there. On production, enter all three in the Application Policy (Admin, Policies) before the job's first night: `core.leaving_user_months` is the number of months a leaving user keeps their log-in (today's value is 3), and `core.groups_not_leaving` lists the access-group keys whose members are never treated as having left (`auditors,bookkeepers`), and `core.leaving_grace_days` is the number of days after someone's last day here before the job treats them as having left (0 to 90; the made-up staging value is 14), so a move within Bend entered as a move-out and a later move-in does not cost anyone their groups. A system admin is never treated as having left either. A version accepted before this setting existed holds it blank, which counts as missing. Until all three exist the job stops each night with an error naming the missing setting, and nothing changes.
 
 ## Deploying the Core phase
 
@@ -246,7 +284,7 @@ After the deploy:
 
 1. Run *Reset staging data* (see "Resetting staging data").
 2. Log in once as each starter group's made-up user, using `<group key>@example.test` (for example `finance-team@example.test`) and `SEED_PASSWORD`.
-3. Check once that the log-in throttle sees each visitor's real IP address. The app has no trusted-proxy setting, so if the host puts a proxy in front of PHP, everyone shares the limit of 30 log-in attempts per minute and, since #78, one IP block: ten failed log-ins by anyone would lock everybody out for 24 hours. A pause after failed attempts still hits only one email address. To check: make one failed log-in, open the Audit trail as an administrator, and compare the IP in that entry with your own public IP (search "what is my IP"). If they differ, stop and tell the other developer; the app needs a trusted-proxy setting before production.
+3. Check once that the log-in throttle sees each visitor's real IP address, as "Visitor addresses and proxies" describes.
 
 ## Deploying the log-in hardening (#78)
 
@@ -265,6 +303,43 @@ php artisan bms:lift-ip-block <address> "<reason>"
 The address is the one on the block, as the audit trail shows it (for IPv6, the `/64` range or any address in it). The command writes an audit entry like the page does. Removing a person's data leaves blocks alone: the block keeps its address and stays in force, because once the person's sessions and the trail's links to them are wiped, nothing ties the address to them.
 
 The breached-password check asks Have I Been Pwned for the first five characters of the password's SHA-1 hash, never the password itself. If the service cannot be reached, Laravel lets the password through rather than stopping the resident; the length rule still applies.
+
+## Deploying the configuration check (#241)
+
+From the deploy that carries #241, every deploy runs `bms:check-config` before it brings the site back up, and stays in maintenance mode if the server's `.env` is unsafe. On staging, the hardening settings (secure and encrypted sessions, the mail host, the log stack and level) only print a warning in the deploy log; debug pages, a missing `APP_KEY`, a plain-HTTP `APP_URL`, a wrong `APP_ENV` or bad Turnstile keys still keep it down. On production every problem keeps the site down. Older `.env` files were copied from a template with development values, so check staging's (and production's, before the release into `main`) first, over SSH:
+
+```bash
+cd ~/bms-staging.bend.org.au
+grep -E '^(APP_ENV|APP_DEBUG|APP_URL|LOG_STACK|LOG_LEVEL|SESSION_ENCRYPT|SESSION_SECURE_COOKIE|MAIL_HOST)=' .env
+```
+
+`SESSION_ENCRYPT=false` and `LOG_STACK=single` came from the old template; change them to `true` and `daily`, and add `LOG_DAILY_DAYS=30`. Turning on session encryption logs everyone out once. Rebuild the config cache afterwards (see "Changing `.env` on a running site"). The command itself arrives with the release, so the first time you can run it is after that deploy; if it fails there, the deploy's answer lists what to change.
+
+## Visitor addresses and proxies (#246)
+
+The log-in throttle (30 log-in attempts a minute from one address), the limit of 5 "Forgot your password?" requests an hour and the 24-hour block after 10 failed log-ins all count by the visitor's IP address. They rest on one fact about the host that the code cannot see: whether PHP is talked to directly by the visitor's browser, or by a proxy in front of it. If a proxy sits in front and BMS does not know it, every visitor arrives with the proxy's address, so they all share one count, and ten typos by anyone lock everybody out for a day. If we told BMS to believe the `X-Forwarded-For` header from anyone, a visitor could put any address there and never be blocked.
+
+So BMS believes the header only from the proxies listed in `TRUSTED_PROXIES` in `.env` (`config/trustedproxy.php`). It is empty by default, which trusts nobody, and that is right for a host where PHP sees the visitor directly. A wildcard (`*`) is ignored on purpose.
+
+Check the fact once on staging, and again on production before go-live and whenever something changes in front of the site (Cloudflare's proxy switched on, say):
+
+1. Find your own public address (search "what is my IP" in a browser).
+2. Make one failed log-in on the site.
+3. Open the Audit trail as an administrator and look at the IP address in the failed log-in's entry.
+
+If it is your own address, nothing needs doing; write the date and the result below. If it is someone else's, a proxy is in front of PHP and that address is the proxy's. Find out from the host (or from Cloudflare's published list, if it is Cloudflare) which addresses its proxies use, put them in `TRUSTED_PROXIES`, comma-separated, as single addresses or ranges (`10.0.0.1,192.0.2.0/24`), rebuild the config cache (see "Changing `.env` on a running site"), and check again. Never list more than the proxy's own addresses: any address in the list can claim to be any visitor.
+
+Result of the check: not yet recorded on staging or production.
+
+BMS also answers only to the host name in `APP_URL` (`trustHosts` in `bootstrap/app.php`), so a request carrying another site's name in its `Host` header gets an error, never a page or a link built from that name. That is one more reason `APP_URL` must be exact.
+
+## HTTPS and security headers (#234)
+
+`public/.htaccess` sends every plain HTTP request to the same address over HTTPS (301), so it needs a working certificate on the subdomain (cPanel's AutoSSL). cPanel's own "Force HTTPS Redirect" switch under Domains does the same and may be left on as well.
+
+Every page in the `web` route group carries `X-Frame-Options: DENY` with `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin` (`modules/Core/Http/Middleware/SecurityHeaders.php`). On production and staging (`APP_ENV` in `bms.hsts_environments`) it also sends `Strict-Transport-Security` with `bms.hsts_max_age`, a day for now. Raise it to a year (31536000) once HTTPS has run without trouble for a few weeks; lowering it later only helps browsers that come back after the old value ran out.
+
+The full content security policy (scripts, styles and frames from the site itself and from Cloudflare Turnstile, script and style tags with the page's nonce) goes out as `Content-Security-Policy-Report-Only`. Browsers block nothing yet and list what they would block in the developer console. When a look through the pages finds no reports, rename the header in the middleware to `Content-Security-Policy`. `scripts/smoke-test.sh` checks the headers and the redirect after every deploy.
 
 ## Switching modules (#75)
 
@@ -285,9 +360,9 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
    mkdir -p "$APP_ROOT"/deploy-queue "$APP_ROOT"/scripts "$APP_ROOT"/storage/{app,framework/{cache,sessions,views},logs}
    ```
 
-2. Create the environment's database and a user of the same name in cPanel, and give the user all privileges on it: staging `eckelman_bms_staging`, production `eckelman_bms_prod`. Keep the passwords out of this file.
+2. Create the environment's database and a user of the same name in cPanel, and give the user all privileges on it: staging `<prefix>_bms_staging`, production `<prefix>_bms_prod`. Keep the passwords out of this file.
 3. Generate the app key on your own machine with `./vendor/bin/sail artisan key:generate --show`. Use a different key for staging and production.
-4. Write `$APP_ROOT/.env`. Copy `.env.example` and override these values:
+4. Write `$APP_ROOT/.env`. Copy `.env.example`: its values are already the safe ones for production (the `#dev` lines are for your own machine and stay comments here). Fill in or check these values:
    - `APP_ENV=production` on production, and `APP_ENV=staging` on staging. The staging value is required: resetting staging data (below) refuses unless `.env` says exactly `staging`.
    - `APP_DEBUG=false`
    - `APP_URL=https://phoenix.bend.org.au` (staging) or `https://bms.bend.org.au` (production). The forgot-password mail is built in the queue, where there is no browser request to take the address from, so its link uses `APP_URL`. If `APP_URL` is wrong, every forgot link points nowhere.
@@ -297,13 +372,16 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
    - `DB_CONNECTION=mariadb` and `DB_HOST=localhost`
    - `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` for that environment's database (from step 2).
    - Mail (invitations are sent by email). In cPanel, Email Accounts, create a mailbox such as `bms@bend.org.au` and set its password there; keep the password out of this file. Then set `MAIL_MAILER=smtp`, `MAIL_HOST` to the mail host cPanel shows for that mailbox (its "Configure Mail Client" settings), `MAIL_PORT=465`, `MAIL_SCHEME=smtps` (SSL, port 465), `MAIL_USERNAME` to the full mailbox address, `MAIL_PASSWORD` to the mailbox password, and `MAIL_FROM_ADDRESS` to the same mailbox address. Put the password in double quotes, `MAIL_PASSWORD="…"`: an unquoted value ends at the first space or `#`, so a password with either of them reaches the mail server cut short. If the password holds a `$` or a `"`, use single quotes instead, because inside double quotes `${…}` is read as a variable.
-   - `SESSION_SECURE_COOKIE=true`
+   - `SESSION_SECURE_COOKIE=true` and `SESSION_ENCRYPT=true` (both are in `.env.example`; see the note on sessions below).
    - `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, the site's Cloudflare Turnstile keys. Log-ins are refused while the secret is missing. `docs/new-cpanel-account.md` (step 6) says how to create them.
+   - `TRUSTED_PROXIES`, normally left empty. Only if a proxy sits in front of PHP: its addresses (see "Visitor addresses and proxies").
    - `BMS_IP_WHITELIST`, optional: addresses or ranges that are never blocked after failed log-ins and not held to 5 "Forgot your password?" requests an hour, comma-separated.
 
    **Warning:** never regenerate `APP_KEY` once an environment is live. It breaks every session and anything encrypted with it. Every two-step log-in secret is encrypted with `APP_KEY`, so losing or changing the key locks every officer out of two-step log-in, and each would need a reset. If the key must be rotated, put the old one in `APP_PREVIOUS_KEYS` (comma-separated), so that Laravel can still decrypt what the old key encrypted.
 
-   Sessions are kept in the database (`SESSION_DRIVER=database`) and are not encrypted. While a person sets up two-step log-in, the new secret waits in their session until they type the first code, and the recovery codes sit there until the next page shows them. For those few minutes both are in the `sessions` table, and so in any backup taken then. `SESSION_ENCRYPT=true` encrypts the sessions and avoids it.
+   Sessions are kept in the database (`SESSION_DRIVER=database`). While a person sets up two-step log-in, the new secret waits in their session until they type the first code, and the recovery codes sit there until the next page shows them. For those few minutes both are in the `sessions` table, and so in any backup taken then. So the sessions are encrypted (`SESSION_ENCRYPT=true`, which is also the default since #241).
+
+   Then run `$PHP current/artisan bms:check-config` (once a release is deployed; before that, the first deploy runs it). It fails, and lists what to fix, when `APP_DEBUG` is on, `APP_ENV` is neither `production` nor `staging`, `APP_KEY` is missing, `APP_URL` is not `https://`, the session cookie is not secure or the sessions are not encrypted, mail goes to mailpit, to the log or to no host, the log is a single file or logs at `debug`, or the Turnstile keys will not do. It warns when `BMS_OPS_EMAIL` is empty. Every deploy runs it after `optimize` and before `up`; if it fails, the site stays in maintenance mode and the deploy's answer carries the list. Fix `.env`, then run `optimize`, `chmod 600 current/bootstrap/cache/config.php` and `up` by hand, or re-run the deploy.
 5. Put `scripts/cron-deploy.sh` from the repository into `$APP_ROOT/scripts/` by hand (cPanel file manager or `scp` from your machine). Later deploys keep it up to date.
 
    Staging still has the older cron script from before the archive deploy, which does not know the `request-deploy` file and would never answer. Copy the new script from the `feature/51-archive-deploy` branch to `~/bms-staging.bend.org.au/scripts/cron-deploy.sh` by hand **before** that pull request is merged: the merge into `develop` itself starts the deploy, and the server must already run the new script when it does. The new script ignores everything the old protocol left behind, so it is safe to put in place early.

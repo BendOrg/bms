@@ -9,11 +9,18 @@ use LogicException;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Concerns\RecordsAudit;
 
+/**
+ * The value of one setting in one policy version, kept as text and read through PolicySettings. Written
+ * once with its version and never changed: a new value means a new version.
+ */
 class PolicyVersionSetting extends Model
 {
     use RecordsAudit;
 
     protected string $auditModule = 'core';
+
+    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    protected array $auditSafe = ['setting_key', 'value'];
 
     protected $guarded = [];
 
