@@ -19,6 +19,20 @@ jobs:
     concurrency:
       group: deploy-${{ github.ref_name == 'main' && 'production' || 'staging' }}
       cancel-in-progress: false
+    services:
+      # Throwaway, for booting the release before it is uploaded.
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: password
+          MARIADB_DATABASE: release
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
     env:
       # Unique per run and per re-run, so a re-run never reads an earlier run's answer.
       DEPLOY_TOKEN: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -66,39 +80,20 @@ jobs:
       - name: Build front end
         run: npm run build
 
+      # The exclusions and the checks of the archive are in the script (#249).
       - name: Pack the release
-        # Same exclusions as the old FTP upload. Patterns starting with ./ match
-        # only at the top; .git* and node_modules match at any depth. Keeps
-        # vendor/ (no dev), public/build and the package caches in bootstrap/cache.
-        run: |
-          tar --create --gzip --file "$RUNNER_TEMP/release.tar.gz" \
-            --exclude='.git*' \
-            --exclude='node_modules' \
-            --exclude='./.env' \
-            --exclude='./.env.*' \
-            --exclude='./storage' \
-            --exclude='./deploy-queue' \
-            --exclude='./tests' \
-            --exclude='./docs' \
-            --exclude='./For Carsten' \
-            --exclude='./public/hot' \
-            --exclude='./scripts/smoke-test.sh' \
-            --exclude='./scripts/deploy-marker.sh' \
-            --exclude='./scripts/test-cron-deploy.sh' \
-            --exclude='./scripts/test-backup-restore.sh' \
-            --exclude='./scripts/github-setup.sh' \
-            --exclude='./scripts/dev-env.sh' \
-            .
-          (cd "$RUNNER_TEMP" && sha256sum release.tar.gz | cut -d' ' -f1 >release.sha256)
-          tar --list --gzip --file "$RUNNER_TEMP/release.tar.gz" >"$RUNNER_TEMP/release.list"
-          for f in ./artisan ./vendor/autoload.php ./public/index.php ./public/build/manifest.json ./scripts/cron-deploy.sh; do
-            grep -qxF "$f" "$RUNNER_TEMP/release.list" || { echo "::error::$f is missing from the release archive"; exit 1; }
-          done
-          if grep -qE '^\./(\.env|storage/|tests/|docs/|For Carsten/)' "$RUNNER_TEMP/release.list"; then
-            echo "::error::the release archive contains files that must not be deployed"
-            exit 1
-          fi
-          echo "release.tar.gz: $(wc -c <"$RUNNER_TEMP/release.tar.gz") bytes, $(grep -vc '/$' "$RUNNER_TEMP/release.list") entries (files and links), sha256 $(cat "$RUNNER_TEMP/release.sha256")"
+        run: bash scripts/pack-release.sh "$RUNNER_TEMP" "$DEPLOY_TOKEN"
+
+      # The archive that is about to go up, unpacked without the dev packages, its caches
+      # built and a request answered, against a throwaway database (#240).
+      - name: Boot the release before uploading it
+        env:
+          RELEASE_TEST_DB_HOST: 127.0.0.1
+          RELEASE_TEST_DB_PORT: 3306
+          RELEASE_TEST_DB_DATABASE: release
+          RELEASE_TEST_DB_USERNAME: root
+          RELEASE_TEST_DB_PASSWORD: password
+        run: bash scripts/test-release-build.sh "$RUNNER_TEMP/release.tar.gz" "$DEPLOY_TOKEN"
 
       - name: Upload the release archive and its checksum
         env:
@@ -131,4 +126,4 @@ jobs:
       - name: Smoke test
         env:
           APP_URL: ${{ secrets.APP_URL }}
-        run: bash scripts/smoke-test.sh "$APP_URL"
+        run: bash scripts/smoke-test.sh "$APP_URL" "$DEPLOY_TOKEN"
