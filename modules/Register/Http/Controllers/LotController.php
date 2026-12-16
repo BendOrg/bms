@@ -104,6 +104,7 @@ class LotController extends Controller
         $ownerControls = $mayManage && Gate::denies('edit-register');
         $ownerActsOn = [];
         $ownerWithdrawable = [];
+        $ownerWithdrawableAgents = [];
         if ($ownerControls) {
             $tenancies = app(OwnerTenancies::class);
             $lotOwnerIds = $tenancies->ownerIdsOf($lot);
@@ -111,7 +112,12 @@ class LotController extends Controller
                 ->filter(fn (Occupancy $o) => $tenancies->mayActOnAmong($request->user(), $o, $lotOwnerIds));
             $ownerActsOn = $acts->pluck('id')->all();
             $ownerships = $tenancies->ownershipsOn($request->user(), $lot);
-            $ownerWithdrawable = $acts->filter(fn (Occupancy $o) => $tenancies->overlapsAmong($o, $ownerships))
+            $withFinal = $tenancies->withFinalAccounts($acts->pluck('id')->all());
+            $ownerWithdrawable = $acts->filter(fn (Occupancy $o) => $tenancies->mayWithdrawAmong($o, $ownerships, $withFinal))
+                ->pluck('id')->all();
+            // Household agent records an owner may withdraw: those that began during their ownership (#183).
+            $ownerWithdrawableAgents = $households->flatMap->agents
+                ->filter(fn ($record) => $tenancies->beganDuring($record->applies_from->toDateString(), $ownerships))
                 ->pluck('id')->all();
         }
 
@@ -138,6 +144,7 @@ class LotController extends Controller
             'ownerControls' => $ownerControls,
             'ownerActsOn' => $ownerActsOn,
             'ownerWithdrawable' => $ownerWithdrawable,
+            'ownerWithdrawableAgents' => $ownerWithdrawableAgents,
             'seesAgents' => $mayManage || Gate::allows('view-register'),
             'owners' => $owners,
             'currencyChoices' => $currencyChoices,

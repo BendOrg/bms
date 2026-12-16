@@ -13,6 +13,8 @@
     $agentNow = $household->agentOn($today);
     $agentFuture = $household->agents->filter(fn ($a) => $a->applies_from->toDateString() > $today)->sortBy('applies_from');
     $withdrawAgent = fn ($record) => Gate::allows('edit-register') ? "/register/household-agents/{$record->id}/withdraw" : "/my-lots/{$lot->id}/household-agents/{$record->id}/withdraw";
+    // An officer withdraws any record; an owner only one that began during their ownership (#183).
+    $mayWithdrawAgent = fn ($record) => Gate::allows('edit-register') || in_array($record->id, $ownerWithdrawableAgents ?? [], true);
 @endphp
 
 <dl class="divide-y divide-bend-line">
@@ -109,12 +111,12 @@
             @else
                 <span class="text-bend-soft">No managing agent</span>
             @endif
-            @if ($changesAgents && $agentNow !== null)
+            @if ($changesAgents && $agentNow !== null && $mayWithdrawAgent($agentNow))
                 <span class="block">@include('register::partials.withdraw', ['action' => $withdrawAgent($agentNow), 'what' => 'the managing agent record from '.$agentNow->applies_from->format('j M Y')])</span>
             @endif
             @foreach ($agentFuture as $future)
                 <span class="mt-1 block text-sm text-bend-soft">From {{ $future->applies_from->format('j M Y') }}: @if ($future->agency)@include('register::partials.agency-link', ['agency' => $future->agency])@else no managing agent @endif</span>
-                @if ($changesAgents)
+                @if ($changesAgents && $mayWithdrawAgent($future))
                     @include('register::partials.withdraw', ['action' => $withdrawAgent($future), 'what' => 'the managing agent record from '.$future->applies_from->format('j M Y')])
                 @endif
             @endforeach
