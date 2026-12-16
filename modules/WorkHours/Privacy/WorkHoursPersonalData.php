@@ -5,8 +5,8 @@ namespace Modules\WorkHours\Privacy;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Storage;
 use Modules\Core\Models\Contact;
+use Modules\Core\Privacy\BasePersonalData;
 use Modules\Core\Privacy\ContactReference;
-use Modules\Core\Privacy\PersonalData;
 use Modules\Core\Support\BendDate;
 use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Models\BoardJob;
@@ -15,7 +15,7 @@ use Modules\WorkHours\Models\WhPeriod;
 use RuntimeException;
 
 /** What work hours holds about a person: their entries and sheets, jobs they took, and the files that go with them. */
-class WorkHoursPersonalData implements PersonalData
+class WorkHoursPersonalData extends BasePersonalData
 {
     /** Tables that record who withdrew a row. */
     private const WITHDRAWABLE = ['wh_projects', 'wh_tasks', 'wh_paper_sheets', 'wh_entries', 'wh_exemptions', 'wh_board_jobs', 'wh_period_bills'];
@@ -46,13 +46,6 @@ class WorkHoursPersonalData implements PersonalData
             ...array_map(fn (array $c) => new ContactReference($c[0], $c[1], ContactReference::ACTOR), $actor),
         ];
     }
-
-    public function blockers(Contact $c): array
-    {
-        return [];
-    }
-
-    public function endOnRemoval(Contact $c, string $reason): void {}
 
     /**
      * Deletes the scans of their sheets and the photos of jobs they took; the paths are cleared through the
@@ -95,21 +88,6 @@ class WorkHoursPersonalData implements PersonalData
         }
 
         return true;
-    }
-
-    public function isOnRoll(Contact $c): bool
-    {
-        return false;
-    }
-
-    public function leftRollOn(Contact $c): ?CarbonImmutable
-    {
-        return null;
-    }
-
-    public function hadBills(Contact $c): bool
-    {
-        return false;
     }
 
     /** They belong to a lot or household that a period still running bills. */

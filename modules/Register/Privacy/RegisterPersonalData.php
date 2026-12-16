@@ -4,9 +4,9 @@ namespace Modules\Register\Privacy;
 
 use Carbon\CarbonImmutable;
 use Modules\Core\Models\Contact;
+use Modules\Core\Privacy\BasePersonalData;
 use Modules\Core\Privacy\Blocker;
 use Modules\Core\Privacy\ContactReference;
-use Modules\Core\Privacy\PersonalData;
 use Modules\Core\Support\BendDate;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\FinalAccount;
@@ -16,7 +16,7 @@ use Modules\Register\Models\Occupancy;
 use Modules\Register\Register\Agencies;
 
 /** What the register holds about a person: where they live, what they own, whom they care for, which groups they convene. */
-class RegisterPersonalData implements PersonalData
+class RegisterPersonalData extends BasePersonalData
 {
     /** Tables that record who withdrew a row. */
     private const WITHDRAWABLE = [
