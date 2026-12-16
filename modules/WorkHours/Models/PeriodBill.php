@@ -22,6 +22,9 @@ class PeriodBill extends Model
 
     protected string $auditModule = 'workhours';
 
+    /** A bill mark belongs to a period, not a person; its withdrawal reason is about the billing run. */
+    protected array $auditSafe = ['withdrawal_reason'];
+
     protected static function booted(): void
     {
         static::updating(function (self $bill) {

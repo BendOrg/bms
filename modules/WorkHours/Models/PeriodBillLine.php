@@ -22,6 +22,8 @@ class PeriodBillLine extends Model
     /** Names of the payers and of the people whose hours they pay for. */
     protected array $auditPersonal = ['payer', 'description'];
 
+    protected array $auditSafe = ['lot_no', 'currency'];
+
     protected static function booted(): void
     {
         static::updating(function () {
