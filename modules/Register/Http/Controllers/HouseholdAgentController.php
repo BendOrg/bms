@@ -5,11 +5,10 @@ namespace Modules\Register\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
+use Modules\Register\Http\Middleware\LotOwnerControls;
+use Modules\Register\Http\Requests\WithdrawRequest;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Lot;
@@ -28,30 +27,23 @@ class HouseholdAgentController extends Controller
 
     public function store(Request $request, int $household): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $household = Household::current()->findOrFail($household);
 
         return $this->save($request, $household);
     }
 
-    public function storeForOwner(Request $request, int $lot, int $household): RedirectResponse
+    /** The route has checked the owner's right to the lot (LotOwnerControls). */
+    public function storeForOwner(Request $request, Lot $lot, int $household): RedirectResponse
     {
-        $lot = Lot::query()->findOrFail($lot);
-        Gate::authorize('manage-tenancies-on', $lot);
-        abort_unless(Lot::current()->whereKey($lot->id)->exists(), 404);
         $household = Household::current()->where('lot_id', $lot->id)->findOrFail($household);
 
-        $owner = Auth::user();
-        abort_unless($owner instanceof Contact, 403);
-
-        return $this->save($request, $household, $lot, $owner);
+        return $this->save($request, $household, $lot, LotOwnerControls::owner());
     }
 
     /** A wrong record is withdrawn with a reason, never edited or deleted. */
-    public function withdraw(Request $request, int $agent): RedirectResponse
+    public function withdraw(WithdrawRequest $request, int $agent): RedirectResponse
     {
-        Gate::authorize('edit-register');
-        $reason = $this->reason($request);
+        $reason = $request->reason();
 
         $withdrawn = DB::transaction(function () use ($agent, $reason) {
             $fresh = HouseholdAgent::current()->with('household')->lockForUpdate()->findOrFail($agent);
@@ -64,14 +56,11 @@ class HouseholdAgentController extends Controller
             ->with('status', 'The managing agent record is withdrawn.');
     }
 
-    public function withdrawForOwner(Request $request, int $lot, int $agent): RedirectResponse
+    /** The route has checked the owner's right to the lot (LotOwnerControls). */
+    public function withdrawForOwner(WithdrawRequest $request, Lot $lot, int $agent): RedirectResponse
     {
-        $lot = Lot::query()->findOrFail($lot);
-        Gate::authorize('manage-tenancies-on', $lot);
-        abort_unless(Lot::current()->whereKey($lot->id)->exists(), 404);
-        $owner = Auth::user();
-        abort_unless($owner instanceof Contact, 403);
-        $reason = $this->reason($request);
+        $owner = LotOwnerControls::owner();
+        $reason = $request->reason();
 
         $withdrawn = DB::transaction(function () use ($agent, $reason, $lot, $owner) {
             $fresh = HouseholdAgent::current()->with('household')
@@ -88,18 +77,6 @@ class HouseholdAgentController extends Controller
 
         return redirect("/register/lots/{$lot->id}#household-{$withdrawn->household_id}")
             ->with('status', 'The managing agent record is withdrawn.');
-    }
-
-    private function reason(Request $request): string
-    {
-        $message = 'Give a reason for withdrawing it.';
-        $data = $request->validate(['reason' => ['required', 'string', 'max:200']], ['reason.required' => $message]);
-        $reason = trim($data['reason']);
-        if ($reason === '') {
-            throw ValidationException::withMessages(['reason' => $message]);
-        }
-
-        return $reason;
     }
 
     private function save(Request $request, Household $household, ?Lot $ownersLot = null, ?Contact $owner = null): RedirectResponse

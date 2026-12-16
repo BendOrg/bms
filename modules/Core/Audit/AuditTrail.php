@@ -34,6 +34,8 @@ use Modules\Core\Models\Contact;
  * The lock is held until the outermost transaction commits, so a long
  * transaction that writes audited rows holds up every other audited write:
  * keep them short and cut batches into chunks (CLAUDE.md rule 14, #170).
+ * Code that writes many entries in one go can run inside batch(): it reads and
+ * writes the head once for the lot instead of once per entry.
  */
 class AuditTrail
 {
@@ -46,6 +48,48 @@ class AuditTrail
 
     /** Above zero while BMS itself acts, so entries show no person even during someone's request. */
     private static int $system = 0;
+
+    /** @var array{seq: int, hash: string}|null the head as it stands inside batch(), null outside one */
+    private static ?array $batch = null;
+
+    /**
+     * Runs $work in one transaction that holds the head of the trail from the start, and writes every
+     * entry $work makes against that head: the head is read once at the start and written once at the
+     * end, instead of once each per entry (#170). The entries and their fingerprints are exactly what
+     * single writes would make. A batch inside a batch is part of it.
+     *
+     * The head stays locked until the outermost transaction commits, so every other audited write on
+     * the site waits for the whole batch: keep a batch to a few hundred entries (CLAUDE.md rule 14).
+     * $attempts is passed to DB::transaction(), so a batch that does nothing outside the database may
+     * retry a deadlock.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $work
+     * @return T
+     */
+    public static function batch(callable $work, int $attempts = 1): mixed
+    {
+        if (self::$batch !== null) {
+            return DB::transaction(fn () => $work());
+        }
+
+        return DB::transaction(function () use ($work) {
+            $head = self::lockHead();
+            $start = (int) $head->last_seq;
+            self::$batch = ['seq' => $start, 'hash' => (string) $head->last_hash];
+            try {
+                $result = $work();
+                if (self::$batch['seq'] !== $start) {
+                    DB::table('audit_head')->where('id', 1)->update(['last_seq' => self::$batch['seq'], 'last_hash' => self::$batch['hash']]);
+                }
+
+                return $result;
+            } finally {
+                self::$batch = null;
+            }
+        }, $attempts);
+    }
 
     /**
      * Runs $work with BMS as the actor of every entry it writes, as for the nightly jobs, even
@@ -294,13 +338,10 @@ class AuditTrail
         $fields['personal_digest'] = self::personalDigest(array_column($personal, 'digest', 'slot'));
 
         return DB::transaction(function () use ($fields, $personal) {
-            $head = DB::table('audit_head')->where('id', 1)->lockForUpdate()->first();
-            if ($head === null) {
-                throw new LogicException('The audit trail has no head row (audit_head id 1). Run the migrations.');
-            }
-
-            $seq = (int) $head->last_seq + 1;
-            $prevHash = (string) $head->last_hash;
+            // Inside batch() the head is already locked and kept in memory.
+            $head = self::$batch ?? (array) self::lockHead();
+            $seq = (int) ($head['seq'] ?? $head['last_seq']) + 1;
+            $prevHash = (string) ($head['hash'] ?? $head['last_hash']);
 
             $entry = new AuditEntry([
                 ...$fields,
@@ -322,10 +363,32 @@ class AuditTrail
             }
             $entry->setRelation('personal', $rows);
 
-            DB::table('audit_head')->where('id', 1)->update(['last_seq' => $seq, 'last_hash' => $entry->row_hash]);
+            if (self::$batch !== null) {
+                self::$batch = ['seq' => $seq, 'hash' => $entry->row_hash];
+                // A rolled-back savepoint inside the batch takes this entry with it: the next entry
+                // must then follow the one before it, as the head row would after a rollback.
+                DB::afterRollBack(function () use ($seq, $prevHash): void {
+                    if (self::$batch !== null && self::$batch['seq'] >= $seq) {
+                        self::$batch = ['seq' => $seq - 1, 'hash' => $prevHash];
+                    }
+                });
+            } else {
+                DB::table('audit_head')->where('id', 1)->update(['last_seq' => $seq, 'last_hash' => $entry->row_hash]);
+            }
 
             return $entry;
         });
+    }
+
+    /** The head row, locked until the outermost transaction ends. */
+    private static function lockHead(): object
+    {
+        $head = DB::table('audit_head')->where('id', 1)->lockForUpdate()->first();
+        if ($head === null) {
+            throw new LogicException('The audit trail has no head row (audit_head id 1). Run the migrations.');
+        }
+
+        return $head;
     }
 
     /**

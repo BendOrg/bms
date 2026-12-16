@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Privacy\Removals;
@@ -29,7 +30,7 @@ use Modules\Register\Register\WhoLivesWhere;
  */
 class MyDetailsController extends Controller
 {
-    public function show(Request $request)
+    public function show(Request $request): View
     {
         $person = $this->target($request);
         $viewer = $request->user();

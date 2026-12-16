@@ -13,6 +13,9 @@ class SettingRegistry
     /** @var array<string, SettingDefinition> */
     private array $definitions = [];
 
+    /** @var array<string, string> made-up values for seeded test sites, by setting key */
+    private array $demoValues = [];
+
     public function __construct(private readonly PolicyRegistry $policies) {}
 
     public function define(SettingDefinition ...$definitions): void
@@ -23,6 +26,28 @@ class SettingRegistry
             }
             $this->definitions[$definition->key] = $definition;
         }
+    }
+
+    /**
+     * The made-up value of each of the module's settings that the seeders put in a policy's first version on
+     * a test site (PolicySeeding). Production never sees them: seeders refuse to run there.
+     *
+     * @param  array<string, string>  $values  setting key => value
+     */
+    public function demoValues(array $values): void
+    {
+        foreach ($values as $key => $value) {
+            if (! isset($this->definitions[$key])) {
+                throw new InvalidArgumentException("A made-up value for '{$key}', which is not a defined policy setting.");
+            }
+            $this->demoValues[$key] = $value;
+        }
+    }
+
+    /** The made-up value of a setting, or null when its module gave none. */
+    public function demoValue(string $key): ?string
+    {
+        return $this->demoValues[$key] ?? null;
     }
 
     public function has(string $key): bool

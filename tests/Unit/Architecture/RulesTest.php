@@ -15,12 +15,13 @@ const OWN_CODE = ['app', 'bootstrap', 'database', 'modules', 'resources', 'route
 
 /**
  * The only production files that may use DB::table(). They work on tables no model stands for
- * (audit_head, audit_personal, sessions, password_reset_tokens) or read the trail in bulk; everything
+ * (audit_head, audit_personal, audit_checkpoint, sessions, password_reset_tokens) or read the trail in bulk; everything
  * else goes through a model, so the audit trail sees it (#169).
  */
 const RAW_TABLE_FILES = [
     'modules/Core/Audit/AuditTrail.php',          // the chain's head row, and contact names for a summary
     'modules/Core/Audit/ChainCheck.php',          // reads the whole trail
+    'modules/Core/Audit/ChainCheckpoint.php',     // the result of the last chain check, derived from the trail
     'modules/Core/Audit/PersonalText.php',        // wipes personal text in audit_personal on removal
     'modules/Core/Privacy/Removals.php',          // ends a removed person's sessions and password links
     'modules/Core/Logins/EndSessions.php',        // ends sessions
@@ -173,7 +174,9 @@ it('makes every seeder refuse production', function () {
     $missing = [];
     foreach ($files as $file) {
         $code = SourceScan::code($file, keepStrings: true);
-        if (preg_match("/if\s*\(\s*app\(\)->environment\(\s*'production'\s*\)\s*\)\s*\{\s*throw new/", $code) !== 1) {
+        // Either the check itself or Core's SeedGuard, which holds it once.
+        if (preg_match("/if\s*\(\s*app\(\)->environment\(\s*'production'\s*\)\s*\)\s*\{\s*throw new/", $code) !== 1
+            && preg_match('/SeedGuard::refuseProduction\(\)/', $code) !== 1) {
             $missing[] = $file;
         }
     }

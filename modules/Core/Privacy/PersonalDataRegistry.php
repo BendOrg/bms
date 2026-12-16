@@ -6,7 +6,12 @@ use Carbon\CarbonImmutable;
 use LogicException;
 use Modules\Core\Models\Contact;
 
-/** The modules' declarations of their personal data. Modules add theirs in their service providers. */
+/**
+ * The modules' declarations of their personal data. Modules add theirs in their service providers.
+ * It asks every module, switched off or not (#140): a switched-off module still holds its records, and a
+ * person's data must be found, blocked on and removed wherever it is, so switching a module off never hides
+ * data from a removal.
+ */
 class PersonalDataRegistry
 {
     /** @var array<string, PersonalData> */

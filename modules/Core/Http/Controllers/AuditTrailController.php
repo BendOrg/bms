@@ -32,7 +32,7 @@ class AuditTrailController extends Controller
         return view('core::audit.index', [
             'chain' => $chain,
             'line' => $chain->line(),
-            'wholeCheckedAt' => self::wholeCheckedAt(),
+            'wholeCheck' => self::wholeCheck(),
             'entries' => $this->query($filters)->orderByDesc('audit_entries.seq')->paginate(50)->withQueryString(),
             'filters' => $filters,
             'modules' => DB::table('audit_entries')->distinct()->orderBy('module')->pluck('module'),
@@ -85,12 +85,17 @@ class AuditTrailController extends Controller
         }, $name, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    /** When the whole chain was last found intact, for the page; null when it never was. */
-    private static function wholeCheckedAt(): ?string
+    /**
+     * When the whole chain was last checked, and what that check found, for the page; null when it
+     * never was.
+     *
+     * @return array{at: string, intact: bool, line: string}|null
+     */
+    private static function wholeCheck(): ?array
     {
-        $at = ChainCheckpoint::get()['whole_at'] ?? null;
+        $whole = ChainCheckpoint::whole();
 
-        return $at === null ? null : Carbon::parse($at)->format('j M Y, H:i');
+        return $whole === null ? null : [...$whole, 'at' => Carbon::parse($whole['at'])->format('j M Y, H:i')];
     }
 
     private static function guard(mixed $value): mixed
