@@ -9,7 +9,6 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
-use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Mail\PasswordLink;
 use Modules\Core\Models\Contact;
@@ -36,12 +35,7 @@ class SendForgotLink implements ShouldQueue
     public function handle(): void
     {
         // Same conditions as logging in: the log-in may have been switched off since the request.
-        $contact = Contact::query()
-            ->whereKey($this->contactId)
-            ->whereNull('withdrawn_at')
-            ->where('login', '!=', LoginKind::None->value)
-            ->where('active', true)
-            ->first();
+        $contact = WorkingLogin::query()->whereKey($this->contactId)->first();
 
         if ($contact === null) {
             return;

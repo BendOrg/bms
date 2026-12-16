@@ -11,8 +11,9 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
-use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Logins\Landing;
+use Modules\Core\Logins\WorkingLogin;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Security\LoginThrottle;
@@ -21,9 +22,6 @@ use Modules\Core\Security\TurnstileNotConfigured;
 
 class LoginController extends Controller
 {
-    /** One message for every failure, so the page never tells which emails BMS knows (#78). */
-    public const FAILED = 'The email or password is wrong, or this log-in is switched off.';
-
     public function __construct(private AuditTrail $audit) {}
 
     public function show(): View
@@ -50,7 +48,7 @@ class LoginController extends Controller
             throw ValidationException::withMessages(['email' => $paused]);
         }
 
-        $check = self::canLogIn() + ['email' => $credentials['email'], 'password' => $credentials['password']];
+        $check = WorkingLogin::credentials() + ['email' => $credentials['email'], 'password' => $credentials['password']];
         $provider = Auth::getProvider();
         $user = $provider->retrieveByCredentials($check);
 
@@ -72,7 +70,7 @@ class LoginController extends Controller
             $throttle->fail();
             $account?->fail();
 
-            throw ValidationException::withMessages(['email' => self::FAILED]);
+            throw ValidationException::withMessages(['email' => WorkingLogin::FAILED]);
         }
         if (config('hashing.rehash_on_login', true)) {
             $provider->rehashPasswordIfRequired($user, $check);
@@ -101,7 +99,7 @@ class LoginController extends Controller
         $request->session()->regenerate();
         $this->audit->record('core', 'login', "{$user->auditRef()} logged in.", $user);
 
-        return self::landing($intended);
+        return Landing::after($intended);
     }
 
     public function logout(Request $request): RedirectResponse
@@ -119,20 +117,6 @@ class LoginController extends Controller
     }
 
     /**
-     * What a contact needs to log in, as credentials for the user provider: an active, current log-in.
-     * Only a log-in signs in: contacts without one may share its email.
-     *
-     * @return array<int|string, mixed>
-     */
-    public static function canLogIn(): array
-    {
-        return [
-            'active' => true,
-            fn ($query) => $query->whereNull('withdrawn_at')->where('login', '!=', LoginKind::None->value),
-        ];
-    }
-
-    /**
      * A hash of no one's password, made with the current hashing settings so that checking against it costs what
      * checking a real one does. Made once and kept; a change of settings (bcrypt rounds) makes a new one.
      */
@@ -141,14 +125,5 @@ class LoginController extends Controller
         $settings = md5((string) json_encode([config('hashing.driver'), config('hashing.bcrypt'), config('hashing.argon')]));
 
         return Cache::rememberForever('login-dummy-hash|'.$settings, fn () => Hash::make(Str::random(40)));
-    }
-
-    /** Where a log-in lands: the page asked for, but a partial is a fragment for htmx, never a page to land on. */
-    public static function landing(mixed $intended): RedirectResponse
-    {
-        $intended = is_string($intended) && $intended !== '' ? $intended : '/';
-        $path = parse_url($intended, PHP_URL_PATH) ?: '/';
-
-        return redirect(str_starts_with($path, '/partials/') ? '/' : $intended);
     }
 }

@@ -14,6 +14,7 @@ use Illuminate\View\View;
 use Modules\Core\Access\AbilityDefinition;
 use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Access\LoginKind;
+use Modules\Core\Logins\WorkingLogin;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\Contact;
@@ -70,9 +71,8 @@ class AccessGroupController extends Controller
             'isAdmin' => $request->user()->isSystemAdmin(),
             'canManage' => $canManage,
             // Anyone with a log-in that is switched on who is not already in the group, and never the viewer themselves.
-            'candidates' => $canManage ? Contact::offerable()
+            'candidates' => $canManage ? WorkingLogin::constrain(Contact::offerable())
                 ->whereIn('login', [LoginKind::User->value, LoginKind::SystemAdmin->value])
-                ->where('active', true)
                 ->whereNotIn('id', $members->pluck('contact_id'))
                 ->where('id', '!=', $request->user()->id)
                 ->orderBy('last_name')->orderBy('first_name')->get() : collect(),

@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Http\Middleware\RequireTwoStep;
+use Modules\Core\Logins\Landing;
+use Modules\Core\Logins\WorkingLogin;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Security\LoginThrottle;
@@ -46,11 +48,11 @@ class TwoStepChallengeController extends Controller
         $page = $useRecovery ? '/login/two-step?recovery=1' : '/login/two-step';
 
         // The log-in may have been switched off, withdrawn or reset since the password was given.
-        $user = Auth::getProvider()->retrieveByCredentials(LoginController::canLogIn() + ['id' => $pending['contact']]);
+        $user = Auth::getProvider()->retrieveByCredentials(WorkingLogin::credentials() + ['id' => $pending['contact']]);
         if (! $user instanceof Contact) {
             $request->session()->forget('two_step.pending');
 
-            return redirect('/login')->withErrors(['email' => LoginController::FAILED]);
+            return redirect('/login')->withErrors(['email' => WorkingLogin::FAILED]);
         }
         $login = TwoStepLogin::currentFor($user);
         if ($login === null) {
@@ -93,7 +95,7 @@ class TwoStepChallengeController extends Controller
         $how = $useRecovery ? 'with a recovery code' : 'with two-step log-in';
         AuditTrail::record('core', 'login', "{$user->auditRef()} logged in {$how}.", $user);
 
-        return LoginController::landing($pending['intended']);
+        return Landing::after($pending['intended']);
     }
 
     /**

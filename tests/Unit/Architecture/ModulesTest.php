@@ -37,10 +37,7 @@ const LAYER_EXCEPTIONS = [
 ];
 
 /** Uses of another module's controllers and middleware, as "file -> class". */
-const HTTP_EXCEPTIONS = [
-    // #131: the contact page asks Core's removal controller for its panel; it belongs in Core\Privacy.
-    'modules/Register/Http/Controllers/ContactController.php -> Modules\Core\Http\Controllers\RemovalController',
-];
+const HTTP_EXCEPTIONS = [];
 
 /** @return list<array{file: string, module: string, line: int, name: string, target: string}> */
 function crossModuleNames(): array

@@ -10,8 +10,8 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
-use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Logins\WorkingLogin;
 use Modules\Core\Models\Contact;
 use Modules\Core\Security\IpGuard;
 use Modules\Core\Security\SecurityConfig;
@@ -43,9 +43,9 @@ class SetPasswordController extends Controller
         ]);
 
         $status = Password::reset(
-            // Only a log-in gets a password: contacts without one may share its email.
-            ['email' => $data['email'], 'token' => $data['token'], 'password' => $data['password'],
-                'login' => fn ($query) => $query->whereNull('withdrawn_at')->where('login', '!=', LoginKind::None->value)],
+            // Only a working log-in gets a password: contacts without one may share its email, and a log-in
+            // switched off since the link was sent is refused.
+            WorkingLogin::credentials() + ['email' => $data['email'], 'token' => $data['token'], 'password' => $data['password']],
             function (Contact $user, string $password): void {
                 $user->password = $password;
                 $user->password_set_at = now();
