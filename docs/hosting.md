@@ -232,6 +232,14 @@ This deletes everything in the staging database. Production refuses: the cron jo
 
 The cron script on the server updates itself from the release at every deploy (step 10 above), so no hand copy is needed: the first deploy that contains the reset code installs it, and the reset works from the next minute.
 
+## The migration baseline (#174)
+
+Before go-live we squashed every module's migrations into a baseline: Core `2026_12_16_0001xx`, Register `0002xx`, Work hours `0003xx`, after Laravel's own `0001_01_01_00000x` cache and jobs tables. A new database gets exactly the schema the old migrations made, less four things we dropped on purpose: the unused `policy_settings` table, the always-empty `actor_name`, `actor_email` and `ip` of `audit_entries`, and `contacts.email_verified_at`. It also gets an index on `audit_entries.user_id`. Migrations after the baseline use real `make:migration` timestamps.
+
+Staging (and a developer's local database) was built by the old migrations, which stay recorded in its `migrations` table. The first migration of the baseline, `take_over_older_schema`, sees them there, makes the four drops and adds the index, and every baseline migration after it finds its tables already there and leaves them as they are. So the deploy that brings the baseline needs nothing by hand, and the audit trail keeps its fingerprints. The old names stay in the `migrations` table; `migrate:status` lists only files, so they do not show.
+
+The take-over changes nothing and fails, and the deploy then switches back to the old release (nothing was migrated), when only part of the old migrations ran or when an audit entry still holds a name, email or IP in the dropped columns (an entry from before personal slots). Then run "reset staging data" (see "Resetting staging data") and run the deploy again; on a local database run `sail artisan migrate:fresh --seed`.
+
 ## Releasing the contacts rebuild
 
 Contacts replace the log-ins, people and organisations tables. We rewrote the existing migrations instead of adding conversion migrations, so no data carries over and every environment is rebuilt from scratch.

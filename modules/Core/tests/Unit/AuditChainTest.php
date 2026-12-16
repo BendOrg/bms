@@ -55,6 +55,17 @@ it('computes the fingerprint exactly as specified', function () {
         ->and($e->row_hash)->toBe(hash('sha256', $e->prev_hash."\n".$payload));
 });
 
+// Pinned before the squash of #174, so a change to the format shows here and not on a live trail.
+it('keeps the fingerprint format of entries with and without personal text', function () {
+    $genesis = AuditTrail::GENESIS_HASH;
+
+    expect(AuditTrail::fingerprint($genesis, 1, '2026-12-16 10:00:00', 7, 'core', 'test', 'contact', 12, '{p} joined',
+        ['b' => 1, 'a' => ['y' => 2, 'x' => 'é/']], ['a' => null], str_repeat('d', 64)))
+        ->toBe('6c7e19124192660ed568762309544aec524e0de5184ec9dd3582acf0d92edf97')
+        ->and(AuditTrail::fingerprint($genesis, 2, '2026-12-16 10:00:00', null, 'wh', 'mint', null, null, 'Period minted', null, null, null))
+        ->toBe('5ed865901b5ed0b6ee85c05e5078b7d9acfa10c3884fe075cbb26c41056eecde');
+});
+
 it('detects a changed summary', function () {
     DB::table('audit_entries')->where('seq', 2)->update(['summary' => 'Something else']);
 

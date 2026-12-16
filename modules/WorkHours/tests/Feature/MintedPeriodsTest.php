@@ -145,7 +145,7 @@ it('mints a period once however often it is asked for, with BMS as the actor', f
         ->and(WhPeriod::count())->toBe(1)
         ->and($entries)->toHaveCount(1)
         ->and($entries->first()->user_id)->toBeNull()
-        ->and($entries->first()->actor_name)->toBeNull()
+        ->and($entries->first()->actorShown())->toBeNull()
         ->and($entries->first()->module)->toBe('workhours');
 });
 
