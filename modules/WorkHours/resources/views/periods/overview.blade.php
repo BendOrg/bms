@@ -2,8 +2,8 @@
 @section('title', 'Work hours '.$period->label())
 @section('content')
     @php
-        $number = fn (float $value) => \Modules\WorkHours\Entries\RecordEntry::number($value);
-        $money = fn (float $value) => '$'.number_format($value, 2);
+        $number = \Modules\WorkHours\Entries\Hours::format(...);
+        $money = \Modules\WorkHours\Entries\Hours::money(...);
     @endphp
 
     <x-page-heading>Work hours: {{ $period->label() }}</x-page-heading>

@@ -4,6 +4,7 @@ namespace Modules\WorkHours\Obligations;
 
 use Carbon\CarbonImmutable;
 use Modules\Core\Settings\MissingPolicySetting;
+use Modules\WorkHours\Entries\Hours;
 use Modules\WorkHours\Obligations\Facts\LotFact;
 use Modules\WorkHours\Obligations\Facts\OwnershipFact;
 use Modules\WorkHours\Obligations\Facts\StayFact;
@@ -317,7 +318,7 @@ final class ObligationCalculator
         }
         $passOnTo = $passOn > 0 ? $this->rules->orgPassOnTo : '';
         if ($passOn > 0) {
-            $notes[] = 'pass on $'.number_format($passOn, 2).' to '.$passOnTo;
+            $notes[] = 'pass on '.Hours::money($passOn).' to '.$passOnTo;
         }
 
         $mode = match (true) {
@@ -620,7 +621,7 @@ final class ObligationCalculator
 
     private function hours(float $hours): string
     {
-        return rtrim(rtrim(number_format($hours, 2, '.', ''), '0'), '.');
+        return Hours::format($hours);
     }
 
     /**

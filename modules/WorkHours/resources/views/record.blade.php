@@ -26,7 +26,7 @@
     <p class="mb-4 max-w-3xl text-sm text-bend-soft">Record the hours you worked, one line per day and task. Dates from {{ $earliest->format('j F Y') }} to today can be recorded, and at most {{ $maxHours }} hours for one day.</p>
 
     <x-card tone="leaf">
-        <form method="POST" action="/work-hours/record" class="flex flex-col gap-4">
+        <form method="POST" action="/work-hours/record" data-submit-once class="flex flex-col gap-4">
             @csrf
             <div class="flex flex-wrap items-end gap-3">
                 <x-input type="date" name="work_date" label="Date" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="old('work_date', $today->toDateString())" :error="$errors->first('work_date')" />
@@ -124,7 +124,7 @@
                     <tr @class(['text-bend-soft' => $entry->withdrawn_at !== null])>
                         <td class="whitespace-nowrap">{{ $entry->work_date->format('j M Y') }}</td>
                         <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</td>
-                        <td @class(['tabular-nums', 'line-through' => $entry->withdrawn_at !== null])>{{ \Modules\WorkHours\Entries\RecordEntry::number($entry->hours) }}</td>
+                        <td @class(['tabular-nums', 'line-through' => $entry->withdrawn_at !== null])>{{ \Modules\WorkHours\Entries\Hours::format($entry->hours) }}</td>
                         <td>
                             {{ $entry->worker->name }}
                             @if ($entry->credit_contact_id !== $entry->worker_contact_id)

@@ -4,7 +4,9 @@ namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Settings\PolicySettings;
 use Modules\WorkHours\Entries\DoubleCheck;
@@ -24,14 +26,14 @@ use Modules\WorkHours\Reports\UnapprovedTasks;
  */
 class PeriodController extends Controller
 {
-    public function current(PeriodCalendar $calendar)
+    public function current(PeriodCalendar $calendar): RedirectResponse
     {
         Gate::authorize('view-wh-periods');
 
         return redirect('/work-hours/periods/'.$calendar->containing(CarbonImmutable::now()->startOfDay())->key());
     }
 
-    public function overview(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, DoubleCheck $doubles)
+    public function overview(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, DoubleCheck $doubles): View
     {
         Gate::authorize('view-wh-periods');
         [$period, $rules, $overview, $calculator] = $this->load($start, $calendar, $reader, $settings);
@@ -52,7 +54,7 @@ class PeriodController extends Controller
         ]);
     }
 
-    public function shortfall(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, BilledPeriods $billed)
+    public function shortfall(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, BilledPeriods $billed): View
     {
         Gate::authorize('view-wh-periods');
         [$period, $rules, $overview, $calculator] = $this->load($start, $calendar, $reader, $settings);
@@ -72,7 +74,7 @@ class PeriodController extends Controller
     }
 
     /** One task's entries that count in the period, withdrawn ones struck through: the staff's way behind the GM reports. */
-    public function task(string $start, Task $task, PeriodCalendar $calendar)
+    public function task(string $start, Task $task, PeriodCalendar $calendar): View
     {
         Gate::authorize('view-wh-periods');
         $period = $calendar->fromKey($start);

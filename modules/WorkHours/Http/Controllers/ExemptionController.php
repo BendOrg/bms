@@ -5,16 +5,18 @@ namespace Modules\WorkHours\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Obligations\BilledPeriods;
 
 class ExemptionController extends Controller
 {
-    public function index()
+    public function index(): View
     {
         Gate::authorize('view-exemptions');
 
@@ -24,7 +26,7 @@ class ExemptionController extends Controller
         ]);
     }
 
-    public function store(Request $request, BilledPeriods $billed)
+    public function store(Request $request, BilledPeriods $billed): RedirectResponse
     {
         Gate::authorize('manage-exemptions');
 
@@ -65,7 +67,7 @@ class ExemptionController extends Controller
         return redirect('/work-hours/exemptions')->with('status', 'The exemption is recorded.');
     }
 
-    public function withdraw(Request $request, Exemption $exemption, BilledPeriods $billed)
+    public function withdraw(Request $request, Exemption $exemption, BilledPeriods $billed): RedirectResponse
     {
         Gate::authorize('manage-exemptions');
 
