@@ -1,0 +1,66 @@
+# Adding a module
+
+BMS will grow from three modules (Core, Register, Work hours) to about a dozen: electricity, budgets, debtors and the rest. Each new one has to plug into the same places the existing ones use: the menu, the access groups, the policies, the register's pages, the nightly jobs, the demo data. This page lists those places in the order you will meet them, so a new module needs no edit to a shared file beyond the ones named here, and none of them gets forgotten.
+
+Read `CLAUDE.md` first, especially the rules every module follows, the code layout and the persistent names. `docs/current-state.md`, "How the modules meet", describes each registry in more detail.
+
+## Start with the skeleton
+
+Pick the module's name (StudlyCase, such as `Electricity`) and its code, the short prefix of every name it stores for good (such as `el`). The code is in production rows and the audit trail once the module is released, so choose it with care: it never changes. Then run
+
+```bash
+sail artisan bms:make-module Electricity el
+```
+
+It writes `modules/Electricity/` with the folders `CLAUDE.md` lists, a service provider that defines the module with its key (`electricity`) and code, an empty routes file behind the `module:electricity` middleware, and a demo seeder that refuses production. It changes no existing file. It prints the three it cannot edit for you:
+
+1. Add `Modules\Electricity\ElectricityServiceProvider::class` to `bootstrap/providers.php`, after the providers of the modules it uses. The order matters: a provider defines its settings after the policy they belong to is declared, and its demo seeder runs after those of the modules it stands on.
+2. Add `'Electricity' => ['Core', 'Register']` (the modules it may use) to `MODULE_LAYERS` in `tests/Unit/Architecture/ModulesTest.php`. A module uses the ones below it and never one above.
+3. Add `modules/Electricity/database/migrations` to `databaseMigrationsPath` in `phpstan.neon`, so Larastan knows the module's columns.
+
+Nothing else needs an edit to pick the module up. `composer.json` autoloads `Modules\` and globs the factory folders (run `sail composer dump-autoload` after adding the first factory), `phpunit.xml` and `tests/Pest.php` glob the module test folders, and Tailwind scans the whole project.
+
+## Fill in the service provider
+
+Everything a module adds to BMS, it adds from its own service provider. `bootstrap/app.php`, `routes/console.php` and the layout name no module, and `ModulesTest` keeps it that way. `modules/WorkHours/WorkHoursServiceProvider.php` is the fullest example to copy from. Most modules need these:
+
+1. The module definition (`ModuleRegistry::define`), with what it owns in words for the Modules page, and `requires` if it stands on another switchable module. The skeleton writes it.
+2. Its abilities (`AbilityRegistry::add`, with `AbilityDefinition`s naming the module's key) and the starter groups that hold them on a new site (`starterTicks`). Code checks abilities only, never a group. After the release that brings them, `bms:unheld-abilities` lists the abilities nobody holds yet, and a system admin ticks them (`docs/operations.md`, "A new module's abilities").
+3. Its settings policy (`PolicyRegistry::declare` with a `PolicyDefinition`), its settings (`SettingRegistry::define`), and the made-up value of each for test sites (`SettingRegistry::demoValues`). A setting added after release goes into the existing versions blank, from a migration of its own, with `AddSettingToVersions`.
+4. What it holds about a person, for data removal: a class implementing `Modules\Core\Privacy\PersonalData`, added to the `PersonalDataRegistry`.
+5. Its menu: a fold-out (`Menu::fold`) and its items (`Menu::add` with `MenuItem`s), each with the ability it needs and, for a badge, a count closure.
+6. Its parts of other modules' pages: `PageSlots::add` for the slots the register offers (`register.lot`, `register.lot.household`, `register.me.home` and the others listed in `docs/current-state.md`), and `MoveInChecks` if a move-in needs something of it first.
+7. The pages a leaving user may still reach (`LeavingUserPages::allow`); every other page is closed to them.
+8. The exceptions that stop a page with a message (`StopPages::add`), such as its own "missing setting" exception.
+9. Its nightly jobs, with `NightlyJobs::add` inside `callAfterResolving(Schedule::class, ...)`, so they do not run while the module is off, and its commands (`$this->commands([...])` when running in the console).
+10. Its web middleware, if any, appended through the HTTP kernel (`appendMiddlewareToGroup('web', ...)`), as `CoreServiceProvider` does.
+11. Its demo seeder (`DemoSeeders::add`), which the skeleton registers. Every seeder starts with `SeedGuard::refuseProduction()`.
+
+## Name things the way they will stay
+
+Ability keys, setting keys, tables, commands, addresses and route names carry the module's code: `enter-el-readings`, `el.rate_per_kwh`, `el_readings`, `el:import-meters`, `/electricity/...` and `el.readings.show`. `CLAUDE.md`, "Persistent names", has the full rule, and `tests/Feature/Architecture/PersistentNamesTest.php` fails when a new name breaks it. A form the module shows on a register page through a page slot still posts to the module's own address.
+
+## Write the migrations
+
+Make each with `sail artisan make:migration` in the module's `database/migrations/` and keep the timestamp it gets. All modules' migrations run in one list sorted by file name, so the timestamp is the order: a table the module points a foreign key at must be created by an earlier migration, and naming the table (`constrained('lots')`) lets `MigrationsTest` check that. Use `Schema::` and `DB::table()`, never a model or another class of the application, which may change after the migration is released. Once released, a migration is frozen (`CONTRIBUTING.md`).
+
+## Write the models
+
+Every record the module adds uses `RecordsAudit` and is withdrawn, never edited or deleted. The model declares:
+
+- `protected string $auditModule`, the module's key, which every audit entry records;
+- `protected array $auditHidden` for values never written to the trail (tokens, hashes), and `$auditMasked` for those whose presence is written as `set` but whose value is not;
+- `protected array $auditPersonal` for personal text (names, notes, reasons), which goes to a side table so it can be wiped when the person is removed, with `auditPersonOwner()` returning whose it is;
+- `protected array $auditSafe` for the other text columns that may go into the trail as they are. `AuditColumnsDeclaredTest` fails if a text column is in none of the four lists.
+
+Text someone typed that goes into an audit summary passes through `AuditTrail::freeText()` first. Save through model instances; bulk writes and saves with the events off throw.
+
+## Check the shared tests
+
+Some of Core's tests walk every route or every model, so they cover the new module without an edit, but they need to reach its records:
+
+- `modules/Core/tests/Feature/ChangeRoutesSweepTest.php` posts to every route that changes something as an auditor and as a log-in in no group, and expects each to refuse or change nothing. Add a record for each of the module's route parameters to `sweepParameters()`, so the walk reaches the controller instead of a 404.
+- `AuditColumnsDeclaredTest` finds every audited model by itself.
+- `ModulesTest` and `PersistentNamesTest` check the layers and the names.
+
+Run the whole suite, `sail npm run typecheck` and `sail bin phpstan analyse` before the first commit, as for any change.
