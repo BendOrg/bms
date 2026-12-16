@@ -31,6 +31,7 @@
                 <span class="text-bend-soft">none</span>
             @endforelse
         </p>
+        @include('core::two-step._status')
         @if ($isAdmin)
             <div class="flex flex-wrap items-center gap-2">
                 @unless ($isSelf)

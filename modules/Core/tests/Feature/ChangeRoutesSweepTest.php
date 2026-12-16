@@ -39,7 +39,15 @@ uses(RefreshDatabase::class);
  */
 
 /** Anyone may ask for their own data to be removed (#76): the one change a read-only log-in may make, and only about themself. */
-const SWEEP_OWN_REQUEST = ['POST me/removal'];
+const SWEEP_OWN_REQUEST = [
+    'POST me/removal',
+    // Setting up one's own two-step log-in, or making new recovery codes, is a change a read-only log-in may make, about itself only.
+    'POST me/two-step',
+    'POST me/two-step/codes',
+];
+
+/** Own-request routes that need a right code from the person's phone: the sweep has none, so they must answer without error and write nothing. */
+const SWEEP_OWN_NEEDS_CODE = ['POST me/two-step', 'POST me/two-step/codes'];
 
 /** Routes either may use, with the reason. They are still walked, and must change nothing. */
 const SWEEP_ALLOWED = [
@@ -47,6 +55,7 @@ const SWEEP_ALLOWED = [
     'POST logout' => 'signing out is not a change to BMS data',
     // Guest routes: without a right password or a valid token they change nothing.
     'POST login' => 'the log-in form; it changes nothing without a right password',
+    'POST login/two-step' => 'the second log-in step; it changes nothing without a pending log-in and a right code',
     'POST password/set' => 'the one-time password link; it changes nothing without a valid token',
     'POST password/forgot' => 'guest only; a logged-in person is sent away and nothing changes',
 ];
@@ -142,8 +151,9 @@ it('refuses every change to an Auditors member and to a log-in in no access grou
         $status = $response->status();
         if (in_array($label, SWEEP_OWN_REQUEST, true)) {
             // Allowed to change, but only the actor's own request.
-            if ($response->status() >= 400 || AuditEntry::query()->where('action', '!=', 'logout')->count() - $before !== 1) {
-                $problems[] = "{$label} did not record exactly the actor's own request";
+            $expected = in_array($label, SWEEP_OWN_NEEDS_CODE, true) ? 0 : 1;
+            if ($response->status() >= 400 || AuditEntry::query()->where('action', '!=', 'logout')->count() - $before !== $expected) {
+                $problems[] = "{$label} did not record exactly the actor's own request (or, without a code, nothing)";
             }
         } elseif ($changed) {
             $problems[] = "{$label} answered {$status} and wrote an audit entry";

@@ -16,7 +16,9 @@ use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\Contact;
+use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Modules\ModuleRegistry;
+use Modules\Core\TwoStep\TwoStepRule;
 
 /**
  * Admin ▾ Access groups: the list, and a group's page with its abilities by module and its members.
@@ -36,8 +38,13 @@ class AccessGroupController extends Controller
 
         $groups = AccessGroup::query()->withCount('members')->orderBy('name')->get();
 
+        $current = $groups->whereNull('withdrawn_at')->values();
+        $rule = app(TwoStepRule::class);
+
         return view('core::access-groups.index', [
-            'groups' => $groups->whereNull('withdrawn_at')->values(),
+            'groups' => $current,
+            // Keys of groups whose members must use two-step log-in because of what the group may do.
+            'locked' => $current->filter(fn (AccessGroup $g) => $rule->forGroup($g) !== [])->pluck('key')->all(),
             'withdrawn' => $groups->whereNotNull('withdrawn_at')->values(),
         ]);
     }
@@ -56,7 +63,9 @@ class AccessGroupController extends Controller
             'group' => $group,
             'byModule' => $this->byModule(),
             'ticked' => $ticked,
+            'locked' => app(TwoStepRule::class)->forGroup($group),
             'members' => $members,
+            'twoStepIds' => TwoStepLogin::contactIdsWithCurrent($members->pluck('contact_id')),
             'isAdmin' => $request->user()->isSystemAdmin(),
             'canManage' => $canManage,
             // Anyone with a log-in that is switched on who is not already in the group, and never the viewer themselves.

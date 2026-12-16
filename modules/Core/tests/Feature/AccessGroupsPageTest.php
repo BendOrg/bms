@@ -225,3 +225,62 @@ it('loads a group that still holds the retired birth-date ability and does not l
     $this->get("/access-groups/{$group->key}")->assertOk()->assertDontSee('See birth dates')->assertDontSee('view-birthdates');
     expect(Gate::allows('view-birthdates'))->toBeFalse();
 });
+
+it('shows the lock after each ability that needs two-step log-in and not after self-service ones', function () {
+    $this->actingAs(Contact::factory()->inGroup('finance-team')->create());
+
+    $html = $this->get('/access-groups/residents')->assertOk()->getContent();
+    $li = fn (string $key) => (string) str($html)->after('id="ability-'.$key.'"')->before('</li>');
+
+    expect($li('view-contacts'))->toContain('Needs two-step log-in')
+        ->and($li('edit-my-details'))->not->toContain('Needs two-step log-in');
+});
+
+it('says why members must use two-step log-in', function () {
+    $this->actingAs(Contact::factory()->inGroup('finance-team')->create());
+
+    $this->get('/access-groups/auditors')->assertOk()
+        ->assertSee('Members must use two-step log-in because of:')
+        ->assertSee('See the audit trail');
+});
+
+it('says nothing about two-step log-in for a group of self-service abilities', function () {
+    $this->actingAs(Contact::factory()->inGroup('finance-team')->create());
+
+    $this->get('/access-groups/residents')->assertOk()->assertDontSee('Members must use two-step log-in');
+});
+
+it('puts the lock after the name of each group whose members must use two-step log-in', function () {
+    $this->actingAs(Contact::factory()->inGroup('auditors')->create());
+
+    $html = $this->get('/access-groups')->assertOk()->getContent();
+    $card = function (string $key) use ($html): string {
+        $start = strpos($html, 'id="group-'.$key.'"');
+        expect($start)->not->toBeFalse();
+
+        return substr($html, $start, strpos($html, '</h3>', $start) - $start);
+    };
+
+    expect($card('auditors'))->toContain('Members must use two-step log-in')
+        ->and($card('finance-team'))->toContain('Members must use two-step log-in')
+        ->and($card('residents'))->not->toContain('Members must use two-step log-in')
+        ->and($card('house-sitters'))->not->toContain('Members must use two-step log-in');
+});
+
+it('puts the lock after the name of each member who uses two-step log-in', function () {
+    $this->actingAs(Contact::factory()->inGroup('auditors')->create());
+    $on = Contact::factory()->inGroup('bookkeepers')->create();
+    \Modules\Core\Models\TwoStepLogin::create(['contact_id' => $on->id, 'secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', 'confirmed_at' => now()]);
+    $off = Contact::factory()->inGroup('bookkeepers')->create();
+
+    $html = $this->get('/access-groups/bookkeepers')->assertOk()->getContent();
+    $row = function (Contact $c) use ($html): string {
+        $start = strpos($html, 'href="/contacts/'.$c->id.'"');
+        expect($start)->not->toBeFalse();
+
+        return substr($html, $start, strpos($html, '</td>', $start) - $start);
+    };
+
+    expect($row($on))->toContain('Uses two-step log-in')
+        ->and($row($off))->not->toContain('Uses two-step log-in');
+});

@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Modules\Core\Http\Middleware\EnsureActive;
 use Modules\Core\Http\Middleware\LeavingUserLimits;
+use Modules\Core\Http\Middleware\RequireTwoStep;
 use Modules\Core\Security\TurnstileNotConfigured;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Http\Middleware\WelcomeFirst;
@@ -21,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->appendToGroup('web', EnsureActive::class);
+        $middleware->appendToGroup('web', RequireTwoStep::class);
         $middleware->appendToGroup('web', LeavingUserLimits::class);
         $middleware->appendToGroup('web', WelcomeFirst::class);
         //

@@ -12,11 +12,15 @@ use Modules\Core\Http\Controllers\PoliciesController;
 use Modules\Core\Http\Controllers\PolicyVersionsController;
 use Modules\Core\Http\Controllers\RemovalController;
 use Modules\Core\Http\Controllers\SetPasswordController;
+use Modules\Core\Http\Controllers\TwoStepChallengeController;
+use Modules\Core\Http\Controllers\TwoStepSetupController;
 use Modules\Core\Http\Middleware\RefuseBlockedIp;
 
 Route::middleware(RefuseBlockedIp::class)->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
     Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:login');
+    Route::get('/login/two-step', [TwoStepChallengeController::class, 'show']);
+    Route::post('/login/two-step', [TwoStepChallengeController::class, 'verify'])->middleware('throttle:login');
     Route::get('/password/set/{token}', [SetPasswordController::class, 'show'])->name('password.set');
     Route::post('/password/set', [SetPasswordController::class, 'store'])->middleware('throttle:login');
     Route::get('/password/forgot', [ForgotPasswordController::class, 'show'])->middleware('guest')->name('password.forgot');
@@ -54,6 +58,11 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/ip-blocks', [IpBlockController::class, 'index']);
     Route::post('/ip-blocks/{block}/lift', [IpBlockController::class, 'lift']);
+
+    Route::get('/me/two-step', [TwoStepSetupController::class, 'show']);
+    Route::post('/me/two-step', [TwoStepSetupController::class, 'store'])->middleware('throttle:login');
+    Route::get('/me/two-step/codes', [TwoStepSetupController::class, 'codes']);
+    Route::post('/me/two-step/codes', [TwoStepSetupController::class, 'renew'])->middleware('throttle:login');
 
     Route::get('/removals', [RemovalController::class, 'index']);
     Route::post('/me/removal', [RemovalController::class, 'askSelf']);
