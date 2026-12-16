@@ -5,6 +5,8 @@ namespace Modules\Core\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
@@ -12,7 +14,9 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Logins\WorkingLogin;
+use Modules\Core\Mail\PasswordWasSet;
 use Modules\Core\Models\Contact;
+use Modules\Core\Pages\Format;
 use Modules\Core\Security\IpGuard;
 use Modules\Core\Security\SecurityConfig;
 use Modules\Core\Security\Turnstile;
@@ -42,16 +46,18 @@ class SetPasswordController extends Controller
             'password.uncompromised' => 'This password appears in known data breaches. Please choose another one.',
         ]);
 
+        $owner = null;
         $status = Password::reset(
             // Only a working log-in gets a password: contacts without one may share its email, and a log-in
             // switched off since the link was sent is refused.
             WorkingLogin::credentials() + ['email' => $data['email'], 'token' => $data['token'], 'password' => $data['password']],
-            function (Contact $user, string $password): void {
+            function (Contact $user, string $password) use (&$owner): void {
                 $user->password = $password;
                 $user->password_set_at = now();
                 $user->setRememberToken(Str::random(60));
                 $user->save();
                 $this->audit->record('core', 'password_set', "{$user->auditRef()} set a password from a one-time link.", $user);
+                $owner = $user;
             },
         );
 
@@ -62,6 +68,17 @@ class SetPasswordController extends Controller
             throw ValidationException::withMessages([
                 'email' => 'This link has already been used, has expired, or is not valid. Ask for a new one with Forgot your password?',
             ]);
+        }
+
+        // Told at the log-in's own address only, once the password is saved; a mail that fails does not undo it (#161).
+        if ($owner instanceof Contact) {
+            DB::afterCommit(function () use ($owner) {
+                try {
+                    Mail::to($owner->email)->send(new PasswordWasSet((string) $owner->getAttribute('name'), Format::dateLong(now()->timezone('Australia/Sydney'))));
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            });
         }
 
         return redirect('/login')->with('status', 'Your password is set. You can log in now.');
