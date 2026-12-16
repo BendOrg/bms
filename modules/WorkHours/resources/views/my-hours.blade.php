@@ -6,42 +6,40 @@
         @php
             $own = $person->id === $viewer->id;
             $whose = $own ? '' : 'person='.$person->id.'&';
-            $number = fn (float $value) => \Modules\WorkHours\Entries\RecordEntry::number($value);
             $percent = $owed->hours > 0 ? min(100, (int) round($done / $owed->hours * 100)) : 100;
-            $plural = fn (float $value, string $word) => $number($value).' '.$word.($number($value) === '1' ? '' : 's');
         @endphp
 
         @if ($caredFor->isNotEmpty())
             {{-- A carer switches between their own hours and those of each person they look after. --}}
             <nav aria-label="Whose hours" class="mb-4 flex flex-wrap gap-2 text-sm">
-                <a href="/work-hours" @if ($own) aria-current="page" class="font-semibold" @endif>My hours</a>
+                <a href="{{ route('wh.my-hours', [], false) }}" @if ($own) aria-current="page" class="font-semibold" @endif>My hours</a>
                 @foreach ($caredFor as $other)
-                    <a href="/work-hours?person={{ $other->id }}" @if ($other->id === $person->id) aria-current="page" class="font-semibold" @endif>{{ $other->name }}</a>
+                    <a href="{{ route('wh.my-hours', [], false) }}?person={{ $other->id }}" @if ($other->id === $person->id) aria-current="page" class="font-semibold" @endif>{{ $other->name }}</a>
                 @endforeach
             </nav>
         @endif
 
         <p class="mb-4 flex flex-wrap items-center gap-3 text-sm">
-            @if ($previous !== null)<a href="/work-hours?{{ $whose }}period={{ $previous->key() }}">&larr; {{ $previous->label() }}</a>@endif
+            @if ($previous !== null)<a href="{{ route('wh.my-hours', [], false) }}?{{ $whose }}period={{ $previous->key() }}">&larr; {{ $previous->label() }}</a>@endif
             <b>{{ $period->label() }}</b>
-            @if ($next !== null)<a href="/work-hours?{{ $whose }}period={{ $next->key() }}">{{ $next->label() }} &rarr;</a>@endif
+            @if ($next !== null)<a href="{{ route('wh.my-hours', [], false) }}?{{ $whose }}period={{ $next->key() }}">{{ $next->label() }} &rarr;</a>@endif
             {{-- A leaving user reads their own hours and records none. --}}
             @unless ($viewer->isLeavingUser())
                 <span class="flex gap-3">
-                    <a href="/work-hours/record">Record time</a>
-                    <a href="/work-hours/tasks">Task lists</a>
-                    <a href="/work-hours/board">Job board</a>
-                    @if ($own)<a href="/work-hours/paper/print?person={{ $person->id }}">Print a paper sheet</a>@endif
+                    <a href="{{ route('wh.record', [], false) }}">Record time</a>
+                    <a href="{{ route('wh.tasks.index', [], false) }}">Task lists</a>
+                    <a href="{{ route('wh.board.index', [], false) }}">Job board</a>
+                    @if ($own)<a href="{{ route('wh.paper.print', [], false) }}?person={{ $person->id }}">Print a paper sheet</a>@endif
                 </span>
             @endunless
         </p>
 
         <x-card tone="leaf" class="max-w-3xl">
-            <p class="text-2xl font-bold tabular-nums">{{ $number($done) }} of {{ $number($owed->hours) }} <span class="text-base font-normal text-bend-soft">hours done</span></p>
+            <p class="text-2xl font-bold tabular-nums">@hours($done) of @hours($owed->hours) <span class="text-base font-normal text-bend-soft">hours done</span></p>
             {{-- A native progress bar, drawn with Tailwind only: no style attribute, for the coming CSP (#213). --}}
-            <progress value="{{ $percent }}" max="100" aria-label="Hours done" class="my-3 block h-3 w-full appearance-none overflow-hidden rounded-full bg-gray-100 text-bend-leaf [&::-moz-progress-bar]:bg-bend-leaf [&::-webkit-progress-bar]:bg-gray-100 [&::-webkit-progress-value]:bg-bend-leaf">{{ $percent }}%</progress>
+            <progress value="{{ $percent }}" max="100" aria-label="Hours done" class="my-3 block h-3 w-full appearance-none overflow-hidden rounded-full bg-surface-muted text-bend-leaf [&::-moz-progress-bar]:bg-bend-leaf [&::-webkit-progress-bar]:bg-surface-muted [&::-webkit-progress-value]:bg-bend-leaf">{{ $percent }}%</progress>
             @if ($left > 0)
-                <p class="font-semibold">{{ $plural($left, 'hour') }} to go</p>
+                <p class="font-semibold">{{ \Modules\Core\Pages\Format::count($left, 'hour') }} to go</p>
             @elseif ($owed->hours > 0)
                 <p class="font-semibold">Done for this period.</p>
             @else
@@ -50,14 +48,14 @@
             @if ($owed->notes !== [])
                 <ul class="mt-3 list-disc pl-5 text-sm text-bend-soft">
                     @foreach ($owed->notes as $note)
-                        <li>{{ ucfirst($note) }}</li>
+                        <li>{{ ucfirst(\Modules\WorkHours\Obligations\ObligationWords::note($note)) }}</li>
                     @endforeach
                 </ul>
             @endif
         </x-card>
 
         @if ($jobs !== null)
-            <x-flash>{{ $jobs['count'] }} {{ $jobs['count'] === 1 ? 'job' : 'jobs' }} on the job board{{ $jobs['hours'] > 0 ? ', about '.$plural($jobs['hours'], 'hour') : '' }}. Have a look if any suit you. <a href="/work-hours/board">Open the job board</a></x-flash>
+            <x-flash>{{ \Modules\Core\Pages\Format::count($jobs['count'], 'job') }} on the job board{{ $jobs['hours'] > 0 ? ', about '.\Modules\Core\Pages\Format::count($jobs['hours'], 'hour') : '' }}. Have a look if any suit you. <a href="{{ route('wh.board.index', [], false) }}">Open the job board</a></x-flash>
         @endif
 
         @if ($households !== [])
@@ -89,7 +87,7 @@
 
         <x-section-heading>Entries this period</x-section-heading>
         @if ($entries->isEmpty())
-            <p class="text-sm text-bend-soft">No entries in this period.</p>
+            <x-empty>No entries in this period.</x-empty>
         @else
             <x-table>
                 <thead>
@@ -97,11 +95,11 @@
                 </thead>
                 <tbody>
                     @foreach ($entries as $entry)
-                        @php($declined = $entry->task->status === 'declined')
+                        @php($declined = $entry->task->status === \Modules\WorkHours\Tasks\TaskStatus::Declined)
                         <tr @class(['text-bend-soft' => $entry->withdrawn_at !== null || $declined])>
-                            <td class="whitespace-nowrap">{{ $entry->work_date->format('j M Y') }}</td>
+                            <td class="whitespace-nowrap">@date($entry->work_date)</td>
                             <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</td>
-                            <td @class(['whitespace-nowrap', 'line-through' => $entry->withdrawn_at !== null])>{{ $number($entry->hours) }}</td>
+                            <td @class(['whitespace-nowrap', 'line-through' => $entry->withdrawn_at !== null])>@hours($entry->hours)</td>
                             <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->note }}</td>
                             <td>
                                 @if ($entry->withdrawn_at !== null)

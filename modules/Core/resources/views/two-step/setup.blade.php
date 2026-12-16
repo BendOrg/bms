@@ -9,12 +9,13 @@
             <div class="w-fit rounded-lg border border-bend-line bg-white p-2">{!! $qr !!}</div>
             <p class="text-sm">Cannot scan it? Type this key into the app instead:</p>
             <p class="font-mono text-lg tracking-wider">{{ $secretText }}</p>
-            <form method="POST" action="/me/two-step" class="flex flex-wrap items-end gap-2">
+            <form method="POST" action="{{ route('core.me.two-step.store', [], false) }}" class="flex flex-wrap items-end gap-2">
                 @csrf
-                <x-input label="The 6-digit code the app shows" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="20" :error="$errors->first('code')" />
+                <x-field label="The 6-digit code the app shows" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="20" :old="false" />
+                <x-field label="Your current password" type="password" name="current_password" required autocomplete="current-password" />
                 <x-button>Turn on two-step log-in</x-button>
             </form>
-            <p class="text-sm"><a href="/me">Back to my details</a></p>
+            <p class="text-sm"><a href="{{ route('register.me', [], false) }}">Back to my details</a></p>
         </div>
     </x-card>
 @endsection

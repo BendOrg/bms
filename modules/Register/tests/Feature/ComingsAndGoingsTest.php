@@ -1,20 +1,16 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
+use Modules\Core\Pages\MenuItem;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Reports\ComingsAndGoings;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 beforeEach(function () {
     // What the tests start with is recorded long before the report's range, so only the moves under test show.
@@ -92,6 +88,7 @@ it('tells an owner\'s move-in from an officer\'s move-out of the same stay', fun
 it('shows a stay a resident records and leaves themselves as by the resident', function () {
     $visitor = Contact::factory()->inGroup('residents')->create(['first_name' => 'Vic', 'last_name' => 'Visitor']);
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+    PolicyFixture::set('bms-application', ['register.stay_max_months' => '6'], '2020-01-01');
     $this->actingAs($visitor)->post('/me/stays', ['household_id' => $this->household->id, 'role' => 'visitor', 'expected_until' => '2027-02-01'])
         ->assertSessionHasNoErrors();
     $stay = Occupancy::query()->where('contact_id', $visitor->id)->sole();
@@ -180,7 +177,7 @@ it('has a print version', function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
     $this->actingAs($this->officer)->get('/register/comings-and-goings?from=2027-01-01&to=2027-01-20')->assertOk()
         ->assertSee('data-print', false)->assertSee('print:hidden', false)
-        ->assertSee('Comings and goings, 1 Jan 2027 to 20 Jan 2027, printed 20 Jan 2027');
+        ->assertSee('Bend Management System, printed 20 Jan 2027, 10:00 am')->assertSee('Recorded from 1 Jan 2027 to 20 Jan 2027.');
 });
 
 /** The Register fold-out of the page's menu bar, from its <details data-menu> to its </details>. */
@@ -230,13 +227,14 @@ it('lights the Register menu on every register page, and Overview on all but the
     'the report' => ['/register/comings-and-goings', 'Comings and goings'],
 ]);
 
-it('lets a menu link match several patterns', function () {
-    app()->instance('request', Request::create('/b/7'));
+it('lets a menu item match several route names', function () {
+    $item = new MenuItem('register', 'A', 'register.roll', pattern: ['register.roll', 'register.lots.*']);
 
-    $html = Blade::render('<x-nav-link href="/a" :pattern="[\'a\', \'b/*\']">A</x-nav-link><x-nav-link href="/c" :pattern="\'c\'">C</x-nav-link>');
-
-    expect(substr_count($html, 'aria-current="page"'))->toBe(1)
-        ->and(preg_match('~aria-current="page"[^>]*>A</a>~', $html))->toBe(1);
+    expect($item->matches('register.roll'))->toBeTrue()
+        ->and($item->matches('register.lots.show'))->toBeTrue()
+        ->and($item->matches('register.contacts.show'))->toBeFalse()
+        ->and($item->matches(null))->toBeFalse()
+        ->and((new MenuItem('register', 'B', 'register.roll'))->matches('register.roll'))->toBeTrue();
 });
 
 it('falls back to the last 30 days when a date is not understood, and says so', function () {

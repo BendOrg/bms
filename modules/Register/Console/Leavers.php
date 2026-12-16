@@ -11,12 +11,16 @@ use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Contacts\Connection;
+use Modules\Register\Contacts\GroupMemberships;
 use UnexpectedValueException;
 
 /**
- * The nightly check for people who have left Bend. A log-in whose contact is no longer connected becomes a
- * leaving user, leaves every focus group and every access group; core.leaving_user_months after the last
+ * The nightly check for people who have left Bend. A log-in whose contact has not been connected for more
+ * than core.leaving_grace_days days becomes a leaving user, and leaves every focus group and every access
+ * group. The grace days cover a move within Bend entered as a move-out and a later move-in, and a move-out
+ * recorded by mistake (#181). core.leaving_user_months after the last
  * connected day the log-in is switched off. System admins, and members of the access groups named in
  * core.groups_not_leaving, are never touched. Running it twice in a day changes nothing the second time.
  */
@@ -28,10 +32,11 @@ class Leavers extends Command
 
     public function handle(PolicySettings $settings): int
     {
-        $today = CarbonImmutable::today(config('app.timezone'));
-        // Both settings are read before anything changes, so a missing or bad one stops the whole run.
+        $today = BendDate::today();
+        // The settings are read before anything changes, so a missing or bad one stops the whole run.
         $months = self::months($settings->get('core.leaving_user_months', $today));
         $exemptGroups = self::groups($settings->get('core.groups_not_leaving', $today));
+        $graceDays = self::graceDays($settings->get(self::GRACE, $today));
 
         $exempt = AccessGroupMember::query()->current()
             ->whereIn('access_group_id', AccessGroup::query()->current()->whereIn('key', $exemptGroups)->select('id'))
@@ -50,10 +55,10 @@ class Leavers extends Command
                 continue;
             }
             $endedOn = Connection::endedOn($contact, $today);
-            if ($endedOn !== null) {
+            if ($endedOn !== null && $endedOn->addDays($graceDays)->toDateString() < $today->toDateString()) {
                 $this->makeLeavingUser($contact, $endedOn);
                 $left++;
-            } elseif ($contact->isLeavingUser() && Connection::never($contact)) {
+            } elseif ($endedOn === null && $contact->isLeavingUser() && Connection::never($contact)) {
                 // Set by hand for someone never connected: there is no last day, so the clock starts today.
                 $this->makeLeavingUser($contact, $today, never: true);
                 $left++;
@@ -94,7 +99,7 @@ class Leavers extends Command
                     ['login' => $old->value], ['login' => LoginKind::LeavingUser->value, 'left_on' => $day]);
             }
 
-            foreach ($contact->memberships()->get() as $membership) {
+            foreach (GroupMemberships::relation($contact)->get() as $membership) {
                 $membership->withdraw('left Bend');
             }
             $contact->leaveAccessGroups('left Bend');
@@ -112,6 +117,19 @@ class Leavers extends Command
                 ['active' => true], ['active' => false]);
         });
         $this->line("{$contact->name} (#{$contact->id}) is switched off.");
+    }
+
+    public const GRACE = 'core.leaving_grace_days';
+
+    /** The policy value as whole days, 0 to 90; anything else, a blank included, throws. */
+    public static function graceDays(string $value): int
+    {
+        $value = trim($value);
+        if (! ctype_digit($value) || (int) $value > 90) {
+            throw new UnexpectedValueException("Policy setting '".self::GRACE."' is not a whole number of days from 0 to 90: '{$value}'.");
+        }
+
+        return (int) $value;
     }
 
     public static function months(string $value): int

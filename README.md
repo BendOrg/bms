@@ -18,12 +18,14 @@ You need Docker, Git and a terminal. You do not need PHP, Composer or Node on yo
    cd bms
    ```
 
-2. Create your `.env` and tell Sail who you are, so files made in the containers belong to you.
+2. Create your `.env` and tell Sail who you are, so files made in the containers belong to you. `.env.example` holds the values for a server; `scripts/dev-env.sh` copies it with the values for your own machine (its `#dev` lines) in their place.
 
    ```sh
-   cp .env.example .env
+   scripts/dev-env.sh
    printf '\nWWWUSER=%s\nWWWGROUP=%s\n' "$(id -u)" "$(id -g)" >> .env
    ```
+
+   Then open `.env` and set `SEED_PASSWORD` to a password of 12 characters or more. All the made-up log-ins share it (see "Logging in locally"), and step 5 stops with "SEED_PASSWORD is empty" without it.
 
 3. Install the PHP dependencies. Sail itself comes from `vendor/`, so the first install runs in a throwaway Composer container.
 
@@ -60,7 +62,7 @@ Tip: add `alias sail='./vendor/bin/sail'` to your shell profile.
 
 ### Logging in locally
 
-The seeders make the seven starter access groups (Finance Team, Admin Team, Bookkeepers, Convenors, Residents, House-sitters and Auditors) and one made-up contact with a log-in in each, named for the group's key (for example `finance-team@example.test`, `admin-team@example.test`, `residents@example.test`), all `@example.test`; the Finance Team's log-in is also a system admin. They also make a made-up first version of the two settings policies (the BMS Application Policy and the Work Contributions Policy, Admin, Policies), in effect from 1 July 2016. The register and work hours start empty, so you can build them up by hand. The Application Policy carries the two settings the nightly leavers job (`register:leavers`) needs, `core.leaving_user_months` and `core.groups_not_leaving`; on a database without them the job stops and names the missing one. The Electricity Agreement document policy comes only with the demo data (`DemoSeeder`, below). The log-ins share one password that you choose: set `SEED_PASSWORD` in your `.env` (at least 12 characters), then rebuild the database.
+The seeders make the seven starter access groups (Finance Team, Admin Team, Bookkeepers, Convenors, Residents, House-sitters and Auditors) and one made-up contact with a log-in in each, named for the group's key (for example `finance-team@example.test`, `admin-team@example.test`, `residents@example.test`), all `@example.test`; the Finance Team's log-in is also a system admin. They also make a made-up first version of the two settings policies (the BMS Application Policy and the Work Contributions Policy, Admin, Policies), in effect from 1 July 2016. The register and work hours start empty, so you can build them up by hand. The Application Policy carries the three settings the nightly leavers job (`register:leavers`) needs, `core.leaving_user_months`, `core.groups_not_leaving` and `core.leaving_grace_days`; on a database without them the job stops and names the missing one. The Electricity Agreement document policy comes only with the demo data (`DemoSeeder`, below). The log-ins share the password you set as `SEED_PASSWORD` in step 2. If you change it, rebuild the database:
 
 ```sh
 ./vendor/bin/sail artisan migrate:fresh --seed
@@ -84,6 +86,9 @@ That adds 20 more resident log-ins and a made-up register: 12 lots (one with two
 | Start / stop the stack only | `sail up -d` / `sail down` |
 | Run the tests | `sail pest` |
 | Type-check the TypeScript | `sail npm run typecheck` |
+| Lint the TypeScript (ESLint, and Prettier's check) | `sail npm run lint` |
+| Lay out the TypeScript with Prettier | `sail npm run format` |
+| Run the front-end tests (Vitest) | `sail npm test` |
 | Rebuild the database with only the log-in contacts | `sail artisan migrate:fresh --seed` |
 | Add the made-up contacts, register and work hours | `sail artisan db:seed --class=DemoSeeder` |
 
@@ -103,5 +108,9 @@ Feature tests that render the page layout need a built front end, so run `sail n
 
 - `CLAUDE.md`: the rules every team member and their Claude follow.
 - `docs/superpowers/specs/2026-12-03-bms-rebuild-design.md`: what we are building and why.
-- `docs/hosting.md`: the hosting facts (PHP and MariaDB versions, sites, document roots).
+- `docs/current-state.md`: which design is current for each part, since the dated specs and plans in `docs/superpowers/` are snapshots.
+- `docs/operations.md`: the runbook for the servers (hosting facts, deploys, backups, the scheduler, what to do when something breaks), with the go-live checklist.
+- `docs/release-notes.md`: one-off steps for particular releases.
+- `docs/decisions.md`: where the rulings are recorded.
+- `CONTRIBUTING.md` and `SECURITY.md`: how to contribute, and how to report a security problem.
 - `For Carsten/prototype/`: the earlier prototype. We read it as the M1 specification and never copy its code.

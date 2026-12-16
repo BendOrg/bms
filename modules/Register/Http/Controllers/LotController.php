@@ -3,166 +3,38 @@
 namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
-use Modules\Core\Modules\ModuleRegistry;
-use Modules\Core\Settings\MissingPolicySetting;
-use Modules\Register\Models\CarerLink;
-use Modules\Register\Models\CurrencyChoice;
+use Illuminate\View\View;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
-use Modules\Register\Models\LotOwner;
-use Modules\Register\Models\Occupancy;
-use Modules\Register\Register\Agencies;
-use Modules\Register\Register\OwnerTenancies;
-use Modules\Register\Register\RoleHelp;
-use Modules\WorkHours\Obligations\NoPeriodBefore;
-use Modules\WorkHours\Obligations\PeriodCalendar;
-use Modules\WorkHours\Reports\HouseholdHours;
+use Modules\Register\Occupancy\Withdrawals;
+use Modules\Register\Pages\LotPage;
 
+/**
+ * One lot's page, for whoever may see that lot (see-lot): officers and auditors see its history too, a
+ * resident or owner the current and upcoming records only. Adding and editing a lot need edit-register.
+ */
 class LotController extends Controller
 {
-    public function show(Request $request, int $lot)
+    public function show(Request $request, int $lot, LotPage $page): View
     {
         $lot = Lot::current()->findOrFail($lot);
         Gate::authorize('see-lot', $lot);
 
-        $on = now()->timezone('Australia/Sydney');
-        $workHoursOn = app(ModuleRegistry::class)->isOn('workhours');
-
-        $households = Household::current()
-            ->where('lot_id', $lot->id)
-            ->with(['occupancies.contact', 'electricityAgreements', 'agents.agency'])
-            ->get()
-            ->sortBy('label', SORT_NATURAL)
-            ->values();
-
-        // The (i) help and the "no work hours" note follow the policy setting; without one, or with the
-        // work hours module off, they are left out.
-        $owing = null;
-        $roleHelp = [];
-        if ($workHoursOn) {
-            try {
-                $owing = RoleHelp::owing($on);
-                $roleHelp = collect(array_keys(Occupancy::ROLES))->mapWithKeys(fn (string $role) => [$role => RoleHelp::for($role, $on)])->all();
-            } catch (MissingPolicySetting) {
-                $owing = null;
-                $roleHelp = [];
-            }
-        }
-
-        // This period's hours for each household the viewer may see, keyed by household id; the vacant share
-        // (no household) is kept apart. A missing setting or no period yet leaves them out.
-        $householdHours = [];
-        $vacantShare = null;
-        $hoursPeriod = null;
-        if ($workHoursOn) {
-            // A malformed setting (empty or not a number) is left out like a missing one.
-            try {
-                $period = app(PeriodCalendar::class)->containing(CarbonImmutable::parse($on->toDateString()));
-                foreach (app(HouseholdHours::class)->for($period, $request->user(), $lot->id) as $figure) {
-                    if ($figure->householdId === null) {
-                        $vacantShare = $figure;
-                    } else {
-                        $householdHours[$figure->householdId] = $figure;
-                    }
-                }
-                $hoursPeriod = $period;
-            } catch (MissingPolicySetting|NoPeriodBefore|\UnexpectedValueException $e) {
-                // Left out of the page, but a malformed setting still reaches the log.
-                if ($e instanceof \UnexpectedValueException) {
-                    report($e);
-                }
-                $householdHours = [];
-                $vacantShare = null;
-                $hoursPeriod = null;
-            }
-        }
-
-        $owners = LotOwner::current()->where('lot_id', $lot->id)->with(['contact', 'agency'])
-            ->orderByDesc('owned_from')->orderByDesc('id')->get();
-        // Each owner's currency choices for the work-hour bill, newest first, and the alternative's name.
-        $currencyChoices = collect();
-        $altCurrencyName = null;
-        if ($workHoursOn) {
-            $currencyChoices = CurrencyChoice::current()->whereIn('lot_owner_id', $owners->pluck('id'))
-                ->orderByDesc('effective_from')->orderByDesc('id')->get()->groupBy('lot_owner_id');
-            try {
-                $altCurrencyName = trim(setting('wh.alt_currency_name', $on)) ?: null;
-            } catch (MissingPolicySetting) {
-                $altCurrencyName = null;
-            }
-        }
-
-        // An owner who may manage the lot's tenancies gets the owner controls; an officer keeps their own only.
-        $mayManage = Gate::allows('manage-tenancies-on', $lot);
-        $ownerControls = $mayManage && Gate::denies('edit-register');
-        $ownerActsOn = [];
-        $ownerWithdrawable = [];
-        if ($ownerControls) {
-            $tenancies = app(OwnerTenancies::class);
-            $lotOwnerIds = $tenancies->ownerIdsOf($lot);
-            $acts = $households->flatMap->occupancies
-                ->filter(fn (Occupancy $o) => $tenancies->mayActOnAmong($request->user(), $o, $lotOwnerIds));
-            $ownerActsOn = $acts->pluck('id')->all();
-            $ownerships = $tenancies->ownershipsOn($request->user(), $lot);
-            $ownerWithdrawable = $acts->filter(fn (Occupancy $o) => $tenancies->overlapsAmong($o, $ownerships))
-                ->pluck('id')->all();
-        }
-
-        // The agent pop-ups, for officers and the lot's owners: the agency list, and for an owner which of
-        // the agencies shown today they may change (only one no other lot uses).
-        $changesAgents = Gate::allows('edit-register') || $ownerControls;
-        $agencies = $changesAgents ? app(Agencies::class)->list() : collect();
-        $ownerMayEdit = [];
-        if ($ownerControls) {
-            $today = $on->toDateString();
-            $shown = $owners->filter(fn (LotOwner $o) => $o->owned_to === null || $o->owned_to->toDateString() > $today)->pluck('agency')
-                ->merge($households->map(fn (Household $h) => $h->agentOn($today)?->agency))
-                ->filter()->unique('id');
-            foreach ($shown as $agency) {
-                $ownerMayEdit[$agency->id] = app(Agencies::class)->ownerMayEdit($agency, $request->user());
-            }
-        }
-
-        return view('register::lots.show', [
-            'lot' => $lot,
-            'changesAgents' => $changesAgents,
-            'agencies' => $agencies,
-            'ownerMayEdit' => $ownerMayEdit,
-            'ownerControls' => $ownerControls,
-            'ownerActsOn' => $ownerActsOn,
-            'ownerWithdrawable' => $ownerWithdrawable,
-            'seesAgents' => $mayManage || Gate::allows('view-register'),
-            'owners' => $owners,
-            'currencyChoices' => $currencyChoices,
-            'altCurrencyName' => $altCurrencyName,
-            'households' => $households,
-            // People looked after by a carer today, for the "looked after" badge.
-            'lookedAfter' => CarerLink::query()->inForce()->pluck('contact_id')->all(),
-            'today' => $on->toDateString(),
-            'owing' => $owing,
-            'roleHelp' => $roleHelp,
-            'householdHours' => $householdHours,
-            'vacantShare' => $vacantShare,
-            'hoursPeriod' => $hoursPeriod,
-        ]);
+        return view('register::lots.show', $page->data($lot, $request->user()));
     }
 
-    public function create()
+    public function create(): View
     {
-        Gate::authorize('edit-register');
-
         return view('register::lots.create');
     }
 
     public function store(Request $request): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $data = $this->validated($request, null);
         $label = $data['household_label'];
         unset($data['household_label']);
@@ -181,33 +53,32 @@ class LotController extends Controller
             return $lot;
         });
 
-        return redirect("/register/lots/{$lot->id}")->with('status', "Lot {$lot->lot_no} is added, with its household.");
+        return redirect()->route('register.lots.show', $lot->id)->with('status', "Lot {$lot->lot_no} is added, with its household.");
     }
 
-    public function edit(int $lot)
+    public function edit(int $lot): View
     {
-        Gate::authorize('edit-register');
+        $lot = Lot::current()->findOrFail($lot);
 
-        return view('register::lots.edit', ['lot' => Lot::current()->findOrFail($lot)]);
+        return view('register::lots.edit', ['lot' => $lot, 'blockers' => app(Withdrawals::class)->lotBlockers($lot)]);
     }
 
     public function update(Request $request, int $lot): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $lot = Lot::current()->findOrFail($lot);
 
         // An instance save, so the audit entry keeps the before and after.
         $lot->fill($this->validated($request, $lot));
         $lot->save();
 
-        return redirect("/register/lots/{$lot->id}")->with('status', "Lot {$lot->lot_no} is saved.");
+        return redirect()->route('register.lots.show', $lot->id)->with('status', "Lot {$lot->lot_no} is saved.");
     }
 
     /** @return array<string, mixed> */
     private function validated(Request $request, ?Lot $lot): array
     {
         $data = $request->validate([
-            'lot_no' => ['required', 'string', 'max:20', Rule::unique('lots', 'lot_no')->ignore($lot?->id)],
+            'lot_no' => ['required', 'string', 'max:20', Rule::unique('lots', 'lot_no')->whereNull('withdrawn_at')->ignore($lot?->id)],
             'unit_entitlement' => ['required', 'numeric', 'min:0', 'max:999999.99'],
             'households_count' => ['required', 'integer', 'min:1', 'max:20'],
             'notes' => ['nullable', 'string', 'max:2000'],

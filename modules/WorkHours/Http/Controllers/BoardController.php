@@ -3,18 +3,26 @@
 namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+use Modules\Core\Pages\Format;
+use Modules\Core\Support\BendDate;
+use Modules\Register\Api\Groups;
 use Modules\Register\Models\Group;
 use Modules\WorkHours\Board\BoardJobs;
+use Modules\WorkHours\Board\JobState;
 use Modules\WorkHours\Entries\DoubleCheck;
-use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Entries\RecordingWindow;
+use Modules\WorkHours\Http\Requests\ClaimBoardJobRequest;
+use Modules\WorkHours\Http\Requests\PostBoardJobRequest;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Project;
+use Modules\WorkHours\Tasks\ProjectLists;
+use Modules\WorkHours\Tasks\TaskStatus;
 
 /**
  * The job board: open jobs to take, the form to post one, and the claimed jobs the user may check.
@@ -22,28 +30,20 @@ use Modules\WorkHours\Models\Project;
  */
 class BoardController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): View
     {
         $user = $request->user();
 
-        $groups = Group::query()->whereNull('withdrawn_at')->with('parent')->get()
-            ->sortBy(fn (Group $group) => $group->label(), SORT_NATURAL | SORT_FLAG_CASE)
-            ->values();
-        $projects = Project::query()
-            ->whereNull('completed_at')
-            ->whereNull('withdrawn_at')
-            ->whereIn('group_id', $groups->pluck('id'))
-            ->orderBy('name')
-            ->get()
-            ->groupBy('group_id');
+        $groups = app(Groups::class)->current();
+        $projects = ProjectLists::open($groups, withTasks: false);
 
-        $toCheck = $this->jobs('claimed')
+        $toCheck = $this->jobs(JobState::Claimed)
             ->with('taker', 'claimEntry')
             ->get()
             ->filter(fn (BoardJob $job) => Gate::forUser($user)->allows('check-board-job', $job))
             ->values();
 
-        $open = $this->jobs('open')->live()->get();
+        $open = $this->jobs(JobState::Open)->live()->get();
         $withdrawable = $open->filter(fn (BoardJob $job) => Gate::forUser($user)->allows('withdraw-board-job', $job))->pluck('id');
 
         return view('workhours::board.index', [
@@ -53,52 +53,38 @@ class BoardController extends Controller
             'groups' => $groups,
             'projects' => $projects,
             'canPost' => $this->onRegister($request),
-            'today' => CarbonImmutable::today(),
+            'today' => BendDate::today(),
         ]);
     }
 
-    public function mine(Request $request, RecordingWindow $window, DoubleCheck $doubles)
+    public function mine(Request $request, RecordingWindow $window, DoubleCheck $doubles): View
     {
         $person = $request->user();
 
         $jobs = BoardJob::query()
             ->where('taken_by_contact_id', $person->id)
-            ->whereIn('state', ['taken', 'claimed', 'done'])
+            ->whereIn('state', [JobState::Taken, JobState::Claimed, JobState::Done])
             ->whereNull('withdrawn_at')
             ->with(['task.project.group.parent', 'claimEntry'])
             ->orderByRaw("FIELD(state, 'taken', 'claimed', 'done')")
             ->orderByDesc('updated_at')
-            ->get();
+            // Taken and claimed jobs come first, so the pages only push back done ones (#208).
+            ->paginate(50);
 
-        $today = CarbonImmutable::today();
+        $today = BendDate::today();
 
         return view('workhours::board.mine', [
             'jobs' => $jobs,
             'today' => $today,
             'earliest' => $window->earliest($today),
             // The claim form starts on today, so it says what is left of today.
-            'claimLimit' => $jobs->contains('state', 'taken') ? $doubles->claimLimit($person->id, $today) : null,
+            'claimLimit' => $jobs->getCollection()->contains(fn (BoardJob $job) => $job->state === JobState::Taken) ? $doubles->claimLimit($person->id, $today) : null,
         ]);
     }
 
-    public function store(Request $request, BoardJobs $board)
+    public function store(PostBoardJobRequest $request, BoardJobs $board): RedirectResponse
     {
-        Gate::authorize('use-board');
-        $data = $request->validate([
-            'where' => ['required', 'string'],
-            'what' => ['required', 'string', 'max:160'],
-            'details' => ['nullable', 'string', 'max:1000'],
-            'est_hours' => ['nullable', 'numeric', 'decimal:0,2', 'gt:0', 'max:999.99'],
-            'needed_by' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
-        ], [
-            'where.required' => 'Pick the group the job is for.',
-            'what.required' => 'Say what the job is.',
-            'what.max' => 'Say what the job is in up to 160 characters.',
-            'details.max' => 'Keep the details to 1000 characters.',
-            'est_hours.*' => 'Give the estimated hours as a number more than 0, for example 2.5, or leave it empty.',
-            'needed_by.date_format' => 'Give the date it is needed by, or leave it empty.',
-            'needed_by.after_or_equal' => 'The date it is needed by cannot be in the past.',
-        ]);
+        $data = $request->validated();
 
         [$group, $project] = $this->where($data['where']);
 
@@ -107,67 +93,55 @@ class BoardController extends Controller
             isset($data['est_hours']) ? (float) $data['est_hours'] : null, $data['needed_by'] ?? null,
         );
 
-        return redirect('/work-hours/board')->with('status', $job->task->approved_at !== null
+        return redirect()->route('wh.board.index')->with('status', $job->task->approved_at !== null
             ? "The job \"{$job->task->name}\" is on the board."
             : "The job \"{$job->task->name}\" is on the board. The group's convenors have been told about it.");
     }
 
-    public function take(Request $request, BoardJob $job, BoardJobs $board)
+    public function take(Request $request, BoardJob $job, BoardJobs $board): RedirectResponse
     {
         $board->take($request->user(), $job);
 
-        return redirect('/work-hours/board/mine')->with('status', 'The job is yours. Claim it here when it is done.');
+        return redirect()->route('wh.board.mine')->with('status', 'The job is yours. Claim it here when it is done.');
     }
 
-    public function giveBack(Request $request, BoardJob $job, BoardJobs $board)
+    public function giveBack(Request $request, BoardJob $job, BoardJobs $board): RedirectResponse
     {
         $board->giveBack($request->user(), $job);
 
-        return redirect('/work-hours/board/mine')->with('status', 'The job is back on the board.');
+        return redirect()->route('wh.board.mine')->with('status', 'The job is back on the board.');
     }
 
-    public function claim(Request $request, BoardJob $job, BoardJobs $board)
+    public function claim(ClaimBoardJobRequest $request, BoardJob $job, BoardJobs $board): RedirectResponse
     {
-        $data = $request->validate([
-            'work_date' => ['required', 'string'],
-            'hours' => ['required', 'numeric'],
-            'note' => ['nullable', 'string', 'max:255'],
-            'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,heic', 'max:5120'],
-        ], [
-            'work_date.required' => 'Give the date the job was finished.',
-            'hours.*' => 'Give the total hours as a number, for example 2.5.',
-            'note.max' => 'Keep the note to 255 characters.',
-            'photo.mimes' => 'The photo must be an image: JPEG, PNG, WebP or HEIC.',
-            'photo.max' => 'The photo must be 5 MB or smaller.',
-            'photo.file' => 'The photo did not upload; try again.',
-        ]);
+        $data = $request->validated();
 
         $entry = $board->claim($request->user(), $job, $data['work_date'], (float) $data['hours'], $request->file('photo'), $data['note'] ?? null);
 
-        return redirect('/work-hours/board/mine')->with('status', 'Claimed '.RecordEntry::number($entry->hours).' hours. They count already; the group will check the job.');
+        return redirect()->route('wh.board.mine')->with('status', 'Claimed '.Format::hours($entry->hours).' hours. They count already; the group will check the job.');
     }
 
-    public function done(Request $request, BoardJob $job, BoardJobs $board)
+    public function done(Request $request, BoardJob $job, BoardJobs $board): RedirectResponse
     {
         $board->markDone($request->user(), $job);
 
-        return redirect('/work-hours/board')->with('status', 'The job is marked done.');
+        return redirect()->route('wh.board.index')->with('status', 'The job is marked done.');
     }
 
-    public function notFinished(Request $request, BoardJob $job, BoardJobs $board)
+    public function notFinished(Request $request, BoardJob $job, BoardJobs $board): RedirectResponse
     {
         $note = $request->input('note');
         $board->notFinished($request->user(), $job, is_string($note) ? $note : '');
 
-        return redirect('/work-hours/board')->with('status', 'The job is back with the person who took it, and the claimed hours are withdrawn.');
+        return redirect()->route('wh.board.index')->with('status', 'The job is back with the person who took it, and the claimed hours are withdrawn.');
     }
 
-    public function withdraw(Request $request, BoardJob $job, BoardJobs $board)
+    public function withdraw(Request $request, BoardJob $job, BoardJobs $board): RedirectResponse
     {
         $reason = $request->input('reason');
         $board->withdraw($request->user(), $job, is_string($reason) ? $reason : '');
 
-        return redirect('/work-hours/board')->with('status', 'The job is withdrawn and has left the board.');
+        return redirect()->route('wh.board.index')->with('status', 'The job is withdrawn and has left the board.');
     }
 
     /**
@@ -176,12 +150,12 @@ class BoardController extends Controller
      *
      * @return Builder<BoardJob>
      */
-    private function jobs(string $state): Builder
+    private function jobs(JobState $state): Builder
     {
         return BoardJob::query()
             ->where('state', $state)
             ->whereNull('withdrawn_at')
-            ->whereHas('task', fn (Builder $task) => $task->whereNull('withdrawn_at')->where('status', 'listed'))
+            ->whereHas('task', fn (Builder $task) => $task->whereNull('withdrawn_at')->where('status', TaskStatus::Listed))
             ->with('task.project.group.parent')
             ->orderByRaw('needed_by IS NULL')
             ->orderBy('needed_by')

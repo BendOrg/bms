@@ -1,8 +1,8 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Modules\Core\Mail\TwoStepSetUp;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -10,8 +10,6 @@ use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\TwoStep\RecoveryCodes;
 use Modules\Core\TwoStep\SetUpTwoStep;
 use PragmaRX\Google2FA\Google2FA;
-
-uses(RefreshDatabase::class);
 
 const SETUP_TEST_SECRET = 'JBSWY3DPEHPK3PXP';
 
@@ -22,7 +20,7 @@ function setUpResident(): Contact
 
 function setUpLoginFor(Contact $c): TwoStepLogin
 {
-    return TwoStepLogin::create(['contact_id' => $c->id, 'secret' => SETUP_TEST_SECRET, 'confirmed_at' => now()]);
+    return TwoStepLogin::forceCreate(['contact_id' => $c->id, 'secret' => SETUP_TEST_SECRET, 'confirmed_at' => now()]);
 }
 
 it('shows a QR code and the secret as text', function () {
@@ -38,7 +36,7 @@ it('shows a QR code and the secret as text', function () {
 it('refuses a wrong code and saves nothing', function () {
     Mail::fake();
     $this->actingAs(setUpResident())->withSession(['two_step.new_secret' => SETUP_TEST_SECRET])
-        ->post('/me/two-step', ['code' => '000000'])->assertSessionHasErrors('code');
+        ->post('/me/two-step', ['code' => '000000', 'current_password' => 'password'])->assertSessionHasErrors('code');
 
     expect(TwoStepLogin::count())->toBe(0);
     Mail::assertNothingSent();
@@ -50,10 +48,10 @@ it('sets up with a right code, shows ten codes once and mails the person', funct
     $otp = (new Google2FA)->getCurrentOtp(SETUP_TEST_SECRET);
 
     $this->actingAs($c)->withSession(['two_step.new_secret' => SETUP_TEST_SECRET])
-        ->post('/me/two-step', ['code' => $otp])->assertRedirect('/me/two-step/codes');
+        ->post('/me/two-step', ['code' => $otp, 'current_password' => 'password'])->assertRedirect('/me/two-step/codes');
 
     $page = $this->get('/me/two-step/codes')->assertOk()->assertSee('I have saved these codes')->assertSee('data-print', false);
-    expect(preg_match_all('/\b[a-z0-9]{5}-[a-z0-9]{5}\b/', $page->getContent()))->toBe(10);
+    expect(preg_match_all('/\b[a-z0-9]{5}-[a-z0-9]{5}\b/', Str::after($page->getContent(), '<body')))->toBe(10);
     $this->get('/me/two-step/codes')->assertRedirect('/me');
 
     Mail::assertSent(TwoStepSetUp::class, fn ($m) => $m->hasTo($c->email));
@@ -130,10 +128,10 @@ it('still shows the codes when the set-up mail fails', function () {
     $c = setUpResident();
 
     $this->actingAs($c)->withSession(['two_step.new_secret' => SETUP_TEST_SECRET])
-        ->post('/me/two-step', ['code' => (new Google2FA)->getCurrentOtp(SETUP_TEST_SECRET)])->assertRedirect('/me/two-step/codes');
+        ->post('/me/two-step', ['code' => (new Google2FA)->getCurrentOtp(SETUP_TEST_SECRET), 'current_password' => 'password'])->assertRedirect('/me/two-step/codes');
 
     $page = $this->get('/me/two-step/codes')->assertOk();
-    expect(preg_match_all('/\b[a-z0-9]{5}-[a-z0-9]{5}\b/', $page->getContent()))->toBe(10)
+    expect(preg_match_all('/\b[a-z0-9]{5}-[a-z0-9]{5}\b/', Str::after($page->getContent(), '<body')))->toBe(10)
         ->and(TwoStepLogin::query()->current()->where('contact_id', $c->id)->count())->toBe(1);
 });
 
@@ -162,7 +160,7 @@ it('tells the browser not to keep the set-up page or the recovery codes', functi
     $setUp = $this->actingAs($c)->get('/me/two-step')->assertOk();
     expect($setUp->headers->get('Cache-Control'))->toContain('no-store')->toContain('private');
 
-    $this->post('/me/two-step', ['code' => (new Google2FA)->getCurrentOtp(session('two_step.new_secret'))])->assertRedirect('/me/two-step/codes');
+    $this->post('/me/two-step', ['code' => (new Google2FA)->getCurrentOtp(session('two_step.new_secret')), 'current_password' => 'password'])->assertRedirect('/me/two-step/codes');
     $codes = $this->get('/me/two-step/codes')->assertOk();
     expect($codes->headers->get('Cache-Control'))->toContain('no-store')->toContain('private');
 });

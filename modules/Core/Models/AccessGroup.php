@@ -18,10 +18,15 @@ use Modules\Core\Models\Concerns\RecordsAudit;
  * A named set of ticked abilities and the people in it. Ticks and memberships are rows of their own,
  * withdrawn with a reason when they end; a withdrawn group grants nothing.
  *
+ * A read-only group (the auditors') only ever reads (CLAUDE.md rule 8, #158): it cannot be ticked an ability
+ * that changes anything, and its members sit in no group that holds one. The flag is set when the group is
+ * made and never changes, so the rule does not rest on seed data alone.
+ *
  * @property int $id
  * @property string $key
  * @property string $name
  * @property string $description
+ * @property bool $read_only
  */
 class AccessGroup extends Model
 {
@@ -32,7 +37,11 @@ class AccessGroup extends Model
 
     protected string $auditModule = 'core';
 
-    protected $guarded = [];
+    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    protected array $auditSafe = ['key', 'name', 'description', 'withdrawal_reason'];
+
+    /** The form's fields. read_only is set on its own, by the starter groups only. */
+    protected $fillable = ['key', 'name', 'description'];
 
     /** Set while rename() saves: the name and description are the only things ever changed in place. */
     private bool $renaming = false;
@@ -56,7 +65,7 @@ class AccessGroup extends Model
 
     protected function casts(): array
     {
-        return ['withdrawn_at' => 'datetime'];
+        return ['withdrawn_at' => 'datetime', 'read_only' => 'boolean'];
     }
 
     /** @return HasMany<AccessGroupAbility, $this> */
@@ -85,8 +94,22 @@ class AccessGroup extends Model
             if ($this->abilities()->where('ability', $ability)->exists()) {
                 throw new DomainException("{$this->name} already has '{$definition->label}'.");
             }
-            $row = new AccessGroupAbility(['access_group_id' => $this->id, 'ability' => $ability, 'granted_by' => $by?->id]);
-            $row->save();
+            $lacking = array_diff($definition->requires, $this->abilities()->pluck('ability')->all());
+            if ($lacking !== []) {
+                $names = implode("', '", array_map(fn (string $key) => app(AbilityRegistry::class)->get($key)->label ?? $key, $lacking));
+                throw new DomainException("'{$definition->label}' needs '{$names}' too: tick ".(count($lacking) === 1 ? 'it' : 'them')." for {$this->name} first.");
+            }
+            if ($definition->changes) {
+                if ($this->read_only) {
+                    throw new DomainException("{$this->name} only reads, so it cannot have '{$definition->label}', which changes things.");
+                }
+                $reader = $this->members()->whereIn('contact_id', self::readOnlyMemberIds())->with('contact')->first();
+                if ($reader !== null) {
+                    throw new DomainException("{$reader->contact->name} is in a group that only reads, so {$this->name} cannot have '{$definition->label}', which changes things.");
+                }
+            }
+            $row = new AccessGroupAbility;
+            $row->forceFill(['access_group_id' => $this->id, 'ability' => $ability, 'granted_by' => $by?->id])->save();
 
             return $row;
         });
@@ -99,6 +122,15 @@ class AccessGroup extends Model
     {
         $row = $this->abilities()->where('ability', $ability)->first()
             ?? throw new DomainException("{$this->name} does not have '{$ability}'.");
+        // An ability another ticked ability needs stays until that one is unticked (#190).
+        $registry = app(AbilityRegistry::class);
+        $needing = array_values(array_filter($this->abilities()->pluck('ability')->all(),
+            fn (string $key) => in_array($ability, $registry->get($key)->requires ?? [], true)));
+        if ($needing !== []) {
+            $label = $registry->get($ability)->label ?? $ability;
+            $names = implode("', '", array_map(fn (string $key) => $registry->get($key)->label ?? $key, $needing));
+            throw new DomainException("{$this->name} also has '{$names}', which needs '{$label}': untick that first.");
+        }
         $row->withdrawBy($by, $reason);
         app(Access::class)->forget();
     }
@@ -111,8 +143,9 @@ class AccessGroup extends Model
             if ($this->members()->where('contact_id', $person->id)->exists()) {
                 throw new DomainException("{$person->name} is already in {$this->name}.");
             }
-            $row = new AccessGroupMember(['access_group_id' => $this->id, 'contact_id' => $person->id, 'added_by' => $by?->id]);
-            $row->save();
+            $this->refuseMixingReadOnly($person);
+            $row = new AccessGroupMember;
+            $row->forceFill(['access_group_id' => $this->id, 'contact_id' => $person->id, 'added_by' => $by?->id])->save();
 
             return $row;
         });
@@ -127,6 +160,43 @@ class AccessGroup extends Model
             ?? throw new DomainException("{$person->name} is not in {$this->name}.");
         $row->withdrawBy($by, $reason);
         app(Access::class)->forget($person);
+    }
+
+    /**
+     * Who is in a read-only group must be in no group that changes things, and the other way round (#158).
+     * Throws when adding $person here would mix the two.
+     */
+    private function refuseMixingReadOnly(Contact $person): void
+    {
+        $others = self::query()->whereNull('withdrawn_at')->whereKeyNot($this->id)
+            ->whereHas('members', fn ($q) => $q->where('contact_id', $person->id))->get();
+        if ($this->read_only) {
+            $changing = $others->first(fn (self $g) => $g->changesThings());
+            if ($changing !== null) {
+                throw new DomainException("{$person->name} is in {$changing->name}, which changes things, so they cannot join {$this->name}, which only reads.");
+            }
+        } elseif ($this->changesThings()) {
+            $reader = $others->first(fn (self $g) => $g->read_only);
+            if ($reader !== null) {
+                throw new DomainException("{$person->name} is in {$reader->name}, which only reads, so they cannot join {$this->name}, which changes things.");
+            }
+        }
+    }
+
+    /** Whether the group holds a ticked ability that changes something. */
+    public function changesThings(): bool
+    {
+        $registry = app(AbilityRegistry::class);
+
+        return $this->abilities()->pluck('ability')->contains(fn (string $key) => $registry->get($key)?->changes === true);
+    }
+
+    /** @return list<int> the contacts in any current read-only group */
+    private static function readOnlyMemberIds(): array
+    {
+        return AccessGroupMember::query()->current()
+            ->whereIn('access_group_id', self::query()->whereNull('withdrawn_at')->where('read_only', true)->select('id'))
+            ->pluck('contact_id')->map(fn ($id) => (int) $id)->all();
     }
 
     /** Locks the group's row until the surrounding transaction ends. */

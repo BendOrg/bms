@@ -1,10 +1,8 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Models\Contact;
-use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -14,13 +12,11 @@ use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodFactsReader;
-use Modules\WorkHours\tests\Feature\RulesFixture;
-
-uses(RefreshDatabase::class);
+use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
     Mail::fake();
-    RulesFixture::save();
+    WorkHoursRulesFixture::save();
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 
@@ -57,7 +53,7 @@ function coTenant(): array
 
 function coPeriod(string $date = '2027-01-20')
 {
-    return (new PeriodCalendar(app(PolicySettings::class)))->containing($date);
+    return app(PeriodCalendar::class)->containing($date);
 }
 
 function coInput(Task $task, array $overrides = []): array
@@ -67,7 +63,7 @@ function coInput(Task $task, array $overrides = []): array
 
 function coDone(string $date, int $personId): float
 {
-    $calendar = new PeriodCalendar(app(PolicySettings::class));
+    $calendar = app(PeriodCalendar::class);
 
     return app(PeriodFactsReader::class)->read($calendar->containing($date), $calendar)->hoursDone[$personId] ?? 0.0;
 }
@@ -79,7 +75,7 @@ it('lists the previous, worked and next period as the choices', function () {
 });
 
 it('lets the owner of a vacant lot who lives elsewhere count hours in the next period', function () {
-    RulesFixture::save(['wh.carry_over' => 'vacant_nonresident'], '2026-06-01');
+    WorkHoursRulesFixture::save(['wh.carry_over' => 'vacant_nonresident'], '2026-06-01');
     [$user, $person] = coVacantOwner();
     $task = Task::factory()->approved()->create();
 
@@ -99,7 +95,7 @@ it('lets the owner of a vacant lot who lives elsewhere count hours in the next p
 });
 
 it('refuses a period that is not the previous, this or the next', function () {
-    RulesFixture::save(['wh.carry_over' => 'vacant_nonresident'], '2026-06-01');
+    WorkHoursRulesFixture::save(['wh.carry_over' => 'vacant_nonresident'], '2026-06-01');
     [$user] = coVacantOwner();
     $task = Task::factory()->approved()->create();
 
@@ -110,7 +106,7 @@ it('refuses a period that is not the previous, this or the next', function () {
 });
 
 it('does not offer a tenant the choice and refuses a forged value', function () {
-    RulesFixture::save(['wh.carry_over' => 'vacant_nonresident'], '2026-06-01');
+    WorkHoursRulesFixture::save(['wh.carry_over' => 'vacant_nonresident'], '2026-06-01');
     [$user] = coTenant();
     $task = Task::factory()->approved()->create();
 
@@ -121,7 +117,7 @@ it('does not offer a tenant the choice and refuses a forged value', function () 
 });
 
 it('does not allow an owner who also stays on the lot, or an organisation owner', function () {
-    RulesFixture::save(['wh.carry_over' => 'vacant_nonresident'], '2026-06-01');
+    WorkHoursRulesFixture::save(['wh.carry_over' => 'vacant_nonresident'], '2026-06-01');
     [, $stayer, $lot] = coVacantOwner();
     $household = Household::factory()->create(['lot_id' => $lot->id]);
     Occupancy::factory()->create(['contact_id' => $stayer->id, 'household_id' => $household->id, 'role' => 'visitor', 'moved_in' => '2027-03-01', 'moved_out' => '2027-03-05']);
@@ -136,13 +132,51 @@ it('does not allow an owner who also stays on the lot, or an organisation owner'
 });
 
 it('does not allow an owner whose lot is lived in all period', function () {
-    RulesFixture::save(['wh.carry_over' => 'vacant_nonresident'], '2026-06-01');
+    WorkHoursRulesFixture::save(['wh.carry_over' => 'vacant_nonresident'], '2026-06-01');
     [, $person, $lot] = coVacantOwner();
     $other = Contact::factory()->create();
     $household = Household::factory()->create(['lot_id' => $lot->id]);
     Occupancy::factory()->create(['contact_id' => $other->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01', 'moved_out' => null]);
 
     expect(app(CarryOver::class)->allowed($person->id, coPeriod()))->toBeFalse();
+});
+
+it('follows the calculator\'s owner rule: a seller and a buyer each qualify for their own vacant days (#209)', function () {
+    WorkHoursRulesFixture::save(['wh.carry_over' => 'vacant_nonresident'], '2026-06-01');
+    [, $seller, $lot] = coVacantOwner();
+    LotOwner::query()->where('contact_id', $seller->id)->sole()->forceFill(['owned_to' => '2027-03-01'])->save();
+    [, $buyer] = coResident('Buyer');
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $buyer->id, 'owned_from' => '2027-03-01']);
+    $carryOver = app(CarryOver::class);
+
+    expect($carryOver->allowed($seller->id, coPeriod()))->toBeTrue()
+        ->and($carryOver->allowed($buyer->id, coPeriod()))->toBeTrue();
+});
+
+it('does not count a buyer whose days of ownership are all lived in (#209)', function () {
+    WorkHoursRulesFixture::save(['wh.carry_over' => 'vacant_nonresident'], '2026-06-01');
+    [, $seller, $lot] = coVacantOwner();
+    LotOwner::query()->where('contact_id', $seller->id)->sole()->forceFill(['owned_to' => '2027-03-14'])->save();
+    [, $buyer] = coResident('Buyer');
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $buyer->id, 'owned_from' => '2027-03-15']);
+    [, $tenant] = coResident('Tenant');
+    $household = Household::query()->where('lot_id', $lot->id)->sole();
+    Occupancy::factory()->create(['contact_id' => $tenant->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2027-03-01', 'moved_out' => null]);
+    $carryOver = app(CarryOver::class);
+
+    expect($carryOver->allowed($seller->id, coPeriod()))->toBeTrue()
+        ->and($carryOver->allowed($buyer->id, coPeriod()))->toBeFalse();
+});
+
+it('follows wh.vacant_lot_owners_owing: with one, only the owner who receives the invoice (#209)', function () {
+    WorkHoursRulesFixture::save(['wh.carry_over' => 'vacant_nonresident', 'wh.vacant_lot_owners_owing' => 'one'], '2026-06-01');
+    [, $owner, $lot] = coVacantOwner();
+    [, $partner] = coResident('Partner');
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $partner->id, 'owned_from' => '2016-01-01', 'receives_invoice' => false]);
+    $carryOver = app(CarryOver::class);
+
+    expect($carryOver->allowed($owner->id, coPeriod()))->toBeTrue()
+        ->and($carryOver->allowed($partner->id, coPeriod()))->toBeFalse();
 });
 
 it('lets nobody choose when the setting says none', function () {
@@ -157,7 +191,7 @@ it('lets everyone choose when the setting says everyone', function () {
     [$tenantUser, $tenant] = coTenant();
     $task = Task::factory()->approved()->create();
     // Before any period is minted: a minted period keeps the version it was minted with.
-    RulesFixture::save(['wh.carry_over' => 'everyone'], '2026-06-01');
+    WorkHoursRulesFixture::save(['wh.carry_over' => 'everyone'], '2026-06-01');
 
     expect(app(CarryOver::class)->allowed($tenant->id, coPeriod()))->toBeTrue();
 
@@ -178,7 +212,7 @@ it('refuses the choice for everyone when the setting says none', function () {
 });
 
 it('stores nothing special when the worked period is chosen or the choice is left blank', function () {
-    RulesFixture::save(['wh.carry_over' => 'none'], '2026-06-01');
+    WorkHoursRulesFixture::save(['wh.carry_over' => 'none'], '2026-06-01');
     [$user] = coTenant();
     $task = Task::factory()->approved()->create();
 
@@ -189,7 +223,7 @@ it('stores nothing special when the worked period is chosen or the choice is lef
 });
 
 it('judges the person the hours count for, not the worker', function () {
-    RulesFixture::save(['wh.carry_over' => 'vacant_nonresident'], '2026-06-01');
+    WorkHoursRulesFixture::save(['wh.carry_over' => 'vacant_nonresident'], '2026-06-01');
     [$user, $worker, $lot] = coTenant();
     [, $owner] = coVacantOwner();
     $treasurer = Contact::factory()->inGroup('finance-team')->create();
@@ -203,4 +237,17 @@ it('judges the person the hours count for, not the worker', function () {
     ]))->assertSessionHasErrors('count_in_period');
 
     expect(Entry::query()->count())->toBe(1);
+});
+
+it('refuses to carry hours into the previous period once its cut-off has passed, and stops offering it (#200)', function () {
+    [$tenantUser, $tenant] = coTenant();
+    $task = Task::factory()->approved()->create();
+    WorkHoursRulesFixture::save(['wh.carry_over' => 'everyone', 'wh.cutoff_days' => '30'], '2026-06-01');
+    $this->travelTo(CarbonImmutable::parse('2027-02-05 10:00'));
+
+    $this->actingAs($tenantUser)->get('/work-hours/record')->assertSee('Count these hours in')->assertDontSee('Jul 2026 – Dec 2026')->assertSee('Jul 2027 – Dec 2027');
+    $this->actingAs($tenantUser)->post('/work-hours/record', coInput($task, ['work_date' => '2027-02-01', 'count_in_period' => '2026-07-01']))->assertSessionHasErrors('count_in_period');
+    $this->actingAs($tenantUser)->post('/work-hours/record', coInput($task, ['work_date' => '2027-02-01', 'count_in_period' => '2027-07-01']))->assertSessionHasNoErrors();
+
+    expect(Entry::query()->sole()->count_in_period->toDateString())->toBe('2027-07-01');
 });

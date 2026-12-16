@@ -4,12 +4,15 @@ namespace Modules\Core\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use LogicException;
 use Modules\Core\Models\Concerns\RecordsAudit;
 
 /**
- * A request to remove a person's data (#76). It names the person only by contact number and holds no
- * personal text, so it never needs wiping; its audit entries say "request #12", never who. One officer
- * prepares it, a different one confirms it; Modules\Core\Privacy\Removals carries it out.
+ * A request to remove a person's data (#76). It names the person only by contact number; its audit entries
+ * say "request #12", never who. Its two typed texts, the note on the settled bills and the reason it was
+ * withdrawn, may say something about the person: the trail keeps them in the person's slots, and
+ * Removals::finishRest() empties them on every request of the person (#165). One officer prepares it, a
+ * different one confirms it; Modules\Core\Privacy\Removals carries it out.
  *
  * @property int $id
  * @property int $contact_id
@@ -38,7 +41,26 @@ class RemovalRequest extends Model
 
     protected string $auditModule = 'core';
 
-    protected $guarded = [];
+    /** Typed text that may be about the person: kept in their slots, so it is wiped with them. */
+    protected array $auditPersonal = ['bills_note', 'withdrawal_reason'];
+
+    /** The state and the way of asking: words from the constants above, never typed text. */
+    protected array $auditSafe = ['asked_how', 'status'];
+
+    /** Every state a request may be in. The columns are strings (#176), so the model keeps them to these. */
+    public const STATUSES = [self::ASKED, self::PREPARED, self::WAITING, self::DONE, self::WITHDRAWN];
+
+    protected static function booted(): void
+    {
+        static::saving(function (RemovalRequest $request) {
+            if (! in_array($request->status ?? self::ASKED, self::STATUSES, true)) {
+                throw new LogicException("A removal request cannot be {$request->status}.");
+            }
+            if (! array_key_exists((string) $request->getAttribute('asked_how'), self::HOW)) {
+                throw new LogicException('A removal request is asked on My details, by email or on paper.');
+            }
+        });
+    }
 
     protected function casts(): array
     {

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
+use Modules\Core\Values\Hours;
 use Modules\WorkHours\Database\Factories\EntryFactory;
 
 class Entry extends Model
@@ -16,9 +17,10 @@ class Entry extends Model
 
     protected $table = 'wh_entries';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'workhours';
+
+    /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
+    protected array $auditPersonal = ['note', 'withdrawal_reason'];
 
     protected static function newFactory(): EntryFactory
     {
@@ -34,6 +36,12 @@ class Entry extends Model
             'double_kept_at' => 'datetime',
             'withdrawn_at' => 'datetime',
         ];
+    }
+
+    /** The hours as Hours, for adding up exactly (#206); the DECIMAL(5,2) column keeps two decimals. */
+    public function hoursValue(): Hours
+    {
+        return Hours::fromFloat((float) $this->hours);
     }
 
     public function task(): BelongsTo
@@ -54,5 +62,13 @@ class Entry extends Model
     public function paperSheet(): BelongsTo
     {
         return $this->belongsTo(PaperSheet::class);
+    }
+
+    /** An entry's note and reasons are about the person who worked, else the person credited. */
+    public function auditPersonOwner(): ?int
+    {
+        $id = $this->getAttribute('worker_contact_id') ?? $this->getAttribute('credit_contact_id');
+
+        return $id === null ? null : (int) $id;
     }
 }

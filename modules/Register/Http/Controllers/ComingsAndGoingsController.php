@@ -5,18 +5,20 @@ namespace Modules\Register\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
+use Modules\Core\Pages\Format;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Reports\ComingsAndGoings;
 
+/** Who moved in and out between two dates, for whoever may view the register (view-register); a month back by default. */
 class ComingsAndGoingsController extends Controller
 {
     /** The longest period one page shows, counting both ends. */
     private const MOST_DAYS = 366;
 
-    public function index(Request $request, ComingsAndGoings $report)
+    public function index(Request $request, ComingsAndGoings $report): View
     {
-        Gate::authorize('view-register');
-        $today = CarbonImmutable::now('Australia/Sydney')->startOfDay();
+        $today = BendDate::today();
 
         $askedFrom = $request->query('from');
         $askedTo = $request->query('to');
@@ -32,7 +34,7 @@ class ComingsAndGoingsController extends Controller
             $from = $to->subDays(self::MOST_DAYS - 1);
         }
 
-        $shows = 'this shows '.$from->format('j M Y').' to '.$to->format('j M Y').'.';
+        $shows = 'this shows '.Format::date($from).' to '.Format::date($to).'.';
         $notes = [];
         if (($this->given($askedFrom) && $this->date($askedFrom) === null) || ($this->given($askedTo) && $this->date($askedTo) === null)) {
             $notes[] = 'A date was not understood, so '.$shows;
@@ -46,7 +48,6 @@ class ComingsAndGoingsController extends Controller
             'from' => $from,
             'to' => $to,
             'notes' => $notes,
-            'printedOn' => $today->format('j M Y'),
         ]);
     }
 
@@ -64,6 +65,6 @@ class ComingsAndGoingsController extends Controller
             return null;
         }
 
-        return CarbonImmutable::createFromFormat('!Y-m-d', $value, 'Australia/Sydney');
+        return BendDate::startOf($value);
     }
 }

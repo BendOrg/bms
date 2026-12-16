@@ -1,11 +1,16 @@
 name: reset staging data
 
-# Wipes the staging database and leaves eight made-up log-ins, one for each access
-# level except Former resident (migrate:fresh --seed on the server). Manual only, and only from develop. This workflow targets the
+# Wipes the staging database and leaves the seven starter access groups with one
+# made-up log-in in each (migrate:fresh --seed on the server). Manual only, and only from develop. This workflow targets the
 # staging environment; the server script refuses unless APP_ENV is staging, and
-# the seeder refuses in production. See docs/hosting.md.
+# the seeder refuses in production. See docs/operations.md.
 on:
   workflow_dispatch:
+    inputs:
+      demo:
+        description: Also add the made-up contacts, register and work hours (DemoSeeder)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -42,7 +47,7 @@ jobs:
             fi
           done
           if [ "${#missing[@]}" -gt 0 ]; then
-            echo "::error::Missing secrets in the 'staging' environment: ${missing[*]}. See docs/hosting.md, 'Setting up a new environment'."
+            echo "::error::Missing secrets in the 'staging' environment: ${missing[*]}. See docs/operations.md, 'Setting up a new environment'."
             exit 1
           fi
 
@@ -52,7 +57,13 @@ jobs:
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
-        run: bash scripts/deploy-marker.sh put request-seed "$DEPLOY_TOKEN"
+          DEMO: ${{ inputs.demo }}
+        # The demo request goes first, so the server sees it in the same minute as the reset.
+        run: |
+          if [ "$DEMO" = "true" ]; then
+            bash scripts/deploy-marker.sh put request-seed-demo "$DEPLOY_TOKEN"
+          fi
+          bash scripts/deploy-marker.sh put request-seed "$DEPLOY_TOKEN"
 
       - name: Wait for the server to reseed
         env:

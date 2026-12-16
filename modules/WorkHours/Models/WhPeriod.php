@@ -5,7 +5,7 @@ namespace Modules\WorkHours\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
-use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Models\Concerns\AuditsChanges;
 use Modules\Core\Models\PolicyVersion;
 
 /**
@@ -13,11 +13,9 @@ use Modules\Core\Models\PolicyVersion;
  */
 class WhPeriod extends Model
 {
-    use RecordsAudit;
+    use AuditsChanges;
 
     protected $table = 'wh_periods';
-
-    protected $guarded = [];
 
     protected string $auditModule = 'workhours';
 

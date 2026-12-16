@@ -1,32 +1,28 @@
 @extends('layouts.app')
 @section('title', 'Edit '.$contact->name)
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/contacts">Contacts</a> › <a href="/contacts/{{ $contact->id }}">{{ $contact->name }}</a> › Edit</p>
+    <x-breadcrumb :trail="[['Contacts', route('register.contacts.index', [], false)], [$contact->name, route('register.contacts.show', $contact->id, false)]]">Edit</x-breadcrumb>
     <x-page-heading>Edit {{ $contact->name }}</x-page-heading>
 
-    @if ($errors->any())
-        <x-flash warn>
-            <ul class="list-disc pl-5">@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul>
-        </x-flash>
-    @endif
+    <x-flash-messages />
 
     <x-card tone="teal" class="max-w-2xl">
-        <form method="POST" action="/contacts/{{ $contact->id }}/edit" class="flex flex-col gap-4">
+        <form method="POST" action="{{ route('register.contacts.update', $contact->id, false) }}" class="flex flex-col gap-4">
             @csrf
             @method('PATCH')
             @include('register::contacts._fields', ['contact' => $contact])
             @if ($contact->hasLogin())
-                <p class="text-sm text-bend-soft">The email is also their log-in. A system admin can change it here only until they have set a password; the old address gets a notice. A system admin changes the log-in on their page.</p>
+                <x-help>The email is also their log-in. A system admin can change it here only until they have set a password; the old address gets a notice. A system admin changes the log-in on their page.</x-help>
             @endif
             {{-- An organisation joins no group; one it is still in shows, so it can be unticked. --}}
             @if (! $contact->isOrganisation() || $memberOf !== [])
                 @include('register::partials.groups-field', ['groups' => $groups, 'memberOf' => $memberOf])
             @endif
-            <p class="text-sm text-bend-soft">Changes are kept in the audit trail with the old and new values.</p>
-            <div class="flex gap-2">
+            <x-help>Changes are kept in the audit trail with the old and new values.</x-help>
+            <x-form-actions>
                 <x-button>Save</x-button>
-                <a href="/contacts/{{ $contact->id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
-            </div>
+                <x-button :href="route('register.contacts.show', $contact->id, false)" variant="secondary">Cancel</x-button>
+            </x-form-actions>
         </form>
     </x-card>
 @endsection

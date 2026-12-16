@@ -10,9 +10,13 @@ use Illuminate\Support\Str;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\Contact;
-use Modules\Register\Models\CarerLink;
 
 /**
+ * Register adds the carer states (CarerStates), since it keeps the carer links:
+ *
+ * @method static child(Contact $carer) a child looked after by the carer (a link from 2018-01-01), with no log-in
+ * @method static caredForBy(Contact $carer, string $from = '2000-01-01') looked after by the carer from the day
+ *
  * @extends Factory<Contact>
  */
 class ContactFactory extends Factory
@@ -70,22 +74,11 @@ class ContactFactory extends Factory
             'last_name' => fake()->lastName(),
             'login' => LoginKind::User->value,
             'email' => fake()->unique()->safeEmail(),
-            'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
             // Confirmed, so a test only meets the first-log-in welcome when it asks for it.
             'details_confirmed_at' => now(),
         ];
-    }
-
-    /**
-     * Indicate that the model's email address should be unverified.
-     */
-    public function unverified(): static
-    {
-        return $this->state(fn (array $attributes) => [
-            'email_verified_at' => null,
-        ]);
     }
 
     /** A contact with no log-in: kind None and no password. The email stays. */
@@ -99,27 +92,6 @@ class ContactFactory extends Factory
         $factory->joinsResidents = false;
 
         return $factory;
-    }
-
-    /** A child looked after by the given carer (a carer link from 2018-01-01), with no log-in. */
-    public function child(Contact $carer): static
-    {
-        return $this->withoutLogin()->state(fn (array $attributes) => [
-            'email' => null,
-            'email_verified_at' => null,
-        ])->caredForBy($carer, '2018-01-01');
-    }
-
-    /** Looked after by the given carer: a current carer link from the given date, 2000-01-01 by default. */
-    public function caredForBy(Contact $carer, string $from = '2000-01-01'): static
-    {
-        return $this->afterCreating(function (Contact $contact) use ($carer, $from) {
-            CarerLink::factory()->create([
-                'contact_id' => $contact->id,
-                'carer_contact_id' => $carer->id,
-                'from' => $from,
-            ]);
-        });
     }
 
     /** An organisation, written to through the factory's person, with no log-in. */

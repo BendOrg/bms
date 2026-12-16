@@ -9,10 +9,10 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
-use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Mail\PasswordLink;
 use Modules\Core\Models\Contact;
+use Modules\Core\Security\SecurityConfig;
 use Throwable;
 
 /**
@@ -35,12 +35,7 @@ class SendForgotLink implements ShouldQueue
     public function handle(): void
     {
         // Same conditions as logging in: the log-in may have been switched off since the request.
-        $contact = Contact::query()
-            ->whereKey($this->contactId)
-            ->whereNull('withdrawn_at')
-            ->where('login', '!=', LoginKind::None->value)
-            ->where('active', true)
-            ->first();
+        $contact = WorkingLogin::query()->whereKey($this->contactId)->first();
 
         if ($contact === null) {
             return;
@@ -48,8 +43,8 @@ class SendForgotLink implements ShouldQueue
 
         try {
             $token = Password::createToken($contact);
-            $url = route('password.set', ['token' => $token, 'email' => $contact->email]);
-            Mail::to($contact->email)->send(new PasswordLink($contact->name, $url, (int) config('bms.password_link_hours')));
+            $url = route('core.password.set', ['token' => $token, 'email' => $contact->email]);
+            Mail::to($contact->email)->send(new PasswordLink($contact->name, $url, SecurityConfig::int('password_link_hours')));
         } catch (Throwable $e) {
             Password::deleteToken($contact);
             Cache::forget(self::windowKey($contact->id));

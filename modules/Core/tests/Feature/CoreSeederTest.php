@@ -2,14 +2,12 @@
 
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoSeeder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
-use Modules\Core\Models\PolicySetting;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Seeders\CoreSeeder;
 use Modules\Core\Seeders\PolicySeeding;
@@ -18,8 +16,6 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\Project;
-
-uses(RefreshDatabase::class);
 
 function seedPassword(): string
 {
@@ -47,14 +43,13 @@ it('seeds an accepted version of each settings policy, and leaves the register a
 
     expect(Contact::count())->toBe(7);
     expect(Lot::count())->toBe(0);
-    expect(PolicySetting::count())->toBe(0);
     expect(Project::count())->toBe(0);
 
     foreach (['bms-application', 'work-contributions'] as $key) {
         $version = Policy::query()->where('key', $key)->sole()->versions()->sole();
         expect($version->status)->toBe(PolicyVersion::ACCEPTED)
             ->and($version->in_effect_from->toDateString())->toBe('2016-07-01')
-            ->and($version->values())->toBe(PolicySeeding::VALUES[$key]);
+            ->and($version->values())->toBe(PolicySeeding::values($key));
     }
     // The Electricity Agreement comes only with the demo data.
     expect(Policy::query()->where('kind', Policy::DOCUMENT)->count())->toBe(0);

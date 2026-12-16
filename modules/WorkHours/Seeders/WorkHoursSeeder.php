@@ -7,10 +7,10 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Contact;
 use Modules\Core\Seeders\PolicySeeding;
-use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\Occupancy;
+use Modules\WorkHours\Board\JobState;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Exemption;
@@ -18,6 +18,7 @@ use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\PeriodCalendar;
+use Modules\WorkHours\Tasks\TaskStatus;
 use RuntimeException;
 
 class WorkHoursSeeder extends Seeder
@@ -63,7 +64,7 @@ class WorkHoursSeeder extends Seeder
         $this->settings();
 
         $today = CarbonImmutable::now()->startOfDay();
-        $calendar = new PeriodCalendar(app(PolicySettings::class));
+        $calendar = app(PeriodCalendar::class);
         $current = $calendar->containing($today);
         // With no period before the current one, the made-up history starts with the current period.
         $previous = $calendar->previous($current);
@@ -165,7 +166,7 @@ class WorkHoursSeeder extends Seeder
         $task->project_id = $project->id;
         $task->name = $name;
         $task->scope = $scope;
-        $task->status = 'listed';
+        $task->status = TaskStatus::Listed;
         $task->is_board = $board;
         $task->added_by = $this->secretary->id;
         if ($approved) {
@@ -261,22 +262,22 @@ class WorkHoursSeeder extends Seeder
         $project = Project::query()->where('group_id', $groups->last()->id)->orderBy('id')->firstOrFail();
 
         $open = $this->task($project, 'Clear the leaves from the hall gutters', null, true, true);
-        $this->job($open, 'open', 'Ladder is in the shed. Two people would be safest.', 3, $today->addDays(30));
+        $this->job($open, JobState::Open, 'Ladder is in the shed. Two people would be safest.', 3, $today->addDays(30));
 
         $task = $this->task($project, 'Repaint the noticeboard', null, true, true);
-        $job = $this->job($task, 'taken', 'Paint is in the hall cupboard.', 2, null);
+        $job = $this->job($task, JobState::Taken, 'Paint is in the hall cupboard.', 2, null);
         $job->taken_by_contact_id = $taker->id;
         $job->taken_at = now()->subDays(2);
         $job->save();
 
         $entry = $this->entry($taker, $taker, $task, max($periodStart, $today->subDays(1)), 2.5);
-        $job->state = 'claimed';
+        $job->state = JobState::Claimed;
         $job->claimed_at = now();
         $job->claim_entry_id = $entry->id;
         $job->save();
     }
 
-    private function job(Task $task, string $state, string $details, float $estimate, ?CarbonImmutable $neededBy): BoardJob
+    private function job(Task $task, JobState $state, string $details, float $estimate, ?CarbonImmutable $neededBy): BoardJob
     {
         $job = new BoardJob;
         $job->task_id = $task->id;

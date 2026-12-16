@@ -3,31 +3,39 @@
 namespace Modules\Core\Access;
 
 use Illuminate\Support\Facades\DB;
+use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
 
 /**
- * The seven groups a new BMS starts with: names, descriptions and ticks. Only seed data, seeders,
- * bms:first-login and test factories know these keys; application code never names a group.
- * Once made, a group belongs to the people who run it and may be changed freely.
+ * The seven groups a new BMS starts with: names and descriptions. Their ticks come from the modules, which
+ * name the starter groups of their own abilities (AbilityRegistry::starterTicks) through the constants here.
+ * Only seed data, seeders, bms:first-login, the starter ticks and test factories know these keys;
+ * application code never names a group.
+ * Once made, a group belongs to the people who run it: its name, ticks and members may change, but a
+ * read-only group (the auditors') never takes an ability that changes things (#158).
  */
 final class StarterGroups
 {
-    private const FINANCE = 'finance-team';
+    public const FINANCE = 'finance-team';
 
-    private const ADMIN = 'admin-team';
+    public const ADMIN = 'admin-team';
 
-    private const BOOKKEEPERS = 'bookkeepers';
+    public const BOOKKEEPERS = 'bookkeepers';
 
-    private const CONVENORS = 'convenors';
+    public const CONVENORS = 'convenors';
 
-    private const RESIDENTS = 'residents';
+    public const RESIDENTS = 'residents';
 
-    private const HOUSE_SITTERS = 'house-sitters';
+    public const HOUSE_SITTERS = 'house-sitters';
 
-    private const AUDITORS = 'auditors';
+    public const AUDITORS = 'auditors';
 
-    private const TAKING_PART = [self::FINANCE, self::ADMIN, self::BOOKKEEPERS, self::CONVENORS, self::RESIDENTS, self::HOUSE_SITTERS];
+    /** Groups made read-only: they only ever read (CLAUDE.md rule 8). */
+    private const READ_ONLY = [self::AUDITORS];
+
+    /** Every group whose members take part in Bend (all but the auditors). */
+    public const TAKING_PART = [self::FINANCE, self::ADMIN, self::BOOKKEEPERS, self::CONVENORS, self::RESIDENTS, self::HOUSE_SITTERS];
 
     /** @var array<string, array{0: string, 1: string}> key => [name, description] */
     private const GROUPS = [
@@ -40,60 +48,33 @@ final class StarterGroups
         self::AUDITORS => ['Auditors', 'Read everything the books need; change nothing.'],
     ];
 
-    /** @var array<string, list<string>> ability => group keys */
-    private const TICKS = [
-        'view-audit' => [self::FINANCE, self::BOOKKEEPERS, self::AUDITORS],
-        'view-modules' => [self::FINANCE, self::BOOKKEEPERS, self::AUDITORS],
-        'switch-modules' => [self::FINANCE],
-        'see-policies' => [self::FINANCE, self::BOOKKEEPERS, self::AUDITORS, self::ADMIN],
-        'draft-policies' => [self::FINANCE],
-        'review-policies' => [self::ADMIN, self::FINANCE],
-        'manage-ip-blocks' => [self::FINANCE, self::ADMIN],
-        'view-access-groups' => [self::FINANCE, self::ADMIN, self::BOOKKEEPERS, self::AUDITORS],
-        'manage-group-members' => [self::FINANCE, self::ADMIN],
-        'edit-my-details' => self::TAKING_PART,
-        'remove-personal-data' => [self::ADMIN],
-        'confirm-bills-settled' => [self::FINANCE],
-        'view-removals' => [self::ADMIN, self::FINANCE, self::AUDITORS],
-        'view-roll' => [self::ADMIN, self::FINANCE, self::AUDITORS],
-        'view-register' => [self::FINANCE, self::BOOKKEEPERS, self::ADMIN, self::CONVENORS, self::AUDITORS],
-        'manage-own-tenancies' => [self::RESIDENTS],
-        'record-own-move-out' => [self::RESIDENTS],
-        'edit-register' => [self::FINANCE, self::ADMIN],
-        'record-signatures' => [self::FINANCE, self::ADMIN],
-        'view-contacts' => [self::FINANCE, self::BOOKKEEPERS, self::ADMIN, self::AUDITORS],
-        'add-contacts' => [self::FINANCE, self::ADMIN],
-        'view-final-accounts' => [self::FINANCE, self::BOOKKEEPERS, self::AUDITORS],
-        'mark-final-accounts' => [self::FINANCE, self::BOOKKEEPERS],
-        'record-for-others' => [self::FINANCE, self::BOOKKEEPERS, self::ADMIN],
-        'manage-any-group-tasks' => [self::FINANCE, self::ADMIN],
-        'manage-convened-group-tasks' => self::TAKING_PART,
-        'view-wh-periods' => [self::FINANCE, self::BOOKKEEPERS, self::AUDITORS],
-        'keep-doubles' => [self::FINANCE, self::BOOKKEEPERS],
-        'view-wh-reports' => [self::FINANCE, self::BOOKKEEPERS, self::ADMIN, self::AUDITORS],
-        'manage-exemptions' => [self::FINANCE, self::ADMIN],
-        'view-exemptions' => [self::FINANCE, self::ADMIN, self::AUDITORS],
-        'manage-paper-sheets' => [self::FINANCE, self::BOOKKEEPERS, self::ADMIN],
-        'withdraw-any-entry' => [self::FINANCE, self::ADMIN],
-        'record-own-hours' => self::TAKING_PART,
-        'add-task' => self::TAKING_PART,
-        'use-board' => self::TAKING_PART,
-        'check-convenor-board-jobs' => [self::BOOKKEEPERS],
-        'view-any-board-photo' => [self::FINANCE, self::BOOKKEEPERS],
-        'review-tasks' => [self::FINANCE, self::ADMIN],
-        'receive-task-review-emails' => [self::ADMIN],
-    ];
+    /** @return list<string> */
+    public static function readOnlyKeys(): array
+    {
+        return self::READ_ONLY;
+    }
 
     /** @return list<array{key: string, name: string, description: string, abilities: list<string>}> */
     public static function all(): array
     {
+        // Each module names the starter groups of its own abilities (AbilityRegistry::starterTicks).
+        $ticks = array_fill_keys(array_keys(self::GROUPS), []);
+        foreach (app(AbilityRegistry::class)->tickable() as $ability) {
+            foreach (app(AbilityRegistry::class)->starterGroupsOf($ability->key) as $group) {
+                if (! isset($ticks[$group])) {
+                    throw new \LogicException("The ability '{$ability->key}' names '{$group}', which is not a starter group.");
+                }
+                $ticks[$group][] = $ability->key;
+            }
+        }
+
         $groups = [];
         foreach (self::GROUPS as $key => [$name, $description]) {
             $groups[] = [
                 'key' => $key,
                 'name' => $name,
                 'description' => $description,
-                'abilities' => array_keys(array_filter(self::TICKS, fn (array $in) => in_array($key, $in, true))),
+                'abilities' => $ticks[$key],
             ];
         }
 
@@ -114,8 +95,9 @@ final class StarterGroups
         // One step: a failure part-way leaves no group with only some of its ticks.
         return DB::transaction(function () use ($key, $starter, $by) {
             $group = new AccessGroup(['key' => $key, 'name' => $starter['name'], 'description' => $starter['description']]);
+            $group->read_only = in_array($key, self::READ_ONLY, true);
             $group->save();
-            foreach ($starter['abilities'] as $ability) {
+            foreach (self::prerequisitesFirst($starter['abilities']) as $ability) {
                 $group->tick($ability, $by);
             }
 
@@ -123,10 +105,35 @@ final class StarterGroups
         });
     }
 
-    /** All seven, or none of them. */
+    /**
+     * The abilities in an order that ticks each one's prerequisites (AbilityDefinition::$requires) before it.
+     * One the list cannot satisfy is left to the end, where tick() refuses it with its message.
+     *
+     * @param  list<string>  $abilities
+     * @return list<string>
+     */
+    private static function prerequisitesFirst(array $abilities): array
+    {
+        $registry = app(AbilityRegistry::class);
+        $ordered = [];
+        $left = $abilities;
+        do {
+            $before = count($left);
+            foreach ($left as $i => $key) {
+                if (array_diff($registry->get($key)->requires ?? [], $ordered) === []) {
+                    $ordered[] = $key;
+                    unset($left[$i]);
+                }
+            }
+        } while ($left !== [] && count($left) < $before);
+
+        return [...$ordered, ...array_values($left)];
+    }
+
+    /** All seven, or none of them, as one batch of audit entries (#170). */
     public static function ensureAll(?Contact $by = null): void
     {
-        DB::transaction(function () use ($by) {
+        AuditTrail::batch(function () use ($by) {
             foreach (self::GROUPS as $key => $_) {
                 self::ensure($key, $by);
             }

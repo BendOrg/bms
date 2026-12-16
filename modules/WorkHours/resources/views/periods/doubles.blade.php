@@ -2,8 +2,7 @@
 @section('title', 'Possible doubles '.$period->label())
 @section('content')
     @php
-        $number = fn (float $value) => \Modules\WorkHours\Entries\RecordEntry::number($value);
-        $back = '/work-hours/periods/'.$period->key().'/doubles';
+        $back = route('wh.periods.doubles', $period->key(), false);
     @endphp
 
     <x-page-heading>Possible doubles: {{ $period->label() }}</x-page-heading>
@@ -11,17 +10,17 @@
         <x-flash>{{ session('status') }}</x-flash>
     @endif
     @if ($errors->any())
-        <x-flash warn>{{ $errors->first() }}</x-flash>
+        <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
     <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
-        <a href="/work-hours/periods/{{ $period->key() }}">&larr; Overview</a>
+        <a href="{{ route('wh.periods.show', $period->key(), false) }}">&larr; Overview</a>
     </p>
 
-    <p class="mb-4 max-w-3xl text-sm text-bend-soft">Look at these before billing. Each group is either one person's lines for the same task and day, or one person's day with more hours than allowed. Withdraw the wrong line, or keep all of them if they are right. A group leaves this list once it has one line, or all its lines are kept.</p>
+    <x-help class="mb-4 max-w-3xl">Look at these before billing. Each group is either one person's lines for the same task and day, or one person's day with more hours than allowed. Withdraw the wrong line, or keep all of them if they are right. A group leaves this list once it has one line, or all its lines are kept.</x-help>
 
     @if ($groups === [])
-        <p class="text-sm text-bend-soft">Nothing is waiting to be looked at in this period.</p>
+        <x-empty>Nothing is waiting to be looked at in this period.</x-empty>
     @endif
 
     @foreach ($groups as $group)
@@ -29,11 +28,11 @@
         <x-card tone="{{ $group['kind'] === 'day' ? 'orange' : 'amber' }}" class="mb-4 break-inside-avoid">
             <h2 class="mb-2 font-semibold">
                 @if ($group['kind'] === 'same')
-                    {{ $first->creditTo->name }}: {{ $first->task->name }}, {{ $group['date']->format('j F Y') }}
-                    <span class="block text-sm font-normal text-bend-soft">{{ $group['entries']->count() }} lines on the same task and day, {{ $number($group['total']) }} h in all.</span>
+                    {{ $first->creditTo->name }}: {{ $first->task->name }}, @dateLong($group['date'])
+                    <span class="block text-sm font-normal text-bend-soft">{{ $group['entries']->count() }} lines on the same task and day, @hours($group['total']) h in all.</span>
                 @else
-                    {{ $first->worker->name }}: {{ $group['date']->format('j F Y') }}
-                    <span class="block text-sm font-normal text-bend-soft">{{ $number($group['total']) }} h on one day, more than the {{ $maxHours }} h allowed.</span>
+                    {{ $first->worker->name }}: @dateLong($group['date'])
+                    <span class="block text-sm font-normal text-bend-soft">@hours($group['total']) h on one day, more than the {{ $maxHours }} h allowed.</span>
                 @endif
             </h2>
             <x-table>
@@ -44,7 +43,7 @@
                     @foreach ($group['entries'] as $entry)
                         <tr>
                             <td>{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</td>
-                            <td class="text-right tabular-nums">{{ $number($entry->hours) }}</td>
+                            <td class="text-right tabular-nums">@hours($entry->hours)</td>
                             <td>
                                 {{ $entry->worker->name }}
                                 @if ($entry->credit_contact_id !== $entry->worker_contact_id)
@@ -55,17 +54,17 @@
                             <td>{{ $entry->note }}</td>
                             <td>
                                 @if ($entry->double_kept_by !== null)
-                                    Kept {{ $entry->double_kept_at->format('j M Y') }}
+                                    Kept @date($entry->double_kept_at)
                                 @elseif ($entry->double_confirmed_by !== null)
                                     <span class="text-bend-soft">Recorded as not a double</span>
                                 @endif
                             </td>
                             <td class="print:hidden">
                                 @can('withdraw-entry', $entry)
-                                    <form method="POST" action="/work-hours/entries/{{ $entry->id }}/withdraw" class="flex items-end gap-1">
+                                    <form method="POST" action="{{ route('wh.entries.withdraw', $entry->id, false) }}" class="flex items-end gap-1">
                                         @csrf
                                         <input type="hidden" name="back" value="{{ $back }}">
-                                        <x-input name="reason" required maxlength="255" label="Why" aria-label="Why withdraw this line" />
+                                        <x-field name="reason" personal-note required maxlength="255" label="Why" aria-label="Why withdraw this line" :error="null" :old="false" />
                                         <x-button variant="secondary" size="sm">Withdraw</x-button>
                                     </form>
                                 @endcan
@@ -75,7 +74,7 @@
                 </tbody>
             </x-table>
             @can('keep-doubles')
-                <form method="POST" action="/work-hours/doubles/keep" class="mt-3 print:hidden">
+                <form method="POST" action="{{ route('wh.doubles.keep', [], false) }}" class="mt-3 print:hidden">
                     @csrf
                     @foreach ($group['entries'] as $entry)
                         <input type="hidden" name="entry_ids[]" value="{{ $entry->id }}">

@@ -22,11 +22,12 @@ class TwoStepLogin extends Model
 
     protected string $auditModule = 'core';
 
+    /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
+    protected array $auditPersonal = ['withdrawal_reason'];
+
     protected array $auditHidden = ['secret', 'last_used_step'];
 
     protected $hidden = ['secret'];
-
-    protected $guarded = [];
 
     protected static function booted(): void
     {

@@ -1,26 +1,22 @@
 @extends('layouts.app')
 @section('title', 'I have moved out')
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $lot->id }}">Lot {{ $lot->lot_no }}</a> › Moving out</p>
+    <x-breadcrumb :trail="[['Lot '.$lot->lot_no, route('register.lots.show', $lot->id, false)]]">Moving out</x-breadcrumb>
     <x-page-heading>I have moved out</x-page-heading>
 
-    @if ($errors->any())
-        <x-flash warn>
-            <ul class="list-disc pl-5">@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul>
-        </x-flash>
-    @endif
+    <x-flash-messages />
 
     <x-card tone="amber" class="max-w-2xl">
-        <form method="POST" action="/me/homes/{{ $occupancy->id }}/move-out" class="flex flex-col gap-4">
+        <form method="POST" action="{{ route('register.me.move-out.store', $occupancy->id, false) }}" class="flex flex-col gap-4">
             @csrf
-            <p class="text-sm">You have lived in {{ $occupancy->household->label }} since {{ $occupancy->moved_in->format('j M Y') }}.</p>
-            <x-input label="The day I moved out" type="date" name="moved_out" required :value="old('moved_out', $today)" min="{{ $occupancy->moved_in->toDateString() }}" max="{{ $today }}" />
-            <x-input label="Note for the final account (optional)" type="textarea" name="notes" rows="2" maxlength="1000" full>{{ old('notes') }}</x-input>
-            <p class="text-sm text-bend-soft">You stay on the records as a former resident. The finance team gets a final account to do, and the Admin Team is told.</p>
-            <div class="flex gap-2">
+            <p class="text-sm">You have lived in {{ $occupancy->household->label }} since @date($occupancy->moved_in).</p>
+            <x-field label="The day I moved out" type="date" name="moved_out" required :value="$today" min="{{ $occupancy->moved_in->toDateString() }}" max="{{ $today }}" :error="null" />
+            <x-field label="Note for the final account (optional)" type="textarea" name="notes" personal-note rows="2" maxlength="1000" full :error="null"></x-field>
+            <x-help>You stay on the records as a former resident. A final account goes on the list of final accounts to do, and whoever keeps the register is told.</x-help>
+            <x-form-actions>
                 <x-button>Save</x-button>
-                <a href="/register/lots/{{ $lot->id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
-            </div>
+                <x-button :href="route('register.lots.show', $lot->id, false)" variant="secondary">Cancel</x-button>
+            </x-form-actions>
         </form>
     </x-card>
 @endsection

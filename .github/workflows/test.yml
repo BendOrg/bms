@@ -7,14 +7,223 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels the run for the push before it. Runs called from the
+# deploy workflow get a group of their own and are never cancelled.
+concurrency:
+  group: test-${{ github.event_name == 'pull_request' && github.head_ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  lint:
+    # Static analysis and code style (#237).
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      # Two commits deep: on a pull request HEAD is the merge commit, and its first parent is the base.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, bcmath, intl, sockets
+          coverage: none
+          tools: composer:v2
+
+      - name: Find the Composer cache
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >>"$GITHUB_OUTPUT"
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Validate composer.json
+        run: composer validate --strict
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      # Only the PHP files the pull request adds or changes are checked, so that the branches
+      # open at the same time do not all have to be reformatted at once. Pushes are not checked.
+      - name: Code style (Pint) on the changed files
+        if: github.event_name == 'pull_request'
+        run: |
+          mapfile -t files < <(git diff --name-only --diff-filter=d HEAD^1 HEAD -- '*.php' | grep -v '^For Carsten/' || true)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No PHP files changed."
+            exit 0
+          fi
+          printf 'Checking %s\n' "${files[@]}"
+          vendor/bin/pint --test -- "${files[@]}"
+
+      # Findings in the code as it was when Larastan came in are listed in phpstan-baseline.neon.
+      - name: Static analysis (Larastan)
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+
+  release-build:
+    # Packs the release as the deploy workflow does and boots it without the dev packages (#240).
+    # The deploy workflow does the same with the archive it uploads, so only pull requests run it here.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mariadb:
+        # Docker's official image, from Amazon's mirror: Docker Hub refuses anonymous pulls at busy times.
+        image: public.ecr.aws/docker/library/mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: password
+          MARIADB_DATABASE: release
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, bcmath, intl
+          coverage: none
+          tools: composer:v2
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install PHP dependencies (no dev)
+        run: composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-progress
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Build front end
+        run: npm run build
+
+      - name: Pack the release
+        run: bash scripts/pack-release.sh "$RUNNER_TEMP" "${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}"
+
+      - name: Boot the release
+        env:
+          RELEASE_TEST_DB_HOST: 127.0.0.1
+          RELEASE_TEST_DB_PORT: 3306
+          RELEASE_TEST_DB_DATABASE: release
+          RELEASE_TEST_DB_USERNAME: root
+          RELEASE_TEST_DB_PASSWORD: password
+        run: bash scripts/test-release-build.sh "$RUNNER_TEMP/release.tar.gz" "${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}"
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     services:
       mariadb:
-        image: mariadb:11.4
+        # Docker's official image, from Amazon's mirror: Docker Hub refuses anonymous pulls at busy times.
+        image: public.ecr.aws/docker/library/mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: password
+          MARIADB_DATABASE: testing
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      DB_CONNECTION: mariadb
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: testing
+      DB_USERNAME: root
+      DB_PASSWORD: password
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # Coverage is measured by the coverage workflow, weekly and on main (#244), not on every pull request.
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, bcmath, intl, sockets
+          coverage: none
+          tools: composer:v2
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Find the Composer cache
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >>"$GITHUB_OUTPUT"
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      # A known advisory in a locked PHP package fails the job: update the package.
+      - name: Audit PHP dependencies
+        run: composer audit --locked
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Audit JavaScript dependencies
+        run: npm audit --audit-level=high
+
+      - name: Type check
+        run: npm run typecheck
+
+      # ESLint with typescript-eslint, and Prettier's check of the layout (#225).
+      - name: Lint the TypeScript
+        run: npm run lint
+
+      - name: Front-end tests (Vitest)
+        run: npm test
+
+      - name: Build front end
+        run: npm run build
+
+      - name: Prepare environment
+        run: |
+          bash scripts/dev-env.sh
+          php artisan key:generate
+
+      - name: Test the server-side deploy script
+        run: bash scripts/test-cron-deploy.sh
+
+      - name: Run tests
+        run: vendor/bin/pest
+
+  browser:
+    # A few pages in a real browser (Playwright), each checked with axe for accessibility problems (#244).
+    # The Browser testsuite is left out of the plain `pest` run, so the test job above does not need a browser.
+    # Playwright 1.59 (pinned for the browser plugin) has no Chromium for Ubuntu 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    services:
+      mariadb:
+        # Docker's official image, from Amazon's mirror: Docker Hub refuses anonymous pulls at busy times.
+        image: public.ecr.aws/docker/library/mariadb:11.4
         env:
           MARIADB_ROOT_PASSWORD: password
           MARIADB_DATABASE: testing
@@ -40,7 +249,7 @@ jobs:
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
-          extensions: mbstring, pdo_mysql, bcmath, intl
+          extensions: mbstring, pdo_mysql, bcmath, intl, sockets
           coverage: none
           tools: composer:v2
 
@@ -49,35 +258,181 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Find the Composer cache
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >>"$GITHUB_OUTPUT"
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
       - name: Install PHP dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
-
-      # Known advisories in the locked PHP packages. It reports without failing
-      # the job until the laravel/framework advisories of December 2026 are
-      # cleared by an update; then remove continue-on-error.
-      - name: Audit PHP dependencies
-        run: composer audit --locked
-        continue-on-error: true
 
       - name: Install JavaScript dependencies
         run: npm ci
 
-      - name: Audit JavaScript dependencies
-        run: npm audit --audit-level=high
-
-      - name: Type check
-        run: npm run typecheck
+      # The Playwright version is pinned in package.json to the one pest-plugin-browser expects.
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
 
       - name: Build front end
         run: npm run build
 
       - name: Prepare environment
         run: |
-          cp .env.example .env
+          bash scripts/dev-env.sh
           php artisan key:generate
 
-      - name: Test the server-side deploy script
-        run: bash scripts/test-cron-deploy.sh
+      - name: Run browser tests
+        run: vendor/bin/pest --testsuite=Browser
 
-      - name: Run tests
-        run: vendor/bin/pest
+      - name: Keep the screenshots of failed browser tests
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-screenshots
+          path: tests/Browser/Screenshots
+          if-no-files-found: ignore
+
+  backup-restore:
+    # A real dump with the MariaDB client, restored into a second database and checked there (#233).
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mariadb:
+        # Docker's official image, from Amazon's mirror: Docker Hub refuses anonymous pulls at busy times.
+        image: public.ecr.aws/docker/library/mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: password
+          MARIADB_DATABASE: testing
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      DB_CONNECTION: mariadb
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: testing
+      DB_USERNAME: root
+      DB_PASSWORD: password
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, bcmath, intl, sockets
+          coverage: none
+          tools: composer:v2
+
+      # The runner's own client is MySQL's, whose mysqldump fails against MariaDB. The host runs MariaDB's.
+      # The runner's preinstalled Microsoft package source sometimes answers 403, which fails apt-get
+      # update; nothing here needs it, so it goes first (#232).
+      - name: Install the MariaDB client
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mariadb-client
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare environment
+        run: |
+          bash scripts/dev-env.sh
+          php artisan key:generate
+
+      - name: Back up, restore and check a real database
+        run: BACKUP_MYSQLDUMP="$(command -v mariadb-dump)" bash scripts/test-backup-restore.sh
+
+  upgrade:
+    # Upgrades a database made by the previous release to this pull request, as the deploy does on
+    # production (#242): the previous release migrates and seeds made-up data, then this code runs
+    # `migrate` on it and checks that nothing is pending and the audit trail is intact. The previous
+    # release is the tip of main once main holds one; until then it is the tip of the branch the pull
+    # request goes into. The code migrated to is the pull request merged into that branch, as it would
+    # be deployed.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mariadb:
+        # Docker's official image, from Amazon's mirror: Docker Hub refuses anonymous pulls at busy times.
+        image: public.ecr.aws/docker/library/mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: password
+          MARIADB_DATABASE: upgrade
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      DB_CONNECTION: mariadb
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: upgrade
+      DB_USERNAME: root
+      DB_PASSWORD: password
+
+    steps:
+      # The whole history, so that main and the base commit are there to check out.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, bcmath, intl
+          coverage: none
+          tools: composer:v2
+
+      - name: Find the Composer cache
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >>"$GITHUB_OUTPUT"
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare environment
+        run: |
+          bash scripts/dev-env.sh
+          php artisan key:generate
+
+      - name: Find the previous release
+        id: previous
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git cat-file -e origin/main:artisan 2>/dev/null; then
+            ref=$(git rev-parse origin/main)
+            echo "The previous release is the tip of main: $ref"
+          else
+            ref="$BASE_SHA"
+            echo "main holds no release yet; the previous release is the base of this pull request: $ref"
+          fi
+          echo "ref=$ref" >>"$GITHUB_OUTPUT"
+
+      - name: Upgrade the previous release's database
+        run: bash scripts/test-upgrade.sh "${{ steps.previous.outputs.ref }}"

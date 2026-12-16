@@ -2,7 +2,6 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -23,8 +22,6 @@ use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\PaperSheet;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
@@ -296,8 +293,8 @@ it('keeps blocks on the addresses the person used, and wipes what ties an addres
     request()->server->set('REMOTE_ADDR', '10.0.0.2');
     AuditTrail::record('core', 'test', 'He did something.');
     request()->server->set('REMOTE_ADDR', '127.0.0.1');
-    $fromSession = IpBlock::create(['ip_address' => '10.0.0.1', 'failures' => 10, 'blocked_until' => now()->addHour()]);
-    $fromTrail = IpBlock::create(['ip_address' => '10.0.0.2', 'failures' => 10, 'blocked_until' => now()->addHour()]);
+    $fromSession = IpBlock::query()->forceCreate(['ip_address' => '10.0.0.1', 'failures' => 10, 'blocked_until' => now()->addHour()]);
+    $fromTrail = IpBlock::query()->forceCreate(['ip_address' => '10.0.0.2', 'failures' => 10, 'blocked_until' => now()->addHour()]);
     $request = rmPrepared($person);
     rmConfirm($request);
 
@@ -321,7 +318,9 @@ it('withdraws the care of the person, so no carer acts for them', function () {
 
     $entry = AuditEntry::query()->where('subject_type', $link->getMorphClass())->where('subject_id', $link->id)->where('action', 'withdraw')->sole();
     expect($link->fresh()->withdrawn_at)->not->toBeNull()
-        ->and($entry->summary)->toBe("CarerLink #{$link->id} withdrawn: Removal request #{$request->id}")
+        ->and($link->fresh()->withdrawal_reason)->toBe("Removal request #{$request->id}")
+        // The reason sits in the person's slot, so it went with the rest of their text.
+        ->and($entry->summary)->toBe("CarerLink #{$link->id} withdrawn: {reason}")
         ->and($entry->user_id)->toBeNull()
         ->and($ended->fresh()->withdrawn_at)->toBeNull()
         ->and($carer->fresh()->isCarerOf($person->fresh()))->toBeFalse();
@@ -358,7 +357,7 @@ it('clears the addresses of failed log-ins and password requests for the person,
     request()->server->set('REMOTE_ADDR', '10.0.0.6');
     AuditTrail::record('core', 'login_failed', 'Failed log-in for {email}.', personal: AuditTrail::emailSlot('someone-else@example.test'));
     request()->server->set('REMOTE_ADDR', '127.0.0.1');
-    $block = IpBlock::create(['ip_address' => '10.0.0.5', 'failures' => 10, 'blocked_until' => now()->addHour()]);
+    $block = IpBlock::query()->forceCreate(['ip_address' => '10.0.0.5', 'failures' => 10, 'blocked_until' => now()->addHour()]);
     $request = rmPrepared($person);
     rmConfirm($request);
 

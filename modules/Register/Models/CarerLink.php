@@ -8,9 +8,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use InvalidArgumentException;
-use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Database\Factories\CarerLinkFactory;
 
 /**
@@ -21,13 +21,14 @@ use Modules\Register\Database\Factories\CarerLinkFactory;
 class CarerLink extends Model
 {
     /** @use HasFactory<CarerLinkFactory> */
-    use HasFactory, NeverDeleted, RecordsAudit;
+    use HasFactory, RecordsAudit;
 
     protected $table = 'carer_links';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'register';
+
+    /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
+    protected array $auditPersonal = ['withdrawal_reason'];
 
     protected static function newFactory(): CarerLinkFactory
     {
@@ -66,7 +67,7 @@ class CarerLink extends Model
      */
     public function scopeCurrent(Builder $query, ?CarbonImmutable $on = null): void
     {
-        $day = ($on ?? CarbonImmutable::now('Australia/Sydney'))->toDateString();
+        $day = ($on ?? BendDate::now())->toDateString();
 
         $query->whereNull($this->qualifyColumn('withdrawn_at'))
             ->where($this->qualifyColumn('from'), '<=', $day)
@@ -87,7 +88,7 @@ class CarerLink extends Model
 
     public function isCurrent(?CarbonImmutable $on = null): bool
     {
-        $day = ($on ?? CarbonImmutable::now('Australia/Sydney'))->toDateString();
+        $day = ($on ?? BendDate::now())->toDateString();
 
         return $this->withdrawn_at === null && $this->from->toDateString() <= $day
             && ($this->to === null || $this->to->toDateString() > $day);

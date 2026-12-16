@@ -12,17 +12,16 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Modules\Core\Logins\ChangeLoginEmail;
+use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
-use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Privacy\Removals;
-use Modules\Core\Settings\MissingPolicySetting;
+use Modules\Core\Support\BendDate;
+use Modules\Register\Contacts\GroupMemberships;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Register\RoleHelp;
-use Modules\Register\Register\WhoLivesWhere;
+use Modules\Register\Occupancy\WhoLivesWhere;
 
 /**
  * What a resident sees of themselves: the welcome on first log-in and My details. People
@@ -32,7 +31,7 @@ use Modules\Register\Register\WhoLivesWhere;
  */
 class MyDetailsController extends Controller
 {
-    public function show(Request $request)
+    public function show(Request $request): View
     {
         $person = $this->target($request);
         $viewer = $request->user();
@@ -41,41 +40,29 @@ class MyDetailsController extends Controller
         // and nobody is welcomed. A leaving user keeps the form, as their own page.
         $readOnly = self::readOnly($viewer);
         $welcome = ! $readOnly && $isSelf && $person->details_confirmed_at === null && $person->carers()->isEmpty() && ! $request->has('person');
-        $today = now()->timezone('Australia/Sydney');
+        $today = BendDate::now();
 
-        $workHoursOn = app(ModuleRegistry::class)->isOn('workhours');
         $homes = Occupancy::current()->where('contact_id', $person->id)
             ->where('moved_in', '<=', $today->toDateString())
             ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today->toDateString()))
             ->with('household.lot')->orderBy('moved_in')->orderBy('id')->get()
-            ->map(function (Occupancy $o) use ($today, $workHoursOn) {
-                if (! $workHoursOn) {
-                    return ['occupancy' => $o, 'help' => null];
-                }
-
-                try {
-                    $help = RoleHelp::for($o->role, $today);
-                } catch (MissingPolicySetting) {
-                    $help = null;
-                }
-
-                return ['occupancy' => $o, 'help' => $help];
-            });
+            ->map(fn (Occupancy $o) => ['occupancy' => $o]);
 
         return view($welcome ? 'register::me.welcome' : 'register::me.show', [
             'person' => $person,
             'isSelf' => $isSelf,
             'readOnly' => $readOnly,
-            'emailEditable' => $this->emailEditable($person, $isSelf),
+            'emailEditable' => $this->emailEditable($person),
             'email' => $person->email,
             'stays' => $isSelf ? $homes->filter(fn ($h) => in_array($h['occupancy']->role, StayController::ROLES, true) && $h['occupancy']->expected_until !== null)->pluck('occupancy') : collect(),
+            'stayRoles' => Occupancy::roleChoices(StayController::ROLES),
             'stayHouseholds' => $isSelf ? $this->stayHouseholds($person, $today) : collect(),
             'homes' => $homes,
             'homeText' => $this->homeText($person),
             // A leaving user sees no group.
             'showGroups' => ! $viewer->isLeavingUser(),
             'groups' => Group::current()->with('parent')->get()->sortBy(fn (Group $g) => $g->label())->values(),
-            'memberOf' => $person->memberships()->pluck('group_id')->all(),
+            'memberOf' => GroupMemberships::relation($person)->pluck('group_id')->all(),
             // A leaving user cannot open the people they looked after, so they are not listed.
             'looksAfter' => $isSelf && ! $viewer->isLeavingUser() ? $person->caredFor() : collect(),
             'carer' => $isSelf ? null : $viewer,
@@ -84,30 +71,30 @@ class MyDetailsController extends Controller
         ]);
     }
 
-    public function update(Request $request, ChangeLoginEmail $changeEmail): RedirectResponse
+    public function update(Request $request): RedirectResponse
     {
         abort_if(self::readOnly($request->user()), 403, 'You can read your details but not change them.');
         $person = $this->target($request);
-        $this->save($request, $person, $changeEmail);
+        $this->save($request, $person);
 
         $query = $person->id === $request->user()->id ? '' : "?person={$person->id}";
 
-        return redirect('/me'.$query)->with('status', 'Saved.');
+        return redirect(route('register.me').$query)->with('status', 'Saved.');
     }
 
     /** Saving the welcome: the details are checked, so the screen does not come back. */
-    public function confirm(Request $request, ChangeLoginEmail $changeEmail): RedirectResponse
+    public function confirm(Request $request): RedirectResponse
     {
         abort_if(self::readOnly($request->user()), 403, 'You can read your details but not change them.');
         $person = $this->own($request);
 
-        DB::transaction(function () use ($request, $person, $changeEmail) {
-            $this->save($request, $person, $changeEmail);
+        DB::transaction(function () use ($request, $person) {
+            $this->save($request, $person);
             $person->details_confirmed_at = now();
             $person->save();
         });
 
-        return redirect('/')->with('status', "Thank you, that's all done.");
+        return redirect()->route('home')->with('status', "Thank you, that's all done.");
     }
 
     /** Current households the person could stay at: not one they already live in or are staying at. */
@@ -152,7 +139,7 @@ class MyDetailsController extends Controller
 
     private function homeText(Contact $person): string
     {
-        $households = (new WhoLivesWhere)->householdsOf($person, now()->timezone('Australia/Sydney'))->load('lot');
+        $households = (new WhoLivesWhere)->householdsOf($person, BendDate::now())->load('lot');
 
         return $households->isEmpty()
             ? 'Not living at Bend'
@@ -161,11 +148,11 @@ class MyDetailsController extends Controller
 
     /**
      * Saves what people change for themselves, or a carer for the person they look after: name,
-     * email, phone, mobile, address and address for service, plus group ticks. Log-in, notes and
+     * email (of someone without a log-in), phone, mobile, address and address for service, plus group ticks. Log-in, notes and
      * organisation name stay with the Secretary and are ignored here, whatever the form sends. A
      * field the form did not send is left alone.
      */
-    private function save(Request $request, Contact $person, ChangeLoginEmail $changeEmail): void
+    private function save(Request $request, Contact $person): void
     {
         $viewer = $request->user();
         $isSelf = $person->id === $viewer->id;
@@ -199,34 +186,32 @@ class MyDetailsController extends Controller
             }
         }
 
-        // A log-in follows the email given here, and its old address is told. A carer sets the email
-        // only of someone without a log-in: moving someone's log-in to an address the carer controls
-        // would let them reset the password.
-        $newLoginEmail = null;
-        if ($request->exists('email') && $this->emailEditable($person, $isSelf)) {
+        // A log-in's email is not changed here: the person moves it on /me/email, with their password and a link
+        // to the new address (#155). A carer sets the email only of someone without a log-in: moving someone's
+        // log-in to an address the carer controls would let them reset the password.
+        $setEmail = $request->exists('email') && $this->emailEditable($person);
+        $email = null;
+        if ($setEmail) {
             $email = Str::lower(trim((string) ($input['email'] ?? '')));
-            if ($person->hasLogin()) {
-                if ($email === '') {
-                    throw ValidationException::withMessages(['email' => 'Your log-in is by email, so the email cannot be blank.']);
-                }
-                $newLoginEmail = Str::lower((string) $person->email) !== $email ? $email : null;
-            } else {
-                $data['email'] = $email === '' ? null : $email;
-            }
+            // Set on its own, not mass-assigned: email is not fillable, so a log-in's email moves only through ChangeLoginEmail.
+            $email = $email === '' ? null : $email;
+        } elseif ($isSelf && $person->hasLogin() && $request->exists('email')
+            && Str::lower(trim((string) ($input['email'] ?? ''))) !== Str::lower((string) $person->email)) {
+            throw ValidationException::withMessages(['email' => 'Your email is your log-in. Change it with "Change your log-in email", which asks for your password.']);
         }
 
         // A leaving user sees and changes no group, whatever the form sends.
         $groupIds = $request->boolean('groups_sent') && ! $viewer->isLeavingUser()
             ? array_map('intval', array_unique($input['groups'] ?? [])) : null;
 
-        DB::transaction(function () use ($person, $data, $groupIds, $newLoginEmail, $changeEmail, $viewer) {
+        DB::transaction(function () use ($person, $data, $setEmail, $email, $groupIds) {
             $person->fill($data);
-            $person->save();
-            if ($newLoginEmail !== null) {
-                $changeEmail($person, $newLoginEmail, $viewer);
+            if ($setEmail) {
+                $person->email = $email;
             }
+            $person->save();
             if ($groupIds !== null) {
-                $person->syncGroups($groupIds);
+                GroupMemberships::sync($person, $groupIds);
             }
         });
     }
@@ -240,9 +225,9 @@ class MyDetailsController extends Controller
         return ! $viewer->isLeavingUser() && Gate::forUser($viewer)->denies('edit-my-details');
     }
 
-    /** People change their own email; a carer changes it only for someone without a log-in. */
-    private function emailEditable(Contact $person, bool $isSelf): bool
+    /** The email is a field here only for someone without a log-in; a log-in's email moves on /me/email. */
+    private function emailEditable(Contact $person): bool
     {
-        return $isSelf || ! $person->hasLogin();
+        return ! $person->hasLogin();
     }
 }

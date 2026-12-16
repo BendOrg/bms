@@ -4,8 +4,9 @@
 # Superpowers working files (never commit)
 .superpowers/
 
-# Local config (copy config.sample.php to config.php; never commit it)
-config.php
+# The old prototype's local config (copy config.sample.php to config.php; never commit it). Scoped to the
+# prototype, so a module's config/<name>.php is never silently left out (#148).
+/For Carsten/**/config.php
 
 # Old prototype runtime storage: uploads, backups, logs
 For Carsten/**/storage/*
@@ -13,6 +14,8 @@ For Carsten/**/storage/*
 
 # Dependencies / tooling
 vendor/
+# Laravel's published views (the branded mail theme, #231) are ours to keep.
+!/resources/views/vendor/
 node_modules/
 .idea/
 .vscode/
@@ -47,3 +50,6 @@ Thumbs.db
 
 # Database backups (real data on production; never commit)
 /storage/backups/
+
+# Screenshots the browser tests save when one fails (#244)
+/tests/Browser/Screenshots

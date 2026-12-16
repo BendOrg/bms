@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Password;
@@ -9,8 +8,6 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\IpBlock;
 use Modules\Core\Security\IpGuard;
 
-uses(RefreshDatabase::class);
-
 const HARDENING_IP = '203.0.113.7';
 
 function hardeningPassword(): string
@@ -18,10 +15,13 @@ function hardeningPassword(): string
     return 'a-long-enough-pass';
 }
 
-/** One wrong log-in from the test address, for a different email each time. */
-function failFromIp($test, int $times, string $ip = HARDENING_IP): void
+/**
+ * One wrong log-in from the test address, for a different email each time, numbered from $first. Addresses
+ * in one IPv6 /64 share an email's count (#156), so a loop over them passes its own $first.
+ */
+function failFromIp($test, int $times, string $ip = HARDENING_IP, int $first = 0): void
 {
-    for ($i = 0; $i < $times; $i++) {
+    for ($i = $first; $i < $first + $times; $i++) {
         $test->withServerVariables(['REMOTE_ADDR' => $ip])
             ->post('/login', ['email' => "nobody{$i}@example.test", 'password' => 'wrong-password']);
     }
@@ -89,7 +89,7 @@ it('lets the address in again once the 24 hours are over', function () {
 it('counts and blocks an IPv6 address by its /64 range', function () {
     $user = Contact::factory()->create(['password' => hardeningPassword()]);
     for ($i = 0; $i < 10; $i++) {
-        failFromIp($this, 1, "2001:db8:1:2::{$i}");
+        failFromIp($this, 1, "2001:db8:1:2::{$i}", $i);
     }
 
     expect(IpBlock::query()->sole()->ip_address)->toBe('2001:db8:1:2::/64');
@@ -217,7 +217,7 @@ it('never blocks a single whitelisted address, nor refuses it inside a blocked I
     expect(IpBlock::query()->count())->toBe(0);
 
     for ($i = 2; $i < 12; $i++) {
-        failFromIp($this, 1, "2001:db8:5:6::{$i}");
+        failFromIp($this, 1, "2001:db8:5:6::{$i}", $i);
     }
     expect(IpBlock::query()->sole()->ip_address)->toBe('2001:db8:5:6::/64');
     $this->withServerVariables(['REMOTE_ADDR' => '2001:db8:5:6::1'])->get('/login')->assertOk();

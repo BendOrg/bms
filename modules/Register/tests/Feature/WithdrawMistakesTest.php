@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\FinalAccount;
@@ -9,9 +8,7 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\PolicySignature;
-use Modules\Register\Register\WhoLivesWhere;
-
-uses(RefreshDatabase::class);
+use Modules\Register\Occupancy\WhoLivesWhere;
 
 function mistakeEditor(string $level = 'admin-team'): Contact
 {
@@ -56,10 +53,10 @@ it('withdraws the open final account with the occupancy, in one go, and leaves a
     mistakeEditor();
     $household = mistakeHousehold();
     $occupancy = Occupancy::factory()->create(['household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2025-01-01', 'moved_out' => '2026-11-01']);
-    $open = new FinalAccount(['occupancy_id' => $occupancy->id, 'raised_on' => '2026-11-01']);
+    $open = (new FinalAccount)->forceFill(['occupancy_id' => $occupancy->id, 'raised_on' => '2026-11-01']);
     $open->save();
     $other = Occupancy::factory()->create(['household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2025-01-01', 'moved_out' => '2026-11-01']);
-    $done = new FinalAccount(['occupancy_id' => $other->id, 'raised_on' => '2026-11-01', 'done_on' => '2026-11-10']);
+    $done = (new FinalAccount)->forceFill(['occupancy_id' => $other->id, 'raised_on' => '2026-11-01', 'done_on' => '2026-11-10']);
     $done->save();
 
     $this->post("/register/occupancies/{$occupancy->id}/withdraw", ['reason' => 'Never lived here'])->assertSessionHasNoErrors();

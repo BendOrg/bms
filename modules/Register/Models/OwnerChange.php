@@ -6,13 +6,20 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
-use Modules\Core\Models\Concerns\RecordsAudit;
+use LogicException;
+use Modules\Core\Models\Concerns\AuditsChanges;
 use Modules\Core\Models\Contact;
 
-/** One thing an owner did to the tenancies on their lot, kept for the Admin Team to check. */
+/**
+ * One thing an owner did to the tenancies on their lot, or a resident recorded for themselves (a move-out,
+ * a stay), kept for the Admin Team to check. owner_contact_id is whoever did it.
+ *
+ * A log, added to and checked, never withdrawn: it has no withdrawal columns, so it is audited
+ * (AuditsChanges) without RecordsAudit's withdraw() and current() (#194).
+ */
 class OwnerChange extends Model
 {
-    use RecordsAudit;
+    use AuditsChanges;
 
     /** Kind key => label. */
     public const KINDS = [
@@ -20,6 +27,7 @@ class OwnerChange extends Model
         'moved_out' => 'Moved someone out',
         'withdrew' => 'Withdrew a stay or a managing agent record',
         'moved_self_out' => 'Recorded their own move-out',
+        'declared_stay' => 'Recorded their own stay',
         'managing_agent' => 'Changed a managing agent',
         'owner_agent' => "Changed an owner's agent",
         'added_agency' => 'Added an agency',
@@ -30,9 +38,10 @@ class OwnerChange extends Model
 
     protected $table = 'owner_changes';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'register';
+
+    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    protected array $auditSafe = ['kind'];
 
     protected function casts(): array
     {
@@ -53,9 +62,12 @@ class OwnerChange extends Model
         return $change;
     }
 
-    /** The first check stands; a second does nothing, even from a stale copy of the row. */
+    /** The first check stands; a second does nothing, even from a stale copy of the row. Nobody checks their own change (#195). */
     public function markChecked(Contact $by): void
     {
+        if ((int) $this->owner_contact_id === (int) $by->id) {
+            throw new LogicException('A change is checked by someone other than the person who made it.');
+        }
         DB::transaction(function () use ($by) {
             $row = self::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
             if ($row->checked_at === null) {

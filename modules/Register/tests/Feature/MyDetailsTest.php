@@ -1,9 +1,9 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Logins\ChangeLoginEmail;
+use Modules\Core\Mail\ConfirmLoginEmail;
 use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -13,9 +13,8 @@ use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Register\WhoLivesWhere;
-
-uses(RefreshDatabase::class);
+use Modules\Register\Occupancy\WhoLivesWhere;
+use Tests\Support\PolicyFixture;
 
 function myResident(string $level = 'residents', array $person = [], array $login = []): array
 {
@@ -81,8 +80,8 @@ it('ticks and unticks groups, withdrawing a left membership', function () {
     $keep = Group::factory()->create(['name' => 'Gardens']);
     $leave = Group::factory()->create(['name' => 'Compost']);
     $join = Group::factory()->create(['name' => 'Bees']);
-    $kept = GroupMembership::create(['contact_id' => $me->id, 'group_id' => $keep->id]);
-    $left = GroupMembership::create(['contact_id' => $me->id, 'group_id' => $leave->id]);
+    $kept = GroupMembership::forceCreate(['contact_id' => $me->id, 'group_id' => $keep->id]);
+    $left = GroupMembership::forceCreate(['contact_id' => $me->id, 'group_id' => $leave->id]);
     $base = ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => $user->email, 'groups_sent' => 1];
 
     $this->actingAs($user)->get('/me')->assertSee('Gardens')->assertSee('Compost')->assertSee('Bees');
@@ -113,8 +112,12 @@ it('changes the log-in email with the person email, for an officer too, and tell
     Mail::fake();
     [$user, $me] = myResident('finance-team', ['details_confirmed_at' => now()], ['email' => 'old@example.test']);
 
-    $this->actingAs($user)->patch('/me', ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => 'New@Example.test', 'groups_sent' => 1])
-        ->assertSessionHasNoErrors();
+    $this->actingAs($user)->post('/me/email', ['email' => 'New@Example.test', 'current_password' => 'password'])->assertSessionHasNoErrors();
+    Mail::assertSent(ConfirmLoginEmail::class, function ($m) {
+        $this->post(parse_url($m->url, PHP_URL_PATH))->assertRedirect('/me');
+
+        return $m->hasTo('new@example.test');
+    });
 
     expect($user->fresh()->email)->toBe('new@example.test')->and($me->fresh()->email)->toBe('new@example.test');
     Mail::assertSent(LoginEmailChanged::class, fn ($m) => $m->hasTo('old@example.test'));
@@ -165,7 +168,7 @@ it('shows where they live, with no way to change it here', function () {
     Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
 
     $this->actingAs($user)->get('/me')->assertOk()->assertSee('9a')->assertSee('Tenant')
-        ->assertSee('ask the Admin Team in person or by email')->assertDontSee('where_i_live');
+        ->assertSee('ask whoever keeps the register, in person or by email')->assertDontSee('where_i_live');
 });
 
 it('lets a carer open and save the details of someone they look after, and no one else', function () {
@@ -192,7 +195,10 @@ function stayToday(): string
     return now()->timezone('Australia/Sydney')->toDateString();
 }
 
-it('records a house-sitting stay at another house, which the house-sitter can then see', function () {
+// A stay recorded here is the person's word alone, so it no longer opens the lot page (#180): the
+// house-sitter does not see the lot until the owner or the Admin Team records the stay.
+it('records a house-sitting stay at another house, which does not open that lot', function () {
+    PolicyFixture::set('bms-application', ['register.stay_max_months' => '6'], '2016-07-01');
     [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
     $away = stayHousehold();
     $until = now()->timezone('Australia/Sydney')->addDays(20)->toDateString();
@@ -203,7 +209,8 @@ it('records a house-sitting stay at another house, which the house-sitter can th
     $stay = Occupancy::sole();
     expect($stay->role)->toBe('house_sitter')->and($stay->contact_id)->toBe($me->id)->and($stay->household_id)->toBe($away->id)
         ->and($stay->moved_in->toDateString())->toBe(stayToday())->and($stay->expected_until->toDateString())->toBe($until);
-    expect(app(WhoLivesWhere::class)->visibleLotIds($user))->toBe([$away->lot_id]);
+    expect($stay->self_declared)->toBeTrue()->and(app(WhoLivesWhere::class)->visibleLotIds($user))->toBe([]);
+    $this->get("/register/lots/{$away->lot_id}")->assertForbidden();
     $this->get('/me')->assertSee('House-sitter')->assertSee('Staying until about')->assertSee("I've left", false);
     expect(AuditEntry::where('subject_type', Occupancy::class)->where('action', 'create')->count())->toBe(1);
 });
@@ -222,6 +229,7 @@ it('ends a stay with today and raises no final account', function () {
 });
 
 it('refuses a stay as owner or tenant, at your own house, or ending before it starts (422)', function () {
+    PolicyFixture::set('bms-application', ['register.stay_max_months' => '6'], '2016-07-01');
     [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
     $away = stayHousehold();
     $own = stayHousehold('L8', '8a');
@@ -231,7 +239,8 @@ it('refuses a stay as owner or tenant, at your own house, or ending before it st
     foreach (['owner', 'tenant', 'family'] as $role) {
         $this->postJson('/me/stays', ['household_id' => $away->id, 'role' => $role, 'expected_until' => '2099-01-01'])->assertUnprocessable()->assertJsonValidationErrors('role');
     }
-    $this->postJson('/me/stays', ['household_id' => $own->id, 'role' => 'visitor', 'expected_until' => '2099-01-01'])->assertUnprocessable()->assertJsonValidationErrors('household_id');
+    $soon = now()->timezone('Australia/Sydney')->addDays(20)->toDateString();
+    $this->postJson('/me/stays', ['household_id' => $own->id, 'role' => 'visitor', 'expected_until' => $soon])->assertUnprocessable()->assertJsonValidationErrors('household_id');
     $this->postJson('/me/stays', ['household_id' => $away->id, 'role' => 'visitor', 'expected_until' => '2020-01-01'])->assertUnprocessable()->assertJsonValidationErrors('expected_until');
     expect(Occupancy::count())->toBe(1);
 });
@@ -251,7 +260,7 @@ it('says so when the roles owing work hours are not set, and never guesses', fun
     [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
     Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => stayHousehold()->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
 
-    $this->actingAs($user)->get('/me')->assertOk()->assertSee('Work-hours roles are not set yet; ask the Finance Team.')->assertDontSee('responsible for work hours');
+    $this->actingAs($user)->get('/me')->assertOk()->assertSee('Work-hours roles are not set yet; ask whoever looks after the policies.')->assertDontSee('responsible for work hours');
 });
 
 it('answers an htmx request from someone who must welcome with HX-Redirect, not a page', function () {

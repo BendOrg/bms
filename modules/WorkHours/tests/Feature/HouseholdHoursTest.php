@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
@@ -18,19 +17,17 @@ use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\Reports\HouseholdFigures;
 use Modules\WorkHours\Reports\HouseholdHours;
 use Modules\WorkHours\Reports\PersonFigures;
-use Modules\WorkHours\tests\Feature\RulesFixture;
-
-uses(RefreshDatabase::class);
+use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
-    RulesFixture::save(['wh.hours_per_period' => '24', 'wh.roles_owing' => 'owner,tenant,family']);
+    WorkHoursRulesFixture::save(['wh.hours_per_period' => '24', 'wh.roles_owing' => 'owner,tenant,family']);
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 
 /** The rules from 1 January 2027 on, with these changes. Call it before hhPeriod(). */
 function hhRules(array $overrides): void
 {
-    RulesFixture::save(['wh.hours_per_period' => '24', 'wh.roles_owing' => 'owner,tenant,family'] + $overrides, '2027-01-01');
+    WorkHoursRulesFixture::save(['wh.hours_per_period' => '24', 'wh.roles_owing' => 'owner,tenant,family'] + $overrides, '2027-01-01');
 }
 
 function hhPeriod(): Period
@@ -155,6 +152,18 @@ it('gives a house-sitter nothing', function () {
     hhLives($sitter, $back, 'house_sitter', '2027-01-05');
 
     expect(app(HouseholdHours::class)->for(hhPeriod(), $sitter))->toBe([]);
+});
+
+it('gives an "other" stay with an expected end nothing, but an "other" home its household (#180)', function () {
+    [, , $back] = hhScene();
+    $stayer = hhPerson('Olga');
+    Occupancy::factory()->create(['contact_id' => $stayer->id, 'household_id' => $back->id, 'role' => 'other', 'moved_in' => '2027-01-05', 'expected_until' => '2027-03-01']);
+    $living = hhPerson('Otto');
+    hhLives($living, $back, 'other', '2027-01-05');
+
+    expect(app(HouseholdHours::class)->for(hhPeriod(), $stayer))->toBe([])
+        ->and(app(HouseholdHours::class)->for(hhPeriod(), $stayer, $back->lot_id))->toBe([])
+        ->and(array_keys(hhFigures($living)))->toBe(['Back']);
 });
 
 it('leaves lines with nothing owed and nothing done out of the people, but keeps the household', function () {

@@ -5,8 +5,11 @@ namespace Modules\WorkHours\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Values\Hours;
+use Modules\WorkHours\Board\JobState;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Obligations\ObligationCalculator;
@@ -18,7 +21,7 @@ use Modules\WorkHours\Reports\PeriodEntries;
 
 class MyHoursController extends Controller
 {
-    public function __invoke(Request $request, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, HouseholdHours $householdHours)
+    public function __invoke(Request $request, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, HouseholdHours $householdHours): View
     {
         $viewer = $request->user();
         $person = $this->whose($request, $viewer);
@@ -33,7 +36,7 @@ class MyHoursController extends Controller
         $owed = (new ObligationCalculator($rules))->myHours($facts, $person->id);
 
         $done = (float) ($facts->hoursDone[$person->id] ?? 0.0);
-        $left = max(0.0, round($owed->hours - $done, 2));
+        $left = Hours::fromFloat($owed->hours)->minus(Hours::fromFloat($done))->atLeastZero()->toFloat();
 
         // Withdrawn entries stay in the list, struck through.
         $entries = PeriodEntries::countsIn(Entry::query(), $period)
@@ -50,9 +53,9 @@ class MyHoursController extends Controller
         $jobs = null;
         // A leaving user cannot take a job, so is not pointed at the board.
         if ($left > 0 && ! $viewer->isLeavingUser()) {
-            $open = BoardJob::query()->live()->where('state', 'open')->get();
+            $open = BoardJob::query()->live()->where('state', JobState::Open)->get();
             if ($open->isNotEmpty()) {
-                $jobs = ['count' => $open->count(), 'hours' => round((float) $open->sum('est_hours'), 2)];
+                $jobs = ['count' => $open->count(), 'hours' => Hours::sum($open->map(fn (BoardJob $job): Hours => Hours::fromFloat((float) $job->est_hours)))->toFloat()];
             }
         }
 

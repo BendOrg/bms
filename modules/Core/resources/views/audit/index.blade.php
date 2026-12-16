@@ -2,32 +2,43 @@
 @section('title', 'Audit trail')
 @section('content')
     <x-page-heading>Audit trail</x-page-heading>
-    <p class="mb-4 text-sm text-bend-soft">Every change in BMS is written here and never altered. The chain is checked each time this page opens.</p>
+    <x-help class="mb-4">Every change in BMS is written here. BMS never changes or removes an entry; only a confirmed data removal blanks the removed person's details in it. Each entry carries a fingerprint made from its content and the fingerprint of the entry before it. Each time this page opens, BMS checks the entries written since the last check: that none is missing and that each still matches its fingerprint. This shows the trail hangs together, not who wrote it: someone with access to the database could rewrite an entry and every fingerprint after it.
+        @if ($wholeCheck === null)
+            No check of the whole chain has run yet.
+        @elseif ($wholeCheck['intact'])
+            The last check of the whole chain, on {{ $wholeCheck['at'] }}, found it intact.
+        @else
+            The last check of the whole chain, on {{ $wholeCheck['at'] }}, found it broken, so this page checks the whole chain each time it opens.
+        @endif
+        <a href="{{ route('core.audit.index', [], false) }}?check=whole" data-check-whole>Check the whole chain now</a></x-help>
     @if ($chain->intact)
         <p class="mb-4"><x-badge kind="signed" class="whitespace-normal break-all">{{ $line }}</x-badge></p>
     @else
-        <p class="mb-4 rounded bg-red-50 px-3 py-2 text-sm font-medium text-red-800">{{ $line }}</p>
+        <p class="mb-4 rounded bg-error-surface px-3 py-2 text-sm font-medium text-error-ink">{{ $line }}</p>
+    @endif
+    @if ($wipes !== null)
+        <p class="mb-4 rounded bg-error-surface px-3 py-2 text-sm font-medium text-error-ink" data-wipes-without-removal>{{ $wipes }}</p>
     @endif
 
-    <x-card tone="amber" padding="sm" class="mb-4"><form method="GET" action="/audit" class="flex flex-wrap items-end gap-3 text-sm">
-        <x-input label="From" type="date" name="from" :value="$filters['from']" />
-        <x-input label="To" type="date" name="to" :value="$filters['to']" />
-        <x-input label="Module" type="select" name="module">
+    <x-card tone="amber" padding="sm" class="mb-4"><form method="GET" action="{{ route('core.audit.index', [], false) }}" class="flex flex-wrap items-end gap-3 text-sm">
+        <x-field label="From" type="date" name="from" :value="$filters['from']" :error="null" :old="false" />
+        <x-field label="To" type="date" name="to" :value="$filters['to']" :error="null" :old="false" />
+        <x-field label="Module" type="select" name="module" :error="null">
                 <option value="">All</option>
                 @foreach ($modules as $module)
                     <option value="{{ $module }}" @selected($filters['module'] === $module)>{{ $module }}</option>
                 @endforeach
-            </x-input>
-        <x-input label="Person" type="select" name="user">
+            </x-field>
+        <x-field label="Person" type="select" name="user" :error="null">
                 <option value="">Anyone</option>
                 @foreach ($people as $person)
                     <option value="{{ $person->id }}" @selected($filters['user'] === (string) $person->id)>{{ $person->name }}</option>
                 @endforeach
-            </x-input>
-        <x-input label="Words" type="search" name="q" :value="$filters['q']" />
+            </x-field>
+        <x-field label="Words" type="search" name="q" :value="$filters['q']" :error="null" :old="false" />
         <x-button>Filter</x-button>
-        <a href="/audit" class="px-2 py-1">Clear</a>
-        <a href="/audit.csv?{{ http_build_query(array_filter($filters, fn ($v) => $v !== '')) }}" class="ml-auto rounded-lg border border-bend-teal px-3 py-1.5 font-semibold text-bend-teal no-underline hover:bg-bend-teal-light">Download CSV</a>
+        <a href="{{ route('core.audit.index', [], false) }}" class="px-2 py-1">Clear</a>
+        <x-button :href="route('core.audit.csv', [], false).'?'.http_build_query(array_filter($filters, fn ($v) => $v !== ''))" variant="secondary" class="ml-auto">Download CSV</x-button>
     </form></x-card>
 
     <x-table>
@@ -55,7 +66,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="6" class="text-bend-soft">No entries match.</td></tr>
+                <x-empty colspan="6">No entries match.</x-empty>
             @endforelse
         </tbody>
     </x-table>

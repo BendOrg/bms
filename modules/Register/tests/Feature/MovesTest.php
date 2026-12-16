@@ -1,16 +1,13 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Register\Moves;
+use Modules\Register\Occupancy\Moves;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 beforeEach(function () {
     PolicyFixture::set('work-contributions', ['wh.roles_owing' => 'owner,tenant,family'], '2020-01-01');
@@ -87,4 +84,57 @@ it('withdraws a stay with its open final account', function () {
         ->and($withdrawn->fresh()->withdrawal_reason)->toBe('Entered by mistake')
         ->and($final->withdrawn_at)->not->toBeNull()
         ->and($final->withdrawal_reason)->toBe('Entered by mistake');
+});
+
+/** The error keys and messages a move-in throws, or [] when it goes through. */
+function mvErrors(Household $household, array $data, bool $confirmed = false): array
+{
+    try {
+        app(Moves::class)->moveIn($household, $data, $confirmed);
+
+        return [];
+    } catch (ValidationException $e) {
+        return $e->errors();
+    }
+}
+
+it('refuses a back-dated home that overlaps an ended home elsewhere (#185)', function () {
+    $person = Contact::factory()->create(['first_name' => 'Pat', 'last_name' => 'Mover']);
+    $earlier = Occupancy::factory()->create(['contact_id' => $person->id, 'role' => 'tenant', 'moved_in' => '2020-01-01', 'moved_out' => '2023-01-01']);
+    $household = Household::factory()->create();
+
+    expect(mvErrors($household, ['contact_id' => $person->id, 'role' => 'tenant', 'moved_in' => '2022-06-01'], true))
+        ->toHaveKey('contact_id');
+    expect(mvErrors($household, ['contact_id' => $person->id, 'role' => 'tenant', 'moved_in' => '2023-01-01']))->toBe([]);
+    expect(Occupancy::query()->where('contact_id', $person->id)->count())->toBe(2)
+        ->and($earlier->fresh()->moved_out->toDateString())->toBe('2023-01-01');
+});
+
+it('refuses a back-dated home that overlaps a later ended home elsewhere (#185)', function () {
+    $person = Contact::factory()->create();
+    Occupancy::factory()->create(['contact_id' => $person->id, 'role' => 'tenant', 'moved_in' => '2024-01-01', 'moved_out' => '2025-01-01']);
+
+    expect(mvErrors(Household::factory()->create(), ['contact_id' => $person->id, 'role' => 'tenant', 'moved_in' => '2019-01-01']))
+        ->toHaveKey('contact_id');
+});
+
+it('lets a stay overlap a home elsewhere, but nothing overlap within the same household (#185)', function () {
+    $person = Contact::factory()->create();
+    $household = Household::factory()->create();
+    Occupancy::factory()->create(['contact_id' => $person->id, 'role' => 'tenant', 'moved_in' => '2020-01-01', 'moved_out' => '2023-01-01']);
+    Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $household->id, 'role' => 'visitor', 'moved_in' => '2024-01-01', 'expected_until' => '2024-02-01', 'moved_out' => '2024-02-01']);
+
+    // A visit elsewhere during the home is fine.
+    expect(mvErrors(Household::factory()->create(), ['contact_id' => $person->id, 'role' => 'visitor', 'moved_in' => '2021-01-01', 'expected_until' => '2021-02-01']))->toBe([]);
+    // In the household of the earlier visit, a home from before its end overlaps it.
+    expect(mvErrors($household, ['contact_id' => $person->id, 'role' => 'tenant', 'moved_in' => '2023-06-01']))->toHaveKey('contact_id');
+    expect(mvErrors($household, ['contact_id' => $person->id, 'role' => 'tenant', 'moved_in' => '2024-02-01']))->toBe([]);
+});
+
+it('ignores withdrawn stays when checking overlaps (#185)', function () {
+    $person = Contact::factory()->create();
+    Occupancy::factory()->create(['contact_id' => $person->id, 'role' => 'tenant', 'moved_in' => '2020-01-01', 'moved_out' => '2023-01-01'])
+        ->withdraw('Entered by mistake');
+
+    expect(mvErrors(Household::factory()->create(), ['contact_id' => $person->id, 'role' => 'tenant', 'moved_in' => '2021-01-01']))->toBe([]);
 });

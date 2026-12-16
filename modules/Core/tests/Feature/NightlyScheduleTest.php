@@ -69,6 +69,19 @@ it('mails the operations address when any nightly job fails', function () {
     Mail::assertSent(NightlyJobFailed::class, fn ($mail) => $mail->hasTo('ops@example.test') && $mail->hasTo('second@example.test'));
 });
 
+it('has no scheduled job without a failure mail but the minutely queue worker', function () {
+    // The worker runs every minute and fails jobs into failed_jobs rather than exiting non-zero; a mail per
+    // minute would bury the operations address. Every other scheduled job is nightly, and the test above
+    // shows each nightly job mails on failure, so a new job added outside the nightly list fails here.
+    $others = collect(app(Schedule::class)->events())
+        ->reject(fn (Event $e) => $e->expression !== '* * * * *')
+        ->map(fn (Event $e) => preg_replace('/^.*artisan\'?\s+/', '', $e->command))
+        ->values()->all();
+
+    expect($others)->toHaveCount(1)
+        ->and($others[0])->toStartWith('queue:work ');
+});
+
 it('sends nothing when a nightly job succeeds', function () {
     Mail::fake();
     config(['bms.ops_email' => ['ops@example.test']]);

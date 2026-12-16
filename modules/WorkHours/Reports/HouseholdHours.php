@@ -3,16 +3,13 @@
 namespace Modules\WorkHours\Reports;
 
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
-use Modules\Register\Models\Household;
-use Modules\Register\Models\LotOwner;
-use Modules\Register\Models\Occupancy;
+use Modules\Core\Values\Hours;
+use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Obligations\Facts\LotFact;
 use Modules\WorkHours\Obligations\Facts\OwnershipFact;
-use Modules\WorkHours\Obligations\Facts\StayFact;
 use Modules\WorkHours\Obligations\ObligationCalculator;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
@@ -35,6 +32,7 @@ class HouseholdHours
         private readonly PeriodCalendar $calendar,
         private readonly PeriodFactsReader $reader,
         private readonly PolicySettings $settings,
+        private readonly RegisterReader $register,
     ) {}
 
     /** @return list<HouseholdFigures> in lot order, each lot's households by label, its vacant share last */
@@ -101,7 +99,7 @@ class HouseholdHours
         }
 
         $householdIds = array_merge([], ...array_map(fn (array $shown): array => array_column($shown['households'], 'id'), $shownLots));
-        $labels = $householdIds === [] ? [] : Household::query()->whereIn('id', $householdIds)->pluck('label', 'id')->all();
+        $labels = $this->register->householdLabels($householdIds);
         $label = fn (int $householdId): string => (string) ($labels[$householdId] ?? '');
 
         $figures = [];
@@ -141,19 +139,17 @@ class HouseholdHours
         if (! $ownOnly && Gate::forUser($viewer)->allows('view-wh-reports')) {
             return true;
         }
-        $start = $period->start->toDateString();
-        $end = $period->end->toDateString();
+        if ($this->register->ownershipsBetween($period->start, $period->end, [$lotId], $viewer->id) !== []) {
+            return true;
+        }
+        $lotHouseholds = $this->register->households([$lotId]);
+        foreach ($this->register->homesBetween($viewer->id, $period->start, $period->end) as $home) {
+            if (isset($lotHouseholds[$home->householdId])) {
+                return true;
+            }
+        }
 
-        return LotOwner::current()->where('lot_id', $lotId)->where('contact_id', $viewer->id)
-            ->where('owned_from', '<=', $end)
-            ->where(fn (Builder $q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $start))
-            ->exists()
-            || Occupancy::current()->where('contact_id', $viewer->id)
-                ->whereNotIn('role', Occupancy::TEMPORARY)
-                ->whereIn('household_id', Household::current()->where('lot_id', $lotId)->select('id'))
-                ->where('moved_in', '<=', $end)
-                ->where(fn (Builder $q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $start))
-                ->exists();
+        return false;
     }
 
     /** @return array<int, true> the lots the person owned at some point in the period */
@@ -170,16 +166,18 @@ class HouseholdHours
         return $owns;
     }
 
-    /** @return array<int, true> the households the person made their home in at some point in the period (not a visit or a house-sit) */
+    /**
+     * The households the person made their home in at some point in the period: not a stay, as the register
+     * decides, so an "other" with an expected end is a stay too. Read from the register rather than the facts, which
+     * do not carry the expected end; only households in the facts can be shown, so a withdrawn one adds nothing.
+     *
+     * @return array<int, true>
+     */
     private function homes(PeriodFacts $facts, int $personId): array
     {
         $homes = [];
-        foreach ($facts->stays as $stay) {
-            /** @var StayFact $stay */
-            if ($stay->personId === $personId && ! in_array($stay->role, Occupancy::TEMPORARY, true)
-                && $this->overlaps($facts->period, $stay->from, $stay->to)) {
-                $homes[$stay->householdId] = true;
-            }
+        foreach ($this->register->homesBetween($personId, $facts->period->start, $facts->period->end) as $home) {
+            $homes[$home->householdId] = true;
         }
 
         return $homes;
@@ -197,12 +195,12 @@ class HouseholdHours
 
     private function left(float $owed, float $done): float
     {
-        return max(0.0, round($owed - $done, 2));
+        return Hours::fromFloat($owed)->minus(Hours::fromFloat($done))->atLeastZero()->toFloat();
     }
 
     /** @param list<PersonFigures> $people */
     private function sum(array $people, string $field): float
     {
-        return round(array_sum(array_map(fn (PersonFigures $p): float => $p->{$field}, $people)), 2);
+        return Hours::sum(array_map(fn (PersonFigures $p): Hours => Hours::fromFloat($p->{$field}), $people))->toFloat();
     }
 }

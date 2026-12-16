@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\AccessGroup;
@@ -13,8 +12,6 @@ use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));

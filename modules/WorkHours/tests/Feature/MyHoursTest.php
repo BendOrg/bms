@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Access\LoginKind;
@@ -16,13 +15,11 @@ use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
-use Modules\WorkHours\tests\Feature\RulesFixture;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
+use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
-    RulesFixture::save(['wh.hours_per_period' => '24']);
+    WorkHoursRulesFixture::save(['wh.hours_per_period' => '24']);
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 
@@ -219,9 +216,10 @@ it('shows an earlier period with that period figures', function () {
 
 it('shows a former owner the sold lot in the period they owned it and not after', function () {
     [$olive] = mhHouseholds('2026-09-30');
-    Occupancy::query()->where('contact_id', $olive->id)->delete();
+    // Straight to the tables: audited models refuse bulk writes and deletes (#169).
+    DB::table((new Occupancy)->getTable())->where('contact_id', $olive->id)->delete();
     $viewer = Contact::factory()->inGroup('residents')->create(['details_confirmed_at' => now()]);
-    LotOwner::query()->where('contact_id', $olive->id)->update(['contact_id' => $viewer->id]);
+    DB::table((new LotOwner)->getTable())->where('contact_id', $olive->id)->update(['contact_id' => $viewer->id]);
 
     $this->actingAs($viewer)->get('/work-hours?period=2026-07-01')
         ->assertOk()->assertSee('Households')->assertSee('Lot 19');

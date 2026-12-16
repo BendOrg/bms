@@ -1,11 +1,8 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\IpBlock;
 use Modules\Core\Models\ModuleSwitch;
-
-uses(RefreshDatabase::class);
 
 function menu_page(string $level)
 {
@@ -14,7 +11,7 @@ function menu_page(string $level)
 
 function block_an_address(): void
 {
-    IpBlock::query()->create(['ip_address' => '203.0.113.9', 'failures' => 10, 'blocked_until' => now()->addDay()]);
+    IpBlock::query()->forceCreate(['ip_address' => '203.0.113.9', 'failures' => 10, 'blocked_until' => now()->addDay()]);
 }
 
 it('shows a treasurer Admin with policies, audit trail, modules and blocked addresses', function () {

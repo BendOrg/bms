@@ -1,0 +1,90 @@
+# Release notes
+
+One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
+
+## The owner of each personal slot in the fingerprint (#175)
+
+From this release the fingerprint of an audit entry covers who each personal slot belongs to. The formula changed outright, so a trail written before it no longer checks: the *Audit trail* page and `bms:audit-check` report it broken at its first entry with personal text. After the deploy, run "reset staging data" on staging (see "Resetting staging data"), and rebuild a local database with `sail artisan migrate:fresh --seed`. Production holds no trail yet, so it needs nothing.
+
+`bms:audit-check` now also lists personal text wiped from the trail without a confirmed removal of the person it belongs to, and exits 1 when there is any.
+
+## Ops alerts and frozen migrations (#236, #242)
+
+Set `BMS_OPS_EMAIL` in the `.env` of staging and production, if it is not there yet, and rebuild the config cache. From this release the Admin pages warn everyone on them when no backup has succeeded for 36 hours. A deploy takes a backup, so the warning should not show after it; if it does, the backup is failing (see "Backups" in `docs/operations.md`).
+
+From this release the migrations that exist are frozen: `tests/Support/released-migrations.sha256` lists them with their SHA-256, and a test fails when one of them changes. Change the schema with a new migration instead (`CONTRIBUTING.md`).
+
+## Deploying the configuration check (#241)
+
+From the deploy that carries #241, every deploy runs `bms:check-config` before it brings the site back up, and stays in maintenance mode if the server's `.env` is unsafe. On staging, the hardening settings (secure and encrypted sessions, the mail host, the log stack and level) only print a warning in the deploy log; debug pages, a missing `APP_KEY`, a plain-HTTP `APP_URL`, a wrong `APP_ENV` or bad Turnstile keys still keep it down. On production every problem keeps the site down. Older `.env` files were copied from a template with development values, so check staging's (and production's, before the release into `main`) first, over SSH:
+
+```bash
+cd ~/bms-staging.bend.org.au
+grep -E '^(APP_ENV|APP_DEBUG|APP_URL|LOG_STACK|LOG_LEVEL|SESSION_ENCRYPT|SESSION_SECURE_COOKIE|MAIL_HOST)=' .env
+```
+
+`SESSION_ENCRYPT=false` and `LOG_STACK=single` came from the old template; change them to `true` and `daily`, and add `LOG_DAILY_DAYS=30`. Turning on session encryption logs everyone out once. Rebuild the config cache afterwards (see "Changing `.env` on a running site"). The command itself arrives with the release, so the first time you can run it is after that deploy; if it fails there, the deploy's answer lists what to change.
+
+## The migration baseline (#174)
+
+Before go-live we squashed every module's migrations into a baseline: Core `2026_12_16_0001xx`, Register `0002xx`, Work hours `0003xx`, after Laravel's own `0001_01_01_00000x` cache and jobs tables. A new database gets exactly the schema the old migrations made, less four things we dropped on purpose: the unused `policy_settings` table, the always-empty `actor_name`, `actor_email` and `ip` of `audit_entries`, and `contacts.email_verified_at`. It also gets an index on `audit_entries.user_id`. Migrations after the baseline use real `make:migration` timestamps.
+
+Staging (and a developer's local database) was built by the old migrations, which stay recorded in its `migrations` table. The first migration of the baseline, `take_over_older_schema`, sees them there, makes the four drops and adds the index, and every baseline migration after it finds its tables already there and leaves them as they are. So the deploy that brings the baseline needs nothing by hand, and the audit trail keeps its fingerprints. The old names stay in the `migrations` table; `migrate:status` lists only files, so they do not show.
+
+The take-over changes nothing and fails, and the deploy then switches back to the old release (nothing was migrated), when only part of the old migrations ran or when an audit entry still holds a name, email or IP in the dropped columns (an entry from before personal slots). Then run "reset staging data" (see "Resetting staging data") and run the deploy again; on a local database run `sail artisan migrate:fresh --seed`.
+
+## Deploying the log-in hardening (#78)
+
+Before the deploy that carries #78, add `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` to the environment's `.env`, or every log-in is refused with an error naming the missing key. On staging, Cloudflare's test keys from `.env.example` will do until real ones exist. Add `BMS_IP_WHITELIST` if some addresses must never be blocked. It also lifts the limit of 5 "Forgot your password?" requests an hour from one address.
+
+The rules it brought, and how to lift a block, are in "Blocked addresses" in `docs/operations.md`.
+
+## Deploying the Core phase
+
+The Core phase adds log-ins, invitations by email and the scheduler. Staging needs three things in place before the deploy that carries it, and three checks after.
+
+Before the deploy:
+
+1. Add `SEED_PASSWORD` to the staging `.env` (at least 12 characters, made up, not a real password; see "Resetting staging data").
+2. Add the mail settings to the staging `.env`. The shape is `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT=465`, `MAIL_SCHEME=smtps`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`; the values come from the mailbox as step 4 of "Setting up a new environment" describes.
+3. Add the staging scheduler cron line from "The scheduler cron job".
+
+After the deploy:
+
+1. Run *Reset staging data* (see "Resetting staging data").
+2. Log in once as each starter group's made-up user, using `<group key>@example.test` (for example `finance-team@example.test`) and `SEED_PASSWORD`.
+3. Check once that the log-in throttle sees each visitor's real IP address, as "Visitor addresses and proxies" describes.
+
+## Releasing the contacts rebuild
+
+Contacts replace the log-ins, people and organisations tables. We rewrote the existing migrations instead of adding conversion migrations, so no data carries over and every environment is rebuilt from scratch.
+
+After this release reaches staging, run the staging reset (see "Resetting staging data"). Staging then holds the seven starter access groups, the seven made-up log-ins from `CoreSeeder` (one per starter group, Finance Team's also a system admin) and the made-up first versions of the two settings policies, as above. The reset does not run `DemoSeeder`, so the register and work hours are empty and there is no Electricity Agreement.
+
+The production steps that followed it are now "The first log-in on production" in `docs/operations.md`.
+
+## The staging reset and the self-updating cron script
+
+The cron script on the server updates itself from the release at every deploy (step 10 of "What a deploy does"), so no hand copy is needed: the first deploy that contains the reset code installs it, and the reset works from the next minute.
+
+## Cleaning up after the failed first FTP upload
+
+The first deploy on staging used the old file-by-file upload and stopped part way, which left a partial copy of the app in the app root. The new layout does not use any of it, and the first archive deploy moves `public/` aside by itself. After that deploy is green, delete the leftovers by hand over SSH or in the cPanel file manager. Keep `.env`, `storage/`, `deploy-queue/`, `scripts/`, `releases/`, `current` and the `public` link. Delete these if they are there:
+
+Each command runs only if the `cd` worked, so a typo in the folder name cannot delete anything in your home folder.
+
+```bash
+cd ~/bms-staging.bend.org.au && ls -la    # check what is there first
+cd ~/bms-staging.bend.org.au && rm -rf app bootstrap config database resources routes vendor
+cd ~/bms-staging.bend.org.au && rm -f artisan composer.json composer.lock package.json package-lock.json \
+      phpunit.xml vite.config.ts tsconfig.json compose.yaml README.md CLAUDE.md \
+      .editorconfig .npmrc .ftp-deploy-sync-state.json
+```
+
+Once the site has worked for a while, also delete `public.pre-release-<timestamp>`. Look inside it first: if cPanel put anything of its own there (for example `.well-known/` or `cgi-bin/`), decide whether you still need it.
+
+## Moving staging to the archive deploy (#51)
+
+We first uploaded changed files one at a time, but the first deploy has to send about ten thousand files in `vendor/`, and the FTP server closed the connection after 39 minutes. So the workflow now packs the whole release into one archive of about 5 MB, which goes up in a minute or so, and the server unpacks it next to the live release and switches over.
+
+Staging still had the older cron script from before the archive deploy, which did not know the `request-deploy` file and would never answer. The new script was copied from the `feature/51-archive-deploy` branch to `~/bms-staging.bend.org.au/scripts/cron-deploy.sh` by hand **before** that pull request was merged: the merge into `develop` itself started the deploy, and the server had to run the new script already. The new script ignores everything the old protocol left behind.

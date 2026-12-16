@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -11,8 +10,6 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\ModuleSwitch;
 use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleRegistry;
-
-uses(RefreshDatabase::class);
 
 function testModule(): ModuleRegistry
 {
@@ -30,7 +27,7 @@ it('treats a module with no switch as on', function () {
     $registry = testModule();
 
     expect($registry->isOn('test'))->toBeTrue()
-        ->and($registry->isOn('no-such-module'))->toBeTrue();
+        ->and(fn () => $registry->isOn('no-such-module'))->toThrow(LogicException::class);
 });
 
 it('lets the newest switch decide', function () {
@@ -76,7 +73,7 @@ it('never edits or deletes a switch', function () {
     $switch = testModule()->switchTo('test', false, 'Why');
 
     expect(fn () => $switch->delete())->toThrow(LogicException::class)
-        ->and(fn () => $switch->update(['state' => 'on']))->toThrow(LogicException::class);
+        ->and(fn () => $switch->forceFill(['state' => 'on'])->save())->toThrow(LogicException::class);
 });
 
 it("refuses an off module's abilities and leaves others alone", function () {

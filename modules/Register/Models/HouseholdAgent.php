@@ -4,7 +4,6 @@ namespace Modules\Register\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
 
@@ -15,15 +14,16 @@ use Modules\Core\Models\Contact;
  */
 class HouseholdAgent extends Model
 {
-    use NeverDeleted, RecordsAudit {
+    use RecordsAudit {
         RecordsAudit::auditSummary as private defaultAuditSummary;
     }
 
     protected $table = 'household_agents';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'register';
+
+    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    protected array $auditSafe = ['withdrawal_reason'];
 
     protected function casts(): array
     {

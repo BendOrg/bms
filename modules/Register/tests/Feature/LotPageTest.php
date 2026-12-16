@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\AuditEntry;
@@ -13,12 +12,10 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\PolicySignature;
-use Modules\Register\Register\PolicySignatures;
+use Modules\Register\Signatures\PolicySignatures;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
-use Modules\WorkHours\tests\Feature\RulesFixture;
-
-uses(RefreshDatabase::class);
+use Tests\Support\WorkHoursRulesFixture;
 
 function lotUser(string $level): Contact
 {
@@ -460,7 +457,7 @@ it('refuses a lot without a first household or with no registered households (#7
 
 function hoursScene(): array
 {
-    RulesFixture::save(['wh.hours_per_period' => '24', 'wh.roles_owing' => 'owner,tenant,family']);
+    WorkHoursRulesFixture::save(['wh.hours_per_period' => '24', 'wh.roles_owing' => 'owner,tenant,family']);
     test()->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
     $lot = Lot::factory()->create(['lot_no' => '19']);
     $people = [];
@@ -525,14 +522,14 @@ it('shows no work hours line when the hours setting is malformed (#121)', functi
     $owner = Contact::factory()->inGroup('residents')->create();
     Occupancy::factory()->create(['contact_id' => $owner->id, 'household_id' => $household->id, 'role' => 'owner', 'moved_in' => '2020-01-01', 'moved_out' => null]);
     LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $owner->id, 'owned_from' => '2015-01-01']);
-    RulesFixture::save(['wh.hours_per_period' => $value]);
+    WorkHoursRulesFixture::save(['wh.hours_per_period' => $value]);
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
     test()->actingAs($owner);
     $this->get("/register/lots/{$lot->id}")->assertOk()->assertDontSee('so far:')->assertDontSee('Earlier periods on My hours');
 })->with(['empty' => [''], 'not a number' => ['abc']]);
 
 it('shows an owner the vacant lot share and a tenant not (#121)', function () {
-    RulesFixture::save(['wh.hours_per_period' => '24', 'wh.roles_owing' => 'owner,tenant,family']);
+    WorkHoursRulesFixture::save(['wh.hours_per_period' => '24', 'wh.roles_owing' => 'owner,tenant,family']);
     test()->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
     $lot = Lot::factory()->create(['lot_no' => '23']);
     $household = Household::factory()->create(['lot_id' => $lot->id, 'label' => 'Main']);
@@ -589,4 +586,26 @@ it('reads the work hours once for a viewer who sees them (#121)', function () {
 
     $reads = factsReads(fn () => $this->get("/register/lots/{$lot->id}")->assertOk()->assertSee('>Work hours</dt>', false));
     expect($reads)->toBe(1);
+});
+
+it('shows a resident only current and upcoming owners and stays, and no lot notes; an officer sees it all (#192)', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+    $lot = Lot::factory()->create(['notes' => 'Made-up officer note about the lot']);
+    $household = Household::factory()->create(['lot_id' => $lot->id]);
+    $named = fn (string $first) => Contact::factory()->create(['first_name' => $first, 'last_name' => 'Madeup']);
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $named('Formerowner')->id, 'owned_from' => '2010-01-01', 'owned_to' => '2020-01-01']);
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $named('Nowowner')->id, 'owned_from' => '2020-01-01']);
+    Occupancy::factory()->create(['household_id' => $household->id, 'contact_id' => $named('Formertenant')->id, 'role' => 'tenant', 'moved_in' => '2015-01-01', 'moved_out' => '2019-01-01']);
+    Occupancy::factory()->create(['household_id' => $household->id, 'contact_id' => $named('Comingtenant')->id, 'role' => 'tenant', 'moved_in' => '2027-03-01']);
+    $resident = Contact::factory()->inGroup('residents')->create(['first_name' => 'Nowtenant', 'last_name' => 'Madeup']);
+    Occupancy::factory()->create(['household_id' => $household->id, 'contact_id' => $resident->id, 'role' => 'tenant', 'moved_in' => '2024-01-01']);
+
+    $this->actingAs($resident)->get("/register/lots/{$lot->id}")->assertOk()
+        ->assertSee('Nowowner')->assertSee('Nowtenant')->assertSee('Comingtenant')
+        ->assertDontSee('Formerowner')->assertDontSee('Formertenant')
+        ->assertDontSee('Made-up officer note about the lot');
+
+    lotUser('admin-team');
+    $this->get("/register/lots/{$lot->id}")->assertOk()
+        ->assertSee('Formerowner')->assertSee('Formertenant')->assertSee('Made-up officer note about the lot');
 });

@@ -3,25 +3,24 @@
 namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 
+/** The NA Roll (view-roll). */
 class RollController extends Controller
 {
     /** The NA Roll: each lot with its owners and tenants as they stand today, and where to write to each. */
-    public function index()
+    public function index(): View
     {
-        Gate::authorize('view-roll');
         $today = now()->timezone('Australia/Sydney')->toDateString();
 
         $lots = Lot::current()->get()->sortBy('lot_no', SORT_NATURAL)->values();
 
         $owners = LotOwner::current()
             ->whereIn('lot_id', $lots->pluck('id'))
-            ->where('owned_from', '<=', $today)
-            ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $today))
+            ->owningOn($today)
             ->with(['contact', 'agency'])->orderBy('owned_from')->orderBy('id')->get()
             ->groupBy('lot_id');
 
@@ -41,7 +40,6 @@ class RollController extends Controller
             'bendHomes' => Occupancy::bendHomesOf(
                 $owners->flatten()->pluck('contact_id')->merge($tenants->flatten()->pluck('contact_id'))->unique()
             ),
-            'printedOn' => now()->timezone('Australia/Sydney')->format('j M Y'),
         ]);
     }
 }

@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
 use Modules\Core\Privacy\Blocker;
 use Modules\Core\Privacy\PersonalDataRegistry;
@@ -10,13 +9,11 @@ use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\OwnerChange;
-use Modules\Register\Register\Agencies;
-use Modules\Register\Register\Moves;
+use Modules\Register\Occupancy\Agencies;
+use Modules\Register\Occupancy\Moves;
 use Tests\Support\PolicyFixture;
 
-uses(RefreshDatabase::class);
-
-const AG_REFUSED = 'Other lots use this agency. Ask the Admin Team to change its details.';
+const AG_REFUSED = 'Other lots or owners use this agency. Ask whoever keeps the register to change its details.';
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-03-01 10:00', 'Australia/Sydney'));
@@ -208,6 +205,43 @@ it('lets owners set the agent of an ownership on their lot', function () {
 
     expect(LotOwner::find($ownership->id)->agent_contact_id)->toBe($agency->id)
         ->and(OwnerChange::query()->where('kind', 'owner_agent')->exists())->toBeTrue();
+});
+
+it('refuses an owner setting a co-owner\'s agent, or a buyer\'s ownership entered ahead (#184)', function () {
+    $agency = agLinked('Bellingen Realty');
+    $coOwner = LotOwner::factory()->create(['lot_id' => $this->lot->id, 'owned_from' => '2021-01-01']);
+    $buyer = LotOwner::factory()->create(['lot_id' => $this->lot->id, 'owned_from' => '2027-06-01']);
+    $this->actingAs($this->owner);
+
+    foreach ([$coOwner, $buyer] as $ownership) {
+        $this->post("/my-lots/{$this->lot->id}/lot-owners/{$ownership->id}/agent", ['agency' => (string) $agency->id])->assertNotFound();
+        $this->post("/my-lots/{$this->lot->id}/lot-owners/{$ownership->id}/agent", [
+            'agency' => 'new', 'agency_name' => 'My Realty', 'agency_service_address' => '1 Somewhere St',
+        ])->assertNotFound();
+        expect($ownership->fresh()->agent_contact_id)->toBeNull();
+    }
+    expect(Contact::query()->where('organisation_name', 'My Realty')->exists())->toBeFalse()
+        ->and(OwnerChange::query()->exists())->toBeFalse();
+
+    // The page offers the dialog on the owner's own card only.
+    $this->get("/register/lots/{$this->lot->id}")->assertOk()
+        ->assertDontSee("/my-lots/{$this->lot->id}/lot-owners/{$coOwner->id}/agent", false)
+        ->assertSee("/my-lots/{$this->lot->id}/lot-owners/".LotOwner::query()->where('contact_id', $this->owner->id)->value('id').'/agent', false);
+});
+
+it('refuses an owner editing a co-owner\'s agent, or an agency that owns a lot (#184)', function () {
+    $coAgency = agAgency('Co Realty');
+    LotOwner::factory()->create(['lot_id' => $this->lot->id, 'owned_from' => '2021-01-01', 'agent_contact_id' => $coAgency->id]);
+    $owning = agLinked('Owning Pty Ltd');
+    LotOwner::factory()->create(['contact_id' => $owning->id, 'owned_from' => '2020-01-01']);
+    $this->actingAs($this->owner);
+
+    foreach ([$coAgency, $owning] as $agency) {
+        $this->post("/my-lots/{$this->lot->id}/agencies/{$agency->id}", [
+            'agency_name' => 'Renamed', 'agency_service_address' => '9 New St',
+        ])->assertForbidden()->assertSee(AG_REFUSED);
+        expect($agency->fresh()->address_for_service)->toBe('2 Hyde St');
+    }
 });
 
 it('answers 404 for another lot\'s household or ownership', function () {

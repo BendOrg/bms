@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
@@ -9,9 +8,7 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\PolicySignature;
-use Modules\Register\Register\PolicySignatures;
-
-uses(RefreshDatabase::class);
+use Modules\Register\Signatures\PolicySignatures;
 
 function signedPolicy(string $signedBy): Policy
 {

@@ -24,7 +24,32 @@ case "$2" in
     ;;
   migrate)
     cat "$rel_dir/.env" >"$CALLS.env-at-migrate"
-    if [ "${FAIL_MIGRATE:-0}" = 1 ]; then echo "migration error"; exit 1; fi
+    # MIGRATE_APPLIES=1: one migration is recorded before the failure.
+    if [ "${FAIL_MIGRATE:-0}" = 1 ]; then
+      if [ "${MIGRATE_APPLIES:-0}" = 1 ]; then echo $(($(cat "$APP/ran" 2>/dev/null || echo 3) + 1)) >"$APP/ran"; fi
+      if [ "${MIGRATE_SQL:-0}" = 1 ]; then
+        # As a QueryException prints, wrapped over several lines.
+        echo "  SQLSTATE[23000]: Integrity constraint violation: 1062 Duplicate entry"
+        echo "  'jane@example.test' for key 'email' (Connection: mariadb, SQL: insert"
+        echo "  into contacts (email) values ('jane@example.test'))"
+      fi
+      echo "migration error"; exit 1
+    fi
+    echo $(($(cat "$APP/ran" 2>/dev/null || echo 3) + 1)) >"$APP/ran"
+    ;;
+  migrate:status)
+    # As Laravel prints it: one line per migration, run ones end in "[batch] Ran".
+    if [ "${FAIL_STATUS:-0}" = 1 ]; then echo "status error"; exit 1; fi
+    echo "  Migration name ......................... Batch / Status  "
+    for i in $(seq "$(cat "$APP/ran" 2>/dev/null || echo 3)"); do
+      echo "  0001_01_01_00000${i}_m ................... [1] Ran  "
+    done
+    echo "  2099_01_01_000000_new ..................... Pending  "
+    ;;
+  bms:backup)
+    if [ "${FAIL_BACKUP:-0}" = 1 ] || [ "${FAIL_BACKUP_ON:-}" = "$(basename "$rel_dir")" ]; then
+      echo "backup error"; exit 1
+    fi
     ;;
   optimize)
     # Like Laravel, write the config cache with the default mode; the deploy
@@ -34,6 +59,9 @@ case "$2" in
     ;;
   migrate:fresh)
     if [ "${FAIL_SEED:-0}" = 1 ]; then echo "seed error"; exit 1; fi
+    ;;
+  bms:check-config)
+    if [ "${FAIL_CHECK:-0}" = 1 ]; then echo "- APP_DEBUG is true"; exit 1; fi
     ;;
   up) rm -f "$rel_dir/storage/framework/down" ;;
 esac
@@ -205,7 +233,7 @@ expect "first: cached config is 600" "$(stat -c %a "$app/releases/$A/bootstrap/c
 check "first: lock file in storage/framework" test -e "$app/storage/framework/deploy.lock"
 check "first: no lock file in deploy-queue" test ! -e "$(q .lock)"
 expect "first: down skipped, then migrate, optimize, up on the new release" "$(calls)" \
-  "$A migrate --force;$A optimize;$A up;"
+  "$A migrate --force;$A optimize;$A bms:check-config --no-ansi;$A up;"
 check "first: down skip logged" logged "no current release yet, skipping down"
 expect "first: current" "$(current)" "releases/$A"
 expect "first: current resolves to the release" "$(readlink -f "$app/current")" "$app/releases/$A"
@@ -238,8 +266,8 @@ echo "--- 5. second deploy"
 : >"$CALLS"
 deploy_ok "$B"
 expect "second: state" "$(cat "$(q state)")" "done $B"
-expect "second: down on the old release, then the new one migrates" "$(calls)" \
-  "$A down --retry=60;$B migrate --force;$B optimize;$B up;"
+expect "second: down and a backup on the old release, then the new one migrates" "$(calls)" \
+  "$A down --retry=60;$A bms:backup;$B migrate:status --no-ansi;$B migrate --force;$B optimize;$B bms:check-config --no-ansi;$B up;"
 expect "second: current was still the old release at down" "$(cat "$CALLS.current-at-down")" "releases/$A"
 expect "second: current switched" "$(current)" "releases/$B"
 expect "second: public link unchanged" "$(readlink "$app/public")" "current/public"
@@ -267,15 +295,16 @@ release "$B"; request "$B"; FAIL_DOWN=1 run
 expect "down fails, already down: state" "$(cat "$(q state)")" "done $B"
 check "down fails, already down: logged" logged "already in maintenance mode: continuing"
 expect "down fails, already down: deploy went ahead" "$(calls)" \
-  "$A down --retry=60;$B migrate --force;$B optimize;$B up;"
+  "$A down --retry=60;$A bms:backup;$B migrate --force;$B optimize;$B bms:check-config --no-ansi;$B up;"
 expect "down fails, already down: current switched" "$(current)" "releases/$B"
 check "down fails, already down: site is up" test ! -e "$app/storage/framework/down"
 
 echo "--- 7. migrate fails"
 new_app 7
 deploy_ok "$A"; : >"$CALLS"
-release "$B"; request "$B"; FAIL_MIGRATE=1 run
-expect "migrate fails: up not called" "$(calls)" "$A down --retry=60;$B migrate --force;"
+release "$B"; request "$B"; FAIL_MIGRATE=1 MIGRATE_APPLIES=1 run
+expect "migrate fails: up not called" "$(calls)" \
+  "$A down --retry=60;$A bms:backup;$B migrate:status --no-ansi;$B migrate --force;$B migrate:status --no-ansi;"
 expect "migrate fails: state" "$(state_head)" "failed $B"
 check "migrate fails: log tail in state" grep -q "migration error" "$(q state)"
 check "migrate fails: site stays down" test -e "$app/storage/framework/down"
@@ -440,7 +469,7 @@ mkdir -p "$app/storage/framework"; echo '{}' >"$app/storage/framework/down"
 echo kept >"$app/releases/$B/marker"
 run
 check "crash recovery: live release not unpacked again" test -e "$app/releases/$B/marker"
-expect "crash recovery: migrate, optimize, up and no down" "$(calls)" "$B migrate --force;$B optimize;$B up;"
+expect "crash recovery: migrate, optimize, up and no down" "$(calls)" "$B migrate --force;$B optimize;$B bms:check-config --no-ansi;$B up;"
 expect "crash recovery: state" "$(state1)" "done $B"
 expect "crash recovery: current" "$(current)" "releases/$B"
 check "crash recovery: site is up" test ! -e "$app/storage/framework/down"
@@ -485,7 +514,7 @@ expect "switch fails: state" "$(state_head)" "failed $B"
 check "switch fails: reason in state" grep -q "could not switch current" "$(q state)"
 expect "switch fails: old release still live" "$(current)" "releases/$A"
 check "switch fails: site is in maintenance" test -e "$app/storage/framework/down"
-expect "switch fails: no migrate" "$(calls)" "$A down --retry=60;"
+expect "switch fails: no migrate" "$(calls)" "$A down --retry=60;$A bms:backup;"
 check "switch fails: new release removed" test ! -e "$app/releases/$B"
 check "switch fails: temporary link removed" test ! -L "$app/current.tmp"
 gone "switch fails: request deleted" request-deploy
@@ -532,7 +561,7 @@ check "first deploy, migrate fails: says the site was never in maintenance" grep
 check "first deploy, migrate fails: does not claim maintenance" \
   bash -c '! head -n1 "$1" | grep -q "site left in maintenance"' _ "$(q state)"
 new_app 19b
-deploy_ok "$A"; release "$B"; request "$B"; FAIL_MIGRATE=1 run
+deploy_ok "$A"; release "$B"; request "$B"; FAIL_MIGRATE=1 MIGRATE_APPLIES=1 run
 check "later deploy, migrate fails: says the site is left in maintenance" \
   bash -c 'head -n1 "$1" | grep -q "site left in maintenance on releases/"' _ "$(q state)"
 
@@ -696,6 +725,111 @@ check "wait: -10 answer is a timeout for -1" grep -q "did not answer" "$tmp/wait
 expect "wait: done with warnings" "$(wait_rc "done $A
 WARNING: something" "$A")" 0
 check "wait: done prints warnings" grep -q "WARNING: something" "$tmp/wait.out"
+
+echo "--- 22. backup before migrating"
+new_app 22a
+deploy_ok "$A"; : >"$CALLS"
+release "$B"; request "$B"; FAIL_BACKUP=1 run
+expect "backup fails: state" "$(state_head)" "failed $B"
+check "backup fails: reason in state" grep -q "bms:backup failed, so nothing was migrated; the site is back up, unchanged" "$(q state)"
+check "backup fails: log tail in state" grep -q "backup error" "$(q state)"
+expect "backup fails: down, backup, up on the old release and nothing else" "$(calls)" \
+  "$A down --retry=60;$A bms:backup;$A up;"
+expect "backup fails: current unchanged" "$(current)" "releases/$A"
+check "backup fails: site is up" test ! -e "$app/storage/framework/down"
+check "backup fails: new release removed" test ! -e "$app/releases/$B"
+gone "backup fails: request deleted" request-deploy
+gone "backup fails: archive deleted" "release-$B.tar.gz"
+
+new_app 22b
+deploy_ok "$A"; : >"$CALLS"
+mkdir -p "$app/storage/framework"; echo '{}' >"$app/storage/framework/down"
+# The live release cannot boot: down and its backup fail, the new release backs up.
+release "$B"; request "$B"; FAIL_DOWN=1 FAIL_BACKUP_ON="$A" run
+expect "old release broken: state" "$(state1)" "done $B"
+expect "old release broken: the new release takes the backup" "$(calls)" \
+  "$A down --retry=60;$A bms:backup;$B bms:backup;$B migrate --force;$B optimize;$B bms:check-config --no-ansi;$B up;"
+
+new_app 22c
+deploy_ok "$A"; : >"$CALLS"
+mkdir -p "$app/storage/framework"; echo '{}' >"$app/storage/framework/down"
+release "$B"; request "$B"; FAIL_DOWN=1 FAIL_BACKUP=1 run
+expect "already down, no backup possible: state" "$(state_head)" "failed $B"
+check "already down, no backup possible: reason" grep -q "already in maintenance mode and stays so" "$(q state)"
+expect "already down, no backup possible: no migrate, no up" "$(calls)" "$A down --retry=60;$A bms:backup;$B bms:backup;"
+expect "already down, no backup possible: current unchanged" "$(current)" "releases/$A"
+check "already down, no backup possible: still in maintenance" test -e "$app/storage/framework/down"
+
+echo "--- 23. migrate fails before any migration ran"
+new_app 23a
+deploy_ok "$A"; : >"$CALLS"
+release "$B"; request "$B"; FAIL_MIGRATE=1 run
+expect "nothing migrated: state" "$(state_head)" "failed $B"
+check "nothing migrated: reason" grep -q "switched back to releases/$A and the site is up" "$(q state)"
+check "nothing migrated: log tail in state" grep -q "migration error" "$(q state)"
+expect "nothing migrated: back on the old release" "$(current)" "releases/$A"
+check "nothing migrated: site is up" test ! -e "$app/storage/framework/down"
+expect "nothing migrated: calls" "$(calls)" \
+  "$A down --retry=60;$A bms:backup;$B migrate:status --no-ansi;$B migrate --force;$B migrate:status --no-ansi;$A optimize;$A up;"
+expect "nothing migrated: old cached config is 600" "$(stat -c %a "$app/releases/$A/bootstrap/cache/config.php")" "600"
+gone "nothing migrated: request deleted" request-deploy
+: >"$CALLS"
+deploy_ok "$C"
+expect "after switching back: next deploy done" "$(state1)" "done $C"
+expect "after switching back: it took the old release down" "$(head -n1 "$CALLS")" "$A down --retry=60"
+
+new_app 23b
+newer="$tmp/cron-newer-23.sh"
+{ sed '$d' "$here/cron-deploy.sh"; echo '# release B version'; echo 'main "$@"; exit'; } >"$newer"
+deploy_ok "$A"; : >"$CALLS"
+CRON_SRC="$newer" release "$B"; request "$B"; FAIL_MIGRATE=1 run
+check "switched back: the old release's cron script is installed again" cmp -s "$here/cron-deploy.sh" "$app/scripts/cron-deploy.sh"
+
+new_app 23c
+deploy_ok "$A"; : >"$CALLS"
+release "$B"; request "$B"; FAIL_MIGRATE=1 FAIL_STATUS=1 run
+check "cannot count migrations: stays in maintenance" test -e "$app/storage/framework/down"
+expect "cannot count migrations: current is the new release" "$(current)" "releases/$B"
+check "cannot count migrations: says so" bash -c 'head -n1 "$1" | grep -q "site left in maintenance on releases/"' _ "$(q state)"
+
+new_app 23d
+mkdir -p "$app/storage/framework"
+deploy_ok "$A"; : >"$CALLS"
+echo '{}' >"$app/storage/framework/down"
+# The old release could not go down itself, so it is not trusted to come back up.
+release "$B"; request "$B"; FAIL_DOWN=1 FAIL_MIGRATE=1 run
+expect "already down, migrate fails: stays on the new release" "$(current)" "releases/$B"
+check "already down, migrate fails: still in maintenance" test -e "$app/storage/framework/down"
+
+echo "--- 24. unsafe .env"
+new_app 24
+deploy_ok "$A"; : >"$CALLS"
+release "$B"; request "$B"; FAIL_CHECK=1 run
+expect "unsafe .env: state" "$(state_head)" "failed $B"
+check "unsafe .env: says check-config" bash -c 'head -n1 "$1" | grep -q "bms:check-config found unsafe settings"' _ "$(q state)"
+check "unsafe .env: the problem is in the log tail" grep -q "APP_DEBUG is true" "$(q state)"
+expect "unsafe .env: up not called" "$(calls)" \
+  "$A down --retry=60;$A bms:backup;$B migrate:status --no-ansi;$B migrate --force;$B optimize;$B bms:check-config --no-ansi;"
+expect "unsafe .env: current is the new release" "$(current)" "releases/$B"
+check "unsafe .env: still in maintenance" test -e "$app/storage/framework/down"
+
+echo "--- 25. leaks (#249)"
+new_app 25
+mkdir -p "$app/storage/framework/views"
+echo "<?php // compiled for an old release" >"$app/storage/framework/views/0123abcd.php"
+echo "keep" >"$app/storage/framework/views/.gitignore"
+deploy_ok "$A"
+check "old compiled views are cleared before optimize" test ! -e "$app/storage/framework/views/0123abcd.php"
+check "other files in the views folder stay" test -e "$app/storage/framework/views/.gitignore"
+
+new_app 25b
+deploy_ok "$A"; : >"$CALLS"
+release "$B"; request "$B"; FAIL_MIGRATE=1 MIGRATE_APPLIES=1 MIGRATE_SQL=1 run
+expect "SQL error: state" "$(state_head)" "failed $B"
+check "SQL error: the SQL is not in the state" bash -c '! grep -qE "SQLSTATE|jane@example|insert" "$1"' _ "$(q state)"
+check "SQL error: the state says it was left out" grep -q "an SQL error is left out here" "$(q state)"
+check "SQL error: the SQL is in the server's log" logged "jane@example.test"
+check "SQL error: the reason line is in the state" grep -q "site left in maintenance on releases/$B" "$(q state)"
 
 [ "$failures" -eq 0 ] || { echo "$failures check(s) failed" >&2; exit 1; }
 echo "All cron-deploy checks passed"

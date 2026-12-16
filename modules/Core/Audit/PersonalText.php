@@ -6,8 +6,9 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Wipes a person's text from the audit trail. The digest stays, so every fingerprint still
- * checks; without the salt nobody can work the text back out of it. This is the only code that
+ * Wipes a person's text from the audit trail. The digest and the owner (contact_id) stay, as the
+ * fingerprint covers both (#175), so every fingerprint still checks; without the salt nobody can work
+ * the text back out of it. This is the only code that
  * changes audit_personal rows. The caller writes the audit entry for the removal.
  */
 class PersonalText

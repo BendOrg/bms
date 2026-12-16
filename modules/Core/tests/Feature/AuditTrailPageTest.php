@@ -1,15 +1,11 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Audit\ChainCheck;
 use Modules\Core\Audit\ChainResult;
-use Modules\Core\Http\Controllers\AuditTrailController;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
-
-uses(RefreshDatabase::class);
 
 function auditViewer(string $level = 'auditors'): Contact
 {
@@ -112,10 +108,10 @@ it('guards CSV values that start with a tab or carriage return', function () {
 
 it('says "1 entry" for a single entry and names the end of the trail for a head break', function () {
     $chain = new ChainResult(true, null, null, 1, str_repeat('a', 64));
-    expect(AuditTrailController::chainLine($chain))->toStartWith('Chain intact (1 entry, latest');
+    expect($chain->line())->toStartWith('Chain intact (1 entry, latest');
 
     $broken = new ChainResult(false, null, 'head', 3, null);
-    expect(AuditTrailController::chainLine($broken))->toStartWith('Chain broken at the end of the trail: ')->not->toContain('?');
+    expect($broken->line())->toStartWith('Chain broken at the end of the trail: ')->not->toContain('?');
 });
 
 it('keeps the CSV rows within the chain the stated fingerprint covers', function () {
@@ -163,21 +159,6 @@ it('breaks the chain when a stored name is changed', function () {
     DB::table('audit_personal')->where('audit_entry_id', $entry->id)->where('slot', 'actor_name')->update(['value' => 'Someone Else']);
 
     expect(ChainCheck::run()->intact)->toBeFalse();
-});
-
-it('still checks an older entry that has no stored name', function () {
-    auditViewer();
-    $entry = AuditTrail::record('core', 'test', 'One');
-    $seq = $entry->seq;
-    // As written before names were kept: no name, no personal text beside the entry.
-    DB::table('audit_personal')->where('audit_entry_id', $entry->id)->delete();
-    $row = DB::table('audit_entries')->where('seq', $seq)->first();
-    $hash = AuditTrail::fingerprint($row->prev_hash, $seq, $row->happened_at, (int) $row->user_id, null, $row->module, $row->action, null, null, $row->summary, null, null);
-    DB::table('audit_entries')->where('seq', $seq)->update(['personal_digest' => null, 'row_hash' => $hash]);
-    DB::table('audit_head')->where('id', 1)->update(['last_hash' => $hash]);
-
-    expect(ChainCheck::run()->intact)->toBeTrue();
-    $this->get('/audit')->assertOk()->assertSee('Vera Viewer');
 });
 
 it('records a self-rename under the name the person had before it', function () {

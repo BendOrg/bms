@@ -3,8 +3,8 @@
 @php
     $past = $occupancy->moved_out !== null && $occupancy->moved_out->toDateString() <= $today;
     $upcoming = ! $past && $occupancy->moved_in->toDateString() > $today;
-    $role = \Modules\Register\Models\Occupancy::ROLES[$occupancy->role];
-    $officerMore = Gate::allows('edit-register');
+    $role = $occupancy->roleLabel();
+    $officerMore = $officer;
     $ownerMore = $ownerControls && in_array($occupancy->id, $ownerActsOn, true);
 @endphp
 <x-fold-card id="stay-{{ $occupancy->id }}" :muted="$past" :data-past="$past ? 'true' : null">
@@ -12,11 +12,11 @@
         <span class="font-semibold text-bend-ink">{{ $occupancy->contact->name }}</span>
         <span class="text-sm text-bend-soft">{{ $role }}</span>
         @if ($past)
-            <span class="text-sm text-bend-soft">moved out {{ $occupancy->moved_out->format('j M Y') }}</span>
+            <span class="text-sm text-bend-soft">moved out @date($occupancy->moved_out)</span>
         @elseif ($upcoming)
-            <x-badge kind="warn">moves in {{ $occupancy->moved_in->format('j M Y') }}</x-badge>
+            <x-badge kind="warn">moves in @date($occupancy->moved_in)</x-badge>
         @elseif ($occupancy->expected_until)
-            <x-badge kind="warn">until about {{ $occupancy->expected_until->format('j M Y') }}</x-badge>
+            <x-badge kind="warn">until about @date($occupancy->expected_until)</x-badge>
         @else
             <x-badge kind="signed">living here</x-badge>
         @endif
@@ -29,41 +29,36 @@
     <dl class="divide-y divide-bend-line">
         <x-fact label="Person">
             @can('see-person', $occupancy->contact)
-                <a href="/contacts/{{ $occupancy->contact_id }}">{{ $occupancy->contact->name }}</a>
+                <a href="{{ route('register.contacts.show', $occupancy->contact_id, false) }}">{{ $occupancy->contact->name }}</a>
             @else
                 {{ $occupancy->contact->name }}
             @endcan
         </x-fact>
         <x-fact label="Lives here as">
             {{ $role }}
-            @if (! $past && isset($roleHelp[$occupancy->role]))
-                <span class="ml-0.5 inline-flex size-5 cursor-help items-center justify-center rounded-full bg-bend-teal-light text-xs font-semibold italic text-bend-teal-dark" tabindex="0" role="img" title="{{ $roleHelp[$occupancy->role] }}" aria-label="{{ $roleHelp[$occupancy->role] }}">i</span>
-                @if ($owing !== null && ! in_array($occupancy->role, $owing, true))
-                    <span class="text-sm text-bend-soft">(no work hours)</span>
-                @endif
-            @endif
+            @pageSlot('register.lot.resident.role', ['occupancy' => $occupancy, 'past' => $past])
         </x-fact>
-        <x-fact label="Moved in">{{ $occupancy->moved_in->format('j M Y') }}</x-fact>
+        <x-fact label="Moved in">@date($occupancy->moved_in)</x-fact>
         <x-fact label="Moved out">
             @if ($past)
-                {{ $occupancy->moved_out->format('j M Y') }}
+                @date($occupancy->moved_out)
             @elseif ($occupancy->expected_until)
-                <span class="text-bend-soft">Expected about {{ $occupancy->expected_until->format('j M Y') }}</span>
+                <span class="text-bend-soft">Expected about @date($occupancy->expected_until)</span>
             @else
                 <span class="text-bend-soft">Still living here</span>
             @endif
             @if (! $past && $occupancy->moved_out === null)
                 @if ($officerMore)
                     <x-slot:actions>
-                        <a href="/register/occupancies/{{ $occupancy->id }}/move-out" class="text-sm">Moving out</a>
+                        <a href="{{ route('register.occupancies.move-out', $occupancy->id, false) }}" class="text-sm">Moving out</a>
                     </x-slot:actions>
                 @elseif ($ownerMore && ! $upcoming)
                     <x-slot:actions>
-                        <a href="/my-lots/{{ $lot->id }}/stays/{{ $occupancy->id }}/move-out" class="text-sm">Move out</a>
+                        <a href="{{ route('register.my-lots.stays.move-out', ['lot' => $lot->id, 'occupancy' => $occupancy->id], false) }}" class="text-sm">Move out</a>
                     </x-slot:actions>
                 @elseif (! $upcoming && Gate::allows('move-out-self', $occupancy))
                     <x-slot:actions>
-                        <a href="/me/homes/{{ $occupancy->id }}/move-out" class="text-sm">Move out</a>
+                        <a href="{{ route('register.me.move-out', $occupancy->id, false) }}" class="text-sm">Move out</a>
                     </x-slot:actions>
                 @endif
             @endif
@@ -76,9 +71,9 @@
                     <span class="text-bend-soft">Someone else receives them</span>
                     @can('edit-register')
                         <x-slot:actions>
-                            <form method="POST" action="/register/occupancies/{{ $occupancy->id }}/receives-bills">
+                            <form method="POST" action="{{ route('register.occupancies.receives-bills', $occupancy->id, false) }}">
                                 @csrf
-                                <button class="text-sm text-bend-teal underline hover:text-bend-teal-dark">Send the bills here</button>
+                                <x-link type="submit" class="text-sm">Send the bills here</x-link>
                             </form>
                         </x-slot:actions>
                     @endcan
@@ -88,13 +83,13 @@
     </dl>
 
     @if ($officerMore || ($ownerMore && in_array($occupancy->id, $ownerWithdrawable, true)))
-        <p class="mt-2 border-t border-bend-line pt-2 text-sm text-bend-soft print:hidden">
+        <div class="mt-2 border-t border-bend-line pt-2 text-sm text-bend-soft print:hidden">
             More:
             @if ($officerMore)
-                @include('register::partials.withdraw', ['action' => "/register/occupancies/{$occupancy->id}/withdraw", 'what' => 'this entry for '.$occupancy->contact->name])
+                @include('register::partials.withdraw', ['action' => route('register.occupancies.withdraw', $occupancy->id, false), 'what' => 'this entry for '.$occupancy->contact->name])
             @else
-                @include('register::partials.withdraw', ['action' => "/my-lots/{$lot->id}/stays/{$occupancy->id}/withdraw", 'what' => 'this entry for '.$occupancy->contact->name])
+                @include('register::partials.withdraw', ['action' => route('register.my-lots.stays.withdraw', ['lot' => $lot->id, 'occupancy' => $occupancy->id], false), 'what' => 'this entry for '.$occupancy->contact->name])
             @endif
-        </p>
+        </div>
     @endif
 </x-fold-card>

@@ -1,10 +1,11 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
+use Modules\Core\Access\AbilityRegistry;
+use Modules\Core\Models\AccessGroup;
+use Modules\Core\Models\AccessGroupAbility;
 use Modules\Core\Models\Contact;
-
-uses(RefreshDatabase::class);
+use Modules\Register\Models\Lot;
 
 $matrix = [
     'view-register' => ['finance-team', 'bookkeepers', 'admin-team', 'convenors', 'auditors'],
@@ -12,6 +13,7 @@ $matrix = [
     'manage-own-tenancies' => ['residents'],
     'record-own-move-out' => ['residents'],
     'edit-register' => ['finance-team', 'admin-team'],
+    'manage-groups' => ['finance-team', 'admin-team'],
     'record-signatures' => ['finance-team', 'admin-team'],
     'view-contacts' => ['finance-team', 'bookkeepers', 'admin-team', 'auditors'],
     'add-contacts' => ['finance-team', 'admin-team'],
@@ -68,6 +70,25 @@ it('does not let a withdrawn carer or a withdrawn cared-for person grant see-per
 });
 
 it('labels the owner tenancy ability for every role', function () {
-    $ability = app(\Modules\Core\Access\AbilityRegistry::class)->get('manage-own-tenancies');
+    $ability = app(AbilityRegistry::class)->get('manage-own-tenancies');
     expect($ability->label)->toBe('Move people in and out of a lot you own');
+});
+
+// Ticks from before the prerequisites (#190), or put in place another way, may give edit-register without
+// view-contacts: the pages that show contact details still check view-contacts themselves.
+it('keeps the contact details out of the editing pages for a group that edits the register but may not see contacts', function () {
+    $group = AccessGroup::factory()->create(['key' => 'editors-only', 'name' => 'Editors only']);
+    foreach (['edit-register', 'view-register'] as $ability) {
+        (new AccessGroupAbility)->forceFill(['access_group_id' => $group->id, 'ability' => $ability])->save();
+    }
+    $editor = Contact::factory()->create();
+    $group->addMember($editor, null);
+    $person = Contact::factory()->create(['email' => 'made-up@example.test']);
+    $lot = Lot::factory()->create();
+    $this->actingAs($editor);
+
+    $this->get("/contacts/{$person->id}/edit")->assertForbidden();
+    $this->patch("/contacts/{$person->id}/edit", ['first_name' => 'Changed'])->assertForbidden();
+    $this->get("/register/lots/{$lot->id}/owners")->assertForbidden();
+    $this->get('/owner-changes')->assertForbidden();
 });

@@ -1,12 +1,9 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 it('returns the value from the version in force', function () {
     PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '6', 'core.groups_not_leaving' => ''], '2016-07-01');
@@ -31,7 +28,7 @@ it('throws before the first version and when the version lacks the key', functio
 it('ignores a withdrawn or rejected version', function () {
     PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '6'], '2020-01-01');
     foreach ([PolicyVersion::WITHDRAWN, PolicyVersion::REJECTED] as $i => $status) {
-        $v = PolicyFixture::change('bms-application', ['core.leaving_user_months' => '99'], '2021-0'.($i + 1).'-01');
+        $v = PolicyFixture::draft('bms-application', ['core.leaving_user_months' => '99'], '2021-0'.($i + 1).'-01');
         $v->status = $status;
         $v->save();
     }

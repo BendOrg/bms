@@ -9,18 +9,20 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
+use Modules\Core\Pages\Format;
 use Modules\Core\Settings\PolicySettings;
-use Modules\Register\Models\CarerLink;
-use Modules\Register\Models\Occupancy;
+use Modules\Core\Values\Hours;
+use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Obligations\BilledPeriods;
 use Modules\WorkHours\Obligations\NoPeriodBefore;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\Tasks\AddTask;
-use Throwable;
+use Modules\WorkHours\Tasks\TaskStatus;
 
 /**
  * Saves one line of hours worked. Everything is checked before anything is saved,
@@ -34,6 +36,8 @@ class RecordEntry
         private readonly AddTask $addTask,
         private readonly DoubleCheck $doubles,
         private readonly CarryOver $carryOver,
+        private readonly BilledPeriods $billed,
+        private readonly PeriodCalendar $calendar,
     ) {}
 
     /**
@@ -50,23 +54,24 @@ class RecordEntry
         $sheet = $this->paperSheet($by, $input['paper_sheet_id'] ?? null);
         $worker = $sheet !== null ? $this->sheetPerson($sheet) : $this->worker($by, $input['worker_contact_id'] ?? null);
         $credit = $this->credit($by, $worker, $input['credit_contact_id'] ?? null);
-        $date = $this->workDate($input['work_date'] ?? null, $sheet);
-        $hours = $this->hours($input['hours'] ?? null, $date, $allowBoard ? $worker : null);
-        $note = $this->note($input['note'] ?? null);
-        $countIn = $this->countInPeriod($credit, $date, $input['count_in_period'] ?? null);
+        // The form rules (date, hours, note, a new task's name) are stated once, in EntryRules (#207).
+        $input = EntryRules::check($input);
+        $date = $this->workDate((string) $input['work_date'], $sheet);
+        $hours = $this->hours((float) $input['hours'], $date, $allowBoard ? $worker : null);
+        $note = is_string($input['note'] ?? null) && $input['note'] !== '' ? $input['note'] : null;
+        $countIn = $this->countInPeriod($credit, $date, $input['count_in_period'] ?? null, $sheet);
 
-        $taskId = $input['task_id'] ?? null;
-        if ($taskId !== null && $taskId !== '') {
-            $task = $this->task($taskId, $allowBoard);
-            $newTask = null;
-        } else {
+        if (EntryRules::wantsNewTask($input)) {
             $task = null;
-            $newTask = $this->newTask($by, $input);
+            $newTask = $this->newTask($input);
+        } else {
+            $task = $this->task($input['task_id'], $allowBoard);
+            $newTask = null;
         }
 
-        $confirmed = $this->checkDoubles($worker, $credit, $date, $task, $hours, $input['not_a_double'] ?? null, $allowBoard);
+        $tick = $input['not_a_double'] ?? null;
 
-        return DB::transaction(function () use ($by, $worker, $credit, $date, $hours, $note, $task, $newTask, $confirmed, $countIn, $sheet) {
+        return DB::transaction(function () use ($by, $worker, $credit, $date, $hours, $note, $task, $newTask, $countIn, $sheet, $tick, $allowBoard) {
             // Read the sheet again under a lock, so it cannot be withdrawn or checked while the line goes in.
             if ($sheet !== null) {
                 $locked = PaperSheet::query()->lockForUpdate()->find($sheet->id);
@@ -74,6 +79,12 @@ class RecordEntry
                     throw ValidationException::withMessages(['paper_sheet_id' => 'This sheet is withdrawn or checked, so it takes no new lines.']);
                 }
             }
+            // Lock the worker's row before the doubles check and the day's maximum, so a second submit
+            // for the same worker waits here and then sees this line (#203).
+            Contact::query()->whereKey($worker->id)->lockForUpdate()->first(['id']);
+            $confirmed = $this->checkDoubles($worker, $credit, $date, $task, $hours, $tick, $allowBoard);
+            // A billed period's figures stay as invoiced (#202).
+            $this->billed->refuseOn($countIn ?? $date, $countIn !== null ? 'count_in_period' : 'work_date', 'Hours counted there');
             if ($task === null) {
                 [$project, $name, $scope] = $newTask;
                 $task = $this->addTask->handle($by, $project, $name, $scope);
@@ -104,15 +115,9 @@ class RecordEntry
      */
     public static function countsFor(Contact $person): Collection
     {
-        $today = CarbonImmutable::now()->toDateString();
-        $current = fn ($query) => $query->whereNull('withdrawn_at')
-            ->where('moved_in', '<=', $today)
-            ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today));
-
-        $households = Occupancy::query()->where('contact_id', $person->id)->where($current)->select('household_id');
-        $housemates = Occupancy::query()->whereIn('household_id', $households)->where($current)->select('contact_id');
+        $housemates = app(RegisterReader::class)->housemateIds($person->id, CarbonImmutable::now());
         // Any current carer may record hours that count for the person they look after.
-        $caredFor = CarerLink::query()->inForce()->where('carer_contact_id', $person->id)->select('contact_id');
+        $caredFor = $person->caredFor()->modelKeys();
 
         return Contact::offerable()
             ->people()
@@ -204,18 +209,10 @@ class RecordEntry
      * The date worked. Online, the dates open today apply; on a paper sheet, the dates
      * that were open on the day it was handed in, and no later than that day.
      */
-    private function workDate(mixed $raw, ?PaperSheet $sheet): CarbonImmutable
+    private function workDate(string $raw, ?PaperSheet $sheet): CarbonImmutable
     {
-        $date = null;
-        if (is_string($raw) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw)) {
-            try {
-                $parsed = CarbonImmutable::createFromFormat('!Y-m-d', $raw);
-                $date = $parsed !== false && $parsed->toDateString() === $raw ? $parsed : null;
-            } catch (Throwable) {
-                $date = null;
-            }
-        }
-        if ($date === null) {
+        $date = CarbonImmutable::createFromFormat('!Y-m-d', $raw);
+        if (! $date instanceof CarbonImmutable) {
             throw ValidationException::withMessages(['work_date' => 'Give the date the work was done.']);
         }
 
@@ -224,44 +221,31 @@ class RecordEntry
             throw ValidationException::withMessages(['work_date' => 'Hours can be recorded only for today or earlier.']);
         }
         try {
-            (new PeriodCalendar($this->settings))->containing($date);
+            $this->calendar->containing($date);
         } catch (NoPeriodBefore $e) {
             throw ValidationException::withMessages(['work_date' => $e->getMessage()]);
         }
         if ($sheet !== null) {
             $received = CarbonImmutable::parse($sheet->received_date->toDateString());
             if (! $this->window->allows($date, $received)) {
-                throw ValidationException::withMessages(['work_date' => 'Lines on this sheet can be dated from '.$this->window->earliest($received)->format('j F Y').' to '.$received->format('j F Y').', the day it was handed in.']);
+                throw ValidationException::withMessages(['work_date' => 'Lines on this sheet can be dated from '.Format::dateLong($this->window->earliest($received)).' to '.Format::dateLong($received).', the day it was handed in.']);
             }
         } elseif (! $this->window->allows($date, $today)) {
-            throw ValidationException::withMessages(['work_date' => 'Hours can be recorded from '.$this->window->earliest($today)->format('j F Y').' onwards.']);
+            throw ValidationException::withMessages(['work_date' => 'Hours can be recorded from '.Format::dateLong($this->window->earliest($today)).' onwards.']);
         }
 
         return $date;
     }
 
     /** @param  ?Contact  $claimer  the worker of a board claim, who is told what is left of the day */
-    private function hours(mixed $raw, CarbonImmutable $date, ?Contact $claimer = null): float
+    private function hours(float $hours, CarbonImmutable $date, ?Contact $claimer = null): float
     {
-        $text = is_string($raw) ? trim($raw) : (is_int($raw) || is_float($raw) ? (string) $raw : '');
-        if (! is_numeric($text)) {
-            throw ValidationException::withMessages(['hours' => 'Give the hours as a number, for example 2.5.']);
-        }
-
-        $hours = (float) $text;
-        if ($hours <= 0) {
-            throw ValidationException::withMessages(['hours' => 'The hours must be more than 0.']);
-        }
-        if (! preg_match('/^(\d+(\.\d{0,2})?|\.\d{1,2})$/', $text)) {
-            throw ValidationException::withMessages(['hours' => 'Give the hours with at most two decimals.']);
-        }
-
-        $period = (new PeriodCalendar($this->settings))->containing($date);
+        $period = $this->calendar->containing($date);
         $max = WorkHoursRules::forPeriod($period, $this->settings)->maxHoursPerDay;
-        if ($hours > $max) {
+        if (Hours::fromFloat($hours)->greaterThan($max)) {
             throw ValidationException::withMessages(['hours' => $claimer !== null
                 ? $this->doubles->claimLimit($claimer->id, $date)
-                : 'At most '.self::number($max).' hours can be recorded for one day.']);
+                : 'At most '.Format::hours($max).' hours can be recorded for one day.']);
         }
 
         return $hours;
@@ -301,14 +285,14 @@ class RecordEntry
      * they were worked in (left blank, or that period chosen). Anything else must be the
      * previous or next period and be allowed for the person the hours count for.
      */
-    private function countInPeriod(Contact $credit, CarbonImmutable $date, mixed $raw): ?CarbonImmutable
+    private function countInPeriod(Contact $credit, CarbonImmutable $date, mixed $raw, ?PaperSheet $sheet): ?CarbonImmutable
     {
         $raw = is_string($raw) ? trim($raw) : '';
         if ($raw === '') {
             return null;
         }
 
-        $worked = (new PeriodCalendar($this->settings))->containing($date);
+        $worked = $this->calendar->containing($date);
         if ($raw === $worked->key()) {
             return null;
         }
@@ -318,22 +302,18 @@ class RecordEntry
                 if (! $this->carryOver->allowed($credit->id, $worked)) {
                     throw ValidationException::withMessages(['count_in_period' => 'These hours cannot be counted in another period for this person.']);
                 }
+                // A period closed for recording takes no carried hours either: the day of recording
+                // (on a paper sheet, the day it was handed in) must still be within its cut-off (#200).
+                $recordedOn = $sheet !== null ? CarbonImmutable::parse($sheet->received_date->toDateString()) : CarbonImmutable::now();
+                if ($choice->start < $this->window->earliest($recordedOn)) {
+                    throw ValidationException::withMessages(['count_in_period' => 'The period '.$choice->label().' is closed for recording, so hours can no longer be counted in it.']);
+                }
 
                 return $choice->start;
             }
         }
 
         throw ValidationException::withMessages(['count_in_period' => 'Hours can be counted only in the period before, the period they were worked in or the period after.']);
-    }
-
-    private function note(mixed $raw): ?string
-    {
-        $note = is_string($raw) ? trim($raw) : '';
-        if (mb_strlen($note) > 255) {
-            throw ValidationException::withMessages(['note' => 'Keep the note to 255 characters.']);
-        }
-
-        return $note === '' ? null : $note;
     }
 
     private function task(mixed $taskId, bool $allowBoard): Task
@@ -344,8 +324,8 @@ class RecordEntry
             $task === null => 'Pick a task from the list.',
             $task->is_board && ! $allowBoard => 'This task is a job-board job; record it from the job board.',
             $task->withdrawn_at !== null => 'This task is withdrawn, so it takes no hours.',
-            $task->status === 'declined' => 'This task was declined, so it takes no hours.',
-            $task->status === 'closed' => 'This task is closed, so it takes no new hours.',
+            $task->status === TaskStatus::Declined => 'This task was declined, so it takes no hours.',
+            $task->status === TaskStatus::Closed => 'This task is closed, so it takes no new hours.',
             ! $task->counts() => 'This task takes no hours.',
             $task->project->completed_at !== null || $task->project->withdrawn_at !== null || $task->project->group->withdrawn_at !== null => 'This task\'s project is finished, so it takes no new hours.',
             default => null,
@@ -358,32 +338,20 @@ class RecordEntry
     }
 
     /**
+     * The project a new task goes under, with the task's name and scope (already checked by EntryRules).
+     *
      * @param  array<string, mixed>  $input
      * @return array{0: Project, 1: string, 2: ?string}
      */
-    private function newTask(Contact $by, array $input): array
+    private function newTask(array $input): array
     {
         $projectId = $input['project_id'] ?? null;
         $project = is_numeric($projectId) ? Project::query()->with('group')->find((int) $projectId) : null;
         if ($project === null || $project->completed_at !== null || $project->withdrawn_at !== null || $project->group->withdrawn_at !== null) {
             throw ValidationException::withMessages(['task_id' => 'Pick a task from the list, or a group\'s project for something not on the list.']);
         }
+        $scope = is_string($input['new_task_scope'] ?? null) ? $input['new_task_scope'] : '';
 
-        $name = is_string($input['new_task_name'] ?? null) ? trim($input['new_task_name']) : '';
-        if ($name === '' || mb_strlen($name) > 160) {
-            throw ValidationException::withMessages(['new_task_name' => 'Give the new task a name of up to 160 characters.']);
-        }
-
-        $scope = is_string($input['new_task_scope'] ?? null) ? trim($input['new_task_scope']) : '';
-        if (mb_strlen($scope) > 400) {
-            throw ValidationException::withMessages(['new_task_scope' => 'Keep the scope to 400 characters.']);
-        }
-
-        return [$project, $name, $scope === '' ? null : $scope];
-    }
-
-    public static function number(float $value): string
-    {
-        return rtrim(rtrim(number_format($value, 2, '.', ''), '0'), '.');
+        return [$project, (string) $input['new_task_name'], $scope === '' ? null : $scope];
     }
 }

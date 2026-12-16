@@ -6,10 +6,18 @@ use DomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Logins\EndSessions;
 use Modules\Core\Mail\TwoStepWasReset;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
+use Modules\Core\Pages\Format;
+use Modules\Core\Support\BendDate;
 
+/**
+ * Resets someone's two-step log-in, from their contact page by another system admin or from the server
+ * (bms:reset-two-step). It withdraws the old secret and codes, ends the person's sessions, writes an audit
+ * entry and mails the person. At their next log-in they set up two-step log-in again.
+ */
 class ResetTwoStep
 {
     /** $by is null when the reset is done from the server (bms:reset-two-step). */
@@ -26,6 +34,8 @@ class ResetTwoStep
                 throw new DomainException("{$person->name} has no two-step log-in to reset.");
             }
             $login->withdrawWithCodes($reason);
+            // A session opened before the reset must not set up the new two-step (#154): only a fresh log-in may.
+            EndSessions::for($person);
             $text = AuditTrail::freeText($reason);
             AuditTrail::record('core', 'two_step_reset', $by === null
                 ? "{$person->auditRef()}'s two-step log-in was reset from the server (bms:reset-two-step): {$text}."
@@ -33,7 +43,7 @@ class ResetTwoStep
         });
 
         try {
-            Mail::to($person->email)->send(new TwoStepWasReset($person->name, $by?->name ?? 'the server', now()->timezone('Australia/Sydney')->format('j F Y')));
+            Mail::to($person->email)->send(new TwoStepWasReset($person->name, $by?->name ?? 'the server', Format::dateLong(BendDate::now())));
         } catch (\Throwable $e) {
             report($e);
         }

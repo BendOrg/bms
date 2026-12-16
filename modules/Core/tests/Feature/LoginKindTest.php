@@ -1,13 +1,11 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Database\Eloquent\MassAssignmentException;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Models\Project;
-
-uses(RefreshDatabase::class);
 
 $matrix = [
     'manage-ip-blocks' => ['finance-team', 'admin-team'],
@@ -74,9 +72,9 @@ it('refuses every ability to a leaving user and a contact without a log-in', fun
 
 it('does not make login mass assignable', function () {
     $user = Contact::factory()->create();
-    $user->update(['login' => 'system_admin']);
-
-    expect($user->fresh()->login)->toBe(LoginKind::User);
+    // Strict models (#151) refuse the attempt outright rather than drop it.
+    expect(fn () => $user->update(['login' => 'system_admin']))->toThrow(MassAssignmentException::class)
+        ->and($user->fresh()->login)->toBe(LoginKind::User);
 });
 
 it('refuses an auditor the pages that change things', function (string $method, string $uri) {

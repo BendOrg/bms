@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
@@ -9,8 +8,6 @@ use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AccessGroupAbility;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
-
-uses(RefreshDatabase::class);
 
 // The first log-in on an empty production database: nothing else can make one there.
 
@@ -27,7 +24,7 @@ it('creates one invited system admin on an empty system and sends the invitation
         ->and($contact->login)->toBe(LoginKind::SystemAdmin)
         ->and($contact->invited_at)->not->toBeNull()
         ->and($contact->password_set_at)->toBeNull();
-    Mail::assertSent(Invitation::class, fn (Invitation $mail) => $mail->hasTo('first.officer@example.test') && $mail->loginUrl === route('login'));
+    Mail::assertSent(Invitation::class, fn (Invitation $mail) => $mail->hasTo('first.officer@example.test') && $mail->loginUrl === route('core.login'));
     expect(AuditEntry::query()->where('action', 'create')->where('subject_id', $contact->id)->count())->toBe(1)
         ->and(AuditEntry::query()->where('action', 'invite')->where('subject_id', $contact->id)->count())->toBe(1);
 });

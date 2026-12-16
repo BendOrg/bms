@@ -1,18 +1,20 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
+use Modules\WorkHours\Obligations\BillTo;
+use Modules\WorkHours\Obligations\CarryOverRule;
+use Modules\WorkHours\Obligations\OrgBilling;
+use Modules\WorkHours\Obligations\OrgPassOn;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
+use Modules\WorkHours\Obligations\UnknownSettingValue;
 use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\Reports\SettingsInForce;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 function rulesLine(string $key, string $value, string $from = '2016-07-01'): void
 {
@@ -45,8 +47,8 @@ it('reads the rate in force on the period start', function () {
 
     $settings = app(PolicySettings::class);
 
-    expect(WorkHoursRules::forPeriod(periodStarting('2026-07-01'), $settings)->ratePerHour)->toBe(25.0)
-        ->and(WorkHoursRules::forPeriod(periodStarting('2027-01-01'), $settings)->ratePerHour)->toBe(30.0);
+    expect(WorkHoursRules::forPeriod(periodStarting('2026-07-01'), $settings)->ratePerHour->toFloat())->toBe(25.0)
+        ->and(WorkHoursRules::forPeriod(periodStarting('2027-01-01'), $settings)->ratePerHour->toFloat())->toBe(30.0);
 });
 
 it('gives null for the settings that may be empty', function () {
@@ -65,17 +67,17 @@ it('reads every rule and splits the roles', function () {
 
     $r = WorkHoursRules::forPeriod(periodStarting('2027-01-01'), app(PolicySettings::class));
 
-    expect($r->hoursPerPeriod)->toBe(20.0)
-        ->and($r->hoursPerVacantLotPeriod)->toBe(10.0)
+    expect($r->hoursPerPeriod->toFloat())->toBe(20.0)
+        ->and($r->hoursPerVacantLotPeriod->toFloat())->toBe(10.0)
         ->and($r->rolesOwing)->toBe(['owner', 'tenant', 'member'])
         ->and($r->cutoffDays)->toBe(14)
-        ->and($r->maxHoursPerDay)->toBe(12.0)
-        ->and($r->carryOver)->toBe('none')
+        ->and($r->maxHoursPerDay->toFloat())->toBe(12.0)
+        ->and($r->carryOver)->toBe(CarryOverRule::None)
         ->and($r->householdOffset)->toBeTrue()
-        ->and($r->billTo)->toBe('lot_owner')
-        ->and($r->orgBilling)->toBe('shortfall')
-        ->and($r->orgRate)->toBe(40.5)
-        ->and($r->orgPassOn)->toBe('worked')
+        ->and($r->billTo)->toBe(BillTo::LotOwner)
+        ->and($r->orgBilling)->toBe(OrgBilling::Shortfall)
+        ->and($r->orgRate?->toFloat())->toBe(40.5)
+        ->and($r->orgPassOn)->toBe(OrgPassOn::Worked)
         ->and($r->orgPassOnTo)->toBe('the group')
         ->and($r->billingOn)->toBeFalse()
         ->and($r->altCurrencyName)->toBe('Sapphs');
@@ -123,7 +125,7 @@ it('reads a version that still holds the retired age settings', function () {
 
     $rules = WorkHoursRules::forPeriod(periodStarting('2026-07-01'), app(PolicySettings::class));
 
-    expect($rules->hoursPerPeriod)->toBe(20.0)
+    expect($rules->hoursPerPeriod->toFloat())->toBe(20.0)
         ->and(collect(SettingsInForce::for($rules))->pluck('label')->implode(' '))->not->toContain('Age');
 });
 
@@ -136,4 +138,12 @@ it('shows a version holding the retired age settings on its policy page, without
         ->assertOk()
         ->assertDontSee('Age at which hours are owed')
         ->assertDontSee('wh.adult_age');
+});
+
+it('stops when the rules are read, naming the setting, on an unknown choice (#205)', function () {
+    allRulesLines(['wh.bill_to']);
+    rulesLine('wh.bill_to', 'the neighbours');
+
+    expect(fn () => WorkHoursRules::forPeriod(periodStarting('2027-01-01'), app(PolicySettings::class)))
+        ->toThrow(UnknownSettingValue::class, "Unknown value 'the neighbours' for the policy setting 'wh.bill_to'.");
 });

@@ -2,7 +2,6 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
@@ -13,9 +12,7 @@ use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
-use Modules\WorkHours\tests\Feature\RulesFixture;
-
-uses(RefreshDatabase::class);
+use Tests\Support\WorkHoursRulesFixture;
 
 function loginsPassword(): string
 {
@@ -88,7 +85,7 @@ it('logs out a signed-in contact whose log-in ends', function () {
 });
 
 it('keeps a leaving user to their own pages', function (string $method, string $path, int $status) {
-    RulesFixture::save();
+    WorkHoursRulesFixture::save();
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
     $former = Contact::factory()->leavingUser()->create();
 
@@ -117,7 +114,7 @@ it('lets a leaving user log out', function () {
 });
 
 it('shows a leaving user no links to pages they cannot reach', function () {
-    RulesFixture::save();
+    WorkHoursRulesFixture::save();
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
     $former = Contact::factory()->leavingUser()->create();
 
@@ -263,7 +260,7 @@ it('shows a leaving user no groups and ignores groups they send', function () {
     $former = Contact::factory()->leavingUser()->create();
     $kept = Group::factory()->create(['name' => 'Made-up kept group']);
     $other = Group::factory()->create(['name' => 'Made-up other group']);
-    $membership = GroupMembership::create(['contact_id' => $former->id, 'group_id' => $kept->id]);
+    $membership = GroupMembership::forceCreate(['contact_id' => $former->id, 'group_id' => $kept->id]);
 
     $this->actingAs($former)->get('/me')->assertOk()
         ->assertDontSee("Groups you're part of")->assertDontSee('name="groups_sent"', false)

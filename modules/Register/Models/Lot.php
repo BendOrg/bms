@@ -15,9 +15,16 @@ class Lot extends Model
 
     protected $table = 'lots';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'register';
+
+    /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
+    protected array $auditPersonal = ['notes'];
+
+    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    protected array $auditSafe = ['lot_no', 'withdrawal_reason'];
+
+    /** The lot form's fields. */
+    protected $fillable = ['lot_no', 'unit_entitlement', 'households_count', 'notes'];
 
     protected static function newFactory(): LotFactory
     {
@@ -39,5 +46,14 @@ class Lot extends Model
     public function owners(): HasMany
     {
         return $this->hasMany(LotOwner::class)->whereNull('lot_owners.withdrawn_at');
+    }
+
+    /**
+     * A lot's notes belong to no one person. They are still kept in slots, out of the fingerprinted entry,
+     * so a note that names someone can be wiped later without breaking the chain.
+     */
+    public function auditPersonOwner(): ?int
+    {
+        return null;
     }
 }

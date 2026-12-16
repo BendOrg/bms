@@ -36,16 +36,13 @@ class AccessGroupMemberController extends Controller
             throw ValidationException::withMessages(['contact_id' => $e->getMessage()]);
         }
 
-        return redirect("/access-groups/{$group->key}#members")->with('status', "{$person->name} is now in {$group->name}.");
+        return redirect()->to(route('core.access-groups.show', $group->key).'#members')->with('status', "{$person->name} is now in {$group->name}.");
     }
 
     public function remove(Request $request, string $group): RedirectResponse
     {
         [$group, $person] = $this->checked($request, $group);
-        $reason = trim((string) $request->input('reason'));
-        if ($reason === '' || mb_strlen($reason) > 200) {
-            throw ValidationException::withMessages(['reason' => $reason === '' ? 'Give a reason for taking them out of the group.' : 'Keep the reason to 200 characters.']);
-        }
+        $reason = $this->validReason($request, 'Give a reason for taking them out of the group.');
 
         try {
             DB::transaction(fn () => $group->removeMember($person, $request->user(), $reason));
@@ -53,7 +50,7 @@ class AccessGroupMemberController extends Controller
             throw ValidationException::withMessages(['contact_id' => $e->getMessage()]);
         }
 
-        return redirect("/access-groups/{$group->key}#members")->with('status', "{$person->name} is no longer in {$group->name}.");
+        return redirect()->to(route('core.access-groups.show', $group->key).'#members')->with('status', "{$person->name} is no longer in {$group->name}.");
     }
 
     /** @return array{0: AccessGroup, 1: Contact} the current group and the current person, after the checks every change needs */

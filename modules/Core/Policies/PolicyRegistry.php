@@ -4,18 +4,30 @@ namespace Modules\Core\Policies;
 
 use Illuminate\Database\UniqueConstraintViolationException;
 use InvalidArgumentException;
+use LogicException;
 use Modules\Core\Models\Policy;
-use Modules\Core\Settings\SettingDefinition;
-use Modules\Core\Settings\SettingRegistry;
+use Modules\Core\Modules\ModuleRegistry;
 
+/**
+ * The settings policies that the modules declare in their service providers. row() makes a policy's
+ * database row from its declaration the first time it is needed. SettingRegistry::forPolicy() lists the
+ * settings that every version of a policy must hold.
+ */
 class PolicyRegistry
 {
     /** @var array<string, PolicyDefinition> */
     private array $definitions = [];
 
+    public function __construct(private readonly ModuleRegistry $modules) {}
+
+    /** Throws on a key declared already and on a module nobody defined (#137). */
     public function declare(PolicyDefinition ...$definitions): void
     {
         foreach ($definitions as $definition) {
+            if (isset($this->definitions[$definition->key])) {
+                throw new LogicException("The policy '{$definition->key}' is already declared.");
+            }
+            $this->modules->mustHave($definition->module, "The policy '{$definition->key}'");
             $this->definitions[$definition->key] = $definition;
         }
     }
@@ -35,15 +47,6 @@ class PolicyRegistry
     public function all(): array
     {
         return $this->definitions;
-    }
-
-    /** @return list<SettingDefinition> */
-    public function settingsOf(string $key): array
-    {
-        return array_values(array_filter(
-            app(SettingRegistry::class)->all(),
-            fn (SettingDefinition $s) => $s->policy === $key,
-        ));
     }
 
     public function row(string $key): Policy

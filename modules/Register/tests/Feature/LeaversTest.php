@@ -2,7 +2,6 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
@@ -21,17 +20,15 @@ use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Tests\Support\PolicyFixture;
 
-uses(RefreshDatabase::class);
-
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-03-10 10:00', 'Australia/Sydney'));
 });
 
-/** The starter groups, and the two leaving settings, from 2026, unless one is left out. */
-function leavingSettings(array $except = []): void
+/** The starter groups, and the three leaving settings, from 2026, unless one is left out. */
+function leavingSettings(array $except = [], string $graceDays = '7'): void
 {
     StarterGroups::ensureAll();
-    $lines = ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => 'auditors,bookkeepers'];
+    $lines = ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => 'auditors,bookkeepers', 'core.leaving_grace_days' => $graceDays];
     PolicyFixture::accept('bms-application', array_diff_key($lines, array_flip($except)), '2026-01-01');
 }
 
@@ -50,8 +47,8 @@ it('makes a leaver a leaving user and takes them out of their groups and access 
     leavingSettings();
     $leaver = Contact::factory()->inGroup('convenors')->create();
     leaverStay($leaver, '2027-02-15');
-    $garden = GroupMembership::create(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create()->id]);
-    $finance = GroupMembership::create(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create()->id]);
+    $garden = GroupMembership::forceCreate(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create()->id]);
+    $finance = GroupMembership::forceCreate(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create()->id]);
 
     runLeavers();
 
@@ -90,7 +87,7 @@ it('switches a leaving user off after the set months', function () {
 });
 
 it('leaves alone someone whose stay ends in the future', function () {
-    leavingSettings();
+    leavingSettings(graceDays: '0');
     $tomorrow = Contact::factory()->create();
     leaverStay($tomorrow, '2027-03-11');
     $later = Contact::factory()->create();
@@ -208,7 +205,7 @@ it('changes nothing when it runs twice', function () {
     leavingSettings();
     $leaver = Contact::factory()->create();
     leaverStay($leaver, '2026-06-01');
-    GroupMembership::create(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create()->id]);
+    GroupMembership::forceCreate(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create()->id]);
 
     runLeavers();
     expect($leaver->fresh()->isLeavingUser())->toBeTrue()->and($leaver->fresh()->active)->toBeFalse();
@@ -226,11 +223,75 @@ it('stops with the setting\'s name when a leaving setting is missing', function 
 
     expect(fn () => $this->artisan('register:leavers'))->toThrow(MissingPolicySetting::class, "'{$missing}'");
     expect($leaver->fresh()->login)->toBe(LoginKind::User);
-})->with(['core.leaving_user_months', 'core.groups_not_leaving']);
+})->with(['core.leaving_user_months', 'core.groups_not_leaving', 'core.leaving_grace_days']);
+
+it('waits the grace days after the last connected day before making a leaving user (#181)', function () {
+    leavingSettings();
+    $mover = Contact::factory()->inGroup('convenors')->create();
+    // Moved out on 8 March, last day 7 March; today is 10 March, within the seven days.
+    leaverStay($mover, '2027-03-08');
+    $garden = GroupMembership::forceCreate(['contact_id' => $mover->id, 'group_id' => Group::factory()->create()->id]);
+
+    runLeavers();
+
+    expect($mover->fresh()->login)->toBe(LoginKind::User)
+        ->and($garden->fresh()->withdrawn_at)->toBeNull()
+        ->and(AccessGroupMember::query()->current()->where('contact_id', $mover->id)->count())->toBe(1);
+
+    // The new home is entered in time: nothing ever happens.
+    Occupancy::factory()->create(['contact_id' => $mover->id, 'role' => 'tenant', 'moved_in' => '2027-03-08']);
+    $this->travelTo(CarbonImmutable::parse('2027-03-20 10:00', 'Australia/Sydney'));
+    runLeavers();
+    expect($mover->fresh()->login)->toBe(LoginKind::User);
+});
+
+it('makes the leaving user the night after the grace days run out, dated from the last connected day (#181)', function () {
+    leavingSettings();
+    $leaver = Contact::factory()->create();
+    leaverStay($leaver, '2027-03-03'); // last day 2 March; 7 grace days run to 9 March.
+
+    runLeavers();
+
+    expect($leaver->fresh()->login)->toBe(LoginKind::LeavingUser)
+        ->and($leaver->fresh()->left_on->toDateString())->toBe('2027-03-02');
+});
+
+it('keeps the grace on the last day itself (#181)', function () {
+    leavingSettings();
+    $leaver = Contact::factory()->create();
+    leaverStay($leaver, '2027-03-04'); // last day 3 March; grace to 10 March, today.
+
+    runLeavers();
+
+    expect($leaver->fresh()->login)->toBe(LoginKind::User);
+});
+
+it('makes the leaving user at once with no grace days (#181)', function () {
+    leavingSettings(graceDays: '0');
+    $leaver = Contact::factory()->create();
+    leaverStay($leaver, '2027-03-10');
+
+    runLeavers();
+
+    expect($leaver->fresh()->login)->toBe(LoginKind::LeavingUser)
+        ->and($leaver->fresh()->left_on->toDateString())->toBe('2027-03-09');
+});
+
+it('refuses a grace setting it cannot use (#181)', function () {
+    $grace = app(SettingRegistry::class)->find('core.leaving_grace_days')->check;
+
+    expect($grace('0', '2027-01-01'))->toBeNull()
+        ->and($grace('14', '2027-01-01'))->toBeNull()
+        ->and($grace('90', '2027-01-01'))->toBeNull()
+        ->and($grace('91', '2027-01-01'))->not->toBeNull()
+        ->and($grace('', '2027-01-01'))->not->toBeNull()
+        ->and($grace('-1', '2027-01-01'))->not->toBeNull()
+        ->and($grace('1.5', '2027-01-01'))->not->toBeNull();
+});
 
 it('stops naming the key when the exempt list names no access group', function () {
     StarterGroups::ensureAll();
-    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => 'auditors,accountants'], '2026-01-01');
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => 'auditors,accountants', 'core.leaving_grace_days' => '7'], '2026-01-01');
     $leaver = Contact::factory()->create();
     leaverStay($leaver, '2026-06-01');
 
@@ -242,7 +303,7 @@ it('stops naming the key when the exempt list names no access group', function (
 it('stops in the same way when the exempt list names a withdrawn access group', function () {
     StarterGroups::ensureAll();
     StarterGroups::ensure('bookkeepers')->withdraw('Made-up: merged into the Finance Team');
-    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => 'auditors,bookkeepers'], '2026-01-01');
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => 'auditors,bookkeepers', 'core.leaving_grace_days' => '7'], '2026-01-01');
     $leaver = Contact::factory()->create();
     leaverStay($leaver, '2026-06-01');
 
@@ -308,7 +369,7 @@ it('gives a leaving user set by hand the day they left, and switches them off on
     leavingSettings();
     $handSet = Contact::factory()->leavingUser()->create();
     leaverStay($handSet, '2027-02-15');
-    $membership = GroupMembership::create(['contact_id' => $handSet->id, 'group_id' => Group::factory()->create()->id]);
+    $membership = GroupMembership::forceCreate(['contact_id' => $handSet->id, 'group_id' => Group::factory()->create()->id]);
 
     runLeavers();
 

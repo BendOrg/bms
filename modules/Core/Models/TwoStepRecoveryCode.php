@@ -16,11 +16,12 @@ class TwoStepRecoveryCode extends Model
 
     protected string $auditModule = 'core';
 
+    /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
+    protected array $auditPersonal = ['withdrawal_reason'];
+
     protected array $auditHidden = ['code_hash'];
 
     protected $hidden = ['code_hash'];
-
-    protected $guarded = [];
 
     protected static function booted(): void
     {
@@ -53,7 +54,9 @@ class TwoStepRecoveryCode extends Model
 
     public function auditPersonOwner(): ?int
     {
-        return $this->login?->contact_id === null ? null : (int) $this->login->contact_id;
+        $login = $this->loadMissing('login')->login;
+
+        return $login?->contact_id === null ? null : (int) $login->contact_id;
     }
 
     public function auditSummary(string $action): string
@@ -61,7 +64,7 @@ class TwoStepRecoveryCode extends Model
         $contact = $this->auditPersonOwner();
 
         return $action === 'update'
-            ? "{contact:{$contact}} used a recovery code; {$this->login->codesLeft()} left."
+            ? "{contact:{$contact}} used a recovery code; {$this->loadMissing('login')->login->codesLeft()} left."
             : "Recovery code made for {contact:{$contact}}.";
     }
 }

@@ -6,10 +6,10 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
+use Modules\Register\Http\Requests\WithdrawRequest;
 use Modules\Register\Models\CarerLink;
 
 /**
@@ -20,7 +20,6 @@ class CarerLinkController extends Controller
 {
     public function store(Request $request, int $contact): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $person = Contact::current()->findOrFail($contact);
         abort_if($person->isRemovalWaiting(), 422, Contact::REMOVAL_WAITING);
 
@@ -43,6 +42,8 @@ class CarerLinkController extends Controller
         }
 
         DB::transaction(function () use ($person, $carer, $data) {
+            // The person looked after is locked before the check, so two at once cannot both add the link (#193).
+            Contact::current()->lockForUpdate()->findOrFail($person->id);
             // A new link runs on from its start, so any link for the pair not ended by then would overlap it.
             $open = CarerLink::query()->whereNull('withdrawn_at')
                 ->where('contact_id', $person->id)->where('carer_contact_id', $carer->id)
@@ -59,12 +60,11 @@ class CarerLinkController extends Controller
             $link->save();
         }, 3);
 
-        return redirect("/contacts/{$person->id}")->with('status', "{$carer->name} now looks after {$person->name}.");
+        return redirect()->route('register.contacts.show', $person->id)->with('status', "{$carer->name} now looks after {$person->name}.");
     }
 
     public function end(Request $request, int $link): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $link = CarerLink::query()->whereNull('withdrawn_at')->whereNull('to')->findOrFail($link);
         $from = $link->from->toDateString();
 
@@ -79,18 +79,12 @@ class CarerLinkController extends Controller
         $link->to = $data['to'];
         $link->save();
 
-        return redirect("/contacts/{$link->contact_id}")->with('status', 'The carer link is ended.');
+        return redirect()->route('register.contacts.show', $link->contact_id)->with('status', 'The carer link is ended.');
     }
 
-    public function withdraw(Request $request, int $link): RedirectResponse
+    public function withdraw(WithdrawRequest $request, int $link): RedirectResponse
     {
-        Gate::authorize('edit-register');
-        $message = 'Give a reason for withdrawing it.';
-        $data = $request->validate(['reason' => ['required', 'string', 'max:200']], ['reason.required' => $message]);
-        $reason = trim($data['reason']);
-        if ($reason === '') {
-            throw ValidationException::withMessages(['reason' => $message]);
-        }
+        $reason = $request->reason();
 
         $withdrawn = DB::transaction(function () use ($link, $reason) {
             $fresh = CarerLink::query()->whereNull('withdrawn_at')->lockForUpdate()->findOrFail($link);
@@ -99,6 +93,6 @@ class CarerLinkController extends Controller
             return $fresh;
         }, 3);
 
-        return redirect("/contacts/{$withdrawn->contact_id}")->with('status', 'The carer link is withdrawn.');
+        return redirect()->route('register.contacts.show', $withdrawn->contact_id)->with('status', 'The carer link is withdrawn.');
     }
 }

@@ -2,6 +2,9 @@
 
 namespace Tests;
 
+use Faker\Generator;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Http;
 use Modules\Core\Http\Middleware\RequireTwoStep;
@@ -20,6 +23,11 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
+        // The same made-up data on every run of a test, so a test that fails on an unlucky
+        // name or number fails every time and can be fixed (#247). Faker draws from PHP's
+        // mt_rand, which this seeds for the factories and fake() alike.
+        $this->app->make(Generator::class)->seed(crc32(static::class.'::'.$this->name()));
+
         // Most tests are about something else, so they skip the two-step set-up redirect. A test about it calls enforceTwoStep().
         $this->withoutMiddleware(RequireTwoStep::class);
 
@@ -29,6 +37,20 @@ abstract class TestCase extends BaseTestCase
             'challenges.cloudflare.com/*' => fn () => Http::response($this->turnstileAnswer),
             'api.pwnedpasswords.com/*' => fn () => Http::response($this->pwnedAnswer),
         ]);
+    }
+
+    /**
+     * As Laravel's, but a just-made user is read back first, as a real request reads the log-in from the
+     * database: a factory's model lacks the columns it did not set, and with strict models (#151) reading
+     * one of them (withdrawn_at, say) would throw where a real request never does.
+     */
+    public function be(Authenticatable $user, $guard = null)
+    {
+        if ($user instanceof Model && $user->exists && $user->wasRecentlyCreated) {
+            $user->refresh();
+        }
+
+        return parent::be($user, $guard);
     }
 
     /** Puts the two-step set-up redirect back for this test. */

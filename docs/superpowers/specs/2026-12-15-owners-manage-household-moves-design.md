@@ -1,5 +1,7 @@
 # Owners record who lives on their lot, and see its work hours
 
+Where this stands (16 December 2026): Built. This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
+
 Status: draft for review, 15 December 2026. Widens the owner pages of "Owners manage the tenancies on their lot" (`2026-12-14-owner-tenancies-design.md`) and adds household hours to the lot page and to My hours.
 
 ## Why we want it

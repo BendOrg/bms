@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Testing\File;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -10,13 +9,12 @@ use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
+use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Policies\PolicyDefinition;
 use Modules\Core\Policies\PolicyDrafts;
 use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Core\Settings\SettingRegistry;
-
-uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->travelTo('2026-12-12 10:00:00');
@@ -49,7 +47,7 @@ function fields(array $over = []): array
 
 function goodValues(array $over = []): array
 {
-    return array_merge(['core.groups_not_leaving' => '', 'core.leaving_user_months' => '6', 'core.roll_keep_years' => '', 'core.test_cap' => '50'], $over);
+    return array_merge(['core.groups_not_leaving' => '', 'core.leaving_grace_days' => '7', 'core.leaving_user_months' => '6', 'core.roll_keep_years' => '', 'core.test_cap' => '50', 'register.stay_max_months' => '6'], $over);
 }
 
 function errorsOf(Closure $do): array
@@ -249,10 +247,15 @@ it('lets a settings policy take an optional file', function () {
 });
 
 it('runs the policy draft check on the whole draft', function () {
-    app(PolicyRegistry::class)->declare(new PolicyDefinition(
-        'bms-application', 'core', 'BMS Application Policy',
-        draftCheck: fn (array $values, string $from, ?PolicyVersion $inForce, bool $isFirst) => $isFirst ? 'First must be checked.' : null,
-    ));
+    // A registry refuses a policy declared twice (#137), so the test swaps in one whose policy has a draft check.
+    $checked = new PolicyRegistry(app(ModuleRegistry::class));
+    foreach (app(PolicyRegistry::class)->all() as $key => $definition) {
+        $checked->declare($key !== 'bms-application' ? $definition : new PolicyDefinition(
+            'bms-application', 'core', 'BMS Application Policy',
+            draftCheck: fn (array $values, string $from, ?PolicyVersion $inForce, bool $isFirst) => $isFirst ? 'First must be checked.' : null,
+        ));
+    }
+    app()->instance(PolicyRegistry::class, $checked);
 
     expect(errorsOf(fn () => drafts()->draft(appPolicy(), fields(), goodValues(), null, treasurer())))->toHaveKey('draft');
 });
@@ -285,4 +288,31 @@ it('records nothing when the file cannot be stored', function () {
     expect(fn () => drafts()->draft($policy, fields(), [], $failing, treasurer()))
         ->toThrow(RuntimeException::class, 'could not be saved');
     expect(PolicyVersion::query()->where('policy_id', $policy->id)->count())->toBe(0);
+});
+
+it('refuses an adoption date in the future (#177)', function () {
+    expect(errorsOf(fn () => drafts()->draft(appPolicy(), fields(['adopted_on' => '2026-12-13']), goodValues(), null, treasurer())))
+        ->toHaveKey('adopted_on');
+});
+
+it('accepts a first version adopted after it took effect (#177)', function () {
+    $v = drafts()->draft(appPolicy(), fields(['adopted_on' => '2026-12-10', 'in_effect_from' => '2016-07-01']), goodValues(), null, treasurer());
+
+    expect($v->adopted_on->toDateString())->toBe('2026-12-10');
+});
+
+it('refuses to accept a draft that lacks a setting defined since it was entered (#177)', function () {
+    $v = drafts()->draft(appPolicy(), fields(), goodValues(), null, treasurer());
+    app(SettingRegistry::class)->define(new SettingDefinition('core.test_new', 'core', 'Test new', 'text', policy: 'bms-application'));
+
+    expect(errorsOf(fn () => drafts()->accept($v, secretary()))['draft'][0])->toContain('Test new')
+        ->and($v->fresh()->status)->toBe(PolicyVersion::DRAFT);
+});
+
+it('reads the author and reviewer of a version as whole numbers (#177)', function () {
+    $author = treasurer();
+    $v = drafts()->draft(appPolicy(), fields(), goodValues(), null, $author);
+    $fresh = PolicyVersion::query()->findOrFail($v->id);
+
+    expect($fresh->created_by)->toBe($author->id)->and($fresh->policy_id)->toBeInt()->and($fresh->number)->toBe(1);
 });

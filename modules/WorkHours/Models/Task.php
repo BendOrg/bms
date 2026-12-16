@@ -12,16 +12,24 @@ use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Database\Factories\TaskFactory;
+use Modules\WorkHours\Tasks\TaskStatus;
 
+/**
+ * @property TaskStatus $status
+ */
 class Task extends Model
 {
     use HasFactory, NeverDeleted, RecordsAudit;
 
     protected $table = 'wh_tasks';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'workhours';
+
+    /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
+    protected array $auditPersonal = ['note', 'withdrawal_reason'];
+
+    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    protected array $auditSafe = ['name', 'scope'];
 
     protected static function newFactory(): TaskFactory
     {
@@ -31,6 +39,7 @@ class Task extends Model
     protected function casts(): array
     {
         return [
+            'status' => TaskStatus::class,
             'is_board' => 'boolean',
             'approved_at' => 'datetime',
             'declined_at' => 'datetime',
@@ -67,7 +76,7 @@ class Task extends Model
      */
     public function scopeOpen(Builder $query): void
     {
-        $query->where('status', 'listed')
+        $query->where('status', TaskStatus::Listed)
             ->whereNull('withdrawn_at')
             ->where('is_board', false)
             ->whereHas('project', fn (Builder $project) => $project
@@ -78,6 +87,14 @@ class Task extends Model
     /** Hours on this task count when it is listed or closed and not withdrawn. */
     public function counts(): bool
     {
-        return in_array($this->status, ['listed', 'closed'], true) && $this->withdrawn_at === null;
+        return in_array($this->status, [TaskStatus::Listed, TaskStatus::Closed], true) && $this->withdrawn_at === null;
+    }
+
+    /** A decline note or a reason answers the person who added the task. */
+    public function auditPersonOwner(): ?int
+    {
+        $id = $this->getAttribute('added_by');
+
+        return $id === null ? null : (int) $id;
     }
 }

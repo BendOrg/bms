@@ -4,7 +4,8 @@ namespace Modules\Core\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
-use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Models\Concerns\AuditsChanges;
 
 /**
  * One switch of a module, on or off, with the reason. Rows are only added: the next switch
@@ -12,13 +13,14 @@ use Modules\Core\Models\Concerns\RecordsAudit;
  */
 class ModuleSwitch extends Model
 {
-    use RecordsAudit;
+    use AuditsChanges;
 
     protected $table = 'module_switches';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'core';
+
+    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    protected array $auditSafe = ['module', 'state', 'note'];
 
     /** The module's name for the audit summary; set by the registry when it makes the row. */
     public ?string $moduleName = null;
@@ -32,6 +34,6 @@ class ModuleSwitch extends Model
 
     public function auditSummary(string $action): string
     {
-        return ($this->moduleName ?? $this->module).' switched '.$this->state.': '.$this->note;
+        return AuditTrail::freeText(($this->moduleName ?? $this->module).' switched '.$this->state.': '.$this->note);
     }
 }

@@ -1,11 +1,8 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\AuditEntry;
-
-uses(RefreshDatabase::class);
 
 it('prints the result and latest fingerprint and exits 0 when intact', function () {
     AuditTrail::record('core', 'test', 'One');

@@ -7,20 +7,21 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
-use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Group;
 use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Mail\BoardJobClaimed;
+use Modules\WorkHours\Mail\SendWorkHoursMail;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Obligations\BilledPeriods;
 use Modules\WorkHours\Tasks\TaskNotifier;
+use Modules\WorkHours\Tasks\TaskStatus;
 use Throwable;
 
 /**
@@ -37,6 +38,7 @@ class BoardJobs
         private readonly TaskNotifier $notifier,
         private readonly RecordEntry $record,
         private readonly PolicySettings $settings,
+        private readonly BilledPeriods $billed,
     ) {}
 
     public function post(Contact $by, Group $g, ?Project $p, string $what, ?string $details, ?float $estHours, ?string $neededBy): BoardJob
@@ -44,17 +46,10 @@ class BoardJobs
         $this->person($by, 'Only people on the register can post a job.');
 
         $what = trim($what);
-        if ($what === '' || mb_strlen($what) > 160) {
-            throw ValidationException::withMessages(['what' => 'Say what the job is, in up to 160 characters.']);
-        }
         $details = $details === null || trim($details) === '' ? null : trim($details);
-        if ($details !== null && mb_strlen($details) > 1000) {
-            throw ValidationException::withMessages(['details' => 'Keep the details to 1000 characters.']);
-        }
-        if ($estHours !== null && ($estHours <= 0 || $estHours > 999.99)) {
-            throw ValidationException::withMessages(['est_hours' => 'Give the estimated hours as a number more than 0, or leave it empty.']);
-        }
-        $needed = $this->neededBy($neededBy);
+        // The form's rules, stated once (#207).
+        JobPostingRules::check(['what' => $what, 'details' => $details, 'est_hours' => $estHours, 'needed_by' => $neededBy === null || trim($neededBy) === '' ? null : $neededBy]);
+        $needed = $neededBy === null || trim($neededBy) === '' ? null : CarbonImmutable::createFromFormat('!Y-m-d', $neededBy);
 
         if ($g->withdrawn_at !== null) {
             throw ValidationException::withMessages(['where' => 'This group is withdrawn, so it takes no jobs.']);
@@ -69,7 +64,7 @@ class BoardJobs
             $task = new Task;
             $task->project_id = ($p ?? $this->generalJobs($g))->id;
             $task->name = $what;
-            $task->status = 'listed';
+            $task->status = TaskStatus::Listed;
             $task->is_board = true;
             $task->added_by = $by->id;
             if ($approve) {
@@ -80,7 +75,7 @@ class BoardJobs
 
             $job = new BoardJob;
             $job->task_id = $task->id;
-            $job->state = 'open';
+            $job->state = JobState::Open;
             $job->details = $details;
             $job->est_hours = $estHours;
             $job->needed_by = $needed?->toDateString();
@@ -104,9 +99,9 @@ class BoardJobs
         DB::transaction(function () use ($job, $person) {
             $locked = $this->locked($job);
             $this->live($locked);
-            $this->inState($locked, 'open', 'This job is no longer open.');
+            $this->inState($locked, JobState::Open, 'This job is no longer open.');
 
-            $locked->state = 'taken';
+            $locked->state = JobState::Taken;
             $locked->taken_by_contact_id = $person->id;
             $locked->taken_at = now();
             $this->clearCheck($locked);
@@ -121,9 +116,9 @@ class BoardJobs
         DB::transaction(function () use ($by, $job) {
             $locked = $this->locked($job);
             $this->taker($by, $locked, 'Only the person who took the job can give it back.');
-            $this->inState($locked, 'taken', 'Only a job that is taken and not yet claimed can be given back.');
+            $this->inState($locked, JobState::Taken, 'Only a job that is taken and not yet claimed can be given back.');
 
-            $locked->state = 'open';
+            $locked->state = JobState::Open;
             $locked->taken_by_contact_id = null;
             $locked->taken_at = null;
             $this->clearCheck($locked);
@@ -138,7 +133,7 @@ class BoardJobs
     public function claim(Contact $by, BoardJob $job, string $finishedOn, float $hours, ?UploadedFile $photo, ?string $note): Entry
     {
         $this->taker($by, $job, 'Only the person who took the job can claim it.');
-        $this->inState($job, 'taken', 'Only a job you have taken can be claimed.');
+        $this->inState($job, JobState::Taken, 'Only a job you have taken can be claimed.');
 
         $path = $photo?->store('workhours/board-photos', 'local');
 
@@ -147,7 +142,7 @@ class BoardJobs
                 $locked = $this->locked($job);
                 $this->live($locked);
                 $this->taker($by, $locked, 'Only the person who took the job can claim it.');
-                $this->inState($locked, 'taken', 'Only a job you have taken can be claimed.');
+                $this->inState($locked, JobState::Taken, 'Only a job you have taken can be claimed.');
 
                 $entry = $this->record->handle($by, [
                     'task_id' => $locked->task_id,
@@ -156,7 +151,7 @@ class BoardJobs
                     'note' => $note,
                 ], allowBoard: true);
 
-                $locked->state = 'claimed';
+                $locked->state = JobState::Claimed;
                 $locked->claimed_at = now();
                 $locked->claim_entry_id = $entry->id;
                 $locked->claim_photo_path = $path;
@@ -182,13 +177,13 @@ class BoardJobs
 
         DB::transaction(function () use ($by, $job) {
             $locked = $this->locked($job);
-            $this->inState($locked, 'claimed', 'Only a claimed job can be checked.');
+            $this->inState($locked, JobState::Claimed, 'Only a claimed job can be checked.');
             $entry = $locked->claim_entry_id === null ? null : Entry::query()->find($locked->claim_entry_id);
             if ($entry === null || $entry->withdrawn_at !== null) {
                 throw ValidationException::withMessages(['job' => 'The hours claimed for this job were withdrawn, so it cannot be marked done. Say it is not finished yet instead.']);
             }
 
-            $locked->state = 'done';
+            $locked->state = JobState::Done;
             $locked->checked_by = $by->id;
             $locked->checked_at = now();
             $locked->check_note = null;
@@ -221,15 +216,19 @@ class BoardJobs
         $photo = null;
         DB::transaction(function () use ($by, $job, $note, &$photo) {
             $locked = $this->locked($job);
-            $this->inState($locked, 'claimed', 'Only a claimed job can be checked.');
+            $this->inState($locked, JobState::Claimed, 'Only a claimed job can be checked.');
             $photo = $locked->claim_photo_path;
 
             $entry = $locked->claim_entry_id === null ? null : Entry::query()->find($locked->claim_entry_id);
             if ($entry !== null && $entry->withdrawn_at === null) {
+                $bill = $this->billed->billedForEntry($entry);
+                if ($bill !== null) {
+                    $this->billed->refuse($bill, 'job', 'Taking back the claimed hours');
+                }
                 $entry->withdraw($note);
             }
 
-            $locked->state = 'taken';
+            $locked->state = JobState::Taken;
             $locked->claimed_at = null;
             $locked->claim_entry_id = null;
             $locked->claim_photo_path = null;
@@ -265,11 +264,11 @@ class BoardJobs
 
         DB::transaction(function () use ($job, $reason) {
             $locked = $this->locked($job);
-            $state = in_array($locked->state, ['open', 'taken'], true) ? $locked->state : 'open';
+            $state = in_array($locked->state, [JobState::Open, JobState::Taken], true) ? $locked->state : JobState::Open;
             $this->inState($locked, $state, 'Only an open or taken job can be withdrawn; a claimed job is checked first.');
 
             // The state is saved first: withdraw() refuses a model with unsaved changes.
-            $locked->state = 'withdrawn';
+            $locked->state = JobState::Withdrawn;
             $locked->save();
             $locked->withdraw($reason);
 
@@ -293,17 +292,18 @@ class BoardJobs
         $job->loadMissing('task.project.group');
 
         foreach ($this->notifier->recipients($job->task->project->group, $by) as $user) {
-            try {
-                Mail::to($user)->send(new BoardJobClaimed($job));
-            } catch (Throwable $e) {
-                AuditTrail::record('workhours', 'board_mail_failed', 'Board claim mail to {email} about job #'.$job->id.' failed ('.$e::class.').', $job,
-                    personal: AuditTrail::contactEmailSlot($user));
-            }
+            SendWorkHoursMail::dispatch($user, new BoardJobClaimed($job), $job, 'board_mail_failed', 'Board claim mail to {email} about job #'.$job->id.' failed');
         }
     }
 
+    /**
+     * The group's open "General jobs" project, made on first use. Called inside the posting's
+     * transaction; the group row is locked first, so two first postings cannot each make one (#210).
+     */
     private function generalJobs(Group $g): Project
     {
+        Group::query()->whereKey($g->id)->lockForUpdate()->first(['id']);
+
         $project = Project::query()
             ->where('group_id', $g->id)
             ->where('name', self::GENERAL)
@@ -321,22 +321,6 @@ class BoardJobs
         $project->save();
 
         return $project;
-    }
-
-    private function neededBy(?string $raw): ?CarbonImmutable
-    {
-        if ($raw === null || trim($raw) === '') {
-            return null;
-        }
-        $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw) ? CarbonImmutable::createFromFormat('!Y-m-d', $raw) : false;
-        if ($date === false || $date->toDateString() !== $raw) {
-            throw ValidationException::withMessages(['needed_by' => 'Give the date it is needed by, or leave it empty.']);
-        }
-        if ($date < CarbonImmutable::today()) {
-            throw ValidationException::withMessages(['needed_by' => 'The date it is needed by cannot be in the past.']);
-        }
-
-        return $date;
     }
 
     private function person(Contact $by, string $refusal): Contact
@@ -384,10 +368,10 @@ class BoardJobs
         }
     }
 
-    private function inState(BoardJob $job, string $state, string $problem): void
+    private function inState(BoardJob $job, JobState $state, string $problem): void
     {
         $task = $job->relationLoaded('task') ? $job->task : $job->task()->first();
-        $usable = $job->withdrawn_at === null && $task !== null && $task->withdrawn_at === null && $task->status === 'listed';
+        $usable = $job->withdrawn_at === null && $task !== null && $task->withdrawn_at === null && $task->status === TaskStatus::Listed;
         if (! $usable || $job->state !== $state) {
             throw ValidationException::withMessages(['job' => $usable ? $problem : 'This job is withdrawn or no longer listed.']);
         }

@@ -4,7 +4,9 @@ namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
 use Modules\Core\Settings\PolicySettings;
 use Modules\WorkHours\Obligations\ObligationCalculator;
 use Modules\WorkHours\Obligations\PeriodCalendar;
@@ -20,14 +22,14 @@ use Modules\WorkHours\Reports\UnapprovedTasks;
 class ReportController extends Controller
 {
     /** The GM reports for the period today is in, for those who may read the reports but not the period pages. */
-    public function current(PeriodCalendar $calendar)
+    public function current(PeriodCalendar $calendar): RedirectResponse
     {
         Gate::authorize('view-wh-reports');
 
-        return redirect('/work-hours/periods/'.$calendar->containing(CarbonImmutable::now()->startOfDay())->key().'/summary');
+        return redirect()->route('wh.periods.summary', $calendar->containing(CarbonImmutable::now()->startOfDay())->key());
     }
 
-    public function unapproved(string $start, PeriodCalendar $calendar, PolicySettings $settings)
+    public function unapproved(string $start, PeriodCalendar $calendar, PolicySettings $settings): View
     {
         Gate::authorize('view-wh-reports');
         $period = $calendar->fromKey($start);
@@ -48,7 +50,7 @@ class ReportController extends Controller
         ]);
     }
 
-    public function summary(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings)
+    public function summary(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings): View
     {
         Gate::authorize('view-wh-reports');
         $period = $calendar->fromKey($start);

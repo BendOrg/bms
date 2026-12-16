@@ -1,24 +1,20 @@
 @extends('layouts.app')
 @section('title', 'Someone is moving in')
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $lot->id }}">Lot {{ $lot->lot_no }}</a> › Someone is moving in</p>
+    <x-breadcrumb :trail="[['Lot '.$lot->lot_no, route('register.lots.show', $lot->id, false)]]">Someone is moving in</x-breadcrumb>
     <x-page-heading>Someone is moving in</x-page-heading>
 
-    @if ($errors->any())
-        <x-flash warn>
-            <ul class="list-disc pl-5">@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul>
-        </x-flash>
-    @endif
+    <x-flash-messages />
 
     <x-card tone="teal" class="max-w-2xl">
-        <form method="POST" action="/my-lots/{{ $lot->id }}/tenants/lookup" class="flex flex-col gap-4">
+        <form method="POST" action="{{ route('register.my-lots.tenants.lookup', $lot->id, false) }}" class="flex flex-col gap-4">
             @csrf
-            <x-input label="Their email" type="email" name="email" required maxlength="255" :value="old('email')" full />
-            <p class="text-sm text-bend-soft">If they are already in BMS, the next step shows their name. Otherwise you enter their details.</p>
-            <div class="flex gap-2">
+            <x-field label="Their email" type="email" name="email" required maxlength="255" full :error="null" />
+            <x-help>If they are already in BMS, the next step shows their name. Otherwise you enter their details.</x-help>
+            <x-form-actions>
                 <x-button>Next</x-button>
-                <a href="/register/lots/{{ $lot->id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
-            </div>
+                <x-button :href="route('register.lots.show', $lot->id, false)" variant="secondary">Cancel</x-button>
+            </x-form-actions>
         </form>
     </x-card>
 @endsection

@@ -7,8 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Database\Factories\HouseholdFactory;
-use Modules\Register\Register\PolicySignatures;
+use Modules\Register\Signatures\PolicySignatures;
 
 class Household extends Model
 {
@@ -17,9 +18,13 @@ class Household extends Model
 
     protected $table = 'households';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'register';
+
+    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    protected array $auditSafe = ['label', 'withdrawal_reason'];
+
+    /** The household form's fields. */
+    protected $fillable = ['label', 'pays_electricity'];
 
     protected static function newFactory(): HouseholdFactory
     {
@@ -92,7 +97,7 @@ class Household extends Model
             $policy,
             $payer->contact_id,
             $this->id,
-            $ymd ?? now()->timezone('Australia/Sydney')->toDateString(),
+            $ymd ?? BendDate::todayString(),
         );
     }
 }

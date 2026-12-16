@@ -9,7 +9,7 @@ use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\Contact;
 
 /**
- * What a contact may do through access groups. Bound as a singleton; abilities are read once per
+ * What a contact may do through access groups. Bound as scoped (#147): abilities are read once per
  * request for each contact, and a change to ticks or memberships calls forget().
  */
 class Access

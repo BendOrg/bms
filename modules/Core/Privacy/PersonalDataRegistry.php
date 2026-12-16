@@ -5,15 +5,24 @@ namespace Modules\Core\Privacy;
 use Carbon\CarbonImmutable;
 use LogicException;
 use Modules\Core\Models\Contact;
+use Modules\Core\Modules\ModuleRegistry;
 
-/** The modules' declarations of their personal data. Modules add theirs in their service providers. */
+/**
+ * The modules' declarations of their personal data. Modules add theirs in their service providers.
+ * It asks every module, switched off or not (#140): a switched-off module still holds its records, and a
+ * person's data must be found, blocked on and removed wherever it is, so switching a module off never hides
+ * data from a removal.
+ */
 class PersonalDataRegistry
 {
     /** @var array<string, PersonalData> */
     private array $declarations = [];
 
+    public function __construct(private readonly ModuleRegistry $modules) {}
+
     public function add(PersonalData $d): void
     {
+        $this->modules->mustHave($d->module(), 'A personal-data declaration');
         if (isset($this->declarations[$d->module()])) {
             throw new LogicException("The module '{$d->module()}' has already declared its personal data.");
         }

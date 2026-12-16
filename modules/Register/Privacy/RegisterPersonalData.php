@@ -4,18 +4,19 @@ namespace Modules\Register\Privacy;
 
 use Carbon\CarbonImmutable;
 use Modules\Core\Models\Contact;
+use Modules\Core\Privacy\BasePersonalData;
 use Modules\Core\Privacy\Blocker;
 use Modules\Core\Privacy\ContactReference;
-use Modules\Core\Privacy\PersonalData;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Register\Agencies;
+use Modules\Register\Occupancy\Agencies;
 
 /** What the register holds about a person: where they live, what they own, whom they care for, which groups they convene. */
-class RegisterPersonalData implements PersonalData
+class RegisterPersonalData extends BasePersonalData
 {
     /** Tables that record who withdrew a row. */
     private const WITHDRAWABLE = [
@@ -43,6 +44,8 @@ class RegisterPersonalData implements PersonalData
             new ContactReference('owner_changes', 'owner_contact_id', ContactReference::KEPT),
             new ContactReference('owner_changes', 'contact_id', ContactReference::KEPT),
             new ContactReference('owner_changes', 'checked_by', ContactReference::ACTOR),
+            // Who received the household's bills when the final account was raised (#191).
+            new ContactReference('final_accounts', 'recipient_contact_id', ContactReference::KEPT),
             new ContactReference('final_accounts', 'done_by', ContactReference::ACTOR),
             new ContactReference('policy_signatures', 'recorded_by', ContactReference::ACTOR),
         ];
@@ -56,7 +59,7 @@ class RegisterPersonalData implements PersonalData
     public function blockers(Contact $c): array
     {
         $blockers = [];
-        $today = CarbonImmutable::today()->toDateString();
+        $today = BendDate::todayString();
 
         $living = Occupancy::current()->where('contact_id', $c->id)->with('household')
             ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today))->get();
@@ -81,7 +84,7 @@ class RegisterPersonalData implements PersonalData
 
         $convened = GroupMembership::current()->where('contact_id', $c->id)->where('group_role', 'convenor')->with('group')->get();
         foreach ($convened as $membership) {
-            $blockers[] = new Blocker('convenor', 'Convenor of '.$membership->group->label(), 'Choose another convenor');
+            $blockers[] = new Blocker('convenor', 'Convenor of '.$membership->group->label(), 'Choose another convenor, or stand them down', route('register.groups.show', $membership->group_id, false));
         }
 
         // An agency acting for an owner or a household today, or from a later date, is replaced there first.
@@ -101,7 +104,7 @@ class RegisterPersonalData implements PersonalData
     /** Care of the person that has not ended is withdrawn, so no carer acts for a removed person. */
     public function endOnRemoval(Contact $c, string $reason): void
     {
-        $today = CarbonImmutable::today()->toDateString();
+        $today = BendDate::todayString();
         $links = CarerLink::query()->whereNull('withdrawn_at')->where('contact_id', $c->id)
             ->where(fn ($q) => $q->whereNull('to')->orWhere('to', '>', $today))->orderBy('id')->get();
         foreach ($links as $link) {
@@ -117,7 +120,7 @@ class RegisterPersonalData implements PersonalData
     /** A current ownership, or a current home as a tenant. */
     public function isOnRoll(Contact $c): bool
     {
-        $today = CarbonImmutable::today()->toDateString();
+        $today = BendDate::todayString();
 
         return LotOwner::current()->where('contact_id', $c->id)
             ->where('owned_from', '<=', $today)->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $today))->exists()
@@ -135,10 +138,12 @@ class RegisterPersonalData implements PersonalData
         return $days === [] ? null : CarbonImmutable::parse(max($days));
     }
 
+    /** Ticked for a household's bills or a lot's invoices, or named on a final account as its recipient (#191). */
     public function hadBills(Contact $c): bool
     {
         return Occupancy::current()->where('contact_id', $c->id)->where('receives_bills', true)->exists()
-            || LotOwner::current()->where('contact_id', $c->id)->where('receives_invoice', true)->exists();
+            || LotOwner::current()->where('contact_id', $c->id)->where('receives_invoice', true)->exists()
+            || FinalAccount::query()->where('recipient_contact_id', $c->id)->exists();
     }
 
     /** A final account for one of their stays that is not done. */

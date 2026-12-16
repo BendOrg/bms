@@ -1,18 +1,18 @@
-@php $twoStep = \Modules\Core\Models\TwoStepLogin::currentFor(auth()->user()); @endphp
+{{-- The person's own two-step log-in; TwoStepComposer adds $twoStep. --}}
 <x-section-heading tone="teal">Two-step log-in</x-section-heading>
 <x-card tone="teal">
     <div class="flex flex-col gap-3 text-sm">
         @if ($twoStep === null)
             <p>Two-step log-in asks for a code from an app on your phone as well as your password. It keeps your log-in safe if your password leaks.</p>
             <p>Setting it up takes a few minutes, and you get recovery codes in case you lose your phone.</p>
-            <div><a href="/me/two-step" class="inline-flex rounded-lg border border-transparent bg-bend-orange px-3 py-1.5 text-sm font-semibold text-white hover:bg-bend-orange-bright no-underline">Set up two-step log-in</a></div>
+            <div><x-button :href="route('core.me.two-step', [], false)">Set up two-step log-in</x-button></div>
         @else
-            <p>On since {{ $twoStep->confirmed_at->timezone('Australia/Sydney')->format('j F Y') }}</p>
+            <p>On since @dateLong($twoStep->confirmed_at->timezone('Australia/Sydney'))</p>
             <p>{{ $twoStep->codesLeft() }} recovery codes left</p>
             <p>If you lose your phone, ask a system admin to reset it.</p>
-            <form method="POST" action="/me/two-step/codes" class="flex flex-wrap items-end gap-2">
+            <form method="POST" action="{{ route('core.me.two-step.renew', [], false) }}" class="flex flex-wrap items-end gap-2">
                 @csrf
-                <x-input label="Code from your app, to make new recovery codes" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="20" :error="$errors->first('code')" />
+                <x-field label="Code from your app, to make new recovery codes" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="20" :old="false" />
                 <x-button variant="secondary" size="sm">Make new recovery codes</x-button>
             </form>
         @endif

@@ -3,7 +3,6 @@
 namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,20 +12,24 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 use Modules\Core\Access\LoginKind;
-use Modules\Core\Contacts\LoginEmailRule;
-use Modules\Core\Http\Controllers\RemovalController;
 use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Logins\LastSystemAdmin;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
+use Modules\Core\Privacy\RemovalPanel;
+use Modules\Core\Support\BendDate;
+use Modules\Register\Contacts\GroupMemberships;
+use Modules\Register\Http\Requests\ContactRules;
+use Modules\Register\Http\Requests\WithdrawRequest;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Register\Agencies;
+use Modules\Register\Occupancy\Agencies;
 
 /**
  * The Contacts pages: one record per person or organisation. The list and a contact's page, and the
@@ -34,9 +37,8 @@ use Modules\Register\Register\Agencies;
  */
 class ContactController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): View
     {
-        Gate::authorize('view-contacts');
         [$search, $login, $group] = $this->filters($request);
 
         $contacts = $this->found($search, $login, $group);
@@ -53,9 +55,8 @@ class ContactController extends Controller
     }
 
     /** The htmx search: just the table rows. */
-    public function search(Request $request)
+    public function search(Request $request): View
     {
-        Gate::authorize('view-contacts');
         [$search, $login, $group] = $this->filters($request);
 
         $contacts = $this->found($search, $login, $group);
@@ -63,7 +64,7 @@ class ContactController extends Controller
         return view('register::contacts._rows', ['contacts' => $contacts, 'twoStepIds' => TwoStepLogin::contactIdsWithCurrent($contacts->pluck('id'))]);
     }
 
-    public function show(Request $request, int $contact)
+    public function show(Request $request, int $contact): View
     {
         $found = Contact::query()->findOrFail($contact);
         // A removed person keeps a bare page for those who see the register, so links in history still open (#76).
@@ -76,7 +77,7 @@ class ContactController extends Controller
         if ($found->withdrawn_at !== null) {
             abort_unless(Gate::allows('remove-personal-data'), 404);
 
-            return view('register::contacts.withdrawn', ['contact' => $found, 'removalPanel' => RemovalController::panel($found, $request->user())]);
+            return view('register::contacts.withdrawn', ['contact' => $found, 'removalPanel' => RemovalPanel::for($found, $request->user())]);
         }
         $contact = Contact::current()->findOrFail($contact);
         // Whoever sees the register, the person themselves, or someone who looks after them.
@@ -89,38 +90,37 @@ class ContactController extends Controller
 
         return view('register::contacts.show', [
             'contact' => $contact,
-            'today' => now()->timezone('Australia/Sydney')->toDateString(),
+            'today' => BendDate::todayString(),
             'occupancies' => Occupancy::current()->where('contact_id', $contact->id)->with('household.lot')
                 ->orderByDesc('moved_in')->orderByDesc('id')->get(),
             'owned' => LotOwner::current()->where('contact_id', $contact->id)->with('lot')
                 ->orderByDesc('owned_from')->orderByDesc('id')->get(),
-            'memberships' => $contact->memberships()->with('group.parent')->get()->sortBy(fn ($m) => $m->group->label())->values(),
+            'memberships' => GroupMemberships::relation($contact)->with('group.parent')->get()->sortBy(fn ($m) => $m->group->label())->values(),
             'carers' => $contact->carers(),
             'children' => $contact->caredFor(),
             // The links themselves, past and present, for the Secretary and Treasurer to add, end or withdraw.
             'carerLinks' => $canEdit ? CarerLink::query()->whereNull('withdrawn_at')->where('contact_id', $contact->id)->with('carer')
                 ->orderByDesc('from')->orderByDesc('id')->get() : collect(),
             'carerChoices' => $canEdit && ! $contact->isOrganisation() ? $this->carerChoices($contact) : collect(),
-            'showContacts' => $isSelf || $isCarer || Gate::allows('view-contacts'),
+            'showContacts' => $showContacts = $isSelf || $isCarer || Gate::allows('view-contacts'),
+            // Where at Bend they live now (homes only, not visits), for an empty postal address.
+            'bendHome' => $showContacts && $contact->address === null ? Occupancy::bendHomesOf([$contact->id])->get($contact->id) : null,
             // The log-in and the notes are for staff.
             'showStaff' => Gate::allows('view-contacts'),
-            'removalPanel' => RemovalController::panel($contact, $viewer),
+            'removalPanel' => RemovalPanel::for($contact, $viewer),
             // Where an agency acts as an agent today or from a later date.
             'agentFor' => $contact->isOrganisation() && Gate::allows('view-register') ? app(Agencies::class)->currentLinks($contact) : null,
         ]);
     }
 
-    public function create()
+    public function create(): View
     {
-        Gate::authorize('edit-register');
-
         return view('register::contacts.create');
     }
 
     public function store(Request $request): RedirectResponse
     {
-        Gate::authorize('edit-register');
-        $data = $this->validated($request, null);
+        $data = ContactRules::validated($request, null);
 
         // Families have namesakes: warn once, with a link, and save on the second submit.
         if (! $request->boolean('confirm_duplicate') && $data['first_name'] !== null && $data['last_name'] !== null) {
@@ -138,32 +138,30 @@ class ContactController extends Controller
         $contact->login = LoginKind::None;
         $contact->save();
 
-        return redirect("/contacts/{$contact->id}")->with('status', $contact->isOrganisation()
+        return redirect()->route('register.contacts.show', $contact->id)->with('status', $contact->isOrganisation()
             ? "{$contact->name} is added."
             : "{$contact->name} is added. Next: move them into a household from the lot's page, or give them a log-in below.");
     }
 
-    public function edit(int $contact)
+    public function edit(int $contact): View
     {
-        Gate::authorize('edit-register');
         $contact = Contact::current()->findOrFail($contact);
         abort_if($contact->isRemovalWaiting(), 422, Contact::REMOVAL_WAITING);
 
         return view('register::contacts.edit', [
             'contact' => $contact,
             'groups' => Group::current()->with('parent')->get()->sortBy(fn (Group $g) => $g->label())->values(),
-            'memberOf' => $contact->memberships()->pluck('group_id')->all(),
+            'memberOf' => GroupMemberships::relation($contact)->pluck('group_id')->all(),
         ]);
     }
 
     public function update(Request $request, int $contact, ChangeLoginEmail $changeEmail): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $contact = Contact::current()->findOrFail($contact);
         // Phones, notes and group memberships of someone being removed are not typed back in (#76).
         abort_if($contact->isRemovalWaiting(), 422, Contact::REMOVAL_WAITING);
 
-        $data = $this->validated($request, $contact);
+        $data = ContactRules::validated($request, $contact);
         $groups = $request->validate([
             'groups' => ['nullable', 'array'],
             'groups.*' => ['integer', Rule::exists('groups', 'id')->whereNull('withdrawn_at')],
@@ -193,7 +191,7 @@ class ContactController extends Controller
         $ticked = array_map('intval', array_unique($groups['groups'] ?? []));
         $organisationName = array_key_exists('organisation_name', $data) ? $data['organisation_name'] : $contact->organisation_name;
         if ($organisationName !== null && $organisationName !== ''
-            && array_diff($ticked, $contact->memberships()->pluck('group_id')->all()) !== []) {
+            && array_diff($ticked, GroupMemberships::relation($contact)->pluck('group_id')->all()) !== []) {
             throw ValidationException::withMessages(['groups' => 'An organisation cannot join a group.']);
         }
 
@@ -204,34 +202,28 @@ class ContactController extends Controller
             if ($newLoginEmail !== null) {
                 $changeEmail($contact, $newLoginEmail, $request->user());
             }
-            $contact->syncGroups($ticked);
+            GroupMemberships::sync($contact, $ticked);
         });
 
         // The invitation goes out after the commit above, so its outcome is known only now.
         if ($changeEmail->resendFailed) {
-            return redirect("/contacts/{$contact->id}")->with('warning', "{$contact->name} is saved, but the invitation could not be sent to {$contact->email}. Tell them to use Forgot your password? on the log-in page.");
+            return redirect()->route('register.contacts.show', $contact->id)->with('warning', "{$contact->name} is saved, but the invitation could not be sent to {$contact->email}. Tell them to use Forgot your password? on the log-in page.");
         }
 
-        return redirect("/contacts/{$contact->id}")->with('status', "{$contact->name} is saved.");
+        return redirect()->route('register.contacts.show', $contact->id)->with('status', "{$contact->name} is saved.");
     }
 
     public function withdraw(Request $request, int $contact): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $contact = Contact::current()->findOrFail($contact);
         // Withdrawing ends the log-in, which only a system admin does, and nobody changes their own log-in.
         abort_if($contact->is($request->user()), 403, 'You cannot withdraw your own contact.');
         abort_if($contact->hasLogin() && ! $request->user()->isSystemAdmin(), 403, 'Only a system admin can withdraw a contact who has a log-in.');
 
-        $message = 'Give a reason for withdrawing this contact.';
-        $data = $request->validate(['reason' => ['required', 'string', 'max:200']], ['reason.required' => $message]);
-        $reason = trim($data['reason']);
-        if ($reason === '') {
-            throw ValidationException::withMessages(['reason' => $message]);
-        }
+        $reason = WithdrawRequest::reasonFrom($request, 'Give a reason for withdrawing this contact.');
 
         // Withdrawing is for mistakes (typed twice), not for people who have lived or owned here.
-        $today = now()->timezone('Australia/Sydney')->toDateString();
+        $today = BendDate::todayString();
         $notEnded = fn ($column) => fn ($q) => $q->whereNull($column)->orWhere($column, '>', $today);
         $lives = Occupancy::current()->where('contact_id', $contact->id)->where($notEnded('moved_out'))->exists();
         $owns = LotOwner::current()->where('contact_id', $contact->id)->where($notEnded('owned_to'))->exists();
@@ -240,17 +232,13 @@ class ContactController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($contact, $reason) {
-                foreach ($contact->memberships()->get() as $membership) {
-                    $membership->withdraw("Person withdrawn: {$reason}");
-                }
-                $contact->withdraw($reason);
-            }, 3);
+            // Its group memberships go too (LeaveGroupsOnWithdrawal listens for ContactWithdrawn).
+            DB::transaction(fn () => $contact->withdraw($reason), 3);
         } catch (LastSystemAdmin $e) {
             throw ValidationException::withMessages(['reason' => $e->getMessage()]);
         }
 
-        return redirect('/contacts')->with('status', "{$contact->name} is withdrawn.");
+        return redirect()->route('register.contacts.index')->with('status', "{$contact->name} is withdrawn.");
     }
 
     /** @return array{0: string, 1: ?LoginKind, 2: ?AccessGroup} the search text, the log-in filter and the access-group filter */
@@ -301,96 +289,5 @@ class ContactController extends Controller
         return Contact::offerable()->where('id', '!=', $contact->id)
             ->where(fn ($q) => $q->whereNull('organisation_name')->orWhere('organisation_name', ''))
             ->orderBy('last_name')->orderBy('first_name')->get();
-    }
-
-    /** Whether the contact has an unwithdrawn ownership that has not ended. */
-    private function ownsALot(Contact $contact): bool
-    {
-        $today = now()->timezone('Australia/Sydney')->toDateString();
-
-        return LotOwner::current()->where('contact_id', $contact->id)
-            ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $today))->exists();
-    }
-
-    /** Why the person cannot become an organisation: a carer link that has not ended, or a stay that has not. */
-    private function organisationProblem(Contact $contact): ?string
-    {
-        $today = now()->timezone('Australia/Sydney')->toDateString();
-        $notEnded = fn (string $column) => fn ($q) => $q->whereNull($column)->orWhere($column, '>', $today);
-
-        $linked = CarerLink::query()->whereNull('withdrawn_at')->where($notEnded('to'))
-            ->where(fn ($q) => $q->where('contact_id', $contact->id)->orWhere('carer_contact_id', $contact->id))
-            ->exists();
-        if ($linked) {
-            return 'This contact has a carer or looks after someone, so it cannot be an organisation: end those links first, or add the organisation as a contact of its own.';
-        }
-        if (Occupancy::current()->where('contact_id', $contact->id)->where($notEnded('moved_out'))->exists()) {
-            return 'This contact lives on a lot, so it cannot be an organisation: move them out first, or add the organisation as a contact of its own.';
-        }
-
-        return null;
-    }
-
-    /** @return array<string, mixed> */
-    private function validated(Request $request, ?Contact $contact): array
-    {
-        // An organisation, such as an agency, may have no contact person; a person needs both names. So does an
-        // organisation that owns a lot today: its invoices go to that person.
-        $organisation = $request->exists('organisation_name')
-            ? trim((string) $request->input('organisation_name')) !== ''
-            : (bool) $contact?->isOrganisation();
-        $namesOptional = $organisation && ! ($contact !== null && $this->ownsALot($contact));
-        $nameRule = $namesOptional ? 'nullable' : 'required';
-        $data = $request->validate([
-            'organisation_name' => ['nullable', 'string', 'max:120', function (string $attribute, mixed $value, Closure $fail) use ($contact) {
-                // The person behind an organisation logs in as themselves, so a contact with a log-in is never one.
-                if (trim((string) $value) !== '' && $contact?->hasLogin()) {
-                    $fail('A contact with a log-in cannot be an organisation: add the organisation as a contact of its own.');
-
-                    return;
-                }
-                // An organisation never lives on a lot and has no carers, so a person who does cannot become one.
-                if (trim((string) $value) !== '' && $contact !== null && ! $contact->isOrganisation()) {
-                    $problem = $this->organisationProblem($contact);
-                    if ($problem !== null) {
-                        $fail($problem);
-                    }
-                }
-            }],
-            'first_name' => [$nameRule, 'string', 'max:100'],
-            'last_name' => [$nameRule, 'string', 'max:100'],
-            // Contacts without a log-in may share an email; a log-in's email changes through ChangeLoginEmail.
-            'email' => ['nullable', 'email', 'max:255', new LoginEmailRule($contact)],
-            'phone' => ['nullable', 'string', 'max:50'],
-            'mobile' => ['nullable', 'string', 'max:50'],
-            'address' => ['nullable', 'string', 'max:500'],
-            'address_for_service' => ['nullable', 'string', 'max:500'],
-            'notes' => ['nullable', 'string', 'max:2000'],
-        ], [
-            'first_name.required' => 'A first name is needed.',
-            'last_name.required' => 'A last name is needed.',
-            'email.email' => 'Give a valid email address.',
-        ]);
-
-        $out = [];
-        foreach (['first_name', 'last_name'] as $key) {
-            $value = trim((string) ($data[$key] ?? ''));
-            $out[$key] = $namesOptional && $value === '' ? null : $value;
-        }
-        // An edit leaves alone any field the form did not send.
-        foreach (['organisation_name', 'email', 'phone', 'mobile', 'address', 'address_for_service', 'notes'] as $key) {
-            if ($contact !== null && ! $request->exists($key)) {
-                continue;
-            }
-            $value = trim((string) ($data[$key] ?? ''));
-            // Emails are kept in lower case, as log-ins are.
-            $out[$key] = $value === '' ? null : ($key === 'email' ? Str::lower($value) : $value);
-        }
-
-        if (! $namesOptional && ($out['first_name'] === '' || $out['last_name'] === '')) {
-            throw ValidationException::withMessages(['first_name' => 'First and last name are needed.']);
-        }
-
-        return $out;
     }
 }

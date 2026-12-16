@@ -5,13 +5,12 @@ namespace Modules\WorkHours\Tasks;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Mail\Mailable;
-use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\Access;
 use Modules\Core\Access\LoginKind;
-use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Contact;
+use Modules\Register\Api\Groups;
 use Modules\Register\Models\Group;
-use Modules\Register\Models\GroupMembership;
+use Modules\WorkHours\Mail\SendWorkHoursMail;
 use Modules\WorkHours\Mail\TaskAdded;
 use Modules\WorkHours\Mail\TaskDeclined;
 use Modules\WorkHours\Models\Task;
@@ -31,11 +30,7 @@ class TaskNotifier
      */
     public function recipients(Group $group, Contact $except): Collection
     {
-        $convenors = GroupMembership::query()
-            ->select('contact_id')
-            ->where('group_id', $group->id)
-            ->where('group_role', 'convenor')
-            ->whereNull('withdrawn_at');
+        $convenors = app(Groups::class)->convenorIds($group);
 
         $users = $this->reachable()
             ->whereIn('id', $convenors)
@@ -119,13 +114,9 @@ class TaskNotifier
             ->where('login', '!=', LoginKind::None->value)->orderBy('id');
     }
 
+    /** Puts the mail on the queue; it goes once the caller's transaction commits (#204). */
     private function send(Contact $user, Mailable $mail, Task $task): void
     {
-        try {
-            Mail::to($user)->send($mail);
-        } catch (\Throwable $e) {
-            AuditTrail::record('workhours', 'task_mail_failed', 'Task mail to {email} about task #'.$task->id.' failed ('.$e::class.').', $task,
-                personal: AuditTrail::contactEmailSlot($user));
-        }
+        SendWorkHoursMail::dispatch($user, $mail, $task, 'task_mail_failed', 'Task mail to {email} about task #'.$task->id.' failed');
     }
 }

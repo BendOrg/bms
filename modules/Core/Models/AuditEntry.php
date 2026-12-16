@@ -2,10 +2,12 @@
 
 namespace Modules\Core\Models;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Modules\Core\Audit\AuditTrailIsAppendOnly;
+use Modules\Core\Models\Concerns\RefusesBulkWrites;
 
 /**
  * One entry in the audit trail. Only AuditTrail::record() creates entries;
@@ -13,14 +15,12 @@ use Modules\Core\Audit\AuditTrailIsAppendOnly;
  *
  * Personal text sits in AuditPersonal rows, and the summary and values hold
  * {slot} in its place: text(), beforeShown(), afterShown() and actorShown()
- * put it back, or "Removed person N" once the person is removed. Entries
- * written before that keep their actor and IP in the columns.
+ * put it back, or "Removed person N" once the person is removed.
  *
  * @property int $id
  * @property int $seq
  * @property Carbon $happened_at
  * @property int|null $user_id
- * @property string|null $ip
  * @property string $module
  * @property string $action
  * @property string|null $subject_type
@@ -28,17 +28,15 @@ use Modules\Core\Audit\AuditTrailIsAppendOnly;
  * @property string $summary
  * @property array<array-key, mixed>|null $before_values
  * @property array<array-key, mixed>|null $after_values
- * @property string|null $actor_name
- * @property string|null $actor_email
  * @property string|null $personal_digest
  * @property string $prev_hash
  * @property string $row_hash
  */
 class AuditEntry extends Model
 {
-    public $timestamps = false;
+    use RefusesBulkWrites;
 
-    protected $guarded = [];
+    public $timestamps = false;
 
     protected function casts(): array
     {
@@ -79,20 +77,31 @@ class AuditEntry extends Model
     /** Who acted, by the name they had then; null when BMS did. */
     public function actorShown(): ?string
     {
-        return $this->personalShown('actor_name') ?? $this->actor_name;
+        return $this->personalShown('actor_name');
     }
 
     /** The text of one slot as the trail shows it; null when the entry has no such slot. */
     public function personalShown(string $slot): ?string
     {
-        return $this->personal->firstWhere('slot', $slot)?->shown();
+        return $this->personalTexts()->firstWhere('slot', $slot)?->shown();
+    }
+
+    /**
+     * The entry's personal texts: those a page eager-loaded (with('personal')), else read now for this
+     * one entry, as a test or a single entry's check reads them.
+     *
+     * @return Collection<int, AuditPersonal>
+     */
+    private function personalTexts(): Collection
+    {
+        return $this->loadMissing('personal')->personal;
     }
 
     /** @return array<string, string> */
     private function placeholders(): array
     {
         $map = [];
-        foreach ($this->personal as $text) {
+        foreach ($this->personalTexts() as $text) {
             $map['{'.$text->slot.'}'] = $text->shown();
         }
 

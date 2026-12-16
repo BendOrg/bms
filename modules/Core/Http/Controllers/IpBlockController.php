@@ -28,9 +28,7 @@ class IpBlockController extends Controller
     public function lift(Request $request, int $block): RedirectResponse
     {
         Gate::authorize('manage-ip-blocks');
-        $data = $request->validate(['reason' => ['required', 'string', 'max:200']],
-            ['reason.required' => 'Give a reason for lifting the block.']);
-        $reason = trim($data['reason']);
+        $reason = $this->validReason($request, 'Give a reason for lifting the block.');
 
         $lifted = DB::transaction(function () use ($block, $reason) {
             $fresh = IpBlock::query()->inForce()->lockForUpdate()->findOrFail($block);
@@ -39,6 +37,6 @@ class IpBlockController extends Controller
             return $fresh;
         }, 3);
 
-        return redirect('/ip-blocks')->with('status', "The block on {$lifted->ip_address} is lifted.");
+        return redirect()->route('core.ip-blocks.index')->with('status', "The block on {$lifted->ip_address} is lifted.");
     }
 }

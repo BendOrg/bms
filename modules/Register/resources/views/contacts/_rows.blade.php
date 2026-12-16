@@ -2,7 +2,7 @@
 @forelse ($contacts as $contact)
     <tr>
         <td>
-            <a href="/contacts/{{ $contact->id }}">{{ $contact->list_name }}</a>@if (in_array($contact->id, $twoStepIds, true)) <x-two-step-lock label="Uses two-step log-in" class="align-baseline" />@endif
+            <a href="{{ route('register.contacts.show', $contact->id, false) }}">{{ $contact->list_name }}</a>@if (in_array($contact->id, $twoStepIds, true)) <x-two-step-lock label="Uses two-step log-in" class="align-baseline" />@endif
             @if ($contact->isOrganisation())<x-badge>Organisation</x-badge>@endif
         </td>
         <td>{{ $contact->email }}</td>
@@ -13,5 +13,5 @@
         <td>{{ $contact->accessGroups->pluck('name')->implode(', ') }}</td>
     </tr>
 @empty
-    <tr><td colspan="4" class="text-bend-soft">No contact matches.</td></tr>
+    <x-empty colspan="4">No contact matches.</x-empty>
 @endforelse

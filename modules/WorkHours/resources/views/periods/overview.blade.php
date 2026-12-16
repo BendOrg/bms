@@ -2,45 +2,44 @@
 @section('title', 'Work hours '.$period->label())
 @section('content')
     @php
-        $number = fn (float $value) => \Modules\WorkHours\Entries\RecordEntry::number($value);
-        $money = fn (float $value) => '$'.number_format($value, 2);
     @endphp
 
     <x-page-heading>Work hours: {{ $period->label() }}</x-page-heading>
+    <x-print-header>Period {{ $period->label() }} (@date($period->start) to @date($period->end)).</x-print-header>
 
     @if ($version !== null)
-        <p class="mb-2 text-sm text-bend-soft">
+        <x-help class="mb-2">
             @can('see-policies')
-                <a href="/policies/{{ $version->policy->key }}/versions/{{ $version->number }}">{{ $version->policy->title }}, version {{ $version->number }}, in effect from {{ $version->in_effect_from->format('j F Y') }}</a>
+                <a href="{{ route('core.policies.versions.show', ['key' => $version->policy->key, 'number' => $version->number], false) }}">{{ $version->policy->title }}, version {{ $version->number }}, in effect from @dateLong($version->in_effect_from)</a>
             @else
-                {{ $version->policy->title }}, version {{ $version->number }}, in effect from {{ $version->in_effect_from->format('j F Y') }}
+                {{ $version->policy->title }}, version {{ $version->number }}, in effect from @dateLong($version->in_effect_from)
             @endcan
             @unless ($period->isStored()) (not started yet) @endunless
-        </p>
+        </x-help>
     @endif
 
     <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
-        @if ($previous !== null)<a href="/work-hours/periods/{{ $previous->key() }}">&larr; {{ $previous->label() }}</a>@endif
-        <a href="/work-hours/periods/{{ $next->key() }}">{{ $next->label() }} &rarr;</a>
-        @if ($billingOn)<a href="/work-hours/periods/{{ $period->key() }}/shortfall" class="font-semibold">Shortfall list</a>@endif
+        @if ($previous !== null)<a href="{{ route('wh.periods.show', $previous->key(), false) }}">&larr; {{ $previous->label() }}</a>@endif
+        <a href="{{ route('wh.periods.show', $next->key(), false) }}">{{ $next->label() }} &rarr;</a>
+        @if ($billingOn)<a href="{{ route('wh.periods.shortfall', $period->key(), false) }}" class="font-semibold">Shortfall list</a>@endif
         @can('view-wh-reports')
-            <a href="/work-hours/periods/{{ $period->key() }}/unapproved">Hours on unapproved tasks: <span class="font-semibold tabular-nums">{{ $number($unapprovedTotal) }}</span></a>
-            <a href="/work-hours/periods/{{ $period->key() }}/summary">GM summary</a>
+            <a href="{{ route('wh.periods.unapproved', $period->key(), false) }}">Hours on unapproved tasks: <span class="font-semibold tabular-nums">@hours($unapprovedTotal)</span></a>
+            <a href="{{ route('wh.periods.summary', $period->key(), false) }}">GM summary</a>
         @endcan
-        <a href="/work-hours/periods/{{ $period->key() }}/doubles">Possible doubles: <span class="font-semibold tabular-nums">{{ $doublesWaiting }}</span></a>
-        <button type="button" data-print class="cursor-pointer rounded-lg border border-bend-teal px-2.5 py-1 text-bend-teal-dark hover:bg-white print:hidden">Print</button>
+        <a href="{{ route('wh.periods.doubles', $period->key(), false) }}">Possible doubles: <span class="font-semibold tabular-nums">{{ $doublesWaiting }}</span></a>
+        <x-print-button />
     </p>
 
     @unless ($billingOn)
-        <p class="mb-4 max-w-3xl text-sm text-bend-soft">Billing is switched off, so no amounts are shown and there is no shortfall list.</p>
+        <x-help class="mb-4 max-w-3xl">Billing is switched off, so no amounts are shown and there is no shortfall list.</x-help>
     @endunless
 
     <div class="mb-6 grid max-w-4xl gap-3 sm:grid-cols-2 {{ $billingOn ? 'lg:grid-cols-4' : 'lg:grid-cols-3' }} print:grid-cols-4">
-        <x-card tone="teal"><p class="text-sm text-bend-soft">Hours owed</p><p class="text-3xl font-bold tabular-nums">{{ $number($totals['owed']) }}</p></x-card>
-        <x-card tone="leaf"><p class="text-sm text-bend-soft">Hours done</p><p class="text-3xl font-bold tabular-nums">{{ $number($totals['done']) }}</p></x-card>
-        <x-card tone="amber"><p class="text-sm text-bend-soft">Hours short</p><p class="text-3xl font-bold tabular-nums">{{ $number($totals['short']) }}</p></x-card>
+        <x-stat tone="teal" label="Hours owed" size="md">@hours($totals['owed'])</x-stat>
+        <x-stat tone="leaf" label="Hours done" size="md">@hours($totals['done'])</x-stat>
+        <x-stat tone="amber" label="Hours short" size="md">@hours($totals['short'])</x-stat>
         @if ($billingOn)
-            <x-card tone="orange"><p class="text-sm text-bend-soft">To invoice</p><p class="text-3xl font-bold tabular-nums">{{ $money($totals['amount']) }}</p></x-card>
+            <x-stat tone="orange" label="To invoice" size="md">@money($totals['amount'])</x-stat>
         @endif
     </div>
 
@@ -57,29 +56,29 @@
                     <td class="whitespace-nowrap font-semibold">Lot {{ $line->lot->lotNo }}</td>
                     <td>
                         @if ($line->people === [])
-                            <span class="text-bend-soft">{{ $line->kind === 'organisation' ? 'Owned by an organisation' : 'Nobody' }}</span>
+                            <span class="text-bend-soft">{{ $line->kind === \Modules\WorkHours\Obligations\LotKind::Organisation ? 'Owned by an organisation' : 'Nobody' }}</span>
                         @endif
                         @foreach ($line->people as $person)
                             <p>
                                 {{ $person->name }}
-                                <span class="text-bend-soft tabular-nums">({{ $number($person->done) }} of {{ $number($person->owed) }})</span>
+                                <span class="text-bend-soft tabular-nums">(@hours($person->done) of @hours($person->owed))</span>
                                 @foreach ($person->notes as $note)
-                                    <span class="block text-xs text-bend-soft">{{ ucfirst($note) }}</span>
+                                    <span class="block text-xs text-bend-soft">{{ ucfirst(\Modules\WorkHours\Obligations\ObligationWords::note($note)) }}</span>
                                 @endforeach
                             </p>
                         @endforeach
                         @foreach ($line->notes as $note)
-                            <p class="text-xs text-bend-soft">{{ ucfirst($note) }}</p>
+                            <p class="text-xs text-bend-soft">{{ ucfirst(\Modules\WorkHours\Obligations\ObligationWords::note($note)) }}</p>
                         @endforeach
                     </td>
-                    <td class="text-right tabular-nums">{{ $number($line->owed) }}</td>
-                    <td class="text-right tabular-nums">{{ $number($line->done) }}</td>
-                    <td class="text-right font-semibold tabular-nums">{{ $number($line->short) }}</td>
+                    <td class="text-right tabular-nums">@hours($line->owed)</td>
+                    <td class="text-right tabular-nums">@hours($line->done)</td>
+                    <td class="text-right font-semibold tabular-nums">@hours($line->short)</td>
                     @if ($billingOn)
-                        <td class="text-right tabular-nums">{{ $line->amount > 0 ? $money($line->amount) : '' }}</td>
+                        <td class="text-right tabular-nums">@if ($line->amount > 0)@money($line->amount)@endif</td>
                         <td>
                             {{ $line->billTo }}
-                            @if ($line->payerCurrency !== null && $line->amount > 0 && $line->billTo !== 'each household')
+                            @if ($line->payerCurrency !== null && $line->amount > 0 && $line->mode !== \Modules\WorkHours\Obligations\BillMode::EachHousehold)
                                 <p class="text-xs text-bend-soft">pays in {{ $line->payerCurrency }}</p>
                             @endif
                         </td>

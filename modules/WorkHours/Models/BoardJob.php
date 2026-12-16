@@ -9,17 +9,26 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
+use Modules\WorkHours\Board\JobState;
 use Modules\WorkHours\Database\Factories\BoardJobFactory;
+use Modules\WorkHours\Tasks\TaskStatus;
 
+/**
+ * @property JobState $state
+ */
 class BoardJob extends Model
 {
     use HasFactory, NeverDeleted, RecordsAudit;
 
     protected $table = 'wh_board_jobs';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'workhours';
+
+    /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
+    protected array $auditPersonal = ['claim_photo_path', 'check_note', 'withdrawal_reason'];
+
+    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    protected array $auditSafe = ['details'];
 
     /** Set while the files are wiped on a removal, so the entry says why the path went. */
     public bool $removedWithPersonalData = false;
@@ -32,6 +41,7 @@ class BoardJob extends Model
     protected function casts(): array
     {
         return [
+            'state' => JobState::class,
             'est_hours' => 'float',
             'needed_by' => 'date',
             'taken_at' => 'datetime',
@@ -50,7 +60,7 @@ class BoardJob extends Model
     public function scopeLive(Builder $query): void
     {
         $query->whereNull($this->qualifyColumn('withdrawn_at'))
-            ->whereHas('task', fn (Builder $task) => $task->whereNull('withdrawn_at')->where('status', 'listed')
+            ->whereHas('task', fn (Builder $task) => $task->whereNull('withdrawn_at')->where('status', TaskStatus::Listed)
                 ->whereHas('project', fn (Builder $project) => $project->whereNull('completed_at')->whereNull('withdrawn_at')
                     ->whereHas('group', fn (Builder $group) => $group->whereNull('withdrawn_at'))));
     }
@@ -81,5 +91,13 @@ class BoardJob extends Model
     public function auditSummary(string $action): string
     {
         return $this->removedWithPersonalData ? 'Board job #'.$this->getKey().' removed with personal data' : class_basename($this).' #'.$this->getKey().' '.($action === 'create' ? 'created' : 'changed');
+    }
+
+    /** The claim photo, the check note and a reason are about the person who took the job; none before it is taken. */
+    public function auditPersonOwner(): ?int
+    {
+        $id = $this->getAttribute('taken_by_contact_id');
+
+        return $id === null ? null : (int) $id;
     }
 }

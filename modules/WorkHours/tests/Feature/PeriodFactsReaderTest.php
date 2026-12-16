@@ -1,23 +1,23 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Contact;
-use Modules\Core\Settings\PolicySettings;
-use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Modules\WorkHours\Models\CurrencyChoice;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\Facts\ExemptionFact;
 use Modules\WorkHours\Obligations\Facts\OwnershipFact;
 use Modules\WorkHours\Obligations\Facts\StayFact;
+use Modules\WorkHours\Obligations\LotKind;
 use Modules\WorkHours\Obligations\LotLine;
 use Modules\WorkHours\Obligations\ObligationCalculator;
+use Modules\WorkHours\Obligations\ObligationWords;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodFacts;
@@ -25,13 +25,11 @@ use Modules\WorkHours\Obligations\PeriodFactsReader;
 use Modules\WorkHours\tests\Unit\FactsBuilder;
 use Tests\Support\PolicyFixture;
 
-uses(RefreshDatabase::class);
-
 function pfrCalendar(): PeriodCalendar
 {
     PolicyFixture::set('work-contributions', ['wh.period_months' => '6', 'wh.period_starts' => '1,7']);
 
-    return new PeriodCalendar(app(PolicySettings::class));
+    return app(PeriodCalendar::class);
 }
 
 function pfrDay(string $date): CarbonImmutable
@@ -241,9 +239,9 @@ it('gives the overview the mover split', function () {
 
     expect([$a->owed, $a->done, $a->short])->toBe([12.0, 6.0, 6.0])
         ->and([$b->owed, $b->done, $b->short])->toBe([12.0, 6.0, 6.0])
-        ->and($a->notes)->toContain('also owed hours in another lot this period')
+        ->and(ObligationWords::notes($a->notes))->toContain('also owed hours in another lot this period')
         ->and(pfrLine($o->lots, $r['lotA']->id)->billTo)->toBe('Buyer Madeup')
-        ->and($org->kind)->toBe('organisation')
+        ->and($org->kind)->toBe(LotKind::Organisation)
         ->and($org->billTo)->toBe('Made-up Housing Co-op (Jane Smith)')
         ->and($org->amount)->toBe(1200.0);
 });
@@ -270,4 +268,26 @@ it('refuses a period that is not one of the calendar\'s', function () {
     $odd = new Period(pfrDay('2026-08-01'), pfrDay('2026-12-31'));
 
     expect(fn () => (new PeriodFactsReader)->read($odd, $calendar))->toThrow(InvalidArgumentException::class);
+});
+
+it('keeps a withdrawn contact\'s stays, ownerships, exemptions and hours in past periods (#201)', function () {
+    $calendar = pfrCalendar();
+    $period = $calendar->containing(pfrDay('2026-08-01'));
+    $lot = Lot::factory()->create(['lot_no' => '9']);
+    $household = Household::factory()->create(['lot_id' => $lot->id]);
+    $former = pfrPerson('Former');
+    $owner = pfrPerson('Owner');
+    pfrStay($former, $household, 'tenant', '2020-01-01', '2026-10-01');
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $former->id, 'owned_from' => '2026-07-01', 'owned_to' => '2026-08-01']);
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $owner->id, 'owned_from' => '2026-08-01']);
+    Exemption::factory()->create(['contact_id' => $former->id, 'from_date' => '2026-07-01', 'to_date' => '2026-07-31', 'share' => 1, 'decision_ref' => 'Made-up']);
+    pfrEntry($former, Task::factory()->approved()->create(), '2026-08-10', 3);
+
+    $before = app(PeriodFactsReader::class)->read($period, $calendar);
+    $former->withdraw('Made-up: left long ago');
+    $after = app(PeriodFactsReader::class)->read($period, $calendar);
+
+    expect($after)->toEqual($before)
+        ->and($after->people)->toHaveKey($former->id)
+        ->and($after->hoursDone[$former->id])->toBe(3.0);
 });

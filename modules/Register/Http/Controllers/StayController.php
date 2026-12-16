@@ -3,26 +3,49 @@
 namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Modules\Core\Settings\MissingPolicySetting;
+use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Support\BendDate;
+use Modules\Register\Api\Events\PersonMovedIn;
+use Modules\Register\Api\RegisterReader;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Models\OwnerChange;
+use UnexpectedValueException;
 
 /**
  * A resident's stay at another house. Living in their own home (owner, tenant, family) is not here:
  * that affects who owes work hours, so the Secretary changes it.
+ *
+ * Nobody at the household vouches for a stay recorded here, so it is marked self-declared and opens no
+ * lot page; it goes on the register keepers' list of changes by owners and residents; and its expected end may
+ * be at most register.stay_max_months ahead (#180).
  */
 class StayController extends Controller
 {
     public const ROLES = ['visitor', 'house_sitter', 'other'];
 
+    public const SETTING = 'register.stay_max_months';
+
+    /** The policy value as whole months, 1 to 60; anything else, a blank included, throws. */
+    public static function maxMonths(string $value): int
+    {
+        $value = trim($value);
+        if (! ctype_digit($value) || (int) $value < 1 || (int) $value > 60) {
+            throw new UnexpectedValueException("Policy setting '".self::SETTING."' is not a whole number of months from 1 to 60: '{$value}'.");
+        }
+
+        return (int) $value;
+    }
+
     public function store(Request $request): RedirectResponse
     {
-        Gate::authorize('edit-my-details');
         $person = $this->own($request);
         $today = $this->today();
 
@@ -33,14 +56,27 @@ class StayController extends Controller
         ], [
             'household_id.required' => 'Choose the house you are staying at.',
             'role.required' => 'Say how you are staying: visitor, house-sitter or other.',
-            'role.in' => 'A stay is as a visitor, house-sitter or other. Changing how you live in your own home goes to the Admin Team.',
+            'role.in' => 'A stay is as a visitor, house-sitter or other. Changing how you live in your own home goes to whoever keeps the register.',
             'expected_until.required' => 'Say roughly when you expect to leave.',
             'expected_until.date_format' => 'Give the date as year-month-day.',
             'expected_until.after_or_equal' => 'The date you expect to leave cannot be before today.',
         ]);
 
+        // The cap is policy, read for today; with none set, or a blank, no stay is recorded and the page says why.
+        try {
+            $months = self::maxMonths(app(PolicySettings::class)->get(self::SETTING, $today));
+        } catch (MissingPolicySetting|UnexpectedValueException) {
+            throw ValidationException::withMessages(['expected_until' => 'Recording your own stay is not set up yet: the BMS Application Policy does not say how far ahead a stay may run. Ask whoever keeps the register to record it.']);
+        }
+        $latest = CarbonImmutable::parse($today)->addMonthsNoOverflow($months)->toDateString();
+        if ($data['expected_until'] > $latest) {
+            throw ValidationException::withMessages(['expected_until' => "A stay you record yourself can run at most {$months} months ahead, to {$latest}. For a longer stay, ask whoever keeps the register."]);
+        }
+
         DB::transaction(function () use ($person, $data, $today) {
-            $household = Household::current()->findOrFail($data['household_id']);
+            // The household is locked before the check, as a move-in locks it (Moves), so a double click
+            // cannot record the stay twice (#193).
+            $household = Household::current()->lockForUpdate()->findOrFail($data['household_id']);
             $already = Occupancy::current()->where('contact_id', $person->id)->where('household_id', $household->id)
                 ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today))
                 ->lockForUpdate()->exists();
@@ -54,15 +90,18 @@ class StayController extends Controller
             $stay->role = $data['role'];
             $stay->moved_in = $today;
             $stay->expected_until = $data['expected_until'];
+            $stay->self_declared = true;
             $stay->save();
+
+            OwnerChange::record($household->lot, $person, 'declared_stay', $stay, $person, $household);
+            PersonMovedIn::dispatch(RegisterReader::stayOf($stay));
         }, 3);
 
-        return redirect('/me')->with('status', 'Your stay is recorded.');
+        return redirect()->route('register.me')->with('status', 'Your stay is recorded.');
     }
 
     public function leave(Request $request, int $occupancy): RedirectResponse
     {
-        Gate::authorize('edit-my-details');
         $person = $this->own($request);
         $today = $this->today();
 
@@ -75,7 +114,7 @@ class StayController extends Controller
             $stay->endOn(max($today, $stay->moved_in->toDateString()), $today);
         }, 3);
 
-        return redirect('/me')->with('status', 'Thank you. Your stay has ended.');
+        return redirect()->route('register.me')->with('status', 'Thank you. Your stay has ended.');
     }
 
     private function own(Request $request)
@@ -85,6 +124,6 @@ class StayController extends Controller
 
     private function today(): string
     {
-        return now()->timezone('Australia/Sydney')->toDateString();
+        return BendDate::todayString();
     }
 }

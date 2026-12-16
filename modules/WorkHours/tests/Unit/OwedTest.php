@@ -3,6 +3,7 @@
 use Carbon\CarbonImmutable;
 use Modules\WorkHours\Obligations\Days;
 use Modules\WorkHours\Obligations\ObligationCalculator;
+use Modules\WorkHours\Obligations\ObligationWords;
 use Modules\WorkHours\tests\Unit\FactsBuilder;
 
 function halfYear(): FactsBuilder
@@ -40,7 +41,7 @@ it('owes the full hours for a tenant all period', function () {
 
     expect($owed->hours)->toBe(24.0)
         ->and($owed->days)->toBe(184)
-        ->and($owed->notes)->toBe([]);
+        ->and(ObligationWords::notes($owed->notes))->toBe([]);
 });
 
 it('owes for every day a person in an owing role lives there, whatever their age', function () {
@@ -50,7 +51,7 @@ it('owes for every day a person in an owing role lives there, whatever their age
 
     expect($owed->hours)->toBe(24.0)
         ->and($owed->days)->toBe(184)
-        ->and($owed->notes)->toBe([]);
+        ->and(ObligationWords::notes($owed->notes))->toBe([]);
 });
 
 it('owes nothing for a child with a full exemption', function () {
@@ -60,7 +61,7 @@ it('owes nothing for a child with a full exemption', function () {
     $owed = calculator()->owed($f, 1);
 
     expect($owed->hours)->toBe(0.0)
-        ->and($owed->notes)->toBe(['exempt (Child)']);
+        ->and(ObligationWords::notes($owed->notes))->toBe(['exempt (Child)']);
 });
 
 it('owes from the day a child exemption ends', function () {
@@ -71,7 +72,7 @@ it('owes from the day a child exemption ends', function () {
 
     expect($owed->days)->toBe(184)
         ->and($owed->hours)->toBe(12.0)
-        ->and($owed->notes)->toBe(['partly exempt (Child)']);
+        ->and(ObligationWords::notes($owed->notes))->toBe(['partly exempt (Child)']);
 });
 
 it('splits a mover between the lots', function () {
@@ -86,7 +87,7 @@ it('splits a mover between the lots', function () {
     expect($calc->owed($f, 1)->hours)->toBe(24.0)
         ->and($onA->hours)->toBe(12.0)
         ->and($onA->days)->toBe(92)
-        ->and($onA->notes)->toBe(['part of the period (92 days)'])
+        ->and(ObligationWords::notes($onA->notes))->toBe(['part of the period (92 days)'])
         ->and($calc->owed($f, 1, 20)->hours)->toBe(12.0);
 });
 
@@ -96,7 +97,7 @@ it('owes nothing for a house-sitter unless the rules say so', function () {
     $owed = calculator()->owed($f, 1);
 
     expect($owed->hours)->toBe(0.0)
-        ->and($owed->notes)->toBe(['staying temporarily (visitor or house-sitter) – no hours owed here'])
+        ->and(ObligationWords::notes($owed->notes))->toBe(['staying temporarily (visitor or house-sitter) – no hours owed here'])
         ->and(calculator(['rolesOwing' => ['owner', 'tenant', 'family', 'other', 'house_sitter']])->owed($f, 1)->hours)->toBe(24.0);
 });
 
@@ -110,9 +111,9 @@ it('takes off exempt days', function () {
     $owedHalf = calculator()->owed($half, 1);
 
     expect($owedFull->hours)->toBe(0.0)
-        ->and($owedFull->notes)->toBe(['exempt (CC 3 Mar 2026)'])
+        ->and(ObligationWords::notes($owedFull->notes))->toBe(['exempt (CC 3 Mar 2026)'])
         ->and($owedHalf->hours)->toBe(12.0)
-        ->and($owedHalf->notes)->toBe(['partly exempt (CC 3 Mar 2026)']);
+        ->and(ObligationWords::notes($owedHalf->notes))->toBe(['partly exempt (CC 3 Mar 2026)']);
 });
 
 it('counts an exemption only on the days the person owes', function () {
@@ -131,7 +132,7 @@ it('takes the highest share on each day when exemptions overlap (#198)', functio
 
     // 92 days fully exempt and 92 days half exempt out of 184: 24 × 46 / 184.
     expect($owed->hours)->toBe(6.0)
-        ->and($owed->notes)->toBe(['partly exempt (CC standing half)', 'partly exempt (CC full Jul-Sep)']);
+        ->and(ObligationWords::notes($owed->notes))->toBe(['partly exempt (CC standing half)', 'partly exempt (CC full Jul-Sep)']);
 });
 
 it('leaves out of the notes an exemption that a higher one covers on every day (#198)', function () {
@@ -142,5 +143,5 @@ it('leaves out of the notes an exemption that a higher one covers on every day (
     $owed = calculator()->owed($f, 1);
 
     expect($owed->hours)->toBe(0.0)
-        ->and($owed->notes)->toBe(['exempt (CC full)']);
+        ->and(ObligationWords::notes($owed->notes))->toBe(['exempt (CC full)']);
 });

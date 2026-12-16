@@ -1,16 +1,16 @@
 @extends('core::layouts.guest')
 @section('title', 'Log in')
 @section('content')
-    <h2 class="mb-4 text-lg font-semibold text-bend-teal-dark">Log in</h2>
+    <x-card-title class="mb-4">Log in</x-card-title>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
     @endif
-    <form method="POST" action="/login" class="space-y-4">
+    <form method="POST" action="{{ route('core.login.attempt', [], false) }}" class="space-y-4">
         @csrf
-        <x-input label="Email" name="email" type="email" :value="old('email')" required autofocus autocomplete="username" :error="$errors->first('email')" full />
-        <x-input label="Password" name="password" type="password" required autocomplete="current-password" full />
+        <x-field label="Email" name="email" type="email" required autofocus autocomplete="username" full />
+        <x-field label="Password" name="password" type="password" required autocomplete="current-password" full :error="null" />
         @include('core::auth.turnstile')
         <x-button class="w-full">Log in</x-button>
     </form>
-    <p class="mt-4 text-center text-sm"><a href="/password/forgot">Forgot your password?</a></p>
+    <p class="mt-4 text-center text-sm"><a href="{{ route('core.password.forgot', [], false) }}">Forgot your password?</a></p>
 @endsection

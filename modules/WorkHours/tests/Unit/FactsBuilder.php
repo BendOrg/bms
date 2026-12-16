@@ -3,13 +3,20 @@
 namespace Modules\WorkHours\tests\Unit;
 
 use Carbon\CarbonImmutable;
+use Modules\Core\Values\Hours;
+use Modules\Core\Values\Money;
+use Modules\WorkHours\Obligations\BillTo;
+use Modules\WorkHours\Obligations\CarryOverRule;
 use Modules\WorkHours\Obligations\Facts\ExemptionFact;
 use Modules\WorkHours\Obligations\Facts\LotFact;
 use Modules\WorkHours\Obligations\Facts\OwnershipFact;
 use Modules\WorkHours\Obligations\Facts\PersonFact;
 use Modules\WorkHours\Obligations\Facts\StayFact;
+use Modules\WorkHours\Obligations\OrgBilling;
+use Modules\WorkHours\Obligations\OrgPassOn;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodFacts;
+use Modules\WorkHours\Obligations\VacantLotOwners;
 use Modules\WorkHours\Obligations\WorkHoursRules;
 
 /**
@@ -49,13 +56,13 @@ final class FactsBuilder
     }
 
     /**
-     * Rules with plain values; pass named overrides.
+     * Rules with plain values; pass named overrides. A choice may be given as its setting value.
      *
      * @param  array<string, mixed>  $overrides
      */
     public static function rules(array $overrides = []): WorkHoursRules
     {
-        return new WorkHoursRules(...array_merge([
+        $values = array_merge([
             'hoursPerPeriod' => 24.0,
             'hoursPerVacantLotPeriod' => 12.0,
             'vacantLotOwnersOwing' => 'one',
@@ -65,14 +72,39 @@ final class FactsBuilder
             'maxHoursPerDay' => 12.0,
             'carryOver' => 'none',
             'householdOffset' => false,
-            'billTo' => 'owner',
+            'billTo' => 'lot_owner',
             'orgBilling' => 'none',
             'orgRate' => null,
             'orgPassOn' => 'none',
             'orgPassOnTo' => '',
             'billingOn' => true,
             'altCurrencyName' => 'Sapphs',
-        ], $overrides));
+        ], $overrides);
+        $choices = [
+            'vacantLotOwnersOwing' => [VacantLotOwners::class, 'wh.vacant_lot_owners_owing'],
+            'carryOver' => [CarryOverRule::class, 'wh.carry_over'],
+            'billTo' => [BillTo::class, 'wh.bill_to'],
+            'orgBilling' => [OrgBilling::class, 'wh.org_billing'],
+            'orgPassOn' => [OrgPassOn::class, 'wh.org_passon'],
+        ];
+        // Hours and rates may be given as plain numbers.
+        foreach (['hoursPerPeriod', 'hoursPerVacantLotPeriod', 'maxHoursPerDay'] as $name) {
+            if (is_int($values[$name]) || is_float($values[$name])) {
+                $values[$name] = Hours::fromFloat($values[$name]);
+            }
+        }
+        foreach (['ratePerHour', 'orgRate'] as $name) {
+            if (is_int($values[$name]) || is_float($values[$name])) {
+                $values[$name] = Money::fromFloat($values[$name]);
+            }
+        }
+        foreach ($choices as $name => [$enum, $key]) {
+            if (is_string($values[$name])) {
+                $values[$name] = WorkHoursRules::choice($enum, $key, $values[$name]);
+            }
+        }
+
+        return new WorkHoursRules(...$values);
     }
 
     public function lot(int $id, int $households = 1): self

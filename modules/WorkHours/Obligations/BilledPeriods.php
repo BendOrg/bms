@@ -1,0 +1,134 @@
+<?php
+
+namespace Modules\WorkHours\Obligations;
+
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Modules\Core\Models\Contact;
+use Modules\Core\Values\Hours;
+use Modules\Core\Values\Money;
+use Modules\WorkHours\Models\Entry;
+use Modules\WorkHours\Models\PeriodBill;
+use Modules\WorkHours\Models\PeriodBillLine;
+use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Reports\PeriodEntries;
+
+/**
+ * Periods marked billed (#202). Once the invoices for a period are entered, its shortfall lines
+ * and totals are stored, and nothing in work hours may change the period's figures until the
+ * mark is withdrawn with a reason.
+ */
+class BilledPeriods
+{
+    /** The current billing mark of the period, if any. */
+    public function current(Period $period): ?PeriodBill
+    {
+        return PeriodBill::query()->current()->where('period_start', $period->key())->latest('id')->first();
+    }
+
+    /**
+     * Marks an ended period billed, storing its shortfall lines as they are now.
+     *
+     * @param  list<ShortfallLine>  $lines
+     */
+    public function mark(Contact $by, Period $period, array $lines, bool $billingOn): PeriodBill
+    {
+        if (! $billingOn) {
+            throw ValidationException::withMessages(['bill' => 'Billing is switched off for this period, so there is nothing to mark billed.']);
+        }
+        if (CarbonImmutable::now()->startOfDay() <= $period->end) {
+            throw ValidationException::withMessages(['bill' => 'This period has not ended yet, so it cannot be marked billed.']);
+        }
+
+        return DB::transaction(function () use ($by, $period, $lines) {
+            // Lock the period's marks, so two clicks cannot both mark it.
+            if (PeriodBill::query()->current()->where('period_start', $period->key())->lockForUpdate()->exists()) {
+                throw ValidationException::withMessages(['bill' => 'This period is already marked billed.']);
+            }
+
+            $bill = new PeriodBill;
+            $bill->period_start = $period->start->toDateString();
+            $bill->period_end = $period->end->toDateString();
+            $bill->hours = Hours::sum(array_map(fn (ShortfallLine $l): Hours => Hours::fromFloat($l->hours), $lines))->toFloat();
+            $bill->amount = Money::sum(array_map(fn (ShortfallLine $l): Money => Money::fromFloat($l->amount), $lines))->toFloat();
+            $bill->billed_by = $by->id;
+            $bill->save();
+
+            foreach (array_values($lines) as $i => $line) {
+                $row = new PeriodBillLine;
+                $row->period_bill_id = $bill->id;
+                $row->line_no = $i + 1;
+                $row->payer = $line->payer;
+                // Who receives the bill now, kept with it: the ticks move on later (#191).
+                $row->payer_contact_id = $line->payerContactId;
+                $row->lot_no = $line->lotNo;
+                $row->hours = $line->hours;
+                $row->amount = $line->amount;
+                $row->description = $line->description;
+                $row->currency = $line->currency;
+                $row->save();
+            }
+
+            return $bill;
+        });
+    }
+
+    /** The billed period that $date falls in, or null. */
+    public function billedOn(CarbonImmutable $date): ?PeriodBill
+    {
+        return PeriodBill::query()->current()
+            ->where('period_start', '<=', $date->toDateString())
+            ->where('period_end', '>=', $date->toDateString())
+            ->first();
+    }
+
+    /** The first billed period that overlaps the days from $from to $to (open-ended when null), or null. */
+    public function billedWithin(CarbonImmutable $from, ?CarbonImmutable $to): ?PeriodBill
+    {
+        return PeriodBill::query()->current()
+            ->where('period_end', '>=', $from->toDateString())
+            ->when($to !== null, fn ($q) => $q->where('period_start', '<=', $to->toDateString()))
+            ->orderBy('period_start')
+            ->first();
+    }
+
+    /** The billed period an entry counts in, or null. */
+    public function billedForEntry(Entry $entry): ?PeriodBill
+    {
+        $date = CarbonImmutable::parse(($entry->count_in_period ?? $entry->work_date)->toDateString());
+
+        return $this->billedOn($date);
+    }
+
+    /** The first billed period that a current entry on the task counts in, or null. */
+    public function billedForTask(Task $task): ?PeriodBill
+    {
+        foreach (PeriodBill::query()->current()->orderBy('period_start')->get() as $bill) {
+            $period = new Period(CarbonImmutable::parse($bill->period_start->toDateString()), CarbonImmutable::parse($bill->period_end->toDateString()));
+            if (PeriodEntries::countsIn(Entry::current()->where('task_id', $task->id), $period)->exists()) {
+                return $bill;
+            }
+        }
+
+        return null;
+    }
+
+    /** Refuses, under $field, a change to the figures of the billed period $bill. */
+    public function refuse(PeriodBill $bill, string $field, string $what): never
+    {
+        throw ValidationException::withMessages([$field => $what.' would change the period '
+            .$bill->period_start->format('j F Y').' to '.$bill->period_end->format('j F Y')
+            .', which was marked billed on '.$bill->created_at->format('j F Y')
+            .'. Its figures cannot change unless the billing mark is withdrawn first.']);
+    }
+
+    /** Refuses when an entry counting on $date would fall in a billed period. */
+    public function refuseOn(CarbonImmutable $date, string $field, string $what): void
+    {
+        $bill = $this->billedOn($date);
+        if ($bill !== null) {
+            $this->refuse($bill, $field, $what);
+        }
+    }
+}

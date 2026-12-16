@@ -20,8 +20,8 @@ class LiftIpBlock extends Command
     {
         $subject = IpGuard::subject((string) $this->argument('ip'));
         $reason = trim((string) $this->argument('reason'));
-        if ($reason === '') {
-            $this->error('Give a reason for lifting the block.');
+        if ($reason === '' || mb_strlen($reason) > 200) {
+            $this->error('Give a reason for lifting the block, of up to 200 characters.');
 
             return self::FAILURE;
         }

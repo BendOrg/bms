@@ -1,5 +1,7 @@
 # Owners manage the tenancies on their lot
 
+Where this stands (16 December 2026): Built. The owner pages were widened by `2026-12-15-owners-manage-household-moves-design.md`. This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
+
 Status: draft for review, 14 December 2026. Builds on the NA Roll (#94, PR 98): it uses the address for service and the managing agent that work adds.
 
 ## Why we want it

@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Gate;
 use Modules\Core\Access\AbilityDefinition;
 use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Models\Contact;
+use Modules\Register\Api\Groups;
 use Modules\Register\Models\Group;
-use Modules\Register\Models\GroupMembership;
 use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
@@ -29,6 +29,7 @@ class WorkHoursAbilities
             new AbilityDefinition('check-convenor-board-jobs', 'workhours', 'Check convenors\' board jobs', 'Check a board job that a convenor of its own group did.', true),
             new AbilityDefinition('view-any-board-photo', 'workhours', 'See every board photo', 'See the photo sent with any claimed board job.', false),
             new AbilityDefinition('view-wh-periods', 'workhours', 'See hours periods', 'See each period\'s hours, the shortfall list and possible doubles.', false),
+            new AbilityDefinition('bill-wh-periods', 'workhours', 'Mark periods billed', 'Mark an ended period billed once its invoices are entered, which stores the shortfall list and stops its figures changing, and withdraw that mark.', true),
             new AbilityDefinition('keep-doubles', 'workhours', 'Keep possible doubles', 'Mark possible double entries as looked at and kept.', true),
             new AbilityDefinition('view-wh-reports', 'workhours', 'See GM reports', 'See the work-hours reports for the general meeting.', false),
             new AbilityDefinition('view-exemptions', 'workhours', 'See exemptions', 'See who is exempt from work hours, and why.', false),
@@ -93,12 +94,7 @@ class WorkHoursAbilities
             return $group->withdrawn_at === null
                 && Gate::forUser($user)->allows('check-convenor-board-jobs')
                 && $job->taken_by_contact_id !== null
-                && GroupMembership::query()
-                    ->where('contact_id', $job->taken_by_contact_id)
-                    ->where('group_id', $group->id)
-                    ->where('group_role', 'convenor')
-                    ->whereNull('withdrawn_at')
-                    ->exists();
+                && app(Groups::class)->convenes((int) $job->taken_by_contact_id, $group);
         });
 
         // Withdrawing a board job: its poster, or the group's managers; only someone who uses the board.
@@ -131,12 +127,7 @@ class WorkHoursAbilities
             return false;
         }
 
-        return GroupMembership::query()
-            ->where('contact_id', $user->id)
-            ->where('group_id', $group->id)
-            ->where('group_role', 'convenor')
-            ->whereNull('withdrawn_at')
-            ->exists();
+        return app(Groups::class)->convenes($user->id, $group);
     }
 
     /** Whether the user is the person who took (and so did) the board job. */

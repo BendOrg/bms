@@ -2,7 +2,7 @@
 
 namespace Modules\WorkHours\Reports;
 
-use Modules\WorkHours\Entries\RecordEntry;
+use Modules\Core\Pages\Format;
 
 /** How a page shows owed, done and left hours: "48 h owed, 7.5 h done, 40.5 h left". */
 trait ShowsHours
@@ -29,6 +29,6 @@ trait ShowsHours
 
     private static function hours(float $value): string
     {
-        return RecordEntry::number($value).' h';
+        return Format::hours($value).' h';
     }
 }

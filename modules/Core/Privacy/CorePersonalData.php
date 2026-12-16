@@ -2,12 +2,11 @@
 
 namespace Modules\Core\Privacy;
 
-use Carbon\CarbonImmutable;
 use Modules\Core\Logins\LastSystemAdmin;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
 
-class CorePersonalData implements PersonalData
+class CorePersonalData extends BasePersonalData
 {
     public function module(): string
     {
@@ -19,12 +18,12 @@ class CorePersonalData implements PersonalData
         $kept = [['access_group_members', 'contact_id'], ['removal_requests', 'contact_id'], ['two_step_logins', 'contact_id']];
         $actor = [
             ['access_group_abilities', 'granted_by'], ['access_group_members', 'added_by'], ['module_switches', 'created_by'],
-            ['policies', 'signed_by'], ['policy_settings', 'created_by'], ['policy_versions', 'adopted_by'],
+            // policies.signed_by and policy_versions.adopted_by are text (who signs, who adopted), not contacts.
             ['policy_versions', 'created_by'], ['policy_versions', 'reviewed_by'],
             ['removal_requests', 'asked_by'], ['removal_requests', 'prepared_by'], ['removal_requests', 'confirmed_by'],
             ['removal_requests', 'bills_settled_by'],
         ];
-        foreach (['access_group_abilities', 'access_group_members', 'access_groups', 'ip_blocks', 'policy_settings', 'removal_requests', 'two_step_logins', 'two_step_recovery_codes'] as $table) {
+        foreach (['access_group_abilities', 'access_group_members', 'access_groups', 'ip_blocks', 'removal_requests', 'two_step_logins', 'two_step_recovery_codes'] as $table) {
             $actor[] = [$table, 'withdrawn_by'];
         }
 
@@ -46,35 +45,5 @@ class CorePersonalData implements PersonalData
     public function endOnRemoval(Contact $c, string $reason): void
     {
         TwoStepLogin::currentFor($c)?->withdrawWithCodes($reason);
-    }
-
-    public function wipeFiles(Contact $c): int
-    {
-        return 0;
-    }
-
-    public function isOnRoll(Contact $c): bool
-    {
-        return false;
-    }
-
-    public function leftRollOn(Contact $c): ?CarbonImmutable
-    {
-        return null;
-    }
-
-    public function hadBills(Contact $c): bool
-    {
-        return false;
-    }
-
-    public function billsStillOpen(Contact $c): bool
-    {
-        return false;
-    }
-
-    public function billsClosedAt(Contact $c): ?CarbonImmutable
-    {
-        return null;
     }
 }

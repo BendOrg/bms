@@ -3,22 +3,22 @@
 namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Support\Facades\Gate;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Models\Household;
-use Modules\Register\Register\WhoLivesWhere;
+use Modules\Register\Occupancy\WhoLivesWhere;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
+/** Today's residents of every current household as a CSV file, for whoever may view the contacts (view-contacts). */
 class ResidentsCsvController extends Controller
 {
     private const HEADER = ['lot_no', 'household', 'first_name', 'last_name', 'role', 'moved_in', 'email', 'phone', 'address'];
 
     public function __construct(private readonly WhoLivesWhere $where) {}
 
-    public function __invoke()
+    public function __invoke(): StreamedResponse
     {
-        Gate::authorize('view-contacts');
-
-        $on = now()->timezone('Australia/Sydney');
+        $on = BendDate::now();
         $byHousehold = $this->where->residentsByHousehold($on);
         $households = Household::current()->with('lot')->whereIn('id', $byHousehold->keys())
             ->orderBy('lot_id')->orderBy('label')->orderBy('id')->get();

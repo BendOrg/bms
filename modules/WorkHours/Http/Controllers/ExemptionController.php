@@ -3,26 +3,30 @@
 namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Models\Exemption;
+use Modules\WorkHours\Obligations\BilledPeriods;
 
 class ExemptionController extends Controller
 {
-    public function index()
+    public function index(): View
     {
         Gate::authorize('view-exemptions');
 
         return view('workhours::exemptions.index', [
-            'exemptions' => Exemption::query()->with('contact')->orderByRaw('withdrawn_at is not null')->orderByDesc('from_date')->orderByDesc('id')->get(),
+            'exemptions' => Exemption::query()->with('contact')->orderByRaw('withdrawn_at is not null')->orderByDesc('from_date')->orderByDesc('id')->paginate(50),
             'people' => Contact::offerable()->people()->orderBy('first_name')->orderBy('last_name')->get(),
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, BilledPeriods $billed): RedirectResponse
     {
         Gate::authorize('manage-exemptions');
 
@@ -47,18 +51,23 @@ class ExemptionController extends Controller
             'decision_ref.max' => 'The decision reference can be at most 80 characters.',
         ]);
 
-        (new Exemption([
-            'contact_id' => $data['contact_id'],
-            'from_date' => $data['from'],
-            'to_date' => $data['to'] ?: null,
-            'share' => $data['share'],
-            'decision_ref' => trim($data['decision_ref']),
-        ]))->save();
+        $bill = $billed->billedWithin(CarbonImmutable::parse($data['from']), ($data['to'] ?? null) ? CarbonImmutable::parse($data['to']) : null);
+        if ($bill !== null) {
+            $billed->refuse($bill, 'from', 'An exemption on these days');
+        }
 
-        return redirect('/work-hours/exemptions')->with('status', 'The exemption is recorded.');
+        $exemption = new Exemption;
+        $exemption->contact_id = $data['contact_id'];
+        $exemption->from_date = $data['from'];
+        $exemption->to_date = ($data['to'] ?? null) ?: null;
+        $exemption->share = $data['share'];
+        $exemption->decision_ref = trim($data['decision_ref']);
+        $exemption->save();
+
+        return redirect()->route('wh.exemptions.index')->with('status', 'The exemption is recorded.');
     }
 
-    public function withdraw(Request $request, Exemption $exemption)
+    public function withdraw(Request $request, Exemption $exemption, BilledPeriods $billed): RedirectResponse
     {
         Gate::authorize('manage-exemptions');
 
@@ -68,9 +77,13 @@ class ExemptionController extends Controller
         );
 
         if ($exemption->withdrawn_at === null) {
+            $bill = $billed->billedWithin(CarbonImmutable::parse($exemption->from_date->toDateString()), $exemption->to_date === null ? null : CarbonImmutable::parse($exemption->to_date->toDateString()));
+            if ($bill !== null) {
+                $billed->refuse($bill, 'exemption', 'Withdrawing this exemption');
+            }
             $exemption->withdraw(trim($data['reason']));
         }
 
-        return redirect('/work-hours/exemptions')->with('status', 'The exemption is withdrawn. It stays on the list, struck through.');
+        return redirect()->route('wh.exemptions.index')->with('status', 'The exemption is withdrawn. It stays on the list, struck through.');
     }
 }

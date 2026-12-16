@@ -3,20 +3,25 @@
 namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
 use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Models\FinalAccount;
 
+/**
+ * The final accounts raised when someone who lived on a lot long term moves out: the list for view-final-accounts,
+ * and marking one done (with an optional note) for mark-final-accounts.
+ */
 class FinalAccountController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): View
     {
-        Gate::authorize('view-final-accounts');
-
         $accounts = FinalAccount::current()
-            ->with(['occupancy.contact', 'occupancy.household.lot'])
+            ->with(['occupancy.contact', 'occupancy.household.lot', 'recipient'])
             ->orderByDesc('raised_on')
             ->orderByDesc('id')
             ->get();
@@ -31,10 +36,8 @@ class FinalAccountController extends Controller
         ]);
     }
 
-    public function done(Request $request, FinalAccount $finalAccount)
+    public function done(Request $request, FinalAccount $finalAccount): RedirectResponse
     {
-        Gate::authorize('mark-final-accounts');
-
         $data = $request->validate(['notes' => ['nullable', 'string', 'max:1000']]);
         $note = trim((string) ($data['notes'] ?? ''));
 
@@ -44,7 +47,7 @@ class FinalAccountController extends Controller
                 return false;
             }
 
-            $today = now()->timezone('Australia/Sydney')->toDateString();
+            $today = BendDate::todayString();
             $fresh->done_on = $today;
             $fresh->done_by = $request->user()->id;
             // The note from moving out stays; the done note goes under it, with the date.
@@ -57,7 +60,7 @@ class FinalAccountController extends Controller
             return true;
         }, 3);
 
-        return redirect('/register/final-accounts')->with('status', $marked
+        return redirect()->route('register.final-accounts.index')->with('status', $marked
             ? 'Marked as done.'
             : 'That final account was already done.');
     }

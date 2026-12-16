@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Route;
 use Modules\Core\Models\AuditEntry;
@@ -10,8 +9,6 @@ use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Security\LoginThrottle;
 use Modules\Core\TwoStep\RecoveryCodes;
 use PragmaRX\Google2FA\Google2FA;
-
-uses(RefreshDatabase::class);
 
 const TWO_STEP_LOGIN_PASSWORD = 'a-long-enough-pass';
 
@@ -24,7 +21,7 @@ function twoStepResident(array $state = []): Contact
 function withTwoStep(Contact $c): string
 {
     $secret = (new Google2FA)->generateSecretKey(32);
-    TwoStepLogin::create(['contact_id' => $c->id, 'secret' => $secret, 'confirmed_at' => now()]);
+    TwoStepLogin::forceCreate(['contact_id' => $c->id, 'secret' => $secret, 'confirmed_at' => now()]);
 
     return $secret;
 }

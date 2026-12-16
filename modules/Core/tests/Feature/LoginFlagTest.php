@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\Access;
 use Modules\Core\Access\LoginKind;
@@ -8,8 +7,6 @@ use Modules\Core\Access\StarterGroups;
 use Modules\Core\Mail\Invitation;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
-
-uses(RefreshDatabase::class);
 
 const LAST_ADMIN = 'BMS needs at least one system admin.';
 
@@ -33,7 +30,7 @@ function lastAdminRace(): array
 }
 
 it('has the named route for setting the flag', function () {
-    expect(route('contacts.login.flag', ['contact' => 5], false))->toBe('/contacts/5/login');
+    expect(route('register.contacts.login.flag', ['contact' => 5], false))->toBe('/contacts/5/login');
 });
 
 it('lets a system admin make a user a system admin and back, audited', function () {

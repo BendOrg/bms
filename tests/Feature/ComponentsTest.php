@@ -1,0 +1,156 @@
+<?php
+
+// The shared Blade components the views are built from (#218), the colour roles they use (#222) and the
+// table's size (#228).
+
+use App\View\Tone;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\MessageBag;
+use Illuminate\Support\ViewErrorBag;
+use Illuminate\View\ViewException;
+
+function componentsRender(string $blade): string
+{
+    return trim(Blade::render($blade));
+}
+
+it('renders a button with an address as a link that looks like one, never a button inside a link', function () {
+    $html = Blade::render('<x-button :href="\'/me\'" variant="secondary">My details</x-button>');
+
+    expect($html)->toStartWith('<a href="/me"')->toContain('no-underline')->toContain('border-link')
+        ->not->toContain('<button')->not->toContain('type=');
+    expect(Blade::render('<x-button>Save</x-button>'))->toStartWith('<button type="submit"')->not->toContain('no-underline');
+});
+
+it('offers an outline button for a toolbar, such as Print', function () {
+    $html = Blade::render('<x-button type="button" variant="outline" size="sm" data-print>Print</x-button>');
+
+    expect($html)->toContain('type="button"')->toContain('data-print')->toContain('border-link')->toContain('text-link-hover')
+        ->not->toContain('font-semibold')->not->toContain('bg-primary');
+});
+
+it('rejects an unknown button variant', function () {
+    Blade::render('<x-button variant="loud">Go</x-button>');
+})->throws(ViewException::class, "Unknown button variant 'loud'");
+
+it('renders a link-looking button, or a plain link with an address', function () {
+    expect(Blade::render('<x-link data-sections-toggle>Open all</x-link>'))->toStartWith('<button type="button"')->toContain('underline')->toContain('data-sections-toggle')
+        ->and(Blade::render('<x-link type="submit">Send</x-link>'))->toStartWith('<button type="submit"')
+        ->and(componentsRender('<x-link href="/me">Back</x-link>'))->toBe('<a href="/me">Back</a>');
+});
+
+it('draws the breadcrumb as a named nav with the pages above as links', function () {
+    $html = componentsRender('<x-breadcrumb :trail="[[\'Contacts\', \'/contacts\'], [\'Ann & Co\', \'/contacts/7\']]">Edit</x-breadcrumb>');
+
+    expect($html)->toBe('<nav aria-label="Breadcrumb" class="text-sm text-muted"><a href="/contacts">Contacts</a> › <a href="/contacts/7">Ann &amp; Co</a> › Edit</nav>');
+});
+
+it('says a list is empty as a paragraph, or in a table as a row across the columns', function () {
+    expect(componentsRender('<x-empty>None yet.</x-empty>'))->toBe('<p class="text-sm text-muted">None yet.</p>')
+        ->and(componentsRender('<x-empty size="base" class="max-w-3xl">None.</x-empty>'))->toBe('<p class="text-muted max-w-3xl">None.</p>')
+        ->and(componentsRender('<x-empty colspan="4">No contact matches.</x-empty>'))->toBe('<tr><td colspan="4" class="text-muted">No contact matches.</td></tr>');
+});
+
+it('renders help text, form actions and form rows', function () {
+    expect(componentsRender('<x-help class="mb-4">Why</x-help>'))->toBe('<p class="text-sm text-muted mb-4">Why</p>')
+        ->and(componentsRender('<x-form-actions>B</x-form-actions>'))->toBe('<div class="flex gap-2">B</div>')
+        ->and(componentsRender('<x-form-row>F</x-form-row>'))->toBe('<div class="flex flex-wrap items-end gap-3">F</div>')
+        ->and(componentsRender('<x-form-row tight>F</x-form-row>'))->toBe('<div class="flex flex-wrap items-end gap-2">F</div>');
+});
+
+it('puts a checkbox class on its label and every other attribute on the input', function () {
+    $html = Blade::render('<x-checkbox name="groups[]" value="2" :checked="true" class="text-sm">Gardening</x-checkbox>');
+
+    expect($html)->toMatch('/^<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="groups\[\]" value="2" checked="checked"> Gardening<\/label>$/');
+    expect(Blade::render('<x-checkbox name="a" :checked="false">A</x-checkbox>'))->not->toContain('checked');
+    expect(Blade::render('<x-radio name="mode" value="add">Add</x-radio>'))->toContain('<input type="radio" name="mode" value="add">');
+});
+
+it('draws a fieldset box with its legend, stacked unless told not to', function () {
+    $stacked = Blade::render('<x-fieldset legend="The person">F</x-fieldset>');
+    $loose = Blade::render('<x-fieldset legend="Other" :stack="false">F</x-fieldset>');
+
+    expect($stacked)->toContain('flex flex-col')->toContain('gap-2')->toContain('<legend class="px-1 text-sm font-semibold text-heading">The person</legend>')
+        ->and(Blade::render('<x-fieldset legend="L" gap="1">F</x-fieldset>'))->toContain('gap-1')->not->toContain('gap-2')
+        ->and($loose)->not->toContain('flex-col')->not->toContain('gap-');
+});
+
+it('shows a figure on a card in two sizes', function () {
+    $lg = Blade::render('<x-stat tone="amber" label="Hours short">12</x-stat>');
+    $md = Blade::render('<x-stat label="Hours owed" size="md">600</x-stat>');
+
+    expect($lg)->toContain('border-t-bend-amber')->toContain('min-w-0')->toContain('<p class="text-lg text-muted">Hours short</p>')->toContain('lg:text-6xl')
+        ->and($md)->toContain('border-t-bend-teal')->toContain('<p class="text-sm text-muted">Hours owed</p>')->toContain('<p class="text-3xl font-bold tabular-nums">600</p>');
+});
+
+it('gives a card title its level', function () {
+    expect(componentsRender('<x-card-title class="mb-4">Log-in</x-card-title>'))->toBe('<h2 class="text-lg font-semibold text-heading mb-4">Log-in</h2>')
+        ->and(Blade::render('<x-card-title level="3">Part</x-card-title>'))->toStartWith('<h3 ');
+});
+
+it('draws the icons and refuses an unknown one', function () {
+    expect(Blade::render('<x-icon name="chevron-down" class="size-4" />'))->toContain('class="size-4"')->toContain('aria-hidden="true"')->toContain('<path');
+    Blade::render('<x-icon name="unicorn" />');
+})->throws(ViewException::class, "Unknown icon 'unicorn'");
+
+it('keeps the tone map in one place, for cards, headings and tiles', function () {
+    expect(Tone::top('leaf'))->toBe('border-t-bend-leaf')
+        ->and(Tone::dot('orange'))->toBe('bg-bend-orange-bright')
+        ->and(Blade::render('<x-card tone="orange">A</x-card>'))->toContain('border-t-bend-orange-bright')
+        ->and(Blade::render('<x-section-heading tone="teal">A</x-section-heading>'))->toContain('bg-bend-teal')
+        ->and(Blade::render('<x-tile tone="amber">3</x-tile>'))->toContain('from-bend-amber-light');
+
+    Tone::dot('purple');
+})->throws(InvalidArgumentException::class, "Unknown tone 'purple'");
+
+it('opens a dialog again when its own error bag has errors', function () {
+    request()->setLaravelSession(session()->driver());
+    session()->flashInput(['dialog' => 'agent-1']);
+    view()->share('errors', (new ViewErrorBag)->put('agent', new MessageBag(['agency' => 'Choose one'])));
+
+    expect(Blade::render('<x-dialog id="agent-1" title="Agent" bag="agent">F</x-dialog>'))->toContain('data-open-on-load')
+        ->and(Blade::render('<x-dialog id="agent-1" title="Agent">F</x-dialog>'))->not->toContain('data-open-on-load')
+        ->and(Blade::render('<x-dialog id="agent-2" title="Agent" bag="agent">F</x-dialog>'))->not->toContain('data-open-on-load');
+});
+
+it('makes a table larger with size lg and keeps the page classes on the wrapper', function () {
+    $html = Blade::render('<x-table class="max-w-2xl" size="lg" caption="Hours by group"><thead><tr><th>Group</th></tr></thead><tbody><tr><td>A</td></tr></tbody><tfoot><tr><td>Total</td></tr></tfoot></x-table>');
+
+    expect($html)->toMatch('/<div [^>]*class="[^"]*max-w-2xl[^"]*"/')
+        ->toContain('<table class="data-table data-table-lg"><caption')
+        ->toContain('Hours by group</caption>')
+        ->and(Blade::render('<x-table><tbody></tbody></x-table>'))->toContain('<table class="data-table">');
+});
+
+it('rejects an unknown table size', function () {
+    Blade::render('<x-table size="huge"><tbody></tbody></x-table>');
+})->throws(ViewException::class, "Unknown table size 'huge'");
+
+it('styles the table, its large size and its total line in the Tailwind entry point', function () {
+    $css = file_get_contents(base_path('resources/css/app.css'));
+
+    expect($css)->toContain('@utility data-table {')->toContain('@utility data-table-lg {')->toContain('& tfoot td {');
+});
+
+it('keeps raw palette colours and hand-made button links out of the views', function () {
+    $root = base_path();
+    $files = array_merge(
+        glob($root.'/resources/views/{,*/,*/*/}*.blade.php', GLOB_BRACE),
+        glob($root.'/modules/*/resources/views/{,*/,*/*/}*.blade.php', GLOB_BRACE),
+    );
+
+    $offending = [];
+    foreach ($files as $file) {
+        $name = str_replace($root.'/', '', $file);
+        // The paper sheet is printed in black and grey, and mail has its own look.
+        if (str_contains($name, 'paper/print.blade.php') || str_contains($name, '/mail/')) {
+            continue;
+        }
+        $text = file_get_contents($file);
+        if (preg_match('/\b(?:[a-z-]+:)*(?:text|bg|border|outline|ring)-(?:red|gray|slate|zinc|neutral|stone)-\d+|max-w-\[1180px\]|<a\b[^>]*>\s*<x-button/', $text)) {
+            $offending[] = $name;
+        }
+    }
+
+    expect($offending)->toBe([]);
+});

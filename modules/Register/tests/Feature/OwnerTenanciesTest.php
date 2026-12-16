@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Modules\Core\Models\Contact;
@@ -13,13 +12,11 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\OwnerChange;
-use Modules\Register\Register\Moves;
+use Modules\Register\Occupancy\Moves;
 use Tests\Support\PolicyFixture;
 
-uses(RefreshDatabase::class);
-
-const OT_REFUSED = 'We can&#039;t add this person here. Ask the Admin Team.';
-const OT_TOO_MANY = 'Too many look-ups today. Try again tomorrow, or ask the Admin Team.';
+const OT_REFUSED = 'We can&#039;t add this person here. Ask whoever keeps the register.';
+const OT_TOO_MANY = 'Too many look-ups today. Try again tomorrow, or ask whoever keeps the register.';
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
@@ -295,12 +292,16 @@ it('ignores a forged contact id', function () {
         ->and(Occupancy::query()->where('contact_id', $someone->id)->exists())->toBeFalse();
 });
 
-it('accepts a moving-in date years in the past', function () {
+it('accepts a moving-in date back to the day the ownership began, and refuses one before it (#183)', function () {
     $this->actingAs($this->owner);
 
-    otStore(['email' => 'late@example.test', 'first_name' => 'Late', 'last_name' => 'Entry', 'moved_in' => '2019-03-01'])
+    otStore(['email' => 'early@example.test', 'first_name' => 'Early', 'last_name' => 'Entry', 'moved_in' => '2019-12-31'])
+        ->assertOk()->assertSee('The moving-in date cannot be before you became owner of this lot (1 Jan 2020).');
+    expect(Occupancy::query()->where('household_id', $this->household->id)->exists())->toBeFalse();
+
+    otStore(['email' => 'late@example.test', 'first_name' => 'Late', 'last_name' => 'Entry', 'moved_in' => '2020-01-01'])
         ->assertRedirect("/register/lots/{$this->lot->id}");
-    expect(Occupancy::query()->where('household_id', $this->household->id)->sole()->moved_in->toDateString())->toBe('2019-03-01');
+    expect(Occupancy::query()->where('household_id', $this->household->id)->sole()->moved_in->toDateString())->toBe('2020-01-01');
 });
 
 it('checks the step-2 fields as the officers\' form does', function () {
@@ -400,15 +401,18 @@ it('moves a tenant out and withdraws a stay', function () {
     expect($leaving->fresh()->moved_out->toDateString())->toBe('2027-01-18')
         ->and(FinalAccount::query()->where('occupancy_id', $leaving->id)->exists())->toBeTrue();
 
-    $this->post("/my-lots/{$this->lot->id}/stays/{$old->id}/withdraw", ['reason' => 'Never lived here'])
-        ->assertRedirect("/register/lots/{$this->lot->id}");
-    expect($old->fresh()->withdrawn_at)->not->toBeNull();
-
     $this->post("/my-lots/{$this->lot->id}/stays/{$staying->id}/withdraw", ['reason' => '  '])->assertSessionHasErrors('reason');
+    $this->post("/my-lots/{$this->lot->id}/stays/{$staying->id}/withdraw", ['reason' => 'Never lived here'])
+        ->assertRedirect("/register/lots/{$this->lot->id}");
+    expect($staying->fresh()->withdrawn_at)->not->toBeNull();
+
+    // An ended stay is left to the officers (#183).
+    $this->post("/my-lots/{$this->lot->id}/stays/{$old->id}/withdraw", ['reason' => 'Never lived here'])->assertForbidden();
+    expect($old->fresh()->withdrawn_at)->toBeNull();
 
     expect(OwnerChange::query()->orderBy('id')->get()->map->only(['kind', 'occupancy_id', 'contact_id'])->all())->toBe([
         ['kind' => 'moved_out', 'occupancy_id' => $leaving->id, 'contact_id' => $leaving->contact_id],
-        ['kind' => 'withdrew', 'occupancy_id' => $old->id, 'contact_id' => $old->contact_id],
+        ['kind' => 'withdrew', 'occupancy_id' => $staying->id, 'contact_id' => $staying->contact_id],
     ]);
 });
 
@@ -461,12 +465,41 @@ it('withdraws the stay that holds the bills tick as an officer would', function 
 
     $this->actingAs($this->owner);
     $this->post("/my-lots/{$this->lot->id}/stays/{$mine[0]->id}/withdraw", ['reason' => 'Wrong person'])->assertRedirect();
-    $this->post("/my-lots/{$this->lot->id}/stays/{$mine[2]->id}/withdraw", ['reason' => 'Wrong person'])->assertRedirect();
+    // An ended stay with its final account is the officers' to withdraw (#183).
+    $this->post("/my-lots/{$this->lot->id}/stays/{$mine[2]->id}/withdraw", ['reason' => 'Wrong person'])->assertForbidden();
     $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
     $this->post("/register/occupancies/{$theirs[0]->id}/withdraw", ['reason' => 'Wrong person'])->assertRedirect();
+    $this->post("/register/occupancies/{$mine[2]->id}/withdraw", ['reason' => 'Wrong person'])->assertRedirect();
     $this->post("/register/occupancies/{$theirs[2]->id}/withdraw", ['reason' => 'Wrong person'])->assertRedirect();
 
     expect($result($mine))->toBe($result($theirs))->toBe([false, true, true, true, true]);
+});
+
+it('leaves to the officers a stay that began before the ownership, ended, or has a final account (#183)', function () {
+    $newOwner = Contact::factory()->inGroup('residents')->create();
+    otOwns($newOwner, $this->lot, ['owned_from' => '2023-01-01']);
+    $inherited = otStay(['moved_in' => '2022-06-01']);
+    $ended = otStay(['moved_in' => '2024-01-01', 'moved_out' => '2025-01-01']);
+    $endsLater = otStay(['moved_in' => '2024-01-01', 'moved_out' => '2027-03-01']);
+    $final = new FinalAccount;
+    $final->forceFill(['occupancy_id' => $endsLater->id, 'raised_on' => '2027-01-10'])->save();
+    $mine = otStay(['moved_in' => '2024-01-01']);
+    $this->actingAs($newOwner);
+
+    foreach ([$inherited, $ended, $endsLater] as $stay) {
+        $this->post("/my-lots/{$this->lot->id}/stays/{$stay->id}/withdraw", ['reason' => 'Rewriting history'])->assertForbidden();
+        expect($stay->fresh()->withdrawn_at)->toBeNull();
+    }
+    expect($final->fresh()->withdrawn_at)->toBeNull();
+
+    $page = $this->get("/register/lots/{$this->lot->id}")->assertOk();
+    foreach ([$inherited, $ended, $endsLater] as $stay) {
+        $page->assertDontSee("/my-lots/{$this->lot->id}/stays/{$stay->id}/withdraw", false);
+    }
+    $page->assertSee("/my-lots/{$this->lot->id}/stays/{$mine->id}/withdraw", false);
+
+    $this->post("/my-lots/{$this->lot->id}/stays/{$mine->id}/withdraw", ['reason' => 'Wrong person'])->assertRedirect();
+    expect($mine->fresh()->withdrawn_at)->not->toBeNull();
 });
 
 it('refuses another lot\'s stay and one in a withdrawn household', function () {
@@ -641,6 +674,26 @@ it('withdraws the household agent record for an owner, with a reason, and record
     expect($change->kind)->toBe('withdrew')->and($change->household_id)->toBe($this->household->id)->and($change->occupancy_id)->toBeNull();
 
     $this->get("/register/lots/{$this->lot->id}")->assertSeeTextInOrder(['Managing agent', 'Early Realty', 'since']);
+});
+
+it('refuses an owner withdrawing a household agent record from before their ownership (#183)', function () {
+    $newOwner = Contact::factory()->inGroup('residents')->create();
+    otOwns($newOwner, $this->lot, ['owned_from' => '2026-03-01']);
+    $before = app(Moves::class)->recordHouseholdAgent($this->household, otAgency('Early Realty'), '2026-01-01');
+    $during = app(Moves::class)->recordHouseholdAgent($this->household, otAgency('Late Realty'), '2026-06-01');
+    $this->actingAs($newOwner);
+
+    $this->get("/register/lots/{$this->lot->id}")->assertOk()
+        ->assertSee("/my-lots/{$this->lot->id}/household-agents/{$during->id}/withdraw", false);
+    $this->post("/my-lots/{$this->lot->id}/household-agents/{$before->id}/withdraw", ['reason' => 'X'])->assertForbidden();
+    expect($before->fresh()->withdrawn_at)->toBeNull()->and(OwnerChange::query()->exists())->toBeFalse();
+
+    $this->post("/my-lots/{$this->lot->id}/household-agents/{$during->id}/withdraw", ['reason' => 'Wrong agency'])->assertRedirect();
+    expect($during->fresh()->withdrawn_at)->not->toBeNull();
+
+    // With the later record gone, the earlier one is in force today, but still not this owner's to withdraw.
+    $this->get("/register/lots/{$this->lot->id}")->assertOk()
+        ->assertDontSee("/my-lots/{$this->lot->id}/household-agents/{$before->id}/withdraw", false);
 });
 
 it('refuses an owner withdrawing a household agent record of another lot', function () {

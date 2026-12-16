@@ -2,6 +2,7 @@
 
 namespace Modules\Register\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -11,6 +12,9 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
+use Modules\Register\Api\Events\PersonMovedOut;
+use Modules\Register\Api\RegisterReader;
 use Modules\Register\Database\Factories\OccupancyFactory;
 
 class Occupancy extends Model
@@ -28,14 +32,40 @@ class Occupancy extends Model
         'other' => 'Other',
     ];
 
-    /** Roles that are stays with an expected end. */
+    /** Roles that are always stays. "other" is a stay too when it has an expected end; see isStay(). */
     public const TEMPORARY = ['visitor', 'house_sitter'];
+
+    /** Roles that are a stay when they have an expected end: every TEMPORARY role and "other". */
+    private const STAY_WITH_END = ['visitor', 'house_sitter', 'other'];
+
+    /**
+     * The roles' labels, for a choice of the given roles, in their order (#220).
+     *
+     * @param  list<string>  $roles
+     * @return array<string, string> role key => label
+     */
+    public static function roleChoices(array $roles): array
+    {
+        return array_combine($roles, array_map(fn (string $role) => array_key_exists($role, self::ROLES) ? self::ROLES[$role] : $role, $roles));
+    }
+
+    /** The role in words, such as "House-sitter"; an unknown key as it is. */
+    public function roleLabel(): string
+    {
+        $role = (string) $this->role;
+
+        return array_key_exists($role, self::ROLES) ? self::ROLES[$role] : $role;
+    }
 
     protected $table = 'occupancies';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'register';
+
+    /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
+    protected array $auditPersonal = ['withdrawal_reason'];
+
+    /** What a move takes from the form. Who receives the bills and the dates are set on their own. */
+    protected $fillable = ['role', 'expected_until'];
 
     protected static function newFactory(): OccupancyFactory
     {
@@ -107,11 +137,11 @@ class Occupancy extends Model
      */
     public static function bendHomesOf(iterable $contactIds): Collection
     {
-        $today = now()->timezone('Australia/Sydney')->toDateString();
+        $today = BendDate::todayString();
 
         return self::current()
             ->whereIn('contact_id', collect($contactIds)->all())
-            ->whereNotIn('role', self::TEMPORARY)
+            ->homes()
             ->where('moved_in', '<=', $today)
             ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today))
             ->whereHas('household', fn ($q) => $q->current())
@@ -150,13 +180,15 @@ class Occupancy extends Model
             'moved_out' => 'date',
             'expected_until' => 'date',
             'receives_bills' => 'boolean',
+            'self_declared' => 'boolean',
             'withdrawn_at' => 'datetime',
         ];
     }
 
     /**
      * A stay rather than a home (ruling K): a visitor or house-sitter always, and "other" only with an
-     * expected end. A stay raises no final account when it ends; a home does.
+     * expected end. A stay raises no final account when it ends; a home does. The scopes stays() and
+     * homes() are the same rule as a query; keep the three together.
      */
     public function isStay(): bool
     {
@@ -165,14 +197,83 @@ class Occupancy extends Model
     }
 
     /**
+     * Only stays, as isStay() decides.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeStays(Builder $query): void
+    {
+        $query->where(fn (Builder $q) => $q->whereIn('role', self::TEMPORARY)
+            ->orWhere(fn (Builder $q) => $q->where('role', 'other')->whereNotNull('expected_until')));
+    }
+
+    /**
+     * Only homes: everything isStay() does not call a stay.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeHomes(Builder $query): void
+    {
+        $query->whereNotIn('role', self::TEMPORARY)
+            ->where(fn (Builder $q) => $q->where('role', '!=', 'other')->orWhereNull('expected_until'));
+    }
+
+    /**
+     * Occupancies that run on some day from $from to $to (both inclusive): moved in by $to, and not moved out
+     * by $from (moved_out is the first day no longer there). The expected end of a stay plays no part.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeLivingBetween(Builder $query, string $from, string $to): void
+    {
+        $query->where('moved_in', '<=', $to)
+            ->where(fn (Builder $q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $from));
+    }
+
+    /**
+     * Occupancies that count on the day: moved in by then, not yet moved out, and, for a stay, not past
+     * its expected end. A stay nobody ended still shows on the lot page, so it can be ended there, but it
+     * stops granting anything the day after its expected end (#180).
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeCountingOn(Builder $query, string $day): void
+    {
+        $query->where('moved_in', '<=', $day)
+            ->where(fn (Builder $q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $day))
+            ->where(fn (Builder $q) => $q->whereNull('expected_until')->orWhere('expected_until', '>=', $day)
+                ->orWhereNotIn('role', self::STAY_WITH_END));
+    }
+
+    /**
+     * The first day the occupancy no longer counts, or null while it runs on: the move-out, or for a stay
+     * the day after its expected end, whichever comes first. expected_until is the last day of the stay.
+     */
+    public function countsUntil(): ?CarbonImmutable
+    {
+        $out = $this->moved_out?->toImmutable();
+        if (! $this->isStay() || $this->expected_until === null) {
+            return $out;
+        }
+        $afterExpected = $this->expected_until->toImmutable()->addDay();
+
+        return $out === null ? $afterExpected : min($out, $afterExpected);
+    }
+
+    /**
      * Ends the occupancy on a date (the first day not living there). A home raises a final account for
-     * the finance team; a stay does not. Returns whether a final account was raised.
+     * the finance team, stamped with who receives the household's bills then (#191); a stay does not.
+     * Returns whether a final account was raised.
      */
     public function endOn(string $movedOut, string $raisedOn, ?string $notes = null): bool
     {
         return DB::transaction(function () use ($movedOut, $raisedOn, $notes) {
+            // Who receives the household's bills up to the move-out, read before the move passes the tick on (#191).
+            $recipient = $this->isStay() ? null
+                : self::currentHomesIn($this->household_id)->where('receives_bills', true)->orderBy('id')->lockForUpdate()->value('contact_id');
             $this->moved_out = $movedOut;
             $this->save();
+            PersonMovedOut::dispatch(RegisterReader::stayOf($this));
 
             if ($this->isStay()) {
                 return false;
@@ -180,6 +281,7 @@ class Occupancy extends Model
 
             $final = new FinalAccount;
             $final->occupancy_id = $this->id;
+            $final->recipient_contact_id = $recipient === null ? null : (int) $recipient;
             $final->raised_on = $raisedOn;
             $final->notes = $notes;
             $final->save();

@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Models\AuditEntry;
@@ -12,13 +11,11 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
-use Modules\WorkHours\tests\Feature\RulesFixture;
-
-uses(RefreshDatabase::class);
+use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
     Mail::fake();
-    RulesFixture::save();
+    WorkHoursRulesFixture::save();
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 
@@ -89,10 +86,10 @@ it('refuses a carer whose link has ended or was withdrawn', function (string $ho
     $link = clLink($child, $carer, ['from' => '2020-01-01']);
     match ($how) {
         // The end date is the first day the link no longer runs, as a moving-out date.
-        'ended today' => $link->update(['to' => '2027-01-20']),
-        'ended earlier' => $link->update(['to' => '2026-12-01']),
+        'ended today' => $link->forceFill(['to' => '2027-01-20'])->save(),
+        'ended earlier' => $link->forceFill(['to' => '2026-12-01'])->save(),
         'withdrawn' => $link->withdraw('Entered by mistake'),
-        'not yet begun' => $link->update(['from' => '2027-02-01']),
+        'not yet begun' => $link->forceFill(['from' => '2027-02-01'])->save(),
     };
     $task = clTask();
 
@@ -179,7 +176,7 @@ it('refuses a second current link for the same pair, but not after the first has
         ->assertSessionHasErrors(['carer_contact_id' => "{$carer->name} already looks after {$child->name}."]);
     expect(CarerLink::count())->toBe(1);
 
-    $first->update(['to' => '2027-01-10']);
+    $first->forceFill(['to' => '2027-01-10'])->save();
     $this->post("/contacts/{$child->id}/carers", ['carer_contact_id' => $carer->id, 'from' => '2027-01-15'])->assertSessionHasNoErrors();
     expect(CarerLink::count())->toBe(2);
 });

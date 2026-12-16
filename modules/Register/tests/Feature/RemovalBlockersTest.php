@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
 use Modules\Core\Privacy\Blocker;
 use Modules\Core\Privacy\PersonalDataRegistry;
@@ -13,10 +12,8 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Register\Moves;
+use Modules\Register\Occupancy\Moves;
 use Modules\WorkHours\Models\Entry;
-
-uses(RefreshDatabase::class);
 
 beforeEach(fn () => $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00')));
 
@@ -104,7 +101,7 @@ it('blocks the convenor of a group', function () {
     $membership = GroupMembership::factory()->create(['group_role' => 'convenor']);
 
     expect(rbBlockersOf($membership->contact)['convenor'])->toBe('Convenor of '.$membership->group->label())
-        ->and(rbWayThroughOf($membership->contact, 'convenor'))->toBe('Choose another convenor');
+        ->and(rbWayThroughOf($membership->contact, 'convenor'))->toBe('Choose another convenor, or stand them down');
     expect(rbBlockersOf(GroupMembership::factory()->create()->contact))->not->toHaveKey('convenor');
 });
 

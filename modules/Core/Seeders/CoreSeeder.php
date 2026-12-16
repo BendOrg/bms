@@ -6,6 +6,8 @@ use Illuminate\Database\Seeder;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\Contact;
+use Modules\Core\Policies\PolicyRegistry;
+use Modules\Core\Security\SecurityConfig;
 use RuntimeException;
 
 /**
@@ -18,9 +20,7 @@ class CoreSeeder extends Seeder
 {
     public function run(): void
     {
-        if (app()->environment('production')) {
-            throw new RuntimeException('Refusing to seed: APP_ENV is production. Seeders generate made-up data and never run there.');
-        }
+        SeedGuard::refuseProduction();
 
         $password = self::seedPassword();
 
@@ -31,7 +31,7 @@ class CoreSeeder extends Seeder
             StarterGroups::ensure($group['key'])->addMember($user, null);
         }
 
-        foreach (array_keys(PolicySeeding::VALUES) as $policyKey) {
+        foreach (array_keys(app(PolicyRegistry::class)->all()) as $policyKey) {
             PolicySeeding::seed($policyKey);
         }
     }
@@ -40,7 +40,7 @@ class CoreSeeder extends Seeder
     public static function seedPassword(): string
     {
         $password = (string) config('bms.seed_password');
-        $min = (int) config('bms.password_min_length');
+        $min = SecurityConfig::int('password_min_length');
 
         if ($password === '') {
             throw new RuntimeException('Refusing to seed log-ins: SEED_PASSWORD is empty. Set it in .env (staging: the server .env).');
@@ -54,8 +54,10 @@ class CoreSeeder extends Seeder
 
     public static function makeUser(string $firstName, string $lastName, string $email, LoginKind $kind, string $password): Contact
     {
-        $user = new Contact(['first_name' => $firstName, 'last_name' => $lastName, 'email' => $email, 'password' => $password]);
+        $user = new Contact(['first_name' => $firstName, 'last_name' => $lastName]);
         $user->forceFill([
+            'email' => $email,
+            'password' => $password,
             'login' => $kind->value,
             'active' => true,
             'password_set_at' => now(),

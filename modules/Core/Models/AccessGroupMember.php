@@ -27,7 +27,8 @@ class AccessGroupMember extends Model
 
     protected string $auditModule = 'core';
 
-    protected $guarded = [];
+    /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
+    protected array $auditPersonal = ['withdrawal_reason'];
 
     private ?Contact $actor = null;
 
@@ -79,6 +80,6 @@ class AccessGroupMember extends Model
 
     public function withdrawalSummary(string $reason): string
     {
-        return "{contact:{$this->contact_id}} was removed from ".AuditTrail::freeText((string) $this->group->name).' by '.($this->actor?->auditRef() ?? 'BMS').": {$reason}";
+        return "{contact:{$this->contact_id}} was removed from ".AuditTrail::freeText((string) $this->loadMissing('group')->group->name).' by '.($this->actor?->auditRef() ?? 'BMS').": {$reason}";
     }
 }

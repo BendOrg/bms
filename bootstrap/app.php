@@ -8,13 +8,6 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Log;
-use Modules\Core\Http\Middleware\EnsureActive;
-use Modules\Core\Http\Middleware\LeavingUserLimits;
-use Modules\Core\Http\Middleware\RequireTwoStep;
-use Modules\Core\Security\TurnstileNotConfigured;
-use Modules\Core\Settings\MissingPolicySetting;
-use Modules\Register\Http\Middleware\WelcomeFirst;
-use Modules\WorkHours\Obligations\NoPeriodBefore;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -24,11 +17,14 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->appendToGroup('web', EnsureActive::class);
-        $middleware->appendToGroup('web', RequireTwoStep::class);
-        $middleware->appendToGroup('web', LeavingUserLimits::class);
-        $middleware->appendToGroup('web', WelcomeFirst::class);
-        //
+        // The modules add their own web middleware from their service providers (Core: SecurityHeaders,
+        // EnsureActive, RequireTwoStep, LeavingUserLimits; Register: WelcomeFirst), so this file names none.
+        // Answer only to the host name in APP_URL, so a forged Host header cannot reach the links BMS builds
+        // from the request (#246). Laravel skips the check in the local environment and in tests. The
+        // proxies to believe come from config/trustedproxy.php, which trusts none unless .env names them.
+        $middleware->trustHosts(subdomains: false);
+        // Route names carry their module's code (#223), so the log-in page is core.login, not Laravel's 'login'.
+        $middleware->redirectGuestsTo(fn () => route('core.login'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
@@ -51,7 +47,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // to the page itself (#213). RequireTwoStep and EnsureActive answer htmx the same way.
         $exceptions->render(function (AuthenticationException $e, Request $request) {
             if ($request->header('HX-Request') === 'true') {
-                return response()->noContent()->header('HX-Redirect', $e->redirectTo($request) ?? '/login');
+                return response()->noContent()->header('HX-Redirect', $e->redirectTo($request) ?? route('core.login', [], false));
             }
         });
         // Laravel turns a token mismatch into a 419 HttpException before the render callbacks run.
@@ -68,7 +64,6 @@ return Application::configure(basePath: dirname(__DIR__))
                 return response()->noContent()->header('HX-Redirect', $back);
             }
         });
-        $exceptions->render(fn (MissingPolicySetting $e) => response()->view('core::errors.missing-setting', ['message' => $e->getMessage(), 'policyHint' => true], 503));
-        $exceptions->render(fn (TurnstileNotConfigured $e) => response()->view('core::errors.missing-setting', ['message' => $e->getMessage(), 'heading' => 'Log-in is switched off'], 503));
-        $exceptions->render(fn (NoPeriodBefore $e) => response()->view('core::errors.missing-setting', ['message' => $e->getMessage(), 'heading' => 'There is no work-hours period yet'], 503));
+        // Exceptions that stop a page with a message (a missing policy setting and the like) are rendered by
+        // Core's StopPages, which each module tells about its own.
     })->create();
