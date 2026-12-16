@@ -119,16 +119,23 @@ it('creates a table before any migration points a foreign key at it', function (
     expect($wrong)->toBe([], 'A foreign key must sort after the migration that creates its table, by timestamp, not by name.');
 });
 
+/**
+ * The application's classes a migration may use. AddSettingToVersions is written to be run by a migration:
+ * it passes over a key that is no longer defined, so an old migration still runs on a fresh database.
+ */
+const MIGRATION_CLASSES_OPEN = ['Modules\\Core\\Policies\\AddSettingToVersions'];
+
 it('builds the schema with the schema and query builders, never with the application\'s classes', function () {
     $found = [];
     foreach (array_keys(allMigrations()) as $path) {
         foreach (token_get_all((string) file_get_contents(dirname(__DIR__, 3).'/'.$path)) as $token) {
             if (is_array($token) && in_array($token[0], [T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED], true)
-                && preg_match('/^\\\\?(Modules|App)\\\\|Eloquent\\\\Model$/', $token[1]) === 1) {
+                && preg_match('/^\\\\?(Modules|App)\\\\|Eloquent\\\\Model$/', $token[1]) === 1
+                && ! in_array(ltrim($token[1], '\\'), MIGRATION_CLASSES_OPEN, true)) {
                 $found[] = "{$path}:{$token[2]} -> {$token[1]}";
             }
         }
     }
 
-    expect($found)->toBe([], 'A migration that uses a model or a module service breaks when that class changes later. Use Schema:: and DB::table() with the values written out.');
+    expect($found)->toBe([], 'A migration that uses a model or a module service breaks when that class changes later. Use Schema:: and DB::table() with the values written out; a new setting goes into the versions with AddSettingToVersions.');
 });
