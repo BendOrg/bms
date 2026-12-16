@@ -200,13 +200,13 @@
                                     @if ($link->to === null)
                                         <form method="POST" action="/register/carer-links/{{ $link->id }}/end" class="flex items-center gap-1">
                                             @csrf
-                                            <input type="date" name="to" value="{{ $today }}" min="{{ $link->from->toDateString() }}" required aria-label="First day no longer looking after them" class="rounded-lg border border-bend-line bg-white px-2 py-1 text-sm no-underline">
+                                            <input type="date" name="to" value="{{ $today }}" min="{{ $link->from->toDateString() }}" required aria-label="First day no longer looking after them" class="rounded-lg border border-bend-field bg-white px-2 py-1 text-base">
                                             <x-button variant="secondary">End</x-button>
                                         </form>
                                     @endif
-                                    <form method="POST" action="/register/carer-links/{{ $link->id }}/withdraw" class="flex items-center gap-1">
+                                    <form method="POST" action="/register/carer-links/{{ $link->id }}/withdraw" class="flex items-end gap-1">
                                         @csrf
-                                        <x-input name="reason" required maxlength="200" placeholder="Reason" aria-label="Reason for withdrawing the link" />
+                                        <x-input name="reason" required maxlength="200" label="Reason" aria-label="Reason for withdrawing the link" />
                                         <x-button variant="danger">Withdraw</x-button>
                                     </form>
                                 </div>

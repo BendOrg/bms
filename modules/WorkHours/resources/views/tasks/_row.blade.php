@@ -41,9 +41,9 @@
                         </form>
                     @endif
                     @if (! $own)
-                        <form class="flex gap-1" hx-post="/work-hours/tasks/{{ $task->id }}/decline" hx-target="closest tr" hx-swap="outerHTML">
+                        <form class="flex items-end gap-1" hx-post="/work-hours/tasks/{{ $task->id }}/decline" hx-target="closest tr" hx-swap="outerHTML">
                             <input type="hidden" name="row" value="{{ $row }}">
-                            <x-input name="note" required maxlength="255" placeholder="Why it is declined" aria-label="Note for declining {{ $task->name }}" />
+                            <x-input name="note" required maxlength="255" label="Why it is declined" aria-label="Why it is declined: {{ $task->name }}" />
                             <x-button variant="secondary" size="sm">Decline</x-button>
                         </form>
                     @endif

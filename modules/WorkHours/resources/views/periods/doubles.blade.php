@@ -62,10 +62,10 @@
                             </td>
                             <td class="print:hidden">
                                 @can('withdraw-entry', $entry)
-                                    <form method="POST" action="/work-hours/entries/{{ $entry->id }}/withdraw" class="flex gap-1">
+                                    <form method="POST" action="/work-hours/entries/{{ $entry->id }}/withdraw" class="flex items-end gap-1">
                                         @csrf
                                         <input type="hidden" name="back" value="{{ $back }}">
-                                        <x-input name="reason" required maxlength="255" placeholder="Why" aria-label="Why withdraw this line" />
+                                        <x-input name="reason" required maxlength="255" label="Why" aria-label="Why withdraw this line" />
                                         <x-button variant="secondary" size="sm">Withdraw</x-button>
                                     </form>
                                 @endcan

@@ -12,16 +12,16 @@
 
     <form method="GET" action="/contacts" class="mb-4 flex flex-wrap items-center gap-2" role="search">
         <input type="search" name="q" value="{{ $search }}" placeholder="Search a name, organisation or email" aria-label="Search a name, organisation or email"
-            class="min-w-60 flex-1 rounded-lg border border-bend-line bg-white px-3 py-1.5"
+            class="min-w-60 flex-1 rounded-lg border border-bend-field bg-white px-3 py-1.5 text-base"
             hx-get="/contacts/search" hx-trigger="input changed delay:250ms, search" hx-include="closest form" hx-target="#contact-rows" hx-swap="innerHTML">
-        <select name="login" aria-label="Log-in" class="rounded-lg border border-bend-line bg-white px-2 py-1.5"
+        <select name="login" aria-label="Log-in" class="rounded-lg border border-bend-field bg-white px-2 py-1.5 text-base"
             hx-get="/contacts/search" hx-trigger="change" hx-include="closest form" hx-target="#contact-rows" hx-swap="innerHTML">
             <option value="">Any log-in</option>
             @foreach ($logins as $option)
                 <option value="{{ $option->value }}" @selected($login === $option)>{{ $option->label() }}</option>
             @endforeach
         </select>
-        <select name="group" aria-label="Access group" class="rounded-lg border border-bend-line bg-white px-2 py-1.5"
+        <select name="group" aria-label="Access group" class="rounded-lg border border-bend-field bg-white px-2 py-1.5 text-base"
             hx-get="/contacts/search" hx-trigger="change" hx-include="closest form" hx-target="#contact-rows" hx-swap="innerHTML">
             <option value="">Any access group</option>
             @foreach ($groups as $option)

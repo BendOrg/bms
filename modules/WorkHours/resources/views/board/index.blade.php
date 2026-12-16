@@ -83,7 +83,7 @@
                                     @if ($withdrawable->contains($job->id))
                                         <form method="POST" action="/work-hours/board/{{ $job->id }}/withdraw" class="flex flex-wrap items-end gap-1">
                                             @csrf
-                                            <x-input name="reason" required maxlength="255" placeholder="Why it is withdrawn" aria-label="Why withdraw the job {{ $job->task->name }}" />
+                                            <x-input name="reason" required maxlength="255" label="Why it is withdrawn" aria-label="Why it is withdrawn: the job {{ $job->task->name }}" />
                                             <x-button variant="secondary" size="sm">Withdraw</x-button>
                                         </form>
                                     @endif

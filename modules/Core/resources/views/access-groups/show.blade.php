@@ -38,10 +38,10 @@
                                         @unless ($member->contact_id === auth()->id())
                                             <details>
                                                 <summary class="cursor-pointer font-semibold text-bend-teal focus-visible:outline-2 focus-visible:outline-bend-teal">Remove…</summary>
-                                                <form method="POST" action="{{ route('access-groups.members.remove', $group->key, false) }}" class="mt-1 flex gap-1">
+                                                <form method="POST" action="{{ route('access-groups.members.remove', $group->key, false) }}" class="mt-1 flex items-end gap-1">
                                                     @csrf
                                                     <input type="hidden" name="contact_id" value="{{ $member->contact_id }}">
-                                                    <x-input name="reason" required maxlength="200" placeholder="Reason" aria-label="Reason for removing {{ $member->contact->name }}" />
+                                                    <x-input name="reason" required maxlength="200" label="Reason" aria-label="Reason for removing {{ $member->contact->name }}" />
                                                     <x-button variant="secondary" size="sm">Remove</x-button>
                                                 </form>
                                             </details>
@@ -96,10 +96,10 @@
                                 @if ($has)
                                     <details class="rounded-lg border border-bend-line bg-white/60">
                                         <summary class="cursor-pointer px-2 py-1 font-semibold text-bend-teal focus-visible:outline-2 focus-visible:outline-bend-teal">Untick…</summary>
-                                        <form method="POST" action="{{ route('access-groups.untick', $group->key, false) }}" class="flex gap-1 px-2 pb-2">
+                                        <form method="POST" action="{{ route('access-groups.untick', $group->key, false) }}" class="flex items-end gap-1 px-2 pb-2">
                                             @csrf
                                             <input type="hidden" name="ability" value="{{ $ability->key }}">
-                                            <x-input name="reason" required maxlength="200" placeholder="Reason" aria-label="Reason for taking away {{ $ability->label }}" />
+                                            <x-input name="reason" required maxlength="200" label="Reason" aria-label="Reason for taking away {{ $ability->label }}" />
                                             <x-button variant="secondary" size="sm">Take away</x-button>
                                         </form>
                                     </details>

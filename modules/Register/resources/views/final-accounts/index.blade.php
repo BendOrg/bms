@@ -28,10 +28,10 @@
                     <td>{{ $account->raised_on->format('j M Y') }}@if ($account->notes)<br><span class="whitespace-pre-line text-bend-soft">{{ $account->notes }}</span>@endif</td>
                     <td>
                         @if ($canMark)
-                            <form method="POST" action="/register/final-accounts/{{ $account->id }}/done" class="flex flex-wrap items-center gap-2">
+                            <form method="POST" action="/register/final-accounts/{{ $account->id }}/done" class="flex flex-wrap items-end gap-2">
                                 @csrf
                                 @method('PATCH')
-                                <x-input name="notes" maxlength="1000" placeholder="Note (optional)" aria-label="Note (optional)" />
+                                <x-input name="notes" maxlength="1000" label="Note" optional />
                                 <x-button size="sm">Done</x-button>
                             </form>
                         @endif

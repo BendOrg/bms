@@ -20,6 +20,8 @@
     --color-bend-ink: #1E2230;
     --color-bend-soft: #444A5A;
     --color-bend-line: #DDE3EA;
+    /* Field borders: 3.6:1 on white, for WCAG 1.4.11 (#215). bend-line stays for dividers and cards. */
+    --color-bend-field: #7D8796;
 
     /* Shades the prototype uses for text on tinted backgrounds and for tile and zebra tints. */
     --color-bend-leaf-dark: #2F6B28;

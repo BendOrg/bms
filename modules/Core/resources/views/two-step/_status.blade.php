@@ -16,9 +16,9 @@
         <p class="text-bend-soft">Required: system admin</p>
     @endif
     @if ($twoStep !== null && auth()->user()->isSystemAdmin() && ! $contact->is(auth()->user()))
-        <form class="flex gap-1" hx-post="{{ route('contacts.two-step.reset', $contact, false) }}" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML"
+        <form class="flex items-end gap-1" hx-post="{{ route('contacts.two-step.reset', $contact, false) }}" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML"
             hx-confirm="Reset {{ $contact->name }}'s two-step log-in? They must set it up again.">
-            <x-input name="reason" required maxlength="200" placeholder="Reason" aria-label="Reason for resetting {{ $contact->name }}'s two-step log-in" />
+            <x-input name="reason" required maxlength="200" label="Reason" aria-label="Reason for resetting {{ $contact->name }}'s two-step log-in" />
             <x-button variant="secondary" size="sm">Reset two-step log-in</x-button>
         </form>
     @endif

@@ -55,8 +55,8 @@
                 @endunless
                 @if ($contact->active)
                     @unless ($isSelf)
-                        <form class="flex gap-1" hx-patch="/contacts/{{ $contact->id }}/switch-off" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML">
-                            <x-input name="reason" required maxlength="200" placeholder="Reason" aria-label="Reason for switching off {{ $contact->name }}" />
+                        <form class="flex items-end gap-1" hx-patch="/contacts/{{ $contact->id }}/switch-off" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML">
+                            <x-input name="reason" required maxlength="200" label="Reason" aria-label="Reason for switching off {{ $contact->name }}" />
                             <x-button variant="secondary" size="sm">Switch off</x-button>
                         </form>
                     @endunless
