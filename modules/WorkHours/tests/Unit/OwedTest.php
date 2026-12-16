@@ -91,6 +91,50 @@ it('splits a mover between the lots', function () {
         ->and($calc->owed($f, 1, 20)->hours)->toBe(12.0);
 });
 
+it('gives the leftover hundredth of a mover to the lot of their latest stay when the lots round down (#288)', function () {
+    // 7, 8 and 169 days of 184 are 0.913, 1.043 and 22.043 hours: each rounds down, and the parts
+    // would come to 23.99 of the 24.00 owed.
+    $f = halfYear()->person(1)
+        ->stay(1, 10, 'tenant', '2026-01-01', '2026-07-07')
+        ->stay(1, 20, 'tenant', '2026-07-08', '2026-07-15')
+        ->stay(1, 30, 'tenant', '2026-07-16')
+        ->build();
+    $calc = calculator();
+
+    expect($calc->owed($f, 1)->hours)->toBe(24.0)
+        ->and($calc->owed($f, 1, 10)->hours)->toBe(0.91)
+        ->and($calc->owed($f, 1, 20)->hours)->toBe(1.04)
+        ->and($calc->owed($f, 1, 30)->hours)->toBe(22.05);
+});
+
+it('takes the extra hundredth of a mover off the lot of their latest stay when the lots round up (#288)', function () {
+    // 14, 16 and 154 days of 184 are 1.826, 2.087 and 20.087 hours: each rounds up, and the parts
+    // would come to 24.01. The latest stay is on lot 10, though it is listed last.
+    $f = halfYear()->person(1)
+        ->stay(1, 30, 'tenant', '2026-01-01', '2026-07-14')
+        ->stay(1, 20, 'tenant', '2026-07-15', '2026-07-30')
+        ->stay(1, 10, 'tenant', '2026-07-31')
+        ->build();
+    $calc = calculator();
+
+    expect($calc->owed($f, 1)->hours)->toBe(24.0)
+        ->and($calc->owed($f, 1, 30)->hours)->toBe(1.83)
+        ->and($calc->owed($f, 1, 20)->hours)->toBe(2.09)
+        ->and($calc->owed($f, 1, 10)->hours)->toBe(20.08);
+});
+
+it('keeps the lots of a mover summing to their hours on the overview (#288)', function () {
+    $f = halfYear()->person(1)
+        ->stay(1, 10, 'tenant', '2026-01-01', '2026-07-07')
+        ->stay(1, 20, 'tenant', '2026-07-08', '2026-07-15')
+        ->stay(1, 30, 'tenant', '2026-07-16')
+        ->build();
+
+    $owed = array_sum(array_map(fn ($line): float => $line->owed, calculator()->overview($f)->lots));
+
+    expect(round($owed, 2))->toBe(24.0);
+});
+
 it('owes nothing for a house-sitter unless the rules say so', function () {
     $f = halfYear()->person(1)->stay(1, 10, 'house_sitter', '2026-07-01')->build();
 

@@ -54,9 +54,74 @@ final class ObligationCalculator
     /**
      * The figures of owed(), the hours as Hours.
      *
+     * A mover's hours on each lot are rounded on their own, so the lots could differ from their
+     * total by a hundredth; the lot of their latest stay takes the difference, and the lots add
+     * up to the total exactly (#288, ruled 17 Dec 2026).
+     *
      * @return array{Hours, int, list<Note>}
      */
     private function owe(PeriodFacts $f, int $personId, ?int $lotId = null): array
+    {
+        [$units, $days, $notes] = $this->owing($f, $personId, $lotId);
+        $hours = $this->unitsToHours($f, $units);
+
+        if ($lotId !== null && $days > 0) {
+            $lots = $this->owingLots($f, $personId);
+            if (count($lots) > 1 && array_key_last($lots) === $lotId) {
+                $all = 0;
+                $others = Hours::zero();
+                foreach (array_keys($lots) as $other) {
+                    $otherUnits = $this->owing($f, $personId, $other)[0];
+                    $all += $otherUnits;
+                    if ($other !== $lotId) {
+                        $others = $others->plus($this->unitsToHours($f, $otherUnits));
+                    }
+                }
+                $hours = $this->unitsToHours($f, $all)->minus($others);
+            }
+        }
+
+        return [$hours, $days, $notes];
+    }
+
+    /** Owing days less exempt days, in hundredths of a day, as hours of the period (rounded once). */
+    private function unitsToHours(PeriodFacts $f, int $units): Hours
+    {
+        return $this->rules->hoursPerPeriod->share($units, $f->period->days() * 100);
+    }
+
+    /**
+     * The lots on which a person owes hours in the period, ordered by the start of their latest
+     * owing stay on each, so the lot of their latest stay comes last.
+     *
+     * @return array<int, CarbonImmutable> lot id => start of the latest owing stay there
+     */
+    private function owingLots(PeriodFacts $f, int $personId): array
+    {
+        $period = $f->period;
+        $lots = [];
+        foreach ($f->stays as $stay) {
+            if ($stay->personId !== $personId || ! in_array($stay->role, $this->rules->rolesOwing, true)
+                || Days::clip([[$stay->from, $stay->to ?? $period->end]], $period->start, $period->end) === []) {
+                continue;
+            }
+            if (! isset($lots[$stay->lotId]) || $stay->from >= $lots[$stay->lotId]) {
+                $lots[$stay->lotId] = $stay->from;
+            }
+        }
+        // Stable, so on a tie the lot met last stays last, as lastLot() takes it.
+        uasort($lots, fn (CarbonImmutable $a, CarbonImmutable $b): int => $a <=> $b);
+
+        return $lots;
+    }
+
+    /**
+     * Owing days less exempt days in hundredths of a day, the owing days and the notes of
+     * a person in the period, on one lot when a lot is given.
+     *
+     * @return array{int, int, list<Note>}
+     */
+    private function owing(PeriodFacts $f, int $personId, ?int $lotId = null): array
     {
         $period = $f->period;
         $notes = [];
@@ -85,7 +150,7 @@ final class ObligationCalculator
                 $notes[] = Note::notOwingRole();
             }
 
-            return [Hours::zero(), 0, $notes];
+            return [0, 0, $notes];
         }
 
         [$exemptDays, $exemptNotes] = $this->exemptDays($f, $personId, $owing, $days, $to);
@@ -96,9 +161,7 @@ final class ObligationCalculator
         }
 
         // In hundredths of a day, as an exemption's share is in hundredths.
-        $hours = $this->rules->hoursPerPeriod->share($days * 100 - $exemptDays, $period->days() * 100);
-
-        return [$hours, $days, $notes];
+        return [$days * 100 - $exemptDays, $days, $notes];
     }
 
     /**
