@@ -172,6 +172,11 @@ it('takes the error from the form errors and the value from the old input', func
         ->and(Blade::render('<x-field label="Name" name="name" :error="null" value="Saved" :old="false" />'))->not->toContain('missing')->toContain('value="Saved"')->not->toContain('aria-invalid')
         ->and(Blade::render('<x-field label="Notes" name="name" type="textarea" />'))->toContain('>Typed</textarea>')
         ->and(Blade::render('<x-field label="Password" name="name" type="password" />'))->not->toContain('value=');
+
+    // A field whose form did not come back keeps its own value and shows no error; one whose form did takes both.
+    expect(Blade::render('<x-field label="Name" name="name" value="Saved" :returned="false" />'))->toContain('value="Saved"')->not->toContain('missing')->not->toContain('aria-invalid')
+        ->and(Blade::render('<x-field label="Name" name="name" value="Saved" bag="agent" :returned="true" />'))->toContain('value="Typed"')->toContain('Agent name is missing')
+        ->and(Blade::render('<x-field label="Notes" name="name" type="textarea" value="Saved" :returned="false" />'))->toContain('>Saved</textarea>');
 });
 
 it('leaves a valid field without aria-invalid, keeps a chosen id and an own describedby, and says optional', function () {

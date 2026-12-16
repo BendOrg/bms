@@ -48,8 +48,8 @@
                             <option value="dollars" @selected(old('currency') === 'dollars')>Dollars</option>
                             <option value="alternative" @selected(old('currency') === 'alternative')>{{ $altCurrencyName ?? 'The alternative currency' }}</option>
                         </x-field>
-                        <x-field label="From" type="date" name="effective_from" required :min="$owner->owned_from->toDateString()" :value="old('dialog') === $dialog ? old('effective_from') : null" :error="null" :old="false" />
-                        <x-field label="Notes (optional)" name="notes" personal-note maxlength="500" :value="old('dialog') === $dialog ? old('notes') : null" full :error="null" :old="false" />
+                        <x-field label="From" type="date" name="effective_from" required :min="$owner->owned_from->toDateString()" :returned="old('dialog') === $dialog" :error="null" />
+                        <x-field label="Notes (optional)" name="notes" personal-note maxlength="500" full :returned="old('dialog') === $dialog" :error="null" />
                         <x-form-actions>
                             <x-button size="sm">Record</x-button>
                             <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>

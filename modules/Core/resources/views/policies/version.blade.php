@@ -47,7 +47,7 @@
             <form method="POST" action="{{ route('core.policies.versions.reject', ['key' => $policy->key, 'number' => $version->number], false) }}" @if ($rejectFailed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
                 @csrf
                 <input type="hidden" name="form" value="reject">
-                <x-field name="reason" personal-note label="Why is it rejected?" required maxlength="255" full :value="$rejectFailed ? old('reason') : ''" :error="$rejectFailed ? $errors->first('reason') : null" :old="false" />
+                <x-field name="reason" personal-note label="Why is it rejected?" required maxlength="255" full value="" :returned="$rejectFailed" />
                 <div><x-button variant="danger">Reject</x-button></div>
             </form>
         </x-collapsible-section>
@@ -60,7 +60,7 @@
             <form method="POST" action="{{ route('core.policies.versions.withdraw', ['key' => $policy->key, 'number' => $version->number], false) }}" @if ($withdrawFailed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
                 @csrf
                 <input type="hidden" name="form" value="withdraw">
-                <x-field name="reason" personal-note label="Why is it withdrawn?" required maxlength="255" full :value="$withdrawFailed ? old('reason') : ''" :error="$withdrawFailed ? $errors->first('reason') : null" :old="false" />
+                <x-field name="reason" personal-note label="Why is it withdrawn?" required maxlength="255" full value="" :returned="$withdrawFailed" />
                 <div><x-button variant="danger">{{ $version->status === 'draft' ? 'Withdraw draft' : 'Withdraw version' }}</x-button></div>
             </form>
         </x-collapsible-section>
