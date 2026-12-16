@@ -50,8 +50,8 @@ it('reads the rate in force on the period start', function () {
 
     $settings = app(PolicySettings::class);
 
-    expect(WorkHoursRules::forPeriod(periodStarting('2026-07-01'), $settings)->ratePerHour)->toBe(25.0)
-        ->and(WorkHoursRules::forPeriod(periodStarting('2027-01-01'), $settings)->ratePerHour)->toBe(30.0);
+    expect(WorkHoursRules::forPeriod(periodStarting('2026-07-01'), $settings)->ratePerHour->toFloat())->toBe(25.0)
+        ->and(WorkHoursRules::forPeriod(periodStarting('2027-01-01'), $settings)->ratePerHour->toFloat())->toBe(30.0);
 });
 
 it('gives null for the settings that may be empty', function () {
@@ -70,16 +70,16 @@ it('reads every rule and splits the roles', function () {
 
     $r = WorkHoursRules::forPeriod(periodStarting('2027-01-01'), app(PolicySettings::class));
 
-    expect($r->hoursPerPeriod)->toBe(20.0)
-        ->and($r->hoursPerVacantLotPeriod)->toBe(10.0)
+    expect($r->hoursPerPeriod->toFloat())->toBe(20.0)
+        ->and($r->hoursPerVacantLotPeriod->toFloat())->toBe(10.0)
         ->and($r->rolesOwing)->toBe(['owner', 'tenant', 'member'])
         ->and($r->cutoffDays)->toBe(14)
-        ->and($r->maxHoursPerDay)->toBe(12.0)
+        ->and($r->maxHoursPerDay->toFloat())->toBe(12.0)
         ->and($r->carryOver)->toBe(CarryOverRule::None)
         ->and($r->householdOffset)->toBeTrue()
         ->and($r->billTo)->toBe(BillTo::LotOwner)
         ->and($r->orgBilling)->toBe(OrgBilling::Shortfall)
-        ->and($r->orgRate)->toBe(40.5)
+        ->and($r->orgRate?->toFloat())->toBe(40.5)
         ->and($r->orgPassOn)->toBe(OrgPassOn::Worked)
         ->and($r->orgPassOnTo)->toBe('the group')
         ->and($r->billingOn)->toBeFalse()
@@ -128,7 +128,7 @@ it('reads a version that still holds the retired age settings', function () {
 
     $rules = WorkHoursRules::forPeriod(periodStarting('2026-07-01'), app(PolicySettings::class));
 
-    expect($rules->hoursPerPeriod)->toBe(20.0)
+    expect($rules->hoursPerPeriod->toFloat())->toBe(20.0)
         ->and(collect(SettingsInForce::for($rules))->pluck('label')->implode(' '))->not->toContain('Age');
 });
 
