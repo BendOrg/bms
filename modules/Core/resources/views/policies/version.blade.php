@@ -17,7 +17,7 @@
         <x-flash>{{ session('status') }}</x-flash>
     @endif
     @if ($errors->has('draft'))
-        <x-flash warn>{{ $errors->first('draft') }}</x-flash>
+        <x-flash kind="error">{{ $errors->first('draft') }}</x-flash>
     @endif
 
     <x-card :tone="$version->status === 'accepted' ? 'leaf' : 'amber'" class="mb-4">

@@ -6,14 +6,7 @@
     @endcan
     <x-page-heading>Lot {{ $lot->lot_no }}</x-page-heading>
 
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
-    @if ($errors->any())
-        <x-flash warn>
-            <ul class="list-disc pl-5">@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul>
-        </x-flash>
-    @endif
+    <x-flash-messages />
 
     <div class="flex flex-wrap gap-3">
         <x-tile label="Unit entitlement">{{ $lot->unit_entitlement }}</x-tile>

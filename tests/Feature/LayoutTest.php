@@ -91,6 +91,31 @@ it('renders a warn flash distinct from the status flash', function () {
         ->and($warn)->toContain('bg-bend-peach')->toContain('border-bend-orange-bright')->not->toContain('bg-bend-butter');
 });
 
+it('renders the flash as a div that can hold a list, with a role that fits its kind', function () {
+    $status = Blade::render('<x-flash>Saved</x-flash>');
+    $warn = Blade::render('<x-flash warn>Careful</x-flash>');
+    $error = Blade::render('<x-flash kind="error"><ul><li>One</li></ul></x-flash>');
+    $chosen = Blade::render('<x-flash warn role="alert">Only one admin</x-flash>');
+
+    expect($status)->toStartWith('<div')->toContain('role="status"')
+        ->and($warn)->toStartWith('<div')->not->toContain('role=')
+        ->and($error)->toContain('role="alert"')->toContain('border-red-700')->toMatch('/<div[^>]*>\s*<ul><li>One<\/li><\/ul>\s*<\/div>/')
+        ->and($chosen)->toContain('role="alert"')->and(substr_count($chosen, 'role='))->toBe(1);
+});
+
+it('shows the session status, the warning and the form errors once through x-flash-messages', function () {
+    session()->flash('status', 'All saved');
+    session()->flash('warning', 'Mind the gap');
+    session()->flash('errors', (new \Illuminate\Support\ViewErrorBag)->put('default', new \Illuminate\Support\MessageBag(['name' => 'Name is missing', 'email' => 'Email is wrong'])));
+
+    $html = Blade::render('<x-flash-messages />');
+    expect($html)->toContain('All saved')->toContain('Mind the gap')
+        ->toMatch('/role="alert"[^>]*>\s*<ul[^>]*><li>Name is missing<\/li><li>Email is wrong<\/li><\/ul>/');
+
+    expect(Blade::render('<x-flash-messages except="email" />'))->toContain('Name is missing')->not->toContain('Email is wrong')->not->toContain('<ul');
+    expect(Blade::render('<x-flash-messages inline />'))->toContain('All saved')->not->toContain('Name is missing');
+});
+
 it('renders the input with label, field classes and error', function () {
     $html = Blade::render('<x-input label="Name" name="name" value="Ann" error="Too short" />');
 

@@ -7,7 +7,7 @@
         <x-flash>{{ session('status') }}</x-flash>
     @endif
     @if ($errors->any())
-        <x-flash warn>{{ $errors->first() }}</x-flash>
+        <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
     <p class="mb-4 max-w-3xl text-sm text-bend-soft">The jobs you took from the <a href="/work-hours/board" class="font-semibold">job board</a>. When a job is done, claim it with the date you finished and the total hours.</p>

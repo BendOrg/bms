@@ -6,7 +6,7 @@
         <x-flash>{{ session('status') }}</x-flash>
     @endif
     @if ($errors->has('doubles'))
-        <div class="mb-4 rounded-lg border-l-4 border-bend-orange-bright bg-bend-peach px-3.5 py-2.5 text-sm text-bend-ink">
+        <x-flash kind="error">
             <p class="font-semibold">This line may already be recorded:</p>
             <ul class="ml-5 list-disc">
                 @foreach ($errors->get('doubles') as $reason)
@@ -18,9 +18,9 @@
             @else
                 <p class="mt-1">If these are not doubles, tick "These are not doubles" below and record the hours again.</p>
             @endif
-        </div>
+        </x-flash>
     @elseif ($errors->any())
-        <x-flash warn>{{ $errors->first() }}</x-flash>
+        <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
     <p class="mb-4 max-w-3xl text-sm text-bend-soft">Record the hours you worked, one line per day and task. Dates from {{ $earliest->format('j F Y') }} to today can be recorded, and at most {{ $maxHours }} hours for one day.</p>
