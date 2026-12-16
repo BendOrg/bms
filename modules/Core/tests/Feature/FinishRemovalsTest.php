@@ -131,10 +131,10 @@ it('reports a blank keeping period and leaves roll data alone', function () {
         ->and($owner->fresh()->phone)->toBeNull();
 });
 
-it('runs every night at half past two', function () {
+it('runs every night at half past one', function () {
     $events = collect(app(Schedule::class)->events())->filter(fn ($event) => str_contains($event->command, 'core:finish-removals'));
 
-    expect($events)->toHaveCount(1)->and($events->first()->expression)->toBe('30 2 * * *');
+    expect($events)->toHaveCount(1)->and($events->first()->expression)->toBe('30 1 * * *');
 });
 
 it('seeds the keeping period as 7', function () {

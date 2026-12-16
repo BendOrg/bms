@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Add contacts')
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/contacts" class="text-bend-teal underline">Contacts</a> › Add many</p>
+    <p class="text-sm text-bend-soft"><a href="/contacts">Contacts</a> › Add many</p>
     <x-page-heading>Add contacts</x-page-heading>
 
     <x-card tone="teal" class="max-w-3xl">
@@ -17,7 +17,7 @@
             @enderror
             <div class="flex gap-2">
                 <x-button>Add and send invitations</x-button>
-                <a href="/contacts" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Cancel</a>
+                <a href="/contacts" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
             </div>
         </form>
     </x-card>

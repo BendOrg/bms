@@ -3,12 +3,12 @@
         $lot = $row['lot'];
     @endphp
     <tr>
-        <td><a href="/register/lots/{{ $lot->id }}" class="text-bend-teal underline">{{ $lot->lot_no }}</a></td>
+        <td><a href="/register/lots/{{ $lot->id }}">{{ $lot->lot_no }}</a></td>
         <td class="tabular-nums">{{ $lot->unit_entitlement }}</td>
         <td class="tabular-nums">{{ $lot->households_count }}</td>
         <td>
             @forelse ($row['owners'] as $owner)
-                <a href="/contacts/{{ $owner->contact_id }}" class="text-bend-teal underline">{{ $owner->contact->name }}</a>
+                <a href="/contacts/{{ $owner->contact_id }}">{{ $owner->contact->name }}</a>
                 {!! $loop->last ? '' : '<br>' !!}
             @empty
                 <span class="text-bend-soft">no owner on record</span>
@@ -19,7 +19,7 @@
                 <div>
                     <b>{{ $entry['household']->label }}</b>
                     @forelse ($entry['residents'] as $occupancy)
-                        <a href="/contacts/{{ $occupancy->contact_id }}" class="text-bend-teal underline">{{ $occupancy->contact->name }}</a>@if (in_array($occupancy->role, \Modules\Register\Models\Occupancy::TEMPORARY, true)) <x-badge kind="warn">{{ strtolower(\Modules\Register\Models\Occupancy::ROLES[$occupancy->role]) }}</x-badge>@endif{{ $loop->last ? '' : ',' }}
+                        <a href="/contacts/{{ $occupancy->contact_id }}">{{ $occupancy->contact->name }}</a>@if (in_array($occupancy->role, \Modules\Register\Models\Occupancy::TEMPORARY, true)) <x-badge kind="warn">{{ strtolower(\Modules\Register\Models\Occupancy::ROLES[$occupancy->role]) }}</x-badge>@endif{{ $loop->last ? '' : ',' }}
                     @empty
                         <x-badge kind="warn">empty</x-badge>
                     @endforelse

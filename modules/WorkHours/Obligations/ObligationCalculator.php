@@ -2,6 +2,7 @@
 
 namespace Modules\WorkHours\Obligations;
 
+use Carbon\CarbonImmutable;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\WorkHours\Obligations\Facts\LotFact;
 use Modules\WorkHours\Obligations\Facts\OwnershipFact;
@@ -17,6 +18,11 @@ final class ObligationCalculator
 
     /**
      * Hours a person owes in the period, on one lot when a lot is given.
+     *
+     * Exemptions do not add up: on each day the person owes, the highest share of the
+     * exemptions covering that day counts, and the others count nothing that day (#198).
+     * A standing half exemption with a full one for three months of a six-month period
+     * leaves three months at half and three at nothing.
      */
     public function owed(PeriodFacts $f, int $personId, ?int $lotId = null): Owed
     {
@@ -50,20 +56,8 @@ final class ObligationCalculator
             return new Owed(0.0, 0, $notes);
         }
 
-        $exemptDays = 0.0;
-        foreach ($f->exemptions as $exemption) {
-            if ($exemption->personId !== $personId) {
-                continue;
-            }
-            $covered = Days::union(Days::clip($owing, $exemption->from, $exemption->to ?? $to));
-            if ($covered === 0) {
-                continue;
-            }
-            $exemptDays += $exemption->share * $covered;
-            $full = $exemption->share >= 1 && $covered === $days;
-            $notes[] = ($full ? 'exempt' : 'partly exempt').' ('.$exemption->decisionRef.')';
-        }
-        $exemptDays = min($exemptDays, (float) $days);
+        [$exemptDays, $exemptNotes] = $this->exemptDays($f, $personId, $owing, $days, $to);
+        array_push($notes, ...$exemptNotes);
 
         if ($days < Days::between($from, $to)) {
             $notes[] = 'part of the period ('.$days.' days)';
@@ -72,6 +66,71 @@ final class ObligationCalculator
         $hours = round($this->rules->hoursPerPeriod * ($days - $exemptDays) / $period->days(), 2);
 
         return new Owed($hours, $days, $notes);
+    }
+
+    /**
+     * Exempt days (each day weighted by the highest share covering it) within the owing days,
+     * with a note for each exemption that counts on at least one day.
+     *
+     * @param  list<array{CarbonImmutable, CarbonImmutable}>  $owing  merged owing ranges
+     * @return array{float, list<string>}
+     */
+    private function exemptDays(PeriodFacts $f, int $personId, array $owing, int $days, CarbonImmutable $periodEnd): array
+    {
+        $exemptions = [];
+        $bounds = [];
+        foreach ($f->exemptions as $exemption) {
+            if ($exemption->personId !== $personId) {
+                continue;
+            }
+            $from = $exemption->from->startOfDay();
+            $to = ($exemption->to ?? $periodEnd)->startOfDay();
+            if (Days::union(Days::clip($owing, $from, $to)) === 0) {
+                continue;
+            }
+            $exemptions[] = [$exemption, $from, $to];
+            $bounds[] = $from;
+            $bounds[] = $to->addDay();
+        }
+        if ($exemptions === []) {
+            return [0.0, []];
+        }
+
+        // Cut the time at every exemption's start and day after its end; within each piece the
+        // same exemptions apply, and the highest share counts (the first given on a tie).
+        usort($bounds, fn (CarbonImmutable $a, CarbonImmutable $b): int => $a <=> $b);
+        $exemptDays = 0.0;
+        $counted = [];
+        for ($k = 0; $k < count($bounds) - 1; $k++) {
+            $start = $bounds[$k];
+            $end = $bounds[$k + 1]->subDay();
+            $covered = Days::union(Days::clip($owing, $start, $end));
+            if ($covered === 0) {
+                continue;
+            }
+            $best = null;
+            foreach ($exemptions as $n => [$exemption, $from, $to]) {
+                if ($from <= $start && $to >= $end && ($best === null || $exemption->share > $exemptions[$best][0]->share)) {
+                    $best = $n;
+                }
+            }
+            if ($best === null) {
+                continue;
+            }
+            $exemptDays += $exemptions[$best][0]->share * $covered;
+            $counted[$best] = ($counted[$best] ?? 0) + $covered;
+        }
+
+        $notes = [];
+        foreach ($exemptions as $n => [$exemption]) {
+            if (! isset($counted[$n])) {
+                continue;
+            }
+            $full = $exemption->share >= 1 && $counted[$n] === $days;
+            $notes[] = ($full ? 'exempt' : 'partly exempt').' ('.$exemption->decisionRef.')';
+        }
+
+        return [min($exemptDays, (float) $days), $notes];
     }
 
     /**
@@ -230,7 +289,7 @@ final class ObligationCalculator
         $perPerson = $organisation ? $orgBilling === 'residents' : $this->billing() === 'person';
         $perHousehold = ! $organisation && $this->billing() === 'household';
 
-        $people = $this->residentLines($f, $lot, $orgBilling === 'all_hours' || $notBilled);
+        $people = $this->residentLines($f, $lot);
 
         $kind = $organisation ? 'organisation' : 'residents';
         if (! $organisation && $payer !== null) {
@@ -278,14 +337,43 @@ final class ObligationCalculator
     }
 
     /**
-     * A line for each person who lived on the lot in the period. With the household offset,
-     * each household's short is shared among its members who are short themselves, in
-     * proportion to their own short, the rounding remainder going to the last.
+     * A line for each person who lived on the lot in the period.
      *
      * @return list<PersonLine>
      */
-    private function residentLines(PeriodFacts $f, LotFact $lot, bool $nobodyShort): array
+    private function residentLines(PeriodFacts $f, LotFact $lot): array
     {
+        return array_map(fn (array $row): PersonLine => new PersonLine(
+            $row['id'], $this->name($f, $row['id']), $row['owed'], $row['done'], $row['short'], $row['notes'], $row['billed'],
+            householdId: $row['household'],
+        ), $this->residentRows($f, $lot));
+    }
+
+    /**
+     * Nobody on the lot is short when an organisation owns it and pays for all hours or is not billed.
+     */
+    private function nobodyShort(PeriodFacts $f, LotFact $lot): bool
+    {
+        $payer = $this->payer($f, $lot->id);
+        if ($payer === null || ! $payer->isOrganisation) {
+            return false;
+        }
+
+        return in_array($this->orgBilling(), ['all_hours', 'none'], true);
+    }
+
+    /**
+     * Each resident's owed, done, short and billed hours on the lot. With the household offset,
+     * each household's short is shared among its members who are short themselves, in
+     * proportion to their own short, the rounding remainder going to the last. The hours that
+     * covered a housemate ('lent') come from the members with hours to spare, in proportion to
+     * their spare hours, so the same hours are not spent again on a vacant lot (#197).
+     *
+     * @return list<array{id: int, household: int, owed: float, done: float, short: float, notes: list<string>, billed: float, lent: float}>
+     */
+    private function residentRows(PeriodFacts $f, LotFact $lot): array
+    {
+        $nobodyShort = $this->nobodyShort($f, $lot);
         $rows = [];
         foreach ($this->residents($f, $lot->id) as $personId => $householdId) {
             $onLot = $this->owed($f, $personId, $lot->id);
@@ -301,7 +389,7 @@ final class ObligationCalculator
                 $done = round(($f->hoursDone[$personId] ?? 0.0) * $share, 2);
             }
             $short = $nobodyShort ? 0.0 : round(max(0.0, $onLot->hours - $done), 2);
-            $rows[] = ['id' => $personId, 'household' => $householdId, 'owed' => $onLot->hours, 'done' => $done, 'short' => $short, 'notes' => $notes, 'billed' => $short];
+            $rows[] = ['id' => $personId, 'household' => $householdId, 'owed' => $onLot->hours, 'done' => $done, 'short' => $short, 'notes' => $notes, 'billed' => $short, 'lent' => 0.0];
         }
 
         if ($this->rules->householdOffset && ! $nobodyShort) {
@@ -324,18 +412,50 @@ final class ObligationCalculator
                     $rows[$i]['billed'] = $part;
                     $left -= $part;
                 }
+
+                // Hours that covered a housemate's short, taken from those with hours to spare.
+                $covered = round($ownShort - $householdShort, 2);
+                $spare = array_map(fn (int $i): float => max(0.0, $rows[$i]['done'] - $rows[$i]['owed']), $members);
+                $totalSpare = array_sum($spare);
+                if ($covered > 0 && $totalSpare > 0) {
+                    foreach ($members as $n => $i) {
+                        $rows[$i]['lent'] = round($covered * $spare[$n] / $totalSpare, 2);
+                    }
+                }
             }
         }
 
-        return array_map(fn (array $row): PersonLine => new PersonLine(
-            $row['id'], $this->name($f, $row['id']), $row['owed'], $row['done'], $row['short'], $row['notes'], $row['billed'],
-            householdId: $row['household'],
-        ), $rows);
+        return $rows;
+    }
+
+    /**
+     * Hours of a person's that the household offset used to cover housemates on their home lots.
+     */
+    private function lentToHousemates(PeriodFacts $f, int $personId): float
+    {
+        if (! $this->rules->householdOffset) {
+            return 0.0;
+        }
+        $lent = 0.0;
+        foreach ($f->lots as $lot) {
+            if (! array_key_exists($personId, $this->residents($f, $lot->id))) {
+                continue;
+            }
+            foreach ($this->residentRows($f, $lot) as $row) {
+                if ($row['id'] === $personId) {
+                    $lent += $row['lent'];
+                }
+            }
+        }
+
+        return $lent;
     }
 
     /**
      * The personal owner's line for the days the lot is without residents. Their done hours
-     * count here only as far as they are not needed on their home lots.
+     * count here only as far as they are not needed on their home lots: not for their own
+     * hours there, nor, with the household offset, for a housemate's (#197). Each person has
+     * one pool of spare hours.
      *
      * @param  array<int, float>  $spare
      */
@@ -343,7 +463,7 @@ final class ObligationCalculator
     {
         $ownerId = $owner->contactId;
         $owed = $this->vacantHours($f, $vacant);
-        $spare[$ownerId] ??= max(0.0, ($f->hoursDone[$ownerId] ?? 0.0) - $this->owed($f, $ownerId)->hours);
+        $spare[$ownerId] ??= max(0.0, ($f->hoursDone[$ownerId] ?? 0.0) - $this->owed($f, $ownerId)->hours - $this->lentToHousemates($f, $ownerId));
         $done = round(min($spare[$ownerId], $owed), 2);
         $spare[$ownerId] -= $done;
         $short = round(max(0.0, $owed - $done), 2);

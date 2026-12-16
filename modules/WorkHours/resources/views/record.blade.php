@@ -136,9 +136,9 @@
                             @if ($entry->withdrawn_at !== null)
                                 <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}
                             @elseif (Gate::allows('withdraw-entry', $entry))
-                                <form method="POST" action="/work-hours/entries/{{ $entry->id }}/withdraw" class="flex gap-1">
+                                <form method="POST" action="/work-hours/entries/{{ $entry->id }}/withdraw" class="flex items-end gap-1">
                                     @csrf
-                                    <x-input name="reason" required maxlength="255" placeholder="Why" aria-label="Why withdraw this entry" />
+                                    <x-input name="reason" required maxlength="255" label="Why" aria-label="Why withdraw this entry" />
                                     <x-button variant="secondary" size="sm">Withdraw</x-button>
                                 </form>
                             @endif

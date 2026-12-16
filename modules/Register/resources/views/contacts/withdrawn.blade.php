@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', $contact->name)
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/contacts" class="text-bend-teal underline">Contacts</a> › {{ $contact->name }}</p>
+    <p class="text-sm text-bend-soft"><a href="/contacts">Contacts</a> › {{ $contact->name }}</p>
     <x-page-heading>{{ $contact->name }}</x-page-heading>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>

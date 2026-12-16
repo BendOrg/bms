@@ -35,19 +35,22 @@
             @if ($manage)
                 <div class="flex flex-wrap items-start gap-2">
                     @if ($task->approved_at === null && ! $own)
-                        <form hx-post="/work-hours/tasks/{{ $task->id }}/approve" hx-target="closest tr" hx-swap="outerHTML">
+                        <form method="POST" action="/work-hours/tasks/{{ $task->id }}/approve" hx-post="/work-hours/tasks/{{ $task->id }}/approve" hx-target="closest tr" hx-swap="outerHTML" hx-disabled-elt="find button">
+                            @csrf
                             <input type="hidden" name="row" value="{{ $row }}">
                             <x-button size="sm">Approve</x-button>
                         </form>
                     @endif
                     @if (! $own)
-                        <form class="flex gap-1" hx-post="/work-hours/tasks/{{ $task->id }}/decline" hx-target="closest tr" hx-swap="outerHTML">
+                        <form method="POST" action="/work-hours/tasks/{{ $task->id }}/decline" class="flex items-end gap-1" hx-post="/work-hours/tasks/{{ $task->id }}/decline" hx-target="closest tr" hx-swap="outerHTML" hx-disabled-elt="find button">
+                            @csrf
                             <input type="hidden" name="row" value="{{ $row }}">
-                            <x-input name="note" required maxlength="255" placeholder="Why it is declined" aria-label="Note for declining {{ $task->name }}" />
+                            <x-input name="note" required maxlength="255" label="Why it is declined" aria-label="Why it is declined: {{ $task->name }}" />
                             <x-button variant="secondary" size="sm">Decline</x-button>
                         </form>
                     @endif
-                    <form hx-post="/work-hours/tasks/{{ $task->id }}/close" hx-target="closest tr" hx-swap="outerHTML">
+                    <form method="POST" action="/work-hours/tasks/{{ $task->id }}/close" hx-post="/work-hours/tasks/{{ $task->id }}/close" hx-target="closest tr" hx-swap="outerHTML" hx-disabled-elt="find button">
+                        @csrf
                         <input type="hidden" name="row" value="{{ $row }}">
                         <x-button variant="secondary" size="sm">Close</x-button>
                     </form>
@@ -56,7 +59,7 @@
                     <p class="mt-1 text-sm text-bend-soft">You added this task, so another convenor approves it.</p>
                 @endif
             @endif
-            @if (! empty($error))<p class="mt-1 text-sm text-red-700">{{ $error }}</p>@endif
+            @if (! empty($error))<p role="alert" tabindex="-1" class="mt-1 text-sm text-red-700">{{ $error }}</p>@endif
         </td>
     @endif
 </tr>
