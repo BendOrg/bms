@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Modules\Core\Access\Abilities;
@@ -46,10 +47,12 @@ use Modules\Core\Models\IpBlock;
 use Modules\Core\Modules\DemoSeeders;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Pages\Format;
+use Modules\Core\Pages\LayoutComposer;
 use Modules\Core\Pages\Menu;
 use Modules\Core\Pages\MenuItem;
 use Modules\Core\Pages\PageSlots;
 use Modules\Core\Pages\StopPages;
+use Modules\Core\Pages\TwoStepComposer;
 use Modules\Core\Policies\PolicyDefinition;
 use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Privacy\CorePersonalData;
@@ -137,6 +140,10 @@ class CoreServiceProvider extends ServiceProvider
 
             return $user->isSystemAdmin() || in_array($ability, app(Access::class)->abilitiesOf($user), true);
         });
+        // The layout's and the two-step partials' facts come from view composers, not from the views (#220).
+        View::composer('layouts.app', LayoutComposer::class);
+        View::composer('core::two-step._status', TwoStepComposer::class.'@status');
+        View::composer('core::two-step._my-details', TwoStepComposer::class.'@mine');
         Blade::if('module', fn (string $key) => app(ModuleRegistry::class)->isOn($key));
         // @pageSlot('slot.name', [context]): what the switched-on modules add to the page here (PageSlots).
         Blade::directive('pageSlot', fn (string $expression) => '<?php echo app(\\'.PageSlots::class.'::class)->render('.$expression.'); ?>');
@@ -205,15 +212,15 @@ class CoreServiceProvider extends ServiceProvider
     {
         $menu->fold('admin', 'Admin', 100);
         $menu->add('admin',
-            new MenuItem('core', 'Policies', '/policies', 'see-policies', pattern: 'policies*', order: 10),
-            new MenuItem('core', 'Audit trail', '/audit', 'view-audit', order: 20),
-            new MenuItem('core', 'Modules', '/modules', 'view-modules', order: 30),
+            new MenuItem('core', 'Policies', 'core.policies.index', 'see-policies', pattern: 'core.policies.*', order: 10),
+            new MenuItem('core', 'Audit trail', 'core.audit.index', 'view-audit', order: 20),
+            new MenuItem('core', 'Modules', 'core.modules.index', 'view-modules', pattern: 'core.modules.*', order: 30),
             // While an address is blocked, the count also shows as a badge on the closed Admin fold-out, so officers notice it (#78).
-            new MenuItem('core', 'Blocked addresses', '/ip-blocks', 'manage-ip-blocks', order: 40,
+            new MenuItem('core', 'Blocked addresses', 'core.ip-blocks.index', 'manage-ip-blocks', pattern: 'core.ip-blocks.*', order: 40,
                 count: fn () => IpBlock::query()->inForce()->count(),
                 countLabel: fn (int $n) => $n.' blocked '.Str::plural('address', $n)),
-            new MenuItem('core', 'Removals', '/removals', 'view-removals', order: 60),
-            new MenuItem('core', 'Access groups', '/access-groups', 'view-access-groups', order: 70),
+            new MenuItem('core', 'Removals', 'core.removals.index', 'view-removals', pattern: ['core.removals.index', 'core.removals.prepare', 'core.removals.confirm', 'core.removals.bills-settled', 'core.removals.withdraw'], order: 60),
+            new MenuItem('core', 'Access groups', 'core.access-groups.index', 'view-access-groups', pattern: 'core.access-groups.*', order: 70),
         );
     }
 

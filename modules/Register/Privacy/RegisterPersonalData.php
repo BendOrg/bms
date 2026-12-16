@@ -81,7 +81,7 @@ class RegisterPersonalData implements PersonalData
 
         $convened = GroupMembership::current()->where('contact_id', $c->id)->where('group_role', 'convenor')->with('group')->get();
         foreach ($convened as $membership) {
-            $blockers[] = new Blocker('convenor', 'Convenor of '.$membership->group->label(), 'Choose another convenor, or stand them down', '/register/groups/'.$membership->group_id);
+            $blockers[] = new Blocker('convenor', 'Convenor of '.$membership->group->label(), 'Choose another convenor, or stand them down', route('register.groups.show', $membership->group_id, false));
         }
 
         // An agency acting for an owner or a household today, or from a later date, is replaced there first.

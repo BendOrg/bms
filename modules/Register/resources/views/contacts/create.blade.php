@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Add a contact')
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/contacts">Contacts</a> › Add a contact</p>
+    <p class="text-sm text-bend-soft"><a href="{{ route('register.contacts.index', [], false) }}">Contacts</a> › Add a contact</p>
     <x-page-heading>Add a contact</x-page-heading>
 
     <x-flash-messages />
@@ -9,14 +9,14 @@
         <x-flash warn>
             Someone with this name is already a contact:
             @foreach (session('namesakes') as $namesake)
-                <a href="/contacts/{{ $namesake['id'] }}">{{ $namesake['name'] }}</a>@if (! $loop->last), @endif
+                <a href="{{ route('register.contacts.show', $namesake['id'], false) }}">{{ $namesake['name'] }}</a>@if (! $loop->last), @endif
             @endforeach.
             If this is a different person, press Add anyway.
         </x-flash>
     @endif
 
     <x-card tone="teal" class="max-w-2xl">
-        <form method="POST" action="/contacts" class="flex flex-col gap-4">
+        <form method="POST" action="{{ route('register.contacts.store', [], false) }}" class="flex flex-col gap-4">
             @csrf
             @if (session('namesakes'))
                 <input type="hidden" name="confirm_duplicate" value="1">
@@ -25,7 +25,7 @@
             <p class="text-sm text-bend-soft">A new contact has no log-in. Give them one on their page once they are added.</p>
             <div class="flex gap-2">
                 <x-button>{{ session('namesakes') ? 'Add anyway' : 'Add' }}</x-button>
-                <a href="/contacts" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
+                <a href="{{ route('register.contacts.index', [], false) }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
             </div>
         </form>
     </x-card>

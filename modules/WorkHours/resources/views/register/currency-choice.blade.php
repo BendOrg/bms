@@ -30,7 +30,7 @@
                     <li class="flex flex-wrap items-center gap-2">
                         <span>{{ $label($choice->currency) }} from @date($choice->effective_from)@if ($choice->notes) ({{ $choice->notes }})@endif</span>
                         @can('edit-register')
-                            @include('register::partials.withdraw', ['action' => "/register/currency-choices/{$choice->id}/withdraw", 'what' => 'the currency choice from '.\Modules\Core\Pages\Format::date($choice->effective_from)])
+                            @include('register::partials.withdraw', ['action' => route('wh.currency-choices.withdraw', $choice->id, false), 'what' => 'the currency choice from '.\Modules\Core\Pages\Format::date($choice->effective_from)])
                         @endcan
                     </li>
                 @endforeach
@@ -41,7 +41,7 @@
         @can('edit-register')
             <x-slot:actions>
                 <x-dialog :id="$dialog" title="Record a currency choice" trigger="Record">
-                    <form method="POST" action="/register/lot-owners/{{ $owner->id }}/currency" class="flex flex-col gap-3">
+                    <form method="POST" action="{{ route('wh.currency.store', $owner->id, false) }}" class="flex flex-col gap-3">
                         @csrf
                         <input type="hidden" name="dialog" value="{{ $dialog }}">
                         <x-field label="Pays work hours in" type="select" name="currency" required :error="null">

@@ -10,14 +10,14 @@
         @else
             The last check of the whole chain, on {{ $wholeCheck['at'] }}, found it broken, so this page checks the whole chain each time it opens.
         @endif
-        <a href="/audit?check=whole" data-check-whole>Check the whole chain now</a></p>
+        <a href="{{ route('core.audit.index', [], false) }}?check=whole" data-check-whole>Check the whole chain now</a></p>
     @if ($chain->intact)
         <p class="mb-4"><x-badge kind="signed" class="whitespace-normal break-all">{{ $line }}</x-badge></p>
     @else
         <p class="mb-4 rounded bg-red-50 px-3 py-2 text-sm font-medium text-red-800">{{ $line }}</p>
     @endif
 
-    <x-card tone="amber" padding="sm" class="mb-4"><form method="GET" action="/audit" class="flex flex-wrap items-end gap-3 text-sm">
+    <x-card tone="amber" padding="sm" class="mb-4"><form method="GET" action="{{ route('core.audit.index', [], false) }}" class="flex flex-wrap items-end gap-3 text-sm">
         <x-field label="From" type="date" name="from" :value="$filters['from']" :error="null" :old="false" />
         <x-field label="To" type="date" name="to" :value="$filters['to']" :error="null" :old="false" />
         <x-field label="Module" type="select" name="module" :error="null">
@@ -34,8 +34,8 @@
             </x-field>
         <x-field label="Words" type="search" name="q" :value="$filters['q']" :error="null" :old="false" />
         <x-button>Filter</x-button>
-        <a href="/audit" class="px-2 py-1">Clear</a>
-        <a href="/audit.csv?{{ http_build_query(array_filter($filters, fn ($v) => $v !== '')) }}" class="ml-auto rounded-lg border border-bend-teal px-3 py-1.5 font-semibold text-bend-teal no-underline hover:bg-bend-teal-light">Download CSV</a>
+        <a href="{{ route('core.audit.index', [], false) }}" class="px-2 py-1">Clear</a>
+        <a href="{{ route('core.audit.csv', [], false) }}?{{ http_build_query(array_filter($filters, fn ($v) => $v !== '')) }}" class="ml-auto rounded-lg border border-bend-teal px-3 py-1.5 font-semibold text-bend-teal no-underline hover:bg-bend-teal-light">Download CSV</a>
     </form></x-card>
 
     <x-table>

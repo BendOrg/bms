@@ -9,7 +9,7 @@
         <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
-    <p class="mb-4 max-w-3xl text-sm text-bend-soft">The jobs you took from the <a href="/work-hours/board" class="font-semibold">job board</a>. When a job is done, claim it with the date you finished and the total hours.</p>
+    <p class="mb-4 max-w-3xl text-sm text-bend-soft">The jobs you took from the <a href="{{ route('wh.board.index', [], false) }}" class="font-semibold">job board</a>. When a job is done, claim it with the date you finished and the total hours.</p>
 
     @forelse ($jobs as $job)
         <x-card class="mb-4 max-w-3xl" padding="sm" :tone="$job->state === \Modules\WorkHours\Board\JobState::Done ? 'leaf' : 'teal'" id="job-{{ $job->id }}">
@@ -34,7 +34,7 @@
                 @if ($job->check_note !== null)
                     <x-flash warn>Not finished yet: {{ $job->check_note }}</x-flash>
                 @endif
-                <form method="POST" action="/work-hours/board/{{ $job->id }}/claim" data-submit-once enctype="multipart/form-data" class="mt-3 flex flex-wrap items-end gap-3">
+                <form method="POST" action="{{ route('wh.board.claim', $job->id, false) }}" data-submit-once enctype="multipart/form-data" class="mt-3 flex flex-wrap items-end gap-3">
                     @csrf
                     <x-field type="date" name="work_date" label="Date finished" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="$today->toDateString()" :error="null" />
                     <x-field type="number" name="hours" label="Total hours" required step="0.01" min="0.01" :error="null" :old="false" />
@@ -43,7 +43,7 @@
                     <x-button>Claim the job</x-button>
                 </form>
                 <p class="mt-1 text-sm text-bend-soft">{{ $claimLimit }}</p>
-                <form method="POST" action="/work-hours/board/{{ $job->id }}/give-back" class="mt-2">
+                <form method="POST" action="{{ route('wh.board.give-back', $job->id, false) }}" class="mt-2">
                     @csrf
                     <x-button variant="secondary" size="sm">Give it back</x-button>
                 </form>
@@ -52,7 +52,7 @@
             @endif
         </x-card>
     @empty
-        <p class="text-sm text-bend-soft">You have not taken any jobs. Have a look at the <a href="/work-hours/board">job board</a>.</p>
+        <p class="text-sm text-bend-soft">You have not taken any jobs. Have a look at the <a href="{{ route('wh.board.index', [], false) }}">job board</a>.</p>
     @endforelse
     <div class="mt-4 max-w-3xl">{{ $jobs->links() }}</div>
 @endsection

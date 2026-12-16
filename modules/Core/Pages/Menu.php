@@ -3,6 +3,7 @@
 namespace Modules\Core\Pages;
 
 use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
 use InvalidArgumentException;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleRegistry;
@@ -15,10 +16,13 @@ use Modules\Core\Modules\ModuleRegistry;
  *
  *     // In a module's service provider:
  *     $menu->fold('workhours', 'Work hours', 50);
- *     $menu->add('workhours', new MenuItem('workhours', 'My hours', '/work-hours', pattern: 'work-hours*', order: 10));
- *     $menu->add('admin', new MenuItem('register', 'Changes by owners and residents', '/owner-changes', 'edit-register', order: 50,
+ *     $menu->add('workhours', new MenuItem('workhours', 'My hours', 'wh.my-hours', pattern: 'wh.*', order: 10));
+ *     $menu->add('admin', new MenuItem('register', 'Changes by owners and residents', 'register.owner-changes.index', 'edit-register',
+ *         pattern: 'register.owner-changes.*', order: 50,
  *         count: fn (Contact $user) => ..., countLabel: fn (int $n) => "{$n} owner or resident changes"));
- *     $menu->add(null, new MenuItem('register', 'Contacts', '/contacts', 'view-contacts', order: 20));   // a link of its own
+ *     $menu->add(null, new MenuItem('register', 'Contacts', 'register.contacts.index', 'view-contacts', pattern: 'register.contacts.*', order: 20));   // a link of its own
+ *
+ * Items name their page by route name, and light up on the route names their pattern matches (#223).
  *
  * An item shows only while its module is switched on and to whoever has its ability; a fold-out with no
  * item left does not show. A count is asked for only once the person may see the item.
@@ -51,16 +55,17 @@ class Menu
     }
 
     /**
-     * What the person sees, in order: fold-outs as ['kind' => 'fold', 'label', 'items', 'badge', 'badgeLabel'],
-     * links as ['kind' => 'link', 'label', 'href', 'pattern']. Each item is ['label', 'href', 'pattern'].
+     * What the person sees on the page of the route name, in order: fold-outs as ['kind' => 'fold', 'label',
+     * 'items', 'current', 'badge', 'badgeLabel'], links as ['kind' => 'link', 'label', 'href', 'current'].
+     * Each item is ['label', 'href', 'current'].
      *
      * @return list<array<string, mixed>>
      */
-    public function entries(Contact $user): array
+    public function entries(Contact $user, ?string $routeName = null): array
     {
         $entries = [];
         foreach ($this->visible('', $user) as [$item, $href]) {
-            $entries[] = ['order' => $item->order, 'kind' => 'link', 'label' => $item->label, 'href' => $href, 'pattern' => $item->pattern];
+            $entries[] = ['order' => $item->order, 'kind' => 'link', 'label' => $item->label, 'href' => $href, 'current' => $item->matches($routeName)];
         }
         foreach ($this->folds as $key => $fold) {
             $items = [];
@@ -68,13 +73,14 @@ class Menu
             $badgeParts = [];
             foreach ($this->visible($key, $user) as [$item, $href]) {
                 $count = $item->count === null ? 0 : ($item->count)($user);
-                $items[] = ['label' => $item->label.($count > 0 ? " ({$count})" : ''), 'href' => $href, 'pattern' => $item->pattern];
+                $items[] = ['label' => $item->label.($count > 0 ? " ({$count})" : ''), 'href' => $href, 'current' => $item->matches($routeName)];
                 if ($count > 0) {
                     $badge += $count;
                     $badgeParts[] = $item->countLabel === null ? (string) $count : ($item->countLabel)($count);
                 }
             }
             $entries[] = ['order' => $fold['order'], 'kind' => 'fold', 'label' => $fold['label'], 'items' => $items,
+                'current' => in_array(true, array_column($items, 'current'), true),
                 'badge' => $badge, 'badgeLabel' => implode(', ', $badgeParts)];
         }
         // Stable: entries with the same number keep the order they were added in.
@@ -90,12 +96,15 @@ class Menu
     /** Whether the request is for a page of the fold-out (every item's page, whoever may see it), such as an Admin page. */
     public function isOnPageOf(string $fold, Request $request): bool
     {
-        $patterns = [];
+        $route = $request->route();
+        $routeName = $route instanceof Route ? $route->getName() : null;
         foreach ($this->items[$fold] ?? [] as $item) {
-            $patterns = [...$patterns, ...$item->patterns()];
+            if ($item->matches($routeName)) {
+                return true;
+            }
         }
 
-        return $patterns !== [] && $request->is(...$patterns);
+        return false;
     }
 
     /** @return list<MenuItem> every item added, in a fold-out or not; for tests and checks */
@@ -116,7 +125,7 @@ class Menu
             if (! $modules->isOn($item->module) || ($item->ability !== null && ! $user->can($item->ability))) {
                 continue;
             }
-            $href = is_string($item->href) ? $item->href : ($item->href)($user);
+            $href = $item->href($user);
             if ($href !== null) {
                 $out[] = [$item, $href];
             }

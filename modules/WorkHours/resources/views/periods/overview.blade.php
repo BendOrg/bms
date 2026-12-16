@@ -9,7 +9,7 @@
     @if ($version !== null)
         <p class="mb-2 text-sm text-bend-soft">
             @can('see-policies')
-                <a href="/policies/{{ $version->policy->key }}/versions/{{ $version->number }}">{{ $version->policy->title }}, version {{ $version->number }}, in effect from @dateLong($version->in_effect_from)</a>
+                <a href="{{ route('core.policies.versions.show', ['key' => $version->policy->key, 'number' => $version->number], false) }}">{{ $version->policy->title }}, version {{ $version->number }}, in effect from @dateLong($version->in_effect_from)</a>
             @else
                 {{ $version->policy->title }}, version {{ $version->number }}, in effect from @dateLong($version->in_effect_from)
             @endcan
@@ -18,14 +18,14 @@
     @endif
 
     <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
-        @if ($previous !== null)<a href="/work-hours/periods/{{ $previous->key() }}">&larr; {{ $previous->label() }}</a>@endif
-        <a href="/work-hours/periods/{{ $next->key() }}">{{ $next->label() }} &rarr;</a>
-        @if ($billingOn)<a href="/work-hours/periods/{{ $period->key() }}/shortfall" class="font-semibold">Shortfall list</a>@endif
+        @if ($previous !== null)<a href="{{ route('wh.periods.show', $previous->key(), false) }}">&larr; {{ $previous->label() }}</a>@endif
+        <a href="{{ route('wh.periods.show', $next->key(), false) }}">{{ $next->label() }} &rarr;</a>
+        @if ($billingOn)<a href="{{ route('wh.periods.shortfall', $period->key(), false) }}" class="font-semibold">Shortfall list</a>@endif
         @can('view-wh-reports')
-            <a href="/work-hours/periods/{{ $period->key() }}/unapproved">Hours on unapproved tasks: <span class="font-semibold tabular-nums">@hours($unapprovedTotal)</span></a>
-            <a href="/work-hours/periods/{{ $period->key() }}/summary">GM summary</a>
+            <a href="{{ route('wh.periods.unapproved', $period->key(), false) }}">Hours on unapproved tasks: <span class="font-semibold tabular-nums">@hours($unapprovedTotal)</span></a>
+            <a href="{{ route('wh.periods.summary', $period->key(), false) }}">GM summary</a>
         @endcan
-        <a href="/work-hours/periods/{{ $period->key() }}/doubles">Possible doubles: <span class="font-semibold tabular-nums">{{ $doublesWaiting }}</span></a>
+        <a href="{{ route('wh.periods.doubles', $period->key(), false) }}">Possible doubles: <span class="font-semibold tabular-nums">{{ $doublesWaiting }}</span></a>
         <button type="button" data-print class="cursor-pointer rounded-lg border border-bend-teal px-2.5 py-1 text-bend-teal-dark hover:bg-white print:hidden">Print</button>
     </p>
 

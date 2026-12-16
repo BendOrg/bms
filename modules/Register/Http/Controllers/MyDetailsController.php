@@ -54,6 +54,7 @@ class MyDetailsController extends Controller
             'emailEditable' => $this->emailEditable($person),
             'email' => $person->email,
             'stays' => $isSelf ? $homes->filter(fn ($h) => in_array($h['occupancy']->role, StayController::ROLES, true) && $h['occupancy']->expected_until !== null)->pluck('occupancy') : collect(),
+            'stayRoles' => Occupancy::roleChoices(StayController::ROLES),
             'stayHouseholds' => $isSelf ? $this->stayHouseholds($person, $today) : collect(),
             'homes' => $homes,
             'homeText' => $this->homeText($person),
@@ -77,7 +78,7 @@ class MyDetailsController extends Controller
 
         $query = $person->id === $request->user()->id ? '' : "?person={$person->id}";
 
-        return redirect('/me'.$query)->with('status', 'Saved.');
+        return redirect(route('register.me').$query)->with('status', 'Saved.');
     }
 
     /** Saving the welcome: the details are checked, so the screen does not come back. */
@@ -92,7 +93,7 @@ class MyDetailsController extends Controller
             $person->save();
         });
 
-        return redirect('/')->with('status', "Thank you, that's all done.");
+        return redirect()->route('home')->with('status', "Thank you, that's all done.");
     }
 
     /** Current households the person could stay at: not one they already live in or are staying at. */

@@ -50,9 +50,9 @@ class ModulesController extends Controller
             $this->modules->switchTo($key, $on, $data['note']);
         } catch (InvalidArgumentException $e) {
             // A module another one stands on, or one whose own requirement is off (ModuleDefinition::$requires).
-            return redirect('/modules')->withInput()->withErrors(['note' => $e->getMessage()]);
+            return redirect()->route('core.modules.index')->withInput()->withErrors(['note' => $e->getMessage()]);
         }
 
-        return redirect('/modules')->with('status', "{$definition->name} switched ".($on ? 'on' : 'off').'.');
+        return redirect()->route('core.modules.index')->with('status', "{$definition->name} switched ".($on ? 'on' : 'off').'.');
     }
 }

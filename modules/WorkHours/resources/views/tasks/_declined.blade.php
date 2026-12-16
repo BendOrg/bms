@@ -10,7 +10,7 @@
                     <td><span class="font-semibold">{{ $task->name }}</span><span class="block text-bend-soft">{{ $task->project->group->label() }} › {{ $task->project->name }}</span></td>
                     <td>@date($task->declined_at)@if ($task->note)<span class="block text-bend-soft">{{ $task->note }}</span>@endif</td>
                     <td>
-                        <form method="POST" action="/work-hours/tasks/{{ $task->id }}/reinstate">
+                        <form method="POST" action="{{ route('wh.tasks.reinstate', $task->id, false) }}">
                             @csrf
                             <x-button variant="secondary" size="sm">Put back on the list</x-button>
                         </form>

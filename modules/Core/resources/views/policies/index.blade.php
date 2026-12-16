@@ -15,7 +15,7 @@
             @php($policy = $row['policy'])
             <x-card :tone="$policy->kind === 'document' ? 'amber' : 'teal'" id="policy-{{ $policy->key }}">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
-                    <h2 class="text-lg font-semibold text-bend-teal-dark"><a href="/policies/{{ $policy->key }}" class="text-inherit">{{ $policy->title }}</a></h2>
+                    <h2 class="text-lg font-semibold text-bend-teal-dark"><a href="{{ route('core.policies.show', $policy->key, false) }}" class="text-inherit">{{ $policy->title }}</a></h2>
                     @if ($policy->kind === 'settings')
                         <x-badge kind="muted">{{ $modules[$policy->module]->name ?? ucfirst((string) $policy->module) }}</x-badge>
                     @else
@@ -35,7 +35,7 @@
                         <li>Version {{ $row['waiting']->number }} takes effect @date($row['waiting']->in_effect_from)</li>
                     @endif
                     @if ($row['draft'])
-                        <li><a href="/policies/{{ $policy->key }}/versions/{{ $row['draft']->number }}">Draft: version {{ $row['draft']->number }}</a> waits for review</li>
+                        <li><a href="{{ route('core.policies.versions.show', ['key' => $policy->key, 'number' => $row['draft']->number], false) }}">Draft: version {{ $row['draft']->number }}</a> waits for review</li>
                     @endif
                 </ul>
             </x-card>
@@ -47,13 +47,13 @@
         <x-collapsible-section tone="amber" id="new-policy" :open="$failed">
             <x-slot:heading>New policy</x-slot:heading>
             <p class="mb-3 text-sm text-bend-soft">For a policy that is a document, such as the pet policy. Give it a title and say who signs it; its first version is entered as a draft with the file.</p>
-            <form method="POST" action="/policies" @if ($failed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
+            <form method="POST" action="{{ route('core.policies.store', [], false) }}" @if ($failed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
                 @csrf
                 <input type="hidden" name="form" value="new-policy">
                 <x-field name="title" label="Title" required maxlength="80" full :value="$failed ? old('title') : ''" :error="$failed ? $errors->first('title') : null" :old="false" />
                 <x-field name="description" type="textarea" label="Description" maxlength="1000" rows="3" full :error="$failed ? $errors->first('description') : null" :old="false">{{ $failed ? old('description') : '' }}</x-field>
                 <x-field name="signed_by" type="select" label="Who signs it" :error="$failed ? $errors->first('signed_by') : null">
-                    @foreach (['nobody' => 'Nobody signs it', 'everyone' => 'Every resident and carer', 'invoice_recipients' => 'The person who receives a household\'s bills'] as $value => $label)
+                    @foreach ($signedByChoices as $value => $label)
                         <option value="{{ $value }}" @selected($failed && old('signed_by') === $value)>{{ $label }}</option>
                     @endforeach
                 </x-field>

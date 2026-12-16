@@ -26,7 +26,7 @@
     <p class="mb-4 max-w-3xl text-sm text-bend-soft">Record the hours you worked, one line per day and task. Dates from @dateLong($earliest) to today can be recorded, and at most {{ $maxHours }} hours for one day.</p>
 
     <x-card tone="leaf">
-        <form method="POST" action="/work-hours/record" data-submit-once class="flex flex-col gap-4">
+        <form method="POST" action="{{ route('wh.record.store', [], false) }}" data-submit-once class="flex flex-col gap-4">
             @csrf
             <div class="flex flex-wrap items-end gap-3">
                 <x-field type="date" name="work_date" label="Date" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="$today->toDateString()" />
@@ -136,7 +136,7 @@
                             @if ($entry->withdrawn_at !== null)
                                 <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}
                             @elseif (Gate::allows('withdraw-entry', $entry))
-                                <form method="POST" action="/work-hours/entries/{{ $entry->id }}/withdraw" class="flex items-end gap-1">
+                                <form method="POST" action="{{ route('wh.entries.withdraw', $entry->id, false) }}" class="flex items-end gap-1">
                                     @csrf
                                     <x-field name="reason" personal-note required maxlength="255" label="Why" aria-label="Why withdraw this entry" :error="null" :old="false" />
                                     <x-button variant="secondary" size="sm">Withdraw</x-button>

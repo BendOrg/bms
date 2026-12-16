@@ -86,6 +86,6 @@ class RecordController extends Controller
     {
         $entry = $record->handle($request->user(), $request->entryInput());
 
-        return redirect('/work-hours/record')->with('status', 'Recorded '.Format::hours($entry->hours).' hours on '.$entry->work_date->format('j F Y').'.');
+        return redirect()->route('wh.record')->with('status', 'Recorded '.Format::hours($entry->hours).' hours on '.$entry->work_date->format('j F Y').'.');
     }
 }

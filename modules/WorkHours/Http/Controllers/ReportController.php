@@ -26,7 +26,7 @@ class ReportController extends Controller
     {
         Gate::authorize('view-wh-reports');
 
-        return redirect('/work-hours/periods/'.$calendar->containing(CarbonImmutable::now()->startOfDay())->key().'/summary');
+        return redirect()->route('wh.periods.summary', $calendar->containing(CarbonImmutable::now()->startOfDay())->key());
     }
 
     public function unapproved(string $start, PeriodCalendar $calendar, PolicySettings $settings): View

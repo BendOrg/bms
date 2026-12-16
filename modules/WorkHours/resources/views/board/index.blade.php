@@ -9,7 +9,7 @@
         <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
-    <p class="mb-4 max-w-3xl text-sm text-bend-soft">Jobs the groups would like done. Take one, do it, then claim it with the date you finished and the total hours: the hours count at once, and the group checks the job afterwards. <a href="/work-hours/board/mine" class="font-semibold">My jobs</a></p>
+    <p class="mb-4 max-w-3xl text-sm text-bend-soft">Jobs the groups would like done. Take one, do it, then claim it with the date you finished and the total hours: the hours count at once, and the group checks the job afterwards. <a href="{{ route('wh.board.mine', [], false) }}" class="font-semibold">My jobs</a></p>
 
     @if ($toCheck->isNotEmpty())
         <x-section-heading tone="amber">To check</x-section-heading>
@@ -31,15 +31,15 @@
                             @hours($job->claimEntry?->hours) hours{{ $job->est_hours !== null ? ' (estimated '.\Modules\Core\Pages\Format::hours($job->est_hours).')' : '' }}@if ($job->overEstimate()) <x-badge kind="warn" title="More hours were claimed than the job was estimated to take">Over estimate</x-badge>@endif,
                             finished @date($job->claimEntry?->work_date)
                             @if ($job->claimEntry?->note !== null)<span class="block">{{ $job->claimEntry->note }}</span>@endif
-                            @if ($job->claim_photo_path !== null)<a class="block" href="/work-hours/files/board-photo/{{ $job->id }}">Photo</a>@endif
+                            @if ($job->claim_photo_path !== null)<a class="block" href="{{ route('wh.files.show', ['kind' => 'board-photo', 'id' => $job->id], false) }}">Photo</a>@endif
                         </td>
                         <td>
                             <div class="flex flex-col gap-2">
-                                <form method="POST" action="/work-hours/board/{{ $job->id }}/done">
+                                <form method="POST" action="{{ route('wh.board.done', $job->id, false) }}">
                                     @csrf
                                     <x-button size="sm">Done</x-button>
                                 </form>
-                                <form method="POST" action="/work-hours/board/{{ $job->id }}/not-finished" class="flex flex-wrap items-end gap-2">
+                                <form method="POST" action="{{ route('wh.board.not-finished', $job->id, false) }}" class="flex flex-wrap items-end gap-2">
                                     @csrf
                                     <x-field name="note" personal-note label="What is still to do" required maxlength="255" :error="null" :old="false" />
                                     <x-button variant="secondary" size="sm">Not finished yet</x-button>
@@ -74,13 +74,13 @@
                             <td>
                                 <div class="flex flex-col gap-2">
                                     @if ($canPost)
-                                        <form method="POST" action="/work-hours/board/{{ $job->id }}/take">
+                                        <form method="POST" action="{{ route('wh.board.take', $job->id, false) }}">
                                             @csrf
                                             <x-button size="sm">Take it</x-button>
                                         </form>
                                     @endif
                                     @if ($withdrawable->contains($job->id))
-                                        <form method="POST" action="/work-hours/board/{{ $job->id }}/withdraw" class="flex flex-wrap items-end gap-1">
+                                        <form method="POST" action="{{ route('wh.board.withdraw', $job->id, false) }}" class="flex flex-wrap items-end gap-1">
                                             @csrf
                                             <x-field name="reason" personal-note required maxlength="255" label="Why it is withdrawn" aria-label="Why it is withdrawn: the job {{ $job->task->name }}" :error="null" :old="false" />
                                             <x-button variant="secondary" size="sm">Withdraw</x-button>
@@ -98,7 +98,7 @@
     @if ($canPost && $groups->isNotEmpty())
         <x-section-heading>Post a job</x-section-heading>
         <x-card tone="leaf" class="max-w-3xl">
-            <form method="POST" action="/work-hours/board" class="flex flex-col gap-3">
+            <form method="POST" action="{{ route('wh.board.store', [], false) }}" class="flex flex-col gap-3">
                 @csrf
                 <x-field type="select" name="where" label="Group, and project if you know it" required>
                     @foreach ($groups as $group)

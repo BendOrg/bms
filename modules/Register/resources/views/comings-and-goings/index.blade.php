@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Comings and goings')
 @section('content')
-    <p class="text-sm text-bend-soft print:hidden"><a href="/register">Residents</a> › Comings and goings</p>
+    <p class="text-sm text-bend-soft print:hidden"><a href="{{ route('register.overview', [], false) }}">Residents</a> › Comings and goings</p>
     <x-page-heading>Comings and goings</x-page-heading>
     <div class="mb-3 hidden print:block"><p class="text-sm">Comings and goings, @date($from) to @date($to), printed {{ $printedOn }}</p></div>
 
@@ -11,7 +11,7 @@
         <x-flash warn>{{ $note }}</x-flash>
     @endforeach
 
-    <x-card tone="amber" padding="sm" class="mb-4 print:hidden"><form method="GET" action="/register/comings-and-goings" class="flex flex-wrap items-end gap-3 text-sm">
+    <x-card tone="amber" padding="sm" class="mb-4 print:hidden"><form method="GET" action="{{ route('register.comings-and-goings', [], false) }}" class="flex flex-wrap items-end gap-3 text-sm">
         <x-field label="Recorded from" type="date" name="from" :value="$from->toDateString()" :error="null" :old="false" />
         <x-field label="To" type="date" name="to" :value="$to->toDateString()" :error="null" :old="false" />
         <x-button>Show</x-button>
@@ -29,12 +29,12 @@
                     <td>{{ $stay->household->label }}</td>
                     <td>
                         @can('see-person', $stay->contact)
-                            <a href="/contacts/{{ $stay->contact_id }}">{{ $stay->contact->name }}</a>
+                            <a href="{{ route('register.contacts.show', $stay->contact_id, false) }}">{{ $stay->contact->name }}</a>
                         @else
                             {{ $stay->contact->name }}
                         @endcan
                     </td>
-                    <td>{{ \Modules\Register\Models\Occupancy::ROLES[$stay->role] ?? $stay->role }}</td>
+                    <td>{{ $stay->roleLabel() }}</td>
                     <td class="whitespace-nowrap">
                         {{ $movement->direction === 'in' ? 'Moved in' : 'Moved out' }} @date($movement->date)
                         {{-- inline-block keeps the row's strike-through off the reason. --}}

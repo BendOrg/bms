@@ -37,6 +37,25 @@ class Occupancy extends Model
     /** Roles that are a stay when they have an expected end: every TEMPORARY role and "other". */
     private const STAY_WITH_END = ['visitor', 'house_sitter', 'other'];
 
+    /**
+     * The roles' labels, for a choice of the given roles, in their order (#220).
+     *
+     * @param  list<string>  $roles
+     * @return array<string, string> role key => label
+     */
+    public static function roleChoices(array $roles): array
+    {
+        return array_combine($roles, array_map(fn (string $role) => array_key_exists($role, self::ROLES) ? self::ROLES[$role] : $role, $roles));
+    }
+
+    /** The role in words, such as "House-sitter"; an unknown key as it is. */
+    public function roleLabel(): string
+    {
+        $role = (string) $this->role;
+
+        return array_key_exists($role, self::ROLES) ? self::ROLES[$role] : $role;
+    }
+
     protected $table = 'occupancies';
 
     protected $guarded = [];

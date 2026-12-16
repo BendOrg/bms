@@ -18,63 +18,63 @@ use Modules\Core\Http\Controllers\TwoStepSetupController;
 use Modules\Core\Http\Middleware\RefuseBlockedIp;
 
 Route::middleware(RefuseBlockedIp::class)->group(function () {
-    Route::get('/login', [LoginController::class, 'show'])->name('login');
-    Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:login');
-    Route::get('/login/two-step', [TwoStepChallengeController::class, 'show']);
-    Route::post('/login/two-step', [TwoStepChallengeController::class, 'verify'])->middleware('throttle:login');
-    Route::get('/password/set/{token}', [SetPasswordController::class, 'show'])->name('password.set');
-    Route::post('/password/set', [SetPasswordController::class, 'store'])->middleware('throttle:login');
-    Route::get('/password/forgot', [ForgotPasswordController::class, 'show'])->middleware('guest')->name('password.forgot');
-    Route::post('/password/forgot', [ForgotPasswordController::class, 'store'])->middleware(['guest', 'throttle:login']);
+    Route::get('/login', [LoginController::class, 'show'])->name('core.login');
+    Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:login')->name('core.login.attempt');
+    Route::get('/login/two-step', [TwoStepChallengeController::class, 'show'])->name('core.login.two-step');
+    Route::post('/login/two-step', [TwoStepChallengeController::class, 'verify'])->middleware('throttle:login')->name('core.login.two-step.verify');
+    Route::get('/password/set/{token}', [SetPasswordController::class, 'show'])->name('core.password.set');
+    Route::post('/password/set', [SetPasswordController::class, 'store'])->middleware('throttle:login')->name('core.password.store');
+    Route::get('/password/forgot', [ForgotPasswordController::class, 'show'])->middleware('guest')->name('core.password.forgot');
+    Route::post('/password/forgot', [ForgotPasswordController::class, 'store'])->middleware(['guest', 'throttle:login'])->name('core.password.forgot.send');
 });
-Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
+Route::post('/logout', [LoginController::class, 'logout'])->name('core.logout');
 
 Route::middleware('auth')->group(function () {
-    Route::get('/policies', [PoliciesController::class, 'index']);
-    Route::post('/policies', [PoliciesController::class, 'store']);
-    Route::get('/policies/{key}', [PoliciesController::class, 'show']);
-    Route::patch('/policies/{key}', [PoliciesController::class, 'update']);
-    Route::post('/policies/{key}/drafts', [PolicyVersionsController::class, 'draft']);
-    Route::get('/policies/{key}/versions/{number}', [PolicyVersionsController::class, 'show'])->whereNumber('number');
-    Route::post('/policies/{key}/versions/{number}/accept', [PolicyVersionsController::class, 'accept'])->whereNumber('number');
-    Route::post('/policies/{key}/versions/{number}/reject', [PolicyVersionsController::class, 'reject'])->whereNumber('number');
-    Route::post('/policies/{key}/versions/{number}/withdraw', [PolicyVersionsController::class, 'withdraw'])->whereNumber('number');
-    Route::get('/policies/{key}/versions/{number}/file', [PolicyVersionsController::class, 'file'])->whereNumber('number');
+    Route::get('/policies', [PoliciesController::class, 'index'])->name('core.policies.index');
+    Route::post('/policies', [PoliciesController::class, 'store'])->name('core.policies.store');
+    Route::get('/policies/{key}', [PoliciesController::class, 'show'])->name('core.policies.show');
+    Route::patch('/policies/{key}', [PoliciesController::class, 'update'])->name('core.policies.update');
+    Route::post('/policies/{key}/drafts', [PolicyVersionsController::class, 'draft'])->name('core.policies.drafts.store');
+    Route::get('/policies/{key}/versions/{number}', [PolicyVersionsController::class, 'show'])->whereNumber('number')->name('core.policies.versions.show');
+    Route::post('/policies/{key}/versions/{number}/accept', [PolicyVersionsController::class, 'accept'])->whereNumber('number')->name('core.policies.versions.accept');
+    Route::post('/policies/{key}/versions/{number}/reject', [PolicyVersionsController::class, 'reject'])->whereNumber('number')->name('core.policies.versions.reject');
+    Route::post('/policies/{key}/versions/{number}/withdraw', [PolicyVersionsController::class, 'withdraw'])->whereNumber('number')->name('core.policies.versions.withdraw');
+    Route::get('/policies/{key}/versions/{number}/file', [PolicyVersionsController::class, 'file'])->whereNumber('number')->name('core.policies.versions.file');
 
-    Route::get('/modules', [ModulesController::class, 'index']);
-    Route::post('/modules/{key}/switch', [ModulesController::class, 'switch']);
+    Route::get('/modules', [ModulesController::class, 'index'])->name('core.modules.index');
+    Route::post('/modules/{key}/switch', [ModulesController::class, 'switch'])->name('core.modules.switch');
 
-    Route::get('/audit', [AuditTrailController::class, 'index']);
-    Route::get('/audit.csv', [AuditTrailController::class, 'csv']);
+    Route::get('/audit', [AuditTrailController::class, 'index'])->name('core.audit.index');
+    Route::get('/audit.csv', [AuditTrailController::class, 'csv'])->name('core.audit.csv');
 
-    Route::get('/access-groups', [AccessGroupController::class, 'index'])->name('access-groups.index');
-    Route::post('/access-groups', [AccessGroupController::class, 'store'])->name('access-groups.store');
-    Route::get('/access-groups/{group}', [AccessGroupController::class, 'show'])->name('access-groups.show');
-    Route::patch('/access-groups/{group}', [AccessGroupController::class, 'update'])->name('access-groups.update');
-    Route::post('/access-groups/{group}/withdraw', [AccessGroupController::class, 'withdraw'])->name('access-groups.withdraw');
-    Route::post('/access-groups/{group}/tick', [AccessGroupController::class, 'tick'])->name('access-groups.tick');
-    Route::post('/access-groups/{group}/untick', [AccessGroupController::class, 'untick'])->name('access-groups.untick');
-    Route::post('/access-groups/{group}/members', [AccessGroupMemberController::class, 'add'])->name('access-groups.members.add');
-    Route::post('/access-groups/{group}/members/remove', [AccessGroupMemberController::class, 'remove'])->name('access-groups.members.remove');
+    Route::get('/access-groups', [AccessGroupController::class, 'index'])->name('core.access-groups.index');
+    Route::post('/access-groups', [AccessGroupController::class, 'store'])->name('core.access-groups.store');
+    Route::get('/access-groups/{group}', [AccessGroupController::class, 'show'])->name('core.access-groups.show');
+    Route::patch('/access-groups/{group}', [AccessGroupController::class, 'update'])->name('core.access-groups.update');
+    Route::post('/access-groups/{group}/withdraw', [AccessGroupController::class, 'withdraw'])->name('core.access-groups.withdraw');
+    Route::post('/access-groups/{group}/tick', [AccessGroupController::class, 'tick'])->name('core.access-groups.tick');
+    Route::post('/access-groups/{group}/untick', [AccessGroupController::class, 'untick'])->name('core.access-groups.untick');
+    Route::post('/access-groups/{group}/members', [AccessGroupMemberController::class, 'add'])->name('core.access-groups.members.add');
+    Route::post('/access-groups/{group}/members/remove', [AccessGroupMemberController::class, 'remove'])->name('core.access-groups.members.remove');
 
-    Route::get('/ip-blocks', [IpBlockController::class, 'index']);
-    Route::post('/ip-blocks/{block}/lift', [IpBlockController::class, 'lift'])->whereNumber('block');
+    Route::get('/ip-blocks', [IpBlockController::class, 'index'])->name('core.ip-blocks.index');
+    Route::post('/ip-blocks/{block}/lift', [IpBlockController::class, 'lift'])->whereNumber('block')->name('core.ip-blocks.lift');
 
-    Route::get('/me/email', [LoginEmailController::class, 'show']);
-    Route::post('/me/email', [LoginEmailController::class, 'store'])->middleware('throttle:login');
-    Route::get('/me/email/{token}', [LoginEmailController::class, 'confirmShow'])->where('token', '[A-Za-z0-9]{64}');
-    Route::post('/me/email/{token}', [LoginEmailController::class, 'confirm'])->where('token', '[A-Za-z0-9]{64}');
+    Route::get('/me/email', [LoginEmailController::class, 'show'])->name('core.me.email');
+    Route::post('/me/email', [LoginEmailController::class, 'store'])->middleware('throttle:login')->name('core.me.email.store');
+    Route::get('/me/email/{token}', [LoginEmailController::class, 'confirmShow'])->where('token', '[A-Za-z0-9]{64}')->name('core.me.email.confirm-form');
+    Route::post('/me/email/{token}', [LoginEmailController::class, 'confirm'])->where('token', '[A-Za-z0-9]{64}')->name('core.me.email.confirm');
 
-    Route::get('/me/two-step', [TwoStepSetupController::class, 'show']);
-    Route::post('/me/two-step', [TwoStepSetupController::class, 'store'])->middleware('throttle:login');
-    Route::get('/me/two-step/codes', [TwoStepSetupController::class, 'codes']);
-    Route::post('/me/two-step/codes', [TwoStepSetupController::class, 'renew'])->middleware('throttle:login');
+    Route::get('/me/two-step', [TwoStepSetupController::class, 'show'])->name('core.me.two-step');
+    Route::post('/me/two-step', [TwoStepSetupController::class, 'store'])->middleware('throttle:login')->name('core.me.two-step.store');
+    Route::get('/me/two-step/codes', [TwoStepSetupController::class, 'codes'])->name('core.me.two-step.codes');
+    Route::post('/me/two-step/codes', [TwoStepSetupController::class, 'renew'])->middleware('throttle:login')->name('core.me.two-step.renew');
 
-    Route::get('/removals', [RemovalController::class, 'index']);
-    Route::post('/me/removal', [RemovalController::class, 'askSelf']);
-    Route::post('/contacts/{contact}/removal', [RemovalController::class, 'askFor'])->whereNumber('contact')->name('removals.ask-for');
-    Route::post('/removals/{removal}/prepare', [RemovalController::class, 'prepare'])->whereNumber('removal');
-    Route::post('/removals/{removal}/confirm', [RemovalController::class, 'confirm'])->whereNumber('removal');
-    Route::post('/removals/{removal}/bills-settled', [RemovalController::class, 'billsSettled'])->whereNumber('removal');
-    Route::post('/removals/{removal}/withdraw', [RemovalController::class, 'withdraw'])->whereNumber('removal');
+    Route::get('/removals', [RemovalController::class, 'index'])->name('core.removals.index');
+    Route::post('/me/removal', [RemovalController::class, 'askSelf'])->name('core.removals.ask-self');
+    Route::post('/contacts/{contact}/removal', [RemovalController::class, 'askFor'])->whereNumber('contact')->name('core.removals.ask-for');
+    Route::post('/removals/{removal}/prepare', [RemovalController::class, 'prepare'])->whereNumber('removal')->name('core.removals.prepare');
+    Route::post('/removals/{removal}/confirm', [RemovalController::class, 'confirm'])->whereNumber('removal')->name('core.removals.confirm');
+    Route::post('/removals/{removal}/bills-settled', [RemovalController::class, 'billsSettled'])->whereNumber('removal')->name('core.removals.bills-settled');
+    Route::post('/removals/{removal}/withdraw', [RemovalController::class, 'withdraw'])->whereNumber('removal')->name('core.removals.withdraw');
 });

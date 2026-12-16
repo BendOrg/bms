@@ -46,7 +46,7 @@ class LoginEmailChange
             personal: AuditTrail::contactEmailSlot($person, 'new', $new));
 
         try {
-            Mail::to($new)->send(new ConfirmLoginEmail($person->name, url('/me/email/'.$token), $hours));
+            Mail::to($new)->send(new ConfirmLoginEmail($person->name, route('core.me.email.confirm-form', $token), $hours));
         } catch (\Throwable $e) {
             Cache::forget(self::key($hash));
             AuditTrail::record('core', 'email_confirm_failed', 'The link to confirm {new} could not be sent ('.$e::class.').', $person,

@@ -15,7 +15,7 @@
                     @php $person = $removal->contact; @endphp
                     <tr>
                         <td>#{{ $removal->id }}</td>
-                        <td><a href="{{ route('contacts.show', $person->id, false) }}">{{ $person->name }}</a></td>
+                        <td><a href="{{ route('register.contacts.show', $person->id, false) }}">{{ $person->name }}</a></td>
                         <td>{{ ucfirst($removal->status) }}@if ($removal->status === 'waiting' && $removal->roll_until) <span class="text-bend-soft">(roll kept until @date($removal->roll_until))</span>@endif</td>
                         <td>{{ \Modules\Core\Models\RemovalRequest::HOW[$removal->asked_how] ?? $removal->asked_how }}, @date($removal->asked_at->timezone(config('app.timezone')))</td>
                         <td>
@@ -25,7 +25,7 @@
                                 @if ($removal->bills_settled_at)
                                     <p class="mb-1 text-bend-soft">Said on @date($removal->bills_settled_at->timezone(config('app.timezone'))), before the last bill was closed: say it again.</p>
                                 @endif
-                                <form method="POST" action="/removals/{{ $removal->id }}/bills-settled" class="flex flex-wrap items-end gap-2">
+                                <form method="POST" action="{{ route('core.removals.bills-settled', $removal->id, false) }}" class="flex flex-wrap items-end gap-2">
                                     @csrf
                                     <x-field name="bills_note" personal-note required maxlength="500" label="Where were the bills settled?" aria-label="Where were the bills settled? Request {{ $removal->id }}" :error="null" :old="false" />
                                     <x-button size="sm">All bills settled</x-button>

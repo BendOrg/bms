@@ -59,7 +59,7 @@ class FinalAccountController extends Controller
             return true;
         }, 3);
 
-        return redirect('/register/final-accounts')->with('status', $marked
+        return redirect()->route('register.final-accounts.index')->with('status', $marked
             ? 'Marked as done.'
             : 'That final account was already done.');
     }
