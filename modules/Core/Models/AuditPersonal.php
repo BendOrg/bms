@@ -30,8 +30,6 @@ class AuditPersonal extends Model
 
     public $timestamps = false;
 
-    protected $guarded = [];
-
     protected function casts(): array
     {
         return [

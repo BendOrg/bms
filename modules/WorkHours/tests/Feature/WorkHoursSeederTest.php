@@ -68,7 +68,7 @@ it('seeds tasks, entries, an exemption, a paper sheet and two board jobs', funct
 it('keeps every entry within the day maximum and the current and previous periods', function () {
     $this->seed(WorkHoursSeeder::class);
 
-    $calendar = new PeriodCalendar(app(PolicySettings::class));
+    $calendar = app(PeriodCalendar::class);
     $current = $calendar->containing('2026-12-05');
     $previous = $calendar->previous($current);
 
@@ -83,7 +83,7 @@ it('keeps every entry within the day maximum and the current and previous period
 it('renders the overview for the Treasurer and has unapproved hours to report', function () {
     $this->seed(WorkHoursSeeder::class);
 
-    $current = (new PeriodCalendar(app(PolicySettings::class)))->containing('2026-12-05');
+    $current = app(PeriodCalendar::class)->containing('2026-12-05');
     $treasurer = Contact::where('email', 'finance-team@example.test')->firstOrFail();
 
     $this->actingAs($treasurer)->get('/work-hours/periods/'.$current->key())->assertOk();

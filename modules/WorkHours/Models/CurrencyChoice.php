@@ -22,8 +22,6 @@ class CurrencyChoice extends Model
 
     protected $table = 'currency_choices';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'register';
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */

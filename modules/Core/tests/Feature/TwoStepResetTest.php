@@ -6,6 +6,7 @@ use Modules\Core\Mail\TwoStepWasReset;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
+use Modules\Core\TwoStep\RecoveryCodes;
 use Modules\Core\TwoStep\ResetTwoStep;
 use Modules\Core\TwoStep\TwoStepRule;
 
@@ -13,7 +14,7 @@ uses(RefreshDatabase::class);
 
 function resetLoginFor(Contact $c): TwoStepLogin
 {
-    return TwoStepLogin::create(['contact_id' => $c->id, 'secret' => 'JBSWY3DPEHPK3PXP', 'confirmed_at' => now()]);
+    return TwoStepLogin::forceCreate(['contact_id' => $c->id, 'secret' => 'JBSWY3DPEHPK3PXP', 'confirmed_at' => now()]);
 }
 
 it('shows the state on the contact page', function () {
@@ -37,7 +38,7 @@ it('lets a system admin reset someone with a reason, audits it and mails them', 
     $admin = Contact::factory()->systemAdmin()->create();
     $auditor = Contact::factory()->inGroup('auditors')->create();
     $login = resetLoginFor($auditor);
-    app(\Modules\Core\TwoStep\RecoveryCodes::class)->store($login, app(\Modules\Core\TwoStep\RecoveryCodes::class)->generate());
+    app(RecoveryCodes::class)->store($login, app(RecoveryCodes::class)->generate());
 
     $this->actingAs($admin)->post("/contacts/{$auditor->id}/two-step/reset", ['reason' => 'Lost phone'])->assertRedirect();
 

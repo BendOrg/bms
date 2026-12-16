@@ -187,7 +187,7 @@ it('refuses to withdraw a household while anything hangs off it, or the lot\'s o
     match ($what) {
         'a past stay' => Occupancy::factory()->create(['household_id' => $household->id, 'moved_in' => '2020-01-01', 'moved_out' => '2021-01-01']),
         'a current stay' => Occupancy::factory()->create(['household_id' => $household->id]),
-        'a managing agent' => tap(new HouseholdAgent(['household_id' => $household->id, 'applies_from' => '2027-01-01']))->save(),
+        'a managing agent' => tap((new HouseholdAgent)->forceFill(['household_id' => $household->id, 'applies_from' => '2027-01-01']))->save(),
         'an info pack date' => ElectricityAgreement::factory()->create(['household_id' => $household->id]),
         'a signature' => PolicySignature::factory()->create(['household_id' => $household->id]),
         'the only household' => $first->withdraw('Made-up'),

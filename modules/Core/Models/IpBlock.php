@@ -24,8 +24,6 @@ class IpBlock extends Model
 
     protected $table = 'ip_blocks';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'core';
 
     /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */

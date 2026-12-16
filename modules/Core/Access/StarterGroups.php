@@ -94,8 +94,8 @@ final class StarterGroups
 
         // One step: a failure part-way leaves no group with only some of its ticks.
         return DB::transaction(function () use ($key, $starter, $by) {
-            $group = new AccessGroup(['key' => $key, 'name' => $starter['name'], 'description' => $starter['description'],
-                'read_only' => in_array($key, self::READ_ONLY, true)]);
+            $group = new AccessGroup(['key' => $key, 'name' => $starter['name'], 'description' => $starter['description']]);
+            $group->read_only = in_array($key, self::READ_ONLY, true);
             $group->save();
             foreach (self::prerequisitesFirst($starter['abilities']) as $ability) {
                 $group->tick($ability, $by);

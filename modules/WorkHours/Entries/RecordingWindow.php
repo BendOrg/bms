@@ -29,10 +29,8 @@ final class RecordingWindow
         private readonly Closure $rulesFor,
     ) {}
 
-    public static function fromSettings(PolicySettings $settings): self
+    public static function fromSettings(PolicySettings $settings, PeriodCalendar $calendar): self
     {
-        $calendar = new PeriodCalendar($settings);
-
         return new self(
             fn (CarbonImmutable $day): Period => $calendar->containing($day),
             fn (Period $period): WorkHoursRules => WorkHoursRules::forPeriod($period, $settings),

@@ -65,7 +65,7 @@ it('records a managing agent for a household from a date and shows it on the lot
 it('picks the agent in force on a day and falls back when the latest is withdrawn', function () {
     haRecord('A', '2026-01-01');
     $b = haRecord('B', '2027-01-01');
-    $household = $this->household->fresh();
+    $household = $this->household->fresh(['agents.agency']);
 
     expect($household->agentOn('2026-06-01')->agency->organisation_name)->toBe('A')
         ->and($household->agentOn('2027-02-01')->agency->organisation_name)->toBe('B')
@@ -74,7 +74,7 @@ it('picks the agent in force on a day and falls back when the latest is withdraw
     $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
     $b->withdraw('Wrong agency');
 
-    expect($this->household->fresh()->agentOn('2027-02-01')->agency->organisation_name)->toBe('A');
+    expect($this->household->fresh(['agents.agency'])->agentOn('2027-02-01')->agency->organisation_name)->toBe('A');
 });
 
 it('keeps showing today\'s agent as the agent when a later one is recorded for a future date', function () {
@@ -83,7 +83,7 @@ it('keeps showing today\'s agent as the agent when a later one is recorded for a
     haRecord('Agency C', '2027-06-01');
 
     $this->get("/register/lots/{$this->lot->id}")->assertSeeTextInOrder(['Managing agent', 'Agency B', 'since 1 Jan 2027', 'From 1 Jun 2027: Agency C']);
-    expect($this->household->fresh()->agentOn('2027-03-01')->agency->organisation_name)->toBe('Agency B');
+    expect($this->household->fresh(['agents.agency'])->agentOn('2027-03-01')->agency->organisation_name)->toBe('Agency B');
 });
 
 it('records no managing agent from a date when the agent is blank', function () {
