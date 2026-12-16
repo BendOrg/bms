@@ -18,6 +18,7 @@ use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Access\Access;
 use Modules\Core\Console\Backup;
 use Modules\Core\Console\CheckAuditTrail;
+use Modules\Core\Console\CheckConfig;
 use Modules\Core\Console\FinishRemovals;
 use Modules\Core\Console\FirstLogin;
 use Modules\Core\Console\LiftIpBlock;
@@ -105,7 +106,7 @@ class CoreServiceProvider extends ServiceProvider
         Markdown::withSecuredEncoding();
 
         if ($this->app->runningInConsole()) {
-            $this->commands([CheckAuditTrail::class, Backup::class, FinishRemovals::class, FirstLogin::class, LiftIpBlock::class, MakeSystemAdmin::class, ResetTwoStepCommand::class]);
+            $this->commands([CheckAuditTrail::class, CheckConfig::class, Backup::class, FinishRemovals::class, FirstLogin::class, LiftIpBlock::class, MakeSystemAdmin::class, ResetTwoStepCommand::class]);
         }
 
         // Coarse per-IP cap on log-in posts, so rotating emails cannot grow the audit trail without bound.

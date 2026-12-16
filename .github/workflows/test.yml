@@ -73,7 +73,7 @@ jobs:
 
       - name: Prepare environment
         run: |
-          cp .env.example .env
+          bash scripts/dev-env.sh
           php artisan key:generate
 
       - name: Test the server-side deploy script
@@ -130,7 +130,7 @@ jobs:
 
       - name: Prepare environment
         run: |
-          cp .env.example .env
+          bash scripts/dev-env.sh
           php artisan key:generate
 
       - name: Back up, restore and check a real database

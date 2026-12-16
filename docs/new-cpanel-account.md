@@ -82,7 +82,7 @@ Generate a separate app key for each environment on your own machine:
 ./vendor/bin/sail artisan key:generate --show
 ```
 
-Then create `APP_ROOT/.env` from `.env.example` and set at least these values. Make it readable by the account only: `chmod 600 .env`.
+Then create `APP_ROOT/.env` from `.env.example`. Its values are the safe ones for production, and its `#dev` lines are for a developer's own machine and stay comments here. Fill in or check at least these values. Make it readable by the account only: `chmod 600 .env`.
 
 | Key | Staging | Production |
 | --- | --- | --- |
@@ -91,13 +91,14 @@ Then create `APP_ROOT/.env` from `.env.example` and set at least these values. M
 | `APP_URL` | `https://phoenix.bend.org.au` | `https://bms.bend.org.au` (forgot-password links are built from it, so it must be exact) |
 | `APP_KEY` | its own key | its own key |
 | `LOG_LEVEL` | `error` | `error` |
+| `LOG_STACK`, `LOG_DAILY_DAYS` | `daily`, `30` | `daily`, `30` |
 | `DB_CONNECTION`, `DB_HOST` | `mariadb`, `localhost` | `mariadb`, `localhost` |
 | `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | from step 4 | from step 4 |
 | `MAIL_MAILER`, `MAIL_SCHEME`, `MAIL_PORT` | `smtp`, `smtps`, `465` | `smtp`, `smtps`, `465` |
 | `MAIL_HOST` | from step 5 | from step 5 |
 | `MAIL_USERNAME`, `MAIL_FROM_ADDRESS` | the full mailbox address | the full mailbox address |
 | `MAIL_PASSWORD` | the mailbox password | the mailbox password |
-| `SESSION_SECURE_COOKIE` | `true` | `true` |
+| `SESSION_SECURE_COOKIE`, `SESSION_ENCRYPT` | `true`, `true` | `true`, `true` |
 | `SEED_PASSWORD` | 12 characters or more, made up, used for every made-up log-in | leave out |
 | `BACKUP_MYSQLDUMP` | only if `mysqldump` is not on cron's path: its full path | the same |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | the site's Cloudflare Turnstile keys (see below) | its own keys |
@@ -105,9 +106,9 @@ Then create `APP_ROOT/.env` from `.env.example` and set at least these values. M
 | `TRUSTED_PROXIES` | leave empty unless a proxy sits in front of PHP (see "Visitor addresses and proxies" in `docs/hosting.md`) | the same |
 | `BMS_OPS_EMAIL` | who is mailed when a nightly job fails, comma-separated | the same |
 
-The rest of `.env.example` (time zone `Australia/Sydney`, database sessions and cache) is right as it is.
+The rest of `.env.example` (time zone `Australia/Sydney`, database sessions and cache) is right as it is. Every deploy runs `php artisan bms:check-config`, which stops the deploy with the site in maintenance mode when a setting is unsafe for a server (debug on, `APP_ENV` other than `production` or `staging`, plain `http` in `APP_URL`, mailpit, and the like) and lists what to fix; once a release is in place you can run it by hand after any change to `.env`.
 
-The log-in and password pages ask Cloudflare Turnstile whether the visitor is a person, and refuse every log-in while the secret key is missing. Create a widget for the site in the Cloudflare dashboard (Turnstile, "Add widget", managed mode, with the site's host name) and put its site key and secret key into `.env`. Cloudflare's published test keys in `.env.example` always pass, which is fine on your own machine and acceptable on staging for a while, but production needs real keys.
+The log-in and password pages ask Cloudflare Turnstile whether the visitor is a person, and refuse every log-in while the secret key is missing. Create a widget for the site in the Cloudflare dashboard (Turnstile, "Add widget", managed mode, with the site's host name) and put its site key and secret key into `.env`. Cloudflare's published test keys (the `#dev` lines in `.env.example`) always pass, which is fine on your own machine and acceptable on staging for a while, but production needs real keys.
 
 Never change `APP_KEY` once the environment is in use: it ends every session and makes anything encrypted with it unreadable.
 
