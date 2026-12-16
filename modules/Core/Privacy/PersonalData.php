@@ -7,7 +7,8 @@ use Modules\Core\Models\Contact;
 
 /**
  * What a module holds about a person that matters when their data is removed. Each module declares one,
- * like its abilities. A method that does not apply to the module returns empty, false or null.
+ * like its abilities. A method that does not apply to the module returns empty, false or null; extend
+ * BasePersonalData to get those answers and override only what the module holds (#149).
  */
 interface PersonalData
 {

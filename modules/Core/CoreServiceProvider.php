@@ -65,6 +65,7 @@ use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Core\Settings\SettingRegistry;
+use Modules\Core\Support\BendDate;
 use Modules\Core\TwoStep\TwoStepRule;
 use Throwable;
 
@@ -99,6 +100,9 @@ class CoreServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Every "today" in BMS is Bend's (#150); a server in another time zone stops here.
+        BendDate::checkAppTimezone(config('app.timezone'));
+
         $this->protectProductionDatabase();
 
         Abilities::register($this->app->make(AbilityRegistry::class));

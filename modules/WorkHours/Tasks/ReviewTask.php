@@ -7,6 +7,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
 use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\BilledPeriods;
@@ -55,7 +56,7 @@ class ReviewTask
         if (Gate::forUser($by)->denies('review-tasks')) {
             // Declining drops every entry on the task, so a convenor may do it only while every one can still be recorded again (#199).
             $earliest = $task->entries()->whereNull('withdrawn_at')->min('work_date');
-            if ($earliest !== null && CarbonImmutable::parse($earliest)->startOfDay() < $this->window->earliest(CarbonImmutable::today())) {
+            if ($earliest !== null && CarbonImmutable::parse($earliest)->startOfDay() < $this->window->earliest(BendDate::today())) {
                 throw ValidationException::withMessages(['task' => 'Hours on this task can no longer be recorded, so only someone who reviews tasks can decline it now.']);
             }
         }
