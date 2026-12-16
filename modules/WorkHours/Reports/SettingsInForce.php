@@ -2,6 +2,7 @@
 
 namespace Modules\WorkHours\Reports;
 
+use Modules\WorkHours\Entries\Hours;
 use Modules\WorkHours\Obligations\WorkHoursRules;
 
 /**
@@ -14,8 +15,8 @@ final class SettingsInForce
     {
         $yes = fn (bool $on): string => $on ? 'Yes' : 'No';
         $words = fn (\BackedEnum $choice): string => str_replace('_', ' ', (string) $choice->value);
-        $number = fn (float $value): string => rtrim(rtrim(number_format($value, 2, '.', ''), '0'), '.');
-        $money = fn (float $value): string => '$'.number_format($value, 2);
+        $number = Hours::format(...);
+        $money = Hours::money(...);
 
         return [
             ['label' => 'Hours owed per person each period', 'value' => $number($r->hoursPerPeriod)],

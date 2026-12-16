@@ -66,7 +66,7 @@ class ReviewTask
             $this->billed->refuse($bill, 'task', 'Declining this task');
         }
 
-        $task->status = 'declined';
+        $task->status = TaskStatus::Declined;
         $task->declined_by = $by->id;
         $task->declined_at = now();
         $task->note = $note;
@@ -84,7 +84,7 @@ class ReviewTask
         if (Gate::forUser($by)->denies('review-tasks')) {
             throw new AuthorizationException('Only someone who reviews tasks can put a declined task back.');
         }
-        if ($task->status !== 'declined' || $task->withdrawn_at !== null) {
+        if ($task->status !== TaskStatus::Declined || $task->withdrawn_at !== null) {
             throw ValidationException::withMessages(['task' => 'Only a declined task can be put back on the list.']);
         }
         $bill = $this->billed->billedForTask($task);
@@ -92,7 +92,7 @@ class ReviewTask
             $this->billed->refuse($bill, 'task', 'Putting this task back');
         }
 
-        $task->status = 'listed';
+        $task->status = TaskStatus::Listed;
         $task->declined_by = null;
         $task->declined_at = null;
         $task->note = null;
@@ -104,7 +104,7 @@ class ReviewTask
         $this->mayManage($by, $task);
         $this->listed($task);
 
-        $task->status = 'closed';
+        $task->status = TaskStatus::Closed;
         $task->closed_by = $by->id;
         $task->closed_at = now();
         $task->save();
@@ -131,8 +131,8 @@ class ReviewTask
 
     private function listed(Task $task): void
     {
-        if ($task->status !== 'listed' || $task->withdrawn_at !== null) {
-            throw ValidationException::withMessages(['task' => 'This task is already '.($task->withdrawn_at !== null ? 'withdrawn' : $task->status).'.']);
+        if ($task->status !== TaskStatus::Listed || $task->withdrawn_at !== null) {
+            throw ValidationException::withMessages(['task' => 'This task is already '.($task->withdrawn_at !== null ? 'withdrawn' : $task->status->value).'.']);
         }
     }
 }

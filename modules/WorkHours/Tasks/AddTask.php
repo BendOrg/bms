@@ -42,7 +42,7 @@ class AddTask
             $task->project_id = $project->id;
             $task->name = $name;
             $task->scope = $scope;
-            $task->status = 'listed';
+            $task->status = TaskStatus::Listed;
             $task->is_board = false;
             $task->added_by = $by->id;
             if ($approve) {
