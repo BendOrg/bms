@@ -167,7 +167,7 @@ The nightly jobs run at 00:15 (`wh:mint-periods`), 01:10 (`register:leavers`), 0
 
 When a nightly job fails, BMS mails the addresses in `BMS_OPS_EMAIL` (comma-separated, in the environment's `.env`, then `config:cache`). The mail names the job and the environment and nothing else; the error itself is in `storage/logs/laravel.log`. With no address set, the failure is only logged. Set it on staging and production.
 
-The same cron job sends the "Forgot your password?" mail. The page puts a job on the database queue (`QUEUE_CONNECTION=database`, the default) and answers at once, so that the response takes the same time whether or not the email has a log-in. Every minute the scheduler runs `queue:work --stop-when-empty`, which makes the link and sends the mail. A forgot mail therefore arrives up to about a minute after the request, and if the cron job does not run, no forgot mail goes out. Invitations and the other notices are still sent straight away.
+The same cron job sends the "Forgot your password?" mail. The page puts a job on the database queue (`QUEUE_CONNECTION=database`, the default) and answers at once, so that the response takes the same time whether or not the email has a log-in. Every minute the scheduler runs `queue:work --stop-when-empty`, which makes the link and sends the mail. A forgot mail therefore arrives up to about a minute after the request, and if the cron job does not run, no forgot mail goes out. The work-hours mails (a new task or board job for the convenors, a declined task, a claimed board job) wait on the same queue, one job per recipient, so nobody's request waits on the mail server; one that cannot be sent is written to the audit trail (`task_mail_failed`, `board_mail_failed`). Invitations and the other notices are still sent straight away. The mailer gives up on a mail server that does not answer within `MAIL_TIMEOUT` seconds (20 when unset).
 
 The database user needs no special privileges beyond reading its own database (the dump runs with `--no-tablespaces`, because shared hosting users lack the PROCESS privilege). If `mysqldump` is not on the cron job's path, set `BACKUP_MYSQLDUMP` in the environment's `.env` to its full path. To check it works, run `php artisan bms:backup` over SSH once and look at `storage/backups/`.
 
@@ -230,6 +230,14 @@ It uploads `deploy-queue/request-seed` with the run's token and waits for the an
 This deletes everything in the staging database. Production refuses: the cron job does nothing unless `APP_ENV` in the environment's `.env` is exactly `staging` (it answers `failed <token> seeding refused: APP_ENV is '<value>', not staging`), and the seeder itself throws when `APP_ENV` is `production`. A request more than 15 minutes old is refused too, like a deploy.
 
 The cron script on the server updates itself from the release at every deploy (step 10 above), so no hand copy is needed: the first deploy that contains the reset code installs it, and the reset works from the next minute.
+
+## The migration baseline (#174)
+
+Before go-live we squashed every module's migrations into a baseline: Core `2026_12_16_0001xx`, Register `0002xx`, Work hours `0003xx`, after Laravel's own `0001_01_01_00000x` cache and jobs tables. A new database gets exactly the schema the old migrations made, less four things we dropped on purpose: the unused `policy_settings` table, the always-empty `actor_name`, `actor_email` and `ip` of `audit_entries`, and `contacts.email_verified_at`. It also gets an index on `audit_entries.user_id`. Migrations after the baseline use real `make:migration` timestamps.
+
+Staging (and a developer's local database) was built by the old migrations, which stay recorded in its `migrations` table. The first migration of the baseline, `take_over_older_schema`, sees them there, makes the four drops and adds the index, and every baseline migration after it finds its tables already there and leaves them as they are. So the deploy that brings the baseline needs nothing by hand, and the audit trail keeps its fingerprints. The old names stay in the `migrations` table; `migrate:status` lists only files, so they do not show.
+
+The take-over changes nothing and fails, and the deploy then switches back to the old release (nothing was migrated), when only part of the old migrations ran or when an audit entry still holds a name, email or IP in the dropped columns (an entry from before personal slots). Then run "reset staging data" (see "Resetting staging data") and run the deploy again; on a local database run `sail artisan migrate:fresh --seed`.
 
 ## Releasing the contacts rebuild
 

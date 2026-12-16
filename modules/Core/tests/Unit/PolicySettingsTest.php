@@ -5,7 +5,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Policy;
-use Modules\Core\Models\PolicySetting;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
@@ -20,18 +19,6 @@ uses(TestCase::class, RefreshDatabase::class);
 function addLine(string $key, string $value, string $from): PolicyVersion
 {
     return PolicyFixture::set('work-contributions', [$key => $value], $from);
-}
-
-function oldPolicyLine(string $key, string $value, string $from, string $ref = 'Test decision'): PolicySetting
-{
-    $line = new PolicySetting;
-    $line->setting_key = $key;
-    $line->value = $value;
-    $line->effective_from = $from;
-    $line->decision_ref = $ref;
-    $line->save();
-
-    return $line;
 }
 
 beforeEach(function () {
@@ -110,24 +97,6 @@ it('does not turn an empty number into zero', function () {
     addLine('wh.age_max', '', '2016-11-19');
 
     expect(fn () => $this->settings->number('wh.age_max', '2020-01-01'))->toThrow(UnexpectedValueException::class);
-});
-
-it('never deletes a line', function () {
-    $line = oldPolicyLine('wh.rate_dollars', '20', '2016-11-19');
-
-    expect(fn () => $line->delete())->toThrow(LogicException::class);
-});
-
-it('refuses to edit a line, but allows withdrawing it', function () {
-    $line = oldPolicyLine('wh.rate_dollars', '20', '2016-11-19');
-
-    $line->value = '21';
-    expect(fn () => $line->save())->toThrow(LogicException::class, 'Policy setting lines are never edited; withdraw and add a new line');
-    expect(fn () => $line->refresh()->update(['decision_ref' => 'other']))->toThrow(LogicException::class);
-    expect($line->refresh()->value)->toBe('20');
-
-    $line->withdraw('Wrong');
-    expect($line->refresh()->withdrawn_at)->not->toBeNull();
 });
 
 it('reads the date of a UTC instant in the app timezone', function () {

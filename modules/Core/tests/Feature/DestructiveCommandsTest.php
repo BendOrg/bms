@@ -33,12 +33,11 @@ it('lets them run away from production', function () {
     expect($prohibited)->toBeFalse();
 });
 
-it('never rolls back the audit trail tables', function (string $migration) {
+it('never rolls back the audit trail tables or the baseline', function (string $migration) {
     $m = require base_path("modules/Core/database/migrations/{$migration}.php");
 
     expect(fn () => $m->down())->toThrow(LogicException::class, 'never rolled back');
 })->with([
-    '2026_12_04_000001_create_audit_entries_table',
-    '2026_12_11_000001_add_actor_to_audit_entries',
-    '2026_12_28_000001_create_audit_personal_table',
+    '2026_12_16_000100_take_over_older_schema',
+    '2026_12_16_000120_create_audit_tables',
 ]);

@@ -68,7 +68,8 @@ class BoardController extends Controller
             ->with(['task.project.group.parent', 'claimEntry'])
             ->orderByRaw("FIELD(state, 'taken', 'claimed', 'done')")
             ->orderByDesc('updated_at')
-            ->get();
+            // Taken and claimed jobs come first, so the pages only push back done ones (#208).
+            ->paginate(50);
 
         $today = CarbonImmutable::today();
 

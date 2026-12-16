@@ -70,22 +70,11 @@ class ContactFactory extends Factory
             'last_name' => fake()->lastName(),
             'login' => LoginKind::User->value,
             'email' => fake()->unique()->safeEmail(),
-            'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
             // Confirmed, so a test only meets the first-log-in welcome when it asks for it.
             'details_confirmed_at' => now(),
         ];
-    }
-
-    /**
-     * Indicate that the model's email address should be unverified.
-     */
-    public function unverified(): static
-    {
-        return $this->state(fn (array $attributes) => [
-            'email_verified_at' => null,
-        ]);
     }
 
     /** A contact with no log-in: kind None and no password. The email stays. */
@@ -106,7 +95,6 @@ class ContactFactory extends Factory
     {
         return $this->withoutLogin()->state(fn (array $attributes) => [
             'email' => null,
-            'email_verified_at' => null,
         ])->caredForBy($carer, '2018-01-01');
     }
 

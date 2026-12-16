@@ -151,7 +151,6 @@ class ChainCheck
             (int) $row->seq,
             Carbon::parse((string) $row->happened_at)->format(AuditTrail::DATE_FORMAT),
             $row->user_id === null ? null : (int) $row->user_id,
-            $row->ip,
             (string) $row->module,
             (string) $row->action,
             $row->subject_type,
@@ -159,8 +158,6 @@ class ChainCheck
             (string) $row->summary,
             $before,
             $after,
-            $row->actor_name,
-            $row->actor_email,
             $personalDigest,
         );
     }

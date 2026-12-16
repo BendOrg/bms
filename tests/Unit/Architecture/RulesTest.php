@@ -199,7 +199,6 @@ it('writes policy values outside a draft only in the named places', function () 
     $allowed = [
         'modules/Core/Models/PolicyVersionSetting.php',   // defines it
         'modules/Core/Policies/AddSettingToVersions.php', // a new setting, blank only
-        'modules/Core/Policies/MoveSettingLines.php',     // takes over the old, already decided lines
         'modules/Core/Seeders/PolicySeeding.php',         // made-up data
         'tests/Support/PolicyFixture.php',                // made-up data for tests
     ];

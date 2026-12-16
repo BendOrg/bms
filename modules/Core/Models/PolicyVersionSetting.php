@@ -17,8 +17,8 @@ use Modules\Core\Settings\PolicySettings;
  *
  * A line goes only into a draft, which a second person then reviews (#171). The few writers that put
  * lines into a version that is already accepted do so inside outsideDraft(), and the architecture tests
- * keep that list short: the seeders and test fixtures (made-up data), the take-over of the old dated
- * lines (values reviewed before), and AddSettingToVersions, which adds a new setting blank only.
+ * keep that list short: the seeders and test fixtures (made-up data), and AddSettingToVersions, which
+ * adds a new setting blank only.
  */
 class PolicyVersionSetting extends Model
 {
