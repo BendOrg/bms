@@ -61,6 +61,17 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 
 Each module keeps its models, controllers, views, migrations and tests together, so people on different modules rarely touch the same files. Shared parts (log-ins, abilities and access groups, policies and their versions, audit trail) sit in their own area that every module uses. Each module lives in `modules/<Name>/` with these folders: `Models`, `Http/Controllers`, `Http/Middleware`, `Console`, `Mail`, `Policies`, `Settings`, `Seeders`, `database/migrations`, `database/factories`, `resources/views`, `routes/web.php` and `tests/{Unit,Feature}`. The namespace is `Modules\<Name>\` and views are used as `<name>::view`. Each module has one service provider, registered in `bootstrap/providers.php`; copy it from `modules/Core/CoreServiceProvider.php`. Do not invent a second layout.
 
+## Persistent names
+
+Ability keys, setting keys and tables sit in production rows and the audit trail; commands, addresses and route names sit in the crontab, bookmarks and links. None is renamed once released. Each module has a key (its folder name in lower case: `workhours`) and a short code declared in its `ModuleDefinition` (`code: 'wh'`; Core's and Register's code is their key). Core and Register own the shared nouns (contacts, lots, groups, `/me`, `/register`) and need no prefix but their own; every later module carries its code. `tests/Feature/Architecture/PersistentNamesTest.php` checks this, with today's older names listed as exceptions (#141).
+
+- **Ability keys:** `<verb>-<code>-<noun>`, such as `view-wh-periods`.
+- **Setting keys:** `<code>.<snake_case_name>`, such as `wh.rate_per_hour`, declared with the module's key.
+- **Tables:** `<code>_<plural_noun>`, such as `wh_entries`.
+- **Commands:** `<code>:<name>`, such as `wh:mint-periods`; Core's site-wide commands use `bms:`.
+- **Addresses:** under `/<kebab-case module name>/`, such as `/work-hours/periods`, including a module's forms shown on another module's page through a page slot.
+- **Route names:** `<code>.<name>`, such as `wh.periods.show`, if a route is named at all.
+
 ## Front end
 
 - Blade plus htmx first. Add TypeScript only for what htmx cannot do (for example the meter reading form with its plausibility check).
