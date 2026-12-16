@@ -20,6 +20,10 @@ return [
     'forgot_max_per_ip_hour' => 5,
     // Email look-ups one owner may make in a day when adding a tenant, refusals included.
     'owner_lookups_per_day' => 10,
+    // Who is mailed when a nightly job fails, comma-separated in .env. With none set, the failure is only logged.
+    'ops_email' => array_values(array_filter(array_map('trim', explode(',', (string) env('BMS_OPS_EMAIL', ''))))),
+    // Failed queue jobs (a forgot mail that could not be sent, with its address) are pruned after this many hours.
+    'failed_jobs_keep_hours' => 168,
     'backup_keep_days' => 30,
     'backup_dir' => storage_path('backups'),
     'backup_timeout_seconds' => 1800,
