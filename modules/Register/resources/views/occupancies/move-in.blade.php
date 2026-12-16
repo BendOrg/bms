@@ -70,7 +70,7 @@
                 {{-- Someone who already has a home: the editor either moves them out of it or stops here. --}}
                 <div class="flex flex-col gap-2 rounded-lg border border-bend-amber bg-bend-butter p-3 no-underline">
                     <p>{{ $errors->first('lives_elsewhere') }}</p>
-                    <p class="text-sm">Do you want to move them out of there on the moving-in date? That ends their stay in the other household, and the finance team gets a final account for it.</p>
+                    <p class="text-sm">Do you want to move them out of there on the moving-in date? That ends their stay in the other household, and a final account for it goes on the list of final accounts to do.</p>
                     <div class="flex gap-2">
                         <x-button name="move_out_elsewhere" value="1">Move them out of there, and save</x-button>
                         <a href="{{ route('register.lots.show', $household->lot_id, false) }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>

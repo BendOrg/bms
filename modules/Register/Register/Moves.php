@@ -259,7 +259,7 @@ class Moves
             ->orderBy('moved_in')->lockForUpdate()->first();
         if ($clash !== null) {
             $where = "{$clash->household->label} (Lot {$clash->household->lot->lot_no})";
-            throw ValidationException::withMessages(['contact_id' => "{$person->name} lived in {$where} until {$clash->moved_out->toDateString()}, after this moving-in date. Check the dates, or ask the Admin Team."]);
+            throw ValidationException::withMessages(['contact_id' => "{$person->name} lived in {$where} until {$clash->moved_out->toDateString()}, after this moving-in date. Check the dates, or ask whoever keeps the register."]);
         }
     }
 

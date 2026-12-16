@@ -16,7 +16,7 @@ use Tests\Support\PolicyFixture;
 
 uses(RefreshDatabase::class);
 
-const AG_REFUSED = 'Other lots or owners use this agency. Ask the Admin Team to change its details.';
+const AG_REFUSED = 'Other lots or owners use this agency. Ask whoever keeps the register to change its details.';
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-03-01 10:00', 'Australia/Sydney'));

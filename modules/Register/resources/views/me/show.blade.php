@@ -24,7 +24,7 @@
                         <dt class="text-bend-soft">Postal address</dt><dd>{{ $person->address ?? 'none' }}</dd>
                         <dt class="text-bend-soft">Address for service</dt><dd>{{ $person->address_for_service ?? 'none' }}</dd>
                     </dl>
-                    <p class="text-sm text-bend-soft">You can read your details but not change them. If a detail is wrong, ask the Admin Team in person or by email.</p>
+                    <p class="text-sm text-bend-soft">You can read your details but not change them. If a detail is wrong, ask whoever keeps the register, in person or by email.</p>
                 </div>
             @else
             <form method="POST" action="{{ route('register.me.update', [], false) }}{{ $action }}" class="flex flex-col gap-4">
@@ -93,9 +93,9 @@
                 @endforelse
             </ul>
             @if ($isSelf)
-                <p class="mb-3 text-sm text-bend-soft">If this is not right, ask the Admin Team in person or by email. Changing how you live in your own home is their job.</p>
+                <p class="mb-3 text-sm text-bend-soft">If this is not right, ask whoever keeps the register, in person or by email. Changing how you live in your own home is their job.</p>
             @else
-                <p class="mb-3 text-sm text-bend-soft">If this is not right, ask the Admin Team in person or by email. They change where {{ $person->first_name }} lives.</p>
+                <p class="mb-3 text-sm text-bend-soft">If this is not right, ask whoever keeps the register, in person or by email. They change where {{ $person->first_name }} lives.</p>
             @endif
 
             {{-- A leaving user records no stays, and nobody without edit-my-details changes anything. --}}
@@ -104,7 +104,7 @@
                     <summary class="w-fit cursor-pointer rounded-lg border border-bend-teal px-2 py-1 text-sm text-bend-teal">Staying at another house for a while?</summary>
                     <form method="POST" action="{{ route('register.me.stays.store', [], false) }}" class="mt-2 flex flex-col gap-2">
                         @csrf
-                        <p class="text-sm text-bend-soft">As a visitor, a house-sitter or something else. Your own home is not changed here. The Admin Team sees each stay recorded here. To see that lot's page, ask its owner or the Admin Team to record your stay.</p>
+                        <p class="text-sm text-bend-soft">As a visitor, a house-sitter or something else. Your own home is not changed here. Whoever keeps the register sees each stay recorded here. To see that lot's page, ask its owner or whoever keeps the register to record your stay.</p>
                         <x-field type="select" label="Which house?" name="household_id" required full>
                             <option value="">Choose a house</option>
                             @foreach ($stayHouseholds as $household)

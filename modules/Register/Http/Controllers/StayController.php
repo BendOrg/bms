@@ -23,7 +23,7 @@ use UnexpectedValueException;
  * that affects who owes work hours, so the Secretary changes it.
  *
  * Nobody at the household vouches for a stay recorded here, so it is marked self-declared and opens no
- * lot page; it goes on the Admin Team's list of changes by owners and residents; and its expected end may
+ * lot page; it goes on the register keepers' list of changes by owners and residents; and its expected end may
  * be at most register.stay_max_months ahead (#180).
  */
 class StayController extends Controller
@@ -55,7 +55,7 @@ class StayController extends Controller
         ], [
             'household_id.required' => 'Choose the house you are staying at.',
             'role.required' => 'Say how you are staying: visitor, house-sitter or other.',
-            'role.in' => 'A stay is as a visitor, house-sitter or other. Changing how you live in your own home goes to the Admin Team.',
+            'role.in' => 'A stay is as a visitor, house-sitter or other. Changing how you live in your own home goes to whoever keeps the register.',
             'expected_until.required' => 'Say roughly when you expect to leave.',
             'expected_until.date_format' => 'Give the date as year-month-day.',
             'expected_until.after_or_equal' => 'The date you expect to leave cannot be before today.',
@@ -65,11 +65,11 @@ class StayController extends Controller
         try {
             $months = self::maxMonths(app(PolicySettings::class)->get(self::SETTING, $today));
         } catch (MissingPolicySetting|UnexpectedValueException) {
-            throw ValidationException::withMessages(['expected_until' => 'Recording your own stay is not set up yet: the BMS Application Policy does not say how far ahead a stay may run. Ask the Admin Team to record it.']);
+            throw ValidationException::withMessages(['expected_until' => 'Recording your own stay is not set up yet: the BMS Application Policy does not say how far ahead a stay may run. Ask whoever keeps the register to record it.']);
         }
         $latest = CarbonImmutable::parse($today)->addMonthsNoOverflow($months)->toDateString();
         if ($data['expected_until'] > $latest) {
-            throw ValidationException::withMessages(['expected_until' => "A stay you record yourself can run at most {$months} months ahead, to {$latest}. For a longer stay, ask the Admin Team."]);
+            throw ValidationException::withMessages(['expected_until' => "A stay you record yourself can run at most {$months} months ahead, to {$latest}. For a longer stay, ask whoever keeps the register."]);
         }
 
         DB::transaction(function () use ($person, $data, $today) {

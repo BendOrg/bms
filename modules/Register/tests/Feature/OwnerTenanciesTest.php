@@ -18,8 +18,8 @@ use Tests\Support\PolicyFixture;
 
 uses(RefreshDatabase::class);
 
-const OT_REFUSED = 'We can&#039;t add this person here. Ask the Admin Team.';
-const OT_TOO_MANY = 'Too many look-ups today. Try again tomorrow, or ask the Admin Team.';
+const OT_REFUSED = 'We can&#039;t add this person here. Ask whoever keeps the register.';
+const OT_TOO_MANY = 'Too many look-ups today. Try again tomorrow, or ask whoever keeps the register.';
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));

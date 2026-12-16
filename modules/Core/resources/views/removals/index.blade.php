@@ -31,7 +31,7 @@
                                     <x-button size="sm">All bills settled</x-button>
                                 </form>
                             @else
-                                <span class="text-bend-soft">{{ isset($needsStatement[$removal->id]) ? 'Waiting for the Finance Team' : ($removal->status === 'waiting' ? 'No bills' : 'Not yet') }}</span>
+                                <span class="text-bend-soft">{{ isset($needsStatement[$removal->id]) ? 'Waiting for the bills statement' : ($removal->status === 'waiting' ? 'No bills' : 'Not yet') }}</span>
                             @endif
                         </td>
                     </tr>

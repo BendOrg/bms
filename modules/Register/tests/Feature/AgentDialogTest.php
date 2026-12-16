@@ -82,7 +82,7 @@ it('shows Edit details to an owner only for an agency only their lot uses', func
         ->assertSee("{$lots}/lot-owners/{$this->ownership->id}/agent", false)
         ->assertSee('Change the managing agent')->assertSee('Change the agent')
         ->assertSee("{$lots}/agencies/{$mine->id}", false)
-        ->assertSee('Other lots or owners use this agency. Ask the Admin Team to change its details.')
+        ->assertSee('Other lots or owners use this agency. Ask whoever keeps the register to change its details.')
         ->assertDontSee("{$lots}/agencies/{$shared->id}", false);
 });
 
