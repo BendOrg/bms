@@ -44,6 +44,9 @@ class RemovalRequest extends Model
     /** Typed text that may be about the person: kept in their slots, so it is wiped with them. */
     protected array $auditPersonal = ['bills_note', 'withdrawal_reason'];
 
+    /** The state and the way of asking: words from the constants above, never typed text. */
+    protected array $auditSafe = ['asked_how', 'status'];
+
     /** Every state a request may be in. The columns are strings (#176), so the model keeps them to these. */
     public const STATUSES = [self::ASKED, self::PREPARED, self::WAITING, self::DONE, self::WITHDRAWN];
 
