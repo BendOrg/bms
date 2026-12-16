@@ -121,3 +121,26 @@ it('counts an exemption only on the days the person owes', function () {
 
     expect(calculator()->owed($f, 1)->hours)->toBe(6.0);
 });
+
+it('takes the highest share on each day when exemptions overlap (#198)', function () {
+    $f = halfYear()->person(1)->stay(1, 10, 'owner', '2020-01-01')
+        ->exemption(1, '2025-01-01', null, 0.5, 'CC standing half')
+        ->exemption(1, '2026-07-01', '2026-09-30', 1.0, 'CC full Jul-Sep')->build();
+
+    $owed = calculator()->owed($f, 1);
+
+    // 92 days fully exempt and 92 days half exempt out of 184: 24 × 46 / 184.
+    expect($owed->hours)->toBe(6.0)
+        ->and($owed->notes)->toBe(['partly exempt (CC standing half)', 'partly exempt (CC full Jul-Sep)']);
+});
+
+it('leaves out of the notes an exemption that a higher one covers on every day (#198)', function () {
+    $f = halfYear()->person(1)->stay(1, 10, 'owner', '2020-01-01')
+        ->exemption(1, '2025-01-01', null, 0.5, 'CC standing half')
+        ->exemption(1, '2026-01-01', null, 1.0, 'CC full')->build();
+
+    $owed = calculator()->owed($f, 1);
+
+    expect($owed->hours)->toBe(0.0)
+        ->and($owed->notes)->toBe(['exempt (CC full)']);
+});
