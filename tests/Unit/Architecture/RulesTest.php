@@ -61,9 +61,13 @@ function productionCode(): array
     ));
 }
 
-it('calls env() only in config/', function () {
+it('calls env() only in config/ and a module\'s config/<key>.php', function () {
     $found = [];
     foreach (SourceScan::files(OWN_CODE) as $file) {
+        // A module's own config file is merged config, cached with the rest (#148).
+        if (preg_match('#^modules/[A-Za-z]+/config/[a-z]+\.php$#', $file) === 1) {
+            continue;
+        }
         $found = [...$found, ...SourceScan::grep($file, '/(?<![\w>:$\\\\])env\s*\(/')];
     }
 

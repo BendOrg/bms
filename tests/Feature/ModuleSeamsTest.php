@@ -87,7 +87,7 @@ const SEAMS_ROUTES_OPEN_WHEN_OFF = [
 ];
 
 it('keeps every route of a switchable module behind its switch', function () {
-    $modules = app(ModuleRegistry::class)->all();
+    $modules = app(ModuleRegistry::class)->switchable();
     expect($modules)->not->toBeEmpty();
 
     $folders = [];

@@ -8,9 +8,10 @@ use Illuminate\Support\Str;
 use Modules\Core\Modules\ModuleRegistry;
 
 /**
- * Writes the skeleton of a new module (#144): the folders CLAUDE.md lists, a service provider that defines the
- * module with its code, its routes file and a demo seeder that refuses production. It changes no existing
- * file; it prints the lines to add elsewhere. docs/adding-a-module.md says what comes next.
+ * Writes the skeleton of a new module (#144): the folders CLAUDE.md lists, a service provider that extends
+ * ModuleServiceProvider and defines the module with its code, its routes file and a demo seeder that refuses
+ * production. It changes no existing file; it prints the lines to add elsewhere. docs/adding-a-module.md says
+ * what comes next.
  */
 class MakeModule extends Command
 {
@@ -99,44 +100,34 @@ class MakeModule extends Command
 
 namespace Modules\\{$name};
 
-use Illuminate\\Support\\Facades\\Route;
-use Illuminate\\Support\\ServiceProvider;
-use Modules\\Core\\Modules\\DemoSeeders;
 use Modules\\Core\\Modules\\ModuleDefinition;
-use Modules\\Core\\Modules\\ModuleRegistry;
+use Modules\\Core\\Modules\\ModuleServiceProvider;
 use Modules\\{$name}\\Seeders\\{$name}Seeder;
 
 /**
- * Everything the {$label} module adds to BMS. docs/adding-a-module.md lists the registries it may fill
- * here: abilities and their starter ticks, its policy and settings with their demo values, personal data,
- * menu items, page slots, leaving-user pages, stop pages and nightly jobs.
+ * Everything the {$label} module adds to BMS. ModuleServiceProvider loads its config/{$key}.php, migrations,
+ * views, components and routes; docs/adding-a-module.md lists the methods to answer here: abilities(),
+ * policies(), settings(), demoValues(), personalData(), consoleCommands(), schedule() and bootModule() for
+ * menu items, page slots, leaving-user pages and stop pages.
  */
-class {$name}ServiceProvider extends ServiceProvider
+class {$name}ServiceProvider extends ModuleServiceProvider
 {
-    public function register(): void
-    {
-        // The module's technical settings, read as config('{$key}.<key>') (#148).
-        \$this->mergeConfigFrom(__DIR__.'/config/{$key}.php', '{$key}');
-    }
+    public const KEY = '{$key}';
 
-    public function boot(): void
+    protected function definition(): ModuleDefinition
     {
-        \$this->app->make(ModuleRegistry::class)->define(new ModuleDefinition(
-            key: '{$key}',
+        return new ModuleDefinition(
+            key: self::KEY,
             name: '{$label}',
             description: 'What the module is for, in one line',
             owns: [],
             code: '{$code}',
-        ));
+        );
+    }
 
-        \$this->app->make(DemoSeeders::class)->add({$name}Seeder::class);
-
-        \$this->loadMigrationsFrom(__DIR__.'/database/migrations');
-        \$this->loadViewsFrom(__DIR__.'/resources/views', '{$key}');
-
-        if (! \$this->app->routesAreCached()) {
-            Route::middleware('web')->group(__DIR__.'/routes/web.php');
-        }
+    protected function demoSeeder(): string
+    {
+        return {$name}Seeder::class;
     }
 }
 
@@ -152,8 +143,9 @@ PHP;
 
 use Illuminate\\Support\\Facades\\Route;
 
-// The {$key} module's pages, all under /{$path}/ (CLAUDE.md, "Persistent names"). They close while it is switched off.
-Route::middleware(['auth', 'module:{$key}'])->group(function () {
+// The {$key} module's pages, all under /{$path}/ (CLAUDE.md, "Persistent names"). Its provider loads this file
+// behind `web` and `module:{$key}`, so they close while it is switched off.
+Route::middleware('auth')->group(function () {
     // Route::get('/{$path}', ...)->name('{$code}.index');   // every route is named "<code>.<name>" (#223)
 });
 

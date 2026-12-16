@@ -5,11 +5,13 @@ namespace Modules\Core\Modules;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Facades\Auth;
 use InvalidArgumentException;
+use LogicException;
 use Modules\Core\Events\ModuleSwitched;
 use Modules\Core\Models\ModuleSwitch;
 
 /**
- * Knows which modules exist and whether each is switched on. A module with no switch row is on.
+ * Knows which modules exist and whether each is switched on. A module with no switch row is on; Core and
+ * Register (`switchable: false`) are always on. A key nobody defined is a mistake and throws (#137).
  * The definitions live here, in a singleton; the switch states are read through ModuleStates,
  * which is scoped to one request or job (#147).
  */
@@ -22,19 +24,46 @@ class ModuleRegistry
 
     public function define(ModuleDefinition $definition): void
     {
+        if (isset($this->definitions[$definition->key])) {
+            throw new LogicException("The module '{$definition->key}' is already defined.");
+        }
+        foreach ($this->definitions as $other) {
+            if ($other->code() === $definition->code()) {
+                throw new LogicException("The module '{$definition->key}' takes the code '{$definition->code()}' of '{$other->key}'.");
+            }
+        }
         $this->definitions[$definition->key] = $definition;
     }
 
-    /** @return array<string, ModuleDefinition> */
+    public function has(string $key): bool
+    {
+        return isset($this->definitions[$key]);
+    }
+
+    /** Throws when no module has the key: a declaration that names a module names one that exists. */
+    public function mustHave(string $key, string $what): void
+    {
+        if (! $this->has($key)) {
+            throw new LogicException("{$what} names the module '{$key}', which is not defined.");
+        }
+    }
+
+    /** @return array<string, ModuleDefinition> every module, Core and Register included, in the providers' order */
     public function all(): array
     {
         return $this->definitions;
     }
 
-    /** True for a key nobody defined, so checks for Core and Register are harmless. */
+    /** @return array<string, ModuleDefinition> the modules that can be switched off */
+    public function switchable(): array
+    {
+        return array_filter($this->definitions, fn (ModuleDefinition $d) => $d->switchable);
+    }
+
     public function isOn(string $key): bool
     {
-        if (! isset($this->definitions[$key])) {
+        $definition = $this->definitions[$key] ?? throw new LogicException("There is no module '{$key}'.");
+        if (! $definition->switchable) {
             return true;
         }
 
@@ -44,6 +73,9 @@ class ModuleRegistry
     public function switchTo(string $key, bool $on, string $note): ModuleSwitch
     {
         $definition = $this->definitions[$key] ?? throw new InvalidArgumentException("There is no module \"{$key}\".");
+        if (! $definition->switchable) {
+            throw new InvalidArgumentException("{$definition->name} is always on.");
+        }
         $note = trim($note);
         if ($note === '') {
             throw new InvalidArgumentException('Say why the module is being switched.');

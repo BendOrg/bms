@@ -22,9 +22,11 @@ class ModulesController extends Controller
 
         $history = ModuleSwitch::query()->orderByDesc('id')->paginate(50);
         $people = Contact::query()->whereIn('id', $history->getCollection()->pluck('created_by')->filter()->unique())->get()->keyBy('id');
-        $modules = $this->modules->all();
+        $modules = $this->modules->switchable();
 
         return view('core::modules.index', [
+            // Core and Register: always on, shown without a switch.
+            'always' => array_diff_key($this->modules->all(), $modules),
             'modules' => $modules,
             'on' => array_map(fn (string $key) => $this->modules->isOn($key), array_combine(array_keys($modules), array_keys($modules))),
             'history' => $history,
@@ -35,7 +37,7 @@ class ModulesController extends Controller
     public function switch(Request $request, string $key): RedirectResponse
     {
         Gate::authorize('switch-modules');
-        $definition = $this->modules->all()[$key] ?? abort(404);
+        $definition = $this->modules->switchable()[$key] ?? abort(404);
 
         $data = $request->validate([
             'state' => ['required', 'in:on,off'],

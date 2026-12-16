@@ -23,10 +23,10 @@ function addLine(string $key, string $value, string $from): PolicyVersion
 
 beforeEach(function () {
     app(SettingRegistry::class)->define(
-        new SettingDefinition('wh.rate_dollars', 'wh', 'Rate in dollars', 'money', policy: 'work-contributions'),
-        new SettingDefinition('wh.start_months', 'wh', 'Start months', 'months', policy: 'work-contributions'),
-        new SettingDefinition('wh.sharing', 'wh', 'Share hours', 'yesno', policy: 'work-contributions'),
-        new SettingDefinition('wh.age_max', 'wh', 'Upper age', 'number', policy: 'work-contributions'),
+        new SettingDefinition('wh.rate_dollars', 'workhours', 'Rate in dollars', 'money', policy: 'work-contributions'),
+        new SettingDefinition('wh.start_months', 'workhours', 'Start months', 'months', policy: 'work-contributions'),
+        new SettingDefinition('wh.sharing', 'workhours', 'Share hours', 'yesno', policy: 'work-contributions'),
+        new SettingDefinition('wh.age_max', 'workhours', 'Upper age', 'number', policy: 'work-contributions'),
     );
     $this->settings = app(PolicySettings::class);
 });

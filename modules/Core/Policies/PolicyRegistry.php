@@ -4,7 +4,9 @@ namespace Modules\Core\Policies;
 
 use Illuminate\Database\UniqueConstraintViolationException;
 use InvalidArgumentException;
+use LogicException;
 use Modules\Core\Models\Policy;
+use Modules\Core\Modules\ModuleRegistry;
 
 /**
  * The settings policies that the modules declare in their service providers. row() makes a policy's
@@ -16,9 +18,16 @@ class PolicyRegistry
     /** @var array<string, PolicyDefinition> */
     private array $definitions = [];
 
+    public function __construct(private readonly ModuleRegistry $modules) {}
+
+    /** Throws on a key declared already and on a module nobody defined (#137). */
     public function declare(PolicyDefinition ...$definitions): void
     {
         foreach ($definitions as $definition) {
+            if (isset($this->definitions[$definition->key])) {
+                throw new LogicException("The policy '{$definition->key}' is already declared.");
+            }
+            $this->modules->mustHave($definition->module, "The policy '{$definition->key}'");
             $this->definitions[$definition->key] = $definition;
         }
     }
