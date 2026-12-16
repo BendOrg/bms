@@ -182,7 +182,7 @@ Production:
 * * * * * cd ~/bms-production.bend.org.au/current && /usr/local/bin/ea-php83 artisan schedule:run >> /dev/null 2>&1
 ```
 
-The nightly jobs run at 00:15 (`wh:mint-periods`), 01:10 (`register:leavers`), 01:30 (`core:finish-removals`) and 04:30 (`bms:backup`), Sydney time. We keep them out of 02:00 to 03:59: the night daylight saving ends, 02:00 to 03:00 happens twice, and the night it starts that hour is skipped, so a job there may run twice or late. A new nightly job goes outside those hours too, and must do no harm if it runs twice. Each one holds a lock for up to two hours, so it never runs twice at once. At 00:45 `queue:prune-failed` drops failed queue jobs older than a week (`failed_jobs_keep_hours`), so a forgot mail that could not be sent does not keep its address for long.
+The nightly jobs run at 00:15 (`wh:mint-periods`), 01:10 (`register:leavers`), 01:30 (`core:finish-removals`) and 04:30 (`bms:backup`), Sydney time. We keep them out of 02:00 to 03:59: the night daylight saving ends, 02:00 to 03:00 happens twice, and the night it starts that hour is skipped, so a job there may run twice or late. A new nightly job goes outside those hours too, and must do no harm if it runs twice. Each module schedules its own jobs from its service provider with `NightlyJobs::add()`, which adds the lock, the failure mail and the module switch: a switched-off module's jobs do not run. Each one holds a lock for up to two hours, so it never runs twice at once. At 00:45 `queue:prune-failed` drops failed queue jobs older than a week (`failed_jobs_keep_hours`), so a forgot mail that could not be sent does not keep its address for long.
 
 The same cron job sends the "Forgot your password?" mail. The page puts a job on the database queue (`QUEUE_CONNECTION=database`, the default) and answers at once, so that the response takes the same time whether or not the email has a log-in. Every minute the scheduler runs `queue:work --stop-when-empty`, which makes the link and sends the mail. A forgot mail therefore arrives up to about a minute after the request, and if the cron job does not run, no forgot mail goes out. The work-hours mails (a new task or board job for the convenors, a declined task, a claimed board job) wait on the same queue, one job per recipient, so nobody's request waits on the mail server; one that cannot be sent is written to the audit trail (`task_mail_failed`, `board_mail_failed`). Invitations and the other notices are still sent straight away. The mailer gives up on a mail server that does not answer within `MAIL_TIMEOUT` seconds (20 when unset).
 
@@ -378,9 +378,21 @@ The full content security policy (scripts, styles and frames from the site itsel
 
 A new installation starts with every module on. A system admin or anyone in a group that may switch modules (Finance Team) switches an optional module (work hours today) off or on under Admin, then Modules (`/modules`), with a short note such as the general meeting's decision. Core and Register are always on.
 
-Switching a module off hides it everywhere: its pages answer "not found", and its menu entry, permissions, policy settings and the parts other pages show for it disappear. Nothing is deleted. Switching it back on shows everything again as it was, records made before the switch included. Every switch is a new row in `module_switches` and an entry in the audit trail; rows are never edited.
+Switching a module off hides it everywhere: its pages answer "not found", and its menu entries, permissions, policy settings and the parts other pages show for it disappear, and its nightly jobs stop running. Nothing is deleted. Removing a person's data still covers a switched-off module's records. A module that another one stands on cannot be switched off while that one is on; the Modules page says which to switch off first. Switching it back on shows everything again as it was, records made before the switch included. Every switch is a new row in `module_switches` and an entry in the audit trail; rows are never edited.
 
 The deploy runs the `module_switches` migration; no setting or seeder is needed, because a module with no switch row is on.
+
+### A new module's abilities
+
+A module declares its abilities in its own code, so a release that brings a new module (or a new ability) needs no migration for them: they appear on the Access groups page at once. But only a new site's starter groups get ticks when they are made, and an existing group is never changed by a deploy. So after such a release nobody but a system admin has the new abilities, and the new pages look empty to everyone else.
+
+After deploying it, run over SSH:
+
+```
+$PHP current/artisan bms:unheld-abilities
+```
+
+It lists every ability no current access group holds, with its module and the starter groups that would hold it on a new site, and changes nothing. A system admin then ticks each one for the right groups under Admin, Access groups; each tick is audited. BMS never ticks an ability for a group by itself: granting stays a system admin's decision. Running the command again is harmless; once everything is ticked it says so.
 
 ## Policies
 

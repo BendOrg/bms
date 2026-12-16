@@ -2,8 +2,8 @@
 @section('title', 'Work-hours summary '.$period->label())
 @section('content')
     @php
-        $number = fn (float $value) => \Modules\WorkHours\Entries\RecordEntry::number($value);
-        $money = fn (float $value) => '$'.number_format($value, 2);
+        $number = \Modules\WorkHours\Entries\Hours::format(...);
+        $money = \Modules\WorkHours\Entries\Hours::money(...);
     @endphp
 
     @include('workhours::reports.print-header', ['heading' => 'summary', 'period' => $period, 'settingsInForce' => $settingsInForce])

@@ -52,7 +52,7 @@ it('seeds an accepted version of each settings policy, and leaves the register a
         $version = Policy::query()->where('key', $key)->sole()->versions()->sole();
         expect($version->status)->toBe(PolicyVersion::ACCEPTED)
             ->and($version->in_effect_from->toDateString())->toBe('2016-07-01')
-            ->and($version->values())->toBe(PolicySeeding::VALUES[$key]);
+            ->and($version->values())->toBe(PolicySeeding::values($key));
     }
     // The Electricity Agreement comes only with the demo data.
     expect(Policy::query()->where('kind', Policy::DOCUMENT)->count())->toBe(0);

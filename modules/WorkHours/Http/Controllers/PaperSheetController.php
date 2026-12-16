@@ -4,28 +4,29 @@ namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
-use Closure;
-use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Api\Groups;
 use Modules\Register\Models\Group;
+use Modules\WorkHours\Entries\Hours;
+use Modules\WorkHours\Entries\PaperSheets;
 use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Entries\RecordingWindow;
+use Modules\WorkHours\Http\Requests\LogPaperSheetRequest;
+use Modules\WorkHours\Http\Requests\PaperLineRequest;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
-use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\WorkHoursRules;
-use Throwable;
+use Modules\WorkHours\Tasks\ProjectLists;
 
 /**
  * Paper sheets for residents who do not use the web: print a sheet, log the sheet when it
@@ -33,7 +34,7 @@ use Throwable;
  */
 class PaperSheetController extends Controller
 {
-    public function index()
+    public function index(): View
     {
         Gate::authorize('manage-paper-sheets');
 
@@ -51,75 +52,15 @@ class PaperSheetController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(LogPaperSheetRequest $request, PaperSheets $sheets): RedirectResponse
     {
-        Gate::authorize('manage-paper-sheets');
-
-        $data = $request->validate([
-            'contact_id' => ['required', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')->whereNull('removed_at')->whereNotIn('id', Contact::waitingRemovalIds()), function (string $attribute, mixed $value, Closure $fail) {
-                if (Contact::query()->find((int) $value)?->isOrganisation()) {
-                    $fail('A paper sheet belongs to a person, not an organisation.');
-                }
-            }],
-            'received_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
-            'hours_on_sheet' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:9999.99'],
-            'scan' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,heic', 'max:5120'],
-        ], [
-            'contact_id.required' => 'Pick the person whose sheet it is.',
-            'contact_id.exists' => 'Pick the person whose sheet it is.',
-            'received_date.required' => 'Give the day the sheet was handed in.',
-            'received_date.date_format' => 'Give the day the sheet was handed in.',
-            'received_date.before_or_equal' => 'The day it was handed in cannot be in the future.',
-            'hours_on_sheet.*' => 'Give the total hours written on the sheet, for example 7.5.',
-            'scan.mimes' => 'The scan must be a photo or image: JPEG, PNG, WebP or HEIC.',
-            'scan.max' => 'The scan must be 5 MB or smaller.',
-            'scan.file' => 'The scan did not upload; try again.',
-        ]);
-
-        // A random name on the private disk; the uploaded file's own name is never kept.
-        $scan = $request->file('scan');
-        $path = $scan !== null ? $scan->store('workhours/paper-sheets', 'local') : null;
-
-        // The year's sheets are locked and the next number taken; two saves at once can still meet on
-        // the gap lock (a deadlock, retried) or the unique ref (tried once more, with the next number) (#210).
-        $log = fn () => DB::transaction(function () use ($request, $data, $path) {
-            $year = substr($data['received_date'], 0, 4);
-            $prefix = 'P-'.$year.'-';
-            // Locks the year's sheets (and the gap after them) so two saves cannot take the same number.
-            $last = PaperSheet::query()->where('ref', 'like', $prefix.'%')->lockForUpdate()->pluck('ref')
-                ->map(fn (string $ref) => (int) substr($ref, strlen($prefix)))
-                ->max() ?? 0;
-
-            $sheet = new PaperSheet;
-            $sheet->ref = $prefix.str_pad((string) ($last + 1), 3, '0', STR_PAD_LEFT);
-            $sheet->contact_id = (int) $data['contact_id'];
-            $sheet->received_date = $data['received_date'];
-            $sheet->received_by = $request->user()->id;
-            $sheet->hours_on_sheet = (float) $data['hours_on_sheet'];
-            $sheet->status = 'to_enter';
-            $sheet->scan_path = $path;
-            $sheet->save();
-
-            return $sheet;
-        }, 2);
-
-        try {
-            try {
-                $sheet = $log();
-            } catch (UniqueConstraintViolationException) {
-                $sheet = $log();
-            }
-        } catch (Throwable $e) {
-            if ($path !== null) {
-                Storage::disk('local')->delete($path);
-            }
-            throw $e;
-        }
+        $data = $request->validated();
+        $sheet = $sheets->log($request->user(), (int) $data['contact_id'], $data['received_date'], (float) $data['hours_on_sheet'], $request->file('scan'));
 
         return redirect('/work-hours/paper/'.$sheet->id)->with('status', 'Sheet '.$sheet->ref.' is logged. Write the number on the paper sheet, then enter its lines.');
     }
 
-    public function show(PaperSheet $sheet, RecordingWindow $window, PolicySettings $settings)
+    public function show(PaperSheet $sheet, RecordingWindow $window, PolicySettings $settings): View
     {
         Gate::authorize('manage-paper-sheets');
 
@@ -127,14 +68,7 @@ class PaperSheetController extends Controller
         $rules = WorkHoursRules::forPeriod((new PeriodCalendar($settings))->containing($received), $settings);
 
         $groups = app(Groups::class)->current();
-        $projects = Project::query()
-            ->whereNull('completed_at')
-            ->whereNull('withdrawn_at')
-            ->whereIn('group_id', $groups->pluck('id'))
-            ->with(['tasks' => fn ($query) => $query->open()->orderBy('name')])
-            ->orderBy('name')
-            ->get()
-            ->groupBy('group_id');
+        $projects = ProjectLists::open($groups);
 
         $entries = Entry::query()
             ->where('paper_sheet_id', $sheet->id)
@@ -150,7 +84,7 @@ class PaperSheetController extends Controller
             'enteredTotal' => self::enteredTotal($sheet),
             'earliest' => $window->earliest($received),
             'received' => $received,
-            'maxHours' => RecordEntry::number($rules->maxHoursPerDay),
+            'maxHours' => Hours::format($rules->maxHoursPerDay),
             'groups' => $groups->filter(fn (Group $group) => $projects->has($group->id))->values(),
             'projects' => $projects,
             'people' => $this->people(),
@@ -158,25 +92,18 @@ class PaperSheetController extends Controller
         ]);
     }
 
-    public function storeLine(Request $request, PaperSheet $sheet, RecordEntry $record)
+    public function storeLine(PaperLineRequest $request, PaperSheet $sheet, RecordEntry $record): RedirectResponse
     {
-        Gate::authorize('manage-paper-sheets');
-
-        $input = $request->only(['task_id', 'project_id', 'new_task_name', 'new_task_scope', 'work_date', 'hours', 'note', 'credit_contact_id', 'not_a_double']);
-        if (($input['task_id'] ?? null) === 'new') {
-            unset($input['task_id']);
-        } else {
-            unset($input['project_id'], $input['new_task_name'], $input['new_task_scope']);
-        }
+        $input = $request->entryInput();
         $input['paper_sheet_id'] = $sheet->id;
 
         $entry = $record->handle($request->user(), $input);
 
-        return redirect('/work-hours/paper/'.$sheet->id)->with('status', 'Entered '.RecordEntry::number($entry->hours).' hours on '.$entry->work_date->format('j F Y').'.');
+        return redirect('/work-hours/paper/'.$sheet->id)->with('status', 'Entered '.Hours::format($entry->hours).' hours on '.$entry->work_date->format('j F Y').'.');
     }
 
     /** Marks the sheet entered. A total that differs from the one written on the sheet needs a reason. */
-    public function check(Request $request, PaperSheet $sheet)
+    public function check(Request $request, PaperSheet $sheet): RedirectResponse
     {
         Gate::authorize('manage-paper-sheets');
 
@@ -193,7 +120,7 @@ class PaperSheetController extends Controller
             $data = $request->validate(
                 ['difference_reason' => [$differs ? 'required' : 'nullable', 'string', 'max:255']],
                 [
-                    'difference_reason.required' => 'The lines add up to '.RecordEntry::number($entered).' hours, not the '.RecordEntry::number((float) $locked->hours_on_sheet).' written on the sheet. Say why.',
+                    'difference_reason.required' => 'The lines add up to '.Hours::format($entered).' hours, not the '.Hours::format((float) $locked->hours_on_sheet).' written on the sheet. Say why.',
                     'difference_reason.max' => 'Keep the reason to 255 characters.',
                 ],
             );
@@ -213,7 +140,7 @@ class PaperSheetController extends Controller
      * Withdraws a wrongly logged sheet with a reason. A sheet with lines that count is refused:
      * its lines are withdrawn first. The sheet row is locked, so no line can be entered meanwhile.
      */
-    public function withdraw(Request $request, PaperSheet $sheet)
+    public function withdraw(Request $request, PaperSheet $sheet): RedirectResponse
     {
         Gate::authorize('manage-paper-sheets');
 
@@ -238,7 +165,7 @@ class PaperSheetController extends Controller
     }
 
     /** A sheet to print: blank, your own, that of someone you look after, or (for those who manage sheets) anyone's. */
-    public function print(Request $request, PeriodCalendar $calendar)
+    public function print(Request $request, PeriodCalendar $calendar): View
     {
         $user = $request->user();
         $person = null;

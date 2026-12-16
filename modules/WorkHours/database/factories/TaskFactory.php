@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Tasks\TaskStatus;
 
 class TaskFactory extends Factory
 {
@@ -16,7 +17,7 @@ class TaskFactory extends Factory
         return [
             'project_id' => Project::factory(),
             'name' => 'Made-up task '.fake()->unique()->word(),
-            'status' => 'listed',
+            'status' => TaskStatus::Listed,
             'is_board' => false,
             'added_by' => Contact::factory(),
             'approved_by' => Contact::factory(),
@@ -27,7 +28,7 @@ class TaskFactory extends Factory
     public function approved(): static
     {
         return $this->state(fn () => [
-            'status' => 'listed',
+            'status' => TaskStatus::Listed,
             'approved_by' => Contact::factory(),
             'approved_at' => now(),
         ]);
@@ -36,7 +37,7 @@ class TaskFactory extends Factory
     public function declined(): static
     {
         return $this->state(fn () => [
-            'status' => 'declined',
+            'status' => TaskStatus::Declined,
             'approved_by' => null,
             'approved_at' => null,
             'declined_by' => Contact::factory(),
@@ -47,7 +48,7 @@ class TaskFactory extends Factory
     public function closed(): static
     {
         return $this->state(fn () => [
-            'status' => 'closed',
+            'status' => TaskStatus::Closed,
             'closed_by' => Contact::factory(),
             'closed_at' => now(),
         ]);

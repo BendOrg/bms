@@ -120,3 +120,34 @@ arch('Core never uses Work hours')
 arch('Core never uses Register')
     ->expect('Modules\Core')
     ->not->toUse('Modules\Register');
+
+/*
+ * The shared files name no module but Core (#134, #135). A module adds its menu entries, middleware, nightly
+ * jobs and stop pages from its own service provider; bootstrap/providers.php alone lists the providers.
+ */
+it('keeps bootstrap/app.php and the app routes free of module classes', function () {
+    $found = [];
+    foreach (['bootstrap/app.php', ...SourceScan::files(['routes'])] as $file) {
+        $found = [...$found, ...SourceScan::grep($file, '/Modules\\\\/', keepStrings: true)];
+    }
+
+    expect($found)->toBe([], 'Register the module\'s middleware, schedule and exceptions from its service provider.');
+});
+
+it('keeps the app\'s own code and views to Core', function () {
+    $found = [];
+    foreach (SourceScan::files(['app', 'resources/views']) as $file) {
+        $found = [...$found, ...SourceScan::grep($file, '/Modules\\\\(?!Core\\\\)\w+/', keepStrings: true)];
+    }
+
+    expect($found)->toBe([], 'The layout and the app name no module but Core: use the Menu, PageSlots or StopPages registries.');
+});
+
+it('runs no model query in the shared views', function () {
+    $found = [];
+    foreach (SourceScan::files(['resources/views']) as $file) {
+        $found = [...$found, ...SourceScan::grep($file, '/::query\s*\(/', keepStrings: true)];
+    }
+
+    expect($found)->toBe([], 'A menu badge is a count closure on its MenuItem, added by the module that owns it.');
+});

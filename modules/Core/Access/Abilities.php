@@ -3,7 +3,8 @@
 namespace Modules\Core\Access;
 
 /**
- * Core's abilities. Which access groups hold them is kept in BMS, not here.
+ * Core's abilities. Which access groups hold them is kept in BMS, not here; the starter ticks only say
+ * which of the starter groups hold them when a new BMS makes its groups.
  */
 class Abilities
 {
@@ -24,5 +25,21 @@ class Abilities
             new AbilityDefinition('view-removals', 'core', 'See the removal requests', 'See the requests to remove people\'s data and where each stands.', false),
             new AbilityDefinition('edit-my-details', 'core', 'Change my own details', 'Change one\'s own details, groups and stays on My details, and those of a person one looks after.', true, selfService: true),
         );
+
+        $registry->starterTicks([
+            'view-audit' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::AUDITORS],
+            'view-modules' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::AUDITORS],
+            'switch-modules' => [StarterGroups::FINANCE],
+            'see-policies' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::AUDITORS, StarterGroups::ADMIN],
+            'draft-policies' => [StarterGroups::FINANCE],
+            'review-policies' => [StarterGroups::ADMIN, StarterGroups::FINANCE],
+            'manage-ip-blocks' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
+            'view-access-groups' => [StarterGroups::FINANCE, StarterGroups::ADMIN, StarterGroups::BOOKKEEPERS, StarterGroups::AUDITORS],
+            'manage-group-members' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
+            'edit-my-details' => StarterGroups::TAKING_PART,
+            'remove-personal-data' => [StarterGroups::ADMIN],
+            'confirm-bills-settled' => [StarterGroups::FINANCE],
+            'view-removals' => [StarterGroups::ADMIN, StarterGroups::FINANCE, StarterGroups::AUDITORS],
+        ]);
     }
 }
