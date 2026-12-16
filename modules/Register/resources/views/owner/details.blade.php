@@ -54,13 +54,7 @@
                     <option value="{{ $role }}" @selected(($input['role'] ?? '') === $role)>{{ \Modules\Register\Models\Occupancy::ROLES[$role] }}</option>
                 @endforeach
             </x-input>
-            @if ($roleHelp !== null)
-                <ul class="-mt-2 flex flex-col gap-1">
-                    @foreach ($roleHelp as $role => $text)
-                        <li class="text-sm text-bend-soft">(i) {{ \Modules\Register\Models\Occupancy::ROLES[$role] }}: {{ $text }}</li>
-                    @endforeach
-                </ul>
-            @endif
+            @pageSlot('register.owner-move-in.roles', ['roles' => \Modules\Register\Http\Controllers\OwnerTenancyController::OWNER_ROLES, 'movedIn' => $input['moved_in'] ?? $today])
 
             <div class="flex flex-wrap gap-2">
                 <x-input label="Moving-in date" type="date" name="moved_in" required :value="$input['moved_in'] ?? $today" :max="$latest" />

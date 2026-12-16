@@ -1,10 +1,10 @@
 <?php
 
-namespace Modules\Register\Database\Factories;
+namespace Modules\WorkHours\Database\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\LotOwner;
+use Modules\WorkHours\Models\CurrencyChoice;
 
 /**
  * @extends Factory<CurrencyChoice>

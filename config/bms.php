@@ -31,6 +31,8 @@ return [
     // Failed queue jobs (a forgot mail that could not be sent, with its address) are pruned after this many hours.
     'failed_jobs_keep_hours' => 168,
     'backup_keep_days' => 30,
+    // The Admin pages warn when no backup has succeeded for this many hours: a night missed, with time to spare (#236).
+    'backup_warn_after_hours' => 36,
     // BACKUP_DIR only for the backup-and-restore check (scripts/test-backup-restore.sh); leave it unset on the servers.
     'backup_dir' => env('BACKUP_DIR', storage_path('backups')),
     // The uploaded files (policy PDFs, paper sheets, board photos) go into a tar next to each dump (#233).

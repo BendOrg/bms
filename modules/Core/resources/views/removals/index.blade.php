@@ -15,7 +15,7 @@
                     @php $person = $removal->contact; @endphp
                     <tr>
                         <td>#{{ $removal->id }}</td>
-                        <td><a href="/contacts/{{ $person->id }}">{{ $person->name }}</a></td>
+                        <td><a href="{{ route('contacts.show', $person->id, false) }}">{{ $person->name }}</a></td>
                         <td>{{ ucfirst($removal->status) }}@if ($removal->status === 'waiting' && $removal->roll_until) <span class="text-bend-soft">(roll kept until {{ $removal->roll_until->format('j M Y') }})</span>@endif</td>
                         <td>{{ \Modules\Core\Models\RemovalRequest::HOW[$removal->asked_how] ?? $removal->asked_how }}, {{ $removal->asked_at->timezone(config('app.timezone'))->format('j M Y') }}</td>
                         <td>

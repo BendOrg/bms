@@ -8,8 +8,8 @@ use Illuminate\Mail\Mailable;
 use Modules\Core\Access\Access;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
+use Modules\Register\Api\Groups;
 use Modules\Register\Models\Group;
-use Modules\Register\Models\GroupMembership;
 use Modules\WorkHours\Mail\SendWorkHoursMail;
 use Modules\WorkHours\Mail\TaskAdded;
 use Modules\WorkHours\Mail\TaskDeclined;
@@ -30,11 +30,7 @@ class TaskNotifier
      */
     public function recipients(Group $group, Contact $except): Collection
     {
-        $convenors = GroupMembership::query()
-            ->select('contact_id')
-            ->where('group_id', $group->id)
-            ->where('group_role', 'convenor')
-            ->whereNull('withdrawn_at');
+        $convenors = app(Groups::class)->convenorIds($group);
 
         $users = $this->reachable()
             ->whereIn('id', $convenors)

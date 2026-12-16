@@ -44,11 +44,8 @@
     </div>
     </x-collapsible-section>
 
-    @if ($vacantShare)
-        <dl class="mb-3">
-            <x-fact label="Work hours, vacant lot share">{{ $hoursPeriod->label() }}, so far: {{ $vacantShare->summary() }}</x-fact>
-        </dl>
-    @endif
+    {{-- Other modules' facts about the whole lot (Work hours: the vacant lot share). --}}
+    @pageSlot('register.lot', ['lot' => $lot])
 
     @foreach ($households as $household)
         @php

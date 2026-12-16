@@ -7,30 +7,25 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
 
 /**
- * What the removal section of a contact's page shows: the open request, what stops it now, and what is
- * wiped at once and what waits (#76). The Register's contact page uses it.
+ * What the removal section of a contact's page shows (the view core::removals._panel): the open request, what
+ * stops it now, and what is wiped at once and what waits. The page that shows a contact includes the view with it.
  */
-class RemovalPanel
+final class RemovalPanel
 {
-    public function __construct(private readonly PersonalDataRegistry $registry) {}
-
-    /**
-     * Null when the viewer may not act on removals.
-     *
-     * @return array{request: ?RemovalRequest, blockers: mixed, waits: bool, canConfirm: bool}|null
-     */
-    public function for(Contact $person, Contact $viewer): ?array
+    /** @return array<string, mixed>|null null when the viewer may not act on removals */
+    public static function for(Contact $person, Contact $viewer): ?array
     {
         if (! Gate::forUser($viewer)->allows('remove-personal-data')) {
             return null;
         }
+        $registry = app(PersonalDataRegistry::class);
         $request = RemovalRequest::query()->where('contact_id', $person->id)->whereIn('status', RemovalRequest::OPEN)->first();
-        $everOnRoll = $this->registry->onRoll($person) || $this->registry->leftRollOn($person) !== null;
+        $everOnRoll = $registry->onRoll($person) || $registry->leftRollOn($person) !== null;
 
         return [
             'request' => $request,
-            'blockers' => $this->registry->blockers($person),
-            'waits' => $everOnRoll || $this->registry->hadBills($person),
+            'blockers' => $registry->blockers($person),
+            'waits' => $everOnRoll || $registry->hadBills($person),
             'canConfirm' => $request !== null && $request->status === RemovalRequest::PREPARED && (int) $request->prepared_by !== $viewer->id,
         ];
     }

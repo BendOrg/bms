@@ -41,10 +41,12 @@
                         <option value="{{ $key }}" @selected($selectedRole === $key)>{{ $label }}</option>
                     @endforeach
                 </x-input>
-                @if ($roleHelp !== null)
-                    @include('register::partials.role-help', ['text' => $roleHelp, 'missing' => false])
-                @else
+                {{-- The help beside the role (Work hours: whether it owes hours); the form asks /register/role-help again on a change. --}}
+                @php($roleHelp = app(\Modules\Core\Pages\PageSlots::class)->render('register.move-in.role', ['role' => $selectedRole, 'movedIn' => old('moved_in')]))
+                @if ($roleHelp->isEmpty())
                     <span id="role-help"></span>
+                @else
+                    {{ $roleHelp }}
                 @endif
             </div>
 

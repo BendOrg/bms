@@ -3,13 +3,10 @@
 namespace Modules\WorkHours\Reports;
 
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
-use Modules\Register\Models\Household;
-use Modules\Register\Models\LotOwner;
-use Modules\Register\Models\Occupancy;
+use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Obligations\Facts\LotFact;
 use Modules\WorkHours\Obligations\Facts\OwnershipFact;
 use Modules\WorkHours\Obligations\ObligationCalculator;
@@ -34,6 +31,7 @@ class HouseholdHours
         private readonly PeriodCalendar $calendar,
         private readonly PeriodFactsReader $reader,
         private readonly PolicySettings $settings,
+        private readonly RegisterReader $register,
     ) {}
 
     /** @return list<HouseholdFigures> in lot order, each lot's households by label, its vacant share last */
@@ -100,7 +98,7 @@ class HouseholdHours
         }
 
         $householdIds = array_merge([], ...array_map(fn (array $shown): array => array_column($shown['households'], 'id'), $shownLots));
-        $labels = $householdIds === [] ? [] : Household::query()->whereIn('id', $householdIds)->pluck('label', 'id')->all();
+        $labels = $this->register->householdLabels($householdIds);
         $label = fn (int $householdId): string => (string) ($labels[$householdId] ?? '');
 
         $figures = [];
@@ -140,28 +138,17 @@ class HouseholdHours
         if (! $ownOnly && Gate::forUser($viewer)->allows('view-wh-reports')) {
             return true;
         }
-        $start = $period->start->toDateString();
-        $end = $period->end->toDateString();
+        if ($this->register->ownershipsBetween($period->start, $period->end, [$lotId], $viewer->id) !== []) {
+            return true;
+        }
+        $lotHouseholds = $this->register->households([$lotId]);
+        foreach ($this->register->homesBetween($viewer->id, $period->start, $period->end) as $home) {
+            if (isset($lotHouseholds[$home->householdId])) {
+                return true;
+            }
+        }
 
-        return LotOwner::current()->where('lot_id', $lotId)->where('contact_id', $viewer->id)
-            ->where('owned_from', '<=', $end)
-            ->where(fn (Builder $q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $start))
-            ->exists()
-            || $this->homesIn($period, $viewer->id)
-                ->whereIn('household_id', Household::current()->where('lot_id', $lotId)->select('id'))
-                ->exists();
-    }
-
-    /**
-     * The person's homes (not a stay, by Occupancy's one rule) that overlap the period.
-     *
-     * @return Builder<Occupancy>
-     */
-    private function homesIn(Period $period, int $personId): Builder
-    {
-        return Occupancy::current()->homes()->where('contact_id', $personId)
-            ->where('moved_in', '<=', $period->end->toDateString())
-            ->where(fn (Builder $q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $period->start->toDateString()));
+        return false;
     }
 
     /** @return array<int, true> the lots the person owned at some point in the period */
@@ -179,7 +166,7 @@ class HouseholdHours
     }
 
     /**
-     * The households the person made their home in at some point in the period: not a stay, as Occupancy::isStay()
+     * The households the person made their home in at some point in the period: not a stay, as the register
      * decides, so an "other" with an expected end is a stay too. Read from the register rather than the facts, which
      * do not carry the expected end; only households in the facts can be shown, so a withdrawn one adds nothing.
      *
@@ -188,8 +175,8 @@ class HouseholdHours
     private function homes(PeriodFacts $facts, int $personId): array
     {
         $homes = [];
-        foreach ($this->homesIn($facts->period, $personId)->pluck('household_id') as $householdId) {
-            $homes[(int) $householdId] = true;
+        foreach ($this->register->homesBetween($personId, $facts->period->start, $facts->period->end) as $home) {
+            $homes[$home->householdId] = true;
         }
 
         return $homes;

@@ -823,21 +823,9 @@ parameters:
 			path: modules/Register/Http/Controllers/OwnerTenancyController.php
 
 		-
-			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/Register/Http/Controllers/OwnershipController.php
-
-		-
-			message: '#^Cannot call method format\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 2
-			path: modules/Register/Http/Controllers/OwnershipController.php
-
-		-
 			message: '#^Cannot call method toDateString\(\) on string\.$#'
 			identifier: method.nonObject
-			count: 2
+			count: 1
 			path: modules/Register/Http/Controllers/OwnershipController.php
 
 		-
@@ -929,30 +917,6 @@ parameters:
 			identifier: isset.property
 			count: 1
 			path: modules/Register/Models/CarerLink.php
-
-		-
-			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Register\\Models\\CurrencyChoice\) and ''auditPersonOwner'' will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: modules/Register/Models/CurrencyChoice.php
-
-		-
-			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Register\\Models\\CurrencyChoice\) and ''auditModule'' will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: modules/Register/Models/CurrencyChoice.php
-
-		-
-			message: '#^Method Modules\\Register\\Models\\CurrencyChoice\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Register\\Models\\CurrencyChoice\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
-			identifier: return.type
-			count: 1
-			path: modules/Register/Models/CurrencyChoice.php
-
-		-
-			message: '#^Property Modules\\Register\\Models\\CurrencyChoice\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
-			identifier: isset.property
-			count: 1
-			path: modules/Register/Models/CurrencyChoice.php
 
 		-
 			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Register\\Models\\ElectricityAgreement\) and ''auditPersonOwner'' will always evaluate to true\.$#'
@@ -1561,6 +1525,18 @@ parameters:
 			path: modules/WorkHours/Http/Controllers/BoardController.php
 
 		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Http/Controllers/CurrencyChoiceController.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/WorkHours/Http/Controllers/CurrencyChoiceController.php
+
+		-
 			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\Exemption\:\:\$withdrawn_at\.$#'
 			identifier: property.notFound
 			count: 1
@@ -1781,6 +1757,30 @@ parameters:
 			identifier: isset.property
 			count: 1
 			path: modules/WorkHours/Models/BoardJob.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\WorkHours\\Models\\CurrencyChoice\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/WorkHours/Models/CurrencyChoice.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\WorkHours\\Models\\CurrencyChoice\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/WorkHours/Models/CurrencyChoice.php
+
+		-
+			message: '#^Method Modules\\WorkHours\\Models\\CurrencyChoice\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\WorkHours\\Models\\CurrencyChoice\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/WorkHours/Models/CurrencyChoice.php
+
+		-
+			message: '#^Property Modules\\WorkHours\\Models\\CurrencyChoice\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/WorkHours/Models/CurrencyChoice.php
 
 		-
 			message: '#^Call to function method_exists\(\) with \$this\(Modules\\WorkHours\\Models\\Entry\) and ''auditPersonOwner'' will always evaluate to true\.$#'
@@ -2055,25 +2055,13 @@ parameters:
 		-
 			message: '#^Cannot call method toDateString\(\) on string\.$#'
 			identifier: method.nonObject
-			count: 2
+			count: 1
 			path: modules/WorkHours/Obligations/PeriodFactsReader.php
 
 		-
 			message: '#^Parameter \#1 \$date of method Modules\\WorkHours\\Obligations\\PeriodFactsReader\:\:day\(\) expects Carbon\\CarbonInterface\|null, string given\.$#'
 			identifier: argument.type
-			count: 4
-			path: modules/WorkHours/Obligations/PeriodFactsReader.php
-
-		-
-			message: '#^Parameter \#1 \$firstDayGone of method Modules\\WorkHours\\Obligations\\PeriodFactsReader\:\:lastDay\(\) expects Carbon\\CarbonInterface\|null, string\|null given\.$#'
-			identifier: argument.type
 			count: 2
-			path: modules/WorkHours/Obligations/PeriodFactsReader.php
-
-		-
-			message: '#^Using nullsafe method call on non\-nullable type Carbon\\CarbonImmutable\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
 			path: modules/WorkHours/Obligations/PeriodFactsReader.php
 
 		-
@@ -2085,7 +2073,7 @@ parameters:
 		-
 			message: '#^Cannot call method toDateString\(\) on string\.$#'
 			identifier: method.nonObject
-			count: 3
+			count: 1
 			path: modules/WorkHours/Privacy/WorkHoursPersonalData.php
 
 		-

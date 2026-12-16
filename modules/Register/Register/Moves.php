@@ -10,8 +10,6 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
-use Modules\Core\Modules\ModuleRegistry;
-use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\HouseholdAgent;
@@ -34,7 +32,7 @@ class Moves
      */
     public function moveIn(Household $household, array $data, bool $moveOutElsewhere): array
     {
-        // Moving in is stopped, never defaulted, when the setting behind the role help is missing.
+        // Moving in is stopped, never defaulted, when another module's setting for the date is missing.
         if (($error = $this->settingErrorFor($data['moved_in'])) !== null) {
             throw ValidationException::withMessages(['setting' => $error]);
         }
@@ -153,20 +151,10 @@ class Moves
         }, 3);
     }
 
-    /** Why a move-in on this date cannot go ahead: the setting behind the role help is missing. Null while work hours is off. */
+    /** Why a move-in on this date cannot go ahead, as another module sees it (MoveInChecks); null when nothing stops it. */
     public function settingErrorFor(string $movedIn): ?string
     {
-        if (! app(ModuleRegistry::class)->isOn('workhours')) {
-            return null;
-        }
-
-        try {
-            setting('wh.roles_owing', RoleHelp::dayFor($this->day($movedIn)));
-
-            return null;
-        } catch (MissingPolicySetting $e) {
-            return $e->getMessage();
-        }
+        return app(MoveInChecks::class)->problemOn($this->day($movedIn));
     }
 
     /** A move-in may be typed ahead, but at most a year ahead: further than that is a typo in the year. */

@@ -7,11 +7,9 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use InvalidArgumentException;
 use Modules\Core\Models\Contact;
-use Modules\Register\Models\CurrencyChoice;
-use Modules\Register\Models\Household;
-use Modules\Register\Models\Lot;
-use Modules\Register\Models\LotOwner;
-use Modules\Register\Models\Occupancy;
+use Modules\Register\Api\OwnershipRecord;
+use Modules\Register\Api\RegisterReader;
+use Modules\WorkHours\Models\CurrencyChoice;
 use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Obligations\Facts\ExemptionFact;
 use Modules\WorkHours\Obligations\Facts\LotFact;
@@ -26,6 +24,8 @@ use Modules\WorkHours\Reports\PeriodEntries;
  */
 final class PeriodFactsReader
 {
+    public function __construct(private readonly RegisterReader $register = new RegisterReader) {}
+
     public function read(Period $p, PeriodCalendar $calendar): PeriodFacts
     {
         $expected = $calendar->containing($p->start);
@@ -36,26 +36,14 @@ final class PeriodFactsReader
         $start = $p->start->toDateString();
         $end = $p->end->toDateString();
 
-        $lots = Lot::current()->get()
-            ->sort(fn (Lot $a, Lot $b): int => strnatcmp($a->lot_no, $b->lot_no) ?: $a->id <=> $b->id);
-        $lotIds = $lots->pluck('id')->all();
+        $lots = $this->register->lots();
+        $lotIds = array_map(fn ($lot) => $lot->id, $lots);
 
-        $households = Household::current()->whereIn('lot_id', $lotIds)->get()->keyBy('id');
+        $households = $this->register->households($lotIds);
 
-        // moved_out and owned_to are the first day no longer there, so they overlap when after the start.
-        $occupancies = Occupancy::current()
-            ->whereIn('household_id', $households->keys()->all())
-            ->where('moved_in', '<=', $end)
-            ->where(fn (Builder $q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $start))
-            ->orderBy('contact_id')->orderBy('moved_in')->orderBy('id')
-            ->get();
-
-        $owners = LotOwner::current()
-            ->whereIn('lot_id', $lotIds)
-            ->where('owned_from', '<=', $end)
-            ->where(fn (Builder $q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $start))
-            ->orderBy('lot_id')->orderBy('owned_from')->orderBy('id')
-            ->get();
+        // The register gives each stay and ownership with its last day.
+        $occupancies = collect($this->register->staysBetween($p->start, $p->end, array_keys($households)));
+        $owners = collect($this->register->ownershipsBetween($p->start, $p->end, $lotIds));
 
         // to_date is the last day of the exemption.
         $exemptions = Exemption::current()
@@ -69,8 +57,8 @@ final class PeriodFactsReader
             ->orderBy('id')
             ->get();
 
-        $personIds = $occupancies->pluck('contact_id')
-            ->merge($owners->pluck('contact_id'))
+        $personIds = $occupancies->pluck('contactId')
+            ->merge($owners->pluck('contactId'))
             ->merge($exemptions->pluck('contact_id'))
             ->merge($entries->pluck('credit_contact_id'))
             ->unique()->values()->all();
@@ -84,7 +72,7 @@ final class PeriodFactsReader
         $lotFacts = [];
         foreach ($lots as $lot) {
             // Hours belong to people, so no household is left out of the count (ruling of 16 Dec 2026).
-            $lotFacts[$lot->id] = new LotFact($lot->id, $lot->lot_no, $households->where('lot_id', $lot->id)->count());
+            $lotFacts[$lot->id] = new LotFact($lot->id, $lot->lotNo, count(array_filter($households, fn ($h) => $h->lotId === $lot->id)));
         }
 
         $personFacts = [];
@@ -93,19 +81,18 @@ final class PeriodFactsReader
         }
 
         $stays = [];
-        foreach ($occupancies as $occupancy) {
-            if (! isset($personFacts[$occupancy->contact_id])) {
+        foreach ($occupancies as $stay) {
+            if (! isset($personFacts[$stay->contactId])) {
                 continue;
             }
-            $household = $households[$occupancy->household_id];
             $stays[] = new StayFact(
-                $occupancy->contact_id,
-                $household->lot_id,
-                $household->id,
-                $occupancy->role,
-                $this->day($occupancy->moved_in),
-                $this->lastDay($occupancy->moved_out),
-                (bool) $occupancy->receives_bills,
+                $stay->contactId,
+                $households[$stay->householdId]->lotId,
+                $stay->householdId,
+                $stay->role,
+                $stay->from,
+                $stay->to,
+                $stay->receivesBills,
             );
         }
 
@@ -113,8 +100,8 @@ final class PeriodFactsReader
         $choices = CurrencyChoice::current()->whereIn('lot_owner_id', $owners->pluck('id')->all())
             ->where('effective_from', '<=', $end)
             ->orderBy('effective_from')->orderBy('id')->get()->groupBy('lot_owner_id');
-        $currencyOf = function (LotOwner $owner) use ($choices, $start): ?string {
-            $on = max($start, $owner->owned_from->toDateString());
+        $currencyOf = function (OwnershipRecord $owner) use ($choices, $start): ?string {
+            $on = max($start, $owner->from->toDateString());
             $inForce = ($choices[$owner->id] ?? collect())->filter(fn (CurrencyChoice $c) => $c->effective_from->toDateString() <= $on)->last();
 
             return $inForce?->currency;
@@ -122,18 +109,18 @@ final class PeriodFactsReader
 
         $ownerships = [];
         foreach ($owners as $owner) {
-            $contact = $contacts[$owner->contact_id] ?? null;
+            $contact = $contacts[$owner->contactId] ?? null;
             if ($contact === null) {
                 continue;
             }
             $ownerships[] = new OwnershipFact(
-                $owner->lot_id,
-                $owner->contact_id,
+                $owner->lotId,
+                $owner->contactId,
                 $contact->isOrganisation(),
                 $contact->name,
-                (bool) $owner->receives_invoice,
-                $this->day($owner->owned_from),
-                $this->lastDay($owner->owned_to),
+                $owner->receivesInvoice,
+                $owner->from,
+                $owner->to,
                 $currencyOf($owner),
             );
         }
@@ -168,11 +155,5 @@ final class PeriodFactsReader
     private function day(?CarbonInterface $date): ?CarbonImmutable
     {
         return $date === null ? null : CarbonImmutable::parse($date->toDateString())->startOfDay();
-    }
-
-    /** The last day there, from the first day no longer there. */
-    private function lastDay(?CarbonInterface $firstDayGone): ?CarbonImmutable
-    {
-        return $firstDayGone === null ? null : $this->day($firstDayGone)?->subDay();
     }
 }

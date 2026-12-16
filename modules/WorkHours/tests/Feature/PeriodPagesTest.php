@@ -3,11 +3,11 @@
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
-use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Modules\WorkHours\Models\CurrencyChoice;
 use Modules\WorkHours\tests\Feature\RulesFixture;
 
 uses(RefreshDatabase::class);

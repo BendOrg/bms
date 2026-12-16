@@ -12,6 +12,7 @@ use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Contacts\Connection;
+use Modules\Register\Register\GroupMemberships;
 use UnexpectedValueException;
 
 /**
@@ -97,7 +98,7 @@ class Leavers extends Command
                     ['login' => $old->value], ['login' => LoginKind::LeavingUser->value, 'left_on' => $day]);
             }
 
-            foreach ($contact->memberships()->get() as $membership) {
+            foreach (GroupMemberships::relation($contact)->get() as $membership) {
                 $membership->withdraw('left Bend');
             }
             $contact->leaveAccessGroups('left Bend');

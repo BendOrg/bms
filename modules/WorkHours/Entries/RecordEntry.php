@@ -10,8 +10,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
-use Modules\Register\Models\CarerLink;
-use Modules\Register\Models\Occupancy;
+use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Project;
@@ -112,15 +111,9 @@ class RecordEntry
      */
     public static function countsFor(Contact $person): Collection
     {
-        $today = CarbonImmutable::now()->toDateString();
-        $current = fn ($query) => $query->whereNull('withdrawn_at')
-            ->where('moved_in', '<=', $today)
-            ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today));
-
-        $households = Occupancy::query()->where('contact_id', $person->id)->where($current)->select('household_id');
-        $housemates = Occupancy::query()->whereIn('household_id', $households)->where($current)->select('contact_id');
+        $housemates = app(RegisterReader::class)->housemateIds($person->id, CarbonImmutable::now());
         // Any current carer may record hours that count for the person they look after.
-        $caredFor = CarerLink::query()->inForce()->where('carer_contact_id', $person->id)->select('contact_id');
+        $caredFor = $person->caredFor()->modelKeys();
 
         return Contact::offerable()
             ->people()

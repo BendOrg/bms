@@ -25,19 +25,20 @@ const MODULE_LAYERS = [
 /**
  * Uses that break the layers today, as "file -> class".
  */
-const LAYER_EXCEPTIONS = [
-    // #131: Contact asks Register for carers and group memberships; the factory makes carer links.
-    'modules/Core/Models/Contact.php -> Modules\Register\Models\CarerLink',
-    'modules/Core/Models/Contact.php -> Modules\Register\Models\GroupMembership',
-    'modules/Core/database/factories/ContactFactory.php -> Modules\Register\Models\CarerLink',
-    // #130: the lot page shows work-hours facts by calling Work hours directly.
-    'modules/Register/Http/Controllers/LotController.php -> Modules\WorkHours\Obligations\NoPeriodBefore',
-    'modules/Register/Http/Controllers/LotController.php -> Modules\WorkHours\Obligations\PeriodCalendar',
-    'modules/Register/Http/Controllers/LotController.php -> Modules\WorkHours\Reports\HouseholdHours',
-];
+const LAYER_EXCEPTIONS = [];
 
 /** Uses of another module's controllers and middleware, as "file -> class". */
 const HTTP_EXCEPTIONS = [];
+
+/**
+ * Register's models another module may name: Group alone, as the target of a relation (a project belongs to a
+ * group). Everything else is read through Modules\Register\Api (RegisterReader, Groups), so Register's rules are
+ * stated once (#132). Seeders and factories build made-up data across modules and are left out.
+ */
+const REGISTER_MODELS_OPEN = ['Modules\Register\Models\Group'];
+
+/** Other modules' uses of Register's models today, as "file -> class". */
+const REGISTER_MODEL_EXCEPTIONS = [];
 
 /** @return list<array{file: string, module: string, line: int, name: string, target: string}> */
 function crossModuleNames(): array
@@ -87,6 +88,18 @@ it('keeps each module\'s controllers and middleware to itself', function () {
     SourceScan::expectOnlyKnown($found, HTTP_EXCEPTIONS, 'A module uses another module\'s Http classes');
 });
 
+it('reads Register through its Api, not its models', function () {
+    $found = [];
+    foreach (crossModuleNames() as $use) {
+        if (str_starts_with($use['name'], 'Modules\\Register\\Models\\') && ! in_array($use['name'], REGISTER_MODELS_OPEN, true)
+            && ! str_contains($use['file'], '/Seeders/') && ! str_contains($use['file'], '/database/factories/')) {
+            $found[] = "{$use['file']} -> {$use['name']}";
+        }
+    }
+
+    SourceScan::expectOnlyKnown($found, REGISTER_MODEL_EXCEPTIONS, 'Read Register through Modules\\Register\\Api');
+});
+
 it('never uses test code from production code', function () {
     $found = [];
     foreach (SourceScan::moduleCode() as $file) {
@@ -103,3 +116,7 @@ it('never uses test code from production code', function () {
 arch('Core never uses Work hours')
     ->expect('Modules\Core')
     ->not->toUse('Modules\WorkHours');
+
+arch('Core never uses Register')
+    ->expect('Modules\Core')
+    ->not->toUse('Modules\Register');

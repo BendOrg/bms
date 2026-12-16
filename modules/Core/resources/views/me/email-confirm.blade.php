@@ -14,7 +14,7 @@
                     @csrf
                     <x-button>Yes, use this email</x-button>
                 </form>
-                <p class="text-sm"><a href="/me" class="text-bend-teal underline">Not now</a></p>
+                <p class="text-sm"><a href="{{ route('me', [], false) }}" class="text-bend-teal underline">Not now</a></p>
             @endif
         </div>
     </x-card>
