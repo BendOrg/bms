@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\ElectricityAgreement;
@@ -13,8 +12,6 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\PolicySignature;
-
-uses(RefreshDatabase::class);
 
 // Community groups and their convenors, and withdrawing a lot or household added by mistake (#186).
 

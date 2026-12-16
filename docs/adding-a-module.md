@@ -27,7 +27,7 @@ Everything a module adds to BMS, it adds from its own service provider. `bootstr
 1. The module definition (`ModuleRegistry::define`), with what it owns in words for the Modules page, and `requires` if it stands on another switchable module. The skeleton writes it.
 2. Its abilities (`AbilityRegistry::add`, with `AbilityDefinition`s naming the module's key) and the starter groups that hold them on a new site (`starterTicks`). Code checks abilities only, never a group. After the release that brings them, `bms:unheld-abilities` lists the abilities nobody holds yet, and a system admin ticks them (`docs/operations.md`, "A new module's abilities").
 3. Its settings policy (`PolicyRegistry::declare` with a `PolicyDefinition`), its settings (`SettingRegistry::define`), and the made-up value of each for test sites (`SettingRegistry::demoValues`). A setting added after release goes into the existing versions blank, from a migration of its own, with `AddSettingToVersions`.
-4. What it holds about a person, for data removal: a class implementing `Modules\Core\Privacy\PersonalData`, added to the `PersonalDataRegistry`.
+4. What it holds about a person, for data removal: a class extending `Modules\Core\Privacy\BasePersonalData` (which implements `PersonalData`), added to the `PersonalDataRegistry`. It must name the module and every column that points at a contact (`PersonalDataDeclaredTest` checks the columns); the other questions answer "nothing here" until the module overrides them: `blockers` and `endOnRemoval` for what it holds, `wipeFiles` if it keeps files of people, and the bill questions if it bills them. Only the register answers the roll questions.
 5. Its menu: a fold-out (`Menu::fold`) and its items (`Menu::add` with `MenuItem`s), each naming its page by route name and the route names it lights up on (`pattern: 'el.readings.*'`), with the ability it needs and, for a badge, a count closure.
 6. Its parts of other modules' pages: `PageSlots::add` for the slots the register offers (`register.lot`, `register.lot.household`, `register.me.home` and the others listed in `docs/current-state.md`), and `MoveInChecks` if a move-in needs something of it first.
 7. The pages a leaving user may still reach (`LeavingUserPages::allow`); every other page is closed to them.
@@ -59,9 +59,9 @@ Text someone typed that goes into an audit summary passes through `AuditTrail::f
 
 ## Check the shared tests
 
-Some of Core's tests walk every route or every model, so they cover the new module without an edit, but they need to reach its records:
+Some tests walk every route or every model, so they cover the new module without an edit, but they need to reach its records. They sit in `tests/Feature/Architecture/`, not in a module:
 
-- `modules/Core/tests/Feature/ChangeRoutesSweepTest.php` posts to every route that changes something as an auditor and as a log-in in no group, and expects each to refuse or change nothing. Add a record for each of the module's route parameters to `sweepParameters()`, so the walk reaches the controller instead of a 404.
+- `ChangeRoutesSweepTest.php` posts to every route that changes something as an auditor and as a log-in in no group, and expects each to refuse or change nothing. Give the module a `tests/Feature/SweepRecords.php` (class `Modules\<Name>\tests\Feature\SweepRecords`, implementing `Tests\Support\SweepFixtures`) that makes one record for each of its route parameters, so the walk reaches the controller instead of a 404; copy Work hours' one. The sweep finds it by itself and asks the modules in the order of `bootstrap/providers.php`, so the module can reuse a record of the register (a lot owner, say) instead of naming the parameter again.
 - `AuditColumnsDeclaredTest` finds every audited model by itself.
 - `ModulesTest` and `PersistentNamesTest` check the layers and the names.
 

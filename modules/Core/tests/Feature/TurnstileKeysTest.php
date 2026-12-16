@@ -1,13 +1,10 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Modules\Core\Logins\WorkingLogin;
 use Modules\Core\Models\Contact;
 use Modules\Core\Security\LoginThrottle;
 use Modules\Core\Security\TurnstileNotConfigured;
-
-uses(RefreshDatabase::class);
 
 it('knows Cloudflare\'s published test keys', function () {
     foreach (['1x00000000000000000000AA', '2x00000000000000000000AB', '1x00000000000000000000BB', '3x00000000000000000000FF',

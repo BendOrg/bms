@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
 use Modules\Core\Privacy\Blocker;
 use Modules\Core\Privacy\PersonalDataRegistry;
@@ -15,8 +14,6 @@ use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Register\Moves;
 use Modules\WorkHours\Models\Entry;
-
-uses(RefreshDatabase::class);
 
 beforeEach(fn () => $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00')));
 

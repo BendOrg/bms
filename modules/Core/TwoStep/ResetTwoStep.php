@@ -11,6 +11,7 @@ use Modules\Core\Mail\TwoStepWasReset;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Pages\Format;
+use Modules\Core\Support\BendDate;
 
 /**
  * Resets someone's two-step log-in, from their contact page by another system admin or from the server
@@ -42,7 +43,7 @@ class ResetTwoStep
         });
 
         try {
-            Mail::to($person->email)->send(new TwoStepWasReset($person->name, $by?->name ?? 'the server', Format::dateLong(now()->timezone('Australia/Sydney'))));
+            Mail::to($person->email)->send(new TwoStepWasReset($person->name, $by?->name ?? 'the server', Format::dateLong(BendDate::now())));
         } catch (\Throwable $e) {
             report($e);
         }

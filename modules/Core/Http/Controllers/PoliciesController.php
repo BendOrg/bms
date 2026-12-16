@@ -18,6 +18,7 @@ use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Policies\PolicyDefinition;
 use Modules\Core\Policies\PolicyLookup;
 use Modules\Core\Settings\SettingRegistry;
+use Modules\Core\Support\BendDate;
 
 class PoliciesController extends Controller
 {
@@ -31,7 +32,7 @@ class PoliciesController extends Controller
     {
         Gate::authorize('see-policies');
 
-        $today = now()->toDateString();
+        $today = BendDate::todayString();
         $policies = $this->lookup->listed();
         // Every accepted version and draft of the listed policies in one query, grouped by policy (#178).
         $versions = PolicyVersion::query()
@@ -92,7 +93,7 @@ class PoliciesController extends Controller
         Gate::authorize('see-policies');
         $policy = $this->lookup->find($key);
 
-        $today = now()->toDateString();
+        $today = BendDate::todayString();
         $versions = $policy->exists ? $policy->versions()->orderByDesc('number')->get() : collect();
         $inForce = $policy->exists ? PolicyVersion::inForce($policy, $today) : null;
         $basis = $inForce ?? $versions->firstWhere('status', PolicyVersion::ACCEPTED);

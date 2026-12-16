@@ -1,10 +1,7 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\WorkHours\Models\WhPeriod;
-
-uses(RefreshDatabase::class);
 
 it('fails with one line and stores nothing while no Work Contributions version exists', function () {
     $this->travelTo(CarbonImmutable::parse('2027-02-10 00:15'));

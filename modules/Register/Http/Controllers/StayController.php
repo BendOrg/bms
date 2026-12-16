@@ -11,6 +11,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Api\Events\PersonMovedIn;
 use Modules\Register\Api\RegisterReader;
 use Modules\Register\Models\Household;
@@ -123,6 +124,6 @@ class StayController extends Controller
 
     private function today(): string
     {
-        return now()->timezone('Australia/Sydney')->toDateString();
+        return BendDate::todayString();
     }
 }

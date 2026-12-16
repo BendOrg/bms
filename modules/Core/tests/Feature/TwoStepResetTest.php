@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Mail\TwoStepWasReset;
 use Modules\Core\Models\AuditEntry;
@@ -9,8 +8,6 @@ use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\TwoStep\RecoveryCodes;
 use Modules\Core\TwoStep\ResetTwoStep;
 use Modules\Core\TwoStep\TwoStepRule;
-
-uses(RefreshDatabase::class);
 
 function resetLoginFor(Contact $c): TwoStepLogin
 {

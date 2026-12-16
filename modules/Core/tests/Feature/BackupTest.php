@@ -1,12 +1,9 @@
 <?php
 
 use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Modules\Core\Models\AuditEntry;
-
-uses(RefreshDatabase::class);
 
 function backupSandbox(string $mysqldumpBody): array
 {

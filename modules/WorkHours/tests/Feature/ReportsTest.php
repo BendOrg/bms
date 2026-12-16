@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Group;
@@ -16,12 +15,10 @@ use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodFactsReader;
 use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\Reports\UnapprovedTasks;
-use Modules\WorkHours\tests\Feature\RulesFixture;
-
-uses(RefreshDatabase::class);
+use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
-    RulesFixture::save(['wh.billing_on' => 'yes']);
+    WorkHoursRulesFixture::save(['wh.billing_on' => 'yes']);
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 
@@ -147,7 +144,7 @@ it('shows a summary that matches the overview totals, with hours per group', fun
 });
 
 it('hides the invoice figures on the summary when billing is off', function () {
-    RulesFixture::save(['wh.billing_on' => 'no'], '2027-01-01');
+    WorkHoursRulesFixture::save(['wh.billing_on' => 'no'], '2027-01-01');
 
     $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')
         ->assertOk()->assertDontSee('To invoice')->assertDontSee('Lots short');

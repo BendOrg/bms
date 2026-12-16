@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
@@ -18,19 +17,17 @@ use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\Reports\HouseholdFigures;
 use Modules\WorkHours\Reports\HouseholdHours;
 use Modules\WorkHours\Reports\PersonFigures;
-use Modules\WorkHours\tests\Feature\RulesFixture;
-
-uses(RefreshDatabase::class);
+use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
-    RulesFixture::save(['wh.hours_per_period' => '24', 'wh.roles_owing' => 'owner,tenant,family']);
+    WorkHoursRulesFixture::save(['wh.hours_per_period' => '24', 'wh.roles_owing' => 'owner,tenant,family']);
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 
 /** The rules from 1 January 2027 on, with these changes. Call it before hhPeriod(). */
 function hhRules(array $overrides): void
 {
-    RulesFixture::save(['wh.hours_per_period' => '24', 'wh.roles_owing' => 'owner,tenant,family'] + $overrides, '2027-01-01');
+    WorkHoursRulesFixture::save(['wh.hours_per_period' => '24', 'wh.roles_owing' => 'owner,tenant,family'] + $overrides, '2027-01-01');
 }
 
 function hhPeriod(): Period

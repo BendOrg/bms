@@ -1,14 +1,11 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\TwoStep\TwoStepRule;
-
-uses(RefreshDatabase::class);
 
 it('marks exactly the six self-service abilities', function () {
     $keys = collect(app(AbilityRegistry::class)->all())->filter(fn ($a) => $a->selfService)->map(fn ($a) => $a->key)->values()->all();

@@ -4,6 +4,7 @@ namespace Modules\Core\Pages;
 
 use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
+use Modules\Core\Support\BendDate;
 use Modules\Core\Values\Hours;
 use Modules\Core\Values\Money;
 
@@ -42,7 +43,7 @@ final class Format
      */
     public static function dateTime(?CarbonInterface $value): ?string
     {
-        return $value?->timezone(config('app.timezone'))->format('j M Y, g:i a');
+        return $value?->timezone(BendDate::TIMEZONE)->format('j M Y, g:i a');
     }
 
     /**

@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Models\FinalAccount;
 
 /**
@@ -46,7 +47,7 @@ class FinalAccountController extends Controller
                 return false;
             }
 
-            $today = now()->timezone('Australia/Sydney')->toDateString();
+            $today = BendDate::todayString();
             $fresh->done_on = $today;
             $fresh->done_by = $request->user()->id;
             // The note from moving out stays; the done note goes under it, with the date.

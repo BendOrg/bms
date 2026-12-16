@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
@@ -10,8 +9,6 @@ use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\VersionValues;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 it('refuses changing a saved version value, date or note', function () {
     $v = PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '6', 'core.groups_not_leaving' => '']);
