@@ -27,10 +27,14 @@
                         <td>{{ $change->person?->name }}@if ($change->household) Household {{ $change->household->label }}@endif</td>
                         <td>{{ \Modules\Register\Models\Occupancy::ROLES[$change->occupancy?->role] ?? '' }}</td>
                         <td>
-                            <form method="POST" action="/owner-changes/{{ $change->id }}/checked">
-                                @csrf
-                                <x-button size="sm" variant="secondary">Checked</x-button>
-                            </form>
+                            @if ((int) $change->owner_contact_id === (int) auth()->id())
+                                <span class="text-sm text-bend-soft">Another officer checks this</span>
+                            @else
+                                <form method="POST" action="/owner-changes/{{ $change->id }}/checked">
+                                    @csrf
+                                    <x-button size="sm" variant="secondary">Checked</x-button>
+                                </form>
+                            @endif
                         </td>
                     </tr>
                 @endforeach

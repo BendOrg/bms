@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
 
@@ -57,9 +58,12 @@ class OwnerChange extends Model
         return $change;
     }
 
-    /** The first check stands; a second does nothing, even from a stale copy of the row. */
+    /** The first check stands; a second does nothing, even from a stale copy of the row. Nobody checks their own change (#195). */
     public function markChecked(Contact $by): void
     {
+        if ((int) $this->owner_contact_id === (int) $by->id) {
+            throw new LogicException('A change is checked by someone other than the person who made it.');
+        }
         DB::transaction(function () use ($by) {
             $row = self::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
             if ($row->checked_at === null) {
