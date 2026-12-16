@@ -37,9 +37,9 @@
             <p class="mb-3 text-sm text-bend-soft">The key is short and never changes; settings and the add-many list use it. Tick what the group may do on its page once it is made.</p>
             <form method="POST" action="{{ route('access-groups.store', [], false) }}" @if ($failed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
                 @csrf
-                <x-input name="key" label="Key, such as garden-team" required maxlength="60" :value="old('key')" :error="$errors->first('key')" />
-                <x-input name="name" label="Name" required maxlength="120" full :value="old('name')" :error="$errors->first('name')" />
-                <x-input name="description" type="textarea" label="What the group is for" maxlength="1000" rows="2" full :error="$errors->first('description')">{{ old('description') }}</x-input>
+                <x-field name="key" label="Key, such as garden-team" required maxlength="60" />
+                <x-field name="name" label="Name" required maxlength="120" full />
+                <x-field name="description" type="textarea" label="What the group is for" maxlength="1000" rows="2" full></x-field>
                 <div><x-button>Make the group</x-button></div>
             </form>
         </x-collapsible-section>

@@ -1,7 +1,6 @@
 @extends('layouts.app')
 @section('title', 'My jobs')
 @section('content')
-    @php($number = fn (?float $value) => $value === null ? '' : \Modules\WorkHours\Entries\Hours::format($value))
     <x-page-heading>My jobs</x-page-heading>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
@@ -26,8 +25,8 @@
             </div>
             <p class="text-sm text-bend-soft">
                 {{ $job->task->project->group->label() }}: {{ $job->task->project->name }}
-                @if ($job->est_hours !== null) · estimated {{ $number($job->est_hours) }} hours @endif
-                @if ($job->needed_by !== null) · needed by {{ $job->needed_by->format('j M Y') }} @endif
+                @if ($job->est_hours !== null) · estimated @hours($job->est_hours) hours @endif
+                @if ($job->needed_by !== null) · needed by @date($job->needed_by) @endif
             </p>
             @if ($job->details !== null)<p class="mt-1 text-sm">{{ $job->details }}</p>@endif
 
@@ -37,10 +36,10 @@
                 @endif
                 <form method="POST" action="/work-hours/board/{{ $job->id }}/claim" data-submit-once enctype="multipart/form-data" class="mt-3 flex flex-wrap items-end gap-3">
                     @csrf
-                    <x-input type="date" name="work_date" label="Date finished" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="old('work_date', $today->toDateString())" />
-                    <x-input type="number" name="hours" label="Total hours" required step="0.01" min="0.01" />
-                    <x-input name="note" label="Note (optional)" maxlength="255" />
-                    <x-input type="file" name="photo" label="Photo (optional, up to 5 MB)" accept="image/jpeg,image/png,image/webp,image/heic" />
+                    <x-field type="date" name="work_date" label="Date finished" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="$today->toDateString()" :error="null" />
+                    <x-field type="number" name="hours" label="Total hours" required step="0.01" min="0.01" :error="null" :old="false" />
+                    <x-field name="note" personal-note label="Note (optional)" maxlength="255" :error="null" :old="false" />
+                    <x-field type="file" name="photo" label="Photo (optional, up to 5 MB)" accept="image/jpeg,image/png,image/webp,image/heic" :error="null" />
                     <x-button>Claim the job</x-button>
                 </form>
                 <p class="mt-1 text-sm text-bend-soft">{{ $claimLimit }}</p>
@@ -49,7 +48,7 @@
                     <x-button variant="secondary" size="sm">Give it back</x-button>
                 </form>
             @elseif ($job->claimEntry !== null)
-                <p class="mt-2 text-sm">Claimed {{ $number($job->claimEntry->hours) }} hours @if ($job->overEstimate()) <x-badge kind="warn" title="More hours were claimed than the job was estimated to take">Over estimate</x-badge> @endif, finished {{ $job->claimEntry->work_date->format('j M Y') }}. The hours count already.</p>
+                <p class="mt-2 text-sm">Claimed @hours($job->claimEntry->hours) hours @if ($job->overEstimate()) <x-badge kind="warn" title="More hours were claimed than the job was estimated to take">Over estimate</x-badge> @endif, finished @date($job->claimEntry->work_date). The hours count already.</p>
             @endif
         </x-card>
     @empty

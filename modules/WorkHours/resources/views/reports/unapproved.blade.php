@@ -2,7 +2,6 @@
 @section('title', 'Hours on unapproved tasks '.$period->label())
 @section('content')
     @php
-        $number = \Modules\WorkHours\Entries\Hours::format(...);
     @endphp
 
     @include('workhours::reports.print-header', ['heading' => 'hours on unapproved tasks', 'period' => $period, 'settingsInForce' => $settingsInForce])
@@ -16,7 +15,7 @@
     </div>
 
     <div class="mb-8 grid max-w-2xl gap-4 sm:grid-cols-2">
-        <x-card tone="amber" class="min-w-0"><p class="text-lg text-bend-soft">Hours on unapproved tasks</p><p class="text-4xl font-bold tabular-nums sm:text-5xl lg:text-6xl">{{ $number($total) }}</p></x-card>
+        <x-card tone="amber" class="min-w-0"><p class="text-lg text-bend-soft">Hours on unapproved tasks</p><p class="text-4xl font-bold tabular-nums sm:text-5xl lg:text-6xl">@hours($total)</p></x-card>
         <x-card tone="teal" class="min-w-0"><p class="text-lg text-bend-soft">Unapproved tasks</p><p class="text-4xl font-bold tabular-nums sm:text-5xl lg:text-6xl">{{ $taskCount }}</p></x-card>
     </div>
 
@@ -40,8 +39,8 @@
                                     @endcan
                                 </td>
                                 <td>{{ $line['project'] }}</td>
-                                <td class="whitespace-nowrap">{{ $line['added']->format('j M Y') }}</td>
-                                <td class="text-right font-semibold tabular-nums">{{ $number($line['hours']) }}</td>
+                                <td class="whitespace-nowrap">@date($line['added'])</td>
+                                <td class="text-right font-semibold tabular-nums">@hours($line['hours'])</td>
                                 <td class="text-right tabular-nums">{{ $line['people'] }}</td>
                             </tr>
                         @endforeach

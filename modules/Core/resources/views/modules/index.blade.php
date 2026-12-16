@@ -50,7 +50,7 @@
                                         <li>{{ $item }}</li>
                                     @endforeach
                                 </ul>
-                                <x-input name="note" required maxlength="200" label="Why? (shown in the history)" :value="$failed ? old('note') : ''" :error="$failed ? $errors->first('note') : null" />
+                                <x-field name="note" personal-note required maxlength="200" label="Why? (shown in the history)" :value="$failed ? old('note') : ''" :error="$failed ? $errors->first('note') : null" :old="false" />
                                 <div><x-button variant="danger" size="sm">Switch {{ $lower }} off</x-button></div>
                             </form>
                         </details>
@@ -59,7 +59,7 @@
                             @csrf
                             <input type="hidden" name="state" value="on">
                             <input type="hidden" name="module" value="{{ $key }}">
-                            <x-input name="note" required maxlength="200" label="Why? (shown in the history)" :value="$failed ? old('note') : ''" :error="$failed ? $errors->first('note') : null" />
+                            <x-field name="note" personal-note required maxlength="200" label="Why? (shown in the history)" :value="$failed ? old('note') : ''" :error="$failed ? $errors->first('note') : null" :old="false" />
                             <div><x-button size="sm">Switch {{ $lower }} on</x-button></div>
                         </form>
                     @endif
@@ -77,7 +77,7 @@
             <tbody>
                 @foreach ($history as $switch)
                     <tr>
-                        <td>{{ $switch->created_at->timezone(config('app.timezone'))->format('j M Y, g:i a') }}</td>
+                        <td>@datetime($switch->created_at)</td>
                         <td>{{ $modules[$switch->module]->name ?? $switch->module }}</td>
                         <td>{{ $switch->state }}</td>
                         <td>{{ $people[$switch->created_by]->name ?? 'Unknown' }}</td>

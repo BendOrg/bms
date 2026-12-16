@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Mail;
 use Modules\Core\Mail\TwoStepSetUp;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
+use Modules\Core\Pages\Format;
 
 /** Confirms a new two-step log-in with a first code, and gives the person their recovery codes. */
 class SetUpTwoStep
@@ -48,7 +49,7 @@ class SetUpTwoStep
         if ($codes !== null) {
             // The login is saved; a mail that fails must not cost the person their recovery codes.
             try {
-                Mail::to($contact->email)->send(new TwoStepSetUp($contact->name, now()->timezone('Australia/Sydney')->format('j F Y')));
+                Mail::to($contact->email)->send(new TwoStepSetUp($contact->name, Format::dateLong(now()->timezone('Australia/Sydney'))));
             } catch (\Throwable $e) {
                 report($e);
             }

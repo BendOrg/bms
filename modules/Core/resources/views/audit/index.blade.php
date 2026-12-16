@@ -18,21 +18,21 @@
     @endif
 
     <x-card tone="amber" padding="sm" class="mb-4"><form method="GET" action="/audit" class="flex flex-wrap items-end gap-3 text-sm">
-        <x-input label="From" type="date" name="from" :value="$filters['from']" />
-        <x-input label="To" type="date" name="to" :value="$filters['to']" />
-        <x-input label="Module" type="select" name="module">
+        <x-field label="From" type="date" name="from" :value="$filters['from']" :error="null" :old="false" />
+        <x-field label="To" type="date" name="to" :value="$filters['to']" :error="null" :old="false" />
+        <x-field label="Module" type="select" name="module" :error="null">
                 <option value="">All</option>
                 @foreach ($modules as $module)
                     <option value="{{ $module }}" @selected($filters['module'] === $module)>{{ $module }}</option>
                 @endforeach
-            </x-input>
-        <x-input label="Person" type="select" name="user">
+            </x-field>
+        <x-field label="Person" type="select" name="user" :error="null">
                 <option value="">Anyone</option>
                 @foreach ($people as $person)
                     <option value="{{ $person->id }}" @selected($filters['user'] === (string) $person->id)>{{ $person->name }}</option>
                 @endforeach
-            </x-input>
-        <x-input label="Words" type="search" name="q" :value="$filters['q']" />
+            </x-field>
+        <x-field label="Words" type="search" name="q" :value="$filters['q']" :error="null" :old="false" />
         <x-button>Filter</x-button>
         <a href="/audit" class="px-2 py-1">Clear</a>
         <a href="/audit.csv?{{ http_build_query(array_filter($filters, fn ($v) => $v !== '')) }}" class="ml-auto rounded-lg border border-bend-teal px-3 py-1.5 font-semibold text-bend-teal no-underline hover:bg-bend-teal-light">Download CSV</a>

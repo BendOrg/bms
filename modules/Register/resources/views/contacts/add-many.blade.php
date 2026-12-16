@@ -9,7 +9,7 @@
             @csrf
             <p class="text-sm text-bend-soft">One contact per line: <code>first name, last name, email, access groups</code>. Access groups are one or more of the keys below, separated by spaces, or <code>none</code> for a contact without a log-in. A contact with access groups gets a log-in as a user in those groups and an invitation by email; only a system admin can give log-ins. One with none needs no email. Every line is checked first; if any line is wrong, nobody is added.</p>
             <p class="text-sm text-bend-soft">Keys: @foreach ($groups as $accessGroup)<code>{{ $accessGroup->key }}</code> ({{ $accessGroup->name }})@if (! $loop->last), @endif @endforeach</p>
-            <x-input type="textarea" name="batch" rows="8" required full class="font-mono" aria-label="Contacts, one per line">{{ old('batch') }}</x-input>
+            <x-field type="textarea" name="batch" rows="8" required full class="font-mono" aria-label="Contacts, one per line" :error="null"></x-field>
             @error('batch')
                 <ul class="list-disc pl-5 text-sm text-red-700">
                     @foreach ($errors->get('batch') as $message)<li>{{ $message }}</li>@endforeach

@@ -10,16 +10,16 @@
 @endif
 
 @if ($bill !== null)
-    <x-flash>Billed on {{ $bill->created_at->format('j F Y') }} by {{ $bill->billedBy?->name }}: {{ $number($bill->hours) }} h, {{ $money($bill->amount) }}. The period's hours, entries and exemptions cannot change while it is marked billed.</x-flash>
+    <x-flash>Billed on @dateLong($bill->created_at) by {{ $bill->billedBy?->name }}: @hours($bill->hours) h, @money($bill->amount). The period's hours, entries and exemptions cannot change while it is marked billed.</x-flash>
     @if ($changed)
-        <x-flash warn>The figures have changed since the period was billed. Billed: {{ $number($bill->hours) }} h, {{ $money($bill->amount) }}. Now: {{ $number($hours) }} h, {{ $money($amount) }}.</x-flash>
+        <x-flash warn>The figures have changed since the period was billed. Billed: @hours($bill->hours) h, @money($bill->amount). Now: @hours($hours) h, @money($amount).</x-flash>
         <details class="mb-4 max-w-3xl text-sm">
             <summary class="cursor-pointer font-semibold">The lines as billed</summary>
             <x-table>
                 <thead><tr><th>Bill to</th><th>Lot</th><th class="text-right">Hours</th><th class="text-right">Amount</th><th>Pays in</th><th>Description</th></tr></thead>
                 <tbody>
                     @foreach ($bill->lines as $line)
-                        <tr><td>{{ $line->payer }}</td><td>Lot {{ $line->lot_no }}</td><td class="text-right tabular-nums">{{ $number($line->hours) }}</td><td class="text-right tabular-nums">{{ $money($line->amount) }}</td><td>{{ $line->currency }}</td><td>{{ $line->description }}</td></tr>
+                        <tr><td>{{ $line->payer }}</td><td>Lot {{ $line->lot_no }}</td><td class="text-right tabular-nums">@hours($line->hours)</td><td class="text-right tabular-nums">@money($line->amount)</td><td>{{ $line->currency }}</td><td>{{ $line->description }}</td></tr>
                     @endforeach
                 </tbody>
             </x-table>
@@ -28,7 +28,7 @@
     @if ($mayBill)
         <form method="POST" action="/work-hours/period-bills/{{ $bill->id }}/withdraw" class="mb-4 flex flex-wrap items-end gap-3 print:hidden">
             @csrf
-            <x-input name="reason" label="Reason for withdrawing the billing mark" maxlength="255" required />
+            <x-field name="reason" personal-note label="Reason for withdrawing the billing mark" maxlength="255" required :error="null" :old="false" />
             <x-button variant="secondary">Withdraw the billing mark</x-button>
         </form>
     @endif

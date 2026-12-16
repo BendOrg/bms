@@ -1,7 +1,6 @@
 @extends('layouts.app')
 @section('title', 'Job board')
 @section('content')
-    @php($number = fn (?float $value) => $value === null ? '' : \Modules\WorkHours\Entries\Hours::format($value))
     <x-page-heading>Job board</x-page-heading>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
@@ -29,8 +28,8 @@
                         </td>
                         <td class="text-sm">
                             {{ $job->taker?->name }}:
-                            {{ $number($job->claimEntry?->hours) }} hours{{ $job->est_hours !== null ? ' (estimated '.$number($job->est_hours).')' : '' }}@if ($job->overEstimate()) <x-badge kind="warn" title="More hours were claimed than the job was estimated to take">Over estimate</x-badge>@endif,
-                            finished {{ $job->claimEntry?->work_date->format('j M Y') }}
+                            @hours($job->claimEntry?->hours) hours{{ $job->est_hours !== null ? ' (estimated '.\Modules\Core\Pages\Format::hours($job->est_hours).')' : '' }}@if ($job->overEstimate()) <x-badge kind="warn" title="More hours were claimed than the job was estimated to take">Over estimate</x-badge>@endif,
+                            finished @date($job->claimEntry?->work_date)
                             @if ($job->claimEntry?->note !== null)<span class="block">{{ $job->claimEntry->note }}</span>@endif
                             @if ($job->claim_photo_path !== null)<a class="block" href="/work-hours/files/board-photo/{{ $job->id }}">Photo</a>@endif
                         </td>
@@ -42,7 +41,7 @@
                                 </form>
                                 <form method="POST" action="/work-hours/board/{{ $job->id }}/not-finished" class="flex flex-wrap items-end gap-2">
                                     @csrf
-                                    <x-input name="note" label="What is still to do" required maxlength="255" />
+                                    <x-field name="note" personal-note label="What is still to do" required maxlength="255" :error="null" :old="false" />
                                     <x-button variant="secondary" size="sm">Not finished yet</x-button>
                                 </form>
                             </div>
@@ -69,8 +68,8 @@
                             <b>{{ $job->task->name }}</b>
                             @if ($job->details !== null)<span class="block text-sm text-bend-soft">{{ $job->details }}</span>@endif
                         </td>
-                        <td class="whitespace-nowrap">{{ $job->est_hours !== null ? $number($job->est_hours).' hours' : '' }}</td>
-                        <td class="whitespace-nowrap">{{ $job->needed_by?->format('j M Y') }}</td>
+                        <td class="whitespace-nowrap">{{ $job->est_hours !== null ? \Modules\Core\Pages\Format::hours($job->est_hours).' hours' : '' }}</td>
+                        <td class="whitespace-nowrap">@date($job->needed_by)</td>
                         @if ($canPost || $withdrawable->isNotEmpty())
                             <td>
                                 <div class="flex flex-col gap-2">
@@ -83,7 +82,7 @@
                                     @if ($withdrawable->contains($job->id))
                                         <form method="POST" action="/work-hours/board/{{ $job->id }}/withdraw" class="flex flex-wrap items-end gap-1">
                                             @csrf
-                                            <x-input name="reason" required maxlength="255" label="Why it is withdrawn" aria-label="Why it is withdrawn: the job {{ $job->task->name }}" />
+                                            <x-field name="reason" personal-note required maxlength="255" label="Why it is withdrawn" aria-label="Why it is withdrawn: the job {{ $job->task->name }}" :error="null" :old="false" />
                                             <x-button variant="secondary" size="sm">Withdraw</x-button>
                                         </form>
                                     @endif
@@ -101,7 +100,7 @@
         <x-card tone="leaf" class="max-w-3xl">
             <form method="POST" action="/work-hours/board" class="flex flex-col gap-3">
                 @csrf
-                <x-input type="select" name="where" label="Group, and project if you know it" required :error="$errors->first('where')">
+                <x-field type="select" name="where" label="Group, and project if you know it" required>
                     @foreach ($groups as $group)
                         <optgroup label="{{ $group->label() }}">
                             <option value="group:{{ $group->id }}" @selected(old('where') === 'group:'.$group->id)>{{ $group->label() }}: General jobs</option>
@@ -110,12 +109,12 @@
                             @endforeach
                         </optgroup>
                     @endforeach
-                </x-input>
-                <x-input name="what" label="The job" required maxlength="160" :value="old('what')" :error="$errors->first('what')" full />
-                <x-input type="textarea" name="details" label="Details (optional)" maxlength="1000" rows="3" :error="$errors->first('details')" full>{{ old('details') }}</x-input>
+                </x-field>
+                <x-field name="what" label="The job" required maxlength="160" full />
+                <x-field type="textarea" name="details" personal-note label="Details (optional)" maxlength="1000" rows="3" full></x-field>
                 <div class="flex flex-wrap gap-3">
-                    <x-input type="number" name="est_hours" label="Estimated hours (optional)" step="0.25" min="0.25" :value="old('est_hours')" :error="$errors->first('est_hours')" />
-                    <x-input type="date" name="needed_by" label="Needed by (optional)" min="{{ $today->toDateString() }}" :value="old('needed_by')" :error="$errors->first('needed_by')" />
+                    <x-field type="number" name="est_hours" label="Estimated hours (optional)" step="0.25" min="0.25" />
+                    <x-field type="date" name="needed_by" label="Needed by (optional)" min="{{ $today->toDateString() }}" />
                 </div>
                 <div><x-button>Post the job</x-button></div>
             </form>

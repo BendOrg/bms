@@ -3,6 +3,7 @@
 namespace Modules\WorkHours\Obligations;
 
 use Carbon\CarbonInterface;
+use Modules\Core\Pages\Format;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -12,6 +13,6 @@ class PeriodTooFarAhead extends NotFoundHttpException
 {
     public static function on(CarbonInterface $date, int $months): self
     {
-        return new self('There is no work-hours period for '.$date->format('j F Y').': periods are worked out at most '.$months.' months ahead.');
+        return new self('There is no work-hours period for '.Format::dateLong($date).': periods are worked out at most '.$months.' months ahead.');
     }
 }

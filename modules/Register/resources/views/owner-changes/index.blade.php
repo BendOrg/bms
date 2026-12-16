@@ -7,10 +7,6 @@
         <x-flash>{{ session('status') }}</x-flash>
     @endif
 
-    @php
-        $when = fn ($time) => $time->timezone(config('app.timezone'))->format('j M Y, g:i a');
-    @endphp
-
     <x-section-heading>To check</x-section-heading>
     @if ($unchecked->isEmpty())
         <p class="mb-6 text-sm text-bend-soft">Nothing to check.</p>
@@ -20,7 +16,7 @@
             <tbody>
                 @foreach ($unchecked as $change)
                     <tr>
-                        <td>{{ $when($change->created_at) }}</td>
+                        <td>@datetime($change->created_at)</td>
                         <td><a href="/register/lots/{{ $change->lot_id }}">Lot {{ $change->lot->lot_no }}</a></td>
                         <td>{{ $change->owner->name }}</td>
                         <td>{{ \Modules\Register\Models\OwnerChange::KINDS[$change->kind] ?? $change->kind }}</td>
@@ -51,13 +47,13 @@
             <tbody>
                 @foreach ($checked as $change)
                     <tr>
-                        <td>{{ $when($change->created_at) }}</td>
+                        <td>@datetime($change->created_at)</td>
                         <td><a href="/register/lots/{{ $change->lot_id }}">Lot {{ $change->lot->lot_no }}</a></td>
                         <td>{{ $change->owner->name }}</td>
                         <td>{{ \Modules\Register\Models\OwnerChange::KINDS[$change->kind] ?? $change->kind }}</td>
                         <td>{{ $change->person?->name }}@if ($change->household) Household {{ $change->household->label }}@endif</td>
                         <td>{{ \Modules\Register\Models\Occupancy::ROLES[$change->occupancy?->role] ?? '' }}</td>
-                        <td>Checked by {{ $change->checker?->name }} on {{ $when($change->checked_at) }}</td>
+                        <td>Checked by {{ $change->checker?->name }} on @datetime($change->checked_at)</td>
                     </tr>
                 @endforeach
             </tbody>

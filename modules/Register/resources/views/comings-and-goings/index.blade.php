@@ -3,7 +3,7 @@
 @section('content')
     <p class="text-sm text-bend-soft print:hidden"><a href="/register">Residents</a> › Comings and goings</p>
     <x-page-heading>Comings and goings</x-page-heading>
-    <div class="mb-3 hidden print:block"><p class="text-sm">Comings and goings, {{ $from->format('j M Y') }} to {{ $to->format('j M Y') }}, printed {{ $printedOn }}</p></div>
+    <div class="mb-3 hidden print:block"><p class="text-sm">Comings and goings, @date($from) to @date($to), printed {{ $printedOn }}</p></div>
 
     <p class="mb-3 text-sm text-bend-soft print:hidden">Every move-in and move-out on every lot, whoever recorded it, listed by when it was recorded. A move entered late with an earlier date shows on the day it was entered.</p>
 
@@ -12,8 +12,8 @@
     @endforeach
 
     <x-card tone="amber" padding="sm" class="mb-4 print:hidden"><form method="GET" action="/register/comings-and-goings" class="flex flex-wrap items-end gap-3 text-sm">
-        <x-input label="Recorded from" type="date" name="from" :value="$from->toDateString()" />
-        <x-input label="To" type="date" name="to" :value="$to->toDateString()" />
+        <x-field label="Recorded from" type="date" name="from" :value="$from->toDateString()" :error="null" :old="false" />
+        <x-field label="To" type="date" name="to" :value="$to->toDateString()" :error="null" :old="false" />
         <x-button>Show</x-button>
         <button type="button" data-print class="ml-auto cursor-pointer rounded-lg border border-bend-teal px-2.5 py-1 text-bend-teal-dark hover:bg-white">Print</button>
     </form></x-card>
@@ -24,7 +24,7 @@
             @forelse ($movements as $movement)
                 @php($stay = $movement->stay)
                 <tr data-movement @class(['line-through text-bend-soft' => $stay->withdrawn_at !== null])>
-                    <td class="whitespace-nowrap">{{ $movement->recordedAt->format('j M Y H:i') }}</td>
+                    <td class="whitespace-nowrap">@datetime($movement->recordedAt)</td>
                     <td>Lot {{ $stay->household->lot->lot_no }}</td>
                     <td>{{ $stay->household->label }}</td>
                     <td>
@@ -36,7 +36,7 @@
                     </td>
                     <td>{{ \Modules\Register\Models\Occupancy::ROLES[$stay->role] ?? $stay->role }}</td>
                     <td class="whitespace-nowrap">
-                        {{ $movement->direction === 'in' ? 'Moved in' : 'Moved out' }} {{ $movement->date->format('j M Y') }}
+                        {{ $movement->direction === 'in' ? 'Moved in' : 'Moved out' }} @date($movement->date)
                         {{-- inline-block keeps the row's strike-through off the reason. --}}
                         @if ($stay->withdrawn_at !== null)<br><span class="inline-block whitespace-normal">Withdrawn: {{ $stay->withdrawal_reason }}</span>@endif
                     </td>

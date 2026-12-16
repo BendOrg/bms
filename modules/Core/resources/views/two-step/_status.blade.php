@@ -8,7 +8,7 @@
     @if ($twoStep === null)
         <p>Two-step log-in: not set up</p>
     @else
-        <p>Two-step log-in: on since {{ $twoStep->confirmed_at->timezone('Australia/Sydney')->format('j F Y') }}, {{ $twoStep->codesLeft() }} recovery codes left</p>
+        <p>Two-step log-in: on since @dateLong($twoStep->confirmed_at->timezone('Australia/Sydney')), {{ $twoStep->codesLeft() }} recovery codes left</p>
     @endif
     @if ($reasons !== [])
         <p class="text-bend-soft">Required because of: {{ collect($reasons)->map(fn ($r) => $r->label)->implode(', ') }}</p>
@@ -19,7 +19,7 @@
         <form method="POST" action="{{ route('contacts.two-step.reset', $contact, false) }}" class="flex items-end gap-1" hx-post="{{ route('contacts.two-step.reset', $contact, false) }}" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML"
             hx-confirm="Reset {{ $contact->name }}'s two-step log-in? They must set it up again." hx-disabled-elt="find button">
             @csrf
-            <x-input name="reason" required maxlength="200" label="Reason" aria-label="Reason for resetting {{ $contact->name }}'s two-step log-in" />
+            <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for resetting {{ $contact->name }}'s two-step log-in" :error="null" :old="false" />
             <x-button variant="secondary" size="sm">Reset two-step log-in</x-button>
         </form>
     @endif

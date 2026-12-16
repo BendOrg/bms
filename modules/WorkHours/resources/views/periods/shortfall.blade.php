@@ -2,8 +2,6 @@
 @section('title', 'Shortfall list '.$period->label())
 @section('content')
     @php
-        $number = \Modules\WorkHours\Entries\Hours::format(...);
-        $money = \Modules\WorkHours\Entries\Hours::money(...);
     @endphp
 
     <x-page-heading>Shortfall list: {{ $period->label() }}</x-page-heading>
@@ -30,8 +28,8 @@
                     <tr class="break-inside-avoid">
                         <td class="font-semibold">{{ $line->payer }}</td>
                         <td class="whitespace-nowrap">Lot {{ $line->lotNo }}</td>
-                        <td class="text-right tabular-nums">{{ $number($line->hours) }}</td>
-                        <td class="text-right font-semibold tabular-nums">{{ $money($line->amount) }}</td>
+                        <td class="text-right tabular-nums">@hours($line->hours)</td>
+                        <td class="text-right font-semibold tabular-nums">@money($line->amount)</td>
                         <td @class(['text-bend-soft' => $line->currency === 'not recorded'])>{{ $line->currency }}</td>
                         <td>{{ $line->description }}</td>
                     </tr>
@@ -40,8 +38,8 @@
             <tfoot>
                 <tr class="text-lg font-bold">
                     <td class="px-3 py-2" colspan="2">Total</td>
-                    <td class="px-3 py-2 text-right tabular-nums">{{ $number($hours) }}</td>
-                    <td class="px-3 py-2 text-right tabular-nums">{{ $money($amount) }}</td>
+                    <td class="px-3 py-2 text-right tabular-nums">@hours($hours)</td>
+                    <td class="px-3 py-2 text-right tabular-nums">@money($amount)</td>
                     <td></td>
                     <td></td>
                 </tr>
