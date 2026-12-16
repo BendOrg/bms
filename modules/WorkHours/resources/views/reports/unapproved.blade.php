@@ -2,7 +2,7 @@
 @section('title', 'Hours on unapproved tasks '.$period->label())
 @section('content')
     @php
-        $number = fn (float $value) => \Modules\WorkHours\Entries\RecordEntry::number($value);
+        $number = \Modules\WorkHours\Entries\Hours::format(...);
     @endphp
 
     @include('workhours::reports.print-header', ['heading' => 'hours on unapproved tasks', 'period' => $period, 'settingsInForce' => $settingsInForce])

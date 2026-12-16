@@ -3,6 +3,7 @@
 namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -11,7 +12,7 @@ use Modules\WorkHours\Models\Project;
 
 class ProjectController extends Controller
 {
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $group = Group::query()->find($request->integer('group_id'));
         if ($group === null || $group->withdrawn_at !== null) {
@@ -29,7 +30,7 @@ class ProjectController extends Controller
         return redirect("/work-hours/tasks#project-{$project->id}")->with('status', "The project \"{$project->name}\" is on the {$group->label()} list.");
     }
 
-    public function complete(Request $request, Project $project)
+    public function complete(Request $request, Project $project): RedirectResponse
     {
         Gate::authorize('manage-group-tasks', $project->group);
 

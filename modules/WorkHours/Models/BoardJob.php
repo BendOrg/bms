@@ -9,8 +9,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
+use Modules\WorkHours\Board\JobState;
 use Modules\WorkHours\Database\Factories\BoardJobFactory;
+use Modules\WorkHours\Tasks\TaskStatus;
 
+/**
+ * @property JobState $state
+ */
 class BoardJob extends Model
 {
     use HasFactory, NeverDeleted, RecordsAudit;
@@ -38,6 +43,7 @@ class BoardJob extends Model
     protected function casts(): array
     {
         return [
+            'state' => JobState::class,
             'est_hours' => 'float',
             'needed_by' => 'date',
             'taken_at' => 'datetime',
@@ -56,7 +62,7 @@ class BoardJob extends Model
     public function scopeLive(Builder $query): void
     {
         $query->whereNull($this->qualifyColumn('withdrawn_at'))
-            ->whereHas('task', fn (Builder $task) => $task->whereNull('withdrawn_at')->where('status', 'listed')
+            ->whereHas('task', fn (Builder $task) => $task->whereNull('withdrawn_at')->where('status', TaskStatus::Listed)
                 ->whereHas('project', fn (Builder $project) => $project->whereNull('completed_at')->whereNull('withdrawn_at')
                     ->whereHas('group', fn (Builder $group) => $group->whereNull('withdrawn_at'))));
     }

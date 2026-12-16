@@ -4,12 +4,14 @@ namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
 use Modules\Core\Settings\PolicySettings;
 use Modules\WorkHours\Entries\DoubleCheck;
-use Modules\WorkHours\Entries\RecordEntry;
+use Modules\WorkHours\Entries\Hours;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\WorkHoursRules;
@@ -20,7 +22,7 @@ use Modules\WorkHours\Obligations\WorkHoursRules;
  */
 class DoublesController extends Controller
 {
-    public function index(string $start, PeriodCalendar $calendar, DoubleCheck $doubles, PolicySettings $settings)
+    public function index(string $start, PeriodCalendar $calendar, DoubleCheck $doubles, PolicySettings $settings): View
     {
         Gate::authorize('view-wh-periods');
         $period = $calendar->fromKey($start);
@@ -28,11 +30,11 @@ class DoublesController extends Controller
         return view('workhours::periods.doubles', [
             'period' => $period,
             'groups' => $doubles->waiting($period),
-            'maxHours' => RecordEntry::number(WorkHoursRules::forPeriod($period, $settings)->maxHoursPerDay),
+            'maxHours' => Hours::format(WorkHoursRules::forPeriod($period, $settings)->maxHoursPerDay),
         ]);
     }
 
-    public function keep(Request $request, PeriodCalendar $calendar)
+    public function keep(Request $request, PeriodCalendar $calendar): RedirectResponse
     {
         Gate::authorize('keep-doubles');
 

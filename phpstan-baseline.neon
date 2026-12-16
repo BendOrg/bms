@@ -1495,12 +1495,6 @@ parameters:
 			path: modules/WorkHours/Entries/RecordEntry.php
 
 		-
-			message: '#^Strict comparison using \!\=\= between Carbon\\CarbonImmutable\|null and false will always evaluate to true\.$#'
-			identifier: notIdentical.alwaysTrue
-			count: 1
-			path: modules/WorkHours/Entries/RecordEntry.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$approved_at\.$#'
 			identifier: property.notFound
 			count: 1
@@ -1585,12 +1579,6 @@ parameters:
 			path: modules/WorkHours/Http/Controllers/PaperSheetController.php
 
 		-
-			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Relations\\HasMany\:\:open\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: modules/WorkHours/Http/Controllers/PaperSheetController.php
-
-		-
 			message: '#^Cannot call method format\(\) on string\.$#'
 			identifier: method.nonObject
 			count: 1
@@ -1621,12 +1609,6 @@ parameters:
 			path: modules/WorkHours/Http/Controllers/ProjectController.php
 
 		-
-			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Relations\\HasMany\:\:open\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: modules/WorkHours/Http/Controllers/RecordController.php
-
-		-
 			message: '#^Cannot call method format\(\) on string\.$#'
 			identifier: method.nonObject
 			count: 1
@@ -1636,12 +1618,6 @@ parameters:
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$group\.$#'
 			identifier: property.notFound
 			count: 2
-			path: modules/WorkHours/Http/Controllers/TaskListController.php
-
-		-
-			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Relations\\HasMany\:\:open\(\)\.$#'
-			identifier: method.notFound
-			count: 1
 			path: modules/WorkHours/Http/Controllers/TaskListController.php
 
 		-

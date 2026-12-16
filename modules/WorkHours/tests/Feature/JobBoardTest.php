@@ -13,12 +13,14 @@ use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
+use Modules\WorkHours\Board\JobState;
 use Modules\WorkHours\Mail\BoardJobClaimed;
 use Modules\WorkHours\Mail\TaskAdded;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Tasks\TaskStatus;
 use Modules\WorkHours\tests\Feature\RulesFixture;
 
 uses(RefreshDatabase::class);
@@ -90,7 +92,7 @@ it('lets a neighbour post a job: open on the board under the group\'s General jo
     $job = jbPost($poster, $this->group);
 
     $task = $job->task;
-    expect($job->state)->toBe('open')
+    expect($job->state)->toBe(JobState::Open)
         ->and($job->est_hours)->toBe(2.0)
         ->and($job->needed_by->toDateString())->toBe('2027-02-15')
         ->and($job->details)->toBe('The hall gutters')
@@ -139,7 +141,7 @@ it('takes a job off the open list and shows it under My jobs; giving it back ope
 
     $job = jbTaken($taker, $this->group);
 
-    expect($job->state)->toBe('taken')->and($job->taken_by_contact_id)->toBe($person->id)->and($job->taken_at)->not->toBeNull();
+    expect($job->state)->toBe(JobState::Taken)->and($job->taken_by_contact_id)->toBe($person->id)->and($job->taken_at)->not->toBeNull();
     $this->actingAs($taker)->get('/work-hours/board')->assertOk()->assertDontSee('Made-up gutter clearing');
     $this->actingAs($taker)->get('/work-hours/board/mine')->assertOk()->assertSee('Made-up gutter clearing');
 
@@ -148,7 +150,7 @@ it('takes a job off the open list and shows it under My jobs; giving it back ope
     $this->actingAs($other)->post("/work-hours/board/{$job->id}/give-back")->assertForbidden();
 
     $this->actingAs($taker)->post("/work-hours/board/{$job->id}/give-back")->assertSessionHasNoErrors();
-    expect($job->refresh()->state)->toBe('open')->and($job->taken_by_contact_id)->toBeNull();
+    expect($job->refresh()->state)->toBe(JobState::Open)->and($job->taken_by_contact_id)->toBeNull();
     $this->actingAs($taker)->get('/work-hours/board')->assertSee('Made-up gutter clearing');
 });
 
@@ -159,7 +161,7 @@ it('counts a claim in My hours at once and emails the convenors', function () {
     $job = jbClaimed($taker, $this->group, '3');
 
     $entry = Entry::query()->sole();
-    expect($job->state)->toBe('claimed')
+    expect($job->state)->toBe(JobState::Claimed)
         ->and($job->claim_entry_id)->toBe($entry->id)
         ->and($job->claimed_at)->not->toBeNull()
         ->and($entry->task_id)->toBe($job->task_id)
@@ -221,7 +223,7 @@ it('refuses a claim from anyone but the taker, and applies the recording rules',
     $this->actingAs($taker)->post("/work-hours/board/{$job->id}/claim", ['work_date' => '2027-01-18', 'hours' => '17'])->assertSessionHasErrors('hours');
     $this->actingAs($taker)->post("/work-hours/board/{$job->id}/claim", ['work_date' => '2027-01-21', 'hours' => '2'])->assertSessionHasErrors('work_date');
 
-    expect(Entry::query()->count())->toBe(0)->and($job->refresh()->state)->toBe('taken');
+    expect(Entry::query()->count())->toBe(0)->and($job->refresh()->state)->toBe(JobState::Taken);
 });
 
 it('keeps a claim photo on the private disk for the checkers and the claimer only', function () {
@@ -283,7 +285,7 @@ it('withdraws the claim\'s entry with the note when not finished, and gives the 
     $job->refresh();
     expect($entry->withdrawn_at)->not->toBeNull()
         ->and($entry->withdrawal_reason)->toBe('The back gutter is still full')
-        ->and($job->state)->toBe('taken')
+        ->and($job->state)->toBe(JobState::Taken)
         ->and($job->taken_by_contact_id)->toBe($person->id)
         ->and($job->claim_entry_id)->toBeNull()
         ->and($job->check_note)->toBe('The back gutter is still full');
@@ -300,7 +302,7 @@ it('marks a claimed job done, and approves its task', function () {
     $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/done")->assertSessionHasNoErrors();
 
     $job->refresh();
-    expect($job->state)->toBe('done')
+    expect($job->state)->toBe(JobState::Done)
         ->and($job->checked_by)->toBe($convenor->id)
         ->and($job->checked_at)->not->toBeNull()
         ->and($job->task->approved_by)->toBe($convenor->id)
@@ -318,11 +320,11 @@ it('does not let the claimer check their own job, nor a neighbour, nor the audit
     $this->actingAs($neighbour)->post("/work-hours/board/{$job->id}/done")->assertForbidden()
         ->assertSee('Only those who manage the group&#039;s tasks can check this job.', false);
     $this->actingAs(Contact::factory()->inGroup('auditors')->create())->post("/work-hours/board/{$job->id}/done")->assertForbidden();
-    expect($job->refresh()->state)->toBe('claimed');
+    expect($job->refresh()->state)->toBe(JobState::Claimed);
 
     // The convenor did the job, so the Bookkeeper may check it.
     $this->actingAs(Contact::factory()->inGroup('bookkeepers')->create())->post("/work-hours/board/{$job->id}/done")->assertSessionHasNoErrors();
-    expect($job->refresh()->state)->toBe('done');
+    expect($job->refresh()->state)->toBe(JobState::Done);
 });
 
 it('keeps the Bookkeeper out of a job a neighbour did', function () {
@@ -356,7 +358,7 @@ it('writes an audit entry for every step', function () {
     $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/done");
     $counts[] = jbAudited($job);
 
-    expect($job->refresh()->state)->toBe('done');
+    expect($job->refresh()->state)->toBe(JobState::Done);
     for ($i = 1; $i < count($counts); $i++) {
         expect($counts[$i])->toBeGreaterThan($counts[$i - 1]);
     }
@@ -375,7 +377,7 @@ it('never offers board tasks in the record form, and the task review refuses the
         $this->actingAs($convenor)->post("/work-hours/tasks/{$job->task_id}/{$step}", $body)->assertSessionHasErrors('task');
     }
     $task = $job->task->refresh();
-    expect($task->status)->toBe('listed')->and($task->approved_at)->toBeNull();
+    expect($task->status)->toBe(TaskStatus::Listed)->and($task->approved_at)->toBeNull();
 });
 
 it('links to the job board from My hours', function () {
@@ -400,7 +402,7 @@ it('does not let the claimer withdraw their claim outside the board, but the Tre
 
     // With the claimed hours withdrawn the job cannot be marked done.
     $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/done")->assertSessionHasErrors('job');
-    expect($job->refresh()->state)->toBe('claimed');
+    expect($job->refresh()->state)->toBe(JobState::Claimed);
 });
 
 it('clears the last check note when the job is given back and taken again', function () {
@@ -426,7 +428,7 @@ it('marks a job done but leaves it unapproved when the checker posted it', funct
 
     $this->actingAs($bookkeeper)->post("/work-hours/board/{$job->id}/done")->assertSessionHasNoErrors();
 
-    expect($job->refresh()->state)->toBe('done')->and($job->task->refresh()->approved_at)->toBeNull();
+    expect($job->refresh()->state)->toBe(JobState::Done)->and($job->task->refresh()->approved_at)->toBeNull();
 });
 
 it('lets the Treasurer check a claimed job under a withdrawn group, and refuses new jobs there', function () {
@@ -439,7 +441,7 @@ it('lets the Treasurer check a claimed job under a withdrawn group, and refuses 
     $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/done")->assertForbidden();
     $this->actingAs($treasurer)->get('/work-hours/board')->assertSee('To check')->assertSee('Made-up gutter clearing');
     $this->actingAs($treasurer)->post("/work-hours/board/{$job->id}/done")->assertSessionHasNoErrors();
-    expect($job->refresh()->state)->toBe('done');
+    expect($job->refresh()->state)->toBe(JobState::Done);
 
     [$poster] = jbResident('finance-team', 'Made-up Treasurer');
     $this->actingAs($poster)->post('/work-hours/board', ['where' => 'group:'.$this->group->id, 'what' => 'Made-up new job'])->assertSessionHasErrors('where');
@@ -464,7 +466,7 @@ it('lets the poster withdraw an open job with a reason: the job and its task are
         ->assertRedirect('/work-hours/board')->assertSessionHasNoErrors();
 
     $job->refresh();
-    expect($job->state)->toBe('withdrawn')
+    expect($job->state)->toBe(JobState::Withdrawn)
         ->and($job->withdrawn_at)->not->toBeNull()
         ->and($job->withdrawal_reason)->toBe('Made-up: done by a working bee')
         ->and($job->task->withdrawn_at)->not->toBeNull()
@@ -483,7 +485,7 @@ it('lets a convenor withdraw a taken job, which leaves My jobs and takes no clai
 
     $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/withdraw", ['reason' => 'Made-up: no longer needed'])->assertSessionHasNoErrors();
 
-    expect($job->refresh()->state)->toBe('withdrawn')->and($job->task->withdrawn_at)->not->toBeNull();
+    expect($job->refresh()->state)->toBe(JobState::Withdrawn)->and($job->task->withdrawn_at)->not->toBeNull();
     $this->actingAs($taker)->get('/work-hours/board/mine')->assertDontSee('Made-up gutter clearing');
     $this->actingAs($taker)->post("/work-hours/board/{$job->id}/claim", ['work_date' => '2027-01-18', 'hours' => '2'])->assertSessionHasErrors('job');
     expect(Entry::query()->count())->toBe(0);
@@ -498,7 +500,7 @@ it('refuses to withdraw a claimed or done job', function () {
     $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/done");
     $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/withdraw", ['reason' => 'Made-up'])->assertSessionHasErrors('job');
 
-    expect($job->refresh()->withdrawn_at)->toBeNull()->and($job->state)->toBe('done');
+    expect($job->refresh()->withdrawn_at)->toBeNull()->and($job->state)->toBe(JobState::Done);
 });
 
 it('leaves a job under a completed project off the board and the nudge, and refuses to let anyone take it', function () {
@@ -516,7 +518,7 @@ it('leaves a job under a completed project off the board and the nudge, and refu
     $this->actingAs($neighbour)->post("/work-hours/board/{$dead->id}/take")
         ->assertSessionHasErrors(['job' => 'This job is withdrawn or no longer listed.']);
 
-    expect($dead->refresh()->state)->toBe('open')->and($live->refresh()->state)->toBe('open');
+    expect($dead->refresh()->state)->toBe(JobState::Open)->and($live->refresh()->state)->toBe(JobState::Open);
 });
 
 it('shows on the claim form how many hours are left for today', function () {
@@ -540,5 +542,5 @@ it('refuses a claim over the day\'s maximum, saying how many hours are left that
     $this->actingAs($taker)->post("/work-hours/board/{$job->id}/claim", ['work_date' => '2027-01-18', 'hours' => '12'])
         ->assertSessionHasErrors(['hours' => 'At most 16 hours can be claimed for one day, and 11 are left for 18 January 2027. For a longer job, ask the group to split it into smaller jobs.']);
 
-    expect($job->refresh()->state)->toBe('taken')->and(Entry::query()->count())->toBe(1);
+    expect($job->refresh()->state)->toBe(JobState::Taken)->and(Entry::query()->count())->toBe(1);
 });

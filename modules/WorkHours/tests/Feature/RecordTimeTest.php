@@ -4,8 +4,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\GroupMembership;
@@ -346,5 +346,17 @@ it('checks doubles and the day\'s maximum after locking the worker, inside the s
 
     // The checks inside see a line saved meanwhile: the same line again is refused above the day's maximum.
     expect(fn () => app(RecordEntry::class)->handle($user, rtInput($task, ['hours' => '10'])))->toThrow(ValidationException::class);
+    expect(Entry::query()->count())->toBe(1);
+});
+
+it('refuses the second of two identical submits, and its form is sent only once (#203)', function () {
+    [$user] = rtResident();
+    $task = rtTask();
+
+    $this->actingAs($user)->get('/work-hours/record')->assertOk()->assertSee('action="/work-hours/record" data-submit-once', false);
+
+    $this->actingAs($user)->post('/work-hours/record', rtInput($task))->assertRedirect('/work-hours/record');
+    $this->actingAs($user)->post('/work-hours/record', rtInput($task))->assertSessionHasErrors('doubles');
+
     expect(Entry::query()->count())->toBe(1);
 });

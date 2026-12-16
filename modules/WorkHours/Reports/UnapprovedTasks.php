@@ -5,6 +5,7 @@ namespace Modules\WorkHours\Reports;
 use Carbon\CarbonImmutable;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\Period;
+use Modules\WorkHours\Tasks\TaskStatus;
 
 /**
  * Hours recorded in a period against tasks nobody has approved. It names no person.
@@ -19,7 +20,7 @@ final class UnapprovedTasks
     public static function for(Period $p): array
     {
         $entries = PeriodEntries::query($p)
-            ->whereHas('task', fn ($task) => $task->whereNull('approved_at')->where('status', '!=', 'declined')->whereNull('withdrawn_at'))
+            ->whereHas('task', fn ($task) => $task->whereNull('approved_at')->where('status', '!=', TaskStatus::Declined)->whereNull('withdrawn_at'))
             ->with('task.project.group.parent')
             ->orderBy('id')
             ->get()
