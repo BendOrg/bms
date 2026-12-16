@@ -52,7 +52,7 @@
             <div class="flex flex-wrap gap-2">
                 <x-field label="Moving-in date" type="date" name="moved_in" required :value="$today" :max="$latest"
                     hx-get="{{ route('wh.role-help', [], false) }}" hx-trigger="change" hx-include="[name='role']" hx-target="#role-help" hx-swap="outerHTML" :error="null" />
-                <x-field label="Until about (visitors and house-sitters, optional)" type="date" name="expected_until" :error="null" />
+                <x-field label="Expected end (needed for a visitor or house-sitter)" type="date" name="expected_until" :error="null" />
             </div>
 
             @if ($household->agentOn(old('moved_in', $today))?->agent_contact_id === null)
