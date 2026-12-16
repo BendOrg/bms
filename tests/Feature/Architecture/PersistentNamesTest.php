@@ -162,3 +162,43 @@ it('keeps every page of a module above Core and Register under its own path, and
 
     SourceScan::expectOnlyKnown($found, URL_EXCEPTIONS, 'A module\'s pages sit under /<kebab-name>/ and its route names start "<code>."');
 });
+
+it('names every route, Core\'s and Register\'s with their own code too, so views and redirects use route() (#223)', function () {
+    $naming = moduleNaming();
+    $found = [];
+    foreach (Route::getRoutes() as $route) {
+        $name = $route->getName();
+        $what = implode('|', array_diff($route->methods(), ['HEAD'])).' '.$route->uri();
+        if (preg_match('/^Modules\\\\([^\\\\]+)\\\\/', $route->getActionName(), $m) === 1) {
+            if ($name === null || ! str_starts_with($name, "{$naming[$m[1]]['code']}.")) {
+                $found[] = "{$m[1]}: {$what} is named ".($name ?? 'nothing');
+            }
+        } elseif ($name === null && $route->uri() !== 'up') {
+            // The app's own routes (the home page) need a name too; Laravel's health check needs none.
+            $found[] = "app: {$what} has no name";
+        }
+    }
+
+    expect($found)->toBe([], 'Name every route "<code>.<name>", such as wh.periods.show or register.lots.show.');
+});
+
+it('writes no address of a page into a view, a controller or a menu: they use route() (#223)', function () {
+    $prefixes = [];
+    foreach (Route::getRoutes() as $route) {
+        $first = explode('/', $route->uri())[0];
+        if ($first !== '' && ! in_array($first, ['up', 'storage'], true)) {
+            $prefixes[preg_replace('/\..*$/', '', $first)] = true;
+        }
+    }
+    $pattern = '~(?:href|action|hx-(?:get|post|patch|put|delete))="/(?:'.implode('|', array_map('preg_quote', array_keys($prefixes))).')\b'
+        .'|redirect\(\s*[\'"]/~';
+    $found = [];
+    foreach (SourceScan::files(['modules', 'resources/views']) as $file) {
+        if (str_contains($file, '/tests/') || str_contains($file, '/routes/')) {
+            continue;
+        }
+        $found = [...$found, ...SourceScan::grep($file, $pattern, keepStrings: true)];
+    }
+
+    expect($found)->toBe([], 'Use route(\'<name>\', $parameters, false) in views and redirect()->route() in controllers.');
+});

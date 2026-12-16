@@ -1,13 +1,13 @@
 @extends('layouts.app')
 @section('title', 'Edit household '.$household->label)
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $household->lot_id }}">Lot {{ $household->lot->lot_no }}</a> › Edit household</p>
+    <p class="text-sm text-bend-soft"><a href="{{ route('register.lots.show', $household->lot_id, false) }}">Lot {{ $household->lot->lot_no }}</a> › Edit household</p>
     <x-page-heading>Edit household {{ $household->label }}</x-page-heading>
 
     <x-flash-messages />
 
     <x-card tone="teal" class="max-w-2xl">
-        <form method="POST" action="/register/households/{{ $household->id }}/edit" class="flex flex-col gap-4">
+        <form method="POST" action="{{ route('register.households.update', $household->id, false) }}" class="flex flex-col gap-4">
             @csrf
             @method('PATCH')
             <x-field label="Label" name="label" required maxlength="60" :value="$household->label" :error="null" />
@@ -15,7 +15,7 @@
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="pays_electricity" value="1" @checked(old('pays_electricity', $household->pays_electricity))> Pays electricity</label>
             <div class="flex gap-2">
                 <x-button>Save</x-button>
-                <a href="/register/lots/{{ $household->lot_id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
+                <a href="{{ route('register.lots.show', $household->lot_id, false) }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
             </div>
         </form>
     </x-card>
@@ -27,7 +27,7 @@
             <ul class="list-disc pl-5 text-sm text-bend-soft">@foreach ($blockers as $blocker)<li>{{ $blocker }}</li>@endforeach</ul>
         @else
             <p class="mb-2 text-sm text-bend-soft">For a household added by mistake. Nothing is deleted: it is kept, marked withdrawn, with your reason.</p>
-            @include('register::partials.withdraw', ['action' => "/register/households/{$household->id}/withdraw", 'what' => 'household '.$household->label])
+            @include('register::partials.withdraw', ['action' => route('register.households.withdraw', $household->id, false), 'what' => 'household '.$household->label])
         @endif
     </x-card>
 @endsection

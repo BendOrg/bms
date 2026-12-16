@@ -58,7 +58,7 @@ class GroupController extends Controller
             return $group;
         }, 3);
 
-        return redirect("/register/groups/{$group->id}")->with('status', "{$group->name} is added.");
+        return redirect()->route('register.groups.show', $group->id)->with('status', "{$group->name} is added.");
     }
 
     public function show(int $communityGroup): View
@@ -88,7 +88,7 @@ class GroupController extends Controller
             return $group;
         }, 3);
 
-        return redirect("/register/groups/{$group->id}")->with('status', "The group is now called {$group->name}.");
+        return redirect()->route('register.groups.show', $group->id)->with('status', "The group is now called {$group->name}.");
     }
 
     public function withdraw(WithdrawRequest $request, int $communityGroup): RedirectResponse
@@ -97,7 +97,7 @@ class GroupController extends Controller
         $group = Group::current()->findOrFail($communityGroup);
         $group->withdrawWithMembers($reason);
 
-        return redirect('/register/groups')->with('status', "{$group->name} is withdrawn.");
+        return redirect()->route('register.groups.index')->with('status', "{$group->name} is withdrawn.");
     }
 
     public function addConvenor(Request $request, int $communityGroup): RedirectResponse
@@ -109,7 +109,7 @@ class GroupController extends Controller
 
         $group->makeConvenor($person);
 
-        return redirect("/register/groups/{$group->id}")->with('status', "{$person->name} convenes {$group->name}.");
+        return redirect()->route('register.groups.show', $group->id)->with('status', "{$person->name} convenes {$group->name}.");
     }
 
     public function standDown(int $communityGroup, int $contact): RedirectResponse
@@ -120,7 +120,7 @@ class GroupController extends Controller
 
         $group->standDownConvenor($person);
 
-        return redirect("/register/groups/{$group->id}")->with('status', "{$person->name} no longer convenes {$group->name}, and stays a member.");
+        return redirect()->route('register.groups.show', $group->id)->with('status', "{$person->name} no longer convenes {$group->name}, and stays a member.");
     }
 
     /** The trimmed name, refused when another current group beside it already has it. */

@@ -18,6 +18,7 @@ use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Policies\PolicyDefinition;
 use Modules\Core\Policies\PolicyLookup;
 use Modules\Core\Settings\SettingRegistry;
+use Modules\Core\Support\BendDate;
 
 class PoliciesController extends Controller
 {
@@ -31,7 +32,7 @@ class PoliciesController extends Controller
     {
         Gate::authorize('see-policies');
 
-        $today = now()->toDateString();
+        $today = BendDate::todayString();
         $policies = $this->lookup->listed();
         // Every accepted version and draft of the listed policies in one query, grouped by policy (#178).
         $versions = PolicyVersion::query()
@@ -53,7 +54,7 @@ class PoliciesController extends Controller
             ];
         }
 
-        return view('core::policies.index', ['rows' => $rows, 'modules' => $this->modules->all()]);
+        return view('core::policies.index', ['rows' => $rows, 'modules' => $this->modules->all(), 'signedByChoices' => PolicyDefinition::SIGNED_BY_CHOICES]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -84,7 +85,7 @@ class PoliciesController extends Controller
             throw $duplicate;
         }
 
-        return redirect("/policies/{$key}")->with('status', "{$policy->title} created. Enter its first version as a draft.");
+        return redirect()->route('core.policies.show', $key)->with('status', "{$policy->title} created. Enter its first version as a draft.");
     }
 
     public function show(string $key): View
@@ -92,7 +93,7 @@ class PoliciesController extends Controller
         Gate::authorize('see-policies');
         $policy = $this->lookup->find($key);
 
-        $today = now()->toDateString();
+        $today = BendDate::todayString();
         $versions = $policy->exists ? $policy->versions()->orderByDesc('number')->get() : collect();
         $inForce = $policy->exists ? PolicyVersion::inForce($policy, $today) : null;
         $basis = $inForce ?? $versions->firstWhere('status', PolicyVersion::ACCEPTED);
@@ -105,6 +106,7 @@ class PoliciesController extends Controller
             'prefill' => $basis?->values() ?? [],
             'inForce' => $inForce,
             'hasDraft' => $versions->contains('status', PolicyVersion::DRAFT),
+            'signedByChoices' => PolicyDefinition::SIGNED_BY_CHOICES,
             'people' => Contact::query()->whereIn('id', $versions->pluck('created_by')->merge($versions->pluck('reviewed_by'))->filter()->unique())->get()->keyBy('id'),
         ]);
     }
@@ -130,7 +132,7 @@ class PoliciesController extends Controller
         $policy->signed_by = $data['signed_by'];
         $policy->save();
 
-        return redirect("/policies/{$policy->key}")->with('status', 'The policy details were saved.');
+        return redirect()->route('core.policies.show', $policy->key)->with('status', 'The policy details were saved.');
     }
 
     /**

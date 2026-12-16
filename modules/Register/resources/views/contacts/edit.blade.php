@@ -1,13 +1,13 @@
 @extends('layouts.app')
 @section('title', 'Edit '.$contact->name)
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/contacts">Contacts</a> › <a href="/contacts/{{ $contact->id }}">{{ $contact->name }}</a> › Edit</p>
+    <p class="text-sm text-bend-soft"><a href="{{ route('register.contacts.index', [], false) }}">Contacts</a> › <a href="{{ route('register.contacts.show', $contact->id, false) }}">{{ $contact->name }}</a> › Edit</p>
     <x-page-heading>Edit {{ $contact->name }}</x-page-heading>
 
     <x-flash-messages />
 
     <x-card tone="teal" class="max-w-2xl">
-        <form method="POST" action="/contacts/{{ $contact->id }}/edit" class="flex flex-col gap-4">
+        <form method="POST" action="{{ route('register.contacts.update', $contact->id, false) }}" class="flex flex-col gap-4">
             @csrf
             @method('PATCH')
             @include('register::contacts._fields', ['contact' => $contact])
@@ -21,7 +21,7 @@
             <p class="text-sm text-bend-soft">Changes are kept in the audit trail with the old and new values.</p>
             <div class="flex gap-2">
                 <x-button>Save</x-button>
-                <a href="/contacts/{{ $contact->id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
+                <a href="{{ route('register.contacts.show', $contact->id, false) }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
             </div>
         </form>
     </x-card>

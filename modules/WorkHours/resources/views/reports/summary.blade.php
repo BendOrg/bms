@@ -9,7 +9,7 @@
     <div class="print:hidden">
         <x-page-heading>Work-hours summary: {{ $period->label() }}</x-page-heading>
         <p class="mb-4 flex flex-wrap items-center gap-3 text-sm">
-            <a href="/work-hours/periods/{{ $period->key() }}/unapproved">Hours on unapproved tasks</a>
+            <a href="{{ route('wh.periods.unapproved', $period->key(), false) }}">Hours on unapproved tasks</a>
             <button type="button" data-print class="cursor-pointer rounded-lg border border-bend-teal px-2.5 py-1 text-bend-teal-dark hover:bg-white">Print</button>
         </p>
     </div>

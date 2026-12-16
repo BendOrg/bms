@@ -9,6 +9,7 @@ use Modules\Register\Models\Household;
 use Modules\Register\Register\WhoLivesWhere;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
+/** Today's residents of every current household as a CSV file, for whoever may view the contacts (view-contacts). */
 class ResidentsCsvController extends Controller
 {
     private const HEADER = ['lot_no', 'household', 'first_name', 'last_name', 'role', 'moved_in', 'email', 'phone', 'address'];

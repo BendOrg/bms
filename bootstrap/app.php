@@ -23,6 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // from the request (#246). Laravel skips the check in the local environment and in tests. The
         // proxies to believe come from config/trustedproxy.php, which trusts none unless .env names them.
         $middleware->trustHosts(subdomains: false);
+        // Route names carry their module's code (#223), so the log-in page is core.login, not Laravel's 'login'.
+        $middleware->redirectGuestsTo(fn () => route('core.login'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
@@ -45,7 +47,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // to the page itself (#213). RequireTwoStep and EnsureActive answer htmx the same way.
         $exceptions->render(function (AuthenticationException $e, Request $request) {
             if ($request->header('HX-Request') === 'true') {
-                return response()->noContent()->header('HX-Redirect', $e->redirectTo($request) ?? '/login');
+                return response()->noContent()->header('HX-Redirect', $e->redirectTo($request) ?? route('core.login', [], false));
             }
         });
         // Laravel turns a token mismatch into a 419 HttpException before the render callbacks run.

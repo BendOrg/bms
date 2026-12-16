@@ -3,6 +3,7 @@
 namespace Modules\Core\Pages;
 
 use Closure;
+use Illuminate\Support\Str;
 use Modules\Core\Models\Contact;
 
 /**
@@ -12,15 +13,15 @@ use Modules\Core\Models\Contact;
 final class MenuItem
 {
     /**
-     * @param  string|Closure(Contact): ?string  $href  the page; a closure works it out for the person, null hides the item
-     * @param  string|list<string>|null  $pattern  the paths it lights up on; without one, its own page and the pages under it
+     * @param  string|Closure(Contact): ?string  $route  the page's route name; a closure works out the address for the person, null hides the item
+     * @param  string|list<string>|null  $pattern  the route names it lights up on, as routeIs() takes them (`wh.periods.*`); without one, its own route
      * @param  ?Closure(Contact): int  $count  a number shown after the label and, summed, as a badge on its fold-out
      * @param  ?Closure(int): string  $countLabel  the count in words, for the badge's label
      */
     public function __construct(
         public readonly string $module,
         public readonly string $label,
-        public readonly string|Closure $href,
+        public readonly string|Closure $route,
         public readonly ?string $ability = null,
         public readonly string|array|null $pattern = null,
         public readonly int $order = 0,
@@ -28,17 +29,25 @@ final class MenuItem
         public readonly ?Closure $countLabel = null,
     ) {}
 
-    /** @return list<string> the paths this item lights up on, as request()->is() takes them; none for an item whose page depends on the person */
+    /** @return list<string> the route names this item lights up on, as routeIs() takes them; none for an item whose page depends on the person and that names no pattern */
     public function patterns(): array
     {
         if ($this->pattern !== null) {
             return (array) $this->pattern;
         }
-        if (! is_string($this->href)) {
-            return [];
-        }
-        $href = ltrim($this->href, '/');
 
-        return [$href, $href.'/*'];
+        return is_string($this->route) ? [$this->route] : [];
+    }
+
+    /** Whether the item lights up on the page of this route name. */
+    public function matches(?string $routeName): bool
+    {
+        return $routeName !== null && Str::is($this->patterns(), $routeName);
+    }
+
+    /** The item's address for the person, relative to the site; null hides the item. */
+    public function href(Contact $user): ?string
+    {
+        return is_string($this->route) ? route($this->route, [], false) : ($this->route)($user);
     }
 }

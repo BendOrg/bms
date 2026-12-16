@@ -74,6 +74,6 @@ class ForgotPasswordController extends Controller
             SendForgotLink::dispatch($login->id);
         }
 
-        return redirect()->route('password.forgot')->with('status', self::answer());
+        return redirect()->route('core.password.forgot')->with('status', self::answer());
     }
 }

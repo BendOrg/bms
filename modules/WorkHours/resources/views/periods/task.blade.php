@@ -4,7 +4,7 @@
     <x-page-heading>Entries on {{ $task->name }}: {{ $period->label() }}</x-page-heading>
 
     <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
-        <a href="/work-hours/periods/{{ $period->key() }}/unapproved">&larr; Hours on unapproved tasks</a>
+        <a href="{{ route('wh.periods.unapproved', $period->key(), false) }}">&larr; Hours on unapproved tasks</a>
     </p>
     <p class="mb-4 max-w-3xl text-sm text-bend-soft">{{ $task->project->group->label() }}: {{ $task->project->name }}. The entries that count in this period, and the withdrawn ones struck through. This page is for staff only; the GM reports name nobody.</p>
 

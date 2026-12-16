@@ -52,7 +52,7 @@ it('creates three users and sends three invitations that carry no link, and the 
 
     $sent = Mail::sent(Invitation::class)->first(fn ($m) => $m->hasTo('ann@example.org'));
     $html = $sent->render();
-    expect($html)->not->toContain('/password/set/')->toContain(route('login'))->toContain('Forgot your password?');
+    expect($html)->not->toContain('/password/set/')->toContain(route('core.login'))->toContain('Forgot your password?');
     expect(DB::table('password_reset_tokens')->count())->toBe(0);
 
     $this->post('/logout');

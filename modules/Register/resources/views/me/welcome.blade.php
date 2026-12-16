@@ -6,7 +6,7 @@
     <x-flash-messages />
 
     <x-card tone="teal" class="max-w-xl">
-        <form method="POST" action="/me/confirm" class="flex flex-col gap-4">
+        <form method="POST" action="{{ route('register.me.confirm', [], false) }}" class="flex flex-col gap-4">
             @csrf
             @if ($showGroups)<input type="hidden" name="groups_sent" value="1">@endif
             <p class="text-bend-soft">We've brought your details over from the old system. Please check them: you only need to do this once. Change anything below that is not right. Later you can change your details any time under <b>My details</b>.</p>
@@ -30,7 +30,7 @@
             <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
                 <dt class="text-bend-soft">Email</dt><dd>{{ $person->email }}</dd>
             </dl>
-            <p class="text-sm text-bend-soft">Only you, the people who look after you and those who keep the contacts see your phone and email. Your email is also what you log in with; to change it, use <a href="/me/email">Change your log-in email</a>.</p>
+            <p class="text-sm text-bend-soft">Only you, the people who look after you and those who keep the contacts see your phone and email. Your email is also what you log in with; to change it, use <a href="{{ route('core.me.email', [], false) }}">Change your log-in email</a>.</p>
 
             @if ($showGroups)
                 <x-section-heading tone="orange">Groups you're part of</x-section-heading>

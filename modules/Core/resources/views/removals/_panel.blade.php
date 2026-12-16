@@ -27,15 +27,15 @@
             <p><b>Request #{{ $request->id }}:</b> {{ $labels[$request->status] ?? $request->status }}. How asked: {{ \Modules\Core\Models\RemovalRequest::HOW[$request->asked_how] ?? $request->asked_how }}, @date($request->asked_at->timezone(config('app.timezone'))).</p>
             <div class="flex flex-wrap items-end gap-3">
                 @if ($request->status === 'asked')
-                    <form method="POST" action="/removals/{{ $request->id }}/prepare">@csrf<x-button>Prepare</x-button></form>
+                    <form method="POST" action="{{ route('core.removals.prepare', $request->id, false) }}">@csrf<x-button>Prepare</x-button></form>
                 @endif
                 @if ($panel['canConfirm'])
-                    <form method="POST" action="/removals/{{ $request->id }}/confirm">@csrf<x-button variant="danger">Confirm the removal</x-button></form>
+                    <form method="POST" action="{{ route('core.removals.confirm', $request->id, false) }}">@csrf<x-button variant="danger">Confirm the removal</x-button></form>
                 @elseif ($request->status === 'prepared')
                     <span class="text-bend-soft">You prepared this request, so a different officer confirms it.</span>
                 @endif
                 @if (in_array($request->status, ['asked', 'prepared'], true))
-                    <form method="POST" action="/removals/{{ $request->id }}/withdraw" class="flex flex-wrap items-end gap-2">
+                    <form method="POST" action="{{ route('core.removals.withdraw', $request->id, false) }}" class="flex flex-wrap items-end gap-2">
                         @csrf
                         <x-field name="reason" personal-note label="Withdraw the request, saying why" required maxlength="200" :old="false" />
                         <x-button variant="secondary">Withdraw</x-button>
@@ -43,7 +43,7 @@
                 @endif
             </div>
         @else
-            <form method="POST" action="{{ route('removals.ask-for', $person->id, false) }}" class="flex flex-wrap items-end gap-2">
+            <form method="POST" action="{{ route('core.removals.ask-for', $person->id, false) }}" class="flex flex-wrap items-end gap-2">
                 @csrf
                 <x-field type="select" label="How was it asked?" name="asked_how" :error="null">
                     <option value="email">By email</option>

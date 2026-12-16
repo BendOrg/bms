@@ -6,6 +6,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Modules\Core\Access\AbilityDefinition;
@@ -30,6 +31,7 @@ use Modules\Register\Database\Factories\CarerStates;
 use Modules\Register\Http\Controllers\StayController;
 use Modules\Register\Http\Middleware\WelcomeFirst;
 use Modules\Register\Models\OwnerChange;
+use Modules\Register\Pages\LoginPanelComposer;
 use Modules\Register\Privacy\RegisterPersonalData;
 use Modules\Register\Register\GroupMemberships;
 use Modules\Register\Register\MoveInChecks;
@@ -130,6 +132,8 @@ class RegisterServiceProvider extends ServiceProvider
         $this->app->make(DemoSeeders::class)->add(RegisterSeeder::class);
 
         $this->menu($this->app->make(Menu::class));
+        // The log-in panel's facts come from a view composer, not from the view (#220).
+        View::composer('register::contacts._login', LoginPanelComposer::class);
 
         // Someone who has not yet checked their details sees the welcome first; after Core's own web middleware.
         $this->app->make(HttpKernel::class)->appendMiddlewareToGroup('web', WelcomeFirst::class);
@@ -160,13 +164,13 @@ class RegisterServiceProvider extends ServiceProvider
         $menu->fold('register', 'Register', 10);
         $menu->add('register',
             // Overview lights on every register page but the roll and the report, which have their own items.
-            new MenuItem('register', 'Overview', '/register', 'view-register', order: 10,
-                pattern: ['register', 'register/lots/*', 'register/households/*', 'register/occupancies/*', 'register/final-accounts']),
-            new MenuItem('register', 'NA Roll', '/register/roll', 'view-roll', order: 20),
-            new MenuItem('register', 'Comings and goings', '/register/comings-and-goings', 'view-register', order: 30),
+            new MenuItem('register', 'Overview', 'register.overview', 'view-register', order: 10,
+                pattern: ['register.overview', 'register.lots.*', 'register.households.*', 'register.occupancies.*', 'register.final-accounts.index']),
+            new MenuItem('register', 'NA Roll', 'register.roll', 'view-roll', order: 20),
+            new MenuItem('register', 'Comings and goings', 'register.comings-and-goings', 'view-register', order: 30),
         );
         $menu->add(null,
-            new MenuItem('register', 'Contacts', '/contacts', 'view-contacts', order: 20),
+            new MenuItem('register', 'Contacts', 'register.contacts.index', 'view-contacts', pattern: 'register.contacts.*', order: 20),
             // For someone who does not see the whole register: the lot they live on, sit for or own, or the list of them.
             new MenuItem('register', 'Where I live', function (Contact $user): ?string {
                 if ($user->can('view-register') || $user->isLeavingUser()) {
@@ -176,14 +180,14 @@ class RegisterServiceProvider extends ServiceProvider
 
                 return match (count($lots)) {
                     0 => null,
-                    1 => '/register/lots/'.$lots[0],
-                    default => '/register',
+                    1 => route('register.lots.show', $lots[0], false),
+                    default => route('register.overview', [], false),
                 };
-            }, order: 30),
-            new MenuItem('register', 'My details', '/me', order: 40),
+            }, pattern: ['register.overview', 'register.lots.*'], order: 30),
+            new MenuItem('register', 'My details', 'register.me', pattern: ['register.me', 'register.me.*', 'core.me.*'], order: 40),
         );
         // Owner changes nobody has checked yet count on the Admin badge too (#99).
-        $menu->add('admin', new MenuItem('register', 'Changes by owners and residents', '/owner-changes', 'edit-register', order: 50,
+        $menu->add('admin', new MenuItem('register', 'Changes by owners and residents', 'register.owner-changes.index', 'edit-register', pattern: 'register.owner-changes.*', order: 50,
             count: fn () => OwnerChange::query()->unchecked()->count(),
             countLabel: fn (int $n) => $n.' owner or resident '.Str::plural('change', $n)));
     }

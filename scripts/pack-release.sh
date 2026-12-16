@@ -35,15 +35,16 @@ cp scripts/cron-deploy.sh "$stage/scripts/cron-deploy.sh"
 
 # GNU tar. Patterns starting with ./ match from the top, and their * also matches /
 # (except in ./*.md, which is the top folder only, so vendor/ keeps its notices),
-# so ./modules/*/tests and ./modules/*.md reach into every module; .git* and
-# node_modules match at any depth. Kept: vendor/ (no dev), public/build and the
-# package caches in bootstrap/cache. Left out: everything only the developers, the
+# so ./modules/*/tests and ./modules/*.md reach into every module; .git*,
+# node_modules and .DS_Store match at any depth. Kept: vendor/ (no dev), public/build
+# and the package caches in bootstrap/cache. Left out: everything only the developers, the
 # tests, the front-end build or GitHub use.
 # The two staged files are appended afterwards, because the exclusions would also drop them.
 rm -f "$out/release.tar" "$out/release.tar.gz"
 tar --create --file "$out/release.tar" \
   --exclude='.git*' \
   --exclude='node_modules' \
+  --exclude='.DS_Store' \
   --exclude='./.env' \
   --exclude='./.env.*' \
   --exclude='./.editorconfig' \

@@ -33,7 +33,7 @@ function lastAdminRace(): array
 }
 
 it('has the named route for setting the flag', function () {
-    expect(route('contacts.login.flag', ['contact' => 5], false))->toBe('/contacts/5/login');
+    expect(route('register.contacts.login.flag', ['contact' => 5], false))->toBe('/contacts/5/login');
 });
 
 it('lets a system admin make a user a system admin and back, audited', function () {

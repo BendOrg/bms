@@ -93,7 +93,7 @@ class BoardController extends Controller
             isset($data['est_hours']) ? (float) $data['est_hours'] : null, $data['needed_by'] ?? null,
         );
 
-        return redirect('/work-hours/board')->with('status', $job->task->approved_at !== null
+        return redirect()->route('wh.board.index')->with('status', $job->task->approved_at !== null
             ? "The job \"{$job->task->name}\" is on the board."
             : "The job \"{$job->task->name}\" is on the board. The group's convenors have been told about it.");
     }
@@ -102,14 +102,14 @@ class BoardController extends Controller
     {
         $board->take($request->user(), $job);
 
-        return redirect('/work-hours/board/mine')->with('status', 'The job is yours. Claim it here when it is done.');
+        return redirect()->route('wh.board.mine')->with('status', 'The job is yours. Claim it here when it is done.');
     }
 
     public function giveBack(Request $request, BoardJob $job, BoardJobs $board): RedirectResponse
     {
         $board->giveBack($request->user(), $job);
 
-        return redirect('/work-hours/board/mine')->with('status', 'The job is back on the board.');
+        return redirect()->route('wh.board.mine')->with('status', 'The job is back on the board.');
     }
 
     public function claim(ClaimBoardJobRequest $request, BoardJob $job, BoardJobs $board): RedirectResponse
@@ -118,14 +118,14 @@ class BoardController extends Controller
 
         $entry = $board->claim($request->user(), $job, $data['work_date'], (float) $data['hours'], $request->file('photo'), $data['note'] ?? null);
 
-        return redirect('/work-hours/board/mine')->with('status', 'Claimed '.Format::hours($entry->hours).' hours. They count already; the group will check the job.');
+        return redirect()->route('wh.board.mine')->with('status', 'Claimed '.Format::hours($entry->hours).' hours. They count already; the group will check the job.');
     }
 
     public function done(Request $request, BoardJob $job, BoardJobs $board): RedirectResponse
     {
         $board->markDone($request->user(), $job);
 
-        return redirect('/work-hours/board')->with('status', 'The job is marked done.');
+        return redirect()->route('wh.board.index')->with('status', 'The job is marked done.');
     }
 
     public function notFinished(Request $request, BoardJob $job, BoardJobs $board): RedirectResponse
@@ -133,7 +133,7 @@ class BoardController extends Controller
         $note = $request->input('note');
         $board->notFinished($request->user(), $job, is_string($note) ? $note : '');
 
-        return redirect('/work-hours/board')->with('status', 'The job is back with the person who took it, and the claimed hours are withdrawn.');
+        return redirect()->route('wh.board.index')->with('status', 'The job is back with the person who took it, and the claimed hours are withdrawn.');
     }
 
     public function withdraw(Request $request, BoardJob $job, BoardJobs $board): RedirectResponse
@@ -141,7 +141,7 @@ class BoardController extends Controller
         $reason = $request->input('reason');
         $board->withdraw($request->user(), $job, is_string($reason) ? $reason : '');
 
-        return redirect('/work-hours/board')->with('status', 'The job is withdrawn and has left the board.');
+        return redirect()->route('wh.board.index')->with('status', 'The job is withdrawn and has left the board.');
     }
 
     /**

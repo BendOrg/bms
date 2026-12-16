@@ -16,7 +16,7 @@
             <tbody>
                 @foreach ($groups as $group)
                     <tr>
-                        <td><a href="/register/groups/{{ $group->id }}">{{ $group->label() }}</a></td>
+                        <td><a href="{{ route('register.groups.show', $group->id, false) }}">{{ $group->label() }}</a></td>
                         <td>{{ \Modules\Register\Models\Group::KINDS[$group->kind] ?? $group->kind }}</td>
                         <td class="tabular-nums">{{ $group->memberships_count }}</td>
                         <td>
@@ -34,7 +34,7 @@
 
     <x-card tone="teal" class="max-w-2xl">
         <x-section-heading>Add a group</x-section-heading>
-        <form method="POST" action="/register/groups" class="flex flex-col gap-3">
+        <form method="POST" action="{{ route('register.groups.store', [], false) }}" class="flex flex-col gap-3">
             @csrf
             <x-field label="Name" name="name" required maxlength="150" full />
             <x-field type="select" label="Kind" name="kind" required full>

@@ -27,7 +27,7 @@ class ProjectController extends Controller
         $project->name = trim($data['name']);
         $project->save();
 
-        return redirect("/work-hours/tasks#project-{$project->id}")->with('status', "The project \"{$project->name}\" is on the {$group->label()} list.");
+        return redirect()->to(route('wh.tasks.index')."#project-{$project->id}")->with('status', "The project \"{$project->name}\" is on the {$group->label()} list.");
     }
 
     public function complete(Request $request, Project $project): RedirectResponse
@@ -44,6 +44,6 @@ class ProjectController extends Controller
             $project->save();
         }
 
-        return redirect("/work-hours/tasks#group-{$project->group_id}")->with('status', 'The project is completed and leaves the lists. Its hours still count.');
+        return redirect()->to(route('wh.tasks.index')."#group-{$project->group_id}")->with('status', 'The project is completed and leaves the lists. Its hours still count.');
     }
 }

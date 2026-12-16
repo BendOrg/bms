@@ -82,6 +82,6 @@ class SetPasswordController extends Controller
             });
         }
 
-        return redirect('/login')->with('status', 'Your password is set. You can log in now.');
+        return redirect()->route('core.login')->with('status', 'Your password is set. You can log in now.');
     }
 }

@@ -43,7 +43,7 @@ class SendForgotLink implements ShouldQueue
 
         try {
             $token = Password::createToken($contact);
-            $url = route('password.set', ['token' => $token, 'email' => $contact->email]);
+            $url = route('core.password.set', ['token' => $token, 'email' => $contact->email]);
             Mail::to($contact->email)->send(new PasswordLink($contact->name, $url, SecurityConfig::int('password_link_hours')));
         } catch (Throwable $e) {
             Password::deleteToken($contact);
