@@ -39,5 +39,5 @@
         </td>
     </tr>
 @empty
-    <tr><td colspan="6" class="text-bend-soft">No lot matches.</td></tr>
+    <x-empty colspan="6">No lot matches.</x-empty>
 @endforelse

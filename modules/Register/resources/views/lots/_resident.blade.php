@@ -73,7 +73,7 @@
                         <x-slot:actions>
                             <form method="POST" action="{{ route('register.occupancies.receives-bills', $occupancy->id, false) }}">
                                 @csrf
-                                <button class="text-sm text-bend-teal underline hover:text-bend-teal-dark">Send the bills here</button>
+                                <x-link type="submit" class="text-sm">Send the bills here</x-link>
                             </form>
                         </x-slot:actions>
                     @endcan

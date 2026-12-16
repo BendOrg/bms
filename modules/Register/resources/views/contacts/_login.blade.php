@@ -71,7 +71,7 @@
             </div>
         @endif
     @else
-        <p class="text-bend-soft">No log-in.@if ($contact->email === null) A log-in is by email, so add an email first.@endif</p>
+        <x-empty size="base">No log-in.@if ($contact->email === null) A log-in is by email, so add an email first.@endif</x-empty>
         @if ($isAdmin && ! $isSelf)
             <form method="POST" action="{{ route('register.contacts.login.flag', $contact, false) }}" class="flex flex-col gap-2">
                 @csrf
@@ -79,13 +79,13 @@
                 <fieldset class="flex flex-wrap gap-x-4 gap-y-1">
                     <legend class="mb-1">Access groups for the new log-in</legend>
                     @foreach ($accessGroupChoices as $accessGroup)
-                        <label class="flex items-center gap-1.5"><input type="checkbox" name="groups[]" value="{{ $accessGroup->key }}" @checked(in_array($accessGroup->key, (array) old('groups', []), true))> {{ $accessGroup->name }}</label>
+                        <x-checkbox name="groups[]" value="{{ $accessGroup->key }}" :checked="in_array($accessGroup->key, (array) old('groups', []), true)">{{ $accessGroup->name }}</x-checkbox>
                     @endforeach
                 </fieldset>
-                @error('groups')<p class="text-red-700">{{ $message }}</p>@enderror
+                @error('groups')<p class="text-danger">{{ $message }}</p>@enderror
                 <div><x-button variant="secondary">Give a log-in and send the invitation</x-button></div>
             </form>
         @endif
     @endif
-    @if (! empty($error))<p role="alert" tabindex="-1" class="text-red-700">{{ $error }}</p>@endif
+    @if (! empty($error))<p role="alert" tabindex="-1" class="text-danger">{{ $error }}</p>@endif
 </div>

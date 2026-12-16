@@ -9,12 +9,12 @@
         <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
-    <p class="mb-4 max-w-3xl text-sm text-bend-soft">The jobs you took from the <a href="{{ route('wh.board.index', [], false) }}" class="font-semibold">job board</a>. When a job is done, claim it with the date you finished and the total hours.</p>
+    <x-help class="mb-4 max-w-3xl">The jobs you took from the <a href="{{ route('wh.board.index', [], false) }}" class="font-semibold">job board</a>. When a job is done, claim it with the date you finished and the total hours.</x-help>
 
     @forelse ($jobs as $job)
         <x-card class="mb-4 max-w-3xl" padding="sm" :tone="$job->state === \Modules\WorkHours\Board\JobState::Done ? 'leaf' : 'teal'" id="job-{{ $job->id }}">
             <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <h2 class="text-lg font-semibold text-bend-teal-dark">{{ $job->task->name }}</h2>
+                <x-card-title>{{ $job->task->name }}</x-card-title>
                 @if ($job->state === \Modules\WorkHours\Board\JobState::Taken)
                     <x-badge>Taken</x-badge>
                 @elseif ($job->state === \Modules\WorkHours\Board\JobState::Claimed)
@@ -23,11 +23,11 @@
                     <x-badge kind="signed">Done</x-badge>
                 @endif
             </div>
-            <p class="text-sm text-bend-soft">
+            <x-help>
                 {{ $job->task->project->group->label() }}: {{ $job->task->project->name }}
                 @if ($job->est_hours !== null) · estimated @hours($job->est_hours) hours @endif
                 @if ($job->needed_by !== null) · needed by @date($job->needed_by) @endif
-            </p>
+            </x-help>
             @if ($job->details !== null)<p class="mt-1 text-sm">{{ $job->details }}</p>@endif
 
             @if ($job->state === \Modules\WorkHours\Board\JobState::Taken)
@@ -42,17 +42,17 @@
                     <x-field type="file" name="photo" label="Photo (optional, up to 5 MB)" accept="image/jpeg,image/png,image/webp,image/heic" :error="null" />
                     <x-button>Claim the job</x-button>
                 </form>
-                <p class="mt-1 text-sm text-bend-soft">{{ $claimLimit }}</p>
+                <x-help class="mt-1">{{ $claimLimit }}</x-help>
                 <form method="POST" action="{{ route('wh.board.give-back', $job->id, false) }}" class="mt-2">
                     @csrf
                     <x-button variant="secondary" size="sm">Give it back</x-button>
                 </form>
             @elseif ($job->claimEntry !== null)
-                <p class="mt-2 text-sm">Claimed @hours($job->claimEntry->hours) hours @if ($job->overEstimate()) <x-badge kind="warn">Over estimate</x-badge> <span class="text-bend-soft">(more hours claimed than estimated)</span> @endif, finished @date($job->claimEntry->work_date). The hours count already.</p>
+                <p class="mt-2 text-sm">Claimed @hours($job->claimEntry->hours) hours @if ($job->overEstimate()) <x-badge kind="warn">Over estimate</x-badge> <span class="text-muted">(more hours claimed than estimated)</span> @endif, finished @date($job->claimEntry->work_date). The hours count already.</p>
             @endif
         </x-card>
     @empty
-        <p class="text-sm text-bend-soft">You have not taken any jobs. Have a look at the <a href="{{ route('wh.board.index', [], false) }}">job board</a>.</p>
+        <x-help>You have not taken any jobs. Have a look at the <a href="{{ route('wh.board.index', [], false) }}">job board</a>.</x-help>
     @endforelse
     <div class="mt-4 max-w-3xl">{{ $jobs->links() }}</div>
 @endsection

@@ -9,11 +9,11 @@
         <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
-    <p class="mb-4 max-w-3xl text-sm text-bend-soft">Jobs the groups would like done. Take one, do it, then claim it with the date you finished and the total hours: the hours count at once, and the group checks the job afterwards. <a href="{{ route('wh.board.mine', [], false) }}" class="font-semibold">My jobs</a></p>
+    <x-help class="mb-4 max-w-3xl">Jobs the groups would like done. Take one, do it, then claim it with the date you finished and the total hours: the hours count at once, and the group checks the job afterwards. <a href="{{ route('wh.board.mine', [], false) }}" class="font-semibold">My jobs</a></x-help>
 
     @if ($toCheck->isNotEmpty())
         <x-section-heading tone="amber">To check</x-section-heading>
-        <p class="mb-2 text-sm text-bend-soft">These jobs are claimed and the hours count already. Mark a job done, or say it is not finished yet with a note: that takes the hours back off and gives the job back to the person who took it.</p>
+        <x-help class="mb-2">These jobs are claimed and the hours count already. Mark a job done, or say it is not finished yet with a note: that takes the hours back off and gives the job back to the person who took it.</x-help>
         <x-table>
             <thead>
                 <tr><th>Group</th><th>Job</th><th>Claimed</th><th>Check</th></tr>
@@ -28,7 +28,7 @@
                         </td>
                         <td class="text-sm">
                             {{ $job->taker?->name }}:
-                            @hours($job->claimEntry?->hours) hours{{ $job->est_hours !== null ? ' (estimated '.\Modules\Core\Pages\Format::hours($job->est_hours).')' : '' }}@if ($job->overEstimate()) <x-badge kind="warn">Over estimate</x-badge> <span class="text-bend-soft">(more hours claimed than estimated)</span>@endif,
+                            @hours($job->claimEntry?->hours) hours{{ $job->est_hours !== null ? ' (estimated '.\Modules\Core\Pages\Format::hours($job->est_hours).')' : '' }}@if ($job->overEstimate()) <x-badge kind="warn">Over estimate</x-badge> <span class="text-muted">(more hours claimed than estimated)</span>@endif,
                             finished @date($job->claimEntry?->work_date)
                             @if ($job->claimEntry?->note !== null)<span class="block">{{ $job->claimEntry->note }}</span>@endif
                             @if ($job->claim_photo_path !== null)<a class="block" href="{{ route('wh.files.show', ['kind' => 'board-photo', 'id' => $job->id], false) }}">Photo</a>@endif
@@ -54,7 +54,7 @@
 
     <x-section-heading>Open jobs</x-section-heading>
     @if ($open->isEmpty())
-        <p class="text-sm text-bend-soft">No open jobs right now.</p>
+        <x-empty>No open jobs right now.</x-empty>
     @else
         <x-table>
             <thead>

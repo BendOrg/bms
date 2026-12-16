@@ -11,9 +11,9 @@ it('renders a plain landing page with the htmx and CSRF wiring in the layout', f
 
 it('offers My details to a resident and Residents to an officer', function () {
     $neighbour = Contact::factory()->inGroup('residents')->create();
-    $this->actingAs($neighbour)->get('/')->assertSee('href="/me"', false)->assertDontSee('>Residents</button>', false);
+    $this->actingAs($neighbour)->get('/')->assertSee('href="/me"', false)->assertDontSee('href="/register" class="inline-flex', false);
 
-    $this->actingAs(Contact::factory()->inGroup('finance-team')->create())->get('/')->assertSee('>Residents</button>', false);
+    $this->actingAs(Contact::factory()->inGroup('finance-team')->create())->get('/')->assertSee('href="/register" class="inline-flex', false);
 });
 
 it('shows the thank-you after the welcome step on the landing page', function () {

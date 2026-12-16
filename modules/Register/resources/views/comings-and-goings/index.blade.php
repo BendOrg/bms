@@ -1,11 +1,11 @@
 @extends('layouts.app')
 @section('title', 'Comings and goings')
 @section('content')
-    <p class="text-sm text-bend-soft print:hidden"><a href="{{ route('register.overview', [], false) }}">Residents</a> › Comings and goings</p>
+    <x-breadcrumb :trail="[['Residents', route('register.overview', [], false)]]" class="print:hidden">Comings and goings</x-breadcrumb>
     <x-page-heading>Comings and goings</x-page-heading>
     <x-print-header>Recorded from @date($from) to @date($to).</x-print-header>
 
-    <p class="mb-3 text-sm text-bend-soft print:hidden">Every move-in and move-out on every lot, whoever recorded it, listed by when it was recorded. A move entered late with an earlier date shows on the day it was entered.</p>
+    <x-help class="mb-3 print:hidden">Every move-in and move-out on every lot, whoever recorded it, listed by when it was recorded. A move entered late with an earlier date shows on the day it was entered.</x-help>
 
     @foreach ($notes as $note)
         <x-flash warn>{{ $note }}</x-flash>
@@ -43,7 +43,7 @@
                     <td>{{ $movement->by }}@if ($movement->as !== 'system') <span class="text-bend-soft">as {{ $movement->as }}</span>@endif</td>
                 </tr>
             @empty
-                <tr><td colspan="7" class="text-bend-soft">No move was recorded in this period.</td></tr>
+                <x-empty colspan="7">No move was recorded in this period.</x-empty>
             @endforelse
         </tbody>
     </x-table>

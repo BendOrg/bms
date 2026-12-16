@@ -22,20 +22,20 @@
 
     <form method="GET" action="{{ route('register.overview', [], false) }}" class="mb-4 flex flex-wrap items-center gap-2" role="search">
         <input type="search" name="q" value="{{ $search }}" placeholder="Search a name, lot or household" aria-label="Search a name, lot or household"
-            class="min-w-60 flex-1 rounded-lg border border-bend-field bg-white px-3 py-1.5 text-base"
+            class="min-w-60 flex-1 rounded-lg border border-field-border bg-surface px-3 py-1.5 text-base"
             hx-get="{{ route('register.search', [], false) }}" hx-trigger="input changed delay:400ms, search" hx-target="#lot-rows" hx-swap="innerHTML">
         <x-button>Search</x-button>
         @can('view-contacts')
-            <a href="{{ route('register.residents-csv', [], false) }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Download (CSV)</a>
+            <x-button :href="route('register.residents-csv', [], false)" variant="secondary">Download (CSV)</x-button>
         @endcan
         @can('view-roll')
-            <a href="{{ route('register.roll', [], false) }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">NA Roll</a>
+            <x-button :href="route('register.roll', [], false)" variant="secondary">NA Roll</x-button>
         @endcan
         @can('manage-groups')
-            <a href="{{ route('register.groups.index', [], false) }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Community groups</a>
+            <x-button :href="route('register.groups.index', [], false)" variant="secondary">Community groups</x-button>
         @endcan
         @can('edit-register')
-            <a href="{{ route('register.lots.create', [], false) }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Add a lot</a>
+            <x-button :href="route('register.lots.create', [], false)" variant="secondary">Add a lot</x-button>
         @endcan
     </form>
 
@@ -48,5 +48,5 @@
         </tbody>
     </x-table>
 
-    <p class="mt-3 text-sm text-bend-soft">Facts only: who lives where and since when. Each rule (levies, electricity, work hours) applies its own definition of a resident.</p>
+    <x-help class="mt-3">Facts only: who lives where and since when. Each rule (levies, electricity, work hours) applies its own definition of a resident.</x-help>
 @endsection

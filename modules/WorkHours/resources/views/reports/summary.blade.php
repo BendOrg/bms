@@ -15,20 +15,20 @@
     </div>
 
     <div class="mb-8 grid gap-4 sm:grid-cols-2 {{ $billingOn ? 'lg:grid-cols-5' : 'lg:grid-cols-3' }} print:grid-cols-3">
-        <x-card tone="teal" class="min-w-0"><p class="text-lg text-bend-soft">Hours owed</p><p class="text-4xl font-bold tabular-nums sm:text-5xl lg:text-6xl">@hours($totals['owed'])</p></x-card>
-        <x-card tone="leaf" class="min-w-0"><p class="text-lg text-bend-soft">Hours done</p><p class="text-4xl font-bold tabular-nums sm:text-5xl lg:text-6xl">@hours($totals['done'])</p></x-card>
-        <x-card tone="amber" class="min-w-0"><p class="text-lg text-bend-soft">Hours short</p><p class="text-4xl font-bold tabular-nums sm:text-5xl lg:text-6xl">@hours($totals['short'])</p></x-card>
+        <x-stat tone="teal" label="Hours owed">@hours($totals['owed'])</x-stat>
+        <x-stat tone="leaf" label="Hours done">@hours($totals['done'])</x-stat>
+        <x-stat tone="amber" label="Hours short">@hours($totals['short'])</x-stat>
         @if ($billingOn)
-            <x-card tone="amber" class="min-w-0"><p class="text-lg text-bend-soft">Lots short</p><p class="text-4xl font-bold tabular-nums sm:text-5xl lg:text-6xl">{{ $lotsShort }}</p></x-card>
-            <x-card tone="orange" class="min-w-0"><p class="text-lg text-bend-soft">To invoice</p><p class="text-4xl font-bold tabular-nums sm:text-5xl lg:text-6xl">@money($totals['amount'])</p></x-card>
+            <x-stat tone="amber" label="Lots short">{{ $lotsShort }}</x-stat>
+            <x-stat tone="orange" label="To invoice">@money($totals['amount'])</x-stat>
         @endif
     </div>
 
     <h2 class="mb-2 text-2xl font-bold text-bend-teal-dark">Hours done by group</h2>
     @if ($groups === [])
-        <p class="max-w-3xl text-bend-soft">No hours have been recorded for this period.</p>
+        <x-empty size="base" class="max-w-3xl">No hours have been recorded for this period.</x-empty>
     @else
-        <x-table class="max-w-2xl text-lg">
+        <x-table class="max-w-2xl" size="lg">
             <thead><tr><th>Group</th><th class="text-right">Hours</th></tr></thead>
             <tbody>
                 @foreach ($groups as $group => $hours)
@@ -36,6 +36,6 @@
                 @endforeach
             </tbody>
         </x-table>
-        <p class="mt-3 max-w-3xl text-sm text-bend-soft">Hours by group include hours that do not reduce anyone's shortfall, such as hours done by people who owe none, so they can add up to more than hours done above.</p>
+        <x-help class="mt-3 max-w-3xl">Hours by group include hours that do not reduce anyone's shortfall, such as hours done by people who owe none, so they can add up to more than hours done above.</x-help>
     @endif
 @endsection

@@ -40,26 +40,107 @@
        placeholder on white 4.83; amber-ink (the two-step lock) on white 5.93; field border on white 3.63. */
 
     --font-sans: "Inter Variable", "Segoe UI", Arial, sans-serif;
+
+    /* Roles (#222): what a colour is for, mapped to the palette above. Components use the roles, so "the danger
+       colour" or "the primary button" is changed here once. The palette names stay for the decorative uses
+       (tones, tints, the header stripe). danger, danger-hover and surface-muted keep Tailwind's red-700, red-800
+       and gray-100; border is its gray-200, error-surface its red-50. */
+    --color-primary: var(--color-bend-orange);
+    --color-primary-hover: var(--color-bend-orange-dark);
+    --color-danger: oklch(50.5% 0.213 27.518);
+    --color-danger-hover: oklch(44.4% 0.177 26.899);
+    --color-error-surface: oklch(97.1% 0.013 17.38);
+    --color-error-ink: oklch(44.4% 0.177 26.899);
+    --color-surface: #FFFFFF;
+    --color-surface-muted: oklch(96.7% 0.003 264.542);
+    --color-border: oklch(92.8% 0.006 264.531);
+    --color-divider: var(--color-bend-line);
+    --color-field-border: var(--color-bend-field);
+    --color-muted: var(--color-bend-soft);
+    --color-link: var(--color-bend-teal);
+    --color-link-hover: var(--color-bend-teal-dark);
+    --color-focus: var(--color-bend-teal);
+    --color-heading: var(--color-bend-teal-dark);
+
+    /* The width of the page's content column (header, main and footer). */
+    --container-page: 1180px;
+}
+
+/* The stripe under the header: amber, teal, leaf and butter. */
+@utility bg-bend-stripe {
+    background-image: linear-gradient(90deg, var(--color-bend-amber) 0 25%, var(--color-bend-teal) 25% 55%, var(--color-bend-leaf) 55% 75%, var(--color-bend-butter) 75% 100%);
+}
+
+/* A label column and a value column, for short fact lists. */
+@utility grid-cols-label {
+    grid-template-columns: auto 1fr;
+}
+
+/* The table look (<x-table>, #222, #228): small grey column names on white, so the heading above a table carries
+   the weight, and zebra rows in light butter. data-table-lg makes the whole table larger (the GM dashboards). */
+@utility data-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: var(--data-table-text, var(--text-sm));
+    line-height: var(--data-table-leading, var(--text-sm--line-height));
+
+    & th {
+        border-bottom: 1px solid var(--color-divider);
+        padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3) calc(var(--spacing) * 1);
+        vertical-align: top;
+        font-size: var(--data-table-head-text, var(--text-xs));
+        line-height: var(--data-table-head-leading, var(--text-xs--line-height));
+        font-weight: var(--font-weight-medium);
+        text-transform: uppercase;
+        letter-spacing: var(--tracking-wide);
+        color: var(--color-muted);
+    }
+
+    & td {
+        border-bottom: 1px solid var(--color-divider);
+        padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+        vertical-align: top;
+    }
+
+    & tbody tr:nth-child(even) td {
+        background-color: var(--color-bend-zebra);
+    }
+
+    /* A total line: bold and a size up. */
+    & tfoot td {
+        font-size: var(--data-table-foot-text, var(--text-lg));
+        line-height: var(--data-table-foot-leading, var(--text-lg--line-height));
+        font-weight: var(--font-weight-bold);
+    }
+}
+
+@utility data-table-lg {
+    --data-table-text: var(--text-lg);
+    --data-table-leading: var(--text-lg--line-height);
+    --data-table-head-text: var(--text-sm);
+    --data-table-head-leading: var(--text-sm--line-height);
+    --data-table-foot-text: var(--text-xl);
+    --data-table-foot-leading: var(--text-xl--line-height);
 }
 
 /* Links look like links everywhere (#214). Navigation, tiles and links styled as buttons opt out with
    their own utility classes (no-underline and a text colour), which win over this base layer. */
 @layer base {
     a {
-        color: var(--color-bend-teal);
+        color: var(--color-link);
         text-decoration-line: underline;
     }
 
     a:hover {
-        color: var(--color-bend-teal-dark);
+        color: var(--color-link-hover);
     }
 
     ::placeholder {
         color: var(--color-bend-placeholder);
         opacity: 1;
     }
-
-    /* Laravel's pagination links are styled as buttons. */}
+}
 
 /* Paper (#230): A4 margins, the site's name and page numbers in the page margin where the browser supports it,
    and nothing clipped: a table that scrolls sideways on screen prints in full, and its rows do not split. */

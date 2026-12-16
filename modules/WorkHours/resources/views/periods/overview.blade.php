@@ -8,14 +8,14 @@
     <x-print-header>Period {{ $period->label() }} (@date($period->start) to @date($period->end)).</x-print-header>
 
     @if ($version !== null)
-        <p class="mb-2 text-sm text-bend-soft">
+        <x-help class="mb-2">
             @can('see-policies')
                 <a href="{{ route('core.policies.versions.show', ['key' => $version->policy->key, 'number' => $version->number], false) }}">{{ $version->policy->title }}, version {{ $version->number }}, in effect from @dateLong($version->in_effect_from)</a>
             @else
                 {{ $version->policy->title }}, version {{ $version->number }}, in effect from @dateLong($version->in_effect_from)
             @endcan
             @unless ($period->isStored()) (not started yet) @endunless
-        </p>
+        </x-help>
     @endif
 
     <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
@@ -31,15 +31,15 @@
     </p>
 
     @unless ($billingOn)
-        <p class="mb-4 max-w-3xl text-sm text-bend-soft">Billing is switched off, so no amounts are shown and there is no shortfall list.</p>
+        <x-help class="mb-4 max-w-3xl">Billing is switched off, so no amounts are shown and there is no shortfall list.</x-help>
     @endunless
 
     <div class="mb-6 grid max-w-4xl gap-3 sm:grid-cols-2 {{ $billingOn ? 'lg:grid-cols-4' : 'lg:grid-cols-3' }} print:grid-cols-4">
-        <x-card tone="teal"><p class="text-sm text-bend-soft">Hours owed</p><p class="text-3xl font-bold tabular-nums">@hours($totals['owed'])</p></x-card>
-        <x-card tone="leaf"><p class="text-sm text-bend-soft">Hours done</p><p class="text-3xl font-bold tabular-nums">@hours($totals['done'])</p></x-card>
-        <x-card tone="amber"><p class="text-sm text-bend-soft">Hours short</p><p class="text-3xl font-bold tabular-nums">@hours($totals['short'])</p></x-card>
+        <x-stat tone="teal" label="Hours owed" size="md">@hours($totals['owed'])</x-stat>
+        <x-stat tone="leaf" label="Hours done" size="md">@hours($totals['done'])</x-stat>
+        <x-stat tone="amber" label="Hours short" size="md">@hours($totals['short'])</x-stat>
         @if ($billingOn)
-            <x-card tone="orange"><p class="text-sm text-bend-soft">To invoice</p><p class="text-3xl font-bold tabular-nums">@money($totals['amount'])</p></x-card>
+            <x-stat tone="orange" label="To invoice" size="md">@money($totals['amount'])</x-stat>
         @endif
     </div>
 
