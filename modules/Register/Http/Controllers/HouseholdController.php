@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Register\Models\ElectricityAgreement;
@@ -31,7 +32,7 @@ class HouseholdController extends Controller
         return redirect("/register/lots/{$lot->id}")->with('status', "Household {$household->label} is added.");
     }
 
-    public function edit(int $household)
+    public function edit(int $household): View
     {
         $household = Household::current()->with('lot')->findOrFail($household);
 

@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Logins\InviteUser;
 use Modules\Core\Models\AccessGroup;
@@ -21,7 +22,7 @@ use Modules\Core\Models\Contact;
  */
 class AddContactsController extends Controller
 {
-    public function create()
+    public function create(): View
     {
         return view('register::contacts.add-many', ['groups' => AccessGroup::current()->orderBy('name')->get()]);
     }

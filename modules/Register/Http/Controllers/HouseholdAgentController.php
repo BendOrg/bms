@@ -6,9 +6,9 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
 use Modules\Register\Http\Middleware\LotOwnerControls;
+use Modules\Register\Http\Requests\WithdrawRequest;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Lot;
@@ -41,9 +41,9 @@ class HouseholdAgentController extends Controller
     }
 
     /** A wrong record is withdrawn with a reason, never edited or deleted. */
-    public function withdraw(Request $request, int $agent): RedirectResponse
+    public function withdraw(WithdrawRequest $request, int $agent): RedirectResponse
     {
-        $reason = $this->reason($request);
+        $reason = $request->reason();
 
         $withdrawn = DB::transaction(function () use ($agent, $reason) {
             $fresh = HouseholdAgent::current()->with('household')->lockForUpdate()->findOrFail($agent);
@@ -57,10 +57,10 @@ class HouseholdAgentController extends Controller
     }
 
     /** The route has checked the owner's right to the lot (LotOwnerControls). */
-    public function withdrawForOwner(Request $request, Lot $lot, int $agent): RedirectResponse
+    public function withdrawForOwner(WithdrawRequest $request, Lot $lot, int $agent): RedirectResponse
     {
         $owner = LotOwnerControls::owner();
-        $reason = $this->reason($request);
+        $reason = $request->reason();
 
         $withdrawn = DB::transaction(function () use ($agent, $reason, $lot, $owner) {
             $fresh = HouseholdAgent::current()->with('household')
@@ -77,18 +77,6 @@ class HouseholdAgentController extends Controller
 
         return redirect("/register/lots/{$lot->id}#household-{$withdrawn->household_id}")
             ->with('status', 'The managing agent record is withdrawn.');
-    }
-
-    private function reason(Request $request): string
-    {
-        $message = 'Give a reason for withdrawing it.';
-        $data = $request->validate(['reason' => ['required', 'string', 'max:200']], ['reason.required' => $message]);
-        $reason = trim($data['reason']);
-        if ($reason === '') {
-            throw ValidationException::withMessages(['reason' => $message]);
-        }
-
-        return $reason;
     }
 
     private function save(Request $request, Household $household, ?Lot $ownersLot = null, ?Contact $owner = null): RedirectResponse

@@ -5,6 +5,7 @@ namespace Modules\Register\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 use Modules\Register\Reports\ComingsAndGoings;
 
 class ComingsAndGoingsController extends Controller
@@ -12,7 +13,7 @@ class ComingsAndGoingsController extends Controller
     /** The longest period one page shows, counting both ends. */
     private const MOST_DAYS = 366;
 
-    public function index(Request $request, ComingsAndGoings $report)
+    public function index(Request $request, ComingsAndGoings $report): View
     {
         $today = CarbonImmutable::now('Australia/Sydney')->startOfDay();
 

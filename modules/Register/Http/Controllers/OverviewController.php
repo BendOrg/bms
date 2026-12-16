@@ -3,8 +3,10 @@
 namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
 use Modules\Register\Register\LotOverview;
 use Modules\Register\Register\WhoLivesWhere;
 
@@ -12,7 +14,7 @@ class OverviewController extends Controller
 {
     public function __construct(private readonly LotOverview $overview, private readonly WhoLivesWhere $where) {}
 
-    public function index(Request $request)
+    public function index(Request $request): View|RedirectResponse
     {
         if (! Gate::allows('view-register')) {
             // A neighbour sees only their own lot, or sets up My details first.
@@ -33,7 +35,7 @@ class OverviewController extends Controller
     }
 
     /** The htmx search: just the table rows. */
-    public function search(Request $request)
+    public function search(Request $request): View
     {
         return view('register::partials.lot-rows', [
             'rows' => $this->overview->rows(now()->timezone('Australia/Sydney'), trim((string) $request->query('q'))),

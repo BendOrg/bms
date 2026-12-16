@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
+use Modules\Register\Http\Requests\WithdrawRequest;
 use Modules\Register\Models\CarerLink;
 
 /**
@@ -79,14 +80,9 @@ class CarerLinkController extends Controller
         return redirect("/contacts/{$link->contact_id}")->with('status', 'The carer link is ended.');
     }
 
-    public function withdraw(Request $request, int $link): RedirectResponse
+    public function withdraw(WithdrawRequest $request, int $link): RedirectResponse
     {
-        $message = 'Give a reason for withdrawing it.';
-        $data = $request->validate(['reason' => ['required', 'string', 'max:200']], ['reason.required' => $message]);
-        $reason = trim($data['reason']);
-        if ($reason === '') {
-            throw ValidationException::withMessages(['reason' => $message]);
-        }
+        $reason = $request->reason();
 
         $withdrawn = DB::transaction(function () use ($link, $reason) {
             $fresh = CarerLink::query()->whereNull('withdrawn_at')->lockForUpdate()->findOrFail($link);

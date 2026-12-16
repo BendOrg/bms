@@ -6,10 +6,8 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
-use Modules\Core\Access\LoginKind;
+use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Register\Http\Middleware\LotOwnerControls;
 use Modules\Register\Models\Lot;
@@ -17,12 +15,13 @@ use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\OwnerChange;
 use Modules\Register\Register\Agencies;
 use Modules\Register\Register\Moves;
+use Modules\Register\Register\Ownerships;
 
 class OwnershipController extends Controller
 {
     public function __construct(private readonly Agencies $agencies) {}
 
-    public function create(int $lot)
+    public function create(int $lot): View
     {
         $lot = Lot::current()->findOrFail($lot);
 
@@ -71,51 +70,7 @@ class OwnershipController extends Controller
             'owned_from.before_or_equal' => 'The new owner can be entered at most a year ahead, to '.date('j M Y', strtotime($latest)).'. Check the year.',
         ]);
 
-        DB::transaction(function () use ($data, $lot) {
-            $open = LotOwner::current()->where('lot_id', $lot->id)
-                ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $data['owned_from']))
-                ->lockForUpdate()->get();
-
-            // Already an owner on that day: not added twice.
-            $already = $data['owner_kind'] === 'existing'
-                ? $open->first(fn (LotOwner $o) => (int) $o->contact_id === (int) $data['contact_id'])
-                : null;
-            if ($already !== null) {
-                throw ValidationException::withMessages(['owner_kind' => 'They are already an owner of this lot.']);
-            }
-
-            if ($data['mode'] === 'replace') {
-                $latestStart = $open->max(fn (LotOwner $o) => $o->owned_from->toDateString());
-                if ($latestStart !== null && $data['owned_from'] < $latestStart) {
-                    throw ValidationException::withMessages(['owned_from' => 'The new owner cannot start before the current ownership began ('.date('j M Y', strtotime($latestStart)).').']);
-                }
-                // Whoever owns now stops owning on the new start date.
-                foreach ($open as $owner) {
-                    $owner->owned_to = $data['owned_from'];
-                    $owner->save();
-                }
-            }
-
-            $new = new LotOwner;
-            $new->lot_id = $lot->id;
-            $new->owned_from = $data['owned_from'];
-            $new->agent_contact_id = $this->agencies->resolve($data)?->id;
-
-            if ($data['owner_kind'] === 'existing') {
-                $new->contact_id = $data['contact_id'];
-            } else {
-                $organisation = new Contact;
-                $organisation->organisation_name = trim($data['organisation_name']);
-                $organisation->first_name = trim($data['first_name']);
-                $organisation->last_name = trim($data['last_name']);
-                $organisation->email = ($data['email'] ?? null) ? Str::lower(trim($data['email'])) : null;
-                // An organisation contact never has a log-in.
-                $organisation->login = LoginKind::None;
-                $organisation->save();
-                $new->contact_id = $organisation->id;
-            }
-            $new->save();
-        }, 3);
+        app(Ownerships::class)->record($lot, $data);
 
         return redirect("/register/lots/{$lot->id}")->with('status', $data['mode'] === 'replace'
             ? 'The new owner is recorded. The earlier ownership ended on the same day.'

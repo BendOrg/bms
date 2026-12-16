@@ -9,7 +9,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 use Modules\Core\Models\Contact;
+use Modules\Register\Http\Requests\MoveOutRules;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Register\Agencies;
@@ -19,7 +21,7 @@ class OccupancyController extends Controller
 {
     public function __construct(private readonly Moves $moves) {}
 
-    public function moveInForm(Request $request, int $household)
+    public function moveInForm(Request $request, int $household): View
     {
         $household = Household::current()->with('lot')->findOrFail($household);
         $today = $this->today();
@@ -85,7 +87,7 @@ class OccupancyController extends Controller
         return redirect("/register/lots/{$household->lot_id}")->with('status', $status);
     }
 
-    public function moveOutForm(int $occupancy)
+    public function moveOutForm(int $occupancy): View
     {
         $occupancy = $this->openOccupancy($occupancy);
 
@@ -99,18 +101,8 @@ class OccupancyController extends Controller
     public function moveOut(Request $request, int $occupancy): RedirectResponse
     {
         $occupancy = $this->openOccupancy($occupancy);
-        $today = $this->today();
-        $movedIn = $occupancy->moved_in->toDateString();
 
-        $data = $request->validate([
-            'moved_out' => ['required', 'date_format:Y-m-d', "after_or_equal:{$movedIn}", "before_or_equal:{$today}"],
-            'notes' => ['nullable', 'string', 'max:1000'],
-        ], [
-            'moved_out.required' => 'Give the moving-out date as year-month-day.',
-            'moved_out.date_format' => 'Give the moving-out date as year-month-day.',
-            'moved_out.after_or_equal' => 'The moving-out date is before the day they moved in ('.$movedIn.').',
-            'moved_out.before_or_equal' => 'The moving-out date cannot be after today ('.$today.').',
-        ]);
+        $data = MoveOutRules::validate($request, $occupancy, $this->today());
 
         [, $raised] = $this->moves->moveOut($occupancy->id, $data['moved_out'], $data['notes'] ?? null);
 

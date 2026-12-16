@@ -10,6 +10,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
+use Modules\Register\Http\Requests\WithdrawRequest;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
 
@@ -90,9 +91,9 @@ class GroupController extends Controller
         return redirect("/register/groups/{$group->id}")->with('status', "The group is now called {$group->name}.");
     }
 
-    public function withdraw(Request $request, int $communityGroup): RedirectResponse
+    public function withdraw(WithdrawRequest $request, int $communityGroup): RedirectResponse
     {
-        $reason = $this->reason($request);
+        $reason = $request->reason();
         $group = Group::current()->findOrFail($communityGroup);
         $group->withdrawWithMembers($reason);
 
@@ -137,17 +138,5 @@ class GroupController extends Controller
         }
 
         return $name;
-    }
-
-    private function reason(Request $request): string
-    {
-        $message = 'Give a reason for withdrawing it.';
-        $data = $request->validate(['reason' => ['required', 'string', 'max:200']], ['reason.required' => $message]);
-        $reason = trim($data['reason']);
-        if ($reason === '') {
-            throw ValidationException::withMessages(['reason' => $message]);
-        }
-
-        return $reason;
     }
 }

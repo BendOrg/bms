@@ -7,15 +7,15 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
-use Modules\Core\Security\SecurityConfig;
 use Modules\Register\Http\Middleware\LotOwnerControls;
+use Modules\Register\Http\Requests\MoveOutRules;
+use Modules\Register\Http\Requests\WithdrawRequest;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Lot;
@@ -23,6 +23,7 @@ use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\OwnerChange;
 use Modules\Register\Register\Agencies;
 use Modules\Register\Register\Moves;
+use Modules\Register\Register\OwnerLookup;
 use Modules\Register\Register\OwnerTenancies;
 
 /**
@@ -49,9 +50,7 @@ class OwnerTenancyController extends Controller
     /** The roles an owner may give someone moving in: anything but owner. */
     public const OWNER_ROLES = ['tenant', 'family', 'visitor', 'house_sitter', 'other'];
 
-    private const DAY = 86400;
-
-    public function __construct(private readonly Moves $moves, private readonly OwnerTenancies $owners) {}
+    public function __construct(private readonly Moves $moves, private readonly OwnerTenancies $owners, private readonly OwnerLookup $lookup) {}
 
     /** Step 1: the email of the person moving in. */
     public function create(Lot $lot): View
@@ -70,8 +69,8 @@ class OwnerTenancyController extends Controller
 
         $this->countLookUp($lot, $owner);
 
-        $person = $this->findByEmail($email);
-        if ($person === false || ($person !== null && $this->refusal($person, $lot, $households->count() === 1 ? $households->first() : null))) {
+        $person = $this->lookup->findByEmail($email);
+        if ($person === false || ($person !== null && $this->lookup->refused($person, $lot, $households->count() === 1 ? $households->first() : null))) {
             $this->refuse($lot, $owner);
         }
         if ($person !== null) {
@@ -91,7 +90,7 @@ class OwnerTenancyController extends Controller
         // An owner records stays from the day they became owner on: earlier ones are the officers' (#183).
         $since = $this->owners->ownershipOf($owner, $lot)?->owned_from ?? abort(403);
 
-        $known = $this->findByEmail($email);
+        $known = $this->lookup->findByEmail($email);
         if ($known === false) {
             $this->refuse($lot, $owner, true);
         }
@@ -127,7 +126,7 @@ class OwnerTenancyController extends Controller
             : $households->firstWhere('id', (int) ($validator->errors()->has('household_id') ? 0 : $request->input('household_id')));
 
         // A known person this owner may not move in is refused before anything about them is shown again.
-        if ($known !== null && $this->refusal($known, $lot, $household)) {
+        if ($known !== null && $this->lookup->refused($known, $lot, $household)) {
             $this->refuse($lot, $owner, true);
         }
         if ($validator->fails()) {
@@ -150,8 +149,8 @@ class OwnerTenancyController extends Controller
             $occupancy = DB::transaction(function () use ($email, $lot, $owner, $household, $moveIn, $data) {
                 // Two owners posting the same new email at once: the second waits here, then finds the first's contact.
                 Contact::query()->where('email', $email)->lockForUpdate()->get();
-                $person = $this->findByEmail($email);
-                if ($person === false || ($person !== null && $this->refusal($person, $lot, $household))) {
+                $person = $this->lookup->findByEmail($email);
+                if ($person === false || ($person !== null && $this->lookup->refused($person, $lot, $household))) {
                     return null;
                 }
                 // Nobody has the email any more, and the names were not asked for: the ordinary refusal.
@@ -203,18 +202,8 @@ class OwnerTenancyController extends Controller
     public function moveOut(Request $request, Lot $lot, int $occupancy): RedirectResponse
     {
         $stay = $this->leavingStay($lot, $occupancy);
-        $today = $this->moves->today();
-        $movedIn = $stay->moved_in->toDateString();
 
-        $data = $request->validate([
-            'moved_out' => ['required', 'date_format:Y-m-d', "after_or_equal:{$movedIn}", "before_or_equal:{$today}"],
-            'notes' => ['nullable', 'string', 'max:1000'],
-        ], [
-            'moved_out.required' => 'Give the moving-out date as year-month-day.',
-            'moved_out.date_format' => 'Give the moving-out date as year-month-day.',
-            'moved_out.after_or_equal' => 'The moving-out date is before the day they moved in ('.$movedIn.').',
-            'moved_out.before_or_equal' => 'The moving-out date cannot be after today ('.$today.').',
-        ]);
+        $data = MoveOutRules::validate($request, $stay, $this->moves->today());
 
         $owner = $this->owner();
         DB::transaction(function () use ($stay, $data, $lot, $owner) {
@@ -235,12 +224,8 @@ class OwnerTenancyController extends Controller
         $owner = $this->owner();
         abort_unless($this->owners->mayWithdraw($owner, $stay), 403);
 
-        $message = 'Give a reason for withdrawing it.';
-        $data = $request->validate(['reason' => ['required', 'string', 'max:200']], ['reason.required' => $message]);
-        $reason = trim($data['reason']);
-        if ($reason === '') {
-            throw ValidationException::withMessages(['reason' => $message]);
-        }
+        // Checked once the stay is found and the owner may withdraw it, so a refusal comes first.
+        $reason = WithdrawRequest::reasonFrom($request);
 
         DB::transaction(function () use ($stay, $reason, $lot, $owner) {
             $withdrawn = $this->moves->withdrawStay($stay->id, $reason);
@@ -299,49 +284,12 @@ class OwnerTenancyController extends Controller
         return Str::lower(trim($data['email']));
     }
 
-    /**
-     * Who the email belongs to: null for nobody, the person when exactly one current person has it, and
-     * false when the answer must be no (several contacts, or one that is an organisation, withdrawn,
-     * removed or waiting for removal). The owner is never told which.
-     */
-    private function findByEmail(string $email): Contact|false|null
-    {
-        $matches = Contact::query()->where('email', $email)->get();
-        if ($matches->isEmpty()) {
-            return null;
-        }
-        $person = $matches->first();
-        if ($matches->count() > 1 || $person->isOrganisation() || $person->withdrawn_at !== null || $person->removed_at !== null
-            || in_array($person->id, Contact::waitingRemovalIds(), true)) {
-            return false;
-        }
-
-        return $person;
-    }
-
-    /**
-     * Whether a known person may not be moved in by an owner: they live in another household as a home
-     * (moving in would end it), already live in the chosen household, or own this lot today. With no
-     * household chosen yet, a person anywhere in the lot's single household counts as already here.
-     */
-    private function refusal(Contact $person, Lot $lot, ?Household $household): bool
-    {
-        if ($this->owners->ownershipOf($person, $lot) !== null) {
-            return true;
-        }
-        $open = Occupancy::current()->where('contact_id', $person->id)->whereNull('moved_out')->get();
-
-        return $open->contains(fn (Occupancy $o) => ! $o->isStay() || ($household !== null && $o->household_id === $household->id));
-    }
-
     /** Each look-up counts towards the owner's daily limit, refusals included; past it, nothing is looked up. */
     private function countLookUp(Lot $lot, Contact $owner): void
     {
-        $key = 'owner-lookup:'.$owner->id;
-        if (RateLimiter::tooManyAttempts($key, SecurityConfig::int('owner_lookups_per_day'))) {
+        if (! $this->lookup->count($owner)) {
             $this->stop($lot, self::TOO_MANY);
         }
-        RateLimiter::hit($key, self::DAY);
     }
 
     /**

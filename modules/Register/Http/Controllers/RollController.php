@@ -3,6 +3,7 @@
 namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Illuminate\View\View;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
@@ -10,7 +11,7 @@ use Modules\Register\Models\Occupancy;
 class RollController extends Controller
 {
     /** The NA Roll: each lot with its owners and tenants as they stand today, and where to write to each. */
-    public function index()
+    public function index(): View
     {
         $today = now()->timezone('Australia/Sydney')->toDateString();
 

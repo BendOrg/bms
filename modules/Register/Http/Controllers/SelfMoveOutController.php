@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
+use Modules\Register\Http\Requests\MoveOutRules;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\OwnerChange;
 use Modules\Register\Register\Moves;
@@ -29,18 +30,8 @@ class SelfMoveOutController extends Controller
     {
         $stay = $this->ownHome($occupancy);
         $lot = $stay->household->lot;
-        $today = $this->moves->today();
-        $movedIn = $stay->moved_in->toDateString();
 
-        $data = $request->validate([
-            'moved_out' => ['required', 'date_format:Y-m-d', "after_or_equal:{$movedIn}", "before_or_equal:{$today}"],
-            'notes' => ['nullable', 'string', 'max:1000'],
-        ], [
-            'moved_out.required' => 'Give the moving-out date as year-month-day.',
-            'moved_out.date_format' => 'Give the moving-out date as year-month-day.',
-            'moved_out.after_or_equal' => 'The moving-out date is before the day you moved in ('.$movedIn.').',
-            'moved_out.before_or_equal' => 'The moving-out date cannot be after today ('.$today.').',
-        ]);
+        $data = MoveOutRules::validate($request, $stay, $this->moves->today(), own: true);
 
         $user = $request->user();
         DB::transaction(function () use ($stay, $data, $lot, $user) {

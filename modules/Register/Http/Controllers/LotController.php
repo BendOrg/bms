@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Register\Models\CarerLink;
@@ -23,7 +24,7 @@ use Modules\Register\Register\Withdrawals;
 
 class LotController extends Controller
 {
-    public function show(Request $request, int $lot)
+    public function show(Request $request, int $lot): View
     {
         $lot = Lot::current()->findOrFail($lot);
         Gate::authorize('see-lot', $lot);
@@ -109,7 +110,7 @@ class LotController extends Controller
         ]);
     }
 
-    public function create()
+    public function create(): View
     {
         return view('register::lots.create');
     }
@@ -137,7 +138,7 @@ class LotController extends Controller
         return redirect("/register/lots/{$lot->id}")->with('status', "Lot {$lot->lot_no} is added, with its household.");
     }
 
-    public function edit(int $lot)
+    public function edit(int $lot): View
     {
         $lot = Lot::current()->findOrFail($lot);
 

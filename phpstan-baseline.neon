@@ -829,12 +829,6 @@ parameters:
 			path: modules/Register/Http/Controllers/OccupancyController.php
 
 		-
-			message: '#^Cannot call method toDateString\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: modules/Register/Http/Controllers/OccupancyController.php
-
-		-
 			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
 			identifier: property.notFound
 			count: 4
@@ -849,7 +843,7 @@ parameters:
 		-
 			message: '#^Cannot call method toDateString\(\) on string\.$#'
 			identifier: method.nonObject
-			count: 3
+			count: 2
 			path: modules/Register/Http/Controllers/OwnerTenancyController.php
 
 		-
@@ -862,25 +856,7 @@ parameters:
 			message: '#^Cannot call method toDateString\(\) on string\.$#'
 			identifier: method.nonObject
 			count: 1
-			path: modules/Register/Http/Controllers/OwnershipController.php
-
-		-
-			message: '#^Property Modules\\Core\\Models\\Contact\:\:\$login \(string\) does not accept Modules\\Core\\Access\\LoginKind\:\:None\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: modules/Register/Http/Controllers/OwnershipController.php
-
-		-
-			message: '#^Cannot call method toDateString\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 1
 			path: modules/Register/Http/Controllers/ResidentsCsvController.php
-
-		-
-			message: '#^Cannot call method toDateString\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: modules/Register/Http/Controllers/SelfMoveOutController.php
 
 		-
 			message: '#^Cannot call method toDateString\(\) on string\.$#'
