@@ -10,7 +10,7 @@
         <form method="POST" action="/register/households/{{ $household->id }}/edit" class="flex flex-col gap-4">
             @csrf
             @method('PATCH')
-            <x-input label="Label" name="label" required maxlength="60" :value="old('label', $household->label)" />
+            <x-field label="Label" name="label" required maxlength="60" :value="$household->label" :error="null" />
             <input type="hidden" name="pays_electricity" value="0">
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="pays_electricity" value="1" @checked(old('pays_electricity', $household->pays_electricity))> Pays electricity</label>
             <div class="flex gap-2">

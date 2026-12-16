@@ -4,6 +4,7 @@ namespace Modules\WorkHours\Entries;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Modules\Core\Pages\Format;
 use Modules\Core\Settings\PolicySettings;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Obligations\Period;
@@ -37,7 +38,7 @@ class DoubleCheck
             ->get();
 
         foreach ($sameTaskAndDay as $entry) {
-            $recorded = Hours::format($entry->hours);
+            $recorded = Format::hours($entry->hours);
             $source = self::source($entry);
             if ($entry->worker_contact_id !== $workerId) {
                 $reasons[] = "Someone else already recorded {$recorded} h on the same task and day for this person ({$source}).";
@@ -66,7 +67,7 @@ class DoubleCheck
         $max = $this->maxHoursPerDay($date);
 
         return $total > $max
-            ? 'With this line, '.Hours::format($total).' h would be recorded for this day, more than the '.Hours::format($max).' h allowed for one day.'
+            ? 'With this line, '.Format::hours($total).' h would be recorded for this day, more than the '.Format::hours($max).' h allowed for one day.'
             : null;
     }
 
@@ -79,7 +80,7 @@ class DoubleCheck
         $max = $this->maxHoursPerDay($date);
         $left = max(0.0, round($max - $this->recordedOn($workerId, $date), 2));
 
-        return 'At most '.Hours::format($max).' hours can be claimed for one day, and '.Hours::format($left).' are left for '.$date->format('j F Y')
+        return 'At most '.Format::hours($max).' hours can be claimed for one day, and '.Format::hours($left).' are left for '.Format::dateLong($date)
             .'. For a longer job, ask the group to split it into smaller jobs.';
     }
 

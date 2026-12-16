@@ -9,11 +9,11 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
+use Modules\Core\Pages\Format;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Api\Groups;
 use Modules\Register\Models\Group;
 use Modules\WorkHours\Entries\CarryOver;
-use Modules\WorkHours\Entries\Hours;
 use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Http\Requests\RecordHoursRequest;
@@ -69,7 +69,7 @@ class RecordController extends Controller
         return view('workhours::record', [
             'today' => $today,
             'earliest' => $window->earliest($today),
-            'maxHours' => Hours::format($rules->maxHoursPerDay),
+            'maxHours' => Format::hours($rules->maxHoursPerDay),
             'groups' => $groups->filter(fn (Group $group) => $projects->has($group->id))->values(),
             'projects' => $projects,
             'forOthers' => $forOthers,
@@ -86,6 +86,6 @@ class RecordController extends Controller
     {
         $entry = $record->handle($request->user(), $request->entryInput());
 
-        return redirect('/work-hours/record')->with('status', 'Recorded '.Hours::format($entry->hours).' hours on '.$entry->work_date->format('j F Y').'.');
+        return redirect('/work-hours/record')->with('status', 'Recorded '.Format::hours($entry->hours).' hours on '.$entry->work_date->format('j F Y').'.');
     }
 }

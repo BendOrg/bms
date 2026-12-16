@@ -5,7 +5,7 @@ namespace Modules\Core\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Modules\Core\Audit\AuditTrail;
-use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Models\Concerns\AuditsChanges;
 
 /**
  * A policy of the organisation, such as the BMS Application Policy. A settings policy (SETTINGS) holds the
@@ -14,7 +14,7 @@ use Modules\Core\Models\Concerns\RecordsAudit;
  */
 class Policy extends Model
 {
-    use RecordsAudit;
+    use AuditsChanges;
 
     public const SETTINGS = 'settings';
 

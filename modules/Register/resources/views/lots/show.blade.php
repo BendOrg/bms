@@ -68,7 +68,7 @@
         <x-card tone="amber" class="max-w-2xl">
             <form method="POST" action="/register/lots/{{ $lot->id }}/households" class="flex flex-wrap items-end gap-3">
                 @csrf
-                <x-input label="Label (such as 4a)" name="label" required maxlength="60" />
+                <x-field label="Label (such as 4a)" name="label" required maxlength="60" :error="null" :old="false" />
                 <input type="hidden" name="pays_electricity" value="0">
                 <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="pays_electricity" value="1" checked> Pays electricity</label>
                 <x-button>Add</x-button>

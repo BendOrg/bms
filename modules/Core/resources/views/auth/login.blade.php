@@ -7,8 +7,8 @@
     @endif
     <form method="POST" action="/login" class="space-y-4">
         @csrf
-        <x-input label="Email" name="email" type="email" :value="old('email')" required autofocus autocomplete="username" :error="$errors->first('email')" full />
-        <x-input label="Password" name="password" type="password" required autocomplete="current-password" full />
+        <x-field label="Email" name="email" type="email" required autofocus autocomplete="username" full />
+        <x-field label="Password" name="password" type="password" required autocomplete="current-password" full :error="null" />
         @include('core::auth.turnstile')
         <x-button class="w-full">Log in</x-button>
     </form>

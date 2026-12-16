@@ -12,7 +12,7 @@
 <x-fact label="Work hours paid in">
     @if ($chooses)
         @if ($todayChoice)
-            {{ $label($todayChoice->currency) }} <span class="text-sm text-bend-soft">since {{ $todayChoice->effective_from->format('j M Y') }}</span>
+            {{ $label($todayChoice->currency) }} <span class="text-sm text-bend-soft">since @date($todayChoice->effective_from)</span>
         @else
             <span class="text-bend-soft">Work hours currency not recorded</span>
         @endif
@@ -28,9 +28,9 @@
             <ul class="mt-1 flex flex-col gap-1">
                 @foreach ($choices as $choice)
                     <li class="flex flex-wrap items-center gap-2">
-                        <span>{{ $label($choice->currency) }} from {{ $choice->effective_from->format('j M Y') }}@if ($choice->notes) ({{ $choice->notes }})@endif</span>
+                        <span>{{ $label($choice->currency) }} from @date($choice->effective_from)@if ($choice->notes) ({{ $choice->notes }})@endif</span>
                         @can('edit-register')
-                            @include('register::partials.withdraw', ['action' => "/register/currency-choices/{$choice->id}/withdraw", 'what' => 'the currency choice from '.$choice->effective_from->format('j M Y')])
+                            @include('register::partials.withdraw', ['action' => "/register/currency-choices/{$choice->id}/withdraw", 'what' => 'the currency choice from '.\Modules\Core\Pages\Format::date($choice->effective_from)])
                         @endcan
                     </li>
                 @endforeach
@@ -44,12 +44,12 @@
                     <form method="POST" action="/register/lot-owners/{{ $owner->id }}/currency" class="flex flex-col gap-3">
                         @csrf
                         <input type="hidden" name="dialog" value="{{ $dialog }}">
-                        <x-input label="Pays work hours in" type="select" name="currency" required>
+                        <x-field label="Pays work hours in" type="select" name="currency" required :error="null">
                             <option value="dollars" @selected(old('currency') === 'dollars')>Dollars</option>
                             <option value="alternative" @selected(old('currency') === 'alternative')>{{ $altCurrencyName ?? 'The alternative currency' }}</option>
-                        </x-input>
-                        <x-input label="From" type="date" name="effective_from" required :min="$owner->owned_from->toDateString()" :value="old('dialog') === $dialog ? old('effective_from') : null" />
-                        <x-input label="Notes (optional)" name="notes" maxlength="500" :value="old('dialog') === $dialog ? old('notes') : null" full />
+                        </x-field>
+                        <x-field label="From" type="date" name="effective_from" required :min="$owner->owned_from->toDateString()" :value="old('dialog') === $dialog ? old('effective_from') : null" :error="null" :old="false" />
+                        <x-field label="Notes (optional)" name="notes" personal-note maxlength="500" :value="old('dialog') === $dialog ? old('notes') : null" full :error="null" :old="false" />
                         <div class="flex gap-2">
                             <x-button size="sm">Record</x-button>
                             <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>

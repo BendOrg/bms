@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
+use Modules\Core\Pages\Format;
 use Modules\Register\Http\Middleware\LotOwnerControls;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -137,7 +138,7 @@ class OwnershipController extends Controller
         ], [
             'owned_to.required' => 'Give the date the ownership ended as year-month-day.',
             'owned_to.date_format' => 'Give the date the ownership ended as year-month-day.',
-            'owned_to.after_or_equal' => 'The ownership cannot end before it began ('.$owner->owned_from->format('j M Y').').',
+            'owned_to.after_or_equal' => 'The ownership cannot end before it began ('.Format::date($owner->owned_from).').',
             'owned_to.before_or_equal' => 'The ownership cannot end after today ('.$today.').',
         ]);
 

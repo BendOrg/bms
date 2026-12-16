@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use LogicException;
-use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Models\Concerns\AuditsChanges;
 use Modules\Core\Settings\PolicySettings;
 
 /**
@@ -35,7 +35,7 @@ use Modules\Core\Settings\PolicySettings;
  */
 class PolicyVersion extends Model
 {
-    use RecordsAudit;
+    use AuditsChanges;
 
     public const DRAFT = 'draft';
 

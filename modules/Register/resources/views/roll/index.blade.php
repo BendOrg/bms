@@ -20,7 +20,7 @@
                         <tr>
                             <td>{{ $owner->contact->name }}</td>
                             <td>Owner</td>
-                            <td>{{ $owner->owned_from->format('j M Y') }}</td>
+                            <td>@date($owner->owned_from)</td>
                             <td>@include('register::roll._address', ['contact' => $owner->contact, 'bendHome' => $bendHomes[$owner->contact_id] ?? null])</td>
                             <td>{{ $owner->contact->email }}</td>
                             <td>@if ($owner->agency){{ $owner->agency->name }}<br>@include('register::roll._address', ['contact' => $owner->agency, 'bendHome' => null])@endif</td>
@@ -30,7 +30,7 @@
                         <tr>
                             <td>{{ $stay->contact->name }}</td>
                             <td>Tenant</td>
-                            <td>{{ $stay->moved_in->format('j M Y') }}</td>
+                            <td>@date($stay->moved_in)</td>
                             <td>@include('register::roll._address', ['contact' => $stay->contact, 'bendHome' => $bendHomes[$stay->contact_id] ?? null])</td>
                             <td></td>
                             @php($agency = $stay->household->agentOn($today)?->agency)

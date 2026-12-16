@@ -12,10 +12,10 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
+use Modules\Core\Pages\Format;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Api\Groups;
 use Modules\Register\Models\Group;
-use Modules\WorkHours\Entries\Hours;
 use Modules\WorkHours\Entries\PaperSheets;
 use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Entries\RecordingWindow;
@@ -84,7 +84,7 @@ class PaperSheetController extends Controller
             'enteredTotal' => self::enteredTotal($sheet),
             'earliest' => $window->earliest($received),
             'received' => $received,
-            'maxHours' => Hours::format($rules->maxHoursPerDay),
+            'maxHours' => Format::hours($rules->maxHoursPerDay),
             'groups' => $groups->filter(fn (Group $group) => $projects->has($group->id))->values(),
             'projects' => $projects,
             'people' => $this->people(),
@@ -99,7 +99,7 @@ class PaperSheetController extends Controller
 
         $entry = $record->handle($request->user(), $input);
 
-        return redirect('/work-hours/paper/'.$sheet->id)->with('status', 'Entered '.Hours::format($entry->hours).' hours on '.$entry->work_date->format('j F Y').'.');
+        return redirect('/work-hours/paper/'.$sheet->id)->with('status', 'Entered '.Format::hours($entry->hours).' hours on '.$entry->work_date->format('j F Y').'.');
     }
 
     /** Marks the sheet entered. A total that differs from the one written on the sheet needs a reason. */
@@ -120,7 +120,7 @@ class PaperSheetController extends Controller
             $data = $request->validate(
                 ['difference_reason' => [$differs ? 'required' : 'nullable', 'string', 'max:255']],
                 [
-                    'difference_reason.required' => 'The lines add up to '.Hours::format($entered).' hours, not the '.Hours::format((float) $locked->hours_on_sheet).' written on the sheet. Say why.',
+                    'difference_reason.required' => 'The lines add up to '.Format::hours($entered).' hours, not the '.Format::hours((float) $locked->hours_on_sheet).' written on the sheet. Say why.',
                     'difference_reason.max' => 'Keep the reason to 255 characters.',
                 ],
             );
