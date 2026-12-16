@@ -258,8 +258,11 @@ jobs:
           tools: composer:v2
 
       # The runner's own client is MySQL's, whose mysqldump fails against MariaDB. The host runs MariaDB's.
+      # The runner's preinstalled Microsoft package source sometimes answers 403, which fails apt-get
+      # update; nothing here needs it, so it goes first (#232).
       - name: Install the MariaDB client
         run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends mariadb-client
 
