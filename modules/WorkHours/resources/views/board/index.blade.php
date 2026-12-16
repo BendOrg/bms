@@ -10,7 +10,7 @@
         <x-flash warn>{{ $errors->first() }}</x-flash>
     @endif
 
-    <p class="mb-4 max-w-3xl text-sm text-bend-soft">Jobs the groups would like done. Take one, do it, then claim it with the date you finished and the total hours: the hours count at once, and the group checks the job afterwards. <a href="/work-hours/board/mine" class="font-semibold text-bend-teal underline">My jobs</a></p>
+    <p class="mb-4 max-w-3xl text-sm text-bend-soft">Jobs the groups would like done. Take one, do it, then claim it with the date you finished and the total hours: the hours count at once, and the group checks the job afterwards. <a href="/work-hours/board/mine" class="font-semibold">My jobs</a></p>
 
     @if ($toCheck->isNotEmpty())
         <x-section-heading tone="amber">To check</x-section-heading>
@@ -83,7 +83,7 @@
                                     @if ($withdrawable->contains($job->id))
                                         <form method="POST" action="/work-hours/board/{{ $job->id }}/withdraw" class="flex flex-wrap items-end gap-1">
                                             @csrf
-                                            <x-input name="reason" required maxlength="255" placeholder="Why it is withdrawn" aria-label="Why withdraw the job {{ $job->task->name }}" />
+                                            <x-input name="reason" required maxlength="255" label="Why it is withdrawn" aria-label="Why it is withdrawn: the job {{ $job->task->name }}" />
                                             <x-button variant="secondary" size="sm">Withdraw</x-button>
                                         </form>
                                     @endif

@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Edit household '.$household->label)
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $household->lot_id }}" class="text-bend-teal underline">Lot {{ $household->lot->lot_no }}</a> › Edit household</p>
+    <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $household->lot_id }}">Lot {{ $household->lot->lot_no }}</a> › Edit household</p>
     <x-page-heading>Edit household {{ $household->label }}</x-page-heading>
 
     @if ($errors->any())
@@ -19,7 +19,7 @@
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="pays_electricity" value="1" @checked(old('pays_electricity', $household->pays_electricity))> Pays electricity</label>
             <div class="flex gap-2">
                 <x-button>Save</x-button>
-                <a href="/register/lots/{{ $household->lot_id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Cancel</a>
+                <a href="/register/lots/{{ $household->lot_id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
             </div>
         </form>
     </x-card>

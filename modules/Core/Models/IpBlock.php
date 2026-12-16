@@ -28,6 +28,9 @@ class IpBlock extends Model
 
     protected string $auditModule = 'core';
 
+    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    protected array $auditSafe = ['withdrawal_reason'];
+
     /** @var list<string> */
     protected array $auditPersonal = ['ip_address'];
 
@@ -52,5 +55,11 @@ class IpBlock extends Model
             'create' => "Blocked {after.ip_address} until {$this->blocked_until->format('j M Y H:i')} after {$this->failures} failed log-ins.",
             default => "IP block #{$this->getKey()} {$action}.",
         };
+    }
+
+    /** A blocked address belongs to no contact: whoever tried the passwords may be anyone. */
+    public function auditPersonOwner(): ?int
+    {
+        return null;
     }
 }

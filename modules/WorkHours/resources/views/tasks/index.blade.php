@@ -9,7 +9,7 @@
         <x-flash warn>{{ $errors->first() }}</x-flash>
     @endif
 
-    <p class="mb-4 max-w-3xl text-sm text-bend-soft">Each group keeps its projects and tasks here. Anyone can add a task: it is listed at once, hours can be recorded on it, and the group's convenors are told so they can look at it. <a href="/work-hours/record" class="font-semibold text-bend-teal underline">Record time</a></p>
+    <p class="mb-4 max-w-3xl text-sm text-bend-soft">Each group keeps its projects and tasks here. Anyone can add a task: it is listed at once, hours can be recorded on it, and the group's convenors are told so they can look at it. <a href="/work-hours/record" class="font-semibold">Record time</a></p>
 
     @if ($unapproved->isNotEmpty())
         <x-section-heading tone="amber">Not yet approved</x-section-heading>

@@ -17,8 +17,8 @@
 
             <x-section-heading tone="orange">About you</x-section-heading>
             <div class="flex flex-wrap gap-2">
-                <x-input label="First name" name="first_name" required maxlength="100" :value="old('first_name', $person->first_name)" :error="$errors->first('first_name')" />
-                <x-input label="Last name" name="last_name" required maxlength="100" :value="old('last_name', $person->last_name)" :error="$errors->first('last_name')" />
+                <x-input label="First name" autocomplete="given-name" name="first_name" required maxlength="100" :value="old('first_name', $person->first_name)" :error="$errors->first('first_name')" />
+                <x-input label="Last name" autocomplete="family-name" name="last_name" required maxlength="100" :value="old('last_name', $person->last_name)" :error="$errors->first('last_name')" />
             </div>
 
             <x-section-heading tone="orange">Where you live</x-section-heading>
@@ -27,11 +27,11 @@
 
             <x-section-heading tone="orange">How to reach you</x-section-heading>
             <div class="flex flex-wrap gap-2">
-                <x-input label="Email" type="email" name="email" required maxlength="255" :value="old('email', $person->email)" :error="$errors->first('email')" />
-                <x-input label="Phone" type="tel" name="phone" maxlength="50" :value="old('phone', $person->phone)" />
-                <x-input label="Mobile" type="tel" name="mobile" maxlength="50" :value="old('mobile', $person->mobile)" />
+                <x-input label="Email" autocomplete="email" type="email" name="email" required maxlength="255" :value="old('email', $person->email)" :error="$errors->first('email')" />
+                <x-input label="Phone" optional autocomplete="tel" type="tel" name="phone" maxlength="50" :value="old('phone', $person->phone)" />
+                <x-input label="Mobile" optional autocomplete="tel" type="tel" name="mobile" maxlength="50" :value="old('mobile', $person->mobile)" />
             </div>
-            <x-input label="Postal address (if not living at Bend)" name="address" maxlength="500" full :value="old('address', $person->address)" />
+            <x-input label="Postal address (if not living at Bend)" autocomplete="street-address" name="address" maxlength="500" full :value="old('address', $person->address)" />
             <p class="text-sm text-bend-soft">Only you, the people who look after you and those who keep the contacts see your phone and email. Your email is also what you log in with.</p>
 
             @if ($showGroups)

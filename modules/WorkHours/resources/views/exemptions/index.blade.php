@@ -57,9 +57,9 @@
                             @if ($withdrawn)
                                 <x-badge>Withdrawn</x-badge> {{ $exemption->withdrawal_reason }}
                             @elseif (Gate::allows('manage-exemptions'))
-                                <form method="POST" action="/work-hours/exemptions/{{ $exemption->id }}/withdraw" class="flex gap-1">
+                                <form method="POST" action="/work-hours/exemptions/{{ $exemption->id }}/withdraw" class="flex items-end gap-1">
                                     @csrf
-                                    <x-input name="reason" required maxlength="255" placeholder="What was wrong with the entry (no personal reasons)" aria-label="What was wrong with this exemption entry (no personal reasons)" />
+                                    <x-input name="reason" required maxlength="255" label="What was wrong with the entry (no personal reasons)" />
                                     <x-button variant="secondary" size="sm">Withdraw</x-button>
                                 </form>
                             @else

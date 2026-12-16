@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Comings and goings')
 @section('content')
-    <p class="text-sm text-bend-soft print:hidden"><a href="/register" class="text-bend-teal underline">Residents</a> › Comings and goings</p>
+    <p class="text-sm text-bend-soft print:hidden"><a href="/register">Residents</a> › Comings and goings</p>
     <x-page-heading>Comings and goings</x-page-heading>
     <div class="mb-3 hidden print:block"><p class="text-sm">Comings and goings, {{ $from->format('j M Y') }} to {{ $to->format('j M Y') }}, printed {{ $printedOn }}</p></div>
 
@@ -29,7 +29,7 @@
                     <td>{{ $stay->household->label }}</td>
                     <td>
                         @can('see-person', $stay->contact)
-                            <a href="/contacts/{{ $stay->contact_id }}" class="text-bend-teal underline">{{ $stay->contact->name }}</a>
+                            <a href="/contacts/{{ $stay->contact_id }}">{{ $stay->contact->name }}</a>
                         @else
                             {{ $stay->contact->name }}
                         @endcan

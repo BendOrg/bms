@@ -452,3 +452,43 @@ it('lets someone who reviews tasks put a declined task back on the list, audited
     // Only a declined task is put back.
     $this->actingAs($treasurer)->post("/work-hours/tasks/{$task->id}/reinstate")->assertSessionHasErrors('task');
 });
+
+it('gives the review forms a plain POST fallback, which takes a step and goes back to the list without htmx (#213)', function () {
+    $project = Project::factory()->create();
+    $convenor = tlConvenor($project->group);
+    [$neighbour] = tlResident();
+    $approve = tlUnapproved($project, $neighbour, ['name' => 'Made-up fallback task']);
+    $decline = tlUnapproved($project, $neighbour, ['name' => 'Made-up declined task']);
+
+    $html = $this->actingAs($convenor)->get('/work-hours/tasks')->assertOk()->getContent();
+    preg_match_all('/<form\b[^>]*\bhx-post="[^"]*"[^>]*>\s*<input type="hidden" name="_token"/', $html, $withToken);
+    preg_match_all('/<form\b[^>]*\bhx-post="[^"]*"[^>]*>/', $html, $all);
+    expect($all[0])->not->toBeEmpty()
+        ->and(count($withToken[0]))->toBe(count($all[0]));
+    foreach ($all[0] as $form) {
+        expect($form)->toContain('method="POST"')->toContain('hx-disabled-elt="find button"')
+            ->toMatch('/action="([^"]+)"[^>]*hx-post="\1"/');
+    }
+
+    $this->actingAs($convenor)->post("/work-hours/tasks/{$approve->id}/approve")
+        ->assertRedirect("/work-hours/tasks#project-{$project->id}");
+    $this->actingAs($convenor)->post("/work-hours/tasks/{$decline->id}/decline", ['note' => 'Made-up: not group work'])
+        ->assertRedirect("/work-hours/tasks#project-{$project->id}");
+    $this->actingAs($convenor)->post("/work-hours/tasks/{$approve->id}/close")
+        ->assertRedirect("/work-hours/tasks#project-{$project->id}");
+
+    expect($approve->fresh()->status)->toBe('closed')
+        ->and($decline->fresh()->status)->toBe('declined');
+});
+
+it('shows a refused htmx step as an alert in the row, and a refused plain step as a form error (#213)', function () {
+    $project = Project::factory()->create();
+    $convenor = tlConvenor($project->group);
+    [$neighbour] = tlResident();
+    $task = tlUnapproved($project, $neighbour);
+
+    $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => ' '], ['HX-Request' => 'true'])
+        ->assertOk()->assertSee('<p role="alert" tabindex="-1"', false);
+    $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => ' '])
+        ->assertSessionHasErrors();
+});

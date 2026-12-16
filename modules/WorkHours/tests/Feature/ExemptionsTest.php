@@ -131,9 +131,9 @@ it('asks for what was wrong with the entry, never the reason for the exemption, 
     $this->actingAs($secretary)->post('/work-hours/exemptions', exPost($person));
 
     $this->actingAs($secretary)->get('/work-hours/exemptions')
-        ->assertSee('placeholder="What was wrong with the entry (no personal reasons)"', false)
+        ->assertSee('What was wrong with the entry (no personal reasons)</label>', false)
         ->assertSee('When withdrawing, say what was wrong with the entry, never the reason for the exemption.')
-        ->assertDontSee('placeholder="Why"', false);
+        ->assertDontSee('>Why</label>', false);
 });
 
 it('accepts a share of 0.01 and of 1, and says what a share must be', function () {

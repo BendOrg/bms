@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', $occupancy->contact->name.' is moving out')
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $occupancy->household->lot_id }}" class="text-bend-teal underline">Lot {{ $occupancy->household->lot->lot_no }}</a> › Moving out</p>
+    <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $occupancy->household->lot_id }}">Lot {{ $occupancy->household->lot->lot_no }}</a> › Moving out</p>
     <x-page-heading>{{ $occupancy->contact->name }} is moving out</x-page-heading>
 
     @if ($errors->any())
@@ -23,7 +23,7 @@
             @endif
             <div class="flex gap-2">
                 <x-button>Save</x-button>
-                <a href="/register/lots/{{ $occupancy->household->lot_id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Cancel</a>
+                <a href="/register/lots/{{ $occupancy->household->lot_id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
             </div>
         </form>
     </x-card>

@@ -21,6 +21,7 @@ use Modules\Core\Access\Access;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Database\Factories\ContactFactory;
+use Modules\Core\Logins\EndSessions;
 use Modules\Core\Logins\LastSystemAdmin;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Register\Models\CarerLink;
@@ -46,10 +47,13 @@ class Contact extends Authenticatable
 
     protected string $auditModule = 'core';
 
+    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    protected array $auditSafe = ['login'];
+
     protected array $auditHidden = ['password', 'remember_token'];
 
     /** Kept beside the audit trail, so they can be wiped when the person is removed. */
-    protected array $auditPersonal = ['first_name', 'last_name', 'organisation_name', 'email', 'login_email', 'address', 'address_for_service', 'phone', 'mobile', 'notes'];
+    protected array $auditPersonal = ['first_name', 'last_name', 'organisation_name', 'email', 'login_email', 'address', 'address_for_service', 'phone', 'mobile', 'notes', 'withdrawal_reason'];
 
     protected static function newFactory(): ContactFactory
     {
@@ -62,6 +66,12 @@ class Contact extends Authenticatable
         static::saving(function (self $contact) {
             if ($contact->isOrganisation() && $contact->login !== LoginKind::None) {
                 throw new InvalidArgumentException('An organisation contact cannot have a log-in.');
+            }
+        });
+        // A new password, log-in kind, switch or email ends the sessions opened before it (#154).
+        static::updated(function (self $contact) {
+            if (array_intersect(EndSessions::COLUMNS, array_keys($contact->getChanges())) !== []) {
+                EndSessions::forChangeTo($contact);
             }
         });
     }
