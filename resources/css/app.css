@@ -60,3 +60,38 @@
     }
 
     /* Laravel's pagination links are styled as buttons. */}
+
+/* Paper (#230): A4 margins, the site's name and page numbers in the page margin where the browser supports it,
+   and nothing clipped: a table that scrolls sideways on screen prints in full, and its rows do not split. */
+@page {
+    size: A4;
+    margin: 15mm 12mm 18mm;
+
+    @bottom-left {
+        content: "Bend Management System";
+        font-size: 8pt;
+    }
+
+    @bottom-right {
+        content: "Page " counter(page) " of " counter(pages);
+        font-size: 8pt;
+    }
+}
+
+@media print {
+    main .overflow-x-auto,
+    main .overflow-auto,
+    main .overflow-hidden {
+        overflow: visible;
+    }
+
+    main tr,
+    main li {
+        break-inside: avoid;
+    }
+
+    main h2,
+    main h3 {
+        break-after: avoid;
+    }
+}

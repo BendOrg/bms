@@ -194,8 +194,8 @@ it('marks a claim over its estimate on the board and on the taker\'s jobs', func
     $job = jbClaimed($taker, $this->group, '2.25');
 
     expect($job->overEstimate())->toBeTrue();
-    $this->actingAs($convenor)->get('/work-hours/board')->assertSee('Over estimate');
-    $this->actingAs($taker)->get('/work-hours/board/mine')->assertSee('Over estimate');
+    $this->actingAs($convenor)->get('/work-hours/board')->assertSee('Over estimate')->assertSee('(more hours claimed than estimated)');
+    $this->actingAs($taker)->get('/work-hours/board/mine')->assertSee('Over estimate')->assertSee('(more hours claimed than estimated)');
 });
 
 it('does not mark a claim at or under its estimate, or a job with no estimate', function () {

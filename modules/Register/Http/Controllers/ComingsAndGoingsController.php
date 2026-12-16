@@ -48,7 +48,6 @@ class ComingsAndGoingsController extends Controller
             'from' => $from,
             'to' => $to,
             'notes' => $notes,
-            'printedOn' => Format::date($today),
         ]);
     }
 

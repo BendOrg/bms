@@ -100,7 +100,7 @@
 
             {{-- A leaving user records no stays, and nobody without edit-my-details changes anything. --}}
             @if ($isSelf && ! $readOnly && ! auth()->user()->isLeavingUser())
-                <details class="mt-4" @if ($errors->has('household_id') || $errors->has('role') || $errors->has('expected_until')) open @endif>
+                <details data-print-closed class="mt-4 print:hidden" @if ($errors->has('household_id') || $errors->has('role') || $errors->has('expected_until')) open @endif>
                     <summary class="w-fit cursor-pointer rounded-lg border border-bend-teal px-2 py-1 text-sm text-bend-teal">Staying at another house for a while?</summary>
                     <form method="POST" action="{{ route('register.me.stays.store', [], false) }}" class="mt-2 flex flex-col gap-2">
                         @csrf

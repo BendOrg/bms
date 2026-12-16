@@ -3,7 +3,7 @@
 @section('content')
     <p class="text-sm text-bend-soft print:hidden"><a href="{{ route('register.overview', [], false) }}">Residents</a> › Comings and goings</p>
     <x-page-heading>Comings and goings</x-page-heading>
-    <div class="mb-3 hidden print:block"><p class="text-sm">Comings and goings, @date($from) to @date($to), printed {{ $printedOn }}</p></div>
+    <x-print-header>Recorded from @date($from) to @date($to).</x-print-header>
 
     <p class="mb-3 text-sm text-bend-soft print:hidden">Every move-in and move-out on every lot, whoever recorded it, listed by when it was recorded. A move entered late with an earlier date shows on the day it was entered.</p>
 
@@ -15,7 +15,7 @@
         <x-field label="Recorded from" type="date" name="from" :value="$from->toDateString()" :error="null" :old="false" />
         <x-field label="To" type="date" name="to" :value="$to->toDateString()" :error="null" :old="false" />
         <x-button>Show</x-button>
-        <button type="button" data-print class="ml-auto cursor-pointer rounded-lg border border-bend-teal px-2.5 py-1 text-bend-teal-dark hover:bg-white">Print</button>
+        <x-print-button class="ml-auto" />
     </form></x-card>
 
     <x-table>

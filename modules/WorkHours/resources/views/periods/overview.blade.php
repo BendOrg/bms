@@ -5,6 +5,7 @@
     @endphp
 
     <x-page-heading>Work hours: {{ $period->label() }}</x-page-heading>
+    <x-print-header>Period {{ $period->label() }} (@date($period->start) to @date($period->end)).</x-print-header>
 
     @if ($version !== null)
         <p class="mb-2 text-sm text-bend-soft">
@@ -26,7 +27,7 @@
             <a href="{{ route('wh.periods.summary', $period->key(), false) }}">GM summary</a>
         @endcan
         <a href="{{ route('wh.periods.doubles', $period->key(), false) }}">Possible doubles: <span class="font-semibold tabular-nums">{{ $doublesWaiting }}</span></a>
-        <button type="button" data-print class="cursor-pointer rounded-lg border border-bend-teal px-2.5 py-1 text-bend-teal-dark hover:bg-white print:hidden">Print</button>
+        <x-print-button />
     </p>
 
     @unless ($billingOn)

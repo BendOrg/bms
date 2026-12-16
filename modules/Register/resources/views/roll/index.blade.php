@@ -3,10 +3,10 @@
 @section('content')
     <p class="text-sm text-bend-soft print:hidden"><a href="{{ route('register.overview', [], false) }}">Residents</a> › NA Roll</p>
     <x-page-heading>NA Roll</x-page-heading>
-    <div class="mb-3 hidden print:block"><p class="text-sm">NA Roll, printed {{ $printedOn }}</p></div>
+    <x-print-header>Owners and tenants on the day printed, with the address for service of each.</x-print-header>
 
     <p class="mb-4 flex flex-wrap items-center gap-3 print:hidden">
-        <button type="button" data-print class="cursor-pointer rounded-lg border border-bend-teal px-2.5 py-1 text-bend-teal-dark hover:bg-white">Print</button>
+        <x-print-button />
         <span class="text-sm text-bend-soft">Owners and tenants today, with the address for service of each.</span>
     </p>
 

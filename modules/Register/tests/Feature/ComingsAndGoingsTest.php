@@ -177,7 +177,7 @@ it('has a print version', function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
     $this->actingAs($this->officer)->get('/register/comings-and-goings?from=2027-01-01&to=2027-01-20')->assertOk()
         ->assertSee('data-print', false)->assertSee('print:hidden', false)
-        ->assertSee('Comings and goings, 1 Jan 2027 to 20 Jan 2027, printed 20 Jan 2027');
+        ->assertSee('Bend Management System, printed 20 Jan 2027, 10:00 am')->assertSee('Recorded from 1 Jan 2027 to 20 Jan 2027.');
 });
 
 /** The Register fold-out of the page's menu bar, from its <details data-menu> to its </details>. */
