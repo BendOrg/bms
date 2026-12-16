@@ -13,9 +13,9 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\OwnerChange;
-use Modules\Register\Register\Agencies;
-use Modules\Register\Register\Moves;
-use Modules\Register\Register\OwnerTenancies;
+use Modules\Register\Occupancy\Agencies;
+use Modules\Register\Occupancy\Moves;
+use Modules\Register\Occupancy\OwnerTenancies;
 
 /**
  * A household's managing agent, recorded from a date. Officers record it on any household; an owner

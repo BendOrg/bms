@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Support\BendDate;
 use Modules\Register\Database\Factories\HouseholdFactory;
-use Modules\Register\Register\PolicySignatures;
+use Modules\Register\Signatures\PolicySignatures;
 
 class Household extends Model
 {

@@ -1,6 +1,6 @@
 <?php
 
-namespace Modules\Register\Register;
+namespace Modules\Register\Occupancy;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;

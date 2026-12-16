@@ -62,7 +62,17 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 
 ## Code layout
 
-Each module keeps its models, controllers, views, migrations and tests together, so people on different modules rarely touch the same files. Shared parts (log-ins, abilities and access groups, policies and their versions, audit trail) sit in their own area that every module uses. Each module lives in `modules/<Name>/` with these folders: `Models`, `Http/Controllers`, `Http/Middleware`, `Console`, `Mail`, `Policies`, `Settings`, `Seeders`, `database/migrations`, `database/factories`, `resources/views`, `routes/web.php`, `config/<key>.php` (its technical limits, merged under the module key) and `tests/{Unit,Feature}`. The namespace is `Modules\<Name>\` and views are used as `<name>::view`. Each module has one service provider, registered in `bootstrap/providers.php`; it extends `Modules\Core\Modules\ModuleServiceProvider`, which loads the module's config, migrations, views, components and routes (behind `module:<key>` when it can be switched off) and fills Core's registries from its methods. Never copy `CoreServiceProvider`. Start a new module with `sail artisan bms:make-module <Name> <code>` and follow `docs/adding-a-module.md`. Do not invent a second layout.
+Each module keeps its models, controllers, views, migrations and tests together, so people on different modules rarely touch the same files. Each module lives in `modules/<Name>/` (namespace `Modules\<Name>\`, views used as `<key>::view`) and has one service provider, `<Name>ServiceProvider.php`, registered in `bootstrap/providers.php`; it extends `Modules\Core\Modules\ModuleServiceProvider`, which loads the module's config, migrations, views, components and routes (behind `module:<key>` when it can be switched off) and fills Core's registries from its methods. Never copy `CoreServiceProvider`. Start a new module with `sail artisan bms:make-module <Name> <code>` and follow `docs/adding-a-module.md`. A module uses these folders, each only once it has something to put there:
+
+- `Access/<Name>Abilities.php`: its abilities and the Gates on its records. Authorisation lives here, not in `Policies`.
+- `Settings/<Name>Settings.php`: the definitions of its settings. `Privacy/<Name>PersonalData.php`: what it holds about a person.
+- `Models`, `database/migrations`, `database/factories`, `Seeders`, `config/<key>.php` (its technical limits, merged under the key).
+- `Http/Controllers`, `Http/Requests` (validation rules), `Http/Middleware`, `routes/web.php` (and `routes/open.php`), `resources/views`, `Console` (commands and nightly jobs), `Mail`.
+- One folder per part of its domain for the rules and services the controllers call, named for what it holds (`WorkHours/Obligations`, `WorkHours/Tasks`, `Register/Occupancy`), never after the module itself. `Reports` for its reports; `Pages` for what a page needs besides its controller (view composers, page builders).
+- `Api` (with `Api/Events`) for what it offers the modules above it, and a folder named after a lower module for its parts of that module's pages (`WorkHours/Register`).
+- `tests/{Unit,Feature}`.
+
+Core also keeps the shared parts every module uses: `Audit`, `Logins`, `TwoStep`, `Security`, `Policies` (BMS policies and their versions, not Laravel authorisation), `Modules`, `Pages`, `Events`, `Schema`, `Values` and `Support`. Do not invent a second layout.
 
 ## Persistent names
 

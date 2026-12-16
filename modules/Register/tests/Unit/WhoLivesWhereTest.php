@@ -7,7 +7,7 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Register\WhoLivesWhere;
+use Modules\Register\Occupancy\WhoLivesWhere;
 use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);

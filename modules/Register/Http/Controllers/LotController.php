@@ -11,8 +11,8 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
+use Modules\Register\Occupancy\Withdrawals;
 use Modules\Register\Pages\LotPage;
-use Modules\Register\Register\Withdrawals;
 
 /**
  * One lot's page, for whoever may see that lot (see-lot): officers and auditors see its history too, a

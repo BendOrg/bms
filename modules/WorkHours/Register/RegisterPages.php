@@ -10,8 +10,8 @@ use Modules\Core\Pages\PageSlots;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Support\BendDate;
 use Modules\Register\Api\RegisterReader;
-use Modules\Register\Register\MoveInChecks;
-use Modules\Register\Register\Moves;
+use Modules\Register\Occupancy\MoveInChecks;
+use Modules\Register\Occupancy\Moves;
 use Modules\WorkHours\Http\Controllers\CurrencyChoiceController;
 use Modules\WorkHours\Models\CurrencyChoice;
 

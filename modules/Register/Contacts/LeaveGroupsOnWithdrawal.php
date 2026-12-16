@@ -3,7 +3,6 @@
 namespace Modules\Register\Contacts;
 
 use Modules\Core\Events\ContactWithdrawn;
-use Modules\Register\Register\GroupMemberships;
 
 /**
  * A withdrawn contact leaves Bend's groups too. Core announces the withdrawal (ContactWithdrawn) and the
