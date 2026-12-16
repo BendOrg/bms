@@ -18,7 +18,7 @@ use RuntimeException;
 class WorkHoursPersonalData implements PersonalData
 {
     /** Tables that record who withdrew a row. */
-    private const WITHDRAWABLE = ['wh_projects', 'wh_tasks', 'wh_paper_sheets', 'wh_entries', 'wh_exemptions', 'wh_board_jobs'];
+    private const WITHDRAWABLE = ['wh_projects', 'wh_tasks', 'wh_paper_sheets', 'wh_entries', 'wh_exemptions', 'wh_board_jobs', 'wh_period_bills'];
 
     public function module(): string
     {
@@ -35,7 +35,7 @@ class WorkHoursPersonalData implements PersonalData
             ['wh_paper_sheets', 'received_by'], ['wh_paper_sheets', 'checked_by'], ['wh_entries', 'entered_by'],
             ['wh_entries', 'double_confirmed_by'], ['wh_entries', 'double_kept_by'], ['wh_board_jobs', 'posted_by'],
             ['wh_board_jobs', 'checked_by'], ['wh_tasks', 'added_by'], ['wh_tasks', 'approved_by'],
-            ['wh_tasks', 'declined_by'], ['wh_tasks', 'closed_by'], ['wh_projects', 'completed_by'],
+            ['wh_tasks', 'declined_by'], ['wh_tasks', 'closed_by'], ['wh_projects', 'completed_by'], ['wh_period_bills', 'billed_by'],
         ];
         foreach (self::WITHDRAWABLE as $table) {
             $actor[] = [$table, 'withdrawn_by'];
