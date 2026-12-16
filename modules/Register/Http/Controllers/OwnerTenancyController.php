@@ -29,8 +29,8 @@ use Modules\Register\Register\OwnerTenancies;
 use Modules\Register\Register\RoleHelp;
 
 /**
- * An owner keeps the tenancy records of their own lot: moves a tenant in (email first), moves one out,
- * changes a tenant's managing agent and withdraws a tenant stay. Every change is logged for the Admin
+ * An owner keeps the tenancy records of their own lot: moves a person in (email first) in any role,
+ * moves one out, changes their managing agent and withdraws a stay. Every change is logged for the Admin
  * Team. An owner learns as little as possible about people already in BMS: for a known email only the
  * name and address for service, read-only, and nothing at all when the answer is no.
  */
@@ -40,11 +40,23 @@ class OwnerTenancyController extends Controller
 
     public const TOO_MANY = 'Too many look-ups today. Try again tomorrow, or ask the Admin Team.';
 
+    /** How each role reads after "as" in the move-in message. */
+    private const ROLE_PHRASES = [
+        'tenant' => 'a tenant',
+        'family' => 'family or partner',
+        'visitor' => 'a visitor',
+        'house_sitter' => 'a house-sitter',
+        'other' => 'other',
+    ];
+
+    /** The roles an owner may give someone moving in: anything but owner. */
+    public const OWNER_ROLES = ['tenant', 'family', 'visitor', 'house_sitter', 'other'];
+
     private const DAY = 86400;
 
     public function __construct(private readonly Moves $moves, private readonly OwnerTenancies $owners) {}
 
-    /** Step 1: the tenant's email. */
+    /** Step 1: the email of the person moving in. */
     public function create(int $lot): View
     {
         $lot = $this->lot($lot);
@@ -89,8 +101,9 @@ class OwnerTenancyController extends Controller
         }
         $validator = Validator::make($request->all(), [
             'household_id' => $households->count() === 1 ? ['nullable'] : ['required', 'integer', Rule::in($households->pluck('id')->all())],
+            'role' => ['required', Rule::in(self::OWNER_ROLES)],
             'moved_in' => ['required', 'date_format:Y-m-d', "before_or_equal:{$latest}"],
-            'expected_until' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:moved_in'],
+            'expected_until' => ['nullable', 'required_if:role,visitor,house_sitter', 'date_format:Y-m-d', 'after_or_equal:moved_in'],
             // A listed agency's id; Moves checks it is on the list.
             'household_agency' => ['nullable', 'string', 'max:20'],
             ...($known === null ? [
@@ -102,11 +115,14 @@ class OwnerTenancyController extends Controller
             'household_id.required' => 'Choose the household.',
             'household_id.integer' => 'Choose the household.',
             'household_id.in' => 'Choose the household.',
+            'role.required' => 'Choose how they will live here.',
+            'role.in' => 'Choose how they will live here.',
             'first_name.required' => 'Give a first name.',
             'last_name.required' => 'Give a last name.',
             'moved_in.required' => 'Give the moving-in date as year-month-day.',
             'moved_in.date_format' => 'Give the moving-in date as year-month-day.',
             'moved_in.before_or_equal' => 'The moving-in date can be at most a year from today ('.$latest.').',
+            'expected_until.required_if' => 'A visitor or house-sitter needs an expected end date.',
             'expected_until.date_format' => 'Give the date as year-month-day.',
             'expected_until.after_or_equal' => 'The expected end cannot be before the moving-in date.',
         ]);
@@ -127,7 +143,7 @@ class OwnerTenancyController extends Controller
         }
 
         $moveIn = [
-            'role' => 'tenant',
+            'role' => $data['role'],
             'moved_in' => $data['moved_in'],
             'expected_until' => $data['expected_until'] ?? null,
             'household_agency' => $data['household_agency'] ?? null,
@@ -177,7 +193,7 @@ class OwnerTenancyController extends Controller
             $this->refuse($lot, $owner, true);
         }
 
-        return redirect("/register/lots/{$lot->id}")->with('status', "{$occupancy->contact->name} now lives in {$household->label}, as a tenant.");
+        return redirect("/register/lots/{$lot->id}")->with('status', "{$occupancy->contact->name} now lives in {$household->label}, as ".(self::ROLE_PHRASES[$occupancy->role] ?? 'other').'.');
     }
 
     public function moveOutForm(int $lot, int $occupancy): View
@@ -214,11 +230,11 @@ class OwnerTenancyController extends Controller
         return redirect("/register/lots/{$lot->id}")->with('status', "{$stay->contact->name} has moved out.");
     }
 
-    /** Any tenant stay on the lot, started or not, ended or not, as long as it overlaps the owner's ownership. */
+    /** Any stay on the lot, started or not, ended or not, except another current owner's own stay: only that owner or an officer withdraws it. */
     public function withdraw(Request $request, int $lot, int $occupancy): RedirectResponse
     {
         $lot = $this->lot($lot);
-        $stay = $this->tenantStay($lot, $occupancy);
+        $stay = $this->lotStay($lot, $occupancy);
         $owner = $this->owner();
         abort_unless($this->owners->overlapsOwnership($owner, $stay), 403);
 
@@ -248,7 +264,7 @@ class OwnerTenancyController extends Controller
     }
 
     /**
-     * The lot's current households. Without one there is nowhere to move a tenant in (404).
+     * The lot's current households. Without one there is nowhere to move anyone in (404).
      *
      * @return Collection<int, Household>
      */
@@ -260,19 +276,21 @@ class OwnerTenancyController extends Controller
         return $households;
     }
 
-    /** A tenant stay in one of the lot's current households, else 404. */
-    private function tenantStay(Lot $lot, int $id): Occupancy
+    /** A stay in one of the lot's current households, else 404. */
+    private function lotStay(Lot $lot, int $id): Occupancy
     {
-        return Occupancy::current()->with(['contact', 'household'])
-            ->where('role', 'tenant')
+        $stay = Occupancy::current()->with(['contact', 'household'])
             ->whereIn('household_id', Household::current()->where('lot_id', $lot->id)->select('id'))
             ->findOrFail($id);
+        abort_unless($this->owners->mayActOn($this->owner(), $stay), 404);
+
+        return $stay;
     }
 
-    /** An open tenant stay that has started, so it can end today at the latest. */
+    /** An open stay that has started, so it can end today at the latest. */
     private function leavingStay(Lot $lot, int $id): Occupancy
     {
-        $stay = $this->tenantStay($lot, $id);
+        $stay = $this->lotStay($lot, $id);
         abort_if($stay->moved_out !== null || $stay->moved_in->toDateString() > $this->moves->today(), 404);
 
         return $stay;
@@ -290,8 +308,8 @@ class OwnerTenancyController extends Controller
     private function email(Request $request, Lot $lot): string
     {
         $data = $request->validate(['email' => ['required', 'string', 'email', 'max:255']], [
-            'email.required' => 'Give the tenant\'s email.',
-            'email.email' => 'Give the tenant\'s email.',
+            'email.required' => 'Give their email.',
+            'email.email' => 'Give their email.',
         ]);
 
         return Str::lower(trim($data['email']));
@@ -394,7 +412,11 @@ class OwnerTenancyController extends Controller
         $roleHelp = null;
         if ($settingError === null && app(ModuleRegistry::class)->isOn('workhours')) {
             try {
-                $roleHelp = RoleHelp::for('tenant', RoleHelp::dayFor($this->moves->day($movedIn)));
+                $day = RoleHelp::dayFor($this->moves->day($movedIn));
+                $roleHelp = [];
+                foreach (self::OWNER_ROLES as $role) {
+                    $roleHelp[$role] = RoleHelp::for($role, $day);
+                }
             } catch (MissingPolicySetting $e) {
                 $settingError = $e->getMessage();
             }

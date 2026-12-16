@@ -5,7 +5,7 @@
     $upcoming = ! $past && $occupancy->moved_in->toDateString() > $today;
     $role = \Modules\Register\Models\Occupancy::ROLES[$occupancy->role];
     $officerMore = Gate::allows('edit-register');
-    $ownerMore = $ownerControls && $occupancy->role === 'tenant';
+    $ownerMore = $ownerControls && in_array($occupancy->id, $ownerActsOn, true);
 @endphp
 <x-fold-card id="stay-{{ $occupancy->id }}" :muted="$past" :data-past="$past ? 'true' : null">
     <x-slot:summary>
@@ -60,6 +60,10 @@
                 @elseif ($ownerMore && ! $upcoming)
                     <x-slot:actions>
                         <a href="/my-lots/{{ $lot->id }}/stays/{{ $occupancy->id }}/move-out" class="text-sm text-bend-teal underline hover:text-bend-teal-dark">Move out</a>
+                    </x-slot:actions>
+                @elseif (! $upcoming && Gate::allows('move-out-self', $occupancy))
+                    <x-slot:actions>
+                        <a href="/me/homes/{{ $occupancy->id }}/move-out" class="text-sm text-bend-teal underline hover:text-bend-teal-dark">Move out</a>
                     </x-slot:actions>
                 @endif
             @endif

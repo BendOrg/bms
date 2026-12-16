@@ -2,9 +2,10 @@
 @if ($items !== [])
 @php
     $current = false;
+    // An item's pattern is a string or a list of them; without one it matches its own page and the pages under it.
     foreach ($items as $item) {
         $href = ltrim($item['href'], '/');
-        if (request()->is($item['pattern'] ?? $href, ...(($item['pattern'] ?? null) === null ? [$href.'/*'] : []))) {
+        if (request()->is(...(isset($item['pattern']) ? (array) $item['pattern'] : [$href, $href.'/*']))) {
             $current = true;
         }
     }

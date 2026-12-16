@@ -86,8 +86,12 @@ it('says whether a stay overlaps the ownership', function () {
     $before = $stay(['moved_in' => '2020-01-01', 'moved_out' => '2021-01-01']);
     $open = $stay(['moved_in' => '2022-01-01', 'moved_out' => null]);
 
-    expect(app(OwnerTenancies::class)->overlapsOwnership($owner, $before))->toBeFalse()
-        ->and(app(OwnerTenancies::class)->overlapsOwnership($owner, $open))->toBeTrue();
+    $tenancies = app(OwnerTenancies::class);
+    $read = $tenancies->ownershipsOn($owner, $this->lot);
+    expect($tenancies->overlapsOwnership($owner, $before))->toBeFalse()
+        ->and($tenancies->overlapsOwnership($owner, $open))->toBeTrue()
+        ->and($tenancies->overlapsAmong($before, $read))->toBeFalse()
+        ->and($tenancies->overlapsAmong($open, $read))->toBeTrue();
 });
 
 it('records an owner change and marks it checked once, audited without names', function () {
@@ -145,5 +149,22 @@ it('does not overlap a stay that ends the day the ownership starts', function ()
     $household = Household::factory()->create(['lot_id' => $this->lot->id]);
     $stay = Occupancy::factory()->create(['household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2022-01-01', 'moved_out' => '2023-01-01']);
 
-    expect(app(OwnerTenancies::class)->overlapsOwnership($owner, $stay))->toBeFalse();
+    $tenancies = app(OwnerTenancies::class);
+    expect($tenancies->overlapsOwnership($owner, $stay))->toBeFalse()
+        ->and($tenancies->overlapsAmong($stay, $tenancies->ownershipsOn($owner, $this->lot)))->toBeFalse();
+});
+
+it('does not overlap a stay that starts the day the ownership ends', function () {
+    $owner = Contact::factory()->inGroup('residents')->create();
+    owns($owner, $this->lot, ['owned_from' => '2020-01-01', 'owned_to' => '2022-01-01']);
+    $household = Household::factory()->create(['lot_id' => $this->lot->id]);
+    $after = Occupancy::factory()->create(['household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2022-01-01', 'moved_out' => null]);
+    $during = Occupancy::factory()->create(['household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2021-01-01', 'moved_out' => null]);
+
+    $tenancies = app(OwnerTenancies::class);
+    $read = $tenancies->ownershipsOn($owner, $this->lot);
+    expect($tenancies->overlapsOwnership($owner, $after))->toBeFalse()
+        ->and($tenancies->overlapsAmong($after, $read))->toBeFalse()
+        ->and($tenancies->overlapsOwnership($owner, $during))->toBeTrue()
+        ->and($tenancies->overlapsAmong($during, $read))->toBeTrue();
 });

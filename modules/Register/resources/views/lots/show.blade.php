@@ -30,7 +30,7 @@
     @endcan
     @if ($ownerControls && $households->isNotEmpty())
         <p class="mt-3 flex flex-wrap gap-2">
-            <a href="/my-lots/{{ $lot->id }}/tenants/new" class="inline-flex items-center rounded-lg border border-transparent bg-bend-orange px-3 py-1.5 text-sm font-semibold text-white hover:bg-bend-orange-bright">Move a tenant in</a>
+            <a href="/my-lots/{{ $lot->id }}/tenants/new" class="inline-flex items-center rounded-lg border border-transparent bg-bend-orange px-3 py-1.5 text-sm font-semibold text-white hover:bg-bend-orange-bright">Someone is moving in</a>
         </p>
     @endif
 
@@ -49,6 +49,12 @@
         @endforelse
     </div>
     </x-collapsible-section>
+
+    @if ($vacantShare)
+        <dl class="mb-3">
+            <x-fact label="Work hours, vacant lot share">{{ $hoursPeriod->label() }}, so far: {{ $vacantShare->summary() }}</x-fact>
+        </dl>
+    @endif
 
     @foreach ($households as $household)
         @php

@@ -13,7 +13,7 @@ uses(RefreshDatabase::class);
 it('marks exactly the six self-service abilities', function () {
     $keys = collect(app(AbilityRegistry::class)->all())->filter(fn ($a) => $a->selfService)->map(fn ($a) => $a->key)->values()->all();
 
-    expect($keys)->toEqualCanonicalizing(['edit-my-details', 'manage-own-tenancies', 'record-own-hours', 'add-task', 'use-board', 'manage-convened-group-tasks']);
+    expect($keys)->toEqualCanonicalizing(['edit-my-details', 'manage-own-tenancies', 'record-own-move-out', 'record-own-hours', 'add-task', 'use-board', 'manage-convened-group-tasks']);
 });
 
 it('needs two-step for every starter officer group', function (string $key) {
@@ -55,7 +55,7 @@ it('lists the reasons as ability definitions', function () {
     $keys = array_map(fn ($a) => $a->key, app(TwoStepRule::class)->reasons($auditor));
 
     expect($keys)->toContain('view-audit')
-        ->and(array_intersect($keys, ['edit-my-details', 'manage-own-tenancies', 'record-own-hours', 'add-task', 'use-board', 'manage-convened-group-tasks']))->toBe([]);
+        ->and(array_intersect($keys, ['edit-my-details', 'manage-own-tenancies', 'record-own-move-out', 'record-own-hours', 'add-task', 'use-board', 'manage-convened-group-tasks']))->toBe([]);
 });
 
 it('lists a group\'s reasons', function () {
