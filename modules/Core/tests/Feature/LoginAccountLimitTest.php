@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Http\Controllers\LoginController;
 use Modules\Core\Mail\LoginPaused;
@@ -76,4 +77,12 @@ it('caps log-in posts per IPv6 /64, not per single address', function () {
         loginFrom($this, "2001:db8:5:6::{$i}", "nobody{$i}@example.test", 'wrong')->assertStatus(302);
     }
     loginFrom($this, '2001:db8:5:6::ffff', 'someone@example.test', 'wrong')->assertStatus(429);
+});
+
+it('checks a password against a hash even for an email without a log-in, so the time tells nothing (#157)', function () {
+    $hash = LoginController::dummyHash();
+    expect(Hash::info($hash)['algoName'])->toBe('bcrypt')->and(LoginController::dummyHash())->toBe($hash);
+
+    Hash::partialMock()->shouldReceive('check')->once()->with('some-password', $hash)->andReturnFalse();
+    loginFrom($this, '203.0.113.1', 'nobody-here@example.test', 'some-password')->assertSessionHasErrors(['email' => LoginController::FAILED]);
 });

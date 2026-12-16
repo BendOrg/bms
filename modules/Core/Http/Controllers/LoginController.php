@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\LoginKind;
@@ -56,6 +58,10 @@ class LoginController extends Controller
             throw ValidationException::withMessages(['email' => $paused]);
         }
 
+        if (! $user instanceof Contact) {
+            // As slow as a wrong password for a known email, so the answer's time does not tell which emails have a log-in (#157).
+            Hash::check($credentials['password'], self::dummyHash());
+        }
         if (! $user instanceof Contact || ! $provider->validateCredentials($user, $check)) {
             $this->audit->record('core', 'login_failed', 'Failed log-in for {email}.', personal: AuditTrail::emailSlot($email));
             $throttle->fail();
@@ -119,6 +125,17 @@ class LoginController extends Controller
             'active' => true,
             fn ($query) => $query->whereNull('withdrawn_at')->where('login', '!=', LoginKind::None->value),
         ];
+    }
+
+    /**
+     * A hash of no one's password, made with the current hashing settings so that checking against it costs what
+     * checking a real one does. Made once and kept; a change of settings (bcrypt rounds) makes a new one.
+     */
+    public static function dummyHash(): string
+    {
+        $settings = md5((string) json_encode([config('hashing.driver'), config('hashing.bcrypt'), config('hashing.argon')]));
+
+        return Cache::rememberForever('login-dummy-hash|'.$settings, fn () => Hash::make(Str::random(40)));
     }
 
     /** Where a log-in lands: the page asked for, but a partial is a fragment for htmx, never a page to land on. */
