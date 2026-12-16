@@ -5,6 +5,12 @@
 
     RewriteEngine On
 
+    # Send plain HTTP to HTTPS before anything else, so a password is never posted in the clear (#234).
+    # A proxy in front of Apache that ends TLS itself says so in X-Forwarded-Proto.
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

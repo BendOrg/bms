@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Checks a deployed site: the health route answers, secrets are not exposed,
+# the security headers are sent, plain HTTP goes to HTTPS,
 # and the built CSS is served. Usage: scripts/smoke-test.sh <base-url>
 set -euo pipefail
 
@@ -55,6 +56,28 @@ else
   code=$(status "$cssurl")
   rc=0; [ "$code" = "200" ] || rc=1; check "$cssurl answers 200 (got $code)" $rc
 fi
+
+# Security headers on the log-in page (#234). Header names are matched without regard to case.
+headers=$(curl -s -D - -o /dev/null --max-time 15 "$base/login" | tr -d '\r' || true)
+has_header() { # name, value pattern (extended regex)
+  grep -qiE "^$1: *$2\$" <<<"$headers"
+}
+rc=0; has_header 'x-frame-options' 'DENY' || rc=1; check "$base/login sends X-Frame-Options: DENY" $rc
+rc=0; has_header 'content-security-policy' "frame-ancestors 'none'" || rc=1; check "$base/login sends CSP frame-ancestors 'none'" $rc
+rc=0; has_header 'content-security-policy-report-only' ".*default-src 'self'.*" || rc=1; check "$base/login sends a report-only content security policy" $rc
+rc=0; has_header 'x-content-type-options' 'nosniff' || rc=1; check "$base/login sends X-Content-Type-Options: nosniff" $rc
+rc=0; has_header 'referrer-policy' 'same-origin' || rc=1; check "$base/login sends Referrer-Policy: same-origin" $rc
+case "$base" in
+  https://*)
+    rc=0; has_header 'strict-transport-security' 'max-age=[1-9][0-9]*.*' || rc=1; check "$base/login sends Strict-Transport-Security" $rc
+
+    # Plain HTTP must be sent to HTTPS, on the same host and path.
+    plain="http://${base#https://}"
+    redirect=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 15 "$plain/login" || true)
+    rc=0; [[ "$redirect" =~ ^30[178]\ https://${base#https://}/login$ ]] || rc=1
+    check "$plain/login redirects to HTTPS (got $redirect)" $rc
+    ;;
+esac
 
 if [ "$fail" -ne 0 ]; then
   echo "Smoke test FAILED for $base" >&2
