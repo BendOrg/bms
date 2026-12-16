@@ -45,9 +45,12 @@ it('ignores drafts, rejected and withdrawn versions when finding the one in forc
     $policy = app(PolicyRegistry::class)->row('bms-application');
     $accepted = PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '6'], '2016-07-01');
     foreach ([PolicyVersion::DRAFT, PolicyVersion::REJECTED, PolicyVersion::WITHDRAWN] as $status) {
-        $v = PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '99'], '2020-01-0'.(1 + $policy->versions()->count() % 8));
-        $v->status = $status;
-        $v->save();
+        $v = PolicyFixture::draft('bms-application', ['core.leaving_user_months' => '99'], '2020-01-0'.(1 + $policy->versions()->count() % 8));
+        if ($status !== PolicyVersion::DRAFT) {
+            $v->status = $status;
+            $v->status_reason = 'Test';
+            $v->save();
+        }
     }
 
     expect(PolicyVersion::inForce($policy, '2030-01-01')->id)->toBe($accepted->id);
@@ -87,12 +90,7 @@ it('refuses a new setting line on a version that is not a draft (#171)', functio
 });
 
 it('adds a setting line to a draft', function () {
-    $v = PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '6']);
-    $draft = PolicyVersion::query()->findOrFail($v->id)->replicate();
-    $draft->number = 2;
-    $draft->status = PolicyVersion::DRAFT;
-    $draft->in_effect_from = '2030-01-01';
-    $draft->save();
+    $draft = PolicyFixture::draft('bms-application', [], '2030-01-01');
 
     $line = new PolicyVersionSetting;
     $line->policy_version_id = $draft->id;
@@ -118,4 +116,28 @@ it('passes over a setting that is no longer defined (#171)', function () {
 
     expect(app(AddSettingToVersions::class)('core.no_such_setting', ''))->toBe(0)
         ->and(PolicyVersionSetting::query()->where('setting_key', 'core.no_such_setting')->exists())->toBeFalse();
+});
+
+it('moves a version only along its lifecycle (#177)', function () {
+    $v = PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '6']);
+
+    foreach ([PolicyVersion::DRAFT, PolicyVersion::REJECTED] as $status) {
+        $fresh = PolicyVersion::query()->findOrFail($v->id);
+        $fresh->status = $status;
+        expect(fn () => $fresh->save())->toThrow(LogicException::class, 'accepted');
+    }
+
+    $v->status = PolicyVersion::WITHDRAWN;
+    $v->status_reason = 'Test';
+    $v->save();
+    $v->status = PolicyVersion::ACCEPTED;
+    expect(fn () => $v->save())->toThrow(LogicException::class, 'withdrawn')
+        ->and(PolicyVersion::query()->findOrFail($v->id)->status)->toBe(PolicyVersion::WITHDRAWN);
+});
+
+it('refuses a change of reviewer without a change of status (#177)', function () {
+    $v = PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '6']);
+    $v->reviewed_by = 12345;
+
+    expect(fn () => $v->save())->toThrow(LogicException::class);
 });

@@ -37,6 +37,14 @@ class PolicyVersion extends Model
 
     public const WITHDRAWN = 'withdrawn';
 
+    /** The only moves of status there are (#177); PolicyDrafts adds who may make them and when. */
+    public const MOVES = [
+        self::DRAFT => [self::ACCEPTED, self::REJECTED, self::WITHDRAWN],
+        self::ACCEPTED => [self::WITHDRAWN],
+        self::REJECTED => [],
+        self::WITHDRAWN => [],
+    ];
+
     protected string $auditModule = 'core';
 
     /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
@@ -53,6 +61,14 @@ class PolicyVersion extends Model
             if (array_diff(array_keys($version->getDirty()), $allowed) !== []) {
                 throw new LogicException('A policy version is never edited; only its status, reviewer, acceptance date and reason change.');
             }
+            // Those change only with the status, and the status only along MOVES.
+            $from = (string) $version->getOriginal('status');
+            if (! $version->isDirty('status')) {
+                throw new LogicException("A {$from} policy version changes only with its status.");
+            }
+            if (! in_array($version->status, self::MOVES[$from] ?? [], true)) {
+                throw new LogicException("A {$from} policy version cannot become {$version->status}.");
+            }
         });
     }
 
@@ -62,6 +78,11 @@ class PolicyVersion extends Model
             'adopted_on' => 'date:Y-m-d',
             'accepted_on' => 'date:Y-m-d',
             'in_effect_from' => 'date:Y-m-d',
+            // Whole numbers whatever the driver returns, so "is this the author" never fails open (#177).
+            'policy_id' => 'integer',
+            'number' => 'integer',
+            'created_by' => 'integer',
+            'reviewed_by' => 'integer',
         ];
     }
 
