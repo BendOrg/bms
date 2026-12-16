@@ -8,6 +8,11 @@ Bend's own rules (hours owed, rates, keeping periods) are not recorded here. The
 
 | Date | Decision | Where |
 | --- | --- | --- |
+| 2026-12-17 | Who signs a policy can never be changed once a version of it is accepted (#177). | #177, `modules/Core/Http/Controllers/PoliciesController.php` |
+| 2026-12-17 | No nightly audit-check email; `bms:audit-check` and the *Audit trail* page run the check on demand (#55, closed). | #55 |
+| 2026-12-17 | Invoiced work-hour records keep the payers' names; a data removal leaves `wh_period_bill_lines` alone (#202). | #202 |
+| 2026-12-17 | A vacant lot's hours are split by the days each owner held it; a seller owes for their days, a buyer from the day they bought, and days with no owner fall on nobody. Carry-over follows the same rule (#209). | `docs/superpowers/specs/2026-12-04-work-hours-design.md`, "How the hours owed are worked out", rule 3 |
+| 2026-12-17 | With `wh.household_offset` on, a person who owes nothing still counts towards their housemates; each person's spare hours are spent once, on a housemate or a vacant lot (#197). | `docs/superpowers/specs/2026-12-04-work-hours-design.md`, "How the hours owed are worked out", rules 2 and 3 |
 | 2026-12-16 | Released migrations are frozen: a change to the schema is a new migration, and a test holds the released ones to their SHA-256 (#242). | `CLAUDE.md` rule 15, `CONTRIBUTING.md` |
 | 2026-12-16 | Hours belong to people, not households; a household cannot be switched off from work hours, only a person exempted. | `docs/superpowers/specs/2026-12-04-work-hours-design.md`, "How the hours owed are worked out" |
 | 2026-12-16 | The migrations were squashed into one baseline before go-live (#174). | `docs/release-notes.md`, "The migration baseline" |

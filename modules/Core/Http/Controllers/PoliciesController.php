@@ -118,8 +118,8 @@ class PoliciesController extends Controller
 
         $data = $this->validDetails($request);
 
-        // Who signs decides who owes a signature. Once a version is accepted, one person may not change it
-        // alone, unreviewed and undated (#177): that needs a ruling on how such a change is reviewed.
+        // Who signs decides who owes a signature. Once a version is accepted it can never change: ruled
+        // out on 17 Dec 2026 (#177).
         if ($policy->exists && $data['signed_by'] !== $policy->signed_by
             && $policy->versions()->where('status', PolicyVersion::ACCEPTED)->exists()) {
             throw ValidationException::withMessages(['signed_by' => 'Who signs this policy cannot change once a version of it is accepted.']);

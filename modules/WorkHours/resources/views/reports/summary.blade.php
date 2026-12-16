@@ -36,6 +36,6 @@
                 @endforeach
             </tbody>
         </x-table>
-        <x-help class="mt-3 max-w-3xl">Hours by group include hours that do not reduce anyone's shortfall, such as hours done by people who owe none, so they can add up to more than hours done above.</x-help>
+        <x-help class="mt-3 max-w-3xl">Hours by group include hours that reduce nobody's shortfall, such as hours done by people who neither live on a lot nor owe hours for one, or by people who owe none where housemates do not share their hours, so they can add up to more than hours done above.</x-help>
     @endif
 @endsection
