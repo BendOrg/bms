@@ -66,10 +66,10 @@
                     <x-nav-menu label="Admin" :items="$adminItems" :badge="$adminBadge" :badge-label="implode(', ', $badgeParts)" />
                 </nav>
                 <div class="flex items-center gap-3 text-sm">
-                    <span>{{ auth()->user()->name }}@if (auth()->user()->login !== \Modules\Core\Access\LoginKind::User) <span class="opacity-80">({{ auth()->user()->login->label() }})</span>@endif</span>
+                    <span>{{ auth()->user()->name }}@if (auth()->user()->login !== \Modules\Core\Access\LoginKind::User) <span>({{ auth()->user()->login->label() }})</span>@endif</span>
                     <form method="POST" action="/logout">
                         @csrf
-                        <button type="submit" class="cursor-pointer rounded-lg border border-white/70 px-2.5 py-1 text-white hover:bg-white/15">Log out</button>
+                        <button type="submit" class="cursor-pointer rounded-lg border border-white/70 px-2.5 py-1 text-white hover:bg-bend-orange-dark">Log out</button>
                     </form>
                 </div>
             @endauth

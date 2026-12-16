@@ -1,7 +1,7 @@
 @props(['variant' => 'primary', 'size' => 'md', 'type' => 'submit'])
 @php
     $styles = [
-        'primary' => 'bg-bend-orange text-white hover:bg-bend-orange-bright border-transparent',
+        'primary' => 'bg-bend-orange text-white hover:bg-bend-orange-dark border-transparent',
         'secondary' => 'border-bend-teal bg-white text-bend-teal hover:bg-bend-teal-light hover:text-bend-teal-dark',
         'danger' => 'border-transparent bg-red-700 text-white hover:bg-red-800',
     ][$variant] ?? throw new InvalidArgumentException("Unknown button variant '{$variant}'");

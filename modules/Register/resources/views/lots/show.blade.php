@@ -30,7 +30,7 @@
     @endcan
     @if ($ownerControls && $households->isNotEmpty())
         <p class="mt-3 flex flex-wrap gap-2">
-            <a href="/my-lots/{{ $lot->id }}/tenants/new" class="inline-flex items-center rounded-lg border border-transparent bg-bend-orange px-3 py-1.5 text-sm font-semibold text-white hover:bg-bend-orange-bright no-underline">Someone is moving in</a>
+            <a href="/my-lots/{{ $lot->id }}/tenants/new" class="inline-flex items-center rounded-lg border border-transparent bg-bend-orange px-3 py-1.5 text-sm font-semibold text-white hover:bg-bend-orange-dark no-underline">Someone is moving in</a>
         </p>
     @endif
 
