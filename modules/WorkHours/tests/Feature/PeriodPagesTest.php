@@ -9,12 +9,12 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\CurrencyChoice;
-use Modules\WorkHours\tests\Feature\RulesFixture;
+use Tests\Support\WorkHoursRulesFixture;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    RulesFixture::save(['wh.billing_on' => 'yes']);
+    WorkHoursRulesFixture::save(['wh.billing_on' => 'yes']);
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 
@@ -89,7 +89,7 @@ it('lists the ticked owner as the payer with the amount on the shortfall list', 
 });
 
 it('hides amounts and the shortfall link when billing is off', function () {
-    RulesFixture::save(['wh.billing_on' => 'no'], '2027-01-01');
+    WorkHoursRulesFixture::save(['wh.billing_on' => 'no'], '2027-01-01');
     ppRegister();
     $user = ppUser('bookkeepers');
 

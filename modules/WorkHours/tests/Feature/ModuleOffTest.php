@@ -8,12 +8,12 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Settings\SettingRegistry;
 use Modules\WorkHours\Models\Entry;
-use Modules\WorkHours\tests\Feature\RulesFixture;
+use Tests\Support\WorkHoursRulesFixture;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    RulesFixture::save();
+    WorkHoursRulesFixture::save();
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 

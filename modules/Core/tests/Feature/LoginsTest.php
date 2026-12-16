@@ -13,7 +13,7 @@ use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
-use Modules\WorkHours\tests\Feature\RulesFixture;
+use Tests\Support\WorkHoursRulesFixture;
 
 uses(RefreshDatabase::class);
 
@@ -88,7 +88,7 @@ it('logs out a signed-in contact whose log-in ends', function () {
 });
 
 it('keeps a leaving user to their own pages', function (string $method, string $path, int $status) {
-    RulesFixture::save();
+    WorkHoursRulesFixture::save();
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
     $former = Contact::factory()->leavingUser()->create();
 
@@ -117,7 +117,7 @@ it('lets a leaving user log out', function () {
 });
 
 it('shows a leaving user no links to pages they cannot reach', function () {
-    RulesFixture::save();
+    WorkHoursRulesFixture::save();
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
     $former = Contact::factory()->leavingUser()->create();
 

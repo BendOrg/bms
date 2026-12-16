@@ -3,6 +3,7 @@
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
@@ -113,4 +114,10 @@ it('refuses the person who made a change marking it checked (#195)', function ()
 
     $this->actingAs(Contact::factory()->inGroup('admin-team')->create())->post("/owner-changes/{$own->id}/checked")->assertRedirect();
     expect($own->fresh()->checked_at)->not->toBeNull();
+});
+
+// An owner change is kept as it is: it is never withdrawn, nor deleted (#194).
+it('never withdraws or deletes an owner change', function () {
+    expect(in_array(NeverDeleted::class, class_uses_recursive(OwnerChange::class), true))->toBeFalse()
+        ->and(fn () => (new OwnerChange)->delete())->toThrow(LogicException::class, 'OwnerChanges are kept, never deleted.');
 });

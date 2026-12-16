@@ -58,9 +58,9 @@ Text someone typed that goes into an audit summary passes through `AuditTrail::f
 
 ## Check the shared tests
 
-Some of Core's tests walk every route or every model, so they cover the new module without an edit, but they need to reach its records:
+Some tests walk every route or every model, so they cover the new module without an edit, but they need to reach its records. They sit in `tests/Feature/Architecture/`, not in a module:
 
-- `modules/Core/tests/Feature/ChangeRoutesSweepTest.php` posts to every route that changes something as an auditor and as a log-in in no group, and expects each to refuse or change nothing. Add a record for each of the module's route parameters to `sweepParameters()`, so the walk reaches the controller instead of a 404.
+- `ChangeRoutesSweepTest.php` posts to every route that changes something as an auditor and as a log-in in no group, and expects each to refuse or change nothing. Give the module a `tests/Feature/SweepRecords.php` (class `Modules\<Name>\tests\Feature\SweepRecords`, implementing `Tests\Support\SweepFixtures`) that makes one record for each of its route parameters, so the walk reaches the controller instead of a 404; copy Work hours' one. The sweep finds it by itself and asks the modules in the order of `bootstrap/providers.php`, so the module can reuse a record of the register (a lot owner, say) instead of naming the parameter again.
 - `AuditColumnsDeclaredTest` finds every audited model by itself.
 - `ModulesTest` and `PersistentNamesTest` check the layers and the names.
 

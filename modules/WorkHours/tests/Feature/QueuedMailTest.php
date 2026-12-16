@@ -14,7 +14,7 @@ use Modules\WorkHours\Mail\TaskDeclined;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
-use Modules\WorkHours\tests\Feature\RulesFixture;
+use Tests\Support\WorkHoursRulesFixture;
 
 uses(RefreshDatabase::class);
 
@@ -86,7 +86,7 @@ it('audits a mail that fails, and a job that dies, without the address in the te
 
 it('queues the declined mails too', function () {
     Queue::fake();
-    RulesFixture::save();
+    WorkHoursRulesFixture::save();
     $project = Project::factory()->create();
     $convenor = qmConvenor($project->group);
     $worker = Contact::factory()->inGroup('residents')->create();

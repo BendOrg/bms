@@ -11,13 +11,13 @@ use Modules\WorkHours\Entries\EntryRules;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Tasks\ProjectLists;
-use Modules\WorkHours\tests\Feature\RulesFixture;
+use Tests\Support\WorkHoursRulesFixture;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
     Mail::fake();
-    RulesFixture::save();
+    WorkHoursRulesFixture::save();
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 

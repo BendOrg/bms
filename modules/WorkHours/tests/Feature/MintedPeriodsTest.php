@@ -15,15 +15,15 @@ use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodMinter;
 use Modules\WorkHours\Obligations\PeriodTooFarAhead;
 use Modules\WorkHours\Obligations\WorkHoursRules;
-use Modules\WorkHours\tests\Feature\RulesFixture;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\PolicyFixture;
+use Tests\Support\WorkHoursRulesFixture;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
     Mail::fake();
-    RulesFixture::save();
+    WorkHoursRulesFixture::save();
 });
 
 function firstWcVersion(): PolicyVersion

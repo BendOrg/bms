@@ -15,13 +15,13 @@ use Modules\WorkHours\Models\PeriodBill;
 use Modules\WorkHours\Models\PeriodBillLine;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Tasks\TaskStatus;
-use Modules\WorkHours\tests\Feature\RulesFixture;
+use Tests\Support\WorkHoursRulesFixture;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
     Mail::fake();
-    RulesFixture::save(['wh.billing_on' => 'yes']);
+    WorkHoursRulesFixture::save(['wh.billing_on' => 'yes']);
     // The previous period (Jul – Dec 2026) is still open for recording: the cut-off is 30 days.
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
@@ -102,7 +102,7 @@ it('refuses new hours, a withdrawal and a carry into a billed period', function 
     $this->actingAs($tenant)->post('/work-hours/record', ['task_id' => $task->id, 'work_date' => '2027-01-15', 'hours' => '2'])->assertSessionHasNoErrors();
 
     // Carried into the billed period: refused.
-    RulesFixture::save(['wh.billing_on' => 'yes', 'wh.carry_over' => 'everyone'], '2027-01-01');
+    WorkHoursRulesFixture::save(['wh.billing_on' => 'yes', 'wh.carry_over' => 'everyone'], '2027-01-01');
     $this->actingAs($tenant)->post('/work-hours/record', ['task_id' => $task->id, 'work_date' => '2027-01-16', 'hours' => '1', 'count_in_period' => '2026-07-01'])->assertSessionHasErrors('count_in_period');
     expect(Entry::query()->count())->toBe(2);
 });
