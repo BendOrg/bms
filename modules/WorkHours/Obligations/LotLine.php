@@ -19,6 +19,8 @@ final readonly class LotLine
      * @param  list<Note>  $notes
      * @param  array<int, string>  $householdPayers  who receives each household's bills, by household id (0: the vacant-lot owner), when each household is billed
      * @param  ?string  $payerCurrency  the currency the billed owner pays in (Dollars, the alternative's name or 'not recorded'); null when residents are billed
+     * @param  ?int  $payerContactId  the contact billed when $mode is BillMode::Payer, an organisation included; otherwise null (#191)
+     * @param  array<int, ?int>  $householdPayerIds  the contacts of $householdPayers, by household id (#191)
      */
     public function __construct(
         public LotFact $lot,
@@ -36,6 +38,8 @@ final readonly class LotLine
         public array $notes,
         public array $householdPayers = [],
         public ?string $payerCurrency = null,
+        public ?int $payerContactId = null,
+        public array $householdPayerIds = [],
     ) {
         $this->billTo = ObligationWords::billTo($mode, $payerName);
     }
