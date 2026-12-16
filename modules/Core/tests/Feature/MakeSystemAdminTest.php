@@ -1,11 +1,8 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
-
-uses(RefreshDatabase::class);
 
 // The recovery over SSH when every system admin is gone: it works on an existing, active log-in.
 

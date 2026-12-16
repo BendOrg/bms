@@ -1,11 +1,8 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Route;
 use Modules\Core\Models\Contact;
-
-uses(RefreshDatabase::class);
 
 beforeEach(function () {
     Route::get('/_test/abort/{code}', fn (int $code) => abort($code))->middleware('web');

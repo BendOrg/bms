@@ -1,13 +1,10 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
-
-uses(RefreshDatabase::class);
 
 it('writes one audit entry when a contact is created', function () {
     $person = Contact::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Neighbour']);

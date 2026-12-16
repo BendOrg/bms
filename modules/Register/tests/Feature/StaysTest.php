@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\SettingRegistry;
@@ -13,8 +12,6 @@ use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\OwnerChange;
 use Modules\Register\Register\WhoLivesWhere;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 // One definition of a stay, stays that end at their expected end, and stays people record themselves (#180).
 

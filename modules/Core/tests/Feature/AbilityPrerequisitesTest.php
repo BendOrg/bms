@@ -1,13 +1,10 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AbilityDefinition;
 use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
-
-uses(RefreshDatabase::class);
 
 // A write ability may need its read ability: a group ticks the read one first and keeps it while the
 // write one is ticked (#190). Ticks are data an officer changes, so the rule is checked when they change.

@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -12,8 +11,6 @@ use Modules\Core\Mail\PasswordLink;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\IpBlock;
-
-uses(RefreshDatabase::class);
 
 it('renders the forgot mail with its link and 24 hours', function () {
     $html = (new PasswordLink('Ann Lee', 'https://bms.example.org/password/set/abc', 24))->render();

@@ -1,12 +1,9 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Audit\ChainCheck;
 use Modules\Core\Models\AuditEntry;
-
-uses(RefreshDatabase::class);
 
 it('reports an empty trail as intact', function () {
     $result = ChainCheck::run();

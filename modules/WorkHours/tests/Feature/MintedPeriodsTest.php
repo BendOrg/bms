@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
 use Modules\Core\Models\AuditEntry;
@@ -15,15 +14,13 @@ use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodMinter;
 use Modules\WorkHours\Obligations\PeriodTooFarAhead;
 use Modules\WorkHours\Obligations\WorkHoursRules;
-use Modules\WorkHours\tests\Feature\RulesFixture;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
+use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
     Mail::fake();
-    RulesFixture::save();
+    WorkHoursRulesFixture::save();
 });
 
 function firstWcVersion(): PolicyVersion
