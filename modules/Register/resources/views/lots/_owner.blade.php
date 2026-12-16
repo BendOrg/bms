@@ -17,7 +17,7 @@
     <dl class="divide-y divide-bend-line">
         <x-fact label="Owner">
             @can('see-person', $owner->contact)
-                <a href="/contacts/{{ $owner->contact_id }}" class="text-bend-teal underline">{{ $owner->contact->name }}</a>
+                <a href="/contacts/{{ $owner->contact_id }}">{{ $owner->contact->name }}</a>
             @else
                 {{ $owner->contact->name }}
             @endcan

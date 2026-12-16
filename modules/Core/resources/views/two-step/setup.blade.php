@@ -14,7 +14,7 @@
                 <x-input label="The 6-digit code the app shows" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="20" :error="$errors->first('code')" />
                 <x-button>Turn on two-step log-in</x-button>
             </form>
-            <p class="text-sm"><a href="/me" class="text-bend-teal underline">Back to my details</a></p>
+            <p class="text-sm"><a href="/me">Back to my details</a></p>
         </div>
     </x-card>
 @endsection

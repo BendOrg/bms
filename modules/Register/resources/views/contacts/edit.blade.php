@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Edit '.$contact->name)
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/contacts" class="text-bend-teal underline">Contacts</a> › <a href="/contacts/{{ $contact->id }}" class="text-bend-teal underline">{{ $contact->name }}</a> › Edit</p>
+    <p class="text-sm text-bend-soft"><a href="/contacts">Contacts</a> › <a href="/contacts/{{ $contact->id }}">{{ $contact->name }}</a> › Edit</p>
     <x-page-heading>Edit {{ $contact->name }}</x-page-heading>
 
     @if ($errors->any())
@@ -25,7 +25,7 @@
             <p class="text-sm text-bend-soft">Changes are kept in the audit trail with the old and new values.</p>
             <div class="flex gap-2">
                 <x-button>Save</x-button>
-                <a href="/contacts/{{ $contact->id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Cancel</a>
+                <a href="/contacts/{{ $contact->id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
             </div>
         </form>
     </x-card>

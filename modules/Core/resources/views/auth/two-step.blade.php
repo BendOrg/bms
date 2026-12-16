@@ -15,10 +15,10 @@
     </form>
     <p class="mt-4 text-center text-sm">
         @if ($recovery)
-            <a href="/login/two-step" class="text-bend-teal underline">Use the code from your app instead</a>
+            <a href="/login/two-step">Use the code from your app instead</a>
         @else
-            <a href="/login/two-step?recovery=1" class="text-bend-teal underline">Use a recovery code instead</a>
+            <a href="/login/two-step?recovery=1">Use a recovery code instead</a>
         @endif
     </p>
-    <p class="mt-2 text-center text-sm"><a href="/login" class="text-bend-teal underline">Back to log in</a></p>
+    <p class="mt-2 text-center text-sm"><a href="/login">Back to log in</a></p>
 @endsection

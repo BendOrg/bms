@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Moving into '.$household->label)
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $household->lot_id }}" class="text-bend-teal underline">Lot {{ $household->lot->lot_no }}</a> › Moving in</p>
+    <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $household->lot_id }}">Lot {{ $household->lot->lot_no }}</a> › Moving in</p>
     <x-page-heading>Moving into {{ $household->label }}</x-page-heading>
 
     @if ($settingError)
@@ -71,18 +71,18 @@
 
             @if ($errors->has('lives_elsewhere'))
                 {{-- Someone who already has a home: the editor either moves them out of it or stops here. --}}
-                <div class="flex flex-col gap-2 rounded-lg border border-bend-amber bg-bend-butter p-3">
+                <div class="flex flex-col gap-2 rounded-lg border border-bend-amber bg-bend-butter p-3 no-underline">
                     <p>{{ $errors->first('lives_elsewhere') }}</p>
                     <p class="text-sm">Do you want to move them out of there on the moving-in date? That ends their stay in the other household, and the finance team gets a final account for it.</p>
                     <div class="flex gap-2">
                         <x-button name="move_out_elsewhere" value="1">Move them out of there, and save</x-button>
-                        <a href="/register/lots/{{ $household->lot_id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Cancel</a>
+                        <a href="/register/lots/{{ $household->lot_id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
                     </div>
                 </div>
             @else
             <div class="flex gap-2">
                 <x-button>Save</x-button>
-                <a href="/register/lots/{{ $household->lot_id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Cancel</a>
+                <a href="/register/lots/{{ $household->lot_id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
             </div>
             @endif
         </form>

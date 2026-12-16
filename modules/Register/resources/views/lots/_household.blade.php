@@ -20,7 +20,7 @@
         {{ $household->pays_electricity ? 'Pays electricity' : 'Pays no electricity' }}
         @can('edit-register')
             <x-slot:actions>
-                <a href="/register/households/{{ $household->id }}/edit" class="text-sm text-bend-teal underline hover:text-bend-teal-dark">Edit the household</a>
+                <a href="/register/households/{{ $household->id }}/edit" class="text-sm">Edit the household</a>
             </x-slot:actions>
         @endcan
     </x-fact>
@@ -37,7 +37,7 @@
                 @endforeach
             @endif
             <x-slot:actions>
-                <a href="/work-hours" class="text-sm text-bend-teal underline hover:text-bend-teal-dark">Earlier periods on My hours</a>
+                <a href="/work-hours" class="text-sm">Earlier periods on My hours</a>
             </x-slot:actions>
         </x-fact>
     @endif
@@ -77,7 +77,7 @@
                 <x-dialog :id="$signDialog" title="Record a signature">
                     @if ($signable->isEmpty())
                         <p class="text-sm text-bend-soft">There is no accepted version of the Electricity Agreement to sign yet.
-                            An officer enters it under @can('see-policies')<a href="/policies" class="text-bend-teal underline">Policies</a>@else Policies @endcan.</p>
+                            An officer enters it under @can('see-policies')<a href="/policies">Policies</a>@else Policies @endcan.</p>
                         <x-button type="button" variant="secondary" size="sm" data-dialog-close class="mt-3">Close</x-button>
                     @else
                         <form method="POST" action="/register/households/{{ $household->id }}/signatures" class="flex flex-col gap-3">
@@ -175,6 +175,6 @@
 
 @can('edit-register')
     <p class="mt-4 print:hidden">
-        <a href="/register/households/{{ $household->id }}/move-in" class="inline-flex items-center rounded-lg border border-transparent bg-bend-orange px-3 py-1.5 text-sm font-semibold text-white hover:bg-bend-orange-bright">Someone is moving in</a>
+        <a href="/register/households/{{ $household->id }}/move-in" class="inline-flex items-center rounded-lg border border-transparent bg-bend-orange px-3 py-1.5 text-sm font-semibold text-white hover:bg-bend-orange-bright no-underline">Someone is moving in</a>
     </p>
 @endcan

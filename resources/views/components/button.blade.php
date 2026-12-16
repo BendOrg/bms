@@ -10,4 +10,4 @@
         'sm' => 'px-2 py-1 text-sm',
     ][$size] ?? throw new InvalidArgumentException("Unknown button size '{$size}'");
 @endphp
-<button type="{{ $type }}" {{ $attributes->class(['inline-flex items-center justify-center rounded-lg border font-semibold whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bend-teal', $sizes, $styles]) }}>{{ $slot }}</button>
+<button type="{{ $type }}" {{ $attributes->class(['inline-flex items-center justify-center rounded-lg border font-semibold whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bend-teal disabled:cursor-wait disabled:opacity-60', $sizes, $styles]) }}>{{ $slot }}</button>

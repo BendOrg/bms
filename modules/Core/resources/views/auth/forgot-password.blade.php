@@ -12,5 +12,5 @@
         @include('core::auth.turnstile')
         <x-button class="w-full">Send me a link</x-button>
     </form>
-    <p class="mt-4 text-center text-sm"><a href="/login" class="text-bend-teal underline">Back to log in</a></p>
+    <p class="mt-4 text-center text-sm"><a href="/login">Back to log in</a></p>
 @endsection
