@@ -19,7 +19,7 @@
 
             <x-section-heading tone="orange">Where you live</x-section-heading>
             <div class="rounded-lg bg-bend-teal-light px-3 py-2">{{ $homeText }}</div>
-            <x-help>The Admin Team keeps where you live. If it is wrong, ask them in person or by email.</x-help>
+            <x-help>Whoever keeps the register records where you live. If it is wrong, ask them in person or by email.</x-help>
 
             <x-section-heading tone="orange">How to reach you</x-section-heading>
             <div class="flex flex-wrap gap-2">

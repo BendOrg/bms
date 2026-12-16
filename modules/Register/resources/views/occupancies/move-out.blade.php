@@ -13,7 +13,7 @@
             <x-field label="Moving-out date" type="date" name="moved_out" required :value="$today" min="{{ $occupancy->moved_in->toDateString() }}" max="{{ $today }}" :error="null" />
             @if ($needsFinalAccount)
                 <x-field label="Note for the final account (optional)" type="textarea" name="notes" personal-note rows="2" maxlength="1000" full :error="null"></x-field>
-                <x-help>They stay on the records as a former resident. The finance team gets a final account to do.</x-help>
+                <x-help>They stay on the records as a former resident. A final account goes on the list of final accounts to do.</x-help>
             @else
                 <x-help>They stay on the records as a former resident. A short stay needs no final account.</x-help>
             @endif

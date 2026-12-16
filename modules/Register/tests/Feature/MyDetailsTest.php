@@ -168,7 +168,7 @@ it('shows where they live, with no way to change it here', function () {
     Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
 
     $this->actingAs($user)->get('/me')->assertOk()->assertSee('9a')->assertSee('Tenant')
-        ->assertSee('ask the Admin Team in person or by email')->assertDontSee('where_i_live');
+        ->assertSee('ask whoever keeps the register, in person or by email')->assertDontSee('where_i_live');
 });
 
 it('lets a carer open and save the details of someone they look after, and no one else', function () {
@@ -260,7 +260,7 @@ it('says so when the roles owing work hours are not set, and never guesses', fun
     [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
     Occupancy::factory()->create(['contact_id' => $me->id, 'household_id' => stayHousehold()->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
 
-    $this->actingAs($user)->get('/me')->assertOk()->assertSee('Work-hours roles are not set yet; ask the Finance Team.')->assertDontSee('responsible for work hours');
+    $this->actingAs($user)->get('/me')->assertOk()->assertSee('Work-hours roles are not set yet; ask whoever looks after the policies.')->assertDontSee('responsible for work hours');
 });
 
 it('answers an htmx request from someone who must welcome with HX-Redirect, not a page', function () {

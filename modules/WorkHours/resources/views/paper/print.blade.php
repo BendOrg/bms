@@ -3,7 +3,7 @@
 @section('content')
     <div class="print:hidden">
         <x-page-heading>Print a work hours sheet</x-page-heading>
-        <p class="mb-4 max-w-3xl text-sm text-bend-soft">A sheet for writing hours down by hand: 14 lines, and the codes of the tasks open now. Hand the filled-in sheet to someone who enters paper sheets, such as the Finance Team, the Bookkeepers or the Admin Team.</p>
+        <p class="mb-4 max-w-3xl text-sm text-bend-soft">A sheet for writing hours down by hand: 14 lines, and the codes of the tasks open now. Hand the filled-in sheet to someone who enters paper sheets.</p>
         <div class="mb-6 flex flex-wrap items-end gap-3 text-sm">
             @if ($people->isNotEmpty())
                 <form method="GET" action="{{ route('wh.paper.print', [], false) }}" class="flex flex-wrap items-end gap-2">

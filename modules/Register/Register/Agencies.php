@@ -24,7 +24,7 @@ use Modules\Register\Models\LotOwner;
 class Agencies
 {
     /** Why an owner may not change an agency's details, shown beside it and given with the refusal. */
-    public const OTHER_LOTS = 'Other lots or owners use this agency. Ask the Admin Team to change its details.';
+    public const OTHER_LOTS = 'Other lots or owners use this agency. Ask whoever keeps the register to change its details.';
 
     /**
      * Organisation contacts linked as an agent by any unwithdrawn record, by name.
