@@ -28,6 +28,9 @@ class PolicySetting extends Model
 
     protected string $auditModule = 'core';
 
+    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    protected array $auditSafe = ['setting_key', 'value', 'decision_ref', 'withdrawal_reason'];
+
     protected $guarded = [];
 
     protected static function booted(): void

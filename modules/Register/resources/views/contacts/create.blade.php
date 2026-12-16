@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Add a contact')
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/contacts" class="text-bend-teal underline">Contacts</a> › Add a contact</p>
+    <p class="text-sm text-bend-soft"><a href="/contacts">Contacts</a> › Add a contact</p>
     <x-page-heading>Add a contact</x-page-heading>
 
     @if ($errors->any())
@@ -13,7 +13,7 @@
         <x-flash warn>
             Someone with this name is already a contact:
             @foreach (session('namesakes') as $namesake)
-                <a href="/contacts/{{ $namesake['id'] }}" class="text-bend-teal underline">{{ $namesake['name'] }}</a>@if (! $loop->last), @endif
+                <a href="/contacts/{{ $namesake['id'] }}">{{ $namesake['name'] }}</a>@if (! $loop->last), @endif
             @endforeach.
             If this is a different person, press Add anyway.
         </x-flash>
@@ -29,7 +29,7 @@
             <p class="text-sm text-bend-soft">A new contact has no log-in. Give them one on their page once they are added.</p>
             <div class="flex gap-2">
                 <x-button>{{ session('namesakes') ? 'Add anyway' : 'Add' }}</x-button>
-                <a href="/contacts" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Cancel</a>
+                <a href="/contacts" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
             </div>
         </form>
     </x-card>

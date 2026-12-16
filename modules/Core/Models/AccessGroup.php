@@ -32,6 +32,9 @@ class AccessGroup extends Model
 
     protected string $auditModule = 'core';
 
+    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    protected array $auditSafe = ['key', 'name', 'description', 'withdrawal_reason'];
+
     protected $guarded = [];
 
     /** Set while rename() saves: the name and description are the only things ever changed in place. */

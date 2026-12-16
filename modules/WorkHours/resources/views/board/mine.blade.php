@@ -10,7 +10,7 @@
         <x-flash warn>{{ $errors->first() }}</x-flash>
     @endif
 
-    <p class="mb-4 max-w-3xl text-sm text-bend-soft">The jobs you took from the <a href="/work-hours/board" class="font-semibold text-bend-teal underline">job board</a>. When a job is done, claim it with the date you finished and the total hours.</p>
+    <p class="mb-4 max-w-3xl text-sm text-bend-soft">The jobs you took from the <a href="/work-hours/board" class="font-semibold">job board</a>. When a job is done, claim it with the date you finished and the total hours.</p>
 
     @forelse ($jobs as $job)
         <x-card class="mb-4 max-w-3xl" padding="sm" :tone="$job->state === 'done' ? 'leaf' : 'teal'" id="job-{{ $job->id }}">

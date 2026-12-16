@@ -38,6 +38,9 @@ class OwnerChange extends Model
 
     protected string $auditModule = 'register';
 
+    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    protected array $auditSafe = ['kind'];
+
     protected function casts(): array
     {
         return ['checked_at' => 'datetime'];

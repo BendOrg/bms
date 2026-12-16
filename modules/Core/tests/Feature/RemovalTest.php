@@ -321,7 +321,9 @@ it('withdraws the care of the person, so no carer acts for them', function () {
 
     $entry = AuditEntry::query()->where('subject_type', $link->getMorphClass())->where('subject_id', $link->id)->where('action', 'withdraw')->sole();
     expect($link->fresh()->withdrawn_at)->not->toBeNull()
-        ->and($entry->summary)->toBe("CarerLink #{$link->id} withdrawn: Removal request #{$request->id}")
+        ->and($link->fresh()->withdrawal_reason)->toBe("Removal request #{$request->id}")
+        // The reason sits in the person's slot, so it went with the rest of their text.
+        ->and($entry->summary)->toBe("CarerLink #{$link->id} withdrawn: {reason}")
         ->and($entry->user_id)->toBeNull()
         ->and($ended->fresh()->withdrawn_at)->toBeNull()
         ->and($carer->fresh()->isCarerOf($person->fresh()))->toBeFalse();

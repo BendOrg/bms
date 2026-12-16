@@ -5,7 +5,7 @@
         $current = $group->withdrawn_at === null;
         $mayChange = $isAdmin && $current;
     @endphp
-    <p class="text-sm text-bend-soft"><a href="/access-groups" class="text-bend-teal underline">Access groups</a> › {{ $group->name }}</p>
+    <p class="text-sm text-bend-soft"><a href="/access-groups">Access groups</a> › {{ $group->name }}</p>
     <x-page-heading>{{ $group->name }}</x-page-heading>
     <p class="mb-2 text-sm text-bend-soft">Key <code>{{ $group->key }}</code>@if ($group->description !== '') · {{ $group->description }}@endif</p>
     @unless ($current)
@@ -31,17 +31,17 @@
                     <tbody>
                         @foreach ($members as $member)
                             <tr>
-                                <td><a href="/contacts/{{ $member->contact_id }}" class="text-bend-teal underline">{{ $member->contact->list_name }}</a>@if (in_array($member->contact_id, $twoStepIds, true)) <x-two-step-lock label="Uses two-step log-in" class="align-baseline" />@endif</td>
+                                <td><a href="/contacts/{{ $member->contact_id }}">{{ $member->contact->list_name }}</a>@if (in_array($member->contact_id, $twoStepIds, true)) <x-two-step-lock label="Uses two-step log-in" class="align-baseline" />@endif</td>
                                 <td>{{ $member->created_at->timezone(config('app.timezone'))->format('j M Y') }}</td>
                                 @if ($canManage)
                                     <td>
                                         @unless ($member->contact_id === auth()->id())
                                             <details>
                                                 <summary class="cursor-pointer font-semibold text-bend-teal focus-visible:outline-2 focus-visible:outline-bend-teal">Remove…</summary>
-                                                <form method="POST" action="{{ route('access-groups.members.remove', $group->key, false) }}" class="mt-1 flex gap-1">
+                                                <form method="POST" action="{{ route('access-groups.members.remove', $group->key, false) }}" class="mt-1 flex items-end gap-1">
                                                     @csrf
                                                     <input type="hidden" name="contact_id" value="{{ $member->contact_id }}">
-                                                    <x-input name="reason" required maxlength="200" placeholder="Reason" aria-label="Reason for removing {{ $member->contact->name }}" />
+                                                    <x-input name="reason" required maxlength="200" label="Reason" aria-label="Reason for removing {{ $member->contact->name }}" />
                                                     <x-button variant="secondary" size="sm">Remove</x-button>
                                                 </form>
                                             </details>
@@ -96,10 +96,10 @@
                                 @if ($has)
                                     <details class="rounded-lg border border-bend-line bg-white/60">
                                         <summary class="cursor-pointer px-2 py-1 font-semibold text-bend-teal focus-visible:outline-2 focus-visible:outline-bend-teal">Untick…</summary>
-                                        <form method="POST" action="{{ route('access-groups.untick', $group->key, false) }}" class="flex gap-1 px-2 pb-2">
+                                        <form method="POST" action="{{ route('access-groups.untick', $group->key, false) }}" class="flex items-end gap-1 px-2 pb-2">
                                             @csrf
                                             <input type="hidden" name="ability" value="{{ $ability->key }}">
-                                            <x-input name="reason" required maxlength="200" placeholder="Reason" aria-label="Reason for taking away {{ $ability->label }}" />
+                                            <x-input name="reason" required maxlength="200" label="Reason" aria-label="Reason for taking away {{ $ability->label }}" />
                                             <x-button variant="secondary" size="sm">Take away</x-button>
                                         </form>
                                     </details>

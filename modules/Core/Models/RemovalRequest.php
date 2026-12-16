@@ -7,9 +7,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\RecordsAudit;
 
 /**
- * A request to remove a person's data (#76). It names the person only by contact number and holds no
- * personal text, so it never needs wiping; its audit entries say "request #12", never who. One officer
- * prepares it, a different one confirms it; Modules\Core\Privacy\Removals carries it out.
+ * A request to remove a person's data (#76). It names the person only by contact number; its audit entries
+ * say "request #12", never who. Its two typed texts, the note on the settled bills and the reason it was
+ * withdrawn, may say something about the person: the trail keeps them in the person's slots, and
+ * Removals::finishRest() empties them on every request of the person (#165). One officer prepares it, a
+ * different one confirms it; Modules\Core\Privacy\Removals carries it out.
  *
  * @property int $id
  * @property int $contact_id
@@ -37,6 +39,9 @@ class RemovalRequest extends Model
     protected $table = 'removal_requests';
 
     protected string $auditModule = 'core';
+
+    /** Typed text that may be about the person: kept in their slots, so it is wiped with them. */
+    protected array $auditPersonal = ['bills_note', 'withdrawal_reason'];
 
     protected $guarded = [];
 

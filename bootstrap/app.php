@@ -1,10 +1,12 @@
 <?php
 
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Log;
 use Modules\Core\Http\Middleware\EnsureActive;
 use Modules\Core\Http\Middleware\LeavingUserLimits;
@@ -13,6 +15,7 @@ use Modules\Core\Security\TurnstileNotConfigured;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Http\Middleware\WelcomeFirst;
 use Modules\WorkHours\Obligations\NoPeriodBefore;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -42,6 +45,28 @@ return Application::configure(basePath: dirname(__DIR__))
             ]);
 
             return false;
+        });
+        // An htmx request whose session ended (log-in timed out, or the page's token expired) must not swap the
+        // log-in page or an error page into a fragment: an empty answer with HX-Redirect sends the browser
+        // to the page itself (#213). RequireTwoStep and EnsureActive answer htmx the same way.
+        $exceptions->render(function (AuthenticationException $e, Request $request) {
+            if ($request->header('HX-Request') === 'true') {
+                return response()->noContent()->header('HX-Redirect', $e->redirectTo($request) ?? '/login');
+            }
+        });
+        // Laravel turns a token mismatch into a 419 HttpException before the render callbacks run.
+        $exceptions->render(function (HttpException $e, Request $request) {
+            if ($e->getStatusCode() === 419 && $e->getPrevious() instanceof TokenMismatchException
+                && $request->header('HX-Request') === 'true') {
+                // Reload the page the browser is on, for a fresh token; only its path, never another site.
+                $url = (string) $request->header('HX-Current-URL');
+                $path = parse_url($url, PHP_URL_PATH);
+                $query = parse_url($url, PHP_URL_QUERY);
+                $back = is_string($path) && preg_match('#^/(?![/\\\\])#', $path) === 1
+                    ? $path.(is_string($query) ? '?'.$query : '') : '/';
+
+                return response()->noContent()->header('HX-Redirect', $back);
+            }
         });
         $exceptions->render(fn (MissingPolicySetting $e) => response()->view('core::errors.missing-setting', ['message' => $e->getMessage(), 'policyHint' => true], 503));
         $exceptions->render(fn (TurnstileNotConfigured $e) => response()->view('core::errors.missing-setting', ['message' => $e->getMessage(), 'heading' => 'Log-in is switched off'], 503));
