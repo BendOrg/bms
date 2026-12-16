@@ -14,7 +14,7 @@ class CheckAuditTrail extends Command
 
     public function handle(): int
     {
-        $result = ChainCheck::run();
+        $result = ChainCheck::current(whole: true);
         $this->line(AuditTrailController::chainLine($result));
         $this->line('Latest fingerprint: '.($result->latestHash ?? 'none'));
         $status = $result->intact ? self::SUCCESS : self::FAILURE;
