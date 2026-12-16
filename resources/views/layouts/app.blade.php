@@ -83,11 +83,15 @@
     </header>
 
     <main id="main" tabindex="-1" class="focus:outline-none mx-auto w-full max-w-[1180px] flex-1 px-4 py-6 sm:px-6">
+        @php $onAdminPage = auth()->check() && request()->is('policies', 'policies/*', 'audit', 'audit/*', 'modules', 'modules/*', 'ip-blocks', 'ip-blocks/*', 'access-groups', 'access-groups/*', 'removals', 'owner-changes'); @endphp
         {{-- Every Admin page warns the system admins while they are only one, so that nobody is locked out. --}}
-        @if (auth()->user()?->isSystemAdmin()
-            && request()->is('policies', 'policies/*', 'audit', 'audit/*', 'modules', 'modules/*', 'ip-blocks', 'ip-blocks/*', 'access-groups', 'access-groups/*', 'removals')
+        @if ($onAdminPage && auth()->user()->isSystemAdmin()
             && \Modules\Core\Logins\LastSystemAdmin::count() === 1)
             <x-flash warn role="alert">BMS has only one system admin. Make a second one so that nobody is locked out.</x-flash>
+        @endif
+        {{-- And everyone on an Admin page while the nightly backup is overdue (#236). --}}
+        @if ($onAdminPage && \Modules\Core\Console\BackupOverdue::check())
+            <x-flash warn role="alert">No backup has succeeded in the last {{ \Modules\Core\Console\BackupOverdue::hours() }} hours. Check the operations mail and <code>storage/logs/laravel.log</code> on the server (docs/operations.md, Backups).</x-flash>
         @endif
         {{-- Optional page slots (#216): a breadcrumb above the heading; `heading` with `actions` draws the
              page heading with the page's buttons beside it. Pages that draw their own heading leave them out. --}}

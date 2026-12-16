@@ -32,7 +32,7 @@ code=$(status "$base/up")
 rc=0; [ "$code" = "200" ] || rc=1; check "$base/up answers 200 (got $code)" $rc
 
 if [ -n "$release" ]; then
-  # PHP may serve the previous release for a short while after the switch (docs/hosting.md),
+  # PHP may serve the previous release for a short while after the switch (docs/operations.md),
   # but release.txt is a plain file behind the public link, so Apache reads the new one at once.
   # The query keeps any cache in front of the site from answering with an older copy.
   served=$(curl -s --max-time 15 -H 'Cache-Control: no-cache' "$base/release.txt?r=$release" | tr -d ' \r\n' || true)

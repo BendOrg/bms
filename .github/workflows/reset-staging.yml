@@ -3,7 +3,7 @@ name: reset staging data
 # Wipes the staging database and leaves the seven starter access groups with one
 # made-up log-in in each (migrate:fresh --seed on the server). Manual only, and only from develop. This workflow targets the
 # staging environment; the server script refuses unless APP_ENV is staging, and
-# the seeder refuses in production. See docs/hosting.md.
+# the seeder refuses in production. See docs/operations.md.
 on:
   workflow_dispatch:
 
@@ -42,7 +42,7 @@ jobs:
             fi
           done
           if [ "${#missing[@]}" -gt 0 ]; then
-            echo "::error::Missing secrets in the 'staging' environment: ${missing[*]}. See docs/hosting.md, 'Setting up a new environment'."
+            echo "::error::Missing secrets in the 'staging' environment: ${missing[*]}. See docs/operations.md, 'Setting up a new environment'."
             exit 1
           fi
 

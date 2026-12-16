@@ -5,7 +5,7 @@
 // and no header can change it. The log-in throttle and the 24-hour address block rest on that address.
 //
 // Set TRUSTED_PROXIES in .env only when the host puts a proxy in front of PHP: the proxy's addresses or
-// ranges, comma-separated (10.0.0.1,192.0.2.0/24). docs/hosting.md says how to check. A wildcard ("*" or
+// ranges, comma-separated (10.0.0.1,192.0.2.0/24). docs/operations.md says how to check. A wildcard ("*" or
 // "**") would trust whoever connects, so anyone could pick the address they are counted under; it is
 // ignored here on purpose.
 return [
