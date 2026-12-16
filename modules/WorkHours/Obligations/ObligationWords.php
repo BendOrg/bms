@@ -1,0 +1,95 @@
+<?php
+
+namespace Modules\WorkHours\Obligations;
+
+use Modules\Core\Pages\Format;
+
+/**
+ * The words for what the calculator works out, in one place (#205): its notes, who a lot's line is
+ * billed to, the currency a bill is paid in, and the descriptions on the shortfall list. The
+ * calculator returns enums and values; nothing branches on these words.
+ */
+final class ObligationWords
+{
+    public static function note(Note $note): string
+    {
+        return match ($note->kind) {
+            NoteKind::NotOwingRole => 'staying temporarily (visitor or house-sitter) – no hours owed here',
+            NoteKind::Exempt => "exempt ({$note->ref})",
+            NoteKind::PartlyExempt => "partly exempt ({$note->ref})",
+            NoteKind::PartOfPeriod => "part of the period ({$note->days} days)",
+            NoteKind::OwedOnAnotherLot => 'also owed hours in another lot this period',
+            NoteKind::OwnerOfVacantLot => 'owner of a vacant lot',
+            NoteKind::OwnerWhileWithoutResidents => "owner – lot without residents for {$note->days} days",
+            NoteKind::OwnsLotWithNoResidents => "owner of lot {$note->ref}, which has no residents",
+            NoteKind::OwnsLotWithoutResidents => "owner of lot {$note->ref}, without residents for {$note->days} days",
+            NoteKind::OrganisationBilling => match ($note->orgBilling) {
+                OrgBilling::AllHours => 'the organisation pays for all hours owed',
+                OrgBilling::Shortfall => 'the organisation pays for hours not worked',
+                OrgBilling::Residents => 'each resident is billed for their own shortfall',
+                OrgBilling::None, null => 'not billed',
+            }.' (policy setting)',
+            NoteKind::OrganisationAllHours => $note->households.' households × '.Format::hours($note->hours).' h = '
+                .Format::hours($note->totalHours).' h at $'.Format::number($note->money),
+            NoteKind::PassOn => 'pass on '.Format::money($note->money).' to '.$note->ref,
+        };
+    }
+
+    /**
+     * @param  list<Note>  $notes
+     * @return list<string>
+     */
+    public static function notes(array $notes): array
+    {
+        return array_map(self::note(...), $notes);
+    }
+
+    /** The "bill to" words of a lot's line; $payer is the payer's name for BillMode::Payer. */
+    public static function billTo(BillMode $mode, ?string $payer): string
+    {
+        return match ($mode) {
+            BillMode::Payer => (string) $payer,
+            BillMode::EachPerson => 'each person',
+            BillMode::EachHousehold => 'each household',
+            BillMode::NotBilled => 'not billed',
+            BillMode::NoOwner => 'no owner recorded',
+        };
+    }
+
+    /** The payer of a household's bill when no resident of it is recorded. */
+    public static function noPayer(): string
+    {
+        return 'no one recorded';
+    }
+
+    /** The currency a bill is paid in: Dollars, the alternative currency's name, or 'not recorded'. */
+    public static function currency(?PayCurrency $currency, ?string $alternativeName): string
+    {
+        return match ($currency) {
+            null => 'not recorded',
+            PayCurrency::Dollars => 'Dollars',
+            PayCurrency::Alternative => (string) $alternativeName,
+        };
+    }
+
+    /** The description of a shortfall line, as it goes on the invoice. */
+    public static function shortfall(ShortfallReason $reason): string
+    {
+        if ($reason->kind === ShortfallKind::AllHoursOwed) {
+            return "all hours owed by {$reason->households} households, {$reason->periodLabel}";
+        }
+        $whose = array_map(fn (BilledPart $p): string => self::billedName($p).' '.Format::hours($p->hours).' h', $reason->parts);
+
+        return "work hours short, {$reason->periodLabel}".($whose === [] ? '' : ': '.implode(', ', $whose));
+    }
+
+    /** How a person appears on the invoice: their name, or "vacant lot", naming the owner when several owe it. */
+    private static function billedName(BilledPart $part): string
+    {
+        if (! $part->vacantLot) {
+            return $part->name;
+        }
+
+        return $part->named ? "vacant lot ({$part->name})" : 'vacant lot';
+    }
+}

@@ -48,7 +48,7 @@
             @if ($owed->notes !== [])
                 <ul class="mt-3 list-disc pl-5 text-sm text-bend-soft">
                     @foreach ($owed->notes as $note)
-                        <li>{{ ucfirst($note) }}</li>
+                        <li>{{ ucfirst(\Modules\WorkHours\Obligations\ObligationWords::note($note)) }}</li>
                     @endforeach
                 </ul>
             @endif

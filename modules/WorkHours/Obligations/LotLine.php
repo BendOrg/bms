@@ -16,7 +16,7 @@ final readonly class LotLine
      * @param  BillMode  $mode  how the lot's line is billed
      * @param  ?string  $payerName  the payer's name when $mode is BillMode::Payer, otherwise null
      * @param  list<PersonLine>  $people
-     * @param  list<string>  $notes
+     * @param  list<Note>  $notes
      * @param  array<int, string>  $householdPayers  who receives each household's bills, by household id (0: the vacant-lot owner), when each household is billed
      * @param  ?string  $payerCurrency  the currency the billed owner pays in (Dollars, the alternative's name or 'not recorded'); null when residents are billed
      */
@@ -37,6 +37,6 @@ final readonly class LotLine
         public array $householdPayers = [],
         public ?string $payerCurrency = null,
     ) {
-        $this->billTo = $mode->label($payerName);
+        $this->billTo = ObligationWords::billTo($mode, $payerName);
     }
 }

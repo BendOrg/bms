@@ -7,13 +7,18 @@ namespace Modules\WorkHours\Obligations;
  */
 final readonly class ShortfallLine
 {
+    /** The invoice description, written from $reason by ObligationWords. */
+    public string $description;
+
     public function __construct(
         public string $payer,
         public string $lotNo,
         public float $hours,
         public float $amount,
-        public string $description,
+        public ShortfallReason $reason,
         /** The currency the bill is paid in: Dollars, the alternative's name, 'not recorded', or '' when a resident is billed. */
         public string $currency = '',
-    ) {}
+    ) {
+        $this->description = ObligationWords::shortfall($reason);
+    }
 }
