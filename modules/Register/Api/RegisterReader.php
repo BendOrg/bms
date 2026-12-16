@@ -107,6 +107,17 @@ class RegisterReader
     }
 
     /**
+     * As ownership(), the row locked until the caller's transaction commits: a module that adds a record
+     * hanging off an ownership locks it before checking there is none yet, so two at once cannot both add it (#193).
+     */
+    public function lockOwnership(int $id): ?OwnershipRecord
+    {
+        $o = LotOwner::current()->lockForUpdate()->find($id);
+
+        return $o === null ? null : $this->ownershipRecord($o);
+    }
+
+    /**
      * Everyone who lives in a household with the person on the day (stays included), the person too.
      *
      * @return list<int>

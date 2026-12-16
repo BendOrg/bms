@@ -4,14 +4,14 @@ namespace Modules\WorkHours\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
-use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Models\Concerns\AuditsChanges;
 
 /**
  * One shortfall line as it was billed. Written once with its period's billing mark, never changed.
  */
 class PeriodBillLine extends Model
 {
-    use RecordsAudit;
+    use AuditsChanges;
 
     protected $table = 'wh_period_bill_lines';
 

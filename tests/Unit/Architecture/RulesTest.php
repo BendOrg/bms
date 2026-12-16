@@ -6,6 +6,7 @@
  * in a comment or a message.
  */
 
+use Modules\Core\Models\Concerns\AuditsChanges;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Concerns\RefusesBulkWrites;
 use Tests\Support\SourceScan;
@@ -32,6 +33,20 @@ const RAW_TABLE_FILES = [
 const NOT_AUDITED_MODELS = [
     'Modules\Core\Models\AuditEntry',    // the trail itself: append-only on its own
     'Modules\Core\Models\AuditPersonal', // the trail's personal text: append-only, wiped only by PersonalText
+];
+
+/**
+ * Audited models that are never withdrawn and have no withdrawal columns: they use AuditsChanges without
+ * RecordsAudit's withdraw() and current() (#194), with the reason.
+ */
+const NOT_WITHDRAWN_MODELS = [
+    'Modules\Core\Models\ModuleSwitch',          // rows are only added; the latest switch decides
+    'Modules\Core\Models\Policy',                // its versions are withdrawn, not the policy
+    'Modules\Core\Models\PolicyVersion',         // withdrawn by its status, through PolicyDrafts
+    'Modules\Core\Models\PolicyVersionSetting',  // written once with its version, never changed
+    'Modules\Register\Models\OwnerChange',       // a log of what owners and residents changed, only checked
+    'Modules\WorkHours\Models\PeriodBillLine',   // written once with its period's billing mark
+    'Modules\WorkHours\Models\WhPeriod',         // a minted period, never changed or withdrawn
 ];
 
 /** The access-group keys only seed data may name (StarterGroups, seeders, factories, tests). */
@@ -156,7 +171,12 @@ it('audits every model', function () {
             continue;
         }
         $models[] = $class;
-        if (! in_array(RecordsAudit::class, class_uses_recursive($class), true) && ! in_array($class, NOT_AUDITED_MODELS, true)) {
+        $uses = class_uses_recursive($class);
+        if (in_array($class, NOT_WITHDRAWN_MODELS, true)) {
+            if (! in_array(AuditsChanges::class, $uses, true) || in_array(RecordsAudit::class, $uses, true)) {
+                $missing[] = "{$class} (never withdrawn: AuditsChanges, not RecordsAudit)";
+            }
+        } elseif (! in_array(RecordsAudit::class, $uses, true) && ! in_array($class, NOT_AUDITED_MODELS, true)) {
             $missing[] = $class;
         }
         if (! in_array(RefusesBulkWrites::class, class_uses_recursive($class), true)) {
@@ -166,7 +186,7 @@ it('audits every model', function () {
 
     expect($models)->not->toBe([])
         ->and($missing)->toBe([], 'Every record a module adds uses RecordsAudit (CLAUDE.md rule 10).')
-        ->and(array_values(array_diff(NOT_AUDITED_MODELS, $models)))->toBe([]);
+        ->and(array_values(array_diff([...NOT_AUDITED_MODELS, ...NOT_WITHDRAWN_MODELS], $models)))->toBe([]);
 });
 
 it('makes every seeder refuse production', function () {

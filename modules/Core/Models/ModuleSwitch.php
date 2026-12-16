@@ -5,7 +5,7 @@ namespace Modules\Core\Models;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 use Modules\Core\Audit\AuditTrail;
-use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Models\Concerns\AuditsChanges;
 
 /**
  * One switch of a module, on or off, with the reason. Rows are only added: the next switch
@@ -13,7 +13,7 @@ use Modules\Core\Models\Concerns\RecordsAudit;
  */
 class ModuleSwitch extends Model
 {
-    use RecordsAudit;
+    use AuditsChanges;
 
     protected $table = 'module_switches';
 
