@@ -210,8 +210,10 @@ jobs:
       - name: Test the server-side deploy script
         run: bash scripts/test-cron-deploy.sh
 
+      # In parallel: each process gets its own database (testing_test_1, ...). The job's own
+      # MariaDB container lets root create them; staging and production are never involved (#294).
       - name: Run tests
-        run: vendor/bin/pest
+        run: vendor/bin/pest --parallel
 
   browser:
     # A few pages in a real browser (Playwright), each checked with axe for accessibility problems (#244).
