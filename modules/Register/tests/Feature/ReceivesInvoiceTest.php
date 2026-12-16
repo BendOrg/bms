@@ -158,3 +158,78 @@ it('shows "receives invoices" next to the ticked owner on the lot page', functio
     expect(substr_count($html, 'receives invoices'))->toBe(1);
     expect($html)->toContain("/register/lots/{$lot->id}/owners/");
 });
+
+function dayFromToday(int $days): string
+{
+    return now()->timezone('Australia/Sydney')->addDays($days)->toDateString();
+}
+
+it('keeps the seller as the owner with the tick until a settlement entered ahead (#182)', function () {
+    invoiceEditor();
+    $lot = Lot::factory()->create();
+    $seller = ownerOf($lot, '2020-01-01', 'Seller');
+    $buyer = Contact::factory()->create(['first_name' => 'Buyer', 'last_name' => 'Owner']);
+    $settles = dayFromToday(30);
+
+    $this->post("/register/lots/{$lot->id}/owners", [
+        'mode' => 'replace', 'owner_kind' => 'existing', 'contact_id' => $buyer->id, 'owned_from' => $settles,
+    ])->assertSessionHasNoErrors();
+
+    $new = LotOwner::current()->where('lot_id', $lot->id)->where('contact_id', $buyer->id)->firstOrFail();
+    // The seller still owns today and keeps the invoices; the buyer takes them from settlement.
+    expect(tickedOn($lot))->toBe([$seller->id])
+        ->and(LotOwner::currentOwnersOf($lot->id)->pluck('id')->all())->toBe([$seller->id])
+        ->and($seller->fresh()->owned_to->toDateString())->toBe($settles)
+        ->and($new->receives_invoice)->toBeTrue()
+        ->and(LotOwner::current()->where('lot_id', $lot->id)->owningOn($settles)->pluck('id')->all())->toBe([$new->id]);
+
+    $html = $this->get("/register/lots/{$lot->id}")->assertOk()->getContent();
+    expect(substr_count($html, 'receives invoices'))->toBe(1)
+        ->and($html)->toContain('1 owner now')
+        ->and($html)->toContain("/register/lot-owners/{$seller->id}/end");
+});
+
+it('lets the seller with a settlement ahead choose a currency and be ended (#182)', function () {
+    invoiceEditor('finance-team');
+    $lot = Lot::factory()->create();
+    $seller = ownerOf($lot, '2020-01-01', 'Seller');
+    ownerOf($lot, dayFromToday(30), 'Buyer');
+    $seller->owned_to = dayFromToday(30);
+    $seller->save();
+
+    $this->post("/register/lot-owners/{$seller->id}/currency", ['currency' => 'dollars', 'effective_from' => '2026-01-01'])
+        ->assertSessionHasNoErrors();
+    $this->post("/register/lot-owners/{$seller->id}/end", ['owned_to' => dayFromToday(0)])->assertSessionHasNoErrors();
+
+    expect($seller->fresh()->owned_to->toDateString())->toBe(dayFromToday(0));
+});
+
+it('refuses a new owner dated more than a year ahead (#182)', function () {
+    invoiceEditor();
+    $lot = Lot::factory()->create();
+    $seller = ownerOf($lot, '2020-01-01', 'Seller');
+    $buyer = Contact::factory()->create();
+
+    $this->post("/register/lots/{$lot->id}/owners", [
+        'mode' => 'replace', 'owner_kind' => 'existing', 'contact_id' => $buyer->id, 'owned_from' => '2207-03-01',
+    ])->assertSessionHasErrors('owned_from');
+
+    expect($seller->fresh()->owned_to)->toBeNull()
+        ->and(LotOwner::current()->where('lot_id', $lot->id)->count())->toBe(1);
+});
+
+it('leaves the seller the tick when a buyer entered ahead is withdrawn (#182)', function () {
+    invoiceEditor();
+    $lot = Lot::factory()->create();
+    ownerOf($lot, '2019-01-01', 'Co');
+    $seller = ownerOf($lot, '2020-01-01', 'Seller');
+    LotOwner::moveInvoiceTickTo($seller);
+    $buyer = ownerOf($lot, dayFromToday(30), 'Buyer');
+    // Entered by hand: the buyer holds the tick from settlement.
+    $buyer->receives_invoice = true;
+    $buyer->save();
+
+    $this->post("/register/lot-owners/{$buyer->id}/withdraw", ['reason' => 'Sale fell through'])->assertSessionHasNoErrors();
+
+    expect(tickedOn($lot))->toBe([$seller->id]);
+});

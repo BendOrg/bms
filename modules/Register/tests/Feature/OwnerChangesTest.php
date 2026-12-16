@@ -96,3 +96,21 @@ it('leaves the Role cell blank when the change has no stay', function () {
 
     expect(preg_match('~<td>\s*Nora Nostay\s*</td>\s*<td>\s*</td>~', $html))->toBe(1);
 });
+
+it('refuses the person who made a change marking it checked (#195)', function () {
+    $officerOwner = Contact::factory()->inGroup('admin-team')->create(['first_name' => 'Ola', 'last_name' => 'Officer']);
+    $own = OwnerChange::record($this->lot, $officerOwner, 'moved_out');
+    $other = ocChange();
+
+    $this->actingAs($officerOwner)->get('/owner-changes')->assertOk()
+        ->assertDontSee("/owner-changes/{$own->id}/checked", false)
+        ->assertSee("/owner-changes/{$other->id}/checked", false)
+        ->assertSee('Another officer checks this');
+    $this->post("/owner-changes/{$own->id}/checked")->assertForbidden();
+    expect($own->fresh()->checked_at)->toBeNull();
+    expect(fn () => $own->markChecked($officerOwner))->toThrow(LogicException::class);
+    expect($own->fresh()->checked_at)->toBeNull();
+
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create())->post("/owner-changes/{$own->id}/checked")->assertRedirect();
+    expect($own->fresh()->checked_at)->not->toBeNull();
+});

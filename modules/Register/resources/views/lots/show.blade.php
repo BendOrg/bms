@@ -12,7 +12,8 @@
         <x-tile label="Unit entitlement">{{ $lot->unit_entitlement }}</x-tile>
         <x-tile label="Registered households">{{ $lot->households_count }}</x-tile>
     </div>
-    @if ($lot->notes)
+    {{-- The lot notes are an officer's free text, as contact notes are (#192). --}}
+    @if ($lot->notes && $history)
         <p class="mt-3 text-sm text-bend-soft">{{ $lot->notes }}</p>
     @endif
     @can('edit-register')
@@ -29,7 +30,7 @@
 
     <p class="mt-7 mb-3 text-sm print:hidden"><button type="button" data-sections-toggle class="text-bend-teal underline">Open all</button></p>
     @php
-        $ownersNow = $owners->filter(fn ($o) => $o->owned_to === null || $o->owned_to->toDateString() > $today)->count();
+        $ownersNow = $owners->filter(fn ($o) => $o->isOwningOn($today))->count();
     @endphp
     <x-collapsible-section tone="orange" id="owners"
         :summary="$ownersNow === 0 ? 'no owner now' : $ownersNow.' '.Str::plural('owner', $ownersNow).' now'">

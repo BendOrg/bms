@@ -94,6 +94,8 @@ class OwnerTenancyController extends Controller
         $email = $this->email($request, $lot);
         $owner = $this->owner();
         $latest = $this->moves->latestMoveIn();
+        // An owner records stays from the day they became owner on: earlier ones are the officers' (#183).
+        $since = $this->owners->ownershipOf($owner, $lot)?->owned_from ?? abort(403);
 
         $known = $this->findByEmail($email);
         if ($known === false) {
@@ -102,7 +104,7 @@ class OwnerTenancyController extends Controller
         $validator = Validator::make($request->all(), [
             'household_id' => $households->count() === 1 ? ['nullable'] : ['required', 'integer', Rule::in($households->pluck('id')->all())],
             'role' => ['required', Rule::in(self::OWNER_ROLES)],
-            'moved_in' => ['required', 'date_format:Y-m-d', "before_or_equal:{$latest}"],
+            'moved_in' => ['required', 'date_format:Y-m-d', "after_or_equal:{$since->toDateString()}", "before_or_equal:{$latest}"],
             'expected_until' => ['nullable', 'required_if:role,visitor,house_sitter', 'date_format:Y-m-d', 'after_or_equal:moved_in'],
             // A listed agency's id; Moves checks it is on the list.
             'household_agency' => ['nullable', 'string', 'max:20'],
@@ -122,6 +124,7 @@ class OwnerTenancyController extends Controller
             'moved_in.required' => 'Give the moving-in date as year-month-day.',
             'moved_in.date_format' => 'Give the moving-in date as year-month-day.',
             'moved_in.before_or_equal' => 'The moving-in date can be at most a year from today ('.$latest.').',
+            'moved_in.after_or_equal' => 'The moving-in date cannot be before you became owner of this lot ('.$since->format('j M Y').'). Ask the Admin Team to record an earlier move.',
             'expected_until.required_if' => 'A visitor or house-sitter needs an expected end date.',
             'expected_until.date_format' => 'Give the date as year-month-day.',
             'expected_until.after_or_equal' => 'The expected end cannot be before the moving-in date.',
@@ -230,13 +233,16 @@ class OwnerTenancyController extends Controller
         return redirect("/register/lots/{$lot->id}")->with('status', "{$stay->contact->name} has moved out.");
     }
 
-    /** Any stay on the lot, started or not, ended or not, except another current owner's own stay: only that owner or an officer withdraws it. */
+    /**
+     * A stay on the lot that began during the owner's ownership and has not ended, without a final account,
+     * and not another current owner's own stay: anything else only that owner or an officer withdraws (#183).
+     */
     public function withdraw(Request $request, int $lot, int $occupancy): RedirectResponse
     {
         $lot = $this->lot($lot);
         $stay = $this->lotStay($lot, $occupancy);
         $owner = $this->owner();
-        abort_unless($this->owners->overlapsOwnership($owner, $stay), 403);
+        abort_unless($this->owners->mayWithdraw($owner, $stay), 403);
 
         $message = 'Give a reason for withdrawing it.';
         $data = $request->validate(['reason' => ['required', 'string', 'max:200']], ['reason.required' => $message]);

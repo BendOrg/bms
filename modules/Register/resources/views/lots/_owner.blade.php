@@ -1,9 +1,12 @@
 {{-- One owner of the lot, as a folded card: the name and dates show; a click rolls down the fact sheet.
      Needs $owner and the lot page's variables. --}}
 @php
-    $past = $owner->owned_to !== null && $owner->owned_to->toDateString() <= $today;
-    $current = $owner->owned_to === null;
+    $past = ! $owner->hasNotEndedBy($today);
+    // One definition of owning on a day (#182): a buyer entered ahead is not an owner yet, the seller still is.
+    $current = $owner->isOwningOn($today);
     $seesOwnerAgent = Gate::allows('view-register') || $ownerControls;
+    // An owner sets the agent on their own ownership only, not a co-owner's (#184).
+    $changesThisAgent = $changesAgents && (! $ownerControls || (int) $owner->contact_id === (int) auth()->id());
 @endphp
 <x-fold-card id="owner-{{ $owner->id }}" :muted="$past" :data-past="$past ? 'true' : null">
     <x-slot:summary>
@@ -63,16 +66,16 @@
             </x-fact>
         @endif
 
-        @if ($seesOwnerAgent && ($owner->agency || ($changesAgents && ! $past)))
+        @if ($seesOwnerAgent && ($owner->agency || ($changesThisAgent && ! $past)))
             <x-fact label="Agent">
                 @if ($owner->agency)
                     @include('register::partials.agency-link', ['agency' => $owner->agency])
                 @else
                     <span class="text-bend-soft">None</span>
                 @endif
-                @if (! $past && ($changesAgents || $owner->agency))
+                @if (! $past && ($changesThisAgent || $owner->agency))
                     <x-slot:actions>
-                        @if ($changesAgents)
+                        @if ($changesThisAgent)
                             @include('register::partials.agent-dialog', [
                                 'id' => "owner-agent-{$owner->id}",
                                 'title' => $owner->agency ? 'Change the agent' : 'Add an agent',
