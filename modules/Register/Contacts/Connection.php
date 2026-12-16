@@ -41,18 +41,18 @@ final class Connection
         return $lastDay === null ? null : CarbonImmutable::parse($lastDay, $today->getTimezone());
     }
 
-    /**
-     * The days the contact owned or lived on a lot, as [first day, last day or null when open], dates as
-     * Y-m-d. Records that never ran a day (ended on the day they began) are left out.
-     *
-     * @return list<array{0: string, 1: ?string}>
-     */
     /** Whether the contact never lived, owned or looked after someone here, at any time. */
     public static function never(Contact $contact): bool
     {
         return self::ownSpans($contact->id) === [] && self::carerSpans($contact->id) === [];
     }
 
+    /**
+     * The days the contact owned or lived on a lot, as [first day, last day or null when open], dates as
+     * Y-m-d. Records that never ran a day (ended on the day they began) are left out.
+     *
+     * @return list<array{0: string, 1: ?string}>
+     */
     private static function ownSpans(int $contactId): array
     {
         $spans = [];

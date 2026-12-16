@@ -105,5 +105,6 @@ Feature tests that render the page layout need a built front end, so run `sail n
 
 - `CLAUDE.md`: the rules every team member and their Claude follow.
 - `docs/superpowers/specs/2026-12-03-bms-rebuild-design.md`: what we are building and why.
+- `docs/current-state.md`: which design is current for each part, since the dated specs and plans in `docs/superpowers/` are snapshots.
 - `docs/hosting.md`: the hosting facts (PHP and MariaDB versions, sites, document roots).
 - `For Carsten/prototype/`: the earlier prototype. We read it as the M1 specification and never copy its code.

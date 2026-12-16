@@ -1,5 +1,7 @@
 # Two-step log-in (design)
 
+Where this stands (16 December 2026): Built. This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
+
 Status: approved, 15 December 2026. Builds on the log-in, access-groups and forgot-password work (#88, #90).
 
 Organisations in Australia are being broken into at a rate we have not seen before, and BMS holds sensitive information about the residents of Bend: names, addresses, phone numbers, tenancies, the NA Roll and the audit trail of every change. Today a password is all anyone needs to see it. Passwords get reused, guessed and stolen, and the mailbox that "Forgot your password?" sends its link to can be broken into as well. With this change a log-in also asks for a six-digit code from an authenticator app on the person's phone, so a stolen password, or a stolen password together with a stolen mailbox, is no longer enough to get in. Everyone who can see or change other people's details must use it; every other resident may.

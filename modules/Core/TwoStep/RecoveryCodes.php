@@ -8,6 +8,11 @@ use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Models\TwoStepRecoveryCode;
 use Modules\Core\Security\SecurityConfig;
 
+/**
+ * The one-time recovery codes of a two-step log-in: made when the person sets it up, shown once, kept
+ * only as hashes, and each used at most once in place of a code from the phone. renew() withdraws the old
+ * ones, with a reason, and makes a new set.
+ */
 class RecoveryCodes
 {
     private const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';

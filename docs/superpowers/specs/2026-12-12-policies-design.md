@@ -1,5 +1,7 @@
 # Policies and their versions
 
+Where this stands (16 December 2026): Built. This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
+
 Status: draft for review, 12 December 2026. Covers the module-wide policy settings, the work-hours periods that use them, and the start of #74.
 
 ## Why we want this

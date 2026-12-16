@@ -1,5 +1,7 @@
 # Work hours: design
 
+Where this stands (16 December 2026): Built. The work-hours settings and periods now come from policy versions (`2026-12-12-policies-design.md`), and who may do what from access groups (`2026-12-13-access-groups-design.md`). This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
+
 Status: draft for approval, 4 December 2026. Phase issue #22, with #23 to #29.
 
 ## What are we building, and why?

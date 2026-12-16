@@ -31,7 +31,7 @@ final class LoginThrottle
         private readonly bool $tellsIpGuard = true,
     ) {}
 
-    /** Log-in tries for an email from one address: today's key "email|ip". */
+    /** Log-in tries for an email from one address, under the key "email|ip". */
     public static function logIn(string $email, string $ip): self
     {
         $email = Str::lower($email);

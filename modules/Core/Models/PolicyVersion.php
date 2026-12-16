@@ -8,6 +8,22 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use LogicException;
 use Modules\Core\Models\Concerns\RecordsAudit;
 
+/**
+ * One version of a policy, with its dates (adopted, accepted, in effect from), the decision behind it and,
+ * for a settings policy, a value for every setting (PolicyVersionSetting). Its content is never edited;
+ * only the status, the reviewer, the acceptance date and the reason change, through PolicyDrafts:
+ *
+ * - DRAFT: entered by someone who may draft. It changes nothing yet.
+ * - ACCEPTED: accepted by a second person who may review, never the author. Its values are in force from
+ *   in_effect_from until a later accepted version starts. Only a policy's first version may start in
+ *   the past.
+ * - REJECTED: turned down by a reviewer, with a reason. Final.
+ * - WITHDRAWN: a draft withdrawn by its author, or an accepted version withdrawn before it took effect,
+ *   with a reason. Final. A version already in effect can no longer be withdrawn.
+ *
+ * So the only ways out of DRAFT are ACCEPTED, REJECTED and WITHDRAWN, and the only way out of ACCEPTED is
+ * WITHDRAWN, before the start date. inForce() picks the accepted version that applies on a date.
+ */
 class PolicyVersion extends Model
 {
     use RecordsAudit;

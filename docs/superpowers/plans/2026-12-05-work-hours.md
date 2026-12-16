@@ -1,5 +1,7 @@
 # Work Hours Implementation Plan
 
+Where this stands (16 December 2026): Built. A plan records how the work was done; for what holds now, read the design it implements. This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build the complete work-hours module (#22 with #23–#29): task lists with "allow first, review later", recording time, "My hours", the hours-owed calculation, the period overview and shortfall list, GM dashboards, exemptions, double-entry checks, carry-over, paper sheets and the job board.

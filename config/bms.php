@@ -34,10 +34,12 @@ return [
     'backup_structure_only_tables' => ['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'password_reset_tokens'],
     'backup_timeout_seconds' => 1800,
     'backup_mysqldump' => env('BACKUP_MYSQLDUMP', 'mysqldump'),
-    // Shared password for the made-up log-ins. Set in .env; the seeder refuses when empty.
+    // Two-step log-in: recovery codes given out, minutes a new secret waits for its first code, and the
+    // 30-second steps a code may be off by.
     'two_step_recovery_codes' => 10,
     'two_step_pending_minutes' => 5,
     'two_step_window' => 1,
+    // Shared password for the made-up log-ins. Set in .env; the seeder refuses when empty.
     'seed_password' => env('SEED_PASSWORD'),
     // Strict-Transport-Security is sent only in these APP_ENV values, which are served over HTTPS (#234).
     // A day to start with, so a certificate problem cannot lock browsers out for long; raise it to a
