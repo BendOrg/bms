@@ -1,6 +1,6 @@
 # Work hours: design
 
-Where this stands (16 December 2026): Built. The work-hours settings and periods now come from policy versions (`2026-12-12-policies-design.md`), and who may do what from access groups (`2026-12-13-access-groups-design.md`). This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
+Where this stands (16 December 2026): Built. The work-hours settings and periods now come from policy versions (`2026-12-12-policies-design.md`), and who may do what from access groups (`2026-12-13-access-groups-design.md`). BMS keeps no dates of birth (`2026-12-13-no-birth-dates-design.md`): age plays no part in the hours owed, and children and older residents are exempted by hand. The text below was brought up to the code in #211. This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
 
 Status: draft for approval, 4 December 2026. Phase issue #22, with #23 to #29.
 
@@ -37,7 +37,7 @@ Anti-goals, which would make the module a failure even if it works:
 
 We considered two ways to build the hours-owed rules, which "My hours", the overview and the shortfall list all depend on.
 
-The first reads the period's facts from the register once (occupancies, lot owners, birthdates, exemptions, hours done) and hands them, with the settings in force, to plain PHP classes that do the arithmetic. The prototype's checks become fast unit tests with made-up facts, and a reviewer can read the rules in one place without SQL in between. It costs one extra piece, the reader that gathers the facts.
+The first reads the period's facts from the register once (occupancies, lot owners, exemptions, hours done) and hands them, with the settings in force, to plain PHP classes that do the arithmetic. The prototype's checks become fast unit tests with made-up facts, and a reviewer can read the rules in one place without SQL in between. It costs one extra piece, the reader that gathers the facts.
 
 The second writes each rule as a query plus some PHP, the way the prototype does. It is quicker to start but the rules end up spread over queries, and every check needs seeded data.
 
@@ -45,7 +45,7 @@ Carsten chose the first. It is also the shape planned for the electricity engine
 
 ## Settings
 
-Every setting is read as it stands on the first day of the period it applies to, so a rate change on 1 October leaves July to December at the old rate. A missing setting stops the page with a message naming the setting and the date (`MissingPolicySetting`). An empty value is allowed where it means "none" (no upper age, no cut-off) and the setting says so in its help text.
+Every setting is read as it stands on the first day of the period it applies to, so a rate change on 1 October leaves July to December at the old rate. A missing setting stops the page with a message naming the setting and the date (`MissingPolicySetting`). An empty value is allowed where it means "none" (no cut-off, the normal rate for organisations) and the setting says so in its help text. A choice setting with a value BMS does not know stops the same way, naming the setting, when the rules are read (#205).
 
 We follow two of Carsten's decisions where the prototype differs. Hours are set per period, not per month, and there is one rate per hour, because a dollar and a sapphs are worth the same at Bend.
 
@@ -57,8 +57,6 @@ We follow two of Carsten's decisions where the prototype differs. Hours are set 
 | `wh.hours_per_vacant_lot_period` | number | 24 |
 | `wh.vacant_lot_owners_owing` | choice: one, each | one |
 | `wh.rate_per_hour` | money | 25 |
-| `wh.adult_age` | number | 18 |
-| `wh.exempt_from_age` | number or empty | empty |
 | `wh.roles_owing` | text (exists, register) | owner, tenant, family, other |
 | `wh.cutoff_days` | number or empty | to be decided by the finance team |
 | `wh.max_hours_per_day` | number | 16 |
@@ -72,7 +70,7 @@ We follow two of Carsten's decisions where the prototype differs. Hours are set 
 | `wh.org_passon_to` | text | BENCH |
 | `wh.billing_on` | yes/no | yes |
 
-`wh.max_hours_per_day` is new: the prototype had it in the code. (`wh.board_flag_over_percent` was dropped in #70: a claim over its estimate gets a marker wherever jobs are listed, and no email flag.) The prototype's `wh.task_approver` is gone, because tasks no longer wait for a yes. The values in the right-hand column go into the made-up seed data only; the real values and their decisions are typed in on production.
+`wh.max_hours_per_day` is new: the prototype had it in the code. It applies to every entry: online, from a paper sheet and a job board claim. (`wh.adult_age` and `wh.exempt_from_age` were dropped with the birth dates, #95.) (`wh.board_flag_over_percent` was dropped in #70: a claim over its estimate gets a marker wherever jobs are listed, and no email flag.) The prototype's `wh.task_approver` is gone, because tasks no longer wait for a yes. The values in the right-hand column go into the made-up seed data only; the real values and their decisions are typed in on production.
 
 The period settings (`wh.period_months`, `wh.period_starts`) are checked when saved: the starts must be evenly spaced and, with the length, cover the year without gaps or overlaps, and a new value may only start on the first day of a period (builder's call, to keep periods well defined).
 
@@ -80,7 +78,9 @@ The period settings (`wh.period_months`, `wh.period_starts`) are checked when sa
 
 A period runs from a start month in `wh.period_starts` for `wh.period_months` months. Days are counted inclusive, and overlapping stays are counted once.
 
-For each person, the calculator finds the window in which they owe hours: from the day they reach `wh.adult_age` (or the period start) to the day before they reach `wh.exempt_from_age` (or the period end). A person with no birthdate counts as an adult, with a note. Within that window it counts the days they lived on the lot in a role listed in `wh.roles_owing`, takes off exempt days (an exemption has a share, 1 for full and 0.5 for half, and a decision reference; where two exemptions of one person overlap, each day counts the highest share, never the sum, #198), and owes `wh.hours_per_period × counted days ÷ period days`, rounded to 2 decimals.
+Periods are stored in `wh_periods` (start, end, and the Work Contributions Policy version the period runs under), so a later change to the period pattern never moves a past period. A period is stored ("minted") the first time a date in it, on or before today, is asked for, with the version in force on its start date; every missing period up to it is minted in order, without gaps, under a lock on the policy row, and the nightly `wh:mint-periods` makes sure the current one exists. A period that has not started yet is worked out from the version that will be in force, as known today, and not stored. Dates more than 24 months ahead (`PeriodMinter::MONTHS_AHEAD`, a technical bound, not a rule) are refused with a 404. The rules of a stored period are read from its own version.
+
+For each person, the calculator counts the days in the period they lived on the lot in a role listed in `wh.roles_owing`; age plays no part (#95). It takes off exempt days (an exemption has a share, 1 for full and 0.5 for half, and a decision reference; where two exemptions of one person overlap, each day counts the highest share, never the sum, #198), and owes `wh.hours_per_period × (counted days − exempt days) ÷ period days`, rounded once, at the end, to 2 decimals. Children and older residents get an exemption by hand (decision reference "Child", say).
 
 Hours done are the hours credited to the person in the period that count: entries that are not withdrawn, on a task that is listed or closed. Entries on a declined task stop counting and stay visible with the convenor's note. An entry with a carry-over period counts in that period instead of the one it was worked in.
 
@@ -95,9 +95,9 @@ The overview goes lot by lot:
 
 Hours belong to people, not households (ruling of 16 Dec 2026). A household cannot be switched off from work hours; the only way out is an exemption for a person. The register's household "does work hours" tick was removed for that reason: it never changed anyone's hours, and an organisation billed all hours now pays for every household on its lot. The column stays in the database, unused.
 
-Every line carries plain notes saying why ("turns 18 on 20 Oct", "part of the period, 92 days", "owner of a vacant lot", "exempt (CC 3 Mar 2027)"), because a neighbour who disagrees with a figure needs to see where it came from.
+Every line carries plain notes saying why ("part of the period, 92 days", "owner of a vacant lot", "exempt (CC 3 Mar 2027)"), because a neighbour who disagrees with a figure needs to see where it came from.
 
-The prototype's checks in `tools/test_workhours.php` become our unit tests: the period boundaries, counting overlapping and back-to-back stays, the mover split, the vacant lot and its owner house-sitting elsewhere, the organisation lot under each `wh.org_billing` value, turning 18, children, the vacant share after moving out, a rate change taking effect from the next period, exemptions, an upper age, roles owing, and household sharing. Each gets made-up facts in the test itself.
+The prototype's checks in `tools/test_workhours.php` become our unit tests: the period boundaries, counting overlapping and back-to-back stays, the mover split, the vacant lot and its owner house-sitting elsewhere, the organisation lot under each `wh.org_billing` value, the vacant share after moving out, a rate change taking effect from the next period, exemptions (which now also cover children), roles owing, and household sharing. The prototype's age checks went with the birth dates (#95). Each gets made-up facts in the test itself.
 
 ## Code layout
 
@@ -105,10 +105,11 @@ A new module, `modules/WorkHours/` (namespace `Modules\WorkHours`, views `workho
 
 The calculation sits in `Modules\WorkHours\Obligations`:
 
-1. `Period`: start, end, label, previous and next, built from the settings.
-2. `WorkHoursRules`: every setting above, read in one place for a period start. It throws `MissingPolicySetting` for a missing value.
-3. `PeriodFacts`: plain data for one period (people with birthdates, occupancies with roles and lots, lot owners, exemptions, households per lot, hours done per person), filled by `PeriodFactsReader`, the only class here that touches the database.
-4. `ObligationCalculator`: from rules and facts to a `PeriodOverview` (lots, each with person lines) and to one person's "My hours" figure.
+1. `Period`: start, end, days and label; a stored one also carries its `wh_periods` id and policy version.
+2. `PeriodCalendar`: every lookup of a period (the one containing a date, the previous and the next), through `PeriodMinter`, which stores periods as described above.
+3. `WorkHoursRules`: every setting above, read in one place from the period's version. It throws `MissingPolicySetting` for a missing value, and parses the choice settings into enums (`BillTo`, `OrgBilling`, `OrgPassOn`, `CarryOverRule`, `VacantLotOwners`) so an unknown value stops there.
+4. `PeriodFacts`: plain data for one period (people, occupancies with roles and lots, lot owners, exemptions, households per lot, hours done per person), filled by `PeriodFactsReader`, the only class here that touches the database.
+5. `ObligationCalculator`: from rules and facts to a `PeriodOverview` (lots, each with person lines, a `LotKind` and a `BillMode` to branch on) and to one person's "My hours" figure.
 
 The other classes are ordinary Laravel: models with `RecordsAudit` and `NeverDeleted`, controllers, Blade views with htmx, and abilities in `Modules\WorkHours\Access`.
 
@@ -137,7 +138,7 @@ A task added by one of the group's convenors, the Treasurer or the Secretary is 
 
 How the job board works: a group's member, or anyone, posts a job under one of the group's projects or its "General jobs" project (made when first needed), and the convenors are emailed as for a task. A neighbour takes it, then claims it with the date finished and the total hours; the claim creates an entry for them on the job's task, which counts at once. The group can check it as done, or say "not finished yet" with a note, which withdraws the claim's entry and gives the job back. A claim over the estimate gets an "Over estimate" marker wherever the job is listed. Nobody checks their own job. Board tasks are not offered in the ordinary record form.
 
-Emails are Laravel mailables sent the way the log-in invitations are sent today. If the convenors find one email per task too many, a daily summary can replace it later.
+Emails are Laravel mailables. They go on the database queue, one job per recipient, once the change is committed, and the scheduler sends them within about a minute; a mail that cannot be sent is written to the audit trail (#204). If the convenors find one email per task too many, a daily summary can replace it later.
 
 Ruling for rule 10: a task's steps (approved, declined, closed, a project completed) and a board job's steps are changes of state on the record, saved through the model and audited. They are allowed. Entries are never changed: a correction is a withdrawal and a new entry.
 

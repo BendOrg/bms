@@ -23,6 +23,10 @@ final class ObligationCalculator
      * exemptions covering that day counts, and the others count nothing that day (#198).
      * A standing half exemption with a full one for three months of a six-month period
      * leaves three months at half and three at nothing.
+     *
+     * The hours are wh.hours_per_period × (owing days − exempt days) ÷ days in the period, where
+     * exempt days are weighted by their share, rounded once, at the end, to 2 decimals. Sums of
+     * these figures (a lot, a household, My hours) are rounded to 2 decimals again.
      */
     public function owed(PeriodFacts $f, int $personId, ?int $lotId = null): Owed
     {
