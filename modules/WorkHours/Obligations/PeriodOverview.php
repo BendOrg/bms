@@ -2,6 +2,9 @@
 
 namespace Modules\WorkHours\Obligations;
 
+use Modules\Core\Values\Hours;
+use Modules\Core\Values\Money;
+
 /**
  * Every lot's line for one period.
  */
@@ -25,20 +28,21 @@ final readonly class PeriodOverview
      */
     public function totals(): array
     {
-        $totals = ['owed' => 0.0, 'done' => 0.0, 'short' => 0.0, 'amount' => 0.0];
+        $owed = $short = $done = Hours::zero();
+        $amount = Money::zero();
         $donePerPerson = [];
         foreach ($this->lots as $line) {
-            $totals['owed'] += $line->owed;
-            $totals['short'] += $line->short;
-            $totals['amount'] += $line->amount;
+            $owed = $owed->plus(Hours::fromFloat($line->owed));
+            $short = $short->plus(Hours::fromFloat($line->short));
+            $amount = $amount->plus(Money::fromFloat($line->amount));
             foreach ($line->people as $person) {
-                $donePerPerson[$person->personId] = ($donePerPerson[$person->personId] ?? 0.0) + $person->done;
+                $donePerPerson[$person->personId] = ($donePerPerson[$person->personId] ?? Hours::zero())->plus(Hours::fromFloat($person->done));
             }
         }
-        foreach ($donePerPerson as $personId => $done) {
-            $totals['done'] += min($done, $this->hoursDone[$personId] ?? 0.0);
+        foreach ($donePerPerson as $personId => $sum) {
+            $done = $done->plus($sum->min(Hours::fromFloat($this->hoursDone[$personId] ?? 0.0)));
         }
 
-        return array_map(fn (float $sum): float => round($sum, 2), $totals);
+        return ['owed' => $owed->toFloat(), 'done' => $done->toFloat(), 'short' => $short->toFloat(), 'amount' => $amount->toFloat()];
     }
 }

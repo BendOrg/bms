@@ -4,11 +4,14 @@ namespace Modules\Core\Pages;
 
 use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
+use Modules\Core\Values\Hours;
+use Modules\Core\Values\Money;
 
 /**
  * How dates, hours and money are written for people to read, in one place (#226). Views use the Blade
  * directives (@date, @dateLong, @datetime, @hours, @number, @money); PHP code calls these methods.
- * A null value gives null, which a view prints as nothing and `?? 'text'` can replace.
+ * A null value gives null, which a view prints as nothing and `?? 'text'` can replace. Hours and money may be
+ * given as the Hours and Money value objects (#206) or as plain numbers.
  */
 final class Format
 {
@@ -47,9 +50,9 @@ final class Format
      *
      * @return ($value is null ? null : string)
      */
-    public static function number(?float $value): ?string
+    public static function number(Hours|Money|float|null $value): ?string
     {
-        return $value === null ? null : rtrim(rtrim(number_format($value, 2, '.', ''), '0'), '.');
+        return $value === null ? null : rtrim(rtrim(number_format(self::float($value), 2, '.', ''), '0'), '.');
     }
 
     /**
@@ -57,13 +60,13 @@ final class Format
      *
      * @return ($value is null ? null : string)
      */
-    public static function hours(?float $value): ?string
+    public static function hours(Hours|float|null $value): ?string
     {
         return self::number($value);
     }
 
     /** A number and its word, the word plural unless the number is 1: "1 hour", "2.5 hours". */
-    public static function count(float $value, string $word): string
+    public static function count(Hours|float $value, string $word): string
     {
         $number = self::number($value);
 
@@ -75,8 +78,16 @@ final class Format
      *
      * @return ($value is null ? null : string)
      */
-    public static function money(?float $value): ?string
+    public static function money(Money|float|null $value): ?string
     {
-        return $value === null ? null : '$'.number_format($value, 2);
+        return $value === null ? null : '$'.number_format(self::float($value), 2);
+    }
+
+    private static function float(Hours|Money|float $value): float
+    {
+        return match (true) {
+            $value instanceof Hours, $value instanceof Money => $value->toFloat(),
+            default => $value,
+        };
     }
 }

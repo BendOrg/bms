@@ -11,6 +11,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
 use Modules\Core\Pages\Format;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Values\Hours;
 use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
@@ -240,7 +241,7 @@ class RecordEntry
     {
         $period = (new PeriodCalendar($this->settings))->containing($date);
         $max = WorkHoursRules::forPeriod($period, $this->settings)->maxHoursPerDay;
-        if ($hours > $max) {
+        if (Hours::fromFloat($hours)->greaterThan($max)) {
             throw ValidationException::withMessages(['hours' => $claimer !== null
                 ? $this->doubles->claimLimit($claimer->id, $date)
                 : 'At most '.Format::hours($max).' hours can be recorded for one day.']);
