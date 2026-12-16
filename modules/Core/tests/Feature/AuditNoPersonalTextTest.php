@@ -49,7 +49,7 @@ it('writes no personal text into any entry', function () {
     LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $zq->id, 'owned_from' => '2019-01-01']);
     $link = CarerLink::factory()->create(['contact_id' => $zq->id, 'carer_contact_id' => $carer->id]);
     $link->withdraw('Made-up mistake');
-    $occupancy->update(['moved_out' => '2026-12-01']);
+    $occupancy->forceFill(['moved_out' => '2026-12-01'])->save();
 
     // A log-in: invited, email changed, switched off and on, kind changed, mailed a forgot link.
     app(InviteUser::class)->giveLogin($zq, $admin, LoginKind::User, [$group]);

@@ -26,8 +26,6 @@ class Group extends Model
 
     protected $table = 'groups';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'register';
 
     /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */

@@ -38,8 +38,9 @@ it('writes the folders, a provider, the routes and a seeder that refuses product
         ->toContain("name: 'Street lights'");
     expect((string) file_get_contents("{$module}/routes/web.php"))->toContain("'module:streetlights'")->toContain('/street-lights/');
     expect((string) file_get_contents("{$module}/Seeders/StreetLightsSeeder.php"))->toContain('SeedGuard::refuseProduction()');
+    expect($provider)->toContain("mergeConfigFrom(__DIR__.'/config/streetlights.php', 'streetlights')");
 
-    foreach (["{$module}/StreetLightsServiceProvider.php", "{$module}/routes/web.php", "{$module}/Seeders/StreetLightsSeeder.php"] as $file) {
+    foreach (["{$module}/StreetLightsServiceProvider.php", "{$module}/routes/web.php", "{$module}/Seeders/StreetLightsSeeder.php", "{$module}/config/streetlights.php"] as $file) {
         exec('php -l '.escapeshellarg($file).' 2>&1', $out, $status);
         expect($status)->toBe(0, implode("\n", $out));
     }
@@ -57,7 +58,9 @@ it('writes a provider that defines the module with its code and its demo seeder'
 
     $definition = app(ModuleRegistry::class)->all()['orchard'];
     expect($definition->code())->toBe('orc')
-        ->and(app(DemoSeeders::class)->all())->toContain('Modules\Orchard\Seeders\OrchardSeeder');
+        ->and(app(DemoSeeders::class)->all())->toContain('Modules\Orchard\Seeders\OrchardSeeder')
+        // Its own config file is merged under its key (#148).
+        ->and(config('orchard'))->toBe([]);
 });
 
 it('refuses a bad name, a bad code, a code or key in use, and a module that exists', function (array $arguments) {

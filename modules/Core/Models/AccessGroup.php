@@ -40,7 +40,8 @@ class AccessGroup extends Model
     /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
     protected array $auditSafe = ['key', 'name', 'description', 'withdrawal_reason'];
 
-    protected $guarded = [];
+    /** The form's fields. read_only is set on its own, by the starter groups only. */
+    protected $fillable = ['key', 'name', 'description'];
 
     /** Set while rename() saves: the name and description are the only things ever changed in place. */
     private bool $renaming = false;
@@ -107,8 +108,8 @@ class AccessGroup extends Model
                     throw new DomainException("{$reader->contact->name} is in a group that only reads, so {$this->name} cannot have '{$definition->label}', which changes things.");
                 }
             }
-            $row = new AccessGroupAbility(['access_group_id' => $this->id, 'ability' => $ability, 'granted_by' => $by?->id]);
-            $row->save();
+            $row = new AccessGroupAbility;
+            $row->forceFill(['access_group_id' => $this->id, 'ability' => $ability, 'granted_by' => $by?->id])->save();
 
             return $row;
         });
@@ -143,8 +144,8 @@ class AccessGroup extends Model
                 throw new DomainException("{$person->name} is already in {$this->name}.");
             }
             $this->refuseMixingReadOnly($person);
-            $row = new AccessGroupMember(['access_group_id' => $this->id, 'contact_id' => $person->id, 'added_by' => $by?->id]);
-            $row->save();
+            $row = new AccessGroupMember;
+            $row->forceFill(['access_group_id' => $this->id, 'contact_id' => $person->id, 'added_by' => $by?->id])->save();
 
             return $row;
         });

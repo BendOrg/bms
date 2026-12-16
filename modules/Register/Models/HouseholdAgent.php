@@ -20,8 +20,6 @@ class HouseholdAgent extends Model
 
     protected $table = 'household_agents';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'register';
 
     /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */

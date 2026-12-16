@@ -43,8 +43,6 @@ class RemovalRequest extends Model
     /** Typed text that may be about the person: kept in their slots, so it is wiped with them. */
     protected array $auditPersonal = ['bills_note', 'withdrawal_reason'];
 
-    protected $guarded = [];
-
     protected function casts(): array
     {
         return [
