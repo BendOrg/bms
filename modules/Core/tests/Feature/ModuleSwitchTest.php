@@ -73,7 +73,7 @@ it('never edits or deletes a switch', function () {
     $switch = testModule()->switchTo('test', false, 'Why');
 
     expect(fn () => $switch->delete())->toThrow(LogicException::class)
-        ->and(fn () => $switch->update(['state' => 'on']))->toThrow(LogicException::class);
+        ->and(fn () => $switch->forceFill(['state' => 'on'])->save())->toThrow(LogicException::class);
 });
 
 it("refuses an off module's abilities and leaves others alone", function () {

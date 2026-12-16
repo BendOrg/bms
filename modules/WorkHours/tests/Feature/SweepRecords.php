@@ -35,7 +35,7 @@ final class SweepRecords implements SweepFixtures
             'project' => $project->id,
             'task' => $task->id,
             'start' => '2026-07-01',
-            'bill' => tap(new PeriodBill(['period_start' => '2026-07-01', 'period_end' => '2026-12-31', 'hours' => 0, 'amount' => 0, 'billed_by' => Contact::factory()->create()->id]))->save()->id,
+            'bill' => tap((new PeriodBill)->forceFill(['period_start' => '2026-07-01', 'period_end' => '2026-12-31', 'hours' => 0, 'amount' => 0, 'billed_by' => Contact::factory()->create()->id]))->save()->id,
         ];
     }
 

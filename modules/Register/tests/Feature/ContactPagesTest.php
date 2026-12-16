@@ -284,7 +284,7 @@ it('shows where they live or lived, what they own and their groups', function ()
     LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $person->id, 'owned_from' => '2019-01-01']);
     $parent = Group::factory()->create(['name' => 'Gardens']);
     $team = Group::factory()->create(['name' => 'Compost', 'parent_id' => $parent->id, 'kind' => 'team']);
-    GroupMembership::create(['contact_id' => $person->id, 'group_id' => $team->id]);
+    GroupMembership::forceCreate(['contact_id' => $person->id, 'group_id' => $team->id]);
 
     $this->get("/contacts/{$person->id}")->assertOk()
         ->assertSee('Made-up Neighbour')->assertSee('7a')->assertSee('Tenant')->assertSee('1 Feb 2020')->assertSee('4 Mar 2022')
@@ -431,8 +431,8 @@ it('ticks and unticks groups; unticking withdraws the membership as Left the gro
     $keep = Group::factory()->create();
     $leave = Group::factory()->create();
     $join = Group::factory()->create();
-    $kept = GroupMembership::create(['contact_id' => $person->id, 'group_id' => $keep->id, 'group_role' => 'convenor']);
-    $left = GroupMembership::create(['contact_id' => $person->id, 'group_id' => $leave->id]);
+    $kept = GroupMembership::forceCreate(['contact_id' => $person->id, 'group_id' => $keep->id, 'group_role' => 'convenor']);
+    $left = GroupMembership::forceCreate(['contact_id' => $person->id, 'group_id' => $leave->id]);
 
     $this->patch("/contacts/{$person->id}/edit", [
         'first_name' => $person->first_name, 'last_name' => $person->last_name, 'groups' => [$keep->id, $join->id],
@@ -481,7 +481,7 @@ it('refuses to withdraw someone who lives here or owns a lot, until that has end
 it('withdraws current group memberships with the contact', function () {
     contactStaff();
     $person = Contact::factory()->withoutLogin()->create();
-    $m = GroupMembership::create(['contact_id' => $person->id, 'group_id' => Group::factory()->create()->id]);
+    $m = GroupMembership::forceCreate(['contact_id' => $person->id, 'group_id' => Group::factory()->create()->id]);
 
     $this->patch("/contacts/{$person->id}/withdraw", ['reason' => 'Typed twice']);
 
@@ -745,9 +745,9 @@ it('keeps organisations out of groups', function () {
 it('puts the lock after the name of each contact who uses two-step log-in, in the list and the search', function () {
     contactStaff();
     $on = Contact::factory()->create(['last_name' => 'Lockwood-Uses']);
-    TwoStepLogin::create(['contact_id' => $on->id, 'secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', 'confirmed_at' => now()]);
+    TwoStepLogin::forceCreate(['contact_id' => $on->id, 'secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', 'confirmed_at' => now()]);
     $reset = Contact::factory()->create(['last_name' => 'Lockwood-Reset']);
-    TwoStepLogin::create(['contact_id' => $reset->id, 'secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', 'confirmed_at' => now()])->withdrawWithCodes('Lost phone');
+    TwoStepLogin::forceCreate(['contact_id' => $reset->id, 'secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', 'confirmed_at' => now()])->withdrawWithCodes('Lost phone');
     $off = Contact::factory()->create(['last_name' => 'Lockwood-Without']);
 
     $row = function (string $html, Contact $c): string {

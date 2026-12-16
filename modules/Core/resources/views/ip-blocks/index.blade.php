@@ -21,7 +21,7 @@
                         <td>@datetime($block->blocked_until)</td>
                         <td>{{ $block->failures }}</td>
                         <td>
-                            <form method="POST" action="/ip-blocks/{{ $block->id }}/lift" class="flex flex-wrap items-end gap-2">
+                            <form method="POST" action="{{ route('core.ip-blocks.lift', $block->id, false) }}" class="flex flex-wrap items-end gap-2">
                                 @csrf
                                 <x-field label="Reason" name="reason" personal-note required :old="false" />
                                 <x-button size="sm" variant="secondary">Lift the block</x-button>

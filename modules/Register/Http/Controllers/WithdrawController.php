@@ -27,7 +27,7 @@ class WithdrawController extends Controller
 
         $withdrawn = app(Moves::class)->withdrawStay($occupancy, $reason);
 
-        return redirect("/register/lots/{$withdrawn->household->lot_id}")
+        return redirect()->route('register.lots.show', $withdrawn->household->lot_id)
             ->with('status', "{$withdrawn->contact->name} in {$withdrawn->household->label} is withdrawn.");
     }
 
@@ -42,7 +42,7 @@ class WithdrawController extends Controller
             return $fresh;
         }, 3);
 
-        return redirect("/register/lots/{$withdrawn->lot_id}")->with('status', 'The ownership is withdrawn.');
+        return redirect()->route('register.lots.show', $withdrawn->lot_id)->with('status', 'The ownership is withdrawn.');
     }
 
     public function signature(WithdrawRequest $request, int $signature): RedirectResponse
@@ -58,7 +58,7 @@ class WithdrawController extends Controller
 
         $title = $withdrawn->version->policy->title;
 
-        return redirect($withdrawn->household ? "/register/lots/{$withdrawn->household->lot_id}" : '/register')
+        return redirect($withdrawn->household ? route('register.lots.show', $withdrawn->household->lot_id) : route('register.overview'))
             ->with('status', "The signature of the {$title} is withdrawn.");
     }
 
@@ -73,7 +73,7 @@ class WithdrawController extends Controller
             return $fresh;
         }, 3);
 
-        return redirect("/register/lots/{$withdrawn->household->lot_id}")->with('status', 'The info pack date is withdrawn.');
+        return redirect()->route('register.lots.show', $withdrawn->household->lot_id)->with('status', 'The info pack date is withdrawn.');
     }
 
     /** A household added by mistake, refused while anything hangs off it (#186). */
@@ -83,7 +83,7 @@ class WithdrawController extends Controller
 
         $withdrawn = app(Withdrawals::class)->withdrawHousehold($household, $reason);
 
-        return redirect("/register/lots/{$withdrawn->lot_id}")->with('status', "Household {$withdrawn->label} is withdrawn.");
+        return redirect()->route('register.lots.show', $withdrawn->lot_id)->with('status', "Household {$withdrawn->label} is withdrawn.");
     }
 
     /** A lot added by mistake, with its households, refused while anything hangs off them (#186). */
@@ -93,6 +93,6 @@ class WithdrawController extends Controller
 
         $withdrawn = app(Withdrawals::class)->withdrawLot($lot, $reason);
 
-        return redirect('/register')->with('status', "Lot {$withdrawn->lot_no} is withdrawn.");
+        return redirect()->route('register.overview')->with('status', "Lot {$withdrawn->lot_no} is withdrawn.");
     }
 }

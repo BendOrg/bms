@@ -56,15 +56,15 @@ class ExemptionController extends Controller
             $billed->refuse($bill, 'from', 'An exemption on these days');
         }
 
-        (new Exemption([
-            'contact_id' => $data['contact_id'],
-            'from_date' => $data['from'],
-            'to_date' => $data['to'] ?: null,
-            'share' => $data['share'],
-            'decision_ref' => trim($data['decision_ref']),
-        ]))->save();
+        $exemption = new Exemption;
+        $exemption->contact_id = $data['contact_id'];
+        $exemption->from_date = $data['from'];
+        $exemption->to_date = ($data['to'] ?? null) ?: null;
+        $exemption->share = $data['share'];
+        $exemption->decision_ref = trim($data['decision_ref']);
+        $exemption->save();
 
-        return redirect('/work-hours/exemptions')->with('status', 'The exemption is recorded.');
+        return redirect()->route('wh.exemptions.index')->with('status', 'The exemption is recorded.');
     }
 
     public function withdraw(Request $request, Exemption $exemption, BilledPeriods $billed): RedirectResponse
@@ -84,6 +84,6 @@ class ExemptionController extends Controller
             $exemption->withdraw(trim($data['reason']));
         }
 
-        return redirect('/work-hours/exemptions')->with('status', 'The exemption is withdrawn. It stays on the list, struck through.');
+        return redirect()->route('wh.exemptions.index')->with('status', 'The exemption is withdrawn. It stays on the list, struck through.');
     }
 }

@@ -11,7 +11,7 @@ use Modules\Core\TwoStep\TwoStepRule;
 
 function resetLoginFor(Contact $c): TwoStepLogin
 {
-    return TwoStepLogin::create(['contact_id' => $c->id, 'secret' => 'JBSWY3DPEHPK3PXP', 'confirmed_at' => now()]);
+    return TwoStepLogin::forceCreate(['contact_id' => $c->id, 'secret' => 'JBSWY3DPEHPK3PXP', 'confirmed_at' => now()]);
 }
 
 it('shows the state on the contact page', function () {

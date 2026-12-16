@@ -7,7 +7,7 @@
     <x-page-heading>Shortfall list: {{ $period->label() }}</x-page-heading>
 
     <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
-        <a href="/work-hours/periods/{{ $period->key() }}">&larr; Overview</a>
+        <a href="{{ route('wh.periods.show', $period->key(), false) }}">&larr; Overview</a>
         <button type="button" data-print class="cursor-pointer rounded-lg border border-bend-teal px-2.5 py-1 text-bend-teal-dark hover:bg-white print:hidden">Print</button>
     </p>
 

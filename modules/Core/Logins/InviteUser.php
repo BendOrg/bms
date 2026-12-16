@@ -89,7 +89,7 @@ class InviteUser
     public function send(Contact $user, Contact $inviter): bool
     {
         try {
-            Mail::to($user->email)->send(new Invitation($user->name, $inviter->name, route('login')));
+            Mail::to($user->email)->send(new Invitation($user->name, $inviter->name, route('core.login')));
 
             return true;
         } catch (\Throwable $e) {

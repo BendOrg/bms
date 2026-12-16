@@ -293,8 +293,8 @@ it('keeps blocks on the addresses the person used, and wipes what ties an addres
     request()->server->set('REMOTE_ADDR', '10.0.0.2');
     AuditTrail::record('core', 'test', 'He did something.');
     request()->server->set('REMOTE_ADDR', '127.0.0.1');
-    $fromSession = IpBlock::create(['ip_address' => '10.0.0.1', 'failures' => 10, 'blocked_until' => now()->addHour()]);
-    $fromTrail = IpBlock::create(['ip_address' => '10.0.0.2', 'failures' => 10, 'blocked_until' => now()->addHour()]);
+    $fromSession = IpBlock::query()->forceCreate(['ip_address' => '10.0.0.1', 'failures' => 10, 'blocked_until' => now()->addHour()]);
+    $fromTrail = IpBlock::query()->forceCreate(['ip_address' => '10.0.0.2', 'failures' => 10, 'blocked_until' => now()->addHour()]);
     $request = rmPrepared($person);
     rmConfirm($request);
 
@@ -357,7 +357,7 @@ it('clears the addresses of failed log-ins and password requests for the person,
     request()->server->set('REMOTE_ADDR', '10.0.0.6');
     AuditTrail::record('core', 'login_failed', 'Failed log-in for {email}.', personal: AuditTrail::emailSlot('someone-else@example.test'));
     request()->server->set('REMOTE_ADDR', '127.0.0.1');
-    $block = IpBlock::create(['ip_address' => '10.0.0.5', 'failures' => 10, 'blocked_until' => now()->addHour()]);
+    $block = IpBlock::query()->forceCreate(['ip_address' => '10.0.0.5', 'failures' => 10, 'blocked_until' => now()->addHour()]);
     $request = rmPrepared($person);
     rmConfirm($request);
 

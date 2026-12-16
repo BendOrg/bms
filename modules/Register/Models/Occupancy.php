@@ -37,14 +37,34 @@ class Occupancy extends Model
     /** Roles that are a stay when they have an expected end: every TEMPORARY role and "other". */
     private const STAY_WITH_END = ['visitor', 'house_sitter', 'other'];
 
-    protected $table = 'occupancies';
+    /**
+     * The roles' labels, for a choice of the given roles, in their order (#220).
+     *
+     * @param  list<string>  $roles
+     * @return array<string, string> role key => label
+     */
+    public static function roleChoices(array $roles): array
+    {
+        return array_combine($roles, array_map(fn (string $role) => array_key_exists($role, self::ROLES) ? self::ROLES[$role] : $role, $roles));
+    }
 
-    protected $guarded = [];
+    /** The role in words, such as "House-sitter"; an unknown key as it is. */
+    public function roleLabel(): string
+    {
+        $role = (string) $this->role;
+
+        return array_key_exists($role, self::ROLES) ? self::ROLES[$role] : $role;
+    }
+
+    protected $table = 'occupancies';
 
     protected string $auditModule = 'register';
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
     protected array $auditPersonal = ['withdrawal_reason'];
+
+    /** What a move takes from the form. Who receives the bills and the dates are set on their own. */
+    protected $fillable = ['role', 'expected_until'];
 
     protected static function newFactory(): OccupancyFactory
     {

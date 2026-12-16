@@ -16,8 +16,6 @@ class GroupMembership extends Model
 
     protected $table = 'group_memberships';
 
-    protected $guarded = [];
-
     protected $attributes = ['group_role' => 'member'];
 
     protected string $auditModule = 'register';

@@ -32,7 +32,7 @@ use Modules\Core\Models\Concerns\RecordsAudit;
  * Register adds the relation memberships() (the contact's current group memberships) from its service
  * provider, and answers carers(), caredFor() and isCarerOf() through CarerLinks, so Core uses nothing of Register.
  */
-#[Fillable(['first_name', 'last_name', 'email', 'password', 'address', 'address_for_service', 'phone', 'mobile', 'notes'])]
+#[Fillable(['first_name', 'last_name', 'address', 'address_for_service', 'phone', 'mobile', 'notes'])]
 #[Hidden(['password', 'remember_token'])]
 class Contact extends Authenticatable
 {

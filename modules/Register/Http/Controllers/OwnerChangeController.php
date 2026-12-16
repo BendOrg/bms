@@ -30,6 +30,6 @@ class OwnerChangeController extends Controller
         abort_if((int) $change->owner_contact_id === (int) auth()->id(), 403, 'Another officer checks a change you made.');
         $change->markChecked(auth()->user());
 
-        return redirect('/owner-changes')->with('status', 'Marked as checked.');
+        return redirect()->route('register.owner-changes.index')->with('status', 'Marked as checked.');
     }
 }

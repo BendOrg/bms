@@ -3,7 +3,6 @@
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Models\Contact;
-use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -54,7 +53,7 @@ function coTenant(): array
 
 function coPeriod(string $date = '2027-01-20')
 {
-    return (new PeriodCalendar(app(PolicySettings::class)))->containing($date);
+    return app(PeriodCalendar::class)->containing($date);
 }
 
 function coInput(Task $task, array $overrides = []): array
@@ -64,7 +63,7 @@ function coInput(Task $task, array $overrides = []): array
 
 function coDone(string $date, int $personId): float
 {
-    $calendar = new PeriodCalendar(app(PolicySettings::class));
+    $calendar = app(PeriodCalendar::class);
 
     return app(PeriodFactsReader::class)->read($calendar->containing($date), $calendar)->hoursDone[$personId] ?? 0.0;
 }

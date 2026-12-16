@@ -1,13 +1,13 @@
 @extends('layouts.app')
 @section('title', 'Change the owner of lot '.$lot->lot_no)
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $lot->id }}">Lot {{ $lot->lot_no }}</a> › Change the owner</p>
+    <p class="text-sm text-bend-soft"><a href="{{ route('register.lots.show', $lot->id, false) }}">Lot {{ $lot->lot_no }}</a> › Change the owner</p>
     <x-page-heading>Change the owner of lot {{ $lot->lot_no }}</x-page-heading>
 
     <x-flash-messages />
 
     <x-card tone="teal" class="max-w-2xl">
-        <form method="POST" action="/register/lots/{{ $lot->id }}/owners" class="flex flex-col gap-4">
+        <form method="POST" action="{{ route('register.lots.owners.store', $lot->id, false) }}" class="flex flex-col gap-4">
             @csrf
             <p class="text-sm">
                 Owner now:
@@ -58,7 +58,7 @@
 
             <div class="flex gap-2">
                 <x-button>Save</x-button>
-                <a href="/register/lots/{{ $lot->id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
+                <a href="{{ route('register.lots.show', $lot->id, false) }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
             </div>
         </form>
     </x-card>

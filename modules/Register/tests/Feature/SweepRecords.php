@@ -37,7 +37,7 @@ final class SweepRecords implements SweepFixtures
             'change' => OwnerChange::record(Lot::query()->findOrFail($owner->lot_id), Contact::factory()->create(), 'moved_in')->id,
             'finalAccount' => $final->id,
             'household' => $household->id,
-            'agent' => tap(new HouseholdAgent(['household_id' => $household->id, 'applies_from' => '2027-01-01']))->save()->id,
+            'agent' => tap((new HouseholdAgent)->forceFill(['household_id' => $household->id, 'applies_from' => '2027-01-01']))->save()->id,
             'row' => ElectricityAgreement::factory()->create(['household_id' => $household->id])->id,
             'owner' => $owner->id,
             'lot' => $owner->lot_id,

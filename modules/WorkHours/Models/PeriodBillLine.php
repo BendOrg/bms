@@ -15,8 +15,6 @@ class PeriodBillLine extends Model
 
     protected $table = 'wh_period_bill_lines';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'workhours';
 
     /** Names of the payers and of the people whose hours they pay for. */

@@ -20,7 +20,7 @@ function setUpResident(): Contact
 
 function setUpLoginFor(Contact $c): TwoStepLogin
 {
-    return TwoStepLogin::create(['contact_id' => $c->id, 'secret' => SETUP_TEST_SECRET, 'confirmed_at' => now()]);
+    return TwoStepLogin::forceCreate(['contact_id' => $c->id, 'secret' => SETUP_TEST_SECRET, 'confirmed_at' => now()]);
 }
 
 it('shows a QR code and the secret as text', function () {

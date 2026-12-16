@@ -35,21 +35,21 @@
             @if ($manage)
                 <div class="flex flex-wrap items-start gap-2">
                     @if ($task->approved_at === null && ! $own)
-                        <form method="POST" action="/work-hours/tasks/{{ $task->id }}/approve" hx-post="/work-hours/tasks/{{ $task->id }}/approve" hx-target="closest tr" hx-swap="outerHTML" hx-disabled-elt="find button">
+                        <form method="POST" action="{{ route('wh.tasks.approve', $task->id, false) }}" hx-post="{{ route('wh.tasks.approve', $task->id, false) }}" hx-target="closest tr" hx-swap="outerHTML" hx-disabled-elt="find button">
                             @csrf
                             <input type="hidden" name="row" value="{{ $row }}">
                             <x-button size="sm">Approve</x-button>
                         </form>
                     @endif
                     @if (! $own)
-                        <form method="POST" action="/work-hours/tasks/{{ $task->id }}/decline" class="flex items-end gap-1" hx-post="/work-hours/tasks/{{ $task->id }}/decline" hx-target="closest tr" hx-swap="outerHTML" hx-disabled-elt="find button">
+                        <form method="POST" action="{{ route('wh.tasks.decline', $task->id, false) }}" class="flex items-end gap-1" hx-post="{{ route('wh.tasks.decline', $task->id, false) }}" hx-target="closest tr" hx-swap="outerHTML" hx-disabled-elt="find button">
                             @csrf
                             <input type="hidden" name="row" value="{{ $row }}">
                             <x-field name="note" personal-note required maxlength="255" label="Why it is declined" aria-label="Why it is declined: {{ $task->name }}" :error="null" :old="false" />
                             <x-button variant="secondary" size="sm">Decline</x-button>
                         </form>
                     @endif
-                    <form method="POST" action="/work-hours/tasks/{{ $task->id }}/close" hx-post="/work-hours/tasks/{{ $task->id }}/close" hx-target="closest tr" hx-swap="outerHTML" hx-disabled-elt="find button">
+                    <form method="POST" action="{{ route('wh.tasks.close', $task->id, false) }}" hx-post="{{ route('wh.tasks.close', $task->id, false) }}" hx-target="closest tr" hx-swap="outerHTML" hx-disabled-elt="find button">
                         @csrf
                         <input type="hidden" name="row" value="{{ $row }}">
                         <x-button variant="secondary" size="sm">Close</x-button>

@@ -38,8 +38,6 @@ class OwnerChange extends Model
 
     protected $table = 'owner_changes';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'register';
 
     /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */

@@ -52,7 +52,7 @@ class HouseholdAgentController extends Controller
             return $fresh;
         }, 3);
 
-        return redirect("/register/lots/{$withdrawn->household->lot_id}#household-{$withdrawn->household_id}")
+        return redirect()->to(route('register.lots.show', $withdrawn->household->lot_id)."#household-{$withdrawn->household_id}")
             ->with('status', 'The managing agent record is withdrawn.');
     }
 
@@ -75,7 +75,7 @@ class HouseholdAgentController extends Controller
             return $fresh;
         }, 3);
 
-        return redirect("/register/lots/{$lot->id}#household-{$withdrawn->household_id}")
+        return redirect()->to(route('register.lots.show', $lot->id)."#household-{$withdrawn->household_id}")
             ->with('status', 'The managing agent record is withdrawn.');
     }
 
@@ -105,7 +105,7 @@ class HouseholdAgentController extends Controller
             return $record;
         }, 3);
 
-        return redirect("/register/lots/{$household->lot_id}#household-{$household->id}")
+        return redirect()->to(route('register.lots.show', $household->lot_id)."#household-{$household->id}")
             ->with('status', $record->agent_contact_id === null ? 'The managing agent is recorded as none.' : 'The managing agent is saved.');
     }
 }

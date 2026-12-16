@@ -21,8 +21,6 @@ class LotOwner extends Model
 
     protected $table = 'lot_owners';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'register';
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */

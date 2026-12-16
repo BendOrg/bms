@@ -151,7 +151,7 @@ it('refuses any draft, pattern changed or not, starting on or before the latest 
 
     // Entered before the period was stored, accepted after.
     $early = $drafts->draft($policy, wcFields('2027-07-01'), wcValues('6', '1,7'), null, $author);
-    WhPeriod::query()->create(['starts_on' => '2027-07-01', 'ends_on' => '2027-12-31', 'policy_version_id' => $v1->id]);
+    WhPeriod::query()->forceCreate(['starts_on' => '2027-07-01', 'ends_on' => '2027-12-31', 'policy_version_id' => $v1->id]);
     $message = 'A period starting on 2027-07-01 already uses the version in force then. Choose a start date after 2027-07-01.';
     try {
         $drafts->accept($early, $reviewer);

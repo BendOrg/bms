@@ -102,7 +102,7 @@ class AccessGroupController extends Controller
         ]);
         $group->save();
 
-        return redirect("/access-groups/{$group->key}")->with('status', "{$group->name} is made. Tick what it may do below.");
+        return redirect()->route('core.access-groups.show', $group->key)->with('status', "{$group->name} is made. Tick what it may do below.");
     }
 
     public function update(Request $request, string $group): RedirectResponse
@@ -117,7 +117,7 @@ class AccessGroupController extends Controller
 
         $group->rename(trim($data['name']), trim((string) ($data['description'] ?? '')));
 
-        return redirect("/access-groups/{$group->key}")->with('status', "{$group->name} is saved.");
+        return redirect()->route('core.access-groups.show', $group->key)->with('status', "{$group->name} is saved.");
     }
 
     public function withdraw(Request $request, string $group): RedirectResponse
@@ -128,7 +128,7 @@ class AccessGroupController extends Controller
 
         $group->withdraw($reason);
 
-        return redirect('/access-groups')->with('status', "{$group->name} is withdrawn. Its members no longer have what it gave them.");
+        return redirect()->route('core.access-groups.index')->with('status', "{$group->name} is withdrawn. Its members no longer have what it gave them.");
     }
 
     public function tick(Request $request, string $group): RedirectResponse
@@ -143,7 +143,7 @@ class AccessGroupController extends Controller
             throw ValidationException::withMessages(['ability' => $e->getMessage()]);
         }
 
-        return redirect("/access-groups/{$group->key}#ability-{$ability}")
+        return redirect()->to(route('core.access-groups.show', $group->key)."#ability-{$ability}")
             ->with('status', "{$group->name} may now: {$this->abilities->get($ability)?->label}.");
     }
 
@@ -160,7 +160,7 @@ class AccessGroupController extends Controller
             throw ValidationException::withMessages(['ability' => $e->getMessage()]);
         }
 
-        return redirect("/access-groups/{$group->key}#ability-{$ability}")
+        return redirect()->to(route('core.access-groups.show', $group->key)."#ability-{$ability}")
             ->with('status', "{$group->name} may no longer: ".($this->abilities->get($ability)?->label ?? $ability).'.');
     }
 

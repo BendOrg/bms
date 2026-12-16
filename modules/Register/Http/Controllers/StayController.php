@@ -96,7 +96,7 @@ class StayController extends Controller
             PersonMovedIn::dispatch(RegisterReader::stayOf($stay));
         }, 3);
 
-        return redirect('/me')->with('status', 'Your stay is recorded.');
+        return redirect()->route('register.me')->with('status', 'Your stay is recorded.');
     }
 
     public function leave(Request $request, int $occupancy): RedirectResponse
@@ -113,7 +113,7 @@ class StayController extends Controller
             $stay->endOn(max($today, $stay->moved_in->toDateString()), $today);
         }, 3);
 
-        return redirect('/me')->with('status', 'Thank you. Your stay has ended.');
+        return redirect()->route('register.me')->with('status', 'Thank you. Your stay has ended.');
     }
 
     private function own(Request $request)

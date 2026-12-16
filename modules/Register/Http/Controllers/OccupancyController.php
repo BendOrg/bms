@@ -17,6 +17,7 @@ use Modules\Register\Models\Occupancy;
 use Modules\Register\Register\Agencies;
 use Modules\Register\Register\Moves;
 
+/** Moving a resident into a household and out again, and which resident receives its bills (edit-register). */
 class OccupancyController extends Controller
 {
     public function __construct(private readonly Moves $moves) {}
@@ -84,7 +85,7 @@ class OccupancyController extends Controller
         }
         $status .= '.'.($raised ? " A final account is now on the finance team's list." : '');
 
-        return redirect("/register/lots/{$household->lot_id}")->with('status', $status);
+        return redirect()->route('register.lots.show', $household->lot_id)->with('status', $status);
     }
 
     public function moveOutForm(int $occupancy): View
@@ -108,7 +109,7 @@ class OccupancyController extends Controller
 
         $name = $occupancy->contact->name;
 
-        return redirect("/register/lots/{$occupancy->household->lot_id}")->with('status', $raised
+        return redirect()->route('register.lots.show', $occupancy->household->lot_id)->with('status', $raised
             ? "{$name} has moved out. A final account is now on the finance team's list."
             : "{$name} has moved out.");
     }
@@ -124,7 +125,7 @@ class OccupancyController extends Controller
             return $chosen;
         }, 3);
 
-        return redirect("/register/lots/{$chosen->household->lot_id}")
+        return redirect()->route('register.lots.show', $chosen->household->lot_id)
             ->with('status', "Bills for household {$chosen->household->label} now go to {$chosen->contact->name}.");
     }
 

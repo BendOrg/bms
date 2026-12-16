@@ -5,7 +5,7 @@
         $current = $group->withdrawn_at === null;
         $mayChange = $isAdmin && $current;
     @endphp
-    <p class="text-sm text-bend-soft"><a href="/access-groups">Access groups</a> › {{ $group->name }}</p>
+    <p class="text-sm text-bend-soft"><a href="{{ route('core.access-groups.index', [], false) }}">Access groups</a> › {{ $group->name }}</p>
     <x-page-heading>{{ $group->name }}</x-page-heading>
     <p class="mb-2 text-sm text-bend-soft">Key <code>{{ $group->key }}</code>@if ($group->description !== '') · {{ $group->description }}@endif</p>
     @unless ($current)
@@ -31,14 +31,14 @@
                     <tbody>
                         @foreach ($members as $member)
                             <tr>
-                                <td><a href="{{ route('contacts.show', $member->contact_id, false) }}">{{ $member->contact->list_name }}</a>@if (in_array($member->contact_id, $twoStepIds, true)) <x-two-step-lock label="Uses two-step log-in" class="align-baseline" />@endif</td>
+                                <td><a href="{{ route('register.contacts.show', $member->contact_id, false) }}">{{ $member->contact->list_name }}</a>@if (in_array($member->contact_id, $twoStepIds, true)) <x-two-step-lock label="Uses two-step log-in" class="align-baseline" />@endif</td>
                                 <td>@date($member->created_at->timezone(config('app.timezone')))</td>
                                 @if ($canManage)
                                     <td>
                                         @unless ($member->contact_id === auth()->id())
                                             <details>
                                                 <summary class="cursor-pointer font-semibold text-bend-teal focus-visible:outline-2 focus-visible:outline-bend-teal">Remove…</summary>
-                                                <form method="POST" action="{{ route('access-groups.members.remove', $group->key, false) }}" class="mt-1 flex items-end gap-1">
+                                                <form method="POST" action="{{ route('core.access-groups.members.remove', $group->key, false) }}" class="mt-1 flex items-end gap-1">
                                                     @csrf
                                                     <input type="hidden" name="contact_id" value="{{ $member->contact_id }}">
                                                     <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for removing {{ $member->contact->name }}" :error="null" :old="false" />
@@ -55,7 +55,7 @@
             @endif
 
             @if ($canManage)
-                <form method="POST" action="{{ route('access-groups.members.add', $group->key, false) }}" class="flex flex-wrap items-end gap-2">
+                <form method="POST" action="{{ route('core.access-groups.members.add', $group->key, false) }}" class="flex flex-wrap items-end gap-2">
                     @csrf
                     <x-field name="contact_id" type="select" label="Add a member" required :error="null">
                         <option value="">Pick someone with a log-in</option>
@@ -96,7 +96,7 @@
                                 @if ($has)
                                     <details class="rounded-lg border border-bend-line bg-white/60">
                                         <summary class="cursor-pointer px-2 py-1 font-semibold text-bend-teal focus-visible:outline-2 focus-visible:outline-bend-teal">Untick…</summary>
-                                        <form method="POST" action="{{ route('access-groups.untick', $group->key, false) }}" class="flex items-end gap-1 px-2 pb-2">
+                                        <form method="POST" action="{{ route('core.access-groups.untick', $group->key, false) }}" class="flex items-end gap-1 px-2 pb-2">
                                             @csrf
                                             <input type="hidden" name="ability" value="{{ $ability->key }}">
                                             <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for taking away {{ $ability->label }}" :error="null" :old="false" />
@@ -104,7 +104,7 @@
                                         </form>
                                     </details>
                                 @else
-                                    <form method="POST" action="{{ route('access-groups.tick', $group->key, false) }}">
+                                    <form method="POST" action="{{ route('core.access-groups.tick', $group->key, false) }}">
                                         @csrf
                                         <input type="hidden" name="ability" value="{{ $ability->key }}">
                                         <x-button variant="secondary" size="sm">Tick</x-button>
@@ -123,7 +123,7 @@
         <x-collapsible-section tone="amber" id="rename">
             <x-slot:heading>Rename</x-slot:heading>
             <x-card tone="amber">
-            <form method="POST" action="{{ route('access-groups.update', $group->key, false) }}" class="flex flex-col gap-3">
+            <form method="POST" action="{{ route('core.access-groups.update', $group->key, false) }}" class="flex flex-col gap-3">
                     @csrf
                     @method('PATCH')
                     <x-field name="name" label="Name" required maxlength="120" full :value="$group->name" :error="null" />
@@ -135,7 +135,7 @@
         <x-collapsible-section tone="amber" id="withdraw">
             <x-slot:heading>Withdraw this group</x-slot:heading>
             <x-card tone="amber">
-            <form method="POST" action="{{ route('access-groups.withdraw', $group->key, false) }}" class="flex flex-col gap-3">
+            <form method="POST" action="{{ route('core.access-groups.withdraw', $group->key, false) }}" class="flex flex-col gap-3">
                     @csrf
                     <p class="text-sm">Its {{ $members->count() }} {{ \Illuminate\Support\Str::plural('member', $members->count()) }} lose everything it gives them at once. The group, its key and its history stay.</p>
                     <x-field name="reason" personal-note required maxlength="200" label="Why? (shown in the audit trail)" :error="null" :old="false" />

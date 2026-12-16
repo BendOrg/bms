@@ -217,7 +217,7 @@ it('shows a group page with every section folded and Members first', function ()
 it('loads a group that still holds the retired birth-date ability and does not list it', function () {
     $this->actingAs($viewer = Contact::factory()->inGroup('auditors')->create());
     $group = StarterGroups::ensure('finance-team');
-    AccessGroupAbility::query()->create(['access_group_id' => $group->id, 'ability' => 'view-birthdates']);
+    AccessGroupAbility::query()->forceCreate(['access_group_id' => $group->id, 'ability' => 'view-birthdates']);
     app(Access::class)->forget();
 
     $this->get("/access-groups/{$group->key}")->assertOk()->assertDontSee('See birth dates')->assertDontSee('view-birthdates');
@@ -268,7 +268,7 @@ it('puts the lock after the name of each group whose members must use two-step l
 it('puts the lock after the name of each member who uses two-step log-in', function () {
     $this->actingAs(Contact::factory()->inGroup('auditors')->create());
     $on = Contact::factory()->inGroup('bookkeepers')->create();
-    TwoStepLogin::create(['contact_id' => $on->id, 'secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', 'confirmed_at' => now()]);
+    TwoStepLogin::forceCreate(['contact_id' => $on->id, 'secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', 'confirmed_at' => now()]);
     $off = Contact::factory()->inGroup('bookkeepers')->create();
 
     $html = $this->get('/access-groups/bookkeepers')->assertOk()->getContent();

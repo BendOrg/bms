@@ -18,6 +18,19 @@ final class PolicyDefinition
 {
     public const SIGNED_BY = ['nobody', 'everyone', 'invoice_recipients'];
 
+    /** Who signs a policy, as the choice on the policy forms, for each SIGNED_BY value (#220). */
+    public const SIGNED_BY_CHOICES = [
+        'nobody' => 'Nobody signs it',
+        'everyone' => 'Every resident and carer',
+        'invoice_recipients' => 'The person who receives a household\'s bills',
+    ];
+
+    /** Who signs a policy, as the phrase "Signed by ..." on its page; nobody signing goes unsaid. */
+    public const SIGNED_BY_PHRASES = [
+        'everyone' => 'every resident and carer',
+        'invoice_recipients' => 'the person who receives the household\'s bills',
+    ];
+
     public function __construct(
         public readonly string $key,
         public readonly string $module,

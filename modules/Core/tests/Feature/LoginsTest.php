@@ -260,7 +260,7 @@ it('shows a leaving user no groups and ignores groups they send', function () {
     $former = Contact::factory()->leavingUser()->create();
     $kept = Group::factory()->create(['name' => 'Made-up kept group']);
     $other = Group::factory()->create(['name' => 'Made-up other group']);
-    $membership = GroupMembership::create(['contact_id' => $former->id, 'group_id' => $kept->id]);
+    $membership = GroupMembership::forceCreate(['contact_id' => $former->id, 'group_id' => $kept->id]);
 
     $this->actingAs($former)->get('/me')->assertOk()
         ->assertDontSee("Groups you're part of")->assertDontSee('name="groups_sent"', false)

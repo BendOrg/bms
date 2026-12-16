@@ -33,7 +33,7 @@ class PeriodController extends Controller
     {
         Gate::authorize('view-wh-periods');
 
-        return redirect('/work-hours/periods/'.$calendar->containing(CarbonImmutable::now()->startOfDay())->key());
+        return redirect()->route('wh.periods.show', $calendar->containing(CarbonImmutable::now()->startOfDay())->key());
     }
 
     public function overview(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, DoubleCheck $doubles): View

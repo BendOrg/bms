@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', $policy->title)
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/policies">Policies</a> › {{ $policy->title }}</p>
+    <p class="text-sm text-bend-soft"><a href="{{ route('core.policies.index', [], false) }}">Policies</a> › {{ $policy->title }}</p>
     <x-page-heading>{{ $policy->title }}</x-page-heading>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
@@ -16,8 +16,8 @@
         @else
             <x-badge kind="warn">no version in force</x-badge>
         @endif
-        @if ($policy->signed_by !== 'nobody')
-            Signed by {{ ['everyone' => 'every resident and carer', 'invoice_recipients' => 'the person who receives the household\'s bills'][$policy->signed_by] }}.
+        @if ($policy->signedByPhrase() !== null)
+            Signed by {{ $policy->signedByPhrase() }}.
         @endif
     </p>
 
@@ -27,14 +27,14 @@
         @php($editFailed = $errors->any() && old('form') === 'edit')
         <x-collapsible-section tone="teal" id="edit-policy" :open="$editFailed">
             <x-slot:heading>Edit</x-slot:heading>
-            <form method="POST" action="/policies/{{ $policy->key }}" @if ($editFailed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
+            <form method="POST" action="{{ route('core.policies.update', $policy->key, false) }}" @if ($editFailed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
                 @csrf @method('PATCH')
                 <input type="hidden" name="form" value="edit">
                 <x-field name="title" label="Title" required maxlength="80" full :value="$editFailed ? old('title') : $policy->title" :error="$editFailed ? $errors->first('title') : null" :old="false" />
                 <x-field name="description" type="textarea" label="Description" maxlength="1000" rows="3" full :error="$editFailed ? $errors->first('description') : null" :old="false">{{ $editFailed ? old('description') : $policy->description }}</x-field>
                 @php($signedNow = $editFailed ? old('signed_by') : $policy->signed_by)
                     <x-field name="signed_by" type="select" label="Who signs it" :error="$editFailed ? $errors->first('signed_by') : null">
-                        @foreach (['nobody' => 'Nobody signs it', 'everyone' => 'Every resident and carer', 'invoice_recipients' => 'The person who receives a household\'s bills'] as $value => $label)
+                        @foreach ($signedByChoices as $value => $label)
                             <option value="{{ $value }}" @selected($signedNow === $value)>{{ $label }}</option>
                         @endforeach
                     </x-field>
@@ -64,7 +64,7 @@
                 <tbody>
                     @foreach ($versions as $version)
                         <tr id="version-{{ $version->number }}">
-                            <td><a href="/policies/{{ $policy->key }}/versions/{{ $version->number }}">Version {{ $version->number }}</a></td>
+                            <td><a href="{{ route('core.policies.versions.show', ['key' => $policy->key, 'number' => $version->number], false) }}">Version {{ $version->number }}</a></td>
                             <td>
                                 <x-badge :kind="$version->status === 'accepted' ? 'signed' : ($version->status === 'draft' ? 'warn' : 'muted')">{{ ucfirst($version->status) }}</x-badge>
                                 @if ($version->status_reason)<br><span class="text-bend-soft">{{ $version->status_reason }}</span>@endif
@@ -75,7 +75,7 @@
                             <td>{{ $people[$version->created_by]->name ?? '' }}</td>
                             <td>{{ $people[$version->reviewed_by]->name ?? '' }}</td>
                             <td>{{ $version->note }}</td>
-                            <td>@if ($version->file_path)<a href="/policies/{{ $policy->key }}/versions/{{ $version->number }}/file">PDF</a>@endif</td>
+                            <td>@if ($version->file_path)<a href="{{ route('core.policies.versions.file', ['key' => $policy->key, 'number' => $version->number], false) }}">PDF</a>@endif</td>
                         </tr>
                     @endforeach
                 </tbody>

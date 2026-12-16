@@ -73,11 +73,11 @@ class AddContactsController extends Controller
 
         $added = count($created).' contact(s) added';
         if ($failed !== []) {
-            return redirect('/contacts')->with('warning', "{$added}, but the invitation could not be sent to: "
+            return redirect()->route('register.contacts.index')->with('warning', "{$added}, but the invitation could not be sent to: "
                 .implode(', ', $failed).'. Tell them to use Forgot your password? on the log-in page.');
         }
 
-        return redirect('/contacts')->with('status', "{$added}, {$sent} invitation(s) sent.");
+        return redirect()->route('register.contacts.index')->with('status', "{$added}, {$sent} invitation(s) sent.");
     }
 
     /**

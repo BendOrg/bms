@@ -17,8 +17,6 @@ class PaperSheet extends Model
 
     protected $table = 'wh_paper_sheets';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'workhours';
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */

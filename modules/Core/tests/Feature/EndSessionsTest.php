@@ -75,7 +75,7 @@ it('ends the sessions when a system admin resets two-step, so an old session can
     Mail::fake();
     $admin = Contact::factory()->systemAdmin()->create();
     $auditor = Contact::factory()->inGroup('auditors')->create();
-    TwoStepLogin::create(['contact_id' => $auditor->id, 'secret' => 'JBSWY3DPEHPK3PXP', 'confirmed_at' => now()]);
+    TwoStepLogin::forceCreate(['contact_id' => $auditor->id, 'secret' => 'JBSWY3DPEHPK3PXP', 'confirmed_at' => now()]);
     openSession($auditor, 'intruder');
     openSession($admin, 'admin-elsewhere');
 

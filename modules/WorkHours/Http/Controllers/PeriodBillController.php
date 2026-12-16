@@ -29,7 +29,7 @@ class PeriodBillController extends Controller
 
         $billed->mark(request()->user(), $period, $lines, $rules->billingOn);
 
-        return redirect('/work-hours/periods/'.$period->key().'/shortfall')
+        return redirect()->route('wh.periods.shortfall', $period->key())
             ->with('status', 'The period is marked billed. Its figures cannot change now unless the mark is withdrawn.');
     }
 
@@ -46,7 +46,7 @@ class PeriodBillController extends Controller
             $bill->withdraw(trim($data['reason']));
         }
 
-        return redirect('/work-hours/periods/'.$bill->period_start->toDateString().'/shortfall')
+        return redirect()->route('wh.periods.shortfall', $bill->period_start->toDateString())
             ->with('status', 'The billing mark is withdrawn. The period\'s figures can change again.');
     }
 }

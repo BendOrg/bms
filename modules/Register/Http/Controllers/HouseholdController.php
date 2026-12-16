@@ -18,6 +18,10 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\PolicySignature;
 use Modules\Register\Register\Withdrawals;
 
+/**
+ * A lot's households: adding one, editing its label, and the date its electricity info pack was given
+ * (edit-register), and recording a signature of a policy version for it (record-signatures).
+ */
 class HouseholdController extends Controller
 {
     public function store(Request $request, int $lot): RedirectResponse
@@ -38,7 +42,7 @@ class HouseholdController extends Controller
             return $household;
         }, 3);
 
-        return redirect("/register/lots/{$lot->id}")->with('status', "Household {$household->label} is added.");
+        return redirect()->route('register.lots.show', $lot->id)->with('status', "Household {$household->label} is added.");
     }
 
     public function edit(int $household): View
@@ -63,7 +67,7 @@ class HouseholdController extends Controller
             return $fresh;
         }, 3);
 
-        return redirect("/register/lots/{$household->lot_id}")->with('status', "Household {$household->label} is saved.");
+        return redirect()->route('register.lots.show', $household->lot_id)->with('status', "Household {$household->label} is saved.");
     }
 
     public function signature(Request $request, int $household): RedirectResponse
@@ -117,7 +121,7 @@ class HouseholdController extends Controller
             return $payer;
         }, 3);
 
-        return redirect("/register/lots/{$household->lot_id}")->with('status', "The {$title} v{$version->number} is recorded for {$household->label}, signed by {$payer->contact->name}.");
+        return redirect()->route('register.lots.show', $household->lot_id)->with('status', "The {$title} v{$version->number} is recorded for {$household->label}, signed by {$payer->contact->name}.");
     }
 
     public function infoPack(Request $request, int $household): RedirectResponse
@@ -130,11 +134,12 @@ class HouseholdController extends Controller
         ]);
 
         // Each date is a row of its own, withdrawn with a reason if wrong; a recorded date is never overwritten.
-        $row = new ElectricityAgreement(['household_id' => $household->id]);
+        $row = new ElectricityAgreement;
+        $row->household_id = $household->id;
         $row->info_pack_given_on = $data['info_pack_given_on'];
         $row->save();
 
-        return redirect("/register/lots/{$household->lot_id}")->with('status', "The information pack is recorded as given to {$household->label}.");
+        return redirect()->route('register.lots.show', $household->lot_id)->with('status', "The information pack is recorded as given to {$household->label}.");
     }
 
     /** Run with the lot locked: the check of the validation rule again, now that no other save can slip in. */

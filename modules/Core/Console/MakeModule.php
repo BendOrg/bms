@@ -24,7 +24,7 @@ class MakeModule extends Command
     /** The folders every module has (CLAUDE.md, "Code layout"); each empty one gets a .gitkeep. */
     public const FOLDERS = [
         'Models', 'Http/Controllers', 'Http/Middleware', 'Console', 'Mail', 'Policies', 'Settings', 'Seeders',
-        'database/migrations', 'database/factories', 'resources/views', 'routes', 'tests/Unit', 'tests/Feature',
+        'database/migrations', 'database/factories', 'resources/views', 'routes', 'tests/Unit', 'tests/Feature', 'config',
     ];
 
     public function handle(Filesystem $files, ModuleRegistry $modules): int
@@ -71,7 +71,8 @@ class MakeModule extends Command
             $files->ensureDirectoryExists("{$dir}/{$folder}");
         }
         $files->put("{$dir}/{$name}ServiceProvider.php", $this->provider($name, $key, $code));
-        $files->put("{$dir}/routes/web.php", $this->routes($name, $key));
+        $files->put("{$dir}/routes/web.php", $this->routes($name, $key, $code));
+        $files->put("{$dir}/config/{$key}.php", $this->config($name, $key));
         $files->put("{$dir}/Seeders/{$name}Seeder.php", $this->seeder($name));
         foreach (self::FOLDERS as $folder) {
             if ($files->files("{$dir}/{$folder}") === [] && $files->directories("{$dir}/{$folder}") === []) {
@@ -112,6 +113,12 @@ use Modules\\{$name}\\Seeders\\{$name}Seeder;
  */
 class {$name}ServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        // The module's technical settings, read as config('{$key}.<key>') (#148).
+        \$this->mergeConfigFrom(__DIR__.'/config/{$key}.php', '{$key}');
+    }
+
     public function boot(): void
     {
         \$this->app->make(ModuleRegistry::class)->define(new ModuleDefinition(
@@ -136,7 +143,7 @@ class {$name}ServiceProvider extends ServiceProvider
 PHP;
     }
 
-    private function routes(string $name, string $key): string
+    private function routes(string $name, string $key, string $code): string
     {
         $path = Str::kebab($name);
 
@@ -147,8 +154,21 @@ use Illuminate\\Support\\Facades\\Route;
 
 // The {$key} module's pages, all under /{$path}/ (CLAUDE.md, "Persistent names"). They close while it is switched off.
 Route::middleware(['auth', 'module:{$key}'])->group(function () {
-    // Route::get('/{$path}', ...);
+    // Route::get('/{$path}', ...)->name('{$code}.index');   // every route is named "<code>.<name>" (#223)
 });
+
+PHP;
+    }
+
+    private function config(string $name, string $key): string
+    {
+        return <<<PHP
+<?php
+
+// The {$name} module's technical limits, read as config('{$key}.<key>'). Business rules (hours, rates,
+// limits) are dated policy settings, never here. env() is allowed in this file: it is cached with the rest.
+return [
+];
 
 PHP;
     }

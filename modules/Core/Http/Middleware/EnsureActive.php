@@ -37,10 +37,10 @@ class EnsureActive
             if ($request->header('HX-Request') === 'true') {
                 $request->session()->flash('errors', (new ViewErrorBag)->put('default', new MessageBag(['email' => $message])));
 
-                return response()->noContent()->header('HX-Redirect', '/login');
+                return response()->noContent()->header('HX-Redirect', route('core.login', [], false));
             }
 
-            return redirect('/login')->withErrors(['email' => $message]);
+            return redirect()->route('core.login')->withErrors(['email' => $message]);
         }
 
         return $next($request);

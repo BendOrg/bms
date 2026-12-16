@@ -267,7 +267,7 @@ it('keeps who signs a policy once a version of it is accepted (#177)', function 
     $this->actingAs(policy_user('finance-team'));
     $this->post('/policies', ['title' => 'Pet Policy', 'description' => '', 'signed_by' => 'nobody']);
     $policy = Policy::query()->where('key', 'doc-pet-policy')->firstOrFail();
-    $version = new PolicyVersion(['policy_id' => $policy->id, 'number' => 1, 'status' => PolicyVersion::ACCEPTED, 'adopted_on' => '2026-12-01',
+    $version = (new PolicyVersion)->forceFill(['policy_id' => $policy->id, 'number' => 1, 'status' => PolicyVersion::ACCEPTED, 'adopted_on' => '2026-12-01',
         'adopted_by' => 'Community Council', 'accepted_on' => '2026-12-01', 'in_effect_from' => '2026-12-01', 'note' => 'Decision 1']);
     $version->save();
 

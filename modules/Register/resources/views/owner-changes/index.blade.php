@@ -17,16 +17,16 @@
                 @foreach ($unchecked as $change)
                     <tr>
                         <td>@datetime($change->created_at)</td>
-                        <td><a href="/register/lots/{{ $change->lot_id }}">Lot {{ $change->lot->lot_no }}</a></td>
+                        <td><a href="{{ route('register.lots.show', $change->lot_id, false) }}">Lot {{ $change->lot->lot_no }}</a></td>
                         <td>{{ $change->owner->name }}</td>
                         <td>{{ \Modules\Register\Models\OwnerChange::KINDS[$change->kind] ?? $change->kind }}</td>
                         <td>{{ $change->person?->name }}@if ($change->household) Household {{ $change->household->label }}@endif</td>
-                        <td>{{ \Modules\Register\Models\Occupancy::ROLES[$change->occupancy?->role] ?? '' }}</td>
+                        <td>{{ $change->occupancy?->roleLabel() ?? '' }}</td>
                         <td>
                             @if ((int) $change->owner_contact_id === (int) auth()->id())
                                 <span class="text-sm text-bend-soft">Another officer checks this</span>
                             @else
-                                <form method="POST" action="/owner-changes/{{ $change->id }}/checked">
+                                <form method="POST" action="{{ route('register.owner-changes.checked', $change->id, false) }}">
                                     @csrf
                                     <x-button size="sm" variant="secondary">Checked</x-button>
                                 </form>
@@ -48,11 +48,11 @@
                 @foreach ($checked as $change)
                     <tr>
                         <td>@datetime($change->created_at)</td>
-                        <td><a href="/register/lots/{{ $change->lot_id }}">Lot {{ $change->lot->lot_no }}</a></td>
+                        <td><a href="{{ route('register.lots.show', $change->lot_id, false) }}">Lot {{ $change->lot->lot_no }}</a></td>
                         <td>{{ $change->owner->name }}</td>
                         <td>{{ \Modules\Register\Models\OwnerChange::KINDS[$change->kind] ?? $change->kind }}</td>
                         <td>{{ $change->person?->name }}@if ($change->household) Household {{ $change->household->label }}@endif</td>
-                        <td>{{ \Modules\Register\Models\Occupancy::ROLES[$change->occupancy?->role] ?? '' }}</td>
+                        <td>{{ $change->occupancy?->roleLabel() ?? '' }}</td>
                         <td>Checked by {{ $change->checker?->name }} on @datetime($change->checked_at)</td>
                     </tr>
                 @endforeach

@@ -35,7 +35,7 @@ class SetUpTwoStep
             if ($step === null) {
                 return null;
             }
-            $login = TwoStepLogin::create([
+            $login = TwoStepLogin::query()->forceCreate([
                 'contact_id' => $contact->id,
                 'secret' => $secret,
                 'confirmed_at' => now(),

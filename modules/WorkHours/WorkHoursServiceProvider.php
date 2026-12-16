@@ -26,6 +26,7 @@ use Modules\WorkHours\Access\WorkHoursAbilities;
 use Modules\WorkHours\Console\MintPeriods;
 use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Obligations\NoPeriodBefore;
+use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\RequestMemo;
 use Modules\WorkHours\Privacy\WorkHoursPersonalData;
 use Modules\WorkHours\Register\RegisterPages;
@@ -37,7 +38,9 @@ class WorkHoursServiceProvider extends ServiceProvider
     public function register(): void
     {
         // One window per request: the gate asks it once per entry row, and it reads the settings once per day asked about.
-        $this->app->scoped(RecordingWindow::class, fn ($app) => RecordingWindow::fromSettings($app->make(PolicySettings::class)));
+        $this->app->scoped(RecordingWindow::class, fn ($app) => RecordingWindow::fromSettings($app->make(PolicySettings::class), $app->make(PeriodCalendar::class)));
+        // Scoped like the PolicySettings it reads through: one per request or job.
+        $this->app->scoped(PeriodCalendar::class);
         // The periods and their rules, read once a request (#208).
         $this->app->scoped(RequestMemo::class);
     }
@@ -109,11 +112,11 @@ class WorkHoursServiceProvider extends ServiceProvider
         $menu = $this->app->make(Menu::class);
         $menu->fold('workhours', 'Work hours', 50);
         $menu->add('workhours',
-            new MenuItem('workhours', 'My hours', '/work-hours', pattern: 'work-hours*', order: 10),
-            new MenuItem('workhours', 'Hours periods', '/work-hours/periods', 'view-wh-periods', order: 20),
-            new MenuItem('workhours', 'GM reports', '/work-hours/reports', 'view-wh-reports', pattern: 'work-hours/periods/*/summary', order: 30),
-            new MenuItem('workhours', 'Exemptions', '/work-hours/exemptions', 'view-exemptions', order: 40),
-            new MenuItem('workhours', 'Paper sheets', '/work-hours/paper', 'manage-paper-sheets', order: 50),
+            new MenuItem('workhours', 'My hours', 'wh.my-hours', pattern: 'wh.*', order: 10),
+            new MenuItem('workhours', 'Hours periods', 'wh.periods.current', 'view-wh-periods', pattern: 'wh.periods.*', order: 20),
+            new MenuItem('workhours', 'GM reports', 'wh.reports.current', 'view-wh-reports', pattern: 'wh.periods.summary', order: 30),
+            new MenuItem('workhours', 'Exemptions', 'wh.exemptions.index', 'view-exemptions', pattern: 'wh.exemptions.*', order: 40),
+            new MenuItem('workhours', 'Paper sheets', 'wh.paper.index', 'manage-paper-sheets', pattern: 'wh.paper.*', order: 50),
         );
 
         // A leaving user still sees their own hours.

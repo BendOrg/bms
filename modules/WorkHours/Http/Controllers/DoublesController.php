@@ -58,6 +58,6 @@ class DoublesController extends Controller
 
         $period = $calendar->containing(CarbonImmutable::parse($entries->first()->work_date));
 
-        return redirect('/work-hours/periods/'.$period->key().'/doubles')->with('status', 'Kept. These lines are off the list of possible doubles.');
+        return redirect()->route('wh.periods.doubles', $period->key())->with('status', 'Kept. These lines are off the list of possible doubles.');
     }
 }

@@ -21,7 +21,7 @@ function noticesResident(): Contact
 
 function noticesTwoStep(Contact $c): TwoStepLogin
 {
-    return TwoStepLogin::create(['contact_id' => $c->id, 'secret' => (new Google2FA)->generateSecretKey(32), 'confirmed_at' => now()]);
+    return TwoStepLogin::forceCreate(['contact_id' => $c->id, 'secret' => (new Google2FA)->generateSecretKey(32), 'confirmed_at' => now()]);
 }
 
 /** @return list<string> */

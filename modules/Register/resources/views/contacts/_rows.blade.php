@@ -2,7 +2,7 @@
 @forelse ($contacts as $contact)
     <tr>
         <td>
-            <a href="/contacts/{{ $contact->id }}">{{ $contact->list_name }}</a>@if (in_array($contact->id, $twoStepIds, true)) <x-two-step-lock label="Uses two-step log-in" class="align-baseline" />@endif
+            <a href="{{ route('register.contacts.show', $contact->id, false) }}">{{ $contact->list_name }}</a>@if (in_array($contact->id, $twoStepIds, true)) <x-two-step-lock label="Uses two-step log-in" class="align-baseline" />@endif
             @if ($contact->isOrganisation())<x-badge>Organisation</x-badge>@endif
         </td>
         <td>{{ $contact->email }}</td>

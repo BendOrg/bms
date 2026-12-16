@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', $group->label())
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/register/groups">Community groups</a> › {{ $group->label() }}</p>
+    <p class="text-sm text-bend-soft"><a href="{{ route('register.groups.index', [], false) }}">Community groups</a> › {{ $group->label() }}</p>
     <x-page-heading>{{ $group->label() }}</x-page-heading>
     <p class="mb-4 text-sm text-bend-soft">{{ \Modules\Register\Models\Group::KINDS[$group->kind] ?? $group->kind }}</p>
 
@@ -28,12 +28,12 @@
                             <td>@if ($membership->group_role === 'convenor')<x-badge kind="signed">convenor</x-badge>@else member @endif</td>
                             <td>
                                 @if ($membership->group_role === 'convenor')
-                                    <form method="POST" action="/register/groups/{{ $group->id }}/convenors/{{ $membership->contact_id }}/stand-down">
+                                    <form method="POST" action="{{ route('register.groups.convenors.stand-down', ['communityGroup' => $group->id, 'contact' => $membership->contact_id], false) }}">
                                         @csrf
                                         <x-button size="sm" variant="secondary">No longer convenor</x-button>
                                     </form>
                                 @else
-                                    <form method="POST" action="/register/groups/{{ $group->id }}/convenors">
+                                    <form method="POST" action="{{ route('register.groups.convenors.store', $group->id, false) }}">
                                         @csrf
                                         <input type="hidden" name="contact_id" value="{{ $membership->contact_id }}">
                                         <x-button size="sm" variant="secondary">Make convenor</x-button>
@@ -45,7 +45,7 @@
                 </tbody>
             </x-table>
         @endif
-        <form method="POST" action="/register/groups/{{ $group->id }}/convenors" class="flex flex-wrap items-end gap-2">
+        <form method="POST" action="{{ route('register.groups.convenors.store', $group->id, false) }}" class="flex flex-wrap items-end gap-2">
             @csrf
             <x-field type="select" label="Name someone else as convenor" name="contact_id" required :error="null">
                 <option value="">Choose a person</option>
@@ -59,7 +59,7 @@
 
     <x-card tone="teal" class="mb-6 max-w-2xl">
         <x-section-heading>Rename</x-section-heading>
-        <form method="POST" action="/register/groups/{{ $group->id }}" class="flex flex-wrap items-end gap-2">
+        <form method="POST" action="{{ route('register.groups.rename', $group->id, false) }}" class="flex flex-wrap items-end gap-2">
             @csrf
             @method('PATCH')
             <x-field label="Name" name="name" required maxlength="150" :value="$group->name" :error="null" />
@@ -73,7 +73,7 @@
             <p class="text-sm text-bend-soft">Groups within this one are still current ({{ $children->pluck('name')->join(', ') }}). Withdraw them first.</p>
         @else
             <p class="mb-2 text-sm text-bend-soft">For a group added by mistake, or one that has stopped. Its members and convenors are withdrawn with it; nothing is deleted.</p>
-            @include('register::partials.withdraw', ['action' => "/register/groups/{$group->id}/withdraw", 'what' => $group->name])
+            @include('register::partials.withdraw', ['action' => route('register.groups.withdraw', $group->id, false), 'what' => $group->name])
         @endif
     </x-card>
 @endsection

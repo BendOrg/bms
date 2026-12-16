@@ -18,7 +18,7 @@ function makeLogin(?Contact $c = null, string $secret = 'JBSWY3DPEHPK3PXP'): Two
 {
     $c ??= Contact::factory()->inGroup('auditors')->create();
 
-    return TwoStepLogin::create(['contact_id' => $c->id, 'secret' => $secret, 'confirmed_at' => now()]);
+    return TwoStepLogin::forceCreate(['contact_id' => $c->id, 'secret' => $secret, 'confirmed_at' => now()]);
 }
 
 it('stores the secret encrypted', function () {

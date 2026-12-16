@@ -7,7 +7,7 @@
     // Setting keys hold dots, so old('values.<key>') would read them as nesting; take the whole array instead.
     $typed = $failed ? (array) old('values', []) : [];
 @endphp
-<form method="POST" action="/policies/{{ $policy->key }}/drafts" enctype="multipart/form-data" @if ($failed) data-return-here @endif class="flex flex-col gap-4">
+<form method="POST" action="{{ route('core.policies.drafts.store', $policy->key, false) }}" enctype="multipart/form-data" @if ($failed) data-return-here @endif class="flex flex-col gap-4">
     @csrf
     <input type="hidden" name="form" value="draft">
 
