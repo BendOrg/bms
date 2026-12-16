@@ -40,6 +40,8 @@ Modules sit in layers: Core at the bottom, then Register, then Work hours. A mod
 - **Starter ticks, demo values and demo data.** A module names the starter groups of its abilities (`AbilityRegistry::starterTicks`), the made-up values of its settings (`SettingRegistry::demoValues`) and its demo seeder (`Modules\Core\Modules\DemoSeeders`). A module that stands on another switchable module says so in `ModuleDefinition::$requires`.
 - **Reading the register** (`Modules\Register\Api`). Other modules read lots, households, stays, ownerships, housemates, groups and convenors through `RegisterReader` and `Groups`, never through Register's models; `Group` alone may be named, as the target of a relation. The records give a stay's or ownership's last day, so nobody else needs to know that the register stores the first day gone.
 
+`docs/adding-a-module.md` lists, for a new module, every one of these places it fills and the few shared files it must edit.
+
 ## Running the sites
 
 `docs/operations.md` (the runbook: deploys, backups, the scheduler, the settings in `.env`, the go-live checklist, what to do when something breaks), `docs/release-notes.md` (one-off steps for particular releases) and `docs/new-cpanel-account.md` (setting up a new hosting account). Rulings are listed in `docs/decisions.md`.

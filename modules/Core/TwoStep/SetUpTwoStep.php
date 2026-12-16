@@ -22,7 +22,11 @@ class SetUpTwoStep
      */
     public function confirm(Contact $contact, string $secret, string $code): ?array
     {
-        $codes = DB::transaction(function () use ($contact, $secret, $code) {
+        // Hashed before the transaction, so the audit trail's head lock is not held while bcrypt runs (#170).
+        $plain = $this->recoveryCodes->generate();
+        $hashes = $this->recoveryCodes->hash($plain);
+
+        $codes = DB::transaction(function () use ($contact, $secret, $code, $plain, $hashes) {
             Contact::query()->whereKey($contact->id)->lockForUpdate()->first();
             if (TwoStepLogin::currentFor($contact) !== null) {
                 throw new DomainException('Two-step log-in is already set up.');
@@ -37,10 +41,9 @@ class SetUpTwoStep
                 'confirmed_at' => now(),
                 'last_used_step' => $step,
             ]);
-            $codes = $this->recoveryCodes->generate();
-            $this->recoveryCodes->store($login, $codes);
+            $this->recoveryCodes->storeHashed($login, $hashes);
 
-            return $codes;
+            return $plain;
         });
 
         if ($codes !== null) {

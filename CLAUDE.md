@@ -21,6 +21,7 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 - `sail pest` runs the tests. Feature tests that render `@vite` need `sail npm run build` first (they need the manifest).
 - `sail npm run dev` runs Vite; `sail npm run build` builds assets.
 - `sail npm run typecheck` runs the TypeScript check. It must pass before you commit.
+- `sail npm run lint` runs ESLint and Prettier on `resources/ts/` (`sail npm run format` fixes the formatting); `sail npm test` runs the Vitest front-end tests. CI runs both.
 - `sail bin pint --dirty` formats the PHP files you changed; CI checks the PHP files a pull request changes with `pint --test`.
 - `sail bin phpstan analyse` runs Larastan (`phpstan.neon`). New code must pass; old findings sit in `phpstan-baseline.neon`, which may shrink but never grow. A module's `database/migrations` folder must be listed in `phpstan.neon`.
 - `sail artisan migrate:fresh --seed` rebuilds the local database with the seven starter access groups, seven made-up log-ins (`<group-key>@example.test`, one in each group; Finance Team's is also a system admin), and an accepted first version of the two settings policies (BMS Application, Work Contributions), in effect from 1 July 2016.
@@ -55,10 +56,22 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 13. **Never run DDL in a test** (`Schema::create` and the like). MariaDB commits the test's transaction when it does. The one exception is `Schema::create(...)->temporary()`, which does not commit.
 14. **Keep audited transactions short.** Every audited save locks the trail's one head row until the outermost transaction commits, so every other audited write on the site (log-ins included) waits meanwhile. Lock the business rows you need before the first audited save, keep files, mail and outside calls out of the transaction, and cut a batch (an import, a billing run) into transactions of a few hundred rows. A transaction that writes several audited rows and does nothing outside the database may retry a deadlock: `DB::transaction($work, 3)` (#170).
 15. **Released migrations are frozen.** Once a migration is listed in `tests/Support/released-migrations.sha256`, never edit, move or remove it: production will not run it again. Change the schema with a new migration, and append its line to the list when it is released (`CONTRIBUTING.md`).
+16. **Migrations run in timestamp order across all modules.** Laravel sorts every module's migrations together by file name. Make each with `sail artisan make:migration` and keep its real timestamp: never hand-number one, and never date it earlier than the newest existing file. A foreign key to another module's table sorts after the migration that creates it by timestamp, not by name; name the table (`constrained('lots')`). Migrations use the schema builder and `DB::table()` with the values written out, never a model or a module's class, which may change later; the one exception is `AddSettingToVersions`, which brings a new setting into the existing versions. `tests/Unit/Architecture/MigrationsTest.php` checks this (#138).
 
 ## Code layout
 
-Each module keeps its models, controllers, views, migrations and tests together, so people on different modules rarely touch the same files. Shared parts (log-ins, abilities and access groups, policies and their versions, audit trail) sit in their own area that every module uses. Each module lives in `modules/<Name>/` with these folders: `Models`, `Http/Controllers`, `Http/Middleware`, `Console`, `Mail`, `Policies`, `Settings`, `Seeders`, `database/migrations`, `database/factories`, `resources/views`, `routes/web.php` and `tests/{Unit,Feature}`. The namespace is `Modules\<Name>\` and views are used as `<name>::view`. Each module has one service provider, registered in `bootstrap/providers.php`; copy it from `modules/Core/CoreServiceProvider.php`. Do not invent a second layout.
+Each module keeps its models, controllers, views, migrations and tests together, so people on different modules rarely touch the same files. Shared parts (log-ins, abilities and access groups, policies and their versions, audit trail) sit in their own area that every module uses. Each module lives in `modules/<Name>/` with these folders: `Models`, `Http/Controllers`, `Http/Middleware`, `Console`, `Mail`, `Policies`, `Settings`, `Seeders`, `database/migrations`, `database/factories`, `resources/views`, `routes/web.php` and `tests/{Unit,Feature}`. The namespace is `Modules\<Name>\` and views are used as `<name>::view`. Each module has one service provider, registered in `bootstrap/providers.php`. Start a new module with `sail artisan bms:make-module <Name> <code>` and follow `docs/adding-a-module.md`. Do not invent a second layout.
+
+## Persistent names
+
+Ability keys, setting keys and tables sit in production rows and the audit trail; commands, addresses and route names sit in the crontab, bookmarks and links. None is renamed once released. Each module has a key (its folder name in lower case: `workhours`) and a short code declared in its `ModuleDefinition` (`code: 'wh'`; Core's and Register's code is their key). Core and Register own the shared nouns (contacts, lots, groups, `/me`, `/register`) and need no prefix but their own; every later module carries its code. `tests/Feature/Architecture/PersistentNamesTest.php` checks this, with today's older names listed as exceptions (#141).
+
+- **Ability keys:** `<verb>-<code>-<noun>`, such as `view-wh-periods`.
+- **Setting keys:** `<code>.<snake_case_name>`, such as `wh.rate_per_hour`, declared with the module's key.
+- **Tables:** `<code>_<plural_noun>`, such as `wh_entries`.
+- **Commands:** `<code>:<name>`, such as `wh:mint-periods`; Core's site-wide commands use `bms:`.
+- **Addresses:** under `/<kebab-case module name>/`, such as `/work-hours/periods`, including a module's forms shown on another module's page through a page slot.
+- **Route names:** `<code>.<name>`, such as `wh.periods.show`, if a route is named at all.
 
 ## Front end
 

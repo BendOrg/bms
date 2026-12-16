@@ -41,3 +41,101 @@ it('lists only migrations that sort after every earlier entry, so an older one i
 
     expect($names)->toBe($sorted);
 });
+
+/*
+ * Migration order (#138). Laravel runs every module's migrations in one list sorted by file name, so the
+ * timestamp at the front of the name is the order. CLAUDE.md, "Migrations", gives the rule; these check what
+ * can be checked.
+ */
+
+/** @return array<string, string> every migration file (path from the project root), by path, sorted by name */
+function allMigrations(): array
+{
+    $root = dirname(__DIR__, 3);
+    $out = [];
+    foreach ([...glob($root.'/database/migrations/*.php') ?: [], ...glob($root.'/modules/*/database/migrations/*.php') ?: []] as $file) {
+        $out[substr($file, strlen($root) + 1)] = basename($file);
+    }
+    asort($out, SORT_STRING);
+
+    return $out;
+}
+
+function migrationStamp(string $path): string
+{
+    return substr(basename($path), 0, 17);
+}
+
+it('names every migration with a make:migration timestamp, and no two share one', function () {
+    $stamps = [];
+    foreach (allMigrations() as $path => $name) {
+        expect(preg_match('/^\d{4}_\d{2}_\d{2}_\d{6}_[a-z0-9_]+\.php$/', $name))->toBe(1, "{$path}: a migration's name is its make:migration timestamp and a snake_case description.");
+        $stamps[migrationStamp($path)][] = $path;
+    }
+    $shared = array_filter($stamps, fn (array $paths) => count($paths) > 1);
+
+    expect($shared)->toBe([], 'Migrations that share a timestamp run in an order set by their names. Give each its own (sail artisan make:migration).');
+});
+
+it('puts every new migration after the newest released one', function () {
+    $released = array_keys(releasedMigrations());
+    $newest = max(array_map('migrationStamp', $released));
+    $early = [];
+    foreach (array_keys(allMigrations()) as $path) {
+        if (! in_array($path, $released, true) && migrationStamp($path) <= $newest) {
+            $early[] = $path;
+        }
+    }
+
+    expect($early)->toBe([], "These unreleased migrations sort before the newest released one ({$newest}), so a fresh database and production would run them in different orders. Make them again with sail artisan make:migration.");
+});
+
+it('creates a table before any migration points a foreign key at it', function () {
+    $createdIn = [];
+    foreach (array_keys(allMigrations()) as $path) {
+        preg_match_all("/Schema::create\(\s*'([a-z0-9_]+)'/", (string) file_get_contents(dirname(__DIR__, 3).'/'.$path), $m);
+        foreach ($m[1] as $table) {
+            $createdIn[$table] ??= $path;
+        }
+    }
+
+    $wrong = [];
+    foreach (array_keys(allMigrations()) as $path) {
+        $source = (string) file_get_contents(dirname(__DIR__, 3).'/'.$path);
+        if (preg_match('/->constrained\(\s*\)/', $source) === 1) {
+            $wrong[] = "{$path}: constrained() without a table; name the table so the order can be checked";
+        }
+        preg_match_all("/(?:->constrained|->on)\(\s*'([a-z0-9_]+)'/", $source, $m);
+        foreach (array_unique($m[1]) as $table) {
+            $target = $createdIn[$table] ?? null;
+            if ($target === null) {
+                $wrong[] = "{$path} -> {$table}: no migration creates it";
+            } elseif ($target !== $path && migrationStamp($target) >= migrationStamp($path)) {
+                $wrong[] = "{$path} -> {$table}: created later, in {$target}";
+            }
+        }
+    }
+
+    expect($wrong)->toBe([], 'A foreign key must sort after the migration that creates its table, by timestamp, not by name.');
+});
+
+/**
+ * The application's classes a migration may use. AddSettingToVersions is written to be run by a migration:
+ * it passes over a key that is no longer defined, so an old migration still runs on a fresh database.
+ */
+const MIGRATION_CLASSES_OPEN = ['Modules\\Core\\Policies\\AddSettingToVersions'];
+
+it('builds the schema with the schema and query builders, never with the application\'s classes', function () {
+    $found = [];
+    foreach (array_keys(allMigrations()) as $path) {
+        foreach (token_get_all((string) file_get_contents(dirname(__DIR__, 3).'/'.$path)) as $token) {
+            if (is_array($token) && in_array($token[0], [T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED], true)
+                && preg_match('/^\\\\?(Modules|App)\\\\|Eloquent\\\\Model$/', $token[1]) === 1
+                && ! in_array(ltrim($token[1], '\\'), MIGRATION_CLASSES_OPEN, true)) {
+                $found[] = "{$path}:{$token[2]} -> {$token[1]}";
+            }
+        }
+    }
+
+    expect($found)->toBe([], 'A migration that uses a model or a module service breaks when that class changes later. Use Schema:: and DB::table() with the values written out; a new setting goes into the versions with AddSettingToVersions.');
+});
