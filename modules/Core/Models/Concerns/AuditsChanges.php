@@ -126,7 +126,8 @@ trait AuditsChanges
     /** Whose personal text this record holds, for wiping it when they are removed. */
     public function auditPersonOwner(): ?int
     {
-        $id = $this->getAttribute('contact_id');
+        // Read raw: most records have no contact_id column, and a strict model throws on a column it lacks (#151).
+        $id = $this->getAttributes()['contact_id'] ?? null;
 
         return $id === null ? null : (int) $id;
     }

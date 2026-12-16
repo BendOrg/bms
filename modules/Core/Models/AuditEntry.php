@@ -2,6 +2,7 @@
 
 namespace Modules\Core\Models;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
@@ -36,8 +37,6 @@ class AuditEntry extends Model
     use RefusesBulkWrites;
 
     public $timestamps = false;
-
-    protected $guarded = [];
 
     protected function casts(): array
     {
@@ -84,14 +83,25 @@ class AuditEntry extends Model
     /** The text of one slot as the trail shows it; null when the entry has no such slot. */
     public function personalShown(string $slot): ?string
     {
-        return $this->personal->firstWhere('slot', $slot)?->shown();
+        return $this->personalTexts()->firstWhere('slot', $slot)?->shown();
+    }
+
+    /**
+     * The entry's personal texts: those a page eager-loaded (with('personal')), else read now for this
+     * one entry, as a test or a single entry's check reads them.
+     *
+     * @return Collection<int, AuditPersonal>
+     */
+    private function personalTexts(): Collection
+    {
+        return $this->loadMissing('personal')->personal;
     }
 
     /** @return array<string, string> */
     private function placeholders(): array
     {
         $map = [];
-        foreach ($this->personal as $text) {
+        foreach ($this->personalTexts() as $text) {
             $map['{'.$text->slot.'}'] = $text->shown();
         }
 

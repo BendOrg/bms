@@ -168,7 +168,7 @@ it('checks from a given seq onwards', function () {
 });
 
 it('refuses to update an entry', function () {
-    AuditEntry::first()->update(['summary' => 'changed']);
+    AuditEntry::first()->forceFill(['summary' => 'changed'])->save();
 })->throws(AuditTrailIsAppendOnly::class);
 
 it('refuses to save a changed entry', function () {

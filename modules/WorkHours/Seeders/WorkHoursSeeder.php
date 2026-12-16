@@ -7,7 +7,6 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Contact;
 use Modules\Core\Seeders\PolicySeeding;
-use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\Occupancy;
@@ -65,7 +64,7 @@ class WorkHoursSeeder extends Seeder
         $this->settings();
 
         $today = CarbonImmutable::now()->startOfDay();
-        $calendar = new PeriodCalendar(app(PolicySettings::class));
+        $calendar = app(PeriodCalendar::class);
         $current = $calendar->containing($today);
         // With no period before the current one, the made-up history starts with the current period.
         $previous = $calendar->previous($current);

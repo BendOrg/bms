@@ -394,7 +394,7 @@ it('offers the field and records the agent when the household\'s latest record i
     $this->get("/register/households/{$household->id}/move-in")->assertOk()->assertSee('name="household_agency"', false);
     $this->post("/register/households/{$household->id}/move-in", newPersonForm(['role' => 'tenant', 'moved_in' => '2027-02-01', 'household_agency' => (string) movingAgency('New Realty')->id]))
         ->assertSessionHasNoErrors();
-    expect($household->fresh()->agentOn('2027-02-01')->agency->organisation_name)->toBe('New Realty');
+    expect($household->fresh(['agents.agency'])->agentOn('2027-02-01')->agency->organisation_name)->toBe('New Realty');
 });
 
 it('refuses a household agent on move-in when a "none" record already has that date', function () {
@@ -416,7 +416,7 @@ it('records the household agent for a family move-in too', function () {
 
     $this->post("/register/households/{$household->id}/move-in", newPersonForm(['role' => 'family', 'moved_in' => '2027-02-01', 'household_agency' => (string) movingAgency('Family Realty')->id]))
         ->assertSessionHasNoErrors();
-    expect($household->fresh()->agentOn('2027-02-01')->agency->organisation_name)->toBe('Family Realty');
+    expect($household->fresh(['agents.agency'])->agentOn('2027-02-01')->agency->organisation_name)->toBe('Family Realty');
 });
 
 it('shows the role help on the lot page by click, tap or keyboard, not only on hover (#229)', function () {

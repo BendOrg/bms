@@ -83,8 +83,8 @@ it('ticks and unticks groups, withdrawing a left membership', function () {
     $keep = Group::factory()->create(['name' => 'Gardens']);
     $leave = Group::factory()->create(['name' => 'Compost']);
     $join = Group::factory()->create(['name' => 'Bees']);
-    $kept = GroupMembership::create(['contact_id' => $me->id, 'group_id' => $keep->id]);
-    $left = GroupMembership::create(['contact_id' => $me->id, 'group_id' => $leave->id]);
+    $kept = GroupMembership::forceCreate(['contact_id' => $me->id, 'group_id' => $keep->id]);
+    $left = GroupMembership::forceCreate(['contact_id' => $me->id, 'group_id' => $leave->id]);
     $base = ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => $user->email, 'groups_sent' => 1];
 
     $this->actingAs($user)->get('/me')->assertSee('Gardens')->assertSee('Compost')->assertSee('Bees');

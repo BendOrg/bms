@@ -50,8 +50,8 @@ it('makes a leaver a leaving user and takes them out of their groups and access 
     leavingSettings();
     $leaver = Contact::factory()->inGroup('convenors')->create();
     leaverStay($leaver, '2027-02-15');
-    $garden = GroupMembership::create(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create()->id]);
-    $finance = GroupMembership::create(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create()->id]);
+    $garden = GroupMembership::forceCreate(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create()->id]);
+    $finance = GroupMembership::forceCreate(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create()->id]);
 
     runLeavers();
 
@@ -208,7 +208,7 @@ it('changes nothing when it runs twice', function () {
     leavingSettings();
     $leaver = Contact::factory()->create();
     leaverStay($leaver, '2026-06-01');
-    GroupMembership::create(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create()->id]);
+    GroupMembership::forceCreate(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create()->id]);
 
     runLeavers();
     expect($leaver->fresh()->isLeavingUser())->toBeTrue()->and($leaver->fresh()->active)->toBeFalse();
@@ -233,7 +233,7 @@ it('waits the grace days after the last connected day before making a leaving us
     $mover = Contact::factory()->inGroup('convenors')->create();
     // Moved out on 8 March, last day 7 March; today is 10 March, within the seven days.
     leaverStay($mover, '2027-03-08');
-    $garden = GroupMembership::create(['contact_id' => $mover->id, 'group_id' => Group::factory()->create()->id]);
+    $garden = GroupMembership::forceCreate(['contact_id' => $mover->id, 'group_id' => Group::factory()->create()->id]);
 
     runLeavers();
 
@@ -372,7 +372,7 @@ it('gives a leaving user set by hand the day they left, and switches them off on
     leavingSettings();
     $handSet = Contact::factory()->leavingUser()->create();
     leaverStay($handSet, '2027-02-15');
-    $membership = GroupMembership::create(['contact_id' => $handSet->id, 'group_id' => Group::factory()->create()->id]);
+    $membership = GroupMembership::forceCreate(['contact_id' => $handSet->id, 'group_id' => Group::factory()->create()->id]);
 
     runLeavers();
 

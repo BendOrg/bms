@@ -18,8 +18,6 @@ class PeriodBill extends Model
 
     protected $table = 'wh_period_bills';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'workhours';
 
     /** A bill mark belongs to a period, not a person; its withdrawal reason is about the billing run. */

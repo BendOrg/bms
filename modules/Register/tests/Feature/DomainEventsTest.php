@@ -111,7 +111,7 @@ it('announces an ended ownership', function () {
 
 it('withdraws the group memberships of a contact withdrawn in Core, through the register\'s listener', function () {
     $person = Contact::factory()->withoutLogin()->create();
-    $m = GroupMembership::create(['contact_id' => $person->id, 'group_id' => Group::factory()->create()->id]);
+    $m = GroupMembership::forceCreate(['contact_id' => $person->id, 'group_id' => Group::factory()->create()->id]);
 
     $person->withdraw('Typed twice');
 

@@ -24,7 +24,7 @@ function twoStepResident(array $state = []): Contact
 function withTwoStep(Contact $c): string
 {
     $secret = (new Google2FA)->generateSecretKey(32);
-    TwoStepLogin::create(['contact_id' => $c->id, 'secret' => $secret, 'confirmed_at' => now()]);
+    TwoStepLogin::forceCreate(['contact_id' => $c->id, 'secret' => $secret, 'confirmed_at' => now()]);
 
     return $secret;
 }

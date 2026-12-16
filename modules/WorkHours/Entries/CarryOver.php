@@ -19,6 +19,7 @@ class CarryOver
     public function __construct(
         private readonly PolicySettings $settings,
         private readonly PeriodFactsReader $reader,
+        private readonly PeriodCalendar $calendar,
     ) {}
 
     /**
@@ -43,9 +44,7 @@ class CarryOver
      */
     public function choices(Period $worked): array
     {
-        $calendar = new PeriodCalendar($this->settings);
-
-        return array_values(array_filter([$calendar->previous($worked), $worked, $calendar->next($worked)]));
+        return array_values(array_filter([$this->calendar->previous($worked), $worked, $this->calendar->next($worked)]));
     }
 
     /**
@@ -55,7 +54,7 @@ class CarryOver
      */
     private function ownsVacantLotAwayFrom(int $personId, Period $worked, WorkHoursRules $rules): bool
     {
-        $facts = $this->reader->read($worked, new PeriodCalendar($this->settings));
+        $facts = $this->reader->read($worked, $this->calendar);
         $calculator = new ObligationCalculator($rules);
 
         foreach ($facts->lots as $lot) {

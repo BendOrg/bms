@@ -25,7 +25,7 @@ use Modules\WorkHours\Tasks\ProjectLists;
 
 class RecordController extends Controller
 {
-    public function create(Request $request, RecordingWindow $window, PolicySettings $settings, CarryOver $carryOver): View
+    public function create(Request $request, RecordingWindow $window, PolicySettings $settings, CarryOver $carryOver, PeriodCalendar $calendar): View
     {
         $user = $request->user();
         $forOthers = Gate::forUser($user)->allows('record-for-others');
@@ -34,7 +34,7 @@ class RecordController extends Controller
         abort_unless($forOthers || Gate::forUser($user)->allows('record-own-hours'), 403);
 
         $today = CarbonImmutable::now()->startOfDay();
-        $thisPeriod = (new PeriodCalendar($settings))->containing($today);
+        $thisPeriod = $calendar->containing($today);
         $rules = WorkHoursRules::forPeriod($thisPeriod, $settings);
 
         // Shown for the period of today's date; the date is chosen in the form, so the server

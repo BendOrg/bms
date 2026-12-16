@@ -62,7 +62,7 @@ class OwnerLookup
     public function count(Contact $owner): bool
     {
         $key = 'owner-lookup:'.$owner->id;
-        if (RateLimiter::tooManyAttempts($key, SecurityConfig::int('owner_lookups_per_day'))) {
+        if (RateLimiter::tooManyAttempts($key, SecurityConfig::intAt('register.owner_lookups_per_day'))) {
             return false;
         }
         RateLimiter::hit($key, self::DAY);

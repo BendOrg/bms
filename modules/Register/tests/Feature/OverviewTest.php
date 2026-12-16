@@ -111,7 +111,7 @@ it('counts the tiles', function () {
     $gone = Contact::factory()->create(['details_confirmed_at' => null]);
     Occupancy::factory()->create(['contact_id' => $gone->id, 'household_id' => $household->id, 'moved_out' => '2026-01-01']);
     $done = Occupancy::factory()->create(['moved_out' => '2026-01-01']);
-    FinalAccount::query()->create(['occupancy_id' => $done->id, 'raised_on' => '2026-01-02']);
+    FinalAccount::query()->forceCreate(['occupancy_id' => $done->id, 'raised_on' => '2026-01-02']);
 
     $tiles = $this->get('/register')->assertOk()->viewData('tiles');
 
