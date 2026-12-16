@@ -1,7 +1,9 @@
 <?php
 
+use App\Providers\AppServiceProvider;
 use Illuminate\Database\Eloquent\MassAssignmentException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Log;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AccessGroupAbility;
 use Modules\Core\Models\AccessGroupMember;
@@ -61,4 +63,24 @@ it('runs the models strict outside production', function () {
     expect(Model::preventsLazyLoading())->toBeTrue()
         ->and(Model::preventsSilentlyDiscardingAttributes())->toBeTrue()
         ->and(Model::preventsAccessingMissingAttributes())->toBeTrue();
+});
+
+it('logs a lazy load on staging instead of failing the page', function () {
+    $this->app->detectEnvironment(fn () => 'staging');
+    (new AppServiceProvider($this->app))->boot();
+    Log::spy();
+
+    try {
+        $group = AccessGroup::factory()->create();
+        AccessGroup::factory()->create();
+        $loaded = AccessGroup::query()->whereKey($group->id)->orWhere('id', '>', 0)->get();
+
+        expect(fn () => $loaded->first()->abilities)->not->toThrow(Throwable::class);
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $m) => str_contains($m, 'Lazy load of abilities'));
+    } finally {
+        Model::handleLazyLoadingViolationUsing(null);
+        Model::handleMissingAttributeViolationUsing(null);
+        Model::handleDiscardedAttributeViolationUsing(null);
+        $this->app->detectEnvironment(fn () => 'testing');
+    }
 });
