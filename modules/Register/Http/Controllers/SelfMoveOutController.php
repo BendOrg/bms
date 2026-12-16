@@ -12,7 +12,7 @@ use Modules\Core\Models\Contact;
 use Modules\Register\Http\Requests\MoveOutRules;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\OwnerChange;
-use Modules\Register\Register\Moves;
+use Modules\Register\Occupancy\Moves;
 
 /** A resident records the day they moved out of their own home. Every one is logged for the Admin Team. */
 class SelfMoveOutController extends Controller

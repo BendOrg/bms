@@ -49,9 +49,9 @@ it('computes the fingerprint exactly as specified', function () {
         2, $e->happened_at->format('Y-m-d H:i:s'), null, null, 'core', 'test', null, null, 'Second entry',
         ['a' => ['x' => 'ü/', 'y' => 2], 'b' => 1], ['a' => 3], $e->personal_digest,
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    $pairs = $e->personal()->orderBy('slot')->get()->map(fn ($p) => [$p->slot, $p->digest])->all();
+    $triples = $e->personal()->orderBy('slot')->get()->map(fn ($p) => [$p->slot, $p->contact_id, $p->digest])->all();
 
-    expect($e->personal_digest)->toBe(hash('sha256', json_encode($pairs)))
+    expect($e->personal_digest)->toBe(hash('sha256', json_encode($triples)))
         ->and($e->row_hash)->toBe(hash('sha256', $e->prev_hash."\n".$payload));
 });
 
@@ -64,6 +64,15 @@ it('keeps the fingerprint format of entries with and without personal text', fun
         ->toBe('6c7e19124192660ed568762309544aec524e0de5184ec9dd3582acf0d92edf97')
         ->and(AuditTrail::fingerprint($genesis, 2, '2026-12-16 10:00:00', null, 'wh', 'mint', null, null, 'Period minted', null, null, null))
         ->toBe('5ed865901b5ed0b6ee85c05e5078b7d9acfa10c3884fe075cbb26c41056eecde');
+});
+
+// Pinned when the owner of each slot came into the digest (#175), so a change to it shows here.
+it('keeps the personal digest format, owner included', function () {
+    expect(AuditTrail::personalDigest([
+        ['slot' => 'ip', 'contact_id' => null, 'digest' => str_repeat('b', 64)],
+        ['slot' => 'actor_name', 'contact_id' => '7', 'digest' => str_repeat('a', 64)],
+    ]))->toBe('32f1d224c95a8a2f87de2056ef20da6849b1e0b647d9aaf36cef2aefd2820680')
+        ->and(AuditTrail::personalDigest([]))->toBeNull();
 });
 
 it('detects a changed summary', function () {

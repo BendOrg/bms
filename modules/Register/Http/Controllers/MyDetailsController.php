@@ -17,11 +17,11 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Privacy\Removals;
 use Modules\Core\Support\BendDate;
+use Modules\Register\Contacts\GroupMemberships;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Register\GroupMemberships;
-use Modules\Register\Register\WhoLivesWhere;
+use Modules\Register\Occupancy\WhoLivesWhere;
 
 /**
  * What a resident sees of themselves: the welcome on first log-in and My details. People

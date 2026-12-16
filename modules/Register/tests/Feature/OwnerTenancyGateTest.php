@@ -9,7 +9,7 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\OwnerChange;
-use Modules\Register\Register\OwnerTenancies;
+use Modules\Register\Occupancy\OwnerTenancies;
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));

@@ -2,7 +2,7 @@
 @section('title', 'Audit trail')
 @section('content')
     <x-page-heading>Audit trail</x-page-heading>
-    <x-help class="mb-4">Every change in BMS is written here and never altered. Each time this page opens, BMS checks the entries written since the last check.
+    <x-help class="mb-4">Every change in BMS is written here. BMS never changes or removes an entry; only a confirmed data removal blanks the removed person's details in it. Each entry carries a fingerprint made from its content and the fingerprint of the entry before it. Each time this page opens, BMS checks the entries written since the last check: that none is missing and that each still matches its fingerprint. This shows the trail hangs together, not who wrote it: someone with access to the database could rewrite an entry and every fingerprint after it.
         @if ($wholeCheck === null)
             No check of the whole chain has run yet.
         @elseif ($wholeCheck['intact'])
@@ -15,6 +15,9 @@
         <p class="mb-4"><x-badge kind="signed" class="whitespace-normal break-all">{{ $line }}</x-badge></p>
     @else
         <p class="mb-4 rounded bg-error-surface px-3 py-2 text-sm font-medium text-error-ink">{{ $line }}</p>
+    @endif
+    @if ($wipes !== null)
+        <p class="mb-4 rounded bg-error-surface px-3 py-2 text-sm font-medium text-error-ink" data-wipes-without-removal>{{ $wipes }}</p>
     @endif
 
     <x-card tone="amber" padding="sm" class="mb-4"><form method="GET" action="{{ route('core.audit.index', [], false) }}" class="flex flex-wrap items-end gap-3 text-sm">

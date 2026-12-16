@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\PolicySignature;
-use Modules\Register\Register\PolicySignatures;
+use Modules\Register\Signatures\PolicySignatures;
 
 /**
  * The signature needs an existing version: pass policy_version_id, or the factory uses the first version

@@ -17,7 +17,7 @@ use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\PolicySignature;
-use Modules\Register\Register\Withdrawals;
+use Modules\Register\Occupancy\Withdrawals;
 
 /**
  * A lot's households: adding one, editing its label, and the date its electricity info pack was given

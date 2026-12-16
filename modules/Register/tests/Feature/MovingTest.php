@@ -8,8 +8,8 @@ use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\PolicySignature;
-use Modules\Register\Register\Moves;
-use Modules\Register\Register\WhoLivesWhere;
+use Modules\Register\Occupancy\Moves;
+use Modules\Register\Occupancy\WhoLivesWhere;
 use Tests\Support\PolicyFixture;
 
 function movingUser(string $level): Contact

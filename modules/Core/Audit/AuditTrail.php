@@ -26,8 +26,11 @@ use Modules\Core\Models\Contact;
  * Personal text (the actor's name, email and IP, people named in the summary,
  * personal before/after values) is kept in audit_personal, one row per slot, and
  * the entry holds {slot} where the text was. personal_digest = sha256(json_encode
- * of [slot, digest] pairs sorted by slot), digest = sha256(salt . value), so a
- * wiped value leaves every fingerprint as it was.
+ * of [slot, contact_id, digest] triples sorted by slot), digest = sha256(salt .
+ * value), so a wiped value leaves every fingerprint as it was, while moving a
+ * slot to another person (or giving it an owner, or taking one away) breaks it.
+ * The owner came into the digest on 17 Dec 2026, before go-live, with no older
+ * form kept (#175): a live trail must never change it without a versioned formula.
  *
  * Writers queue on the single audit_head row (locked by primary key), which
  * holds the last seq and fingerprint. The unique key on seq is a safety net.
@@ -250,22 +253,28 @@ class AuditTrail
     }
 
     /**
-     * The digest an entry's fingerprint covers for its personal text, null when it has none.
+     * The digest an entry's fingerprint covers for its personal text, null when it has none: the
+     * sha256 of the JSON list of [slot, contact_id, digest], sorted by slot. The owner is a JSON
+     * number or null, so a slot with no owner never reads like one owned by somebody (#175).
      *
-     * @param  array<string, string>  $digests  digest by slot
+     * @param  iterable<array{slot: string, contact_id: int|string|null, digest: string}>  $rows
      */
-    public static function personalDigest(array $digests): ?string
+    public static function personalDigest(iterable $rows): ?string
     {
-        if ($digests === []) {
+        $triples = [];
+        foreach ($rows as $row) {
+            $triples[(string) $row['slot']] = [
+                (string) $row['slot'],
+                $row['contact_id'] === null ? null : (int) $row['contact_id'],
+                (string) $row['digest'],
+            ];
+        }
+        if ($triples === []) {
             return null;
         }
-        ksort($digests, SORT_STRING);
-        $pairs = [];
-        foreach ($digests as $slot => $digest) {
-            $pairs[] = [(string) $slot, $digest];
-        }
+        ksort($triples, SORT_STRING);
 
-        return hash('sha256', json_encode($pairs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        return hash('sha256', json_encode(array_values($triples), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
     }
 
     /**
@@ -335,7 +344,7 @@ class AuditTrail
      */
     private static function append(array $fields, array $personal): AuditEntry
     {
-        $fields['personal_digest'] = self::personalDigest(array_column($personal, 'digest', 'slot'));
+        $fields['personal_digest'] = self::personalDigest($personal);
 
         return DB::transaction(function () use ($fields, $personal) {
             // Inside batch() the head is already locked and kept in memory.

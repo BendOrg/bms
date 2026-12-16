@@ -1,6 +1,6 @@
 <?php
 
-namespace Modules\Register\Register;
+namespace Modules\Register\Occupancy;
 
 use Closure;
 use Illuminate\Database\Eloquent\Builder;

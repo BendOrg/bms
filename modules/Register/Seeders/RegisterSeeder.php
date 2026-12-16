@@ -20,7 +20,7 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\PolicySignature;
-use Modules\Register\Register\PolicySignatures;
+use Modules\Register\Signatures\PolicySignatures;
 use RuntimeException;
 
 /**
@@ -58,8 +58,14 @@ class RegisterSeeder extends Seeder
 
         $password = CoreSeeder::seedPassword();
         $neighbours = [];
-        for ($i = 0; $i < 20; $i++) {
-            $neighbours[] = $this->residentLogin(fake()->firstName(), fake()->lastName(), fake()->unique()->userName().'@example.test', $password);
+        // Fixed made-up names, not Faker: Faker is a dev package, and staging installs without those.
+        $first = ['Ada', 'Ben', 'Cleo', 'Dev', 'Esme', 'Finn', 'Gia', 'Hugo', 'Ines', 'Jai',
+            'Kira', 'Leo', 'Mina', 'Ned', 'Oona', 'Pip', 'Quin', 'Rosa', 'Sol', 'Tess'];
+        $last = ['Ashdown', 'Birchley', 'Coldwell', 'Dunmore', 'Eldridge', 'Fernhill', 'Greystone', 'Hollins', 'Ivybank', 'Juniper',
+            'Kestrel', 'Larkspur', 'Millbrook', 'Northcote', 'Oakhurst', 'Pinewood', 'Quarry', 'Redfern', 'Stillwater', 'Thornby'];
+        foreach ($first as $i => $firstName) {
+            $email = strtolower($firstName.'.'.$last[$i]).'@example.test';
+            $neighbours[] = $this->residentLogin($firstName, $last[$i], $email, $password);
         }
         $users = Contact::query()->orderBy('id')->get()->keyBy('email');
 
@@ -160,6 +166,8 @@ class RegisterSeeder extends Seeder
         $this->owns($lots['23'], $recent, '2021-05-01');
         $account = new FinalAccount;
         $account->occupancy_id = $recentStay->id;
+        // They lived alone there, so they received the household's bills (#191).
+        $account->recipient_contact_id = $recent->id;
         $account->raised_on = '2026-11-16';
         $account->save();
 

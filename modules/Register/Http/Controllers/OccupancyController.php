@@ -14,8 +14,8 @@ use Modules\Core\Models\Contact;
 use Modules\Register\Http\Requests\MoveOutRules;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Register\Agencies;
-use Modules\Register\Register\Moves;
+use Modules\Register\Occupancy\Agencies;
+use Modules\Register\Occupancy\Moves;
 
 /** Moving a resident into a household and out again, and which resident receives its bills (edit-register). */
 class OccupancyController extends Controller

@@ -1,6 +1,6 @@
 <?php
 
-namespace Modules\Register\Register;
+namespace Modules\Register\Signatures;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;

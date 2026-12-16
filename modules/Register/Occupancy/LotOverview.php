@@ -1,6 +1,6 @@
 <?php
 
-namespace Modules\Register\Register;
+namespace Modules\Register\Occupancy;
 
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -10,6 +10,7 @@ use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Signatures\PolicySignatures;
 
 /** What the overview page shows: a row per lot as it stands on a day, the search over those rows, and the tiles. */
 class LotOverview

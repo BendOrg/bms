@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Support\BendDate;
 use Modules\Register\Models\Household;
-use Modules\Register\Register\WhoLivesWhere;
+use Modules\Register\Occupancy\WhoLivesWhere;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Today's residents of every current household as a CSV file, for whoever may view the contacts (view-contacts). */
