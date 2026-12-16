@@ -15,6 +15,7 @@ use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
+use Modules\WorkHours\Obligations\CarryOverRule;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\WorkHoursRules;
 
@@ -35,7 +36,7 @@ class RecordController extends Controller
         // Shown for the period of today's date; the date is chosen in the form, so the server
         // checks the choice again against the period of the date given and the person it counts for.
         // Someone recording for others sees it whenever carry-over is not off.
-        $showCarry = ($forOthers && $rules->carryOver !== 'none')
+        $showCarry = ($forOthers && $rules->carryOver !== CarryOverRule::None)
             || $carryOver->allowed($person->id, $thisPeriod);
         // A period closed for recording is not offered (#200).
         $carryChoices = $showCarry

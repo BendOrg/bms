@@ -22,7 +22,7 @@ class BilledPeriods
     /** The current billing mark of the period, if any. */
     public function current(Period $period): ?PeriodBill
     {
-        return PeriodBill::query()->current()->whereDate('period_start', $period->key())->latest('id')->first();
+        return PeriodBill::query()->current()->where('period_start', $period->key())->latest('id')->first();
     }
 
     /**
@@ -41,7 +41,7 @@ class BilledPeriods
 
         return DB::transaction(function () use ($by, $period, $lines) {
             // Lock the period's marks, so two clicks cannot both mark it.
-            if (PeriodBill::query()->current()->whereDate('period_start', $period->key())->lockForUpdate()->exists()) {
+            if (PeriodBill::query()->current()->where('period_start', $period->key())->lockForUpdate()->exists()) {
                 throw ValidationException::withMessages(['bill' => 'This period is already marked billed.']);
             }
 
@@ -74,8 +74,8 @@ class BilledPeriods
     public function billedOn(CarbonImmutable $date): ?PeriodBill
     {
         return PeriodBill::query()->current()
-            ->whereDate('period_start', '<=', $date->toDateString())
-            ->whereDate('period_end', '>=', $date->toDateString())
+            ->where('period_start', '<=', $date->toDateString())
+            ->where('period_end', '>=', $date->toDateString())
             ->first();
     }
 
@@ -83,8 +83,8 @@ class BilledPeriods
     public function billedWithin(CarbonImmutable $from, ?CarbonImmutable $to): ?PeriodBill
     {
         return PeriodBill::query()->current()
-            ->whereDate('period_end', '>=', $from->toDateString())
-            ->when($to !== null, fn ($q) => $q->whereDate('period_start', '<=', $to->toDateString()))
+            ->where('period_end', '>=', $from->toDateString())
+            ->when($to !== null, fn ($q) => $q->where('period_start', '<=', $to->toDateString()))
             ->orderBy('period_start')
             ->first();
     }

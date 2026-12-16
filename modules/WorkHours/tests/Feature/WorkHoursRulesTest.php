@@ -5,8 +5,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
+use Modules\WorkHours\Obligations\BillTo;
+use Modules\WorkHours\Obligations\CarryOverRule;
+use Modules\WorkHours\Obligations\OrgBilling;
+use Modules\WorkHours\Obligations\OrgPassOn;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
+use Modules\WorkHours\Obligations\UnknownSettingValue;
 use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\Reports\SettingsInForce;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -70,12 +75,12 @@ it('reads every rule and splits the roles', function () {
         ->and($r->rolesOwing)->toBe(['owner', 'tenant', 'member'])
         ->and($r->cutoffDays)->toBe(14)
         ->and($r->maxHoursPerDay)->toBe(12.0)
-        ->and($r->carryOver)->toBe('none')
+        ->and($r->carryOver)->toBe(CarryOverRule::None)
         ->and($r->householdOffset)->toBeTrue()
-        ->and($r->billTo)->toBe('lot_owner')
-        ->and($r->orgBilling)->toBe('shortfall')
+        ->and($r->billTo)->toBe(BillTo::LotOwner)
+        ->and($r->orgBilling)->toBe(OrgBilling::Shortfall)
         ->and($r->orgRate)->toBe(40.5)
-        ->and($r->orgPassOn)->toBe('worked')
+        ->and($r->orgPassOn)->toBe(OrgPassOn::Worked)
         ->and($r->orgPassOnTo)->toBe('the group')
         ->and($r->billingOn)->toBeFalse()
         ->and($r->altCurrencyName)->toBe('Sapphs');
@@ -136,4 +141,12 @@ it('shows a version holding the retired age settings on its policy page, without
         ->assertOk()
         ->assertDontSee('Age at which hours are owed')
         ->assertDontSee('wh.adult_age');
+});
+
+it('stops when the rules are read, naming the setting, on an unknown choice (#205)', function () {
+    allRulesLines(['wh.bill_to']);
+    rulesLine('wh.bill_to', 'the neighbours');
+
+    expect(fn () => WorkHoursRules::forPeriod(periodStarting('2027-01-01'), app(PolicySettings::class)))
+        ->toThrow(UnknownSettingValue::class, "Unknown value 'the neighbours' for the policy setting 'wh.bill_to'.");
 });

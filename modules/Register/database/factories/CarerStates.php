@@ -19,7 +19,6 @@ final class CarerStates
             /** @var ContactFactory $this */
             return $this->withoutLogin()->state(fn (array $attributes) => [
                 'email' => null,
-                'email_verified_at' => null,
             ])->caredForBy($carer, '2018-01-01');
         });
 

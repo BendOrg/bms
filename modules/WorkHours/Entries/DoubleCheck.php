@@ -31,7 +31,7 @@ class DoubleCheck
             ->whereNull('withdrawn_at')
             ->where('credit_contact_id', $creditId)
             ->where('task_id', $taskId)
-            ->whereDate('work_date', $date->toDateString())
+            ->where('work_date', $date->toDateString())
             ->with('paperSheet')
             ->orderBy('id')
             ->get();
@@ -89,7 +89,7 @@ class DoubleCheck
         return (float) Entry::query()
             ->whereNull('withdrawn_at')
             ->where('worker_contact_id', $workerId)
-            ->whereDate('work_date', $date->toDateString())
+            ->where('work_date', $date->toDateString())
             ->sum('hours');
     }
 

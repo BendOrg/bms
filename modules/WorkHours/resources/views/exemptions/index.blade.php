@@ -70,6 +70,7 @@
                 @endforeach
             </tbody>
         </x-table>
+        <div class="mt-4">{{ $exemptions->links() }}</div>
         @can('manage-exemptions')
             <p class="mt-2 text-sm text-bend-soft">When withdrawing, say what was wrong with the entry, never the reason for the exemption.</p>
         @endcan

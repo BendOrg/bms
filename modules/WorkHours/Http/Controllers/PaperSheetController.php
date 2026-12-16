@@ -5,6 +5,7 @@ namespace Modules\WorkHours\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -41,7 +42,7 @@ class PaperSheetController extends Controller
             ->withSum(['entries as entered_hours' => fn ($query) => $query->whereNull('withdrawn_at')], 'hours')
             ->orderByDesc('received_date')
             ->orderByDesc('id')
-            ->get();
+            ->paginate(50);
 
         return view('workhours::paper.index', [
             'sheets' => $sheets,
@@ -79,27 +80,35 @@ class PaperSheetController extends Controller
         $scan = $request->file('scan');
         $path = $scan !== null ? $scan->store('workhours/paper-sheets', 'local') : null;
 
+        // The year's sheets are locked and the next number taken; two saves at once can still meet on
+        // the gap lock (a deadlock, retried) or the unique ref (tried once more, with the next number) (#210).
+        $log = fn () => DB::transaction(function () use ($request, $data, $path) {
+            $year = substr($data['received_date'], 0, 4);
+            $prefix = 'P-'.$year.'-';
+            // Locks the year's sheets (and the gap after them) so two saves cannot take the same number.
+            $last = PaperSheet::query()->where('ref', 'like', $prefix.'%')->lockForUpdate()->pluck('ref')
+                ->map(fn (string $ref) => (int) substr($ref, strlen($prefix)))
+                ->max() ?? 0;
+
+            $sheet = new PaperSheet;
+            $sheet->ref = $prefix.str_pad((string) ($last + 1), 3, '0', STR_PAD_LEFT);
+            $sheet->contact_id = (int) $data['contact_id'];
+            $sheet->received_date = $data['received_date'];
+            $sheet->received_by = $request->user()->id;
+            $sheet->hours_on_sheet = (float) $data['hours_on_sheet'];
+            $sheet->status = 'to_enter';
+            $sheet->scan_path = $path;
+            $sheet->save();
+
+            return $sheet;
+        }, 2);
+
         try {
-            $sheet = DB::transaction(function () use ($request, $data, $path) {
-                $year = substr($data['received_date'], 0, 4);
-                $prefix = 'P-'.$year.'-';
-                // Locks the year's sheets (and the gap after them) so two saves cannot take the same number.
-                $last = PaperSheet::query()->where('ref', 'like', $prefix.'%')->lockForUpdate()->pluck('ref')
-                    ->map(fn (string $ref) => (int) substr($ref, strlen($prefix)))
-                    ->max() ?? 0;
-
-                $sheet = new PaperSheet;
-                $sheet->ref = $prefix.str_pad((string) ($last + 1), 3, '0', STR_PAD_LEFT);
-                $sheet->contact_id = (int) $data['contact_id'];
-                $sheet->received_date = $data['received_date'];
-                $sheet->received_by = $request->user()->id;
-                $sheet->hours_on_sheet = (float) $data['hours_on_sheet'];
-                $sheet->status = 'to_enter';
-                $sheet->scan_path = $path;
-                $sheet->save();
-
-                return $sheet;
-            });
+            try {
+                $sheet = $log();
+            } catch (UniqueConstraintViolationException) {
+                $sheet = $log();
+            }
         } catch (Throwable $e) {
             if ($path !== null) {
                 Storage::disk('local')->delete($path);
@@ -171,26 +180,31 @@ class PaperSheetController extends Controller
     {
         Gate::authorize('manage-paper-sheets');
 
-        if ($sheet->withdrawn_at !== null || $sheet->status !== 'to_enter') {
-            throw ValidationException::withMessages(['difference_reason' => 'This sheet is already checked.']);
-        }
+        // The sheet row is locked, as RecordEntry locks it to add a line, so no line can slip in
+        // between reading the entered total and marking the sheet entered (#210).
+        DB::transaction(function () use ($request, $sheet) {
+            $locked = PaperSheet::query()->lockForUpdate()->findOrFail($sheet->id);
+            if ($locked->withdrawn_at !== null || $locked->status !== 'to_enter') {
+                throw ValidationException::withMessages(['difference_reason' => 'This sheet is already checked.']);
+            }
 
-        $entered = self::enteredTotal($sheet);
-        $differs = round($entered, 2) !== round((float) $sheet->hours_on_sheet, 2);
-        $data = $request->validate(
-            ['difference_reason' => [$differs ? 'required' : 'nullable', 'string', 'max:255']],
-            [
-                'difference_reason.required' => 'The lines add up to '.RecordEntry::number($entered).' hours, not the '.RecordEntry::number((float) $sheet->hours_on_sheet).' written on the sheet. Say why.',
-                'difference_reason.max' => 'Keep the reason to 255 characters.',
-            ],
-        );
-        $reason = trim((string) ($data['difference_reason'] ?? ''));
+            $entered = self::enteredTotal($locked);
+            $differs = round($entered, 2) !== round((float) $locked->hours_on_sheet, 2);
+            $data = $request->validate(
+                ['difference_reason' => [$differs ? 'required' : 'nullable', 'string', 'max:255']],
+                [
+                    'difference_reason.required' => 'The lines add up to '.RecordEntry::number($entered).' hours, not the '.RecordEntry::number((float) $locked->hours_on_sheet).' written on the sheet. Say why.',
+                    'difference_reason.max' => 'Keep the reason to 255 characters.',
+                ],
+            );
+            $reason = trim((string) ($data['difference_reason'] ?? ''));
 
-        $sheet->status = 'entered';
-        $sheet->checked_by = $request->user()->id;
-        $sheet->checked_at = now();
-        $sheet->difference_reason = $differs && $reason !== '' ? $reason : null;
-        $sheet->save();
+            $locked->status = 'entered';
+            $locked->checked_by = $request->user()->id;
+            $locked->checked_at = now();
+            $locked->difference_reason = $differs && $reason !== '' ? $reason : null;
+            $locked->save();
+        });
 
         return redirect('/work-hours/paper/'.$sheet->id)->with('status', 'Sheet '.$sheet->ref.' is checked and entered.');
     }

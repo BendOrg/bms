@@ -2,16 +2,32 @@
 
 namespace Modules\WorkHours\Mail;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Queue\SerializesModels;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Models\Task;
 
 /** Tells someone with hours on a task that the group declined it, saying whose hours they were. */
 class TaskDeclined extends Mailable
 {
+    use SerializesModels;
+
+    /** @var Collection<int, Contact> */
+    public Collection $workedFor;
+
+    /** @var Collection<int, Contact> */
+    public Collection $lookedAfter;
+
+    /** @var Collection<int, Contact> */
+    public Collection $pages;
+
     /**
+     * The people are kept as model collections, so a queued mail holds their ids and not their
+     * names and addresses (#204).
+     *
      * @param  bool  $own  hours on the task count for the reader
      * @param  list<Contact>  $workedFor  people the reader's hours on it counted for
      * @param  list<Contact>  $lookedAfter  people the reader looks after who have hours on it
@@ -20,11 +36,14 @@ class TaskDeclined extends Mailable
     public function __construct(
         public Task $task,
         public bool $own = true,
-        public array $workedFor = [],
-        public array $lookedAfter = [],
-        public array $pages = [],
+        array $workedFor = [],
+        array $lookedAfter = [],
+        array $pages = [],
     ) {
         $task->loadMissing('project.group');
+        $this->workedFor = new Collection($workedFor);
+        $this->lookedAfter = new Collection($lookedAfter);
+        $this->pages = new Collection($pages);
     }
 
     public function envelope(): Envelope
@@ -34,7 +53,7 @@ class TaskDeclined extends Mailable
 
     public function content(): Content
     {
-        $names = fn (array $people) => self::list(array_map(fn (Contact $person) => $person->name, $people));
+        $names = fn (Collection $people) => self::list($people->map(fn (Contact $person) => $person->name)->all());
 
         return new Content(markdown: 'workhours::mail.task-declined', with: [
             'taskName' => $this->task->name,
@@ -42,10 +61,10 @@ class TaskDeclined extends Mailable
             'project' => $this->task->project->name,
             'note' => (string) $this->task->note,
             'workedForNames' => $names($this->workedFor),
-            'workedForOne' => count($this->workedFor) === 1,
+            'workedForOne' => $this->workedFor->count() === 1,
             'lookedAfterNames' => $names($this->lookedAfter),
             'myUrl' => url('/work-hours'),
-            'hoursPages' => array_map(fn (Contact $person) => ['name' => $person->name, 'url' => url('/work-hours?person='.$person->id)], $this->pages),
+            'hoursPages' => $this->pages->map(fn (Contact $person) => ['name' => $person->name, 'url' => url('/work-hours?person='.$person->id)])->all(),
         ]);
     }
 

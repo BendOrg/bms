@@ -145,6 +145,29 @@ it('does not allow an owner whose lot is lived in all period', function () {
     expect(app(CarryOver::class)->allowed($person->id, coPeriod()))->toBeFalse();
 });
 
+it('follows the calculator\'s owner rule: the owner on the last day, not one who sold during the period (#209)', function () {
+    RulesFixture::save(['wh.carry_over' => 'vacant_nonresident'], '2026-06-01');
+    [, $seller, $lot] = coVacantOwner();
+    LotOwner::query()->where('contact_id', $seller->id)->sole()->forceFill(['owned_to' => '2027-03-01'])->save();
+    [, $buyer] = coResident('Buyer');
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $buyer->id, 'owned_from' => '2027-03-01']);
+    $carryOver = app(CarryOver::class);
+
+    expect($carryOver->allowed($seller->id, coPeriod()))->toBeFalse()
+        ->and($carryOver->allowed($buyer->id, coPeriod()))->toBeTrue();
+});
+
+it('follows wh.vacant_lot_owners_owing: with one, only the owner who receives the invoice (#209)', function () {
+    RulesFixture::save(['wh.carry_over' => 'vacant_nonresident', 'wh.vacant_lot_owners_owing' => 'one'], '2026-06-01');
+    [, $owner, $lot] = coVacantOwner();
+    [, $partner] = coResident('Partner');
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $partner->id, 'owned_from' => '2016-01-01', 'receives_invoice' => false]);
+    $carryOver = app(CarryOver::class);
+
+    expect($carryOver->allowed($owner->id, coPeriod()))->toBeTrue()
+        ->and($carryOver->allowed($partner->id, coPeriod()))->toBeFalse();
+});
+
 it('lets nobody choose when the setting says none', function () {
     [, $tenant] = coTenant();
     [, $owner] = coVacantOwner();

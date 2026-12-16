@@ -9,16 +9,22 @@ use Modules\WorkHours\Obligations\Facts\LotFact;
  */
 final readonly class LotLine
 {
+    /** The "bill to" words for people to read (the payer's name, 'each person' and so on); code branches on $mode. */
+    public string $billTo;
+
     /**
-     * @param  string  $kind  residents, vacant or organisation
-     * @param  string  $billTo  the payer's name, 'each person' or 'not billed'
+     * @param  BillMode  $mode  how the lot's line is billed
+     * @param  ?string  $payerName  the payer's name when $mode is BillMode::Payer, otherwise null
      * @param  list<PersonLine>  $people
      * @param  list<string>  $notes
+     * @param  array<int, string>  $householdPayers  who receives each household's bills, by household id (0: the vacant-lot owner), when each household is billed
+     * @param  ?string  $payerCurrency  the currency the billed owner pays in (Dollars, the alternative's name or 'not recorded'); null when residents are billed
      */
     public function __construct(
         public LotFact $lot,
-        public string $kind,
-        public string $billTo,
+        public LotKind $kind,
+        public BillMode $mode,
+        public ?string $payerName,
         public ?int $payerPersonId,
         public array $people,
         public float $owed,
@@ -28,9 +34,9 @@ final readonly class LotLine
         public float $passOn,
         public string $passOnTo,
         public array $notes,
-        /** @var array<int, string> who receives each household's bills, by household id, when each household is billed */
         public array $householdPayers = [],
-        /** The currency the billed owner pays in (Dollars, the alternative's name or 'not recorded'); null when residents are billed. */
         public ?string $payerCurrency = null,
-    ) {}
+    ) {
+        $this->billTo = $mode->label($payerName);
+    }
 }

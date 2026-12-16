@@ -7,20 +7,19 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
-use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Group;
 use Modules\WorkHours\Entries\RecordEntry;
-use Modules\WorkHours\Obligations\BilledPeriods;
 use Modules\WorkHours\Mail\BoardJobClaimed;
+use Modules\WorkHours\Mail\SendWorkHoursMail;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Obligations\BilledPeriods;
 use Modules\WorkHours\Tasks\TaskNotifier;
 use Throwable;
 
@@ -299,17 +298,18 @@ class BoardJobs
         $job->loadMissing('task.project.group');
 
         foreach ($this->notifier->recipients($job->task->project->group, $by) as $user) {
-            try {
-                Mail::to($user)->send(new BoardJobClaimed($job));
-            } catch (Throwable $e) {
-                AuditTrail::record('workhours', 'board_mail_failed', 'Board claim mail to {email} about job #'.$job->id.' failed ('.$e::class.').', $job,
-                    personal: AuditTrail::contactEmailSlot($user));
-            }
+            SendWorkHoursMail::dispatch($user, new BoardJobClaimed($job), $job, 'board_mail_failed', 'Board claim mail to {email} about job #'.$job->id.' failed');
         }
     }
 
+    /**
+     * The group's open "General jobs" project, made on first use. Called inside the posting's
+     * transaction; the group row is locked first, so two first postings cannot each make one (#210).
+     */
     private function generalJobs(Group $g): Project
     {
+        Group::query()->whereKey($g->id)->lockForUpdate()->first(['id']);
+
         $project = Project::query()
             ->where('group_id', $g->id)
             ->where('name', self::GENERAL)
