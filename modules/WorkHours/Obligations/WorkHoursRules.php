@@ -9,6 +9,8 @@ use Modules\Core\Settings\VersionValues;
 
 /**
  * Every rule value of the Work Contributions Policy version a period runs under. Nothing is defaulted.
+ * The choice settings are parsed into enums here, once, so an unknown value stops when the rules are
+ * read, with the setting's name, and not deep in a calculation (#205).
  */
 final readonly class WorkHoursRules
 {
@@ -18,22 +20,36 @@ final readonly class WorkHoursRules
     public function __construct(
         public float $hoursPerPeriod,
         public float $hoursPerVacantLotPeriod,
-        public string $vacantLotOwnersOwing,
+        public VacantLotOwners $vacantLotOwnersOwing,
         public float $ratePerHour,
         public array $rolesOwing,
         public ?int $cutoffDays,
         public float $maxHoursPerDay,
-        public string $carryOver,
+        public CarryOverRule $carryOver,
         public bool $householdOffset,
-        public string $billTo,
-        public string $orgBilling,
+        public BillTo $billTo,
+        public OrgBilling $orgBilling,
         public ?float $orgRate,
-        public string $orgPassOn,
+        public OrgPassOn $orgPassOn,
         public string $orgPassOnTo,
         public bool $billingOn,
         /** Null when no setting is in force or it is blank: only a bill paid in the alternative currency needs it. */
         public ?string $altCurrencyName,
     ) {}
+
+    /**
+     * A choice setting's value as its enum; an unknown value stops with the setting's name.
+     *
+     * @template T of \BackedEnum
+     *
+     * @param  class-string<T>  $enum
+     * @return T
+     */
+    public static function choice(string $enum, string $key, string $value): \BackedEnum
+    {
+        return $enum::tryFrom(trim($value))
+            ?? throw UnknownSettingValue::of($key, trim($value));
+    }
 
     private static function optionalText(VersionValues $v, string $key): ?string
     {
@@ -68,17 +84,17 @@ final readonly class WorkHoursRules
         return new self(
             hoursPerPeriod: $v->number('wh.hours_per_period'),
             hoursPerVacantLotPeriod: $v->number('wh.hours_per_vacant_lot_period'),
-            vacantLotOwnersOwing: trim($v->get('wh.vacant_lot_owners_owing')),
+            vacantLotOwnersOwing: self::choice(VacantLotOwners::class, 'wh.vacant_lot_owners_owing', $v->get('wh.vacant_lot_owners_owing')),
             ratePerHour: $v->number('wh.rate_per_hour'),
             rolesOwing: $roles,
             cutoffDays: $optionalInt('wh.cutoff_days'),
             maxHoursPerDay: $v->number('wh.max_hours_per_day'),
-            carryOver: trim($v->get('wh.carry_over')),
+            carryOver: self::choice(CarryOverRule::class, 'wh.carry_over', $v->get('wh.carry_over')),
             householdOffset: $v->yes('wh.household_offset'),
-            billTo: trim($v->get('wh.bill_to')),
-            orgBilling: trim($v->get('wh.org_billing')),
+            billTo: self::choice(BillTo::class, 'wh.bill_to', $v->get('wh.bill_to')),
+            orgBilling: self::choice(OrgBilling::class, 'wh.org_billing', $v->get('wh.org_billing')),
             orgRate: trim($v->get('wh.org_rate')) === '' ? null : $v->number('wh.org_rate'),
-            orgPassOn: trim($v->get('wh.org_passon')),
+            orgPassOn: self::choice(OrgPassOn::class, 'wh.org_passon', $v->get('wh.org_passon')),
             orgPassOnTo: trim($v->get('wh.org_passon_to')),
             billingOn: $v->yes('wh.billing_on'),
             altCurrencyName: self::optionalText($v, 'wh.alt_currency_name'),

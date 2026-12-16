@@ -13,7 +13,7 @@ final class SettingsInForce
     public static function for(WorkHoursRules $r): array
     {
         $yes = fn (bool $on): string => $on ? 'Yes' : 'No';
-        $words = fn (string $value): string => str_replace('_', ' ', $value);
+        $words = fn (\BackedEnum $choice): string => str_replace('_', ' ', (string) $choice->value);
         $number = fn (float $value): string => rtrim(rtrim(number_format($value, 2, '.', ''), '0'), '.');
         $money = fn (float $value): string => '$'.number_format($value, 2);
 

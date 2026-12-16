@@ -57,7 +57,7 @@
                     <td class="whitespace-nowrap font-semibold">Lot {{ $line->lot->lotNo }}</td>
                     <td>
                         @if ($line->people === [])
-                            <span class="text-bend-soft">{{ $line->kind === 'organisation' ? 'Owned by an organisation' : 'Nobody' }}</span>
+                            <span class="text-bend-soft">{{ $line->kind === \Modules\WorkHours\Obligations\LotKind::Organisation ? 'Owned by an organisation' : 'Nobody' }}</span>
                         @endif
                         @foreach ($line->people as $person)
                             <p>
@@ -79,7 +79,7 @@
                         <td class="text-right tabular-nums">{{ $line->amount > 0 ? $money($line->amount) : '' }}</td>
                         <td>
                             {{ $line->billTo }}
-                            @if ($line->payerCurrency !== null && $line->amount > 0 && $line->billTo !== 'each household')
+                            @if ($line->payerCurrency !== null && $line->amount > 0 && $line->mode !== \Modules\WorkHours\Obligations\BillMode::EachHousehold)
                                 <p class="text-xs text-bend-soft">pays in {{ $line->payerCurrency }}</p>
                             @endif
                         </td>

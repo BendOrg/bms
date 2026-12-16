@@ -55,4 +55,5 @@
     @empty
         <p class="text-sm text-bend-soft">You have not taken any jobs. Have a look at the <a href="/work-hours/board">job board</a>.</p>
     @endforelse
+    <div class="mt-4 max-w-3xl">{{ $jobs->links() }}</div>
 @endsection

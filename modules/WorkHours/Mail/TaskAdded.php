@@ -5,11 +5,14 @@ namespace Modules\WorkHours\Mail;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Queue\SerializesModels;
 use Modules\WorkHours\Models\Task;
 
 /** Tells a convenor that someone added a task to their group's list, or posted a job on its job board. */
 class TaskAdded extends Mailable
 {
+    use SerializesModels;
+
     public function __construct(public Task $task)
     {
         $task->loadMissing('project.group', 'addedBy', 'boardJob');

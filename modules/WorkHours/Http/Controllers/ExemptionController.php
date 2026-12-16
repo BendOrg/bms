@@ -19,7 +19,7 @@ class ExemptionController extends Controller
         Gate::authorize('view-exemptions');
 
         return view('workhours::exemptions.index', [
-            'exemptions' => Exemption::query()->with('contact')->orderByRaw('withdrawn_at is not null')->orderByDesc('from_date')->orderByDesc('id')->get(),
+            'exemptions' => Exemption::query()->with('contact')->orderByRaw('withdrawn_at is not null')->orderByDesc('from_date')->orderByDesc('id')->paginate(50),
             'people' => Contact::offerable()->people()->orderBy('first_name')->orderBy('last_name')->get(),
         ]);
     }
