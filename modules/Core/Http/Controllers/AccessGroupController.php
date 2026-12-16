@@ -165,14 +165,14 @@ class AccessGroupController extends Controller
     }
 
     /**
-     * The tickable abilities by module: Core, Register, then the switchable modules. A switched-off module's
+     * The tickable abilities by module, in the modules' order: Core, Register, then the switchable modules. A switched-off module's
      * abilities are listed too, marked, because a group keeps its ticks while the module is off.
      *
      * @return list<array{name: string, on: bool, abilities: list<AbilityDefinition>}>
      */
     private function byModule(): array
     {
-        $names = ['core' => 'Core', 'register' => 'Register'];
+        $names = [];
         foreach ($this->modules->all() as $key => $definition) {
             $names[$key] = $definition->name;
         }

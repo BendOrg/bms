@@ -5,6 +5,7 @@ namespace Modules\Core\Privacy;
 use Carbon\CarbonImmutable;
 use LogicException;
 use Modules\Core\Models\Contact;
+use Modules\Core\Modules\ModuleRegistry;
 
 /**
  * The modules' declarations of their personal data. Modules add theirs in their service providers.
@@ -17,8 +18,11 @@ class PersonalDataRegistry
     /** @var array<string, PersonalData> */
     private array $declarations = [];
 
+    public function __construct(private readonly ModuleRegistry $modules) {}
+
     public function add(PersonalData $d): void
     {
+        $this->modules->mustHave($d->module(), 'A personal-data declaration');
         if (isset($this->declarations[$d->module()])) {
             throw new LogicException("The module '{$d->module()}' has already declared its personal data.");
         }

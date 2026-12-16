@@ -27,7 +27,7 @@ it('treats a module with no switch as on', function () {
     $registry = testModule();
 
     expect($registry->isOn('test'))->toBeTrue()
-        ->and($registry->isOn('no-such-module'))->toBeTrue();
+        ->and(fn () => $registry->isOn('no-such-module'))->toThrow(LogicException::class);
 });
 
 it('lets the newest switch decide', function () {

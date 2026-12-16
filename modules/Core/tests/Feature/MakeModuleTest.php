@@ -33,12 +33,12 @@ it('writes the folders, a provider, the routes and a seeder that refuses product
 
     $provider = (string) file_get_contents("{$module}/StreetLightsServiceProvider.php");
     expect($provider)->toContain('namespace Modules\StreetLights;')
-        ->toContain("key: 'streetlights'")
+        ->toContain('extends ModuleServiceProvider')
+        ->toContain("public const KEY = 'streetlights'")
         ->toContain("code: 'sl'")
         ->toContain("name: 'Street lights'");
-    expect((string) file_get_contents("{$module}/routes/web.php"))->toContain("'module:streetlights'")->toContain('/street-lights/');
+    expect((string) file_get_contents("{$module}/routes/web.php"))->toContain('/street-lights/');
     expect((string) file_get_contents("{$module}/Seeders/StreetLightsSeeder.php"))->toContain('SeedGuard::refuseProduction()');
-    expect($provider)->toContain("mergeConfigFrom(__DIR__.'/config/streetlights.php', 'streetlights')");
 
     foreach (["{$module}/StreetLightsServiceProvider.php", "{$module}/routes/web.php", "{$module}/Seeders/StreetLightsSeeder.php", "{$module}/config/streetlights.php"] as $file) {
         exec('php -l '.escapeshellarg($file).' 2>&1', $out, $status);

@@ -5,9 +5,7 @@ namespace Modules\Register;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
-use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Modules\Core\Access\AbilityDefinition;
 use Modules\Core\Access\AbilityRegistry;
@@ -17,12 +15,12 @@ use Modules\Core\Console\NightlyJobs;
 use Modules\Core\Contacts\CarerLinks;
 use Modules\Core\Events\ContactWithdrawn;
 use Modules\Core\Models\Contact;
-use Modules\Core\Modules\DemoSeeders;
+use Modules\Core\Modules\ModuleDefinition;
+use Modules\Core\Modules\ModuleServiceProvider;
 use Modules\Core\Pages\Menu;
 use Modules\Core\Pages\MenuItem;
-use Modules\Core\Privacy\PersonalDataRegistry;
+use Modules\Core\Privacy\PersonalData;
 use Modules\Core\Settings\SettingDefinition;
-use Modules\Core\Settings\SettingRegistry;
 use Modules\Register\Access\RegisterAbilities;
 use Modules\Register\Console\Leavers;
 use Modules\Register\Contacts\LeaveGroupsOnWithdrawal;
@@ -39,35 +37,36 @@ use Modules\Register\Register\WhoLivesWhere;
 use Modules\Register\Seeders\RegisterSeeder;
 use Throwable;
 
-class RegisterServiceProvider extends ServiceProvider
+class RegisterServiceProvider extends ModuleServiceProvider
 {
-    public function register(): void
+    public const KEY = 'register';
+
+    protected function definition(): ModuleDefinition
     {
-        // The register's technical settings, read as config('register.<key>') (#148).
-        $this->mergeConfigFrom(__DIR__.'/config/register.php', 'register');
+        return new ModuleDefinition(
+            key: self::KEY,
+            name: 'Register',
+            description: 'Lots, households, contacts',
+            owns: [],
+            switchable: false,
+        );
+    }
+
+    protected function registerModule(): void
+    {
         // Core asks who looks after whom; the register's carer links answer.
         $this->app->singleton(CarerLinks::class, RegisterCarerLinks::class);
         // What other modules need before someone moves in; they add their checks in their providers.
         $this->app->singleton(MoveInChecks::class);
     }
 
-    public function boot(): void
+    protected function abilities(AbilityRegistry $abilities): void
     {
-        // What Register adds to Core's contact: its group memberships, and the factory's carer states.
-        Contact::resolveRelationUsing('memberships', GroupMemberships::relation(...));
-        // A contact withdrawn in Core leaves Bend's groups (domain events: docs/current-state.md).
-        Event::listen(ContactWithdrawn::class, LeaveGroupsOnWithdrawal::class);
-        // The factories are development-only (autoload-dev); a release has neither them nor ContactFactory (#240).
-        if (class_exists(CarerStates::class)) {
-            CarerStates::register();
-        }
-
-        $abilities = $this->app->make(AbilityRegistry::class);
         RegisterAbilities::register($abilities);
         $abilities->add(
             // Gates on a record that RegisterAbilities defines, declared so the central gate and the Access groups page know them.
-            new AbilityDefinition('manage-tenancies-on', 'register', 'Manage the tenancies of a lot', 'An owner of the lot today who may manage their own tenancies.', true, objectRule: true),
-            new AbilityDefinition('move-out-self', 'register', 'Record one\'s own move-out', 'One\'s own open home stay, for someone who may record their own move-out.', true, objectRule: true),
+            new AbilityDefinition('manage-tenancies-on', self::KEY, 'Manage the tenancies of a lot', 'An owner of the lot today who may manage their own tenancies.', true, objectRule: true),
+            new AbilityDefinition('move-out-self', self::KEY, 'Record one\'s own move-out', 'One\'s own open home stay, for someone who may record their own move-out.', true, objectRule: true),
         );
         // Which starter groups hold the register's abilities when a new BMS makes them (StarterGroups).
         $abilities->starterTicks([
@@ -83,9 +82,11 @@ class RegisterServiceProvider extends ServiceProvider
             'view-final-accounts' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::AUDITORS],
             'mark-final-accounts' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS],
         ]);
-        $this->app->make(PersonalDataRegistry::class)->add(new RegisterPersonalData);
+    }
 
-        $this->app->make(SettingRegistry::class)->define(
+    protected function settings(): array
+    {
+        return [
             new SettingDefinition(
                 key: 'core.leaving_user_months',
                 module: 'core',
@@ -115,23 +116,57 @@ class RegisterServiceProvider extends ServiceProvider
             ),
             new SettingDefinition(
                 key: StayController::SETTING,
-                module: 'register',
+                module: self::KEY,
                 policy: 'bms-application',
                 label: 'Months ahead a resident may record their own stay',
                 kind: 'number',
                 help: 'On My details a resident can record that they are visiting or house-sitting at another house, until about a date. That date may be at most this many whole months ahead. A longer stay goes to whoever keeps the register.',
                 check: self::checked(StayController::maxMonths(...)),
             ),
-        );
+        ];
+    }
 
-        // The made-up values a test site's seeded first versions hold (PolicySeeding).
-        $this->app->make(SettingRegistry::class)->demoValues([
+    /** The made-up values a test site's seeded first versions hold (PolicySeeding). */
+    protected function demoValues(): array
+    {
+        return [
             'core.leaving_user_months' => '3',
             'core.groups_not_leaving' => StarterGroups::AUDITORS.','.StarterGroups::BOOKKEEPERS,
             Leavers::GRACE => '14',
             StayController::SETTING => '6',
-        ]);
-        $this->app->make(DemoSeeders::class)->add(RegisterSeeder::class);
+        ];
+    }
+
+    protected function personalData(): PersonalData
+    {
+        return new RegisterPersonalData;
+    }
+
+    protected function demoSeeder(): string
+    {
+        return RegisterSeeder::class;
+    }
+
+    protected function consoleCommands(): array
+    {
+        return [Leavers::class];
+    }
+
+    protected function schedule(Schedule $schedule): void
+    {
+        NightlyJobs::add($schedule, self::KEY, 'register:leavers', '01:10');
+    }
+
+    protected function bootModule(): void
+    {
+        // What Register adds to Core's contact: its group memberships, and the factory's carer states.
+        Contact::resolveRelationUsing('memberships', GroupMemberships::relation(...));
+        // A contact withdrawn in Core leaves Bend's groups (domain events: docs/current-state.md).
+        Event::listen(ContactWithdrawn::class, LeaveGroupsOnWithdrawal::class);
+        // The factories are development-only (autoload-dev); a release has neither them nor ContactFactory (#240).
+        if (class_exists(CarerStates::class)) {
+            CarerStates::register();
+        }
 
         $this->menu($this->app->make(Menu::class));
         // The log-in panel's facts come from a view composer, not from the view (#220).
@@ -145,19 +180,6 @@ class RegisterServiceProvider extends ServiceProvider
         $leaving->allow('GET', 'me');
         $leaving->allow('PATCH', 'me');
         $leaving->allow('POST', 'me/confirm');
-
-        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => NightlyJobs::add($schedule, 'register', 'register:leavers', '01:10'));
-
-        if ($this->app->runningInConsole()) {
-            $this->commands([Leavers::class]);
-        }
-
-        $this->loadMigrationsFrom(__DIR__.'/database/migrations');
-        $this->loadViewsFrom(__DIR__.'/resources/views', 'register');
-
-        if (! $this->app->routesAreCached()) {
-            Route::middleware('web')->group(__DIR__.'/routes/web.php');
-        }
     }
 
     /** The Register fold-out, Contacts, Where I live and My details, and the owners' changes under Admin. */
@@ -166,15 +188,15 @@ class RegisterServiceProvider extends ServiceProvider
         $menu->fold('register', 'Register', 10);
         $menu->add('register',
             // Overview lights on every register page but the roll and the report, which have their own items.
-            new MenuItem('register', 'Overview', 'register.overview', 'view-register', order: 10,
+            new MenuItem(self::KEY, 'Overview', 'register.overview', 'view-register', order: 10,
                 pattern: ['register.overview', 'register.lots.*', 'register.households.*', 'register.occupancies.*', 'register.final-accounts.index']),
-            new MenuItem('register', 'NA Roll', 'register.roll', 'view-roll', order: 20),
-            new MenuItem('register', 'Comings and goings', 'register.comings-and-goings', 'view-register', order: 30),
+            new MenuItem(self::KEY, 'NA Roll', 'register.roll', 'view-roll', order: 20),
+            new MenuItem(self::KEY, 'Comings and goings', 'register.comings-and-goings', 'view-register', order: 30),
         );
         $menu->add(null,
-            new MenuItem('register', 'Contacts', 'register.contacts.index', 'view-contacts', pattern: 'register.contacts.*', order: 20),
+            new MenuItem(self::KEY, 'Contacts', 'register.contacts.index', 'view-contacts', pattern: 'register.contacts.*', order: 20),
             // For someone who does not see the whole register: the lot they live on, sit for or own, or the list of them.
-            new MenuItem('register', 'Where I live', function (Contact $user): ?string {
+            new MenuItem(self::KEY, 'Where I live', function (Contact $user): ?string {
                 if ($user->can('view-register') || $user->isLeavingUser()) {
                     return null;
                 }
@@ -186,10 +208,10 @@ class RegisterServiceProvider extends ServiceProvider
                     default => route('register.overview', [], false),
                 };
             }, pattern: ['register.overview', 'register.lots.*'], order: 30),
-            new MenuItem('register', 'My details', 'register.me', pattern: ['register.me', 'register.me.*', 'core.me.*'], order: 40),
+            new MenuItem(self::KEY, 'My details', 'register.me', pattern: ['register.me', 'register.me.*', 'core.me.*'], order: 40),
         );
         // Owner changes nobody has checked yet count on the Admin badge too (#99).
-        $menu->add('admin', new MenuItem('register', 'Changes by owners and residents', 'register.owner-changes.index', 'edit-register', pattern: 'register.owner-changes.*', order: 50,
+        $menu->add('admin', new MenuItem(self::KEY, 'Changes by owners and residents', 'register.owner-changes.index', 'edit-register', pattern: 'register.owner-changes.*', order: 50,
             count: fn () => OwnerChange::query()->unchecked()->count(),
             countLabel: fn (int $n) => $n.' owner or resident '.Str::plural('change', $n)));
     }
