@@ -4,7 +4,6 @@ namespace Modules\Register\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
 
@@ -15,7 +14,7 @@ use Modules\Core\Models\Contact;
  */
 class HouseholdAgent extends Model
 {
-    use NeverDeleted, RecordsAudit {
+    use RecordsAudit {
         RecordsAudit::auditSummary as private defaultAuditSummary;
     }
 
