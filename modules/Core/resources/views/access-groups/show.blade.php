@@ -9,7 +9,7 @@
     <x-page-heading>{{ $group->name }}</x-page-heading>
     <p class="mb-2 text-sm text-bend-soft">Key <code>{{ $group->key }}</code>@if ($group->description !== '') · {{ $group->description }}@endif</p>
     @unless ($current)
-        <x-flash warn>Withdrawn on {{ $group->withdrawn_at->timezone(config('app.timezone'))->format('j M Y') }}: {{ $group->withdrawal_reason }}. It gives its members nothing.</x-flash>
+        <x-flash warn>Withdrawn on @date($group->withdrawn_at->timezone(config('app.timezone'))): {{ $group->withdrawal_reason }}. It gives its members nothing.</x-flash>
     @endunless
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
@@ -32,7 +32,7 @@
                         @foreach ($members as $member)
                             <tr>
                                 <td><a href="{{ route('contacts.show', $member->contact_id, false) }}">{{ $member->contact->list_name }}</a>@if (in_array($member->contact_id, $twoStepIds, true)) <x-two-step-lock label="Uses two-step log-in" class="align-baseline" />@endif</td>
-                                <td>{{ $member->created_at->timezone(config('app.timezone'))->format('j M Y') }}</td>
+                                <td>@date($member->created_at->timezone(config('app.timezone')))</td>
                                 @if ($canManage)
                                     <td>
                                         @unless ($member->contact_id === auth()->id())

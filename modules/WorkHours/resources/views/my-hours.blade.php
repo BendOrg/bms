@@ -6,9 +6,7 @@
         @php
             $own = $person->id === $viewer->id;
             $whose = $own ? '' : 'person='.$person->id.'&';
-            $number = \Modules\WorkHours\Entries\Hours::format(...);
             $percent = $owed->hours > 0 ? min(100, (int) round($done / $owed->hours * 100)) : 100;
-            $plural = fn (float $value, string $word) => $number($value).' '.$word.($number($value) === '1' ? '' : 's');
         @endphp
 
         @if ($caredFor->isNotEmpty())
@@ -37,11 +35,11 @@
         </p>
 
         <x-card tone="leaf" class="max-w-3xl">
-            <p class="text-2xl font-bold tabular-nums">{{ $number($done) }} of {{ $number($owed->hours) }} <span class="text-base font-normal text-bend-soft">hours done</span></p>
+            <p class="text-2xl font-bold tabular-nums">@hours($done) of @hours($owed->hours) <span class="text-base font-normal text-bend-soft">hours done</span></p>
             {{-- A native progress bar, drawn with Tailwind only: no style attribute, for the coming CSP (#213). --}}
             <progress value="{{ $percent }}" max="100" aria-label="Hours done" class="my-3 block h-3 w-full appearance-none overflow-hidden rounded-full bg-gray-100 text-bend-leaf [&::-moz-progress-bar]:bg-bend-leaf [&::-webkit-progress-bar]:bg-gray-100 [&::-webkit-progress-value]:bg-bend-leaf">{{ $percent }}%</progress>
             @if ($left > 0)
-                <p class="font-semibold">{{ $plural($left, 'hour') }} to go</p>
+                <p class="font-semibold">{{ \Modules\Core\Pages\Format::count($left, 'hour') }} to go</p>
             @elseif ($owed->hours > 0)
                 <p class="font-semibold">Done for this period.</p>
             @else
@@ -57,7 +55,7 @@
         </x-card>
 
         @if ($jobs !== null)
-            <x-flash>{{ $jobs['count'] }} {{ $jobs['count'] === 1 ? 'job' : 'jobs' }} on the job board{{ $jobs['hours'] > 0 ? ', about '.$plural($jobs['hours'], 'hour') : '' }}. Have a look if any suit you. <a href="/work-hours/board">Open the job board</a></x-flash>
+            <x-flash>{{ \Modules\Core\Pages\Format::count($jobs['count'], 'job') }} on the job board{{ $jobs['hours'] > 0 ? ', about '.\Modules\Core\Pages\Format::count($jobs['hours'], 'hour') : '' }}. Have a look if any suit you. <a href="/work-hours/board">Open the job board</a></x-flash>
         @endif
 
         @if ($households !== [])
@@ -99,9 +97,9 @@
                     @foreach ($entries as $entry)
                         @php($declined = $entry->task->status === \Modules\WorkHours\Tasks\TaskStatus::Declined)
                         <tr @class(['text-bend-soft' => $entry->withdrawn_at !== null || $declined])>
-                            <td class="whitespace-nowrap">{{ $entry->work_date->format('j M Y') }}</td>
+                            <td class="whitespace-nowrap">@date($entry->work_date)</td>
                             <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</td>
-                            <td @class(['whitespace-nowrap', 'line-through' => $entry->withdrawn_at !== null])>{{ $number($entry->hours) }}</td>
+                            <td @class(['whitespace-nowrap', 'line-through' => $entry->withdrawn_at !== null])>@hours($entry->hours)</td>
                             <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->note }}</td>
                             <td>
                                 @if ($entry->withdrawn_at !== null)

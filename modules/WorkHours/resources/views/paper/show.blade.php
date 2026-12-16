@@ -1,7 +1,6 @@
 @extends('layouts.app')
 @section('title', 'Paper sheet '.$sheet->ref)
 @section('content')
-    @php($number = \Modules\WorkHours\Entries\Hours::format(...))
     <x-page-heading>Paper sheet {{ $sheet->ref }}</x-page-heading>
     <p class="mb-4 text-sm"><a href="/work-hours/paper">&larr; All paper sheets</a></p>
     @if (session('status'))
@@ -28,9 +27,9 @@
     <x-card class="max-w-3xl">
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
             <dt class="font-semibold">Whose sheet</dt><dd>{{ $sheet->contact?->name }}</dd>
-            <dt class="font-semibold">Handed in</dt><dd>{{ $received->format('j F Y') }}, logged by {{ $names[$sheet->received_by] ?? 'someone' }}</dd>
-            <dt class="font-semibold">Total on the sheet</dt><dd class="tabular-nums">{{ $number((float) $sheet->hours_on_sheet) }} hours</dd>
-            <dt class="font-semibold">Entered so far</dt><dd class="tabular-nums">{{ $number($enteredTotal) }} hours</dd>
+            <dt class="font-semibold">Handed in</dt><dd>@dateLong($received), logged by {{ $names[$sheet->received_by] ?? 'someone' }}</dd>
+            <dt class="font-semibold">Total on the sheet</dt><dd class="tabular-nums">@hours((float) $sheet->hours_on_sheet) hours</dd>
+            <dt class="font-semibold">Entered so far</dt><dd class="tabular-nums">@hours($enteredTotal) hours</dd>
             @if ($sheet->scan_path !== null)
                 <dt class="font-semibold">Scan</dt><dd><a href="/work-hours/files/paper-sheet/{{ $sheet->id }}" target="_blank" rel="noopener">Open the scan</a></dd>
             @endif
@@ -39,7 +38,7 @@
                 @if ($sheet->withdrawn_at !== null)
                     <x-badge>Withdrawn</x-badge> {{ $sheet->withdrawal_reason }}
                 @elseif ($sheet->status === 'entered')
-                    Checked by {{ $names[$sheet->checked_by] ?? 'someone' }} on {{ $sheet->checked_at->format('j F Y') }}.
+                    Checked by {{ $names[$sheet->checked_by] ?? 'someone' }} on @dateLong($sheet->checked_at).
                     @if ($sheet->difference_reason !== null)
                         <span class="block">The lines differ from the total on the sheet: {{ $sheet->difference_reason }}</span>
                     @endif
@@ -59,7 +58,7 @@
 
     @if ($sheet->status === 'to_enter' && $sheet->withdrawn_at === null)
         <x-section-heading>Enter a line</x-section-heading>
-        <p class="mb-2 max-w-3xl text-sm text-bend-soft">One line per day and task, as written on the sheet. Dates from {{ $earliest->format('j F Y') }} to {{ $received->format('j F Y') }} (the day it was handed in) can be entered, and at most {{ $maxHours }} hours for one day. The task codes on the printed sheet are shown before each task.</p>
+        <p class="mb-2 max-w-3xl text-sm text-bend-soft">One line per day and task, as written on the sheet. Dates from @dateLong($earliest) to @dateLong($received) (the day it was handed in) can be entered, and at most {{ $maxHours }} hours for one day. The task codes on the printed sheet are shown before each task.</p>
         <x-card tone="leaf">
             <form method="POST" action="/work-hours/paper/{{ $sheet->id }}/lines" data-submit-once class="flex flex-col gap-4">
                 @csrf
@@ -133,14 +132,14 @@
             <tbody>
                 @foreach ($entries as $entry)
                     <tr @class(['text-bend-soft' => $entry->withdrawn_at !== null])>
-                        <td class="whitespace-nowrap">{{ $entry->work_date->format('j M Y') }}</td>
+                        <td class="whitespace-nowrap">@date($entry->work_date)</td>
                         <td @class(['line-through' => $entry->withdrawn_at !== null])>
                             {{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}
                             @if ($entry->credit_contact_id !== $entry->worker_contact_id)
                                 <span class="text-bend-soft">(counts for {{ $entry->creditTo->name }})</span>
                             @endif
                         </td>
-                        <td @class(['tabular-nums', 'line-through' => $entry->withdrawn_at !== null])>{{ $number($entry->hours) }}</td>
+                        <td @class(['tabular-nums', 'line-through' => $entry->withdrawn_at !== null])>@hours($entry->hours)</td>
                         <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->note }}</td>
                         <td>
                             @if ($entry->withdrawn_at !== null)
@@ -165,7 +164,7 @@
         <x-card tone="amber" class="max-w-3xl">
             @php($differs = round($enteredTotal, 2) !== round((float) $sheet->hours_on_sheet, 2))
             <p class="mb-2 text-sm">
-                The lines add up to <b>{{ $number($enteredTotal) }}</b> hours; the sheet says <b>{{ $number((float) $sheet->hours_on_sheet) }}</b>.
+                The lines add up to <b>@hours($enteredTotal)</b> hours; the sheet says <b>@hours((float) $sheet->hours_on_sheet)</b>.
                 @if ($differs)
                     They differ, so say why before marking the sheet entered.
                 @else

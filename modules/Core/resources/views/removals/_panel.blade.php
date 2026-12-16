@@ -24,7 +24,7 @@
         @endif
 
         @if ($request)
-            <p><b>Request #{{ $request->id }}:</b> {{ $labels[$request->status] ?? $request->status }}. How asked: {{ \Modules\Core\Models\RemovalRequest::HOW[$request->asked_how] ?? $request->asked_how }}, {{ $request->asked_at->timezone(config('app.timezone'))->format('j M Y') }}.</p>
+            <p><b>Request #{{ $request->id }}:</b> {{ $labels[$request->status] ?? $request->status }}. How asked: {{ \Modules\Core\Models\RemovalRequest::HOW[$request->asked_how] ?? $request->asked_how }}, @date($request->asked_at->timezone(config('app.timezone'))).</p>
             <div class="flex flex-wrap items-end gap-3">
                 @if ($request->status === 'asked')
                     <form method="POST" action="/removals/{{ $request->id }}/prepare">@csrf<x-button>Prepare</x-button></form>

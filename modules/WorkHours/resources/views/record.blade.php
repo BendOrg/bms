@@ -23,7 +23,7 @@
         <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
-    <p class="mb-4 max-w-3xl text-sm text-bend-soft">Record the hours you worked, one line per day and task. Dates from {{ $earliest->format('j F Y') }} to today can be recorded, and at most {{ $maxHours }} hours for one day.</p>
+    <p class="mb-4 max-w-3xl text-sm text-bend-soft">Record the hours you worked, one line per day and task. Dates from @dateLong($earliest) to today can be recorded, and at most {{ $maxHours }} hours for one day.</p>
 
     <x-card tone="leaf">
         <form method="POST" action="/work-hours/record" data-submit-once class="flex flex-col gap-4">
@@ -111,7 +111,7 @@
     </x-card>
 
     <x-section-heading>Recent entries</x-section-heading>
-    <p class="mb-2 text-sm text-bend-soft">Entries from {{ $earliest->format('j F Y') }} that you did, entered, or that count for you. A wrong entry is withdrawn with a reason and recorded again; it stays here, marked withdrawn.</p>
+    <p class="mb-2 text-sm text-bend-soft">Entries from @dateLong($earliest) that you did, entered, or that count for you. A wrong entry is withdrawn with a reason and recorded again; it stays here, marked withdrawn.</p>
     @if ($entries->isEmpty())
         <p class="text-sm text-bend-soft">No entries yet.</p>
     @else
@@ -122,9 +122,9 @@
             <tbody>
                 @foreach ($entries as $entry)
                     <tr @class(['text-bend-soft' => $entry->withdrawn_at !== null])>
-                        <td class="whitespace-nowrap">{{ $entry->work_date->format('j M Y') }}</td>
+                        <td class="whitespace-nowrap">@date($entry->work_date)</td>
                         <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</td>
-                        <td @class(['tabular-nums', 'line-through' => $entry->withdrawn_at !== null])>{{ \Modules\WorkHours\Entries\Hours::format($entry->hours) }}</td>
+                        <td @class(['tabular-nums', 'line-through' => $entry->withdrawn_at !== null])>@hours($entry->hours)</td>
                         <td>
                             {{ $entry->worker->name }}
                             @if ($entry->credit_contact_id !== $entry->worker_contact_id)

@@ -17,8 +17,8 @@
                 @foreach ($blocks as $block)
                     <tr>
                         <td class="font-mono">{{ $block->ip_address }}</td>
-                        <td>{{ $block->created_at->timezone(config('app.timezone'))->format('j M Y, g:i a') }}</td>
-                        <td>{{ $block->blocked_until->timezone(config('app.timezone'))->format('j M Y, g:i a') }}</td>
+                        <td>@datetime($block->created_at)</td>
+                        <td>@datetime($block->blocked_until)</td>
                         <td>{{ $block->failures }}</td>
                         <td>
                             <form method="POST" action="/ip-blocks/{{ $block->id }}/lift" class="flex flex-wrap items-end gap-2">
@@ -43,12 +43,12 @@
                 @foreach ($recent as $block)
                     <tr>
                         <td class="font-mono">{{ $block->ip_address }}</td>
-                        <td>{{ $block->created_at->timezone(config('app.timezone'))->format('j M Y, g:i a') }}</td>
+                        <td>@datetime($block->created_at)</td>
                         <td>
                             @if ($block->withdrawn_at)
-                                Lifted {{ $block->withdrawn_at->timezone(config('app.timezone'))->format('j M Y, g:i a') }}: {{ $block->withdrawal_reason }}
+                                Lifted @datetime($block->withdrawn_at): {{ $block->withdrawal_reason }}
                             @else
-                                Ran out {{ $block->blocked_until->timezone(config('app.timezone'))->format('j M Y, g:i a') }}
+                                Ran out @datetime($block->blocked_until)
                             @endif
                         </td>
                     </tr>

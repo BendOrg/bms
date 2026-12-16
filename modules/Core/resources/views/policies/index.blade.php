@@ -26,13 +26,13 @@
                 <ul class="mt-2 text-sm">
                     <li>
                         @if ($row['inForce'])
-                            In force: <strong>Version {{ $row['inForce']->number }}</strong>, from {{ $row['inForce']->in_effect_from->format('j M Y') }}
+                            In force: <strong>Version {{ $row['inForce']->number }}</strong>, from @date($row['inForce']->in_effect_from)
                         @else
                             <x-badge kind="warn">no version in force</x-badge>
                         @endif
                     </li>
                     @if ($row['waiting'])
-                        <li>Version {{ $row['waiting']->number }} takes effect {{ $row['waiting']->in_effect_from->format('j M Y') }}</li>
+                        <li>Version {{ $row['waiting']->number }} takes effect @date($row['waiting']->in_effect_from)</li>
                     @endif
                     @if ($row['draft'])
                         <li><a href="/policies/{{ $policy->key }}/versions/{{ $row['draft']->number }}">Draft: version {{ $row['draft']->number }}</a> waits for review</li>

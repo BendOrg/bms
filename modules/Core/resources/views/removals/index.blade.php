@@ -16,14 +16,14 @@
                     <tr>
                         <td>#{{ $removal->id }}</td>
                         <td><a href="{{ route('contacts.show', $person->id, false) }}">{{ $person->name }}</a></td>
-                        <td>{{ ucfirst($removal->status) }}@if ($removal->status === 'waiting' && $removal->roll_until) <span class="text-bend-soft">(roll kept until {{ $removal->roll_until->format('j M Y') }})</span>@endif</td>
-                        <td>{{ \Modules\Core\Models\RemovalRequest::HOW[$removal->asked_how] ?? $removal->asked_how }}, {{ $removal->asked_at->timezone(config('app.timezone'))->format('j M Y') }}</td>
+                        <td>{{ ucfirst($removal->status) }}@if ($removal->status === 'waiting' && $removal->roll_until) <span class="text-bend-soft">(roll kept until @date($removal->roll_until))</span>@endif</td>
+                        <td>{{ \Modules\Core\Models\RemovalRequest::HOW[$removal->asked_how] ?? $removal->asked_how }}, @date($removal->asked_at->timezone(config('app.timezone')))</td>
                         <td>
                             @if ($removal->bills_settled_at && ! isset($needsStatement[$removal->id]))
-                                {{ $removal->bills_settled_at->timezone(config('app.timezone'))->format('j M Y') }}
+                                @date($removal->bills_settled_at->timezone(config('app.timezone')))
                             @elseif (isset($needsStatement[$removal->id]) && $canSettle)
                                 @if ($removal->bills_settled_at)
-                                    <p class="mb-1 text-bend-soft">Said on {{ $removal->bills_settled_at->timezone(config('app.timezone'))->format('j M Y') }}, before the last bill was closed: say it again.</p>
+                                    <p class="mb-1 text-bend-soft">Said on @date($removal->bills_settled_at->timezone(config('app.timezone'))), before the last bill was closed: say it again.</p>
                                 @endif
                                 <form method="POST" action="/removals/{{ $removal->id }}/bills-settled" class="flex flex-wrap items-end gap-2">
                                     @csrf

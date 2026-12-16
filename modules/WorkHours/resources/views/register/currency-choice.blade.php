@@ -12,7 +12,7 @@
 <x-fact label="Work hours paid in">
     @if ($chooses)
         @if ($todayChoice)
-            {{ $label($todayChoice->currency) }} <span class="text-sm text-bend-soft">since {{ $todayChoice->effective_from->format('j M Y') }}</span>
+            {{ $label($todayChoice->currency) }} <span class="text-sm text-bend-soft">since @date($todayChoice->effective_from)</span>
         @else
             <span class="text-bend-soft">Work hours currency not recorded</span>
         @endif
@@ -28,9 +28,9 @@
             <ul class="mt-1 flex flex-col gap-1">
                 @foreach ($choices as $choice)
                     <li class="flex flex-wrap items-center gap-2">
-                        <span>{{ $label($choice->currency) }} from {{ $choice->effective_from->format('j M Y') }}@if ($choice->notes) ({{ $choice->notes }})@endif</span>
+                        <span>{{ $label($choice->currency) }} from @date($choice->effective_from)@if ($choice->notes) ({{ $choice->notes }})@endif</span>
                         @can('edit-register')
-                            @include('register::partials.withdraw', ['action' => "/register/currency-choices/{$choice->id}/withdraw", 'what' => 'the currency choice from '.$choice->effective_from->format('j M Y')])
+                            @include('register::partials.withdraw', ['action' => "/register/currency-choices/{$choice->id}/withdraw", 'what' => 'the currency choice from '.\Modules\Core\Pages\Format::date($choice->effective_from)])
                         @endcan
                     </li>
                 @endforeach

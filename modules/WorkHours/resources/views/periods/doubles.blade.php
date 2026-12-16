@@ -2,7 +2,6 @@
 @section('title', 'Possible doubles '.$period->label())
 @section('content')
     @php
-        $number = \Modules\WorkHours\Entries\Hours::format(...);
         $back = '/work-hours/periods/'.$period->key().'/doubles';
     @endphp
 
@@ -29,11 +28,11 @@
         <x-card tone="{{ $group['kind'] === 'day' ? 'orange' : 'amber' }}" class="mb-4 break-inside-avoid">
             <h2 class="mb-2 font-semibold">
                 @if ($group['kind'] === 'same')
-                    {{ $first->creditTo->name }}: {{ $first->task->name }}, {{ $group['date']->format('j F Y') }}
-                    <span class="block text-sm font-normal text-bend-soft">{{ $group['entries']->count() }} lines on the same task and day, {{ $number($group['total']) }} h in all.</span>
+                    {{ $first->creditTo->name }}: {{ $first->task->name }}, @dateLong($group['date'])
+                    <span class="block text-sm font-normal text-bend-soft">{{ $group['entries']->count() }} lines on the same task and day, @hours($group['total']) h in all.</span>
                 @else
-                    {{ $first->worker->name }}: {{ $group['date']->format('j F Y') }}
-                    <span class="block text-sm font-normal text-bend-soft">{{ $number($group['total']) }} h on one day, more than the {{ $maxHours }} h allowed.</span>
+                    {{ $first->worker->name }}: @dateLong($group['date'])
+                    <span class="block text-sm font-normal text-bend-soft">@hours($group['total']) h on one day, more than the {{ $maxHours }} h allowed.</span>
                 @endif
             </h2>
             <x-table>
@@ -44,7 +43,7 @@
                     @foreach ($group['entries'] as $entry)
                         <tr>
                             <td>{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</td>
-                            <td class="text-right tabular-nums">{{ $number($entry->hours) }}</td>
+                            <td class="text-right tabular-nums">@hours($entry->hours)</td>
                             <td>
                                 {{ $entry->worker->name }}
                                 @if ($entry->credit_contact_id !== $entry->worker_contact_id)
@@ -55,7 +54,7 @@
                             <td>{{ $entry->note }}</td>
                             <td>
                                 @if ($entry->double_kept_by !== null)
-                                    Kept {{ $entry->double_kept_at->format('j M Y') }}
+                                    Kept @date($entry->double_kept_at)
                                 @elseif ($entry->double_confirmed_by !== null)
                                     <span class="text-bend-soft">Recorded as not a double</span>
                                 @endif

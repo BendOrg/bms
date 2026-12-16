@@ -12,11 +12,11 @@
         <span class="font-semibold text-bend-ink">{{ $occupancy->contact->name }}</span>
         <span class="text-sm text-bend-soft">{{ $role }}</span>
         @if ($past)
-            <span class="text-sm text-bend-soft">moved out {{ $occupancy->moved_out->format('j M Y') }}</span>
+            <span class="text-sm text-bend-soft">moved out @date($occupancy->moved_out)</span>
         @elseif ($upcoming)
-            <x-badge kind="warn">moves in {{ $occupancy->moved_in->format('j M Y') }}</x-badge>
+            <x-badge kind="warn">moves in @date($occupancy->moved_in)</x-badge>
         @elseif ($occupancy->expected_until)
-            <x-badge kind="warn">until about {{ $occupancy->expected_until->format('j M Y') }}</x-badge>
+            <x-badge kind="warn">until about @date($occupancy->expected_until)</x-badge>
         @else
             <x-badge kind="signed">living here</x-badge>
         @endif
@@ -38,12 +38,12 @@
             {{ $role }}
             @pageSlot('register.lot.resident.role', ['occupancy' => $occupancy, 'past' => $past])
         </x-fact>
-        <x-fact label="Moved in">{{ $occupancy->moved_in->format('j M Y') }}</x-fact>
+        <x-fact label="Moved in">@date($occupancy->moved_in)</x-fact>
         <x-fact label="Moved out">
             @if ($past)
-                {{ $occupancy->moved_out->format('j M Y') }}
+                @date($occupancy->moved_out)
             @elseif ($occupancy->expected_until)
-                <span class="text-bend-soft">Expected about {{ $occupancy->expected_until->format('j M Y') }}</span>
+                <span class="text-bend-soft">Expected about @date($occupancy->expected_until)</span>
             @else
                 <span class="text-bend-soft">Still living here</span>
             @endif

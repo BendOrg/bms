@@ -12,7 +12,7 @@
     @if ($policy->description !== '')<p class="mb-3 text-sm text-bend-soft">{{ $policy->description }}</p>@endif
     <p class="mb-4 text-sm">
         @if ($inForce)
-            In force: <strong>Version {{ $inForce->number }}</strong>, from {{ $inForce->in_effect_from->format('j M Y') }}.
+            In force: <strong>Version {{ $inForce->number }}</strong>, from @date($inForce->in_effect_from).
         @else
             <x-badge kind="warn">no version in force</x-badge>
         @endif
@@ -69,9 +69,9 @@
                                 <x-badge :kind="$version->status === 'accepted' ? 'signed' : ($version->status === 'draft' ? 'warn' : 'muted')">{{ ucfirst($version->status) }}</x-badge>
                                 @if ($version->status_reason)<br><span class="text-bend-soft">{{ $version->status_reason }}</span>@endif
                             </td>
-                            <td>{{ $version->adopted_on->format('j M Y') }}, {{ $version->adopted_by }}</td>
-                            <td>{{ $version->in_effect_from->format('j M Y') }}</td>
-                            <td>{{ $version->accepted_on?->format('j M Y') }}</td>
+                            <td>@date($version->adopted_on), {{ $version->adopted_by }}</td>
+                            <td>@date($version->in_effect_from)</td>
+                            <td>@date($version->accepted_on)</td>
                             <td>{{ $people[$version->created_by]->name ?? '' }}</td>
                             <td>{{ $people[$version->reviewed_by]->name ?? '' }}</td>
                             <td>{{ $version->note }}</td>

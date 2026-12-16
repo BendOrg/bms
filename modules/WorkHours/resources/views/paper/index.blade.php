@@ -45,9 +45,9 @@
                     <tr @class(['text-bend-soft' => $struck])>
                         <td @class(['whitespace-nowrap', 'line-through' => $struck])><a href="/work-hours/paper/{{ $sheet->id }}">{{ $sheet->ref }}</a></td>
                         <td @class(['line-through' => $struck])>{{ $sheet->contact?->name }}</td>
-                        <td @class(['whitespace-nowrap', 'line-through' => $struck])>{{ $sheet->received_date->format('j M Y') }}</td>
-                        <td @class(['text-right tabular-nums', 'line-through' => $struck])>{{ \Modules\WorkHours\Entries\Hours::format((float) $sheet->hours_on_sheet) }}</td>
-                        <td @class(['text-right tabular-nums', 'line-through' => $struck])>{{ \Modules\WorkHours\Entries\Hours::format((float) $sheet->entered_hours) }}</td>
+                        <td @class(['whitespace-nowrap', 'line-through' => $struck])>@date($sheet->received_date)</td>
+                        <td @class(['text-right tabular-nums', 'line-through' => $struck])>@hours((float) $sheet->hours_on_sheet)</td>
+                        <td @class(['text-right tabular-nums', 'line-through' => $struck])>@hours((float) $sheet->entered_hours)</td>
                         <td>
                             @if ($struck)
                                 <x-badge>Withdrawn</x-badge> {{ $sheet->withdrawal_reason }}

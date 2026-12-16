@@ -16,11 +16,11 @@
 
     <x-card :tone="$version->status === 'accepted' ? 'leaf' : 'amber'" class="mb-4">
         <p><x-badge :kind="$badge">{{ ucfirst($version->status) }}</x-badge>
-            @if ($version->accepted_on) on {{ $version->accepted_on->format('j M Y') }}@endif</p>
+            @if ($version->accepted_on) on @date($version->accepted_on)@endif</p>
         @if ($version->status_reason)<p class="mt-1 text-sm">Reason: {{ $version->status_reason }}</p>@endif
         <dl class="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
-            <dt class="text-bend-soft">Adopted</dt><dd>{{ $version->adopted_on->format('j M Y') }} by {{ $version->adopted_by }}</dd>
-            <dt class="text-bend-soft">In effect from</dt><dd>{{ $version->in_effect_from->format('j M Y') }}</dd>
+            <dt class="text-bend-soft">Adopted</dt><dd>@date($version->adopted_on) by {{ $version->adopted_by }}</dd>
+            <dt class="text-bend-soft">In effect from</dt><dd>@date($version->in_effect_from)</dd>
             <dt class="text-bend-soft">Decision</dt><dd>{{ $version->note }}</dd>
             <dt class="text-bend-soft">Entered by</dt><dd>{{ $people[$version->created_by]->name ?? 'Not recorded' }}</dd>
             <dt class="text-bend-soft">Reviewed by</dt><dd>{{ $people[$version->reviewed_by]->name ?? 'Not reviewed' }}</dd>

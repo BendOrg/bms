@@ -11,7 +11,7 @@
 <x-fold-card id="owner-{{ $owner->id }}" :muted="$past" :data-past="$past ? 'true' : null">
     <x-slot:summary>
         <span class="font-semibold text-bend-ink">{{ $owner->contact->name }}</span>
-        <span class="text-sm text-bend-soft">{{ $owner->owned_from->format('j M Y') }} – {{ $owner->owned_to ? $owner->owned_to->format('j M Y') : 'now' }}</span>
+        <span class="text-sm text-bend-soft">@date($owner->owned_from) – {{ \Modules\Core\Pages\Format::date($owner->owned_to) ?? 'now' }}</span>
         @if ($current && $owner->receives_invoice)
             <x-badge kind="signed">receives invoices</x-badge>
         @endif
@@ -27,7 +27,7 @@
         </x-fact>
 
         <x-fact label="Owned">
-            {{ $owner->owned_from->format('j M Y') }} – {{ $owner->owned_to ? $owner->owned_to->format('j M Y') : 'now' }}
+            @date($owner->owned_from) – {{ \Modules\Core\Pages\Format::date($owner->owned_to) ?? 'now' }}
             @if ($current)
                 @can('edit-register')
                     <x-slot:actions>

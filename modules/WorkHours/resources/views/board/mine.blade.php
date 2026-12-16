@@ -1,7 +1,6 @@
 @extends('layouts.app')
 @section('title', 'My jobs')
 @section('content')
-    @php($number = fn (?float $value) => $value === null ? '' : \Modules\WorkHours\Entries\Hours::format($value))
     <x-page-heading>My jobs</x-page-heading>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
@@ -26,8 +25,8 @@
             </div>
             <p class="text-sm text-bend-soft">
                 {{ $job->task->project->group->label() }}: {{ $job->task->project->name }}
-                @if ($job->est_hours !== null) · estimated {{ $number($job->est_hours) }} hours @endif
-                @if ($job->needed_by !== null) · needed by {{ $job->needed_by->format('j M Y') }} @endif
+                @if ($job->est_hours !== null) · estimated @hours($job->est_hours) hours @endif
+                @if ($job->needed_by !== null) · needed by @date($job->needed_by) @endif
             </p>
             @if ($job->details !== null)<p class="mt-1 text-sm">{{ $job->details }}</p>@endif
 
@@ -49,7 +48,7 @@
                     <x-button variant="secondary" size="sm">Give it back</x-button>
                 </form>
             @elseif ($job->claimEntry !== null)
-                <p class="mt-2 text-sm">Claimed {{ $number($job->claimEntry->hours) }} hours @if ($job->overEstimate()) <x-badge kind="warn" title="More hours were claimed than the job was estimated to take">Over estimate</x-badge> @endif, finished {{ $job->claimEntry->work_date->format('j M Y') }}. The hours count already.</p>
+                <p class="mt-2 text-sm">Claimed @hours($job->claimEntry->hours) hours @if ($job->overEstimate()) <x-badge kind="warn" title="More hours were claimed than the job was estimated to take">Over estimate</x-badge> @endif, finished @date($job->claimEntry->work_date). The hours count already.</p>
             @endif
         </x-card>
     @empty

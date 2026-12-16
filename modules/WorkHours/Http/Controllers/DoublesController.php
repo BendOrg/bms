@@ -9,9 +9,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
+use Modules\Core\Pages\Format;
 use Modules\Core\Settings\PolicySettings;
 use Modules\WorkHours\Entries\DoubleCheck;
-use Modules\WorkHours\Entries\Hours;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\WorkHoursRules;
@@ -30,7 +30,7 @@ class DoublesController extends Controller
         return view('workhours::periods.doubles', [
             'period' => $period,
             'groups' => $doubles->waiting($period),
-            'maxHours' => Hours::format(WorkHoursRules::forPeriod($period, $settings)->maxHoursPerDay),
+            'maxHours' => Format::hours(WorkHoursRules::forPeriod($period, $settings)->maxHoursPerDay),
         ]);
     }
 

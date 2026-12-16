@@ -10,16 +10,16 @@
 @endif
 
 @if ($bill !== null)
-    <x-flash>Billed on {{ $bill->created_at->format('j F Y') }} by {{ $bill->billedBy?->name }}: {{ $number($bill->hours) }} h, {{ $money($bill->amount) }}. The period's hours, entries and exemptions cannot change while it is marked billed.</x-flash>
+    <x-flash>Billed on @dateLong($bill->created_at) by {{ $bill->billedBy?->name }}: @hours($bill->hours) h, @money($bill->amount). The period's hours, entries and exemptions cannot change while it is marked billed.</x-flash>
     @if ($changed)
-        <x-flash warn>The figures have changed since the period was billed. Billed: {{ $number($bill->hours) }} h, {{ $money($bill->amount) }}. Now: {{ $number($hours) }} h, {{ $money($amount) }}.</x-flash>
+        <x-flash warn>The figures have changed since the period was billed. Billed: @hours($bill->hours) h, @money($bill->amount). Now: @hours($hours) h, @money($amount).</x-flash>
         <details class="mb-4 max-w-3xl text-sm">
             <summary class="cursor-pointer font-semibold">The lines as billed</summary>
             <x-table>
                 <thead><tr><th>Bill to</th><th>Lot</th><th class="text-right">Hours</th><th class="text-right">Amount</th><th>Pays in</th><th>Description</th></tr></thead>
                 <tbody>
                     @foreach ($bill->lines as $line)
-                        <tr><td>{{ $line->payer }}</td><td>Lot {{ $line->lot_no }}</td><td class="text-right tabular-nums">{{ $number($line->hours) }}</td><td class="text-right tabular-nums">{{ $money($line->amount) }}</td><td>{{ $line->currency }}</td><td>{{ $line->description }}</td></tr>
+                        <tr><td>{{ $line->payer }}</td><td>Lot {{ $line->lot_no }}</td><td class="text-right tabular-nums">@hours($line->hours)</td><td class="text-right tabular-nums">@money($line->amount)</td><td>{{ $line->currency }}</td><td>{{ $line->description }}</td></tr>
                     @endforeach
                 </tbody>
             </x-table>

@@ -27,7 +27,7 @@
             <x-badge kind="signed">Approved</x-badge>
         @endif
         @if ($row === 'review')
-            <span class="block text-bend-soft">Added by {{ $task->addedBy?->name ?? 'someone' }}, {{ $task->created_at->format('j M Y') }}</span>
+            <span class="block text-bend-soft">Added by {{ $task->addedBy?->name ?? 'someone' }}, @date($task->created_at)</span>
         @endif
     </td>
     @if ($manage || $row === 'review')

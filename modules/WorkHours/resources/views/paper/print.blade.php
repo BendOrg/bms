@@ -73,6 +73,6 @@
                 @endforeach
             </div>
         @endif
-        <p class="mt-4 hidden text-xs print:block">Printed {{ now()->format('j F Y') }}.</p>
+        <p class="mt-4 hidden text-xs print:block">Printed @dateLong(now()).</p>
     </div>
 @endsection

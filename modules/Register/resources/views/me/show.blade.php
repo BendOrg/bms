@@ -80,7 +80,7 @@
                         <b>Lot {{ $home['occupancy']->household->lot->lot_no }}, {{ $home['occupancy']->household->label }}</b>:
                         {{ \Modules\Register\Models\Occupancy::ROLES[$home['occupancy']->role] }}
                         @pageSlot('register.me.home', ['occupancy' => $home['occupancy']])
-                        @if ($home['occupancy']->expected_until)<span class="block text-sm text-bend-soft">Staying until about {{ $home['occupancy']->expected_until->format('j M Y') }}</span>@endif
+                        @if ($home['occupancy']->expected_until)<span class="block text-sm text-bend-soft">Staying until about @date($home['occupancy']->expected_until)</span>@endif
                         @if ($isSelf && ! $readOnly && ! auth()->user()->isLeavingUser() && $stays->contains('id', $home['occupancy']->id))
                             <form method="POST" action="/me/stays/{{ $home['occupancy']->id }}/leave" class="mt-1">
                                 @csrf

@@ -99,8 +99,8 @@
                         @endcan
                     </td>
                     <td>{{ \Modules\Register\Models\Occupancy::ROLES[$occupancy->role] }}</td>
-                    <td>{{ $occupancy->moved_in->format('j M Y') }}</td>
-                    <td>{{ $past ? $occupancy->moved_out->format('j M Y') : 'living here' }}</td>
+                    <td>@date($occupancy->moved_in)</td>
+                    <td>{{ $past ? \Modules\Core\Pages\Format::date($occupancy->moved_out) : 'living here' }}</td>
                 </tr>
             @empty
                 <tr><td colspan="4" class="text-bend-soft">Not living at Bend (owner or contact only).</td></tr>
@@ -120,7 +120,7 @@
                 <li>
                     @can('see-lot', $owner->lot)
                         <a href="/register/lots/{{ $owner->lot_id }}">Lot {{ $owner->lot->lot_no }}</a>@else Lot {{ $owner->lot->lot_no }}@endcan,
-                    {{ $owner->owned_from->format('j M Y') }} to {{ $owner->owned_to ? $owner->owned_to->format('j M Y') : 'now' }}
+                    @date($owner->owned_from) to {{ \Modules\Core\Pages\Format::date($owner->owned_to) ?? 'now' }}
                 </li>
             @endforeach
         </ul>
@@ -143,7 +143,7 @@
                 <li>
                     @can('see-lot', $record->household->lot)
                         <a href="/register/lots/{{ $record->household->lot_id }}#household-{{ $record->household_id }}">{{ $record->household->label }}</a>@else {{ $record->household->label }}@endcan:
-                    managing agent {{ $record->applies_from->toDateString() > $today ? 'from' : 'since' }} {{ $record->applies_from->format('j M Y') }}
+                    managing agent {{ $record->applies_from->toDateString() > $today ? 'from' : 'since' }} @date($record->applies_from)
                 </li>
             @endforeach
         </ul>
@@ -183,8 +183,8 @@
                         @php $past = $link->to !== null && $link->to->toDateString() <= $today; @endphp
                         <tr @class(['text-bend-soft' => $past]) @if ($past) data-past="true" @endif>
                             <td><a href="/contacts/{{ $link->carer_contact_id }}">{{ $link->carer->name }}</a></td>
-                            <td>{{ $link->from->format('j M Y') }}</td>
-                            <td>{{ $link->to ? $link->to->format('j M Y') : 'now' }}</td>
+                            <td>@date($link->from)</td>
+                            <td>{{ \Modules\Core\Pages\Format::date($link->to) ?? 'now' }}</td>
                             <td>
                                 <div class="flex flex-wrap items-end gap-2">
                                     @if ($link->to === null)

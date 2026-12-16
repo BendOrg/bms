@@ -77,7 +77,7 @@
             <tbody>
                 @foreach ($history as $switch)
                     <tr>
-                        <td>{{ $switch->created_at->timezone(config('app.timezone'))->format('j M Y, g:i a') }}</td>
+                        <td>@datetime($switch->created_at)</td>
                         <td>{{ $modules[$switch->module]->name ?? $switch->module }}</td>
                         <td>{{ $switch->state }}</td>
                         <td>{{ $people[$switch->created_by]->name ?? 'Unknown' }}</td>

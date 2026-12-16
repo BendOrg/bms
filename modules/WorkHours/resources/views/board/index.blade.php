@@ -1,7 +1,6 @@
 @extends('layouts.app')
 @section('title', 'Job board')
 @section('content')
-    @php($number = fn (?float $value) => $value === null ? '' : \Modules\WorkHours\Entries\Hours::format($value))
     <x-page-heading>Job board</x-page-heading>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
@@ -29,8 +28,8 @@
                         </td>
                         <td class="text-sm">
                             {{ $job->taker?->name }}:
-                            {{ $number($job->claimEntry?->hours) }} hours{{ $job->est_hours !== null ? ' (estimated '.$number($job->est_hours).')' : '' }}@if ($job->overEstimate()) <x-badge kind="warn" title="More hours were claimed than the job was estimated to take">Over estimate</x-badge>@endif,
-                            finished {{ $job->claimEntry?->work_date->format('j M Y') }}
+                            @hours($job->claimEntry?->hours) hours{{ $job->est_hours !== null ? ' (estimated '.\Modules\Core\Pages\Format::hours($job->est_hours).')' : '' }}@if ($job->overEstimate()) <x-badge kind="warn" title="More hours were claimed than the job was estimated to take">Over estimate</x-badge>@endif,
+                            finished @date($job->claimEntry?->work_date)
                             @if ($job->claimEntry?->note !== null)<span class="block">{{ $job->claimEntry->note }}</span>@endif
                             @if ($job->claim_photo_path !== null)<a class="block" href="/work-hours/files/board-photo/{{ $job->id }}">Photo</a>@endif
                         </td>
@@ -69,8 +68,8 @@
                             <b>{{ $job->task->name }}</b>
                             @if ($job->details !== null)<span class="block text-sm text-bend-soft">{{ $job->details }}</span>@endif
                         </td>
-                        <td class="whitespace-nowrap">{{ $job->est_hours !== null ? $number($job->est_hours).' hours' : '' }}</td>
-                        <td class="whitespace-nowrap">{{ $job->needed_by?->format('j M Y') }}</td>
+                        <td class="whitespace-nowrap">{{ $job->est_hours !== null ? \Modules\Core\Pages\Format::hours($job->est_hours).' hours' : '' }}</td>
+                        <td class="whitespace-nowrap">@date($job->needed_by)</td>
                         @if ($canPost || $withdrawable->isNotEmpty())
                             <td>
                                 <div class="flex flex-col gap-2">

@@ -9,7 +9,7 @@
     <x-card tone="amber" class="max-w-2xl">
         <form method="POST" action="/register/occupancies/{{ $occupancy->id }}/move-out" class="flex flex-col gap-4">
             @csrf
-            <p class="text-sm">{{ $occupancy->contact->name }} has lived in {{ $occupancy->household->label }} since {{ $occupancy->moved_in->format('j M Y') }}.</p>
+            <p class="text-sm">{{ $occupancy->contact->name }} has lived in {{ $occupancy->household->label }} since @date($occupancy->moved_in).</p>
             <x-input label="Moving-out date" type="date" name="moved_out" required :value="old('moved_out', $today)" min="{{ $occupancy->moved_in->toDateString() }}" max="{{ $today }}" />
             @if ($needsFinalAccount)
                 <x-input label="Note for the final account (optional)" type="textarea" name="notes" rows="2" maxlength="1000" full>{{ old('notes') }}</x-input>
