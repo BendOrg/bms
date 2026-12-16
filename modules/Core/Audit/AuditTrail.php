@@ -30,6 +30,9 @@ use Modules\Core\Models\Contact;
  *
  * Writers queue on the single audit_head row (locked by primary key), which
  * holds the last seq and fingerprint. The unique key on seq is a safety net.
+ * The lock is held until the outermost transaction commits, so a long
+ * transaction that writes audited rows holds up every other audited write:
+ * keep them short and cut batches into chunks (CLAUDE.md rule 14, #170).
  */
 class AuditTrail
 {
