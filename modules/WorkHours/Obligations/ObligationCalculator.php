@@ -240,7 +240,7 @@ final class ObligationCalculator
                     $amount = self::h($person->billed)->atRate($this->rules->ratePerHour);
                     $formerAmount = $formerAmount->plus($amount);
                     $lines[] = new ShortfallLine($person->name, $line->lot->lotNo, $person->billed, $amount->toFloat(),
-                        new ShortfallReason(ShortfallKind::HoursShort, $label, [new BilledPart($person->name, $person->billed, true, false)]), $person->currency ?? '');
+                        new ShortfallReason(ShortfallKind::HoursShort, $label, [new BilledPart($person->name, $person->billed, true, false)]), $person->currency ?? '', $person->personId);
                 }
             }
             if ($line->mode === BillMode::NotBilled) {
@@ -258,7 +258,7 @@ final class ObligationCalculator
                 foreach ($people as $person) {
                     if ($person->billed > 0) {
                         $lines[] = new ShortfallLine($person->name, $line->lot->lotNo, $person->billed,
-                            self::h($person->billed)->atRate($rate)->toFloat(), new ShortfallReason(ShortfallKind::HoursShort, $label));
+                            self::h($person->billed)->atRate($rate)->toFloat(), new ShortfallReason(ShortfallKind::HoursShort, $label), payerContactId: $person->personId);
                     }
                 }
 
@@ -275,7 +275,7 @@ final class ObligationCalculator
                 $hours = $this->billedHours($people)->toFloat();
                 $reason = new ShortfallReason(ShortfallKind::HoursShort, $label, $this->billedParts($people));
             }
-            $lines[] = new ShortfallLine($line->billTo, $line->lot->lotNo, $hours, $amount->toFloat(), $reason, $line->payerCurrency ?? '');
+            $lines[] = new ShortfallLine($line->billTo, $line->lot->lotNo, $hours, $amount->toFloat(), $reason, $line->payerCurrency ?? '', $line->payerContactId);
         }
 
         return $lines;
@@ -378,14 +378,15 @@ final class ObligationCalculator
             $payer !== null => BillMode::Payer,
             default => BillMode::NoOwner,
         };
+        $payerContactId = $payer?->contactId;
         $payerPersonId = $notBilled || $perPerson || $perHousehold || $organisation ? null : $payer?->contactId;
-        $householdPayers = $perHousehold ? $this->householdPayers($f, $lot, $people, $payer) : [];
+        [$householdPayers, $householdPayerIds] = $perHousehold ? $this->householdPayers($f, $lot, $people, $payer) : [[], []];
         // The owner's currency matters wherever an owner gets a bill: the whole lot's, or the empty-lot hours under household billing.
         $payerCurrency = $notBilled || $perPerson || $payer === null ? null : $this->currencyName($payer->currency, $f->period->start->toDateString());
 
         return new LotLine($lot, $kind, $mode, $mode === BillMode::Payer ? $payer?->ownerName : null, $payerPersonId, $people,
             $owed->toFloat(), $done->toFloat(), $short->toFloat(), $amount->toFloat(), $passOn->toFloat(), $passOnTo, $notes,
-            $householdPayers, $payerCurrency);
+            $householdPayers, $payerCurrency, $mode === BillMode::Payer ? $payerContactId : null, $householdPayerIds);
     }
 
     /**
@@ -795,7 +796,7 @@ final class ObligationCalculator
      * under household id 0.
      *
      * @param  list<PersonLine>  $people
-     * @return array<int, string>
+     * @return array{array<int, string>, array<int, ?int>} the names, and the contact ids (#191), by household id
      */
     private function householdPayers(PeriodFacts $f, LotFact $lot, array $people, ?OwnershipFact $payer): array
     {
@@ -805,9 +806,11 @@ final class ObligationCalculator
         usort($stays, fn (StayFact $a, StayFact $b): int => [$a->from, $a->personId] <=> [$b->from, $b->personId]);
 
         $payers = [];
+        $ids = [];
         foreach ($people as $person) {
             if ($person->vacantOwner) {
                 $payers[0] = $payer?->ownerName ?? ObligationWords::billTo(BillMode::NoOwner, null);
+                $ids[0] = $payer?->contactId;
 
                 continue;
             }
@@ -821,9 +824,10 @@ final class ObligationCalculator
             usort($ticked, fn (StayFact $a, StayFact $b): int => [$b->to === null, $b->to, $b->from] <=> [$a->to === null, $a->to, $a->from]);
             $chosen = $ticked[0] ?? $inHousehold[0] ?? null;
             $payers[$household] = $chosen === null ? $person->name : $this->name($f, $chosen->personId);
+            $ids[$household] = $chosen === null ? $person->personId : $chosen->personId;
         }
 
-        return $payers;
+        return [$payers, $ids];
     }
 
     /**
@@ -841,7 +845,7 @@ final class ObligationCalculator
             // Name the vacant-lot owners on their household's bill only when several of them owe the lot's hours.
             $reason = new ShortfallReason(ShortfallKind::HoursShort, $label, $household === 0 ? $this->billedParts($owners) : $this->billedParts($members));
             $lines[] = new ShortfallLine($line->householdPayers[$household] ?? ObligationWords::noPayer(), $line->lot->lotNo, $hours->toFloat(),
-                $hours->atRate($rate)->toFloat(), $reason, $household === 0 ? ($line->payerCurrency ?? '') : '');
+                $hours->atRate($rate)->toFloat(), $reason, $household === 0 ? ($line->payerCurrency ?? '') : '', $line->householdPayerIds[$household] ?? null);
         }
 
         return $lines;

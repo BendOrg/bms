@@ -11,6 +11,7 @@ use Modules\Core\Support\BendDate;
 use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\PaperSheet;
+use Modules\WorkHours\Models\PeriodBillLine;
 use Modules\WorkHours\Models\WhPeriod;
 use RuntimeException;
 
@@ -30,6 +31,8 @@ class WorkHoursPersonalData extends BasePersonalData
         $kept = [
             ['wh_paper_sheets', 'contact_id'], ['wh_entries', 'worker_contact_id'], ['wh_entries', 'credit_contact_id'],
             ['wh_board_jobs', 'taken_by_contact_id'], ['wh_exemptions', 'contact_id'],
+            // Who received a bill when it was made (#191); kept, like the payer's name beside it (#202).
+            ['wh_period_bill_lines', 'payer_contact_id'],
         ];
         $actor = [
             ['wh_paper_sheets', 'received_by'], ['wh_paper_sheets', 'checked_by'], ['wh_entries', 'entered_by'],
@@ -88,6 +91,12 @@ class WorkHoursPersonalData extends BasePersonalData
         }
 
         return true;
+    }
+
+    /** A billed period's line was made out to them (#191), whether or not its mark was withdrawn later. */
+    public function hadBills(Contact $c): bool
+    {
+        return PeriodBillLine::query()->where('payer_contact_id', $c->id)->exists();
     }
 
     /** They belong to a lot or household that a period still running bills. */
