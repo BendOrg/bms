@@ -13,9 +13,9 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\PolicySignature;
-use Modules\Register\Register\Agencies;
-use Modules\Register\Register\OwnerTenancies;
-use Modules\Register\Register\PolicySignatures;
+use Modules\Register\Occupancy\Agencies;
+use Modules\Register\Occupancy\OwnerTenancies;
+use Modules\Register\Signatures\PolicySignatures;
 
 /**
  * Everything the lot page shows, read and worked out here rather than in its views (#220): the households

@@ -22,14 +22,14 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Privacy\RemovalPanel;
 use Modules\Core\Support\BendDate;
+use Modules\Register\Contacts\GroupMemberships;
 use Modules\Register\Http\Requests\ContactRules;
 use Modules\Register\Http\Requests\WithdrawRequest;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Register\Agencies;
-use Modules\Register\Register\GroupMemberships;
+use Modules\Register\Occupancy\Agencies;
 
 /**
  * The Contacts pages: one record per person or organisation. The list and a contact's page, and the

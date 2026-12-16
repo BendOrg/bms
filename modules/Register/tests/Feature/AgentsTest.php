@@ -7,7 +7,7 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Register\Moves;
+use Modules\Register\Occupancy\Moves;
 use Tests\Support\PolicyFixture;
 
 beforeEach(function () {

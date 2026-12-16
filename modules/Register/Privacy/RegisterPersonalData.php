@@ -13,7 +13,7 @@ use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Register\Agencies;
+use Modules\Register\Occupancy\Agencies;
 
 /** What the register holds about a person: where they live, what they own, whom they care for, which groups they convene. */
 class RegisterPersonalData extends BasePersonalData
@@ -44,6 +44,8 @@ class RegisterPersonalData extends BasePersonalData
             new ContactReference('owner_changes', 'owner_contact_id', ContactReference::KEPT),
             new ContactReference('owner_changes', 'contact_id', ContactReference::KEPT),
             new ContactReference('owner_changes', 'checked_by', ContactReference::ACTOR),
+            // Who received the household's bills when the final account was raised (#191).
+            new ContactReference('final_accounts', 'recipient_contact_id', ContactReference::KEPT),
             new ContactReference('final_accounts', 'done_by', ContactReference::ACTOR),
             new ContactReference('policy_signatures', 'recorded_by', ContactReference::ACTOR),
         ];
@@ -136,10 +138,12 @@ class RegisterPersonalData extends BasePersonalData
         return $days === [] ? null : CarbonImmutable::parse(max($days));
     }
 
+    /** Ticked for a household's bills or a lot's invoices, or named on a final account as its recipient (#191). */
     public function hadBills(Contact $c): bool
     {
         return Occupancy::current()->where('contact_id', $c->id)->where('receives_bills', true)->exists()
-            || LotOwner::current()->where('contact_id', $c->id)->where('receives_invoice', true)->exists();
+            || LotOwner::current()->where('contact_id', $c->id)->where('receives_invoice', true)->exists()
+            || FinalAccount::query()->where('recipient_contact_id', $c->id)->exists();
     }
 
     /** A final account for one of their stays that is not done. */

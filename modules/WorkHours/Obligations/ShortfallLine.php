@@ -18,6 +18,8 @@ final readonly class ShortfallLine
         public ShortfallReason $reason,
         /** The currency the bill is paid in: Dollars, the alternative's name, 'not recorded', or '' when a resident is billed. */
         public string $currency = '',
+        /** The contact who receives the bill, kept on the bill when it is made (#191); null when nobody is recorded. */
+        public ?int $payerContactId = null,
     ) {
         $this->description = ObligationWords::shortfall($reason);
     }

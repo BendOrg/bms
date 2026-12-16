@@ -22,10 +22,10 @@ use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\OwnerChange;
-use Modules\Register\Register\Agencies;
-use Modules\Register\Register\Moves;
-use Modules\Register\Register\OwnerLookup;
-use Modules\Register\Register\OwnerTenancies;
+use Modules\Register\Occupancy\Agencies;
+use Modules\Register\Occupancy\Moves;
+use Modules\Register\Occupancy\OwnerLookup;
+use Modules\Register\Occupancy\OwnerTenancies;
 
 /**
  * The routes check the owner's right to the lot (LotOwnerControls). An owner keeps the tenancy records of their own lot: moves a person in (email first) in any role,

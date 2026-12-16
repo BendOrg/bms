@@ -21,7 +21,7 @@ class FinalAccountController extends Controller
     public function index(Request $request): View
     {
         $accounts = FinalAccount::current()
-            ->with(['occupancy.contact', 'occupancy.household.lot'])
+            ->with(['occupancy.contact', 'occupancy.household.lot', 'recipient'])
             ->orderByDesc('raised_on')
             ->orderByDesc('id')
             ->get();

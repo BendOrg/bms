@@ -10,8 +10,8 @@ use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\PolicySignature;
-use Modules\Register\Register\Moves;
-use Modules\Register\Register\Withdrawals;
+use Modules\Register\Occupancy\Moves;
+use Modules\Register\Occupancy\Withdrawals;
 
 /**
  * Wrong entries are withdrawn with a reason (ruling 1), never deleted. An occupancy, an ownership or an

@@ -13,7 +13,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Support\BendDate;
 use Modules\Register\Contacts\Connection;
-use Modules\Register\Register\GroupMemberships;
+use Modules\Register\Contacts\GroupMemberships;
 use UnexpectedValueException;
 
 /**

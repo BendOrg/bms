@@ -157,3 +157,31 @@ it('shows what was billed beside the live figures when they no longer agree', fu
         ->assertSee('$500.00')
         ->assertSee('$1,000.00');
 });
+
+it('stamps the recipient on each billed line, and keeps it when the invoice tick moves on (#191)', function () {
+    pbRegister();
+    $olive = Contact::query()->where('first_name', 'Olive')->sole();
+    $bill = pbBill();
+    $line = PeriodBillLine::query()->sole();
+    expect($line->payer_contact_id)->toBe($olive->id)->and($line->payer)->toBe('Olive Owner');
+
+    // A co-owner with the same name takes the invoices after billing.
+    $other = Contact::factory()->create(['first_name' => 'Olive', 'last_name' => 'Owner']);
+    $coOwner = LotOwner::factory()->create(['lot_id' => Lot::query()->where('lot_no', '3')->value('id'), 'contact_id' => $other->id, 'owned_from' => '2015-01-01']);
+    LotOwner::moveInvoiceTickTo($coOwner);
+
+    expect($line->fresh()->payer_contact_id)->toBe($olive->id)
+        ->and($bill->fresh()->lines->pluck('payer_contact_id')->all())->toBe([$olive->id]);
+    // The live list now bills the co-owner: the page says the bill differs, though the names agree.
+    $this->actingAs(pbTreasurer())->get('/work-hours/periods/2026-07-01/shortfall')->assertOk()
+        ->assertSee('The figures have changed since the period was billed');
+});
+
+it('refuses to change the recipient stamped on a billed line (#191)', function () {
+    pbRegister();
+    pbBill();
+    $line = PeriodBillLine::query()->sole();
+
+    $line->payer_contact_id = Contact::factory()->create()->id;
+    expect(fn () => $line->save())->toThrow(LogicException::class);
+});

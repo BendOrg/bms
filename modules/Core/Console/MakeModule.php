@@ -22,9 +22,9 @@ class MakeModule extends Command
 
     protected $description = 'Write the skeleton of a new module (changes no existing file)';
 
-    /** The folders every module has (CLAUDE.md, "Code layout"); each empty one gets a .gitkeep. */
+    /** The folders nearly every module needs (CLAUDE.md, "Code layout" lists the others); each empty one gets a .gitkeep. */
     public const FOLDERS = [
-        'Models', 'Http/Controllers', 'Http/Middleware', 'Console', 'Mail', 'Policies', 'Settings', 'Seeders',
+        'Access', 'Settings', 'Privacy', 'Models', 'Http/Controllers', 'Console', 'Seeders',
         'database/migrations', 'database/factories', 'resources/views', 'routes', 'tests/Unit', 'tests/Feature', 'config',
     ];
 

@@ -47,7 +47,7 @@ it('gives batch entries fingerprints of the same form as single writes', functio
     });
 
     foreach (AuditEntry::query()->with('personal')->orderBy('seq')->get() as $entry) {
-        $digest = AuditTrail::personalDigest($entry->personal->pluck('digest', 'slot')->all());
+        $digest = AuditTrail::personalDigest($entry->personal->map(fn ($p) => ['slot' => $p->slot, 'contact_id' => $p->contact_id, 'digest' => $p->digest])->all());
         expect($entry->personal_digest)->toBe($digest)
             ->and($entry->row_hash)->toBe(AuditTrail::fingerprint(
                 $entry->prev_hash, $entry->seq, Carbon::parse($entry->getRawOriginal('happened_at'))->format(AuditTrail::DATE_FORMAT),

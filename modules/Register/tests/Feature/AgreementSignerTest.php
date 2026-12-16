@@ -5,7 +5,7 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\PolicySignature;
-use Modules\Register\Register\PolicySignatures;
+use Modules\Register\Signatures\PolicySignatures;
 
 /** A household whose first resident (and so its bill recipient) is the returned contact. */
 function payerHousehold(string $first = 'Paula', string $last = 'Payer'): array

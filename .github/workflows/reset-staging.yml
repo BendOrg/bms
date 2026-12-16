@@ -6,6 +6,11 @@ name: reset staging data
 # the seeder refuses in production. See docs/operations.md.
 on:
   workflow_dispatch:
+    inputs:
+      demo:
+        description: Also add the made-up contacts, register and work hours (DemoSeeder)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -52,7 +57,13 @@ jobs:
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
-        run: bash scripts/deploy-marker.sh put request-seed "$DEPLOY_TOKEN"
+          DEMO: ${{ inputs.demo }}
+        # The demo request goes first, so the server sees it in the same minute as the reset.
+        run: |
+          if [ "$DEMO" = "true" ]; then
+            bash scripts/deploy-marker.sh put request-seed-demo "$DEPLOY_TOKEN"
+          fi
+          bash scripts/deploy-marker.sh put request-seed "$DEPLOY_TOKEN"
 
       - name: Wait for the server to reseed
         env:

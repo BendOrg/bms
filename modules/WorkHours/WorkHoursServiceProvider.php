@@ -16,7 +16,7 @@ use Modules\Core\Pages\StopPages;
 use Modules\Core\Policies\PolicyDefinition;
 use Modules\Core\Privacy\PersonalData;
 use Modules\Core\Settings\PolicySettings;
-use Modules\Register\Register\MoveInChecks;
+use Modules\Register\Occupancy\MoveInChecks;
 use Modules\WorkHours\Access\WorkHoursAbilities;
 use Modules\WorkHours\Console\MintPeriods;
 use Modules\WorkHours\Entries\RecordingWindow;

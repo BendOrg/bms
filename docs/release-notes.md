@@ -2,6 +2,12 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## The owner of each personal slot in the fingerprint (#175)
+
+From this release the fingerprint of an audit entry covers who each personal slot belongs to. The formula changed outright, so a trail written before it no longer checks: the *Audit trail* page and `bms:audit-check` report it broken at its first entry with personal text. After the deploy, run "reset staging data" on staging (see "Resetting staging data"), and rebuild a local database with `sail artisan migrate:fresh --seed`. Production holds no trail yet, so it needs nothing.
+
+`bms:audit-check` now also lists personal text wiped from the trail without a confirmed removal of the person it belongs to, and exits 1 when there is any.
+
 ## Ops alerts and frozen migrations (#236, #242)
 
 Set `BMS_OPS_EMAIL` in the `.env` of staging and production, if it is not there yet, and rebuild the config cache. From this release the Admin pages warn everyone on them when no backup has succeeded for 36 hours. A deploy takes a backup, so the warning should not show after it; if it does, the backup is failing (see "Backups" in `docs/operations.md`).

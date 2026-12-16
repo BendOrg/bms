@@ -19,9 +19,9 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Str;
-use Modules\Core\Access\Abilities;
 use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Access\Access;
+use Modules\Core\Access\CoreAbilities;
 use Modules\Core\Access\LeavingUserPages;
 use Modules\Core\Console\Backup;
 use Modules\Core\Console\CheckAuditTrail;
@@ -120,7 +120,7 @@ class CoreServiceProvider extends ModuleServiceProvider
 
     protected function abilities(AbilityRegistry $abilities): void
     {
-        Abilities::register($abilities);
+        CoreAbilities::register($abilities);
     }
 
     protected function policies(): array

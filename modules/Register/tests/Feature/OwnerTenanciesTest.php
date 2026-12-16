@@ -12,7 +12,7 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\OwnerChange;
-use Modules\Register\Register\Moves;
+use Modules\Register\Occupancy\Moves;
 use Tests\Support\PolicyFixture;
 
 const OT_REFUSED = 'We can&#039;t add this person here. Ask whoever keeps the register.';

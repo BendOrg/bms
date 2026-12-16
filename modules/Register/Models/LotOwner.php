@@ -49,6 +49,10 @@ class LotOwner extends Model
         });
 
         // When the ticked owner stops owning today and others own the lot today, the tick passes on.
+        // When the ticked owner's ownership ends and others own the lot, the tick passes to the longest-standing.
+        // A sole owner's ended row keeps its tick: it says who received the invoices while they owned the
+        // lot. Every reader asks only an ownership running on the day it looks at (isOwningOn, owningOn,
+        // currentOwnersOf), so an ended row's tick names nobody now (#191). A bill made keeps its own recipient.
         static::saved(function (self $owner) {
             if (! $owner->receives_invoice || $owner->isCurrentOwnership()
                 || ! ($owner->wasChanged('owned_to') || $owner->wasChanged('withdrawn_at'))) {

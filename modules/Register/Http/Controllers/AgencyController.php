@@ -10,7 +10,7 @@ use Modules\Core\Models\Contact;
 use Modules\Register\Http\Middleware\LotOwnerControls;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\OwnerChange;
-use Modules\Register\Register\Agencies;
+use Modules\Register\Occupancy\Agencies;
 
 /**
  * An agency's own details: name, contact person, service address, phone and email. Officers change any

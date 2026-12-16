@@ -1,6 +1,6 @@
 <?php
 
-namespace Modules\Register\Register;
+namespace Modules\Register\Occupancy;
 
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;

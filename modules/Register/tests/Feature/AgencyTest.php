@@ -9,8 +9,8 @@ use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\OwnerChange;
-use Modules\Register\Register\Agencies;
-use Modules\Register\Register\Moves;
+use Modules\Register\Occupancy\Agencies;
+use Modules\Register\Occupancy\Moves;
 use Tests\Support\PolicyFixture;
 
 const AG_REFUSED = 'Other lots or owners use this agency. Ask whoever keeps the register to change its details.';
