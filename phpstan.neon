@@ -1,0 +1,27 @@
+# Static analysis (#237). New code is held to the level below; the findings in the
+# existing code are listed in phpstan-baseline.neon and should shrink, never grow.
+# Regenerate the baseline only when you fix findings:
+#   vendor/bin/phpstan analyse --generate-baseline
+includes:
+    - vendor/larastan/larastan/extension.neon
+    - phpstan-baseline.neon
+
+parameters:
+    level: 5
+    paths:
+        - app
+        - modules
+        - config
+        - database
+        - routes
+        - bootstrap/app.php
+        - bootstrap/providers.php
+    excludePaths:
+        - modules/*/tests/*
+    # Larastan reads the model columns from the migrations; the modules keep their own.
+    databaseMigrationsPath:
+        - database/migrations
+        - modules/Core/database/migrations
+        - modules/Register/database/migrations
+        - modules/WorkHours/database/migrations
+    tmpDir: storage/framework/cache/phpstan
