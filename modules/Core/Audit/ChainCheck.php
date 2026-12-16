@@ -20,11 +20,14 @@ class ChainCheck
     /**
      * The state of the chain for the audit page (#168): the entries written since the last intact
      * check, on top of that check, or the whole chain when $whole is asked for, when there is no
-     * checkpoint, or when the checkpoint's entry no longer carries its fingerprint. An intact result
-     * moves the checkpoint on. `checked` counts the whole chain either way.
+     * checkpoint, when the checkpoint's entry no longer carries its fingerprint, or while the last
+     * check of the whole chain found a break (so a break found by the nightly check stays on the page
+     * until a check of the whole chain finds the chain intact). An intact result moves the checkpoint
+     * on. `checked` counts the whole chain either way.
      */
     public static function current(bool $whole = false): ChainResult
     {
+        $whole = $whole || (ChainCheckpoint::whole()['intact'] ?? true) === false;
         $checkpoint = $whole ? null : ChainCheckpoint::get();
         $result = $checkpoint === null ? null : DB::transaction(function () use ($checkpoint): ?ChainResult {
             $seq = $checkpoint['seq'];

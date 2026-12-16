@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Audit\ChainCheck;
@@ -11,7 +12,6 @@ use Modules\Core\Models\Contact;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    ChainCheckpoint::forget();
     $this->actingAs(Contact::factory()->inGroup('auditors')->create());
 });
 
@@ -27,8 +27,8 @@ it('checks the whole chain when there is no checkpoint, and keeps one', function
 
     $this->get('/audit')->assertOk()->assertSee("Chain intact ({$count} entries", false);
 
-    expect(ChainCheckpoint::get())->toMatchArray(['seq' => $count, 'hash' => latestFingerprint()])
-        ->and(ChainCheckpoint::get()['whole_at'])->not->toBeNull();
+    expect(ChainCheckpoint::get())->toBe(['seq' => $count, 'hash' => latestFingerprint()])
+        ->and(ChainCheckpoint::whole())->toMatchArray(['intact' => true]);
 });
 
 it('checks only the entries written since the checkpoint, and counts the whole chain', function () {
@@ -67,8 +67,42 @@ it('leaves an older change to the check of the whole chain, on the page and nigh
     DB::table('audit_entries')->where('seq', $old->seq)->update(['summary' => 'Changed']);
 
     $this->get('/audit')->assertOk()->assertSee('Chain intact', false);
-    $this->get('/audit?check=whole')->assertOk()->assertSee("Chain broken at entry {$old->seq}: ", false);
     $this->artisan('bms:audit-check')->expectsOutputToContain("Chain broken at entry {$old->seq}")->assertExitCode(1);
+});
+
+it('keeps showing a break the check of the whole chain found, and checks the whole chain while it stands', function () {
+    $old = AuditTrail::record('core', 'test', 'One');
+    AuditTrail::record('core', 'test', 'Two');
+    ChainCheck::current();
+    DB::table('audit_entries')->where('seq', $old->seq)->update(['summary' => 'Changed']);
+
+    $this->artisan('bms:audit-check')->assertExitCode(1);
+
+    expect(ChainCheckpoint::whole())->toMatchArray(['intact' => false, 'line' => "Chain broken at entry {$old->seq}: the entry was changed after it was written"]);
+    $this->get('/audit')->assertOk()
+        ->assertSee("Chain broken at entry {$old->seq}: ", false)
+        ->assertSee('found it broken, so this page checks the whole chain each time it opens.', false);
+    $this->get('/audit?check=whole')->assertOk()->assertSee("Chain broken at entry {$old->seq}: ", false);
+});
+
+it('keeps the checkpoint when the cache is cleared', function () {
+    AuditTrail::record('core', 'test', 'One');
+    $this->artisan('bms:audit-check')->assertExitCode(0);
+
+    Cache::flush();
+
+    expect(ChainCheckpoint::get())->toBe(['seq' => AuditEntry::query()->count(), 'hash' => latestFingerprint()])
+        ->and(ChainCheckpoint::whole()['intact'])->toBeTrue();
+});
+
+it('writes no audit entry for the checkpoint', function () {
+    AuditTrail::record('core', 'test', 'One');
+    $count = AuditEntry::query()->count();
+
+    ChainCheck::current(whole: true);
+    ChainCheck::current();
+
+    expect(AuditEntry::query()->count())->toBe($count);
 });
 
 it('checks the whole chain again when the checkpoint entry no longer carries its fingerprint', function () {
@@ -80,15 +114,15 @@ it('checks the whole chain again when the checkpoint entry no longer carries its
     expect(ChainCheck::current()->intact)->toBeFalse();
 });
 
-it('says when the whole chain was last found intact', function () {
+it('says when the whole chain was last checked, and what the check found', function () {
     $this->travelTo('2026-12-16 09:30:00');
     AuditTrail::record('core', 'test', 'One');
-    $this->get('/audit')->assertSee('A check of the whole chain last found it intact on 16 Dec 2026, 09:30.', false);
+    $this->get('/audit')->assertSee('The last check of the whole chain, on 16 Dec 2026, 09:30, found it intact.', false);
 
     $this->travelTo('2026-12-17 10:00:00');
     AuditTrail::record('core', 'test', 'Two');
-    $this->get('/audit')->assertSee('last found it intact on 16 Dec 2026, 09:30.', false);
-    $this->get('/audit?check=whole')->assertSee('last found it intact on 17 Dec 2026, 10:00.', false);
+    $this->get('/audit')->assertSee('on 16 Dec 2026, 09:30, found it intact.', false);
+    $this->get('/audit?check=whole')->assertSee('on 17 Dec 2026, 10:00, found it intact.', false);
 });
 
 it('notes the nightly check of the whole chain as the checkpoint', function () {
@@ -96,5 +130,6 @@ it('notes the nightly check of the whole chain as the checkpoint', function () {
 
     $this->artisan('bms:audit-check')->assertExitCode(0);
 
-    expect(ChainCheckpoint::get())->toMatchArray(['seq' => AuditEntry::query()->count(), 'hash' => latestFingerprint()]);
+    expect(ChainCheckpoint::get())->toBe(['seq' => AuditEntry::query()->count(), 'hash' => latestFingerprint()])
+        ->and(ChainCheckpoint::whole()['intact'])->toBeTrue();
 });
