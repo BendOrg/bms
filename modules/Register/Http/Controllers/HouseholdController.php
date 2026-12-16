@@ -15,6 +15,7 @@ use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\PolicySignature;
+use Modules\Register\Register\Withdrawals;
 
 class HouseholdController extends Controller
 {
@@ -36,7 +37,9 @@ class HouseholdController extends Controller
     {
         Gate::authorize('edit-register');
 
-        return view('register::households.edit', ['household' => Household::current()->with('lot')->findOrFail($household)]);
+        $household = Household::current()->with('lot')->findOrFail($household);
+
+        return view('register::households.edit', ['household' => $household, 'blockers' => app(Withdrawals::class)->householdBlockers($household)]);
     }
 
     public function update(Request $request, int $household): RedirectResponse
