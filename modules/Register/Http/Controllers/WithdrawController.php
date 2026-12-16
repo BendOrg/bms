@@ -14,6 +14,7 @@ use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\PolicySignature;
 use Modules\Register\Register\Moves;
+use Modules\Register\Register\Withdrawals;
 
 /**
  * Wrong entries are withdrawn with a reason (ruling 1), never deleted. An occupancy, an ownership or an
@@ -95,6 +96,28 @@ class WithdrawController extends Controller
         }, 3);
 
         return redirect("/register/lots/{$withdrawn->lotOwner->lot_id}")->with('status', 'The currency choice is withdrawn.');
+    }
+
+    /** A household added by mistake, refused while anything hangs off it (#186). */
+    public function household(Request $request, int $household): RedirectResponse
+    {
+        Gate::authorize('edit-register');
+        $reason = $this->reason($request);
+
+        $withdrawn = app(Withdrawals::class)->withdrawHousehold($household, $reason);
+
+        return redirect("/register/lots/{$withdrawn->lot_id}")->with('status', "Household {$withdrawn->label} is withdrawn.");
+    }
+
+    /** A lot added by mistake, with its households, refused while anything hangs off them (#186). */
+    public function lot(Request $request, int $lot): RedirectResponse
+    {
+        Gate::authorize('edit-register');
+        $reason = $this->reason($request);
+
+        $withdrawn = app(Withdrawals::class)->withdrawLot($lot, $reason);
+
+        return redirect('/register')->with('status', "Lot {$withdrawn->lot_no} is withdrawn.");
     }
 
     private function reason(Request $request): string

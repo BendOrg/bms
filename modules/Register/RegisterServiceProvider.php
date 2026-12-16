@@ -10,6 +10,7 @@ use Modules\Core\Settings\SettingDefinition;
 use Modules\Core\Settings\SettingRegistry;
 use Modules\Register\Access\RegisterAbilities;
 use Modules\Register\Console\Leavers;
+use Modules\Register\Http\Controllers\StayController;
 use Modules\Register\Privacy\RegisterPersonalData;
 use Throwable;
 
@@ -38,6 +39,15 @@ class RegisterServiceProvider extends ServiceProvider
                 kind: 'text',
                 help: 'Members of these access groups belong to people from outside Bend by the nature of the job, and are never made leaving users. Comma list of access-group keys, for example auditors,bookkeepers. Leave empty for none.',
                 check: self::checked(Leavers::groups(...)),
+            ),
+            new SettingDefinition(
+                key: StayController::SETTING,
+                module: 'register',
+                policy: 'bms-application',
+                label: 'Months ahead a resident may record their own stay',
+                kind: 'number',
+                help: 'On My details a resident can record that they are visiting or house-sitting at another house, until about a date. That date may be at most this many whole months ahead. A longer stay goes to the Admin Team.',
+                check: self::checked(StayController::maxMonths(...)),
             ),
         );
 
