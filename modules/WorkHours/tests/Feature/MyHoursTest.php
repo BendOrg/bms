@@ -219,9 +219,10 @@ it('shows an earlier period with that period figures', function () {
 
 it('shows a former owner the sold lot in the period they owned it and not after', function () {
     [$olive] = mhHouseholds('2026-09-30');
-    Occupancy::query()->where('contact_id', $olive->id)->delete();
+    // Straight to the tables: audited models refuse bulk writes and deletes (#169).
+    DB::table((new Occupancy)->getTable())->where('contact_id', $olive->id)->delete();
     $viewer = Contact::factory()->inGroup('residents')->create(['details_confirmed_at' => now()]);
-    LotOwner::query()->where('contact_id', $olive->id)->update(['contact_id' => $viewer->id]);
+    DB::table((new LotOwner)->getTable())->where('contact_id', $olive->id)->update(['contact_id' => $viewer->id]);
 
     $this->actingAs($viewer)->get('/work-hours?period=2026-07-01')
         ->assertOk()->assertSee('Households')->assertSee('Lot 19');

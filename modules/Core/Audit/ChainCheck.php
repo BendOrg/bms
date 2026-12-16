@@ -17,6 +17,31 @@ class ChainCheck
         return DB::transaction(fn () => self::walk($fromSeq));
     }
 
+    /**
+     * The state of the chain for the audit page (#168): the entries written since the last intact
+     * check, on top of that check, or the whole chain when $whole is asked for, when there is no
+     * checkpoint, or when the checkpoint's entry no longer carries its fingerprint. An intact result
+     * moves the checkpoint on. `checked` counts the whole chain either way.
+     */
+    public static function current(bool $whole = false): ChainResult
+    {
+        $checkpoint = $whole ? null : ChainCheckpoint::get();
+        $result = $checkpoint === null ? null : DB::transaction(function () use ($checkpoint): ?ChainResult {
+            $seq = $checkpoint['seq'];
+            if ($seq > 0 && DB::table('audit_entries')->where('seq', $seq)->value('row_hash') !== $checkpoint['hash']) {
+                return null;
+            }
+            $since = self::walk($seq + 1);
+
+            return new ChainResult($since->intact, $since->brokenAtSeq, $since->reason, $seq + $since->checked, $since->latestHash);
+        });
+        $isWhole = $result === null;
+        $result ??= self::run();
+        ChainCheckpoint::remember($result, $isWhole);
+
+        return $result;
+    }
+
     private static function walk(?int $fromSeq): ChainResult
     {
         $fromSeq = max(1, $fromSeq ?? 1);

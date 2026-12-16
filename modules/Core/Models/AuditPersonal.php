@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use Modules\Core\Audit\AuditTrailIsAppendOnly;
+use Modules\Core\Models\Concerns\RefusesBulkWrites;
 
 /**
  * One piece of personal text of an audit entry (a name, an email, an IP address, a personal
@@ -23,6 +24,8 @@ use Modules\Core\Audit\AuditTrailIsAppendOnly;
  */
 class AuditPersonal extends Model
 {
+    use RefusesBulkWrites;
+
     protected $table = 'audit_personal';
 
     public $timestamps = false;
