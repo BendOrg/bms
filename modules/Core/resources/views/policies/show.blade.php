@@ -7,7 +7,7 @@
         <x-flash>{{ session('status') }}</x-flash>
     @endif
     @if ($errors->any() && old('form') === null)
-        <x-flash warn>{{ $errors->first() }}</x-flash>
+        <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
     @if ($policy->description !== '')<p class="mb-3 text-sm text-bend-soft">{{ $policy->description }}</p>@endif
     <p class="mb-4 text-sm">

@@ -6,7 +6,7 @@
         <x-flash>{{ session('status') }}</x-flash>
     @endif
     @if ($errors->any())
-        <x-flash warn>{{ $errors->first() }}</x-flash>
+        <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
     <p class="mb-4 max-w-3xl text-sm text-bend-soft">For neighbours who do not use the web. Print a sheet for them, log it when it is handed in, enter its lines, then check that they add up to the total written on it. The lines can be dated as far back as was open on the day the sheet was handed in.</p>

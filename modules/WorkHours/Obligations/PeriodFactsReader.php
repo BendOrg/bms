@@ -22,7 +22,7 @@ use Modules\WorkHours\Reports\PeriodEntries;
 
 /**
  * Reads one period's facts from the register and the work-hours records, one query per table.
- * Withdrawn rows are left out everywhere.
+ * Withdrawn rows are left out everywhere, except contacts: a withdrawn person's current rows still count (#201).
  */
 final class PeriodFactsReader
 {
@@ -74,8 +74,10 @@ final class PeriodFactsReader
             ->merge($exemptions->pluck('contact_id'))
             ->merge($entries->pluck('credit_contact_id'))
             ->unique()->values()->all();
-        // Not current(): a removed person stays in past periods as "Removed person N" (#76).
-        $contacts = Contact::query()->whereNull('withdrawn_at')->whereIn('id', $personIds)->get()->keyBy('id');
+        // Not current(): a removed person stays in past periods as "Removed person N" (#76), and a withdrawn
+        // contact keeps their stays, ownerships, exemptions and hours there, so their lot is not seen as empty (#201).
+        // Their own rows above are still read only when current.
+        $contacts = Contact::query()->whereIn('id', $personIds)->get()->keyBy('id');
         // An organisation owns lots but neither lives nor works anywhere.
         $people = $contacts->reject(fn (Contact $c): bool => $c->isOrganisation());
 

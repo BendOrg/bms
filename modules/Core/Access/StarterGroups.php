@@ -71,6 +71,7 @@ final class StarterGroups
         'manage-convened-group-tasks' => self::TAKING_PART,
         'view-wh-periods' => [self::FINANCE, self::BOOKKEEPERS, self::AUDITORS],
         'keep-doubles' => [self::FINANCE, self::BOOKKEEPERS],
+        'bill-wh-periods' => [self::FINANCE, self::BOOKKEEPERS],
         'view-wh-reports' => [self::FINANCE, self::BOOKKEEPERS, self::ADMIN, self::AUDITORS],
         'manage-exemptions' => [self::FINANCE, self::ADMIN],
         'view-exemptions' => [self::FINANCE, self::ADMIN, self::AUDITORS],

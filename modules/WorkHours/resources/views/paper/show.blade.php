@@ -8,7 +8,7 @@
         <x-flash>{{ session('status') }}</x-flash>
     @endif
     @if ($errors->has('doubles'))
-        <div class="mb-4 rounded-lg border-l-4 border-bend-orange-bright bg-bend-peach px-3.5 py-2.5 text-sm text-bend-ink">
+        <x-flash kind="error">
             <p class="font-semibold">This line may already be recorded:</p>
             <ul class="ml-5 list-disc">
                 @foreach ($errors->get('doubles') as $reason)
@@ -20,9 +20,9 @@
             @else
                 <p class="mt-1">If these are not doubles, tick "These are not doubles" below and enter the line again.</p>
             @endif
-        </div>
+        </x-flash>
     @elseif ($errors->any())
-        <x-flash warn>{{ $errors->first() }}</x-flash>
+        <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
     <x-card class="max-w-3xl">

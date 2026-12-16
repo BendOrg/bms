@@ -6,14 +6,7 @@
     @endcan
     <x-page-heading>Lot {{ $lot->lot_no }}</x-page-heading>
 
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
-    @if ($errors->any())
-        <x-flash warn>
-            <ul class="list-disc pl-5">@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul>
-        </x-flash>
-    @endif
+    <x-flash-messages />
 
     <div class="flex flex-wrap gap-3">
         <x-tile label="Unit entitlement">{{ $lot->unit_entitlement }}</x-tile>
@@ -31,7 +24,7 @@
     @endcan
     @if ($ownerControls && $households->isNotEmpty())
         <p class="mt-3 flex flex-wrap gap-2">
-            <a href="/my-lots/{{ $lot->id }}/tenants/new" class="inline-flex items-center rounded-lg border border-transparent bg-bend-orange px-3 py-1.5 text-sm font-semibold text-white hover:bg-bend-orange-bright no-underline">Someone is moving in</a>
+            <a href="/my-lots/{{ $lot->id }}/tenants/new" class="inline-flex items-center rounded-lg border border-transparent bg-bend-orange px-3 py-1.5 text-sm font-semibold text-white hover:bg-bend-orange-dark no-underline">Someone is moving in</a>
         </p>
     @endif
 

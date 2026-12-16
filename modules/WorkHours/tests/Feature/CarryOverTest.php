@@ -204,3 +204,16 @@ it('judges the person the hours count for, not the worker', function () {
 
     expect(Entry::query()->count())->toBe(1);
 });
+
+it('refuses to carry hours into the previous period once its cut-off has passed, and stops offering it (#200)', function () {
+    [$tenantUser, $tenant] = coTenant();
+    $task = Task::factory()->approved()->create();
+    RulesFixture::save(['wh.carry_over' => 'everyone', 'wh.cutoff_days' => '30'], '2026-06-01');
+    $this->travelTo(CarbonImmutable::parse('2027-02-05 10:00'));
+
+    $this->actingAs($tenantUser)->get('/work-hours/record')->assertSee('Count these hours in')->assertDontSee('Jul 2026 – Dec 2026')->assertSee('Jul 2027 – Dec 2027');
+    $this->actingAs($tenantUser)->post('/work-hours/record', coInput($task, ['work_date' => '2027-02-01', 'count_in_period' => '2026-07-01']))->assertSessionHasErrors('count_in_period');
+    $this->actingAs($tenantUser)->post('/work-hours/record', coInput($task, ['work_date' => '2027-02-01', 'count_in_period' => '2027-07-01']))->assertSessionHasNoErrors();
+
+    expect(Entry::query()->sole()->count_in_period->toDateString())->toBe('2027-07-01');
+});

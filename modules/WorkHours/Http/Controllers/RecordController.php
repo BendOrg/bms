@@ -36,7 +36,10 @@ class RecordController extends Controller
         // Someone recording for others sees it whenever carry-over is not off.
         $showCarry = ($forOthers && $rules->carryOver !== 'none')
             || $carryOver->allowed($person->id, $thisPeriod);
-        $carryChoices = $showCarry ? $carryOver->choices($thisPeriod) : [];
+        // A period closed for recording is not offered (#200).
+        $carryChoices = $showCarry
+            ? array_values(array_filter($carryOver->choices($thisPeriod), fn ($choice) => $choice->start >= $window->earliest($today)))
+            : [];
 
         $groups = Group::query()->whereNull('withdrawn_at')->with('parent')->get()
             ->sortBy(fn (Group $group) => $group->label(), SORT_NATURAL | SORT_FLAG_CASE)

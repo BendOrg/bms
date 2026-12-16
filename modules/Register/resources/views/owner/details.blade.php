@@ -8,7 +8,7 @@
         <x-flash warn>{{ $settingError }}</x-flash>
     @endif
     @if ($formErrors !== [])
-        <x-flash warn>
+        <x-flash kind="error">
             <ul class="list-disc pl-5">@foreach ($formErrors as $message)<li>{{ $message }}</li>@endforeach</ul>
         </x-flash>
     @endif

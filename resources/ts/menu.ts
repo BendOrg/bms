@@ -17,9 +17,54 @@ document.addEventListener(
                 menu.open = false;
             }
         });
+        alignPanel(opened);
     },
     true,
 );
+
+// A fold-out near the right edge of a wide screen opens to the left, so it stays on the screen.
+function alignPanel(menu: HTMLDetailsElement): void {
+    const panel = menu.querySelector<HTMLElement>('[data-menu-panel]');
+    if (!panel) {
+        return;
+    }
+    delete panel.dataset.alignEnd;
+    if (panel.getBoundingClientRect().right > document.documentElement.clientWidth - 8) {
+        panel.dataset.alignEnd = '';
+    }
+}
+
+// The phone menu (#216): without JavaScript the toggle is a link to #site-nav, which then shows by
+// :target. Here it becomes a button that opens and closes the menu and says whether it is open.
+const toggle = document.querySelector<HTMLAnchorElement>('[data-nav-toggle]');
+const siteNav = document.getElementById('site-nav');
+
+function setNavOpen(open: boolean): void {
+    if (!toggle || !siteNav) {
+        return;
+    }
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) {
+        siteNav.dataset.open = '';
+    } else {
+        delete siteNav.dataset.open;
+    }
+}
+
+if (toggle && siteNav) {
+    toggle.setAttribute('role', 'button');
+    setNavOpen(false);
+    toggle.addEventListener('click', (event) => {
+        event.preventDefault();
+        setNavOpen(toggle.getAttribute('aria-expanded') !== 'true');
+    });
+    toggle.addEventListener('keydown', (event) => {
+        if (event.key === ' ') {
+            event.preventDefault();
+            toggle.click();
+        }
+    });
+}
 
 document.addEventListener('click', (event) => {
     const target = event.target;
@@ -38,5 +83,10 @@ document.addEventListener('keydown', (event) => {
     if (open) {
         open.open = false;
         open.querySelector<HTMLElement>('summary')?.focus();
+        return;
+    }
+    if (toggle?.getAttribute('aria-expanded') === 'true') {
+        setNavOpen(false);
+        toggle.focus();
     }
 });

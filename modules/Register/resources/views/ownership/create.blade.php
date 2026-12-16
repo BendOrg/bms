@@ -4,11 +4,7 @@
     <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $lot->id }}">Lot {{ $lot->lot_no }}</a> › Change the owner</p>
     <x-page-heading>Change the owner of lot {{ $lot->lot_no }}</x-page-heading>
 
-    @if ($errors->any())
-        <x-flash warn>
-            <ul class="list-disc pl-5">@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul>
-        </x-flash>
-    @endif
+    <x-flash-messages />
 
     <x-card tone="teal" class="max-w-2xl">
         <form method="POST" action="/register/lots/{{ $lot->id }}/owners" class="flex flex-col gap-4">
