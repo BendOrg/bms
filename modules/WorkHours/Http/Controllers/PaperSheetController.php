@@ -41,7 +41,7 @@ class PaperSheetController extends Controller
             ->withSum(['entries as entered_hours' => fn ($query) => $query->whereNull('withdrawn_at')], 'hours')
             ->orderByDesc('received_date')
             ->orderByDesc('id')
-            ->get();
+            ->paginate(50);
 
         return view('workhours::paper.index', [
             'sheets' => $sheets,

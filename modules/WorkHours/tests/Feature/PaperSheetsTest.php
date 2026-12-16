@@ -319,3 +319,13 @@ it('keeps the Auditor and residents from withdrawing a sheet', function () {
     $this->actingAs($neighbour)->post('/work-hours/paper/'.$sheet->id.'/withdraw', ['reason' => 'Made-up'])->assertForbidden();
     expect($sheet->fresh()->withdrawn_at)->toBeNull();
 });
+
+it('lists the sheets fifty to a page, newest first (#208)', function () {
+    [, $person] = psNeighbour();
+    foreach (range(1, 51) as $n) {
+        PaperSheet::factory()->create(['ref' => sprintf('P-2026-%03d', $n), 'contact_id' => $person->id, 'received_date' => CarbonImmutable::parse('2026-01-01')->addDays($n)->toDateString()]);
+    }
+
+    $this->actingAs(psStaff())->get('/work-hours/paper')->assertOk()->assertSee('P-2026-051')->assertSee('P-2026-002')->assertDontSee('P-2026-001')->assertSee('?page=2', false);
+    $this->actingAs(psStaff())->get('/work-hours/paper?page=2')->assertOk()->assertSee('P-2026-001')->assertDontSee('P-2026-051');
+});

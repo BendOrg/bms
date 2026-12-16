@@ -61,5 +61,6 @@
                 @endforeach
             </tbody>
         </x-table>
+        <div class="mt-4">{{ $sheets->links() }}</div>
     @endif
 @endsection
