@@ -41,6 +41,15 @@ class RegisterServiceProvider extends ServiceProvider
                 check: self::checked(Leavers::groups(...)),
             ),
             new SettingDefinition(
+                key: Leavers::GRACE,
+                module: 'core',
+                policy: 'bms-application',
+                label: 'Days of grace before someone counts as having left',
+                kind: 'number',
+                help: 'Someone whose last day owning, living on a lot or caring for someone who does has passed keeps their log-in and groups for this many more days, so a move within Bend entered in two steps, or a move-out recorded by mistake, can be put right first. 0 for none.',
+                check: self::checked(Leavers::graceDays(...)),
+            ),
+            new SettingDefinition(
                 key: StayController::SETTING,
                 module: 'register',
                 policy: 'bms-application',

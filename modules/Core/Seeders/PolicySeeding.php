@@ -24,6 +24,7 @@ final class PolicySeeding
     public const VALUES = [
         'bms-application' => [
             'core.groups_not_leaving' => 'auditors,bookkeepers',
+            'core.leaving_grace_days' => '14',
             'core.leaving_user_months' => '3',
             'core.roll_keep_years' => '7',
             'register.stay_max_months' => '6',
