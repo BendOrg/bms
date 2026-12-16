@@ -4,7 +4,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Contact;
-use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -32,7 +31,7 @@ function pfrCalendar(): PeriodCalendar
 {
     PolicyFixture::set('work-contributions', ['wh.period_months' => '6', 'wh.period_starts' => '1,7']);
 
-    return new PeriodCalendar(app(PolicySettings::class));
+    return app(PeriodCalendar::class);
 }
 
 function pfrDay(string $date): CarbonImmutable

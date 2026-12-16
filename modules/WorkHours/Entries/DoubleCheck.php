@@ -19,7 +19,10 @@ use Modules\WorkHours\Reports\PeriodEntries;
  */
 class DoubleCheck
 {
-    public function __construct(private readonly PolicySettings $settings) {}
+    public function __construct(
+        private readonly PolicySettings $settings,
+        private readonly PeriodCalendar $calendar,
+    ) {}
 
     /**
      * Why the new line may be a double, in plain words. Empty when nothing looks wrong.
@@ -156,7 +159,7 @@ class DoubleCheck
 
     private function maxHoursPerDay(CarbonImmutable $date): Hours
     {
-        $period = (new PeriodCalendar($this->settings))->containing($date);
+        $period = $this->calendar->containing($date);
 
         return WorkHoursRules::forPeriod($period, $this->settings)->maxHoursPerDay;
     }

@@ -17,8 +17,6 @@ class Project extends Model
 
     protected $table = 'wh_projects';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'workhours';
 
     /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */

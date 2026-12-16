@@ -20,8 +20,6 @@ class ElectricityAgreement extends Model
 
     protected $table = 'electricity_agreements';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'register';
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */

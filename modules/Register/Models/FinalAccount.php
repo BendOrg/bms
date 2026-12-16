@@ -13,8 +13,6 @@ class FinalAccount extends Model
 
     protected $table = 'final_accounts';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'register';
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */

@@ -118,7 +118,7 @@ it("puts a model's personal fields into slots", function () {
     personalActor();
     $c = Contact::factory()->inNoGroup()->create(['first_name' => 'Jane', 'last_name' => 'Citizen', 'email' => 'jane-old@example.test']);
 
-    $c->update(['email' => 'jane-new@example.test']);
+    $c->forceFill(['email' => 'jane-new@example.test'])->save();
 
     $entries = AuditEntry::query()->where('subject_type', $c->getMorphClass())->where('subject_id', $c->id);
     $entry = (clone $entries)->where('action', 'update')->latest('seq')->first();

@@ -89,7 +89,7 @@ class IpGuard
                 if (IpBlock::query()->inForce()->where('ip_address', $subject)->exists()) {
                     return;
                 }
-                IpBlock::query()->create([
+                IpBlock::query()->forceCreate([
                     'ip_address' => $subject,
                     'failures' => $limit,
                     'blocked_until' => now()->addHours(SecurityConfig::int('ip_block_hours')),

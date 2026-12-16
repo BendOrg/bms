@@ -82,7 +82,7 @@ it('labels the owner tenancy ability for every role', function () {
 it('keeps the contact details out of the editing pages for a group that edits the register but may not see contacts', function () {
     $group = AccessGroup::factory()->create(['key' => 'editors-only', 'name' => 'Editors only']);
     foreach (['edit-register', 'view-register'] as $ability) {
-        (new AccessGroupAbility(['access_group_id' => $group->id, 'ability' => $ability]))->save();
+        (new AccessGroupAbility)->forceFill(['access_group_id' => $group->id, 'ability' => $ability])->save();
     }
     $editor = Contact::factory()->create();
     $group->addMember($editor, null);

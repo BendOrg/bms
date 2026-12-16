@@ -3,6 +3,7 @@
 namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -342,6 +343,9 @@ class OwnerTenancyController extends Controller
         $movedIn = (string) ($input['moved_in'] ?? $this->moves->today());
         // A date not yet valid is read as today, as the help beside the roles is.
         $settingError = $this->moves->settingErrorFor($movedIn);
+
+        // The page asks each household for its agent on the move-in day: their agents are read at once.
+        (new EloquentCollection($households->all()))->loadMissing('agents');
 
         return view('register::owner.details', [
             'lot' => $lot,

@@ -73,7 +73,7 @@ class RecoveryCodes
     public function storeHashed(TwoStepLogin $login, array $hashes): void
     {
         foreach ($hashes as $hash) {
-            TwoStepRecoveryCode::create(['two_step_login_id' => $login->id, 'code_hash' => $hash]);
+            TwoStepRecoveryCode::query()->forceCreate(['two_step_login_id' => $login->id, 'code_hash' => $hash]);
         }
     }
 

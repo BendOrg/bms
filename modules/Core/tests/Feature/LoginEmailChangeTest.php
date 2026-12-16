@@ -97,7 +97,7 @@ it('takes no link of someone else, an old link, or one past its hours', function
 it('asks for the two-step code as well when the person has one', function () {
     Mail::fake();
     $me = emailChanger();
-    TwoStepLogin::create(['contact_id' => $me->id, 'secret' => EMAIL_CHANGE_SECRET, 'confirmed_at' => now()]);
+    TwoStepLogin::forceCreate(['contact_id' => $me->id, 'secret' => EMAIL_CHANGE_SECRET, 'confirmed_at' => now()]);
 
     $this->actingAs($me)->withSession([RequireTwoStep::VERIFIED => TwoStepLogin::currentFor($me)->id])
         ->post('/me/email', ['email' => 'moved@example.test', 'current_password' => 'password'])->assertSessionHasErrors('current_code');

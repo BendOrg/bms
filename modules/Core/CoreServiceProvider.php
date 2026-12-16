@@ -46,6 +46,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\IpBlock;
 use Modules\Core\Modules\DemoSeeders;
 use Modules\Core\Modules\ModuleRegistry;
+use Modules\Core\Modules\ModuleStates;
 use Modules\Core\Pages\Format;
 use Modules\Core\Pages\LayoutComposer;
 use Modules\Core\Pages\Menu;
@@ -76,11 +77,15 @@ class CoreServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(AbilityRegistry::class);
-        $this->app->singleton(Access::class);
-        $this->app->singleton(TwoStepRule::class);
+        // One per request or job: it remembers each contact's abilities (#147).
+        $this->app->scoped(Access::class);
+        // Scoped, as the Access it holds.
+        $this->app->scoped(TwoStepRule::class);
         $this->app->singleton(PolicyRegistry::class);
         $this->app->singleton(SettingRegistry::class);
+        // The module definitions are made once; their switch states are read once per request or job (#147).
         $this->app->singleton(ModuleRegistry::class);
+        $this->app->scoped(ModuleStates::class);
         $this->app->singleton(PersonalDataRegistry::class);
         // One per request or job: it remembers the versions it has read (#172).
         $this->app->scoped(PolicySettings::class);

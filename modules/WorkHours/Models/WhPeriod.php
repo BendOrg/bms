@@ -17,8 +17,6 @@ class WhPeriod extends Model
 
     protected $table = 'wh_periods';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'workhours';
 
     protected static function booted(): void

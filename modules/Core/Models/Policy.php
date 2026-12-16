@@ -26,7 +26,8 @@ class Policy extends Model
     /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
     protected array $auditSafe = ['key', 'kind', 'title', 'description', 'signed_by', 'module'];
 
-    protected $guarded = [];
+    /** What PolicyRegistry and the Electricity Agreement create a policy with. */
+    protected $fillable = ['key', 'kind', 'title', 'description', 'signed_by', 'module'];
 
     public function versions(): HasMany
     {

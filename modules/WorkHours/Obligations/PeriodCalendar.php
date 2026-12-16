@@ -16,9 +16,9 @@ class PeriodCalendar
 {
     private readonly PeriodMinter $minter;
 
-    public function __construct(PolicySettings $settings)
+    public function __construct(PolicySettings $settings, PolicyRegistry $policies)
     {
-        $this->minter = new PeriodMinter($settings, app(PolicyRegistry::class));
+        $this->minter = new PeriodMinter($settings, $policies);
     }
 
     /**

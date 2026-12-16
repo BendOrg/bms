@@ -189,9 +189,12 @@ class MyDetailsController extends Controller
         // A log-in's email is not changed here: the person moves it on /me/email, with their password and a link
         // to the new address (#155). A carer sets the email only of someone without a log-in: moving someone's
         // log-in to an address the carer controls would let them reset the password.
-        if ($request->exists('email') && $this->emailEditable($person)) {
+        $setEmail = $request->exists('email') && $this->emailEditable($person);
+        $email = null;
+        if ($setEmail) {
             $email = Str::lower(trim((string) ($input['email'] ?? '')));
-            $data['email'] = $email === '' ? null : $email;
+            // Set on its own, not mass-assigned: email is not fillable, so a log-in's email moves only through ChangeLoginEmail.
+            $email = $email === '' ? null : $email;
         } elseif ($isSelf && $person->hasLogin() && $request->exists('email')
             && Str::lower(trim((string) ($input['email'] ?? ''))) !== Str::lower((string) $person->email)) {
             throw ValidationException::withMessages(['email' => 'Your email is your log-in. Change it with "Change your log-in email", which asks for your password.']);
@@ -201,8 +204,11 @@ class MyDetailsController extends Controller
         $groupIds = $request->boolean('groups_sent') && ! $viewer->isLeavingUser()
             ? array_map('intval', array_unique($input['groups'] ?? [])) : null;
 
-        DB::transaction(function () use ($person, $data, $groupIds) {
+        DB::transaction(function () use ($person, $data, $setEmail, $email, $groupIds) {
             $person->fill($data);
+            if ($setEmail) {
+                $person->email = $email;
+            }
             $person->save();
             if ($groupIds !== null) {
                 GroupMemberships::sync($person, $groupIds);
