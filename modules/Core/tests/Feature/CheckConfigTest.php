@@ -56,6 +56,32 @@ it('fails on each unsafe setting, naming it', function (array $settings, string 
     'no turnstile secret' => [['bms.turnstile_secret_key' => ''], 'TURNSTILE_SECRET_KEY'],
 ]);
 
+it('only warns on staging about the hardening settings, so a deploy does not keep staging down for them', function (array $settings, string $named) {
+    config($settings + ['app.env' => 'staging', 'app.url' => 'https://phoenix.bend.org.au']);
+
+    $this->artisan('bms:check-config')
+        ->expectsOutputToContain($named)
+        ->assertExitCode(0);
+})->with([
+    'insecure cookie' => [['session.secure' => false], 'SESSION_SECURE_COOKIE'],
+    'unencrypted sessions' => [['session.encrypt' => false], 'SESSION_ENCRYPT'],
+    'mailpit' => [['mail.mailers.smtp.host' => 'mailpit'], 'MAIL_HOST'],
+    'single log file' => [['logging.channels.stack.channels' => ['single']], 'LOG_STACK'],
+    'debug log level' => [['logging.channels.daily.level' => 'debug'], 'LOG_LEVEL'],
+]);
+
+it('still fails on staging for debug pages, a missing key or plain http', function (array $settings, string $named) {
+    config($settings + ['app.env' => 'staging', 'app.url' => 'https://phoenix.bend.org.au']);
+
+    $this->artisan('bms:check-config')
+        ->expectsOutputToContain($named)
+        ->assertExitCode(1);
+})->with([
+    'debug on' => [['app.debug' => true], 'APP_DEBUG'],
+    'no key' => [['app.key' => ''], 'APP_KEY'],
+    'plain http' => [['app.url' => 'http://phoenix.bend.org.au'], 'APP_URL'],
+]);
+
 it('lists every problem at once', function () {
     config(['app.debug' => true, 'session.encrypt' => false]);
 

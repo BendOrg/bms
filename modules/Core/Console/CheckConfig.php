@@ -11,6 +11,9 @@ use Modules\Core\Security\TurnstileNotConfigured;
  * APP_ENV=local, which would let the seeders through, unencrypted sessions) keeps the site in maintenance
  * mode with the reason in the deploy log, instead of going live unnoticed. Run it by hand after editing .env.
  *
+ * On staging the hardening settings (secure and encrypted sessions, the mail host, the log) only warn, so a
+ * staging .env made from an older template does not keep staging down; on production every problem fails.
+ *
  * Whether the Turnstile keys will do is decided by TurnstileNotConfigured::check(), which the log-in pages
  * use too, so the two can never disagree.
  */
@@ -23,7 +26,13 @@ class CheckConfig extends Command
     public function handle(): int
     {
         $problems = $this->problems();
+        $hardening = $this->hardening();
         $warnings = $this->warnings();
+        if (config('app.env') === 'staging') {
+            $warnings = array_merge($hardening, $warnings);
+        } else {
+            $problems = array_values(array_unique(array_merge($problems, $hardening)));
+        }
 
         foreach ($warnings as $warning) {
             $this->warn('Warning: '.$warning);
@@ -60,6 +69,24 @@ class CheckConfig extends Command
         if (! is_string($url) || ! str_starts_with($url, 'https://')) {
             $problems[] = 'APP_URL does not start with https://; links in mails would go out over plain HTTP.';
         }
+
+        try {
+            TurnstileNotConfigured::check();
+        } catch (TurnstileNotConfigured $e) {
+            $problems[] = $e->getMessage();
+        }
+
+        return array_values(array_unique($problems));
+    }
+
+    /**
+     * Settings that harden a server: they fail on production and only warn on staging.
+     *
+     * @return list<string>
+     */
+    private function hardening(): array
+    {
+        $problems = [];
         if (config('session.secure') !== true) {
             $problems[] = 'SESSION_SECURE_COOKIE is not true; the log-in cookie could travel over plain HTTP.';
         }
@@ -84,12 +111,6 @@ class CheckConfig extends Command
             if (config("logging.channels.{$channel}.level") === 'debug') {
                 $problems[] = "LOG_LEVEL is debug (log channel {$channel}); a server logs at error.";
             }
-        }
-
-        try {
-            TurnstileNotConfigured::check();
-        } catch (TurnstileNotConfigured $e) {
-            $problems[] = $e->getMessage();
         }
 
         return array_values(array_unique($problems));

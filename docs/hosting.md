@@ -306,7 +306,7 @@ The breached-password check asks Have I Been Pwned for the first five characters
 
 ## Deploying the configuration check (#241)
 
-From the deploy that carries #241, every deploy runs `bms:check-config` before it brings the site back up, and stays in maintenance mode if the server's `.env` is unsafe. Older `.env` files were copied from a template with development values, so check staging's (and production's, before the release into `main`) first, over SSH:
+From the deploy that carries #241, every deploy runs `bms:check-config` before it brings the site back up, and stays in maintenance mode if the server's `.env` is unsafe. On staging, the hardening settings (secure and encrypted sessions, the mail host, the log stack and level) only print a warning in the deploy log; debug pages, a missing `APP_KEY`, a plain-HTTP `APP_URL`, a wrong `APP_ENV` or bad Turnstile keys still keep it down. On production every problem keeps the site down. Older `.env` files were copied from a template with development values, so check staging's (and production's, before the release into `main`) first, over SSH:
 
 ```bash
 cd ~/bms-staging.bend.org.au
