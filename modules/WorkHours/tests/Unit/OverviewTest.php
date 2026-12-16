@@ -452,3 +452,27 @@ it('needs the alternative currency name only when an owner pays in it (#72 follo
     expect(fn () => $calc->overview($alternative))
         ->toThrow(MissingPolicySetting::class, "No policy setting 'wh.alt_currency_name' in force on 2026-07-01.");
 });
+
+it('spends an owner\'s spare hours once: on the household offset, not again on their vacant lot (#197)', function () {
+    $f = FactsBuilder::halfYear()->person(1)->person(2)
+        ->stay(1, 20, 'owner', '2020-01-01')
+        ->stay(2, 20, 'owner', '2020-01-01')
+        ->owner(20, 1, '2020-01-01')
+        ->lot(10)->owner(10, 1, '2020-01-01')
+        ->done(1, 40)->done(2, 8)->build();
+
+    foreach ([false, true] as $offset) {
+        $o = ovCalculator(['householdOffset' => $offset])->overview($f);
+        $t = $o->totals();
+
+        expect([$t['owed'], $t['done'], $t['short']])->toBe([72.0, 48.0, 24.0])
+            ->and(round($t['owed'] - $t['done'], 2))->toBe($t['short']);
+    }
+
+    $o = ovCalculator(['householdOffset' => true])->overview($f);
+    foreach ($o->lots as $line) {
+        expect(round($line->owed - $line->done, 2))->toBe($line->short);
+    }
+    expect(ovLot($o, 10)->short)->toBe(24.0)
+        ->and(ovLot($o, 20)->short)->toBe(0.0);
+});
