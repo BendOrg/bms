@@ -4,11 +4,14 @@ namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Values\Hours;
+use Modules\Core\Values\Money;
 use Modules\WorkHours\Entries\DoubleCheck;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
@@ -36,7 +39,9 @@ class PeriodController extends Controller
     public function overview(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, DoubleCheck $doubles): View
     {
         Gate::authorize('view-wh-periods');
-        [$period, $rules, $overview, $calculator] = $this->load($start, $calendar, $reader, $settings);
+        // The period's entries, read once for the facts, the doubles and the unapproved hours (#208).
+        $entries = PeriodEntries::countingOrWorkedIn($calendar->fromKey($start));
+        [$period, $rules, $overview, $calculator] = $this->load($start, $calendar, $reader, $settings, $entries);
 
         return view('workhours::periods.overview', [
             'period' => $period,
@@ -49,8 +54,8 @@ class PeriodController extends Controller
             'billingOn' => $rules->billingOn,
             'overview' => $overview,
             'totals' => $overview->totals(),
-            'doublesWaiting' => count($doubles->waiting($period)),
-            'unapprovedTotal' => Gate::allows('view-wh-reports') ? UnapprovedTasks::for($period)['total'] : 0.0,
+            'doublesWaiting' => count($doubles->waiting($period, $entries)),
+            'unapprovedTotal' => Gate::allows('view-wh-reports') ? UnapprovedTasks::for($period, $entries)['total'] : 0.0,
         ]);
     }
 
@@ -65,8 +70,8 @@ class PeriodController extends Controller
             'period' => $period,
             'billingOn' => $rules->billingOn,
             'lines' => $lines,
-            'hours' => round(array_sum(array_map(fn ($line) => $line->hours, $lines)), 2),
-            'amount' => round(array_sum(array_map(fn ($line) => $line->amount, $lines)), 2),
+            'hours' => Hours::sum(array_map(fn ($line) => Hours::fromFloat($line->hours), $lines))->toFloat(),
+            'amount' => Money::sum(array_map(fn ($line) => Money::fromFloat($line->amount), $lines))->toFloat(),
             'bill' => $billed->current($period)?->load('lines', 'billedBy'),
             'mayBill' => Gate::allows('bill-wh-periods'),
             'ended' => CarbonImmutable::now()->startOfDay() > $period->end,
@@ -91,12 +96,13 @@ class PeriodController extends Controller
         ]);
     }
 
-    private function load(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings): array
+    /** @param  ?Collection<int, Entry>  $entries  the period's entries, when read already */
+    private function load(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, ?Collection $entries = null): array
     {
         $period = $calendar->fromKey($start);
         $rules = WorkHoursRules::forPeriod($period, $settings);
         $calculator = new ObligationCalculator($rules);
 
-        return [$period, $rules, $calculator->overview($reader->read($period, $calendar)), $calculator];
+        return [$period, $rules, $calculator->overview($reader->read($period, $calendar, $entries)), $calculator];
     }
 }

@@ -4,6 +4,7 @@ namespace Modules\Register;
 
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -14,6 +15,7 @@ use Modules\Core\Access\LeavingUserPages;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Console\NightlyJobs;
 use Modules\Core\Contacts\CarerLinks;
+use Modules\Core\Events\ContactWithdrawn;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\DemoSeeders;
 use Modules\Core\Pages\Menu;
@@ -23,6 +25,7 @@ use Modules\Core\Settings\SettingDefinition;
 use Modules\Core\Settings\SettingRegistry;
 use Modules\Register\Access\RegisterAbilities;
 use Modules\Register\Console\Leavers;
+use Modules\Register\Contacts\LeaveGroupsOnWithdrawal;
 use Modules\Register\Contacts\RegisterCarerLinks;
 use Modules\Register\Database\Factories\CarerStates;
 use Modules\Register\Http\Controllers\StayController;
@@ -50,6 +53,8 @@ class RegisterServiceProvider extends ServiceProvider
     {
         // What Register adds to Core's contact: its group memberships, and the factory's carer states.
         Contact::resolveRelationUsing('memberships', GroupMemberships::relation(...));
+        // A contact withdrawn in Core leaves Bend's groups (domain events: docs/current-state.md).
+        Event::listen(ContactWithdrawn::class, LeaveGroupsOnWithdrawal::class);
         // The factories are development-only (autoload-dev); a release has neither them nor ContactFactory (#240).
         if (class_exists(CarerStates::class)) {
             CarerStates::register();

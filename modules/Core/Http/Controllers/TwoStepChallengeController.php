@@ -6,13 +6,17 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Http\Middleware\RequireTwoStep;
 use Modules\Core\Logins\Landing;
 use Modules\Core\Logins\WorkingLogin;
+use Modules\Core\Mail\RecoveryCodeUsed;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
+use Modules\Core\Pages\Format;
 use Modules\Core\Security\LoginThrottle;
 use Modules\Core\Security\SecurityConfig;
 use Modules\Core\TwoStep\RecoveryCodes;
@@ -94,6 +98,17 @@ class TwoStepChallengeController extends Controller
         $request->session()->put(RequireTwoStep::VERIFIED, $login->getKey());
         $how = $useRecovery ? 'with a recovery code' : 'with two-step log-in';
         AuditTrail::record('core', 'login', "{$user->auditRef()} logged in {$how}.", $user);
+        if ($useRecovery) {
+            // The code is used up and the log-in done; a mail that fails must not undo either (#161).
+            $left = $login->codesLeft();
+            DB::afterCommit(function () use ($user, $left) {
+                try {
+                    Mail::to($user->email)->send(new RecoveryCodeUsed((string) $user->getAttribute('name'), Format::dateLong(now()->timezone('Australia/Sydney')), $left));
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            });
+        }
 
         return Landing::after($pending['intended']);
     }

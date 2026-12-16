@@ -10,6 +10,8 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Pages\Format;
+use Modules\Register\Api\Events\OwnershipChanged;
+use Modules\Register\Api\RegisterReader;
 use Modules\Register\Http\Middleware\LotOwnerControls;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -144,6 +146,7 @@ class OwnershipController extends Controller
 
         $owner->owned_to = $data['owned_to'];
         $owner->save();
+        OwnershipChanged::dispatch(RegisterReader::ownershipOf($owner));
 
         return redirect()->route('register.lots.show', $owner->lot_id)->with('status', 'The ownership is ended.');
     }

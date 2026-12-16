@@ -8,6 +8,8 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
+use Modules\Register\Api\Events\OwnershipChanged;
+use Modules\Register\Api\RegisterReader;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 
@@ -51,6 +53,7 @@ class Ownerships
                 foreach ($open as $owner) {
                     $owner->owned_to = $data['owned_from'];
                     $owner->save();
+                    OwnershipChanged::dispatch(RegisterReader::ownershipOf($owner));
                 }
             }
 
@@ -60,6 +63,7 @@ class Ownerships
             $new->agent_contact_id = $this->agencies->resolve($data)?->id;
             $new->contact_id = $data['owner_kind'] === 'existing' ? $data['contact_id'] : $this->newOrganisation($data)->id;
             $new->save();
+            OwnershipChanged::dispatch(RegisterReader::ownershipOf($new));
 
             return $new;
         }, 3);

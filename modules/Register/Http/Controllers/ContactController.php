@@ -231,12 +231,8 @@ class ContactController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($contact, $reason) {
-                foreach (GroupMemberships::relation($contact)->get() as $membership) {
-                    $membership->withdraw("Person withdrawn: {$reason}");
-                }
-                $contact->withdraw($reason);
-            }, 3);
+            // Its group memberships go too (LeaveGroupsOnWithdrawal listens for ContactWithdrawn).
+            DB::transaction(fn () => $contact->withdraw($reason), 3);
         } catch (LastSystemAdmin $e) {
             throw ValidationException::withMessages(['reason' => $e->getMessage()]);
         }
