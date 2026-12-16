@@ -30,6 +30,7 @@ class Household extends Model
     {
         return [
             'pays_electricity' => 'boolean',
+            // Unused since 16 Dec 2026: hours belong to people, so no household is switched off. Kept, not dropped.
             'does_work_hours' => 'boolean',
             'withdrawn_at' => 'datetime',
         ];

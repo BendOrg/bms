@@ -17,13 +17,7 @@
 
 <dl class="divide-y divide-bend-line">
     <x-fact label="Household">
-        @php
-            $traits = array_filter([
-                $household->pays_electricity ? 'Pays electricity' : 'Pays no electricity',
-                app(\Modules\Core\Modules\ModuleRegistry::class)->isOn('workhours') ? ($household->does_work_hours ? 'does work hours' : 'does no work hours') : null,
-            ]);
-        @endphp
-        {{ implode(', ', $traits) }}
+        {{ $household->pays_electricity ? 'Pays electricity' : 'Pays no electricity' }}
         @can('edit-register')
             <x-slot:actions>
                 <a href="/register/households/{{ $household->id }}/edit" class="text-sm text-bend-teal underline hover:text-bend-teal-dark">Edit the household</a>

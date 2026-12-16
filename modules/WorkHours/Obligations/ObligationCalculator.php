@@ -172,7 +172,7 @@ final class ObligationCalculator
             }
             if ($organisation && $this->rules->orgBilling === 'all_hours') {
                 $hours = $this->orgHours($line->lot);
-                $description = "all hours owed by {$line->lot->workHourHouseholds} households, {$label}";
+                $description = "all hours owed by {$line->lot->households} households, {$label}";
             } else {
                 $hours = $line->short;
                 $description = "work hours short, {$label}".$this->whose($line);
@@ -372,7 +372,7 @@ final class ObligationCalculator
         $passOnHours = min($done, $owed);
         if ($orgBilling === 'all_hours') {
             $orgHours = $this->orgHours($lot);
-            $notes[] = $lot->workHourHouseholds.' households × '.$this->hours($this->rules->hoursPerPeriod).' h = '
+            $notes[] = $lot->households.' households × '.$this->hours($this->rules->hoursPerPeriod).' h = '
                 .$this->hours($orgHours).' h at $'.$this->hours($rate);
             $amount = round($orgHours * $rate, 2);
             $passOnHours = min($done, $orgHours);
@@ -469,7 +469,7 @@ final class ObligationCalculator
 
     private function orgHours(LotFact $lot): float
     {
-        return round($lot->workHourHouseholds * $this->rules->hoursPerPeriod, 2);
+        return round($lot->households * $this->rules->hoursPerPeriod, 2);
     }
 
     private function orgRate(): float
