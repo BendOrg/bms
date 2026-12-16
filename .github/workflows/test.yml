@@ -151,11 +151,14 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
+      # PCOV measures which lines the tests run (#244). It is told to look at the whole project,
+      # because on its own it would only watch app/; phpunit.xml's <source> picks what is counted.
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
           extensions: mbstring, pdo_mysql, bcmath, intl
-          coverage: none
+          coverage: pcov
+          ini-values: pcov.directory=.
           tools: composer:v2
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -210,8 +213,9 @@ jobs:
       - name: Test the server-side deploy script
         run: bash scripts/test-cron-deploy.sh
 
+      # Coverage per file, and the total, is printed at the end of the log. No minimum fails the build yet (#244).
       - name: Run tests
-        run: vendor/bin/pest
+        run: vendor/bin/pest --coverage
 
   backup-restore:
     # A real dump with the MariaDB client, restored into a second database and checked there (#233).
