@@ -1,20 +1,24 @@
-{{-- Small grey column names on white, so the heading above a table carries the weight; zebra rows in light butter. Pass thead/tbody as the slot.
+{{-- Small grey column names on white, so the heading above a table carries the weight; zebra rows in light butter
+     (the data-table utility in app.css). Pass thead/tbody (and a tfoot for a total line) as the slot.
+     `size="lg"` makes the whole table larger, for the dashboards (#228); `caption` adds a caption above it.
+     The page's classes go on the wrapper (a width, a margin).
      Header cells get their scope here (#224): `col` in the thead, `row` elsewhere, unless the page sets one.
      An empty header cell (over a column of buttons) is named "Actions" for screen readers.
      The wrapper scrolls sideways on a narrow screen, so it can take focus and has a name: `label`, or "Table". --}}
-@props(['label' => 'Table'])
+@props(['label' => 'Table', 'size' => 'sm', 'caption' => null])
 @php
     $withScope = fn (string $html, string $scope) => preg_replace(
         ['/<th><\/th>/', '/<th(?=[\s>])(?![^>]*\bscope=)/'],
         ['<th><span class="sr-only">Actions</span></th>', '<th scope="'.$scope.'"'],
         $html,
     );
+    in_array($size, ['sm', 'lg'], true) || throw new InvalidArgumentException("Unknown table size '{$size}'");
     $html = preg_replace_callback(
         '/(<thead\b.*?<\/thead>)|(<t(?:body|foot)\b.*?<\/t(?:body|foot)>)/s',
         fn (array $m) => $m[1] !== '' ? $withScope($m[1], 'col') : $withScope($m[2], 'row'),
         (string) $slot,
     );
 @endphp
-<div {{ $attributes->class(['overflow-x-auto rounded-xl border border-gray-200/70 bg-white focus-visible:outline-2 focus-visible:outline-bend-teal'])->merge(['role' => 'region', 'tabindex' => '0', 'aria-label' => $label]) }}>
-    <table class="w-full border-collapse text-left text-sm [&_th]:border-b [&_th]:border-bend-line [&_th]:px-3 [&_th]:pt-2 [&_th]:pb-1 [&_th]:align-top [&_th]:text-xs [&_th]:font-medium [&_th]:uppercase [&_th]:tracking-wide [&_th]:text-bend-soft [&_td]:border-b [&_td]:border-bend-line [&_td]:px-3 [&_td]:py-2 [&_td]:align-top [&_tbody_tr:nth-child(even)_td]:bg-bend-zebra">{!! $html !!}</table>
+<div {{ $attributes->class(['overflow-x-auto rounded-xl border border-border/70 bg-surface focus-visible:outline-2 focus-visible:outline-focus'])->merge(['role' => 'region', 'tabindex' => '0', 'aria-label' => $label]) }}>
+    <table @class(['data-table', 'data-table-lg' => $size === 'lg'])>@if ($caption !== null)<caption class="px-3 pt-2 text-left font-semibold text-heading">{{ $caption }}</caption>@endif{!! $html !!}</table>
 </div>

@@ -7,7 +7,7 @@
 
     @php $action = $isSelf ? '' : '?person='.$person->id; @endphp
     @if (! $isSelf)
-        <p class="mb-4 text-sm text-bend-soft">You look after {{ $person->name }}. <a href="{{ route('register.me', [], false) }}">Back to my details</a></p>
+        <x-help class="mb-4">You look after {{ $person->name }}. <a href="{{ route('register.me', [], false) }}">Back to my details</a></x-help>
     @endif
 
     <div class="grid items-start gap-4 md:grid-cols-2">
@@ -16,7 +16,7 @@
                 {{-- The auditor reads and never changes anything, their own details included. --}}
                 <div class="flex flex-col gap-4">
                     <x-section-heading tone="orange">{{ $isSelf ? 'About you' : 'About '.$person->name }}</x-section-heading>
-                    <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                    <dl class="grid grid-cols-label gap-x-3 gap-y-1">
                         <dt class="text-bend-soft">Name</dt><dd>{{ $person->name }}</dd>
                         <dt class="text-bend-soft">Email</dt><dd>{{ $email ?? 'none' }}</dd>
                         <dt class="text-bend-soft">Phone</dt><dd>{{ $person->phone ?? 'none' }}</dd>
@@ -24,7 +24,7 @@
                         <dt class="text-bend-soft">Postal address</dt><dd>{{ $person->address ?? 'none' }}</dd>
                         <dt class="text-bend-soft">Address for service</dt><dd>{{ $person->address_for_service ?? 'none' }}</dd>
                     </dl>
-                    <p class="text-sm text-bend-soft">You can read your details but not change them. If a detail is wrong, ask whoever keeps the register, in person or by email.</p>
+                    <x-help>You can read your details but not change them. If a detail is wrong, ask whoever keeps the register, in person or by email.</x-help>
                 </div>
             @else
             <form method="POST" action="{{ route('register.me.update', [], false) }}{{ $action }}" class="flex flex-col gap-4">
@@ -37,13 +37,13 @@
                     <x-field label="Last name" :autocomplete="$isSelf ? 'family-name' : 'off'" name="last_name" required maxlength="100" :value="$person->last_name" />
                 </div>
                 @unless ($emailEditable)
-                    <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                    <dl class="grid grid-cols-label gap-x-3 gap-y-1">
                         <dt class="text-bend-soft">Email</dt><dd>{{ $email }}</dd>
                     </dl>
                     @if ($isSelf)
-                        <p class="text-sm text-bend-soft">Your email is also your log-in. <a href="{{ route('core.me.email', [], false) }}" class="text-bend-teal underline">Change your log-in email</a></p>
+                        <x-help>Your email is also your log-in. <a href="{{ route('core.me.email', [], false) }}">Change your log-in email</a></x-help>
                     @else
-                        <p class="text-sm text-bend-soft">{{ $person->first_name }}'s email is also their log-in, so {{ $person->first_name }} or a system admin changes it.</p>
+                        <x-help>{{ $person->first_name }}'s email is also their log-in, so {{ $person->first_name }} or a system admin changes it.</x-help>
                     @endif
                 @endunless
                 <div class="flex flex-wrap gap-2">
@@ -55,11 +55,11 @@
                 </div>
                 <x-field label="Postal address (if not living at Bend)" :autocomplete="$isSelf ? 'street-address' : 'off'" name="address" maxlength="500" full :value="$person->address" :error="null" />
                 <x-field label="Address for service (optional)" autocomplete="off" name="address_for_service" maxlength="500" full :value="$person->address_for_service" :error="null" />
-                <p class="text-sm text-bend-soft">Where Bend sends formal notices, if not your postal address.</p>
+                <x-help>Where Bend sends formal notices, if not your postal address.</x-help>
                 @if ($isSelf)
-                    <p class="text-sm text-bend-soft">Only you, the people who look after you and those who keep the contacts see your phone and email. Your email is also what you log in with.</p>
+                    <x-help>Only you, the people who look after you and those who keep the contacts see your phone and email. Your email is also what you log in with.</x-help>
                 @else
-                    <p class="text-sm text-bend-soft">Only {{ $person->first_name }}, the people who look after {{ $person->first_name }} (you among them) and those who keep the contacts see {{ $person->first_name }}'s phone and email.</p>
+                    <x-help>Only {{ $person->first_name }}, the people who look after {{ $person->first_name }} (you among them) and those who keep the contacts see {{ $person->first_name }}'s phone and email.</x-help>
                 @endif
 
                 @if ($showGroups)
@@ -93,18 +93,18 @@
                 @endforelse
             </ul>
             @if ($isSelf)
-                <p class="mb-3 text-sm text-bend-soft">If this is not right, ask whoever keeps the register, in person or by email. Changing how you live in your own home is their job.</p>
+                <x-help class="mb-3">If this is not right, ask whoever keeps the register, in person or by email. Changing how you live in your own home is their job.</x-help>
             @else
-                <p class="mb-3 text-sm text-bend-soft">If this is not right, ask whoever keeps the register, in person or by email. They change where {{ $person->first_name }} lives.</p>
+                <x-help class="mb-3">If this is not right, ask whoever keeps the register, in person or by email. They change where {{ $person->first_name }} lives.</x-help>
             @endif
 
             {{-- A leaving user records no stays, and nobody without edit-my-details changes anything. --}}
             @if ($isSelf && ! $readOnly && ! auth()->user()->isLeavingUser())
-                <details class="mt-4" @if ($errors->has('household_id') || $errors->has('role') || $errors->has('expected_until')) open @endif>
+                <details data-print-closed class="mt-4 print:hidden" @if ($errors->has('household_id') || $errors->has('role') || $errors->has('expected_until')) open @endif>
                     <summary class="w-fit cursor-pointer rounded-lg border border-bend-teal px-2 py-1 text-sm text-bend-teal">Staying at another house for a while?</summary>
                     <form method="POST" action="{{ route('register.me.stays.store', [], false) }}" class="mt-2 flex flex-col gap-2">
                         @csrf
-                        <p class="text-sm text-bend-soft">As a visitor, a house-sitter or something else. Your own home is not changed here. Whoever keeps the register sees each stay recorded here. To see that lot's page, ask its owner or whoever keeps the register to record your stay.</p>
+                        <x-help>As a visitor, a house-sitter or something else. Your own home is not changed here. Whoever keeps the register sees each stay recorded here. To see that lot's page, ask its owner or whoever keeps the register to record your stay.</x-help>
                         <x-field type="select" label="Which house?" name="household_id" required full>
                             <option value="">Choose a house</option>
                             @foreach ($stayHouseholds as $household)
@@ -147,7 +147,7 @@
                     <p>If you ask, two officers of Bend check that nothing stops it and carry it out. Your log-in, phones and notes go at once. Your name, email, address and address for service go when every bill is settled, and once Bend has no duty to keep your roll data. Bend must keep the roll data (who lived and owned here, and when) for some years after you leave the NA Roll. Bills come first: anything you owe is settled before your data goes. It cannot be undone.</p>
                     <form method="POST" action="{{ $isSelf ? route('core.removals.ask-self', [], false) : route('core.removals.ask-for', $person->id, false) }}" class="flex flex-wrap items-end gap-3">
                         @csrf
-                        <label class="flex items-center gap-2"><input type="checkbox" required> I understand, and I want {{ $isSelf ? 'my' : $person->first_name."'s" }} data removed.</label>
+                        <x-checkbox required>I understand, and I want {{ $isSelf ? 'my' : $person->first_name."'s" }} data removed.</x-checkbox>
                         <x-button variant="danger">Ask Bend to remove {{ $isSelf ? 'my' : $person->first_name."'s" }} data</x-button>
                     </form>
                 @endif

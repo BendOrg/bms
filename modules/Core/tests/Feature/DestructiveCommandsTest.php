@@ -1,13 +1,10 @@
 <?php
 
 use Illuminate\Database\Console\WipeCommand;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Modules\Core\CoreServiceProvider;
-
-uses(RefreshDatabase::class);
 
 afterEach(function () {
     app()['env'] = 'testing';

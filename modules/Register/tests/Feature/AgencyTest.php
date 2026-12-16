@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
 use Modules\Core\Privacy\Blocker;
 use Modules\Core\Privacy\PersonalDataRegistry;
@@ -13,8 +12,6 @@ use Modules\Register\Models\OwnerChange;
 use Modules\Register\Register\Agencies;
 use Modules\Register\Register\Moves;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 const AG_REFUSED = 'Other lots or owners use this agency. Ask whoever keeps the register to change its details.';
 

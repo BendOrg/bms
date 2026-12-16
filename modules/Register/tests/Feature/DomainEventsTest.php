@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Modules\Core\Models\Contact;
 use Modules\Register\Api\Events\OwnershipChanged;
@@ -16,8 +15,6 @@ use Modules\Register\Models\Occupancy;
 use Modules\Register\Register\Moves;
 use Modules\Register\Register\Ownerships;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 beforeEach(function () {
     PolicyFixture::set('work-contributions', ['wh.roles_owing' => 'owner,tenant,family'], '2020-01-01');

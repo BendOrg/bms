@@ -2,11 +2,11 @@
 @section('title', 'Removals')
 @section('content')
     <x-page-heading>Removals</x-page-heading>
-    <p class="mb-4 text-sm text-bend-soft">Requests to remove a person's data. Open the person's page to prepare or confirm a request. Once a person is removed, only the number is shown.</p>
+    <x-help class="mb-4">Requests to remove a person's data. Open the person's page to prepare or confirm a request. Once a person is removed, only the number is shown.</x-help>
     <x-flash-messages />
 
     @if ($requests->isEmpty())
-        <p class="text-sm text-bend-soft">No one has asked yet.</p>
+        <x-empty>No one has asked yet.</x-empty>
     @else
         <x-table>
             <thead><tr><th>Request</th><th>Person</th><th>State</th><th>Asked</th><th>Bills settled</th></tr></thead>

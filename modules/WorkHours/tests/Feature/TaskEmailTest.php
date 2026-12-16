@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Modules\Core\Models\Contact;
@@ -12,9 +11,7 @@ use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Tasks\TaskNotifier;
-use Modules\WorkHours\tests\Feature\RulesFixture;
-
-uses(RefreshDatabase::class);
+use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(fn () => Mail::fake());
 
@@ -111,7 +108,7 @@ it('leaves out convenors without a log-in', function () {
 });
 
 it('emails the people with hours on a declined task', function () {
-    RulesFixture::save();
+    WorkHoursRulesFixture::save();
     $project = Project::factory()->create();
     $convenor = teConvenor($project->group);
     $task = Task::factory()->create(['project_id' => $project->id, 'added_by' => Contact::factory()->create()->id, 'approved_by' => null, 'approved_at' => null, 'name' => 'Made-up declined task']);
@@ -138,7 +135,7 @@ it('emails the people with hours on a declined task', function () {
 });
 
 it('emails the person credited with hours on a declined task', function () {
-    RulesFixture::save();
+    WorkHoursRulesFixture::save();
     $project = Project::factory()->create();
     $convenor = teConvenor($project->group);
     $task = Task::factory()->create(['project_id' => $project->id, 'added_by' => Contact::factory()->create()->id]);
@@ -171,7 +168,7 @@ it('escapes markdown that people type into task names, scopes and notes', functi
 });
 
 it('sends no task mail when the entry it was added for fails to save', function () {
-    RulesFixture::save();
+    WorkHoursRulesFixture::save();
     $this->travelTo('2027-01-20 10:00');
     $project = Project::factory()->create();
     teConvenor($project->group);

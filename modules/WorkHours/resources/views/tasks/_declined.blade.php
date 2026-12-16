@@ -1,7 +1,7 @@
 {{-- Declined tasks, for whoever may put one back on the list (#199). --}}
 @if ($declined->isNotEmpty())
     <x-section-heading>Declined tasks</x-section-heading>
-    <p class="mb-2 max-w-3xl text-sm text-bend-soft">Hours on a declined task do not count, in any period. Putting a task back makes them count again.</p>
+    <x-help class="mb-2 max-w-3xl">Hours on a declined task do not count, in any period. Putting a task back makes them count again.</x-help>
     <x-table>
         <thead><tr><th>Task</th><th>Declined</th><th></th></tr></thead>
         <tbody>

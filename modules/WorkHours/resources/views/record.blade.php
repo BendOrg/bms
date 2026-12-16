@@ -23,12 +23,12 @@
         <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
-    <p class="mb-4 max-w-3xl text-sm text-bend-soft">Record the hours you worked, one line per day and task. Dates from @dateLong($earliest) to today can be recorded, and at most {{ $maxHours }} hours for one day.</p>
+    <x-help class="mb-4 max-w-3xl">Record the hours you worked, one line per day and task. Dates from @dateLong($earliest) to today can be recorded, and at most {{ $maxHours }} hours for one day.</x-help>
 
     <x-card tone="leaf">
         <form method="POST" action="{{ route('wh.record.store', [], false) }}" data-submit-once class="flex flex-col gap-4">
             @csrf
-            <div class="flex flex-wrap items-end gap-3">
+            <x-form-row>
                 <x-field type="date" name="work_date" label="Date" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="$today->toDateString()" />
                 <x-field type="number" name="hours" label="Hours" required min="0.01" max="{{ $maxHours }}" step="0.01" />
                 <x-field type="select" name="task_id" label="Task" required wrapper="min-w-0 flex-1" full class="min-w-0 max-w-full">
@@ -46,12 +46,11 @@
                     @endforeach
                     <option value="new" @selected(old('task_id') === 'new')>Something not on the list</option>
                 </x-field>
-            </div>
+            </x-form-row>
 
-            <fieldset class="rounded-lg border border-bend-line p-3">
-                <legend class="px-1 text-sm font-semibold">Something not on the list</legend>
-                <p class="mb-2 text-sm text-bend-soft">Only when you picked "Something not on the list": choose the group's project and name the task. It is listed at once and the group's convenors are told.</p>
-                <div class="flex flex-wrap items-end gap-3">
+            <x-fieldset legend="Something not on the list" :stack="false">
+                <x-help class="mb-2">Only when you picked "Something not on the list": choose the group's project and name the task. It is listed at once and the group's convenors are told.</x-help>
+                <x-form-row>
                     <x-field type="select" name="project_id" label="Project" wrapper="min-w-0" class="min-w-0 max-w-full">
                         <option value="">Pick a project</option>
                         @foreach ($groups as $group)
@@ -64,12 +63,12 @@
                     </x-field>
                     <x-field name="new_task_name" label="New task" maxlength="160" />
                     <x-field name="new_task_scope" label="Scope (optional)" maxlength="400" wrapper="flex-1" full />
-                </div>
-            </fieldset>
+                </x-form-row>
+            </x-fieldset>
 
             <x-field name="note" personal-note label="Note (optional)" maxlength="255" full />
 
-            <div class="flex flex-wrap items-end gap-3">
+            <x-form-row>
                 @if ($forOthers)
                     <x-field type="select" name="worker_contact_id" label="Who did the work" wrapper="min-w-0" class="min-w-0 max-w-full">
                         <option value="">I did</option>
@@ -86,7 +85,7 @@
                         @endforeach
                     </x-field>
                 @endif
-            </div>
+            </x-form-row>
 
             @if ($carryChoices !== [])
                 <div>
@@ -98,12 +97,12 @@
                             </option>
                         @endforeach
                     </x-field>
-                    <p class="mt-1 max-w-xl text-sm text-bend-soft">Another period only moves where the hours count. The date stays as worked.</p>
+                    <x-help class="mt-1 max-w-xl">Another period only moves where the hours count. The date stays as worked.</x-help>
                 </div>
             @endif
 
             @if ($errors->has('doubles') && ! $errors->has('hours'))
-                <label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="not_a_double" value="1"> These are not doubles</label>
+                <x-checkbox name="not_a_double" value="1" class="text-sm font-semibold">These are not doubles</x-checkbox>
             @endif
 
             <div><x-button>Record the hours</x-button></div>
@@ -111,9 +110,9 @@
     </x-card>
 
     <x-section-heading>Recent entries</x-section-heading>
-    <p class="mb-2 text-sm text-bend-soft">Entries from @dateLong($earliest) that you did, entered, or that count for you. A wrong entry is withdrawn with a reason and recorded again; it stays here, marked withdrawn.</p>
+    <x-help class="mb-2">Entries from @dateLong($earliest) that you did, entered, or that count for you. A wrong entry is withdrawn with a reason and recorded again; it stays here, marked withdrawn.</x-help>
     @if ($entries->isEmpty())
-        <p class="text-sm text-bend-soft">No entries yet.</p>
+        <x-empty>No entries yet.</x-empty>
     @else
         <x-table>
             <thead>

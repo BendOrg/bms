@@ -1,12 +1,9 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Console\BackupOverdue;
 use Modules\Core\Models\Contact;
-
-uses(RefreshDatabase::class);
 
 beforeEach(fn () => StarterGroups::ensureAll());
 

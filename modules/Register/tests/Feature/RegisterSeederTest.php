@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicyVersion;
@@ -15,8 +14,6 @@ use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\PolicySignature;
 use Modules\Register\Seeders\RegisterSeeder;
-
-uses(RefreshDatabase::class);
 
 beforeEach(function () {
     config(['bms.seed_password' => 'made-up-seed-pass']);

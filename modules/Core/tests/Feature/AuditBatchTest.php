@@ -1,14 +1,11 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Audit\ChainCheck;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
-
-uses(RefreshDatabase::class);
 
 function headQueries(callable $work): int
 {

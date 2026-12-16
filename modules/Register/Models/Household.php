@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Database\Factories\HouseholdFactory;
 use Modules\Register\Register\PolicySignatures;
 
@@ -96,7 +97,7 @@ class Household extends Model
             $policy,
             $payer->contact_id,
             $this->id,
-            $ymd ?? now()->timezone('Australia/Sydney')->toDateString(),
+            $ymd ?? BendDate::todayString(),
         );
     }
 }

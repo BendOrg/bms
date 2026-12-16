@@ -2,7 +2,6 @@
 
 namespace Modules\Register\Register;
 
-use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -10,6 +9,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Api\Events\PersonMovedIn;
 use Modules\Register\Api\RegisterReader;
 use Modules\Register\Models\FinalAccount;
@@ -164,12 +164,12 @@ class Moves
     /** A move-in may be typed ahead, but at most a year ahead: further than that is a typo in the year. */
     public function latestMoveIn(): string
     {
-        return now()->timezone('Australia/Sydney')->addYearNoOverflow()->toDateString();
+        return BendDate::now()->addYearNoOverflow()->toDateString();
     }
 
     public function today(): string
     {
-        return now()->timezone('Australia/Sydney')->toDateString();
+        return BendDate::todayString();
     }
 
     /** The Bend local date as a moment, today when none is given. */
@@ -178,8 +178,8 @@ class Moves
         $date = trim((string) $date);
 
         return $this->isDate($date)
-            ? Carbon::createFromFormat('Y-m-d', $date, 'Australia/Sydney')->startOfDay()
-            : now()->timezone('Australia/Sydney');
+            ? BendDate::startOf($date)
+            : BendDate::now();
     }
 
     public function isDate(string $value): bool

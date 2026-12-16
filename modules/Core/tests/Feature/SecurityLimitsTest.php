@@ -1,12 +1,9 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Modules\Core\Http\Controllers\ForgotPasswordController;
 use Modules\Core\Logins\WorkingLogin;
 use Modules\Core\Security\IpGuard;
-
-uses(RefreshDatabase::class);
 
 /** #160: every bms.* limit stops with a clear message when it is missing, never becoming 0. */
 it('stops with a clear message when a limit is missing', function (string $key, Closure $use) {

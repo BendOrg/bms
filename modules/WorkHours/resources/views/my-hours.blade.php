@@ -37,7 +37,7 @@
         <x-card tone="leaf" class="max-w-3xl">
             <p class="text-2xl font-bold tabular-nums">@hours($done) of @hours($owed->hours) <span class="text-base font-normal text-bend-soft">hours done</span></p>
             {{-- A native progress bar, drawn with Tailwind only: no style attribute, for the coming CSP (#213). --}}
-            <progress value="{{ $percent }}" max="100" aria-label="Hours done" class="my-3 block h-3 w-full appearance-none overflow-hidden rounded-full bg-gray-100 text-bend-leaf [&::-moz-progress-bar]:bg-bend-leaf [&::-webkit-progress-bar]:bg-gray-100 [&::-webkit-progress-value]:bg-bend-leaf">{{ $percent }}%</progress>
+            <progress value="{{ $percent }}" max="100" aria-label="Hours done" class="my-3 block h-3 w-full appearance-none overflow-hidden rounded-full bg-surface-muted text-bend-leaf [&::-moz-progress-bar]:bg-bend-leaf [&::-webkit-progress-bar]:bg-surface-muted [&::-webkit-progress-value]:bg-bend-leaf">{{ $percent }}%</progress>
             @if ($left > 0)
                 <p class="font-semibold">{{ \Modules\Core\Pages\Format::count($left, 'hour') }} to go</p>
             @elseif ($owed->hours > 0)
@@ -87,7 +87,7 @@
 
         <x-section-heading>Entries this period</x-section-heading>
         @if ($entries->isEmpty())
-            <p class="text-sm text-bend-soft">No entries in this period.</p>
+            <x-empty>No entries in this period.</x-empty>
         @else
             <x-table>
                 <thead>

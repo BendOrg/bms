@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Moving into '.$household->label)
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="{{ route('register.lots.show', $household->lot_id, false) }}">Lot {{ $household->lot->lot_no }}</a> › Moving in</p>
+    <x-breadcrumb :trail="[['Lot '.$household->lot->lot_no, route('register.lots.show', $household->lot_id, false)]]">Moving in</x-breadcrumb>
     <x-page-heading>Moving into {{ $household->label }}</x-page-heading>
 
     @if ($settingError)
@@ -22,8 +22,7 @@
                 @endforeach
             </x-field>
 
-            <fieldset class="flex flex-col gap-2 rounded-lg border border-bend-line p-3">
-                <legend class="px-1 text-sm font-semibold text-bend-teal-dark">Or a new person</legend>
+            <x-fieldset legend="Or a new person">
                 <div class="flex flex-wrap gap-2">
                     <x-field label="First name" name="first_name" maxlength="100" :error="null" />
                     <x-field label="Last name" name="last_name" maxlength="100" :error="null" />
@@ -32,7 +31,7 @@
                     <x-field label="Email" type="email" name="email" maxlength="255" :error="null" />
                     <x-field label="Phone" name="phone" maxlength="50" :error="null" />
                 </div>
-            </fieldset>
+            </x-fieldset>
 
             <div class="flex flex-col gap-1">
                 <x-field label="Living here as" type="select" name="role" full
@@ -63,7 +62,7 @@
                         <option value="{{ $agency->id }}" @selected((string) old('household_agency') === (string) $agency->id)>{{ $agency->name }}</option>
                     @endforeach
                 </x-field>
-                <p class="-mt-2 text-sm text-bend-soft">A new agency? Add it on the lot page after the move-in.</p>
+                <x-help class="-mt-2">A new agency? Add it on the lot page after the move-in.</x-help>
             @endif
 
             @if ($errors->has('lives_elsewhere'))
@@ -71,16 +70,16 @@
                 <div class="flex flex-col gap-2 rounded-lg border border-bend-amber bg-bend-butter p-3 no-underline">
                     <p>{{ $errors->first('lives_elsewhere') }}</p>
                     <p class="text-sm">Do you want to move them out of there on the moving-in date? That ends their stay in the other household, and a final account for it goes on the list of final accounts to do.</p>
-                    <div class="flex gap-2">
+                    <x-form-actions>
                         <x-button name="move_out_elsewhere" value="1">Move them out of there, and save</x-button>
-                        <a href="{{ route('register.lots.show', $household->lot_id, false) }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
-                    </div>
+                        <x-button :href="route('register.lots.show', $household->lot_id, false)" variant="secondary">Cancel</x-button>
+                    </x-form-actions>
                 </div>
             @else
-            <div class="flex gap-2">
+            <x-form-actions>
                 <x-button>Save</x-button>
-                <a href="{{ route('register.lots.show', $household->lot_id, false) }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
-            </div>
+                <x-button :href="route('register.lots.show', $household->lot_id, false)" variant="secondary">Cancel</x-button>
+            </x-form-actions>
             @endif
         </form>
     </x-card>

@@ -1,9 +1,9 @@
 @extends('layouts.app')
 @section('title', $group->label())
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="{{ route('register.groups.index', [], false) }}">Community groups</a> › {{ $group->label() }}</p>
+    <x-breadcrumb :trail="[['Community groups', route('register.groups.index', [], false)]]">{{ $group->label() }}</x-breadcrumb>
     <x-page-heading>{{ $group->label() }}</x-page-heading>
-    <p class="mb-4 text-sm text-bend-soft">{{ \Modules\Register\Models\Group::KINDS[$group->kind] ?? $group->kind }}</p>
+    <x-help class="mb-4">{{ \Modules\Register\Models\Group::KINDS[$group->kind] ?? $group->kind }}</x-help>
 
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
@@ -17,7 +17,7 @@
     <x-card class="mb-6 max-w-3xl">
         <x-section-heading>Members and convenors</x-section-heading>
         @if ($memberships->isEmpty())
-            <p class="mb-3 text-sm text-bend-soft">Nobody belongs to this group yet. People tick their groups on their own details.</p>
+            <x-help class="mb-3">Nobody belongs to this group yet. People tick their groups on their own details.</x-help>
         @else
             <x-table class="mb-3">
                 <thead><tr><th>Name</th><th>Role</th><th></th></tr></thead>
@@ -70,9 +70,9 @@
     <x-card class="max-w-2xl">
         <x-section-heading>Withdraw</x-section-heading>
         @if ($children->isNotEmpty())
-            <p class="text-sm text-bend-soft">Groups within this one are still current ({{ $children->pluck('name')->join(', ') }}). Withdraw them first.</p>
+            <x-help>Groups within this one are still current ({{ $children->pluck('name')->join(', ') }}). Withdraw them first.</x-help>
         @else
-            <p class="mb-2 text-sm text-bend-soft">For a group added by mistake, or one that has stopped. Its members and convenors are withdrawn with it; nothing is deleted.</p>
+            <x-help class="mb-2">For a group added by mistake, or one that has stopped. Its members and convenors are withdrawn with it; nothing is deleted.</x-help>
             @include('register::partials.withdraw', ['action' => route('register.groups.withdraw', $group->id, false), 'what' => $group->name])
         @endif
     </x-card>

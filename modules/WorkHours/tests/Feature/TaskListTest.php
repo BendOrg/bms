@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
@@ -12,9 +11,7 @@ use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Tasks\TaskStatus;
-use Modules\WorkHours\tests\Feature\RulesFixture;
-
-uses(RefreshDatabase::class);
+use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(fn () => Mail::fake());
 
@@ -282,7 +279,7 @@ it('lets the Treasurer and Secretary review tasks in any group', function () {
 });
 
 it('refuses decline to a convenor once every entry is before the earliest recordable date, but not to the Treasurer', function () {
-    RulesFixture::save(['wh.cutoff_days' => '30']);
+    WorkHoursRulesFixture::save(['wh.cutoff_days' => '30']);
     $this->travelTo('2027-02-05 10:00');
     $project = Project::factory()->create();
     $convenor = tlConvenor($project->group);
@@ -298,7 +295,7 @@ it('refuses decline to a convenor once every entry is before the earliest record
 });
 
 it('lets a convenor decline while an entry on the task can still be recorded', function () {
-    RulesFixture::save(['wh.cutoff_days' => '30']);
+    WorkHoursRulesFixture::save(['wh.cutoff_days' => '30']);
     $this->travelTo('2027-01-20 10:00');
     $project = Project::factory()->create();
     $convenor = tlConvenor($project->group);
@@ -415,7 +412,7 @@ it('works out who manages each group once, not once per task', function () {
 });
 
 it('refuses decline to a convenor when the task\'s earliest entry can no longer be recorded, even with recent entries (#199)', function () {
-    RulesFixture::save(['wh.cutoff_days' => '30']);
+    WorkHoursRulesFixture::save(['wh.cutoff_days' => '30']);
     $this->travelTo('2027-01-20 10:00');
     $project = Project::factory()->create();
     $convenor = tlConvenor($project->group);
@@ -429,7 +426,7 @@ it('refuses decline to a convenor when the task\'s earliest entry can no longer 
 });
 
 it('lets someone who reviews tasks put a declined task back on the list, audited; nobody else (#199)', function () {
-    RulesFixture::save();
+    WorkHoursRulesFixture::save();
     $this->travelTo('2027-01-20 10:00');
     $project = Project::factory()->create(['name' => 'Made-up mowing project']);
     $convenor = tlConvenor($project->group);

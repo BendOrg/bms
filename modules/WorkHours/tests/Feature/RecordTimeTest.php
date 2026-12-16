@@ -2,7 +2,6 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
@@ -18,13 +17,11 @@ use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\PeriodCalendar;
-use Modules\WorkHours\tests\Feature\RulesFixture;
-
-uses(RefreshDatabase::class);
+use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
     Mail::fake();
-    RulesFixture::save();
+    WorkHoursRulesFixture::save();
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 
@@ -104,7 +101,7 @@ it('refuses hours of 0 or less, with more than two decimals, or above the day\'s
 });
 
 it('reads the day\'s maximum from the setting', function () {
-    RulesFixture::save(['wh.max_hours_per_day' => '8'], '2027-01-01');
+    WorkHoursRulesFixture::save(['wh.max_hours_per_day' => '8'], '2027-01-01');
     [$user] = rtResident();
     $task = rtTask();
 

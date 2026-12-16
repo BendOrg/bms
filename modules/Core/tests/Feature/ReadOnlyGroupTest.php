@@ -1,12 +1,9 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
-
-uses(RefreshDatabase::class);
 
 /*
  * CLAUDE.md rule 8: the auditor reads and never changes (#158). The auditors' group is marked read-only, and

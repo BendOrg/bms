@@ -9,6 +9,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Core\Privacy\Removals;
+use Modules\Core\Support\BendDate;
 use Throwable;
 
 /**
@@ -29,7 +30,7 @@ class FinishRemovals extends Command
 
     public function handle(Removals $removals, PersonalDataRegistry $registry): int
     {
-        $today = CarbonImmutable::today(config('app.timezone'));
+        $today = BendDate::today();
         $finished = 0;
         $noSetting = 0;
         $failed = 0;

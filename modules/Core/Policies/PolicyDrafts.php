@@ -13,6 +13,7 @@ use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Models\PolicyVersionSetting;
 use Modules\Core\Settings\SettingRegistry;
 use Modules\Core\Settings\SettingValueRules;
+use Modules\Core\Support\BendDate;
 use RuntimeException;
 
 /**
@@ -31,7 +32,7 @@ class PolicyDrafts
     {
         Gate::forUser($author)->authorize('draft-policies');
 
-        $today = now()->toDateString();
+        $today = BendDate::todayString();
         $errors = $this->checkFields($fields, $file, $policy, $today);
 
         return DB::transaction(function () use ($policy, $fields, $values, $file, $author, $errors, $today) {
@@ -101,7 +102,7 @@ class PolicyDrafts
             $locked = $this->lockDraft($version);
             $this->refuseOwn($locked, $reviewer, 'accept');
 
-            $today = now()->toDateString();
+            $today = BendDate::todayString();
             $from = $locked->in_effect_from->toDateString();
             if ($from < $today && ! self::mayStartInPast($locked->policy)) {
                 throw ValidationException::withMessages(['draft' => "This draft's start date has passed. Reject it and enter a new draft with a later date."]);
@@ -170,7 +171,7 @@ class PolicyDrafts
                 }
             } elseif ($locked->status === PolicyVersion::ACCEPTED) {
                 Gate::forUser($actor)->authorize('draft-policies');
-                if ($locked->in_effect_from->toDateString() <= now()->toDateString()) {
+                if ($locked->in_effect_from->toDateString() <= BendDate::todayString()) {
                     throw ValidationException::withMessages(['draft' => 'This version is already in effect and can no longer be withdrawn.']);
                 }
             } else {
@@ -200,7 +201,7 @@ class PolicyDrafts
 
         return match ($version->status) {
             PolicyVersion::DRAFT => (int) $version->created_by === (int) $actor->id,
-            PolicyVersion::ACCEPTED => $version->in_effect_from->toDateString() > now()->toDateString(),
+            PolicyVersion::ACCEPTED => $version->in_effect_from->toDateString() > BendDate::todayString(),
             default => false,
         };
     }

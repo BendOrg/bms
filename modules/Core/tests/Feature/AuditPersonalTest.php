@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Audit\AuditTrailIsAppendOnly;
@@ -12,8 +11,6 @@ use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\AuditPersonal;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleRegistry;
-
-uses(RefreshDatabase::class);
 
 function personalActor(): Contact
 {

@@ -1,14 +1,11 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 /** @return array{0: Contact, 1: Occupancy, 2: Household} the person, their current home, and the new household */
 function livesElsewhere(string $role = 'tenant', array $home = []): array

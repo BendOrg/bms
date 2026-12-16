@@ -1,14 +1,12 @@
 <?php
 
-namespace Modules\WorkHours\tests\Feature;
-
-use Tests\Support\PolicyFixture;
+namespace Tests\Support;
 
 /**
  * Saves every work-hours rule from one date, for feature tests that need the
  * recording window or another rule read from the settings.
  */
-final class RulesFixture
+final class WorkHoursRulesFixture
 {
     /**
      * @param  array<string, string>  $overrides  setting key => value

@@ -3,13 +3,10 @@
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Database\Seeder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Lot;
 use Tests\Support\SourceScan;
-
-uses(RefreshDatabase::class);
 
 it('refuses to seed in production', function () {
     app()->detectEnvironment(fn () => 'production');

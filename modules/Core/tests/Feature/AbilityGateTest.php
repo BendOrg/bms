@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\AbilityRegistry;
@@ -17,8 +16,6 @@ use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 it('lets a resident record their own hours but not edit the register', function () {
     $resident = Contact::factory()->inGroup('residents')->create();

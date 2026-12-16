@@ -19,11 +19,12 @@
                 @if ($mine !== null)<a href="{{ route('wh.paper.print', [], false) }}?person={{ $mine->id }}">My sheet</a>@endif
                 <a href="{{ route('wh.paper.print', [], false) }}">Blank sheet</a>
             @endif
-            <button type="button" data-print class="cursor-pointer rounded-lg border border-bend-teal px-2.5 py-1 text-bend-teal-dark hover:bg-white">Print</button>
+            <x-print-button />
         </div>
     </div>
 
     <div class="rounded-xl border border-gray-200 bg-white p-6 print:border-0 print:p-0">
+        <x-print-header class="mb-2" />
         <p class="text-xl font-bold">Bend work hours sheet</p>
         <div class="mt-3 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2 print:grid-cols-2">
             <p>Name: @if ($person !== null)<b>{{ $person->name }}</b>@else<span class="inline-block w-56 border-b border-gray-500">&nbsp;</span>@endif</p>
@@ -73,6 +74,5 @@
                 @endforeach
             </div>
         @endif
-        <p class="mt-4 hidden text-xs print:block">Printed @dateLong(now()).</p>
     </div>
 @endsection

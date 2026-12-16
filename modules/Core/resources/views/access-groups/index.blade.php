@@ -2,7 +2,7 @@
 @section('title', 'Access groups')
 @section('content')
     <x-page-heading>Access groups</x-page-heading>
-    <p class="mb-6 text-sm text-bend-soft">Each access group says what its members may do in BMS. A person may be in several groups and may do everything each of them allows. System admins change the groups; nothing is deleted, and every change is kept in the audit trail.</p>
+    <x-help class="mb-6">Each access group says what its members may do in BMS. A person may be in several groups and may do everything each of them allows. System admins change the groups; nothing is deleted, and every change is kept in the audit trail.</x-help>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
     @endif
@@ -11,13 +11,13 @@
         @forelse ($groups as $group)
             <x-card tone="teal" id="group-{{ $group->key }}">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
-                    <h2 class="text-lg font-semibold text-bend-teal-dark"><a href="{{ route('core.access-groups.show', $group->key, false) }}" class="text-inherit">{{ $group->name }}</a>@if (in_array($group->key, $locked, true)) <x-two-step-lock label="Members must use two-step log-in" class="align-baseline" />@endif</h2>
+                    <x-card-title><a href="{{ route('core.access-groups.show', $group->key, false) }}" class="text-inherit">{{ $group->name }}</a>@if (in_array($group->key, $locked, true)) <x-two-step-lock label="Members must use two-step log-in" class="align-baseline" />@endif</x-card-title>
                     <x-badge kind="muted">{{ $group->members_count }} {{ \Illuminate\Support\Str::plural('member', $group->members_count) }}</x-badge>
                 </div>
-                @if ($group->description !== '')<p class="mt-1 text-sm text-bend-soft">{{ $group->description }}</p>@endif
+                @if ($group->description !== '')<x-help class="mt-1">{{ $group->description }}</x-help>@endif
             </x-card>
         @empty
-            <p class="text-sm text-bend-soft">There is no access group yet.</p>
+            <x-help>There is no access group yet.</x-help>
         @endforelse
     </div>
 
@@ -34,7 +34,7 @@
         @php($failed = $errors->any())
         <x-collapsible-section tone="amber" id="new-group" :open="$failed">
             <x-slot:heading>New access group</x-slot:heading>
-            <p class="mb-3 text-sm text-bend-soft">The key is short and never changes; settings and the add-many list use it. Tick what the group may do on its page once it is made.</p>
+            <x-help class="mb-3">The key is short and never changes; settings and the add-many list use it. Tick what the group may do on its page once it is made.</x-help>
             <form method="POST" action="{{ route('core.access-groups.store', [], false) }}" @if ($failed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
                 @csrf
                 <x-field name="key" label="Key, such as garden-team" required maxlength="60" />

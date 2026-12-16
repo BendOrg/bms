@@ -35,12 +35,12 @@
                             <form method="POST" action="{{ route('register.lot-owners.end', $owner->id, false) }}" class="flex flex-col gap-3">
                                 @csrf
                                 <input type="hidden" name="dialog" value="owner-end-{{ $owner->id }}">
-                                <p class="text-sm text-bend-soft">The last day {{ $owner->contact->name }} owned Lot {{ $lot->lot_no }}.</p>
+                                <x-help>The last day {{ $owner->contact->name }} owned Lot {{ $lot->lot_no }}.</x-help>
                                 <x-field label="Ownership ended on" type="date" name="owned_to" :value="$today" :min="$owner->owned_from->toDateString()" :max="$today" required :error="null" :old="false" />
-                                <div class="flex gap-2">
+                                <x-form-actions>
                                     <x-button size="sm">Ownership ended</x-button>
                                     <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
-                                </div>
+                                </x-form-actions>
                             </form>
                         </x-dialog>
                     </x-slot:actions>
@@ -58,7 +58,7 @@
                         <x-slot:actions>
                             <form method="POST" action="{{ route('register.lots.owners.receives-invoice', ['lot' => $lot->id, 'owner' => $owner->id], false) }}">
                                 @csrf
-                                <button class="text-sm text-bend-teal underline hover:text-bend-teal-dark">Send the invoices here</button>
+                                <x-link type="submit" class="text-sm">Send the invoices here</x-link>
                             </form>
                         </x-slot:actions>
                     @endcan

@@ -50,10 +50,10 @@
                         </x-field>
                         <x-field label="From" type="date" name="effective_from" required :min="$owner->owned_from->toDateString()" :value="old('dialog') === $dialog ? old('effective_from') : null" :error="null" :old="false" />
                         <x-field label="Notes (optional)" name="notes" personal-note maxlength="500" :value="old('dialog') === $dialog ? old('notes') : null" full :error="null" :old="false" />
-                        <div class="flex gap-2">
+                        <x-form-actions>
                             <x-button size="sm">Record</x-button>
                             <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
-                        </div>
+                        </x-form-actions>
                     </form>
                 </x-dialog>
             </x-slot:actions>

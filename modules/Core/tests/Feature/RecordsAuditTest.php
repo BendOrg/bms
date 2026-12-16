@@ -1,15 +1,12 @@
 <?php
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Audit\ChainCheck;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Concerns\RecordsAudit;
-
-uses(RefreshDatabase::class);
 
 class AuditedWidget extends Model
 {

@@ -7,13 +7,14 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use Modules\Core\Mail\GreetsRecipient;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Models\Task;
 
 /** Tells someone with hours on a task that the group declined it, saying whose hours they were. */
 class TaskDeclined extends Mailable
 {
-    use SerializesModels;
+    use GreetsRecipient, SerializesModels;
 
     /** @var Collection<int, Contact> */
     public Collection $workedFor;
@@ -56,6 +57,7 @@ class TaskDeclined extends Mailable
         $names = fn (Collection $people) => self::list($people->map(fn (Contact $person) => $person->name)->all());
 
         return new Content(markdown: 'workhours::mail.task-declined', with: [
+            'name' => $this->recipientName(),
             'taskName' => $this->task->name,
             'group' => $this->task->project->group->label(),
             'project' => $this->task->project->name,

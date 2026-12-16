@@ -1,11 +1,11 @@
 @extends('layouts.app')
 @section('title', 'Comings and goings')
 @section('content')
-    <p class="text-sm text-bend-soft print:hidden"><a href="{{ route('register.overview', [], false) }}">Residents</a> › Comings and goings</p>
+    <x-breadcrumb :trail="[['Residents', route('register.overview', [], false)]]" class="print:hidden">Comings and goings</x-breadcrumb>
     <x-page-heading>Comings and goings</x-page-heading>
-    <div class="mb-3 hidden print:block"><p class="text-sm">Comings and goings, @date($from) to @date($to), printed {{ $printedOn }}</p></div>
+    <x-print-header>Recorded from @date($from) to @date($to).</x-print-header>
 
-    <p class="mb-3 text-sm text-bend-soft print:hidden">Every move-in and move-out on every lot, whoever recorded it, listed by when it was recorded. A move entered late with an earlier date shows on the day it was entered.</p>
+    <x-help class="mb-3 print:hidden">Every move-in and move-out on every lot, whoever recorded it, listed by when it was recorded. A move entered late with an earlier date shows on the day it was entered.</x-help>
 
     @foreach ($notes as $note)
         <x-flash warn>{{ $note }}</x-flash>
@@ -15,7 +15,7 @@
         <x-field label="Recorded from" type="date" name="from" :value="$from->toDateString()" :error="null" :old="false" />
         <x-field label="To" type="date" name="to" :value="$to->toDateString()" :error="null" :old="false" />
         <x-button>Show</x-button>
-        <button type="button" data-print class="ml-auto cursor-pointer rounded-lg border border-bend-teal px-2.5 py-1 text-bend-teal-dark hover:bg-white">Print</button>
+        <x-print-button class="ml-auto" />
     </form></x-card>
 
     <x-table>
@@ -43,7 +43,7 @@
                     <td>{{ $movement->by }}@if ($movement->as !== 'system') <span class="text-bend-soft">as {{ $movement->as }}</span>@endif</td>
                 </tr>
             @empty
-                <tr><td colspan="7" class="text-bend-soft">No move was recorded in this period.</td></tr>
+                <x-empty colspan="7">No move was recorded in this period.</x-empty>
             @endforelse
         </tbody>
     </x-table>

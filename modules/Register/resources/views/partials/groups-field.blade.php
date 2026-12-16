@@ -4,7 +4,7 @@
     <legend class="font-semibold text-bend-teal-dark">Groups</legend>
     <div class="flex flex-wrap gap-x-6 gap-y-1">
         @forelse ($groups as $group)
-            <label class="flex items-center gap-2"><input type="checkbox" name="groups[]" value="{{ $group->id }}" @checked(in_array($group->id, $ticked, true))> {{ $group->label() }}</label>
+            <x-checkbox name="groups[]" value="{{ $group->id }}" :checked="in_array($group->id, $ticked, true)">{{ $group->label() }}</x-checkbox>
         @empty
             <span class="text-bend-soft">No groups are set up yet.</span>
         @endforelse

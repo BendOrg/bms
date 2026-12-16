@@ -4,7 +4,7 @@
     <x-field label="First name" autocomplete="off" name="first_name" :required="! $contact?->isOrganisation()" maxlength="100" :value="$contact?->first_name" :error="null" />
     <x-field label="Last name" autocomplete="off" name="last_name" :required="! $contact?->isOrganisation()" maxlength="100" :value="$contact?->last_name" :error="null" />
 </div>
-<p class="-mt-2 text-sm text-bend-soft">For an organisation, the names and email are the person we write to; an agency may have no such person.</p>
+<x-help class="-mt-2">For an organisation, the names and email are the person we write to; an agency may have no such person.</x-help>
 <div class="flex flex-wrap gap-2">
     <x-field label="Email" optional autocomplete="off" type="email" name="email" maxlength="255" :value="$contact?->email" :error="null" />
     <x-field label="Phone" optional autocomplete="off" name="phone" maxlength="50" :value="$contact?->phone" :error="null" />
@@ -12,5 +12,5 @@
 </div>
 <x-field label="Postal address" optional autocomplete="off" name="address" maxlength="500" full :value="$contact?->address" :error="null" />
 <x-field label="Address for service (optional)" autocomplete="off" name="address_for_service" maxlength="500" full :value="$contact?->address_for_service" :error="null" />
-<p class="text-sm text-bend-soft">Where Bend sends formal notices, if not the postal address.</p>
+<x-help>Where Bend sends formal notices, if not the postal address.</x-help>
 <x-field label="Notes for staff (optional)" type="textarea" name="notes" rows="2" maxlength="2000" full :error="null" :value="$contact?->notes"></x-field>

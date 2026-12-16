@@ -2,12 +2,11 @@
 
 namespace Modules\Core\Privacy;
 
-use Carbon\CarbonImmutable;
 use Modules\Core\Logins\LastSystemAdmin;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
 
-class CorePersonalData implements PersonalData
+class CorePersonalData extends BasePersonalData
 {
     public function module(): string
     {
@@ -46,35 +45,5 @@ class CorePersonalData implements PersonalData
     public function endOnRemoval(Contact $c, string $reason): void
     {
         TwoStepLogin::currentFor($c)?->withdrawWithCodes($reason);
-    }
-
-    public function wipeFiles(Contact $c): int
-    {
-        return 0;
-    }
-
-    public function isOnRoll(Contact $c): bool
-    {
-        return false;
-    }
-
-    public function leftRollOn(Contact $c): ?CarbonImmutable
-    {
-        return null;
-    }
-
-    public function hadBills(Contact $c): bool
-    {
-        return false;
-    }
-
-    public function billsStillOpen(Contact $c): bool
-    {
-        return false;
-    }
-
-    public function billsClosedAt(Contact $c): ?CarbonImmutable
-    {
-        return null;
     }
 }
