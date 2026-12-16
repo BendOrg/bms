@@ -93,6 +93,11 @@ class AccessGroup extends Model
             if ($this->abilities()->where('ability', $ability)->exists()) {
                 throw new DomainException("{$this->name} already has '{$definition->label}'.");
             }
+            $lacking = array_diff($definition->requires, $this->abilities()->pluck('ability')->all());
+            if ($lacking !== []) {
+                $names = implode("', '", array_map(fn (string $key) => app(AbilityRegistry::class)->get($key)->label ?? $key, $lacking));
+                throw new DomainException("'{$definition->label}' needs '{$names}' too: tick ".(count($lacking) === 1 ? 'it' : 'them')." for {$this->name} first.");
+            }
             if ($definition->changes) {
                 if ($this->read_only) {
                     throw new DomainException("{$this->name} only reads, so it cannot have '{$definition->label}', which changes things.");
@@ -116,6 +121,15 @@ class AccessGroup extends Model
     {
         $row = $this->abilities()->where('ability', $ability)->first()
             ?? throw new DomainException("{$this->name} does not have '{$ability}'.");
+        // An ability another ticked ability needs stays until that one is unticked (#190).
+        $registry = app(AbilityRegistry::class);
+        $needing = array_values(array_filter($this->abilities()->pluck('ability')->all(),
+            fn (string $key) => in_array($ability, $registry->get($key)->requires ?? [], true)));
+        if ($needing !== []) {
+            $label = $registry->get($ability)->label ?? $ability;
+            $names = implode("', '", array_map(fn (string $key) => $registry->get($key)->label ?? $key, $needing));
+            throw new DomainException("{$this->name} also has '{$names}', which needs '{$label}': untick that first.");
+        }
         $row->withdrawBy($by, $reason);
         app(Access::class)->forget();
     }

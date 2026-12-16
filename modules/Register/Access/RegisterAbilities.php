@@ -17,13 +17,15 @@ class RegisterAbilities
     {
         $registry->add(
             new AbilityDefinition('view-register', 'register', 'See the register', 'See every lot, household and who lives where.', false),
-            new AbilityDefinition('edit-register', 'register', 'Change the register', 'Add and change lots, households, owners, moves in and out, carers and contacts.', true),
+            new AbilityDefinition('edit-register', 'register', 'Change the register', 'Add and change lots, households, owners, moves in and out, carers and contacts.', true,
+                // Its forms show what the register and the contact list show (#190).
+                requires: ['view-register', 'view-contacts']),
             // Until residents sign for themselves (#73), whoever edits the register records paper signatures.
             new AbilityDefinition('record-signatures', 'register', 'Record signatures', 'Record that a household signed an agreement on paper, or withdraw that record.', true),
             new AbilityDefinition('view-contacts', 'register', 'See the contacts', 'See the list of contacts, their contact details and their log-ins.', false),
-            new AbilityDefinition('add-contacts', 'register', 'Add many contacts', 'Add many contacts at once from a list (giving them log-ins also needs a system admin).', true),
+            new AbilityDefinition('add-contacts', 'register', 'Add many contacts', 'Add many contacts at once from a list (giving them log-ins also needs a system admin).', true, requires: ['view-contacts']),
             new AbilityDefinition('view-final-accounts', 'register', 'See final accounts', 'See the final accounts owed by people who moved out.', false),
-            new AbilityDefinition('mark-final-accounts', 'register', 'Mark final accounts done', 'Mark a final account as done, with a note.', true),
+            new AbilityDefinition('mark-final-accounts', 'register', 'Mark final accounts done', 'Mark a final account as done, with a note.', true, requires: ['view-final-accounts']),
             new AbilityDefinition('manage-groups', 'register', 'Manage community groups', 'Add, rename and withdraw focus groups, teams and committees, and name or stand down their convenors.', true),
             new AbilityDefinition('view-roll', 'register', 'See the NA Roll', 'See the NA Roll: every owner and tenant with their address for service and agent.', false),
             new AbilityDefinition('manage-own-tenancies', 'register', 'Move people in and out of a lot you own', 'Move people in and out of a lot you own, change their managing agent and withdraw a stay on it, except another owner\'s. Every change is logged for the Admin Team.', true, selfService: true),
