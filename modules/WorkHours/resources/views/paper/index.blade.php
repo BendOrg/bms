@@ -10,11 +10,11 @@
     @endif
 
     <p class="mb-4 max-w-3xl text-sm text-bend-soft">For neighbours who do not use the web. Print a sheet for them, log it when it is handed in, enter its lines, then check that they add up to the total written on it. The lines can be dated as far back as was open on the day the sheet was handed in.</p>
-    <p class="mb-4 text-sm"><a href="/work-hours/paper/print">Print a sheet</a></p>
+    <p class="mb-4 text-sm"><a href="{{ route('wh.paper.print', [], false) }}">Print a sheet</a></p>
 
     <x-card tone="leaf">
         <h2 class="mb-2 text-base font-semibold">Log a handed-in sheet</h2>
-        <form method="POST" action="/work-hours/paper" enctype="multipart/form-data" class="flex flex-col gap-3">
+        <form method="POST" action="{{ route('wh.paper.index', [], false) }}" enctype="multipart/form-data" class="flex flex-col gap-3">
             @csrf
             <div class="flex flex-wrap items-end gap-3">
                 <x-field type="select" name="contact_id" label="Whose sheet" required>
@@ -43,7 +43,7 @@
                 @foreach ($sheets as $sheet)
                     @php($struck = $sheet->withdrawn_at !== null)
                     <tr @class(['text-bend-soft' => $struck])>
-                        <td @class(['whitespace-nowrap', 'line-through' => $struck])><a href="/work-hours/paper/{{ $sheet->id }}">{{ $sheet->ref }}</a></td>
+                        <td @class(['whitespace-nowrap', 'line-through' => $struck])><a href="{{ route('wh.paper.show', $sheet->id, false) }}">{{ $sheet->ref }}</a></td>
                         <td @class(['line-through' => $struck])>{{ $sheet->contact?->name }}</td>
                         <td @class(['whitespace-nowrap', 'line-through' => $struck])>@date($sheet->received_date)</td>
                         <td @class(['text-right tabular-nums', 'line-through' => $struck])>@hours((float) $sheet->hours_on_sheet)</td>

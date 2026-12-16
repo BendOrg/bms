@@ -205,15 +205,15 @@ class CoreServiceProvider extends ServiceProvider
     {
         $menu->fold('admin', 'Admin', 100);
         $menu->add('admin',
-            new MenuItem('core', 'Policies', '/policies', 'see-policies', pattern: 'policies*', order: 10),
-            new MenuItem('core', 'Audit trail', '/audit', 'view-audit', order: 20),
-            new MenuItem('core', 'Modules', '/modules', 'view-modules', order: 30),
+            new MenuItem('core', 'Policies', 'core.policies.index', 'see-policies', pattern: 'core.policies.*', order: 10),
+            new MenuItem('core', 'Audit trail', 'core.audit.index', 'view-audit', order: 20),
+            new MenuItem('core', 'Modules', 'core.modules.index', 'view-modules', pattern: 'core.modules.*', order: 30),
             // While an address is blocked, the count also shows as a badge on the closed Admin fold-out, so officers notice it (#78).
-            new MenuItem('core', 'Blocked addresses', '/ip-blocks', 'manage-ip-blocks', order: 40,
+            new MenuItem('core', 'Blocked addresses', 'core.ip-blocks.index', 'manage-ip-blocks', pattern: 'core.ip-blocks.*', order: 40,
                 count: fn () => IpBlock::query()->inForce()->count(),
                 countLabel: fn (int $n) => $n.' blocked '.Str::plural('address', $n)),
-            new MenuItem('core', 'Removals', '/removals', 'view-removals', order: 60),
-            new MenuItem('core', 'Access groups', '/access-groups', 'view-access-groups', order: 70),
+            new MenuItem('core', 'Removals', 'core.removals.index', 'view-removals', pattern: ['core.removals.index', 'core.removals.prepare', 'core.removals.confirm', 'core.removals.bills-settled', 'core.removals.withdraw'], order: 60),
+            new MenuItem('core', 'Access groups', 'core.access-groups.index', 'view-access-groups', pattern: 'core.access-groups.*', order: 70),
         );
     }
 

@@ -68,7 +68,7 @@ class ContactLoginController extends Controller
 
         if (! $contact->hasLogin()) {
             if ($new === LoginKind::None) {
-                return $this->panelOr($request, $contact, null, fn () => redirect("/contacts/{$contact->id}"));
+                return $this->panelOr($request, $contact, null, fn () => redirect()->route('register.contacts.show', $contact->id));
             }
             $keys = (array) ($validator->validated()['groups'] ?? []);
             $groups = AccessGroup::current()->whereIn('key', $keys)->orderBy('name')->get()->all();
@@ -123,7 +123,7 @@ class ContactLoginController extends Controller
 
         $status = $new === LoginKind::None ? "{$contact->name} has no log-in now." : "{$contact->name} is now a {$new->label()}.";
 
-        return $this->panelOr($request, $contact, null, fn () => redirect("/contacts/{$contact->id}")->with('status', $status));
+        return $this->panelOr($request, $contact, null, fn () => redirect()->route('register.contacts.show', $contact->id)->with('status', $status));
     }
 
     public function resetTwoStep(Request $request, int $contact, ResetTwoStep $reset): View|RedirectResponse
@@ -144,7 +144,7 @@ class ContactLoginController extends Controller
             return $this->panelOr($request, $contact, $e->getMessage(), fn () => throw ValidationException::withMessages(['reason' => $e->getMessage()]));
         }
 
-        return $this->panelOr($request, $contact, null, fn () => redirect("/contacts/{$contact->id}")->with('status', "{$contact->name}'s two-step log-in was reset."));
+        return $this->panelOr($request, $contact, null, fn () => redirect()->route('register.contacts.show', $contact->id)->with('status', "{$contact->name}'s two-step log-in was reset."));
     }
 
     public function switchOff(Request $request, int $contact): View|RedirectResponse
@@ -181,7 +181,7 @@ class ContactLoginController extends Controller
             }
         }
 
-        return $this->panelOr($request, $contact, null, fn () => redirect("/contacts/{$contact->id}")->with('status', "{$contact->name}'s log-in is switched off."));
+        return $this->panelOr($request, $contact, null, fn () => redirect()->route('register.contacts.show', $contact->id)->with('status', "{$contact->name}'s log-in is switched off."));
     }
 
     public function switchOn(Request $request, int $contact): View|RedirectResponse
@@ -200,7 +200,7 @@ class ContactLoginController extends Controller
             });
         }
 
-        return $this->panelOr($request, $contact, null, fn () => redirect("/contacts/{$contact->id}")->with('status', "{$contact->name}'s log-in is switched on."));
+        return $this->panelOr($request, $contact, null, fn () => redirect()->route('register.contacts.show', $contact->id)->with('status', "{$contact->name}'s log-in is switched on."));
     }
 
     /**
@@ -229,7 +229,7 @@ class ContactLoginController extends Controller
             ? "{$user->name} has a log-in as {$kind->label()}, and an invitation was sent to {$user->email}."
             : "{$user->name} has a log-in as {$kind->label()}, but the invitation could not be sent to {$user->email}. Tell them to use Forgot your password? on the log-in page.";
 
-        return $this->panelOr($request, $user, $sent ? null : $message, fn () => redirect("/contacts/{$user->id}")->with($sent ? 'status' : 'warning', $message));
+        return $this->panelOr($request, $user, $sent ? null : $message, fn () => redirect()->route('register.contacts.show', $user->id)->with($sent ? 'status' : 'warning', $message));
     }
 
     /** The log-in panel for an htmx request, with any problem shown in it; otherwise the page's own answer. */

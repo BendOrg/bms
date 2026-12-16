@@ -84,7 +84,7 @@ class PoliciesController extends Controller
             throw $duplicate;
         }
 
-        return redirect("/policies/{$key}")->with('status', "{$policy->title} created. Enter its first version as a draft.");
+        return redirect()->route('core.policies.show', $key)->with('status', "{$policy->title} created. Enter its first version as a draft.");
     }
 
     public function show(string $key): View
@@ -130,7 +130,7 @@ class PoliciesController extends Controller
         $policy->signed_by = $data['signed_by'];
         $policy->save();
 
-        return redirect("/policies/{$policy->key}")->with('status', 'The policy details were saved.');
+        return redirect()->route('core.policies.show', $policy->key)->with('status', 'The policy details were saved.');
     }
 
     /**

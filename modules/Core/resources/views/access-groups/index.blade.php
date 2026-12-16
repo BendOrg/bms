@@ -11,7 +11,7 @@
         @forelse ($groups as $group)
             <x-card tone="teal" id="group-{{ $group->key }}">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
-                    <h2 class="text-lg font-semibold text-bend-teal-dark"><a href="/access-groups/{{ $group->key }}" class="text-inherit">{{ $group->name }}</a>@if (in_array($group->key, $locked, true)) <x-two-step-lock label="Members must use two-step log-in" class="align-baseline" />@endif</h2>
+                    <h2 class="text-lg font-semibold text-bend-teal-dark"><a href="{{ route('core.access-groups.show', $group->key, false) }}" class="text-inherit">{{ $group->name }}</a>@if (in_array($group->key, $locked, true)) <x-two-step-lock label="Members must use two-step log-in" class="align-baseline" />@endif</h2>
                     <x-badge kind="muted">{{ $group->members_count }} {{ \Illuminate\Support\Str::plural('member', $group->members_count) }}</x-badge>
                 </div>
                 @if ($group->description !== '')<p class="mt-1 text-sm text-bend-soft">{{ $group->description }}</p>@endif
@@ -25,7 +25,7 @@
         <x-section-heading tone="amber">Withdrawn</x-section-heading>
         <ul class="mb-8 list-disc pl-6 text-sm">
             @foreach ($withdrawn as $group)
-                <li><a href="/access-groups/{{ $group->key }}">{{ $group->name }}</a> <span class="text-bend-soft">({{ $group->key }}): {{ $group->withdrawal_reason }}</span></li>
+                <li><a href="{{ route('core.access-groups.show', $group->key, false) }}">{{ $group->name }}</a> <span class="text-bend-soft">({{ $group->key }}): {{ $group->withdrawal_reason }}</span></li>
             @endforeach
         </ul>
     @endif
@@ -35,7 +35,7 @@
         <x-collapsible-section tone="amber" id="new-group" :open="$failed">
             <x-slot:heading>New access group</x-slot:heading>
             <p class="mb-3 text-sm text-bend-soft">The key is short and never changes; settings and the add-many list use it. Tick what the group may do on its page once it is made.</p>
-            <form method="POST" action="{{ route('access-groups.store', [], false) }}" @if ($failed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
+            <form method="POST" action="{{ route('core.access-groups.store', [], false) }}" @if ($failed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
                 @csrf
                 <x-field name="key" label="Key, such as garden-team" required maxlength="60" />
                 <x-field name="name" label="Name" required maxlength="120" full />

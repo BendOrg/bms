@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', $policy->title)
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/policies">Policies</a> › {{ $policy->title }}</p>
+    <p class="text-sm text-bend-soft"><a href="{{ route('core.policies.index', [], false) }}">Policies</a> › {{ $policy->title }}</p>
     <x-page-heading>{{ $policy->title }}</x-page-heading>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
@@ -27,7 +27,7 @@
         @php($editFailed = $errors->any() && old('form') === 'edit')
         <x-collapsible-section tone="teal" id="edit-policy" :open="$editFailed">
             <x-slot:heading>Edit</x-slot:heading>
-            <form method="POST" action="/policies/{{ $policy->key }}" @if ($editFailed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
+            <form method="POST" action="{{ route('core.policies.show', $policy->key, false) }}" @if ($editFailed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
                 @csrf @method('PATCH')
                 <input type="hidden" name="form" value="edit">
                 <x-field name="title" label="Title" required maxlength="80" full :value="$editFailed ? old('title') : $policy->title" :error="$editFailed ? $errors->first('title') : null" :old="false" />
@@ -64,7 +64,7 @@
                 <tbody>
                     @foreach ($versions as $version)
                         <tr id="version-{{ $version->number }}">
-                            <td><a href="/policies/{{ $policy->key }}/versions/{{ $version->number }}">Version {{ $version->number }}</a></td>
+                            <td><a href="{{ route('core.policies.versions.show', ['key' => $policy->key, 'number' => $version->number], false) }}">Version {{ $version->number }}</a></td>
                             <td>
                                 <x-badge :kind="$version->status === 'accepted' ? 'signed' : ($version->status === 'draft' ? 'warn' : 'muted')">{{ ucfirst($version->status) }}</x-badge>
                                 @if ($version->status_reason)<br><span class="text-bend-soft">{{ $version->status_reason }}</span>@endif
@@ -75,7 +75,7 @@
                             <td>{{ $people[$version->created_by]->name ?? '' }}</td>
                             <td>{{ $people[$version->reviewed_by]->name ?? '' }}</td>
                             <td>{{ $version->note }}</td>
-                            <td>@if ($version->file_path)<a href="/policies/{{ $policy->key }}/versions/{{ $version->number }}/file">PDF</a>@endif</td>
+                            <td>@if ($version->file_path)<a href="{{ route('core.policies.versions.file', ['key' => $policy->key, 'number' => $version->number], false) }}">PDF</a>@endif</td>
                         </tr>
                     @endforeach
                 </tbody>

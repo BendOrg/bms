@@ -29,7 +29,7 @@
     <dl class="divide-y divide-bend-line">
         <x-fact label="Person">
             @can('see-person', $occupancy->contact)
-                <a href="/contacts/{{ $occupancy->contact_id }}">{{ $occupancy->contact->name }}</a>
+                <a href="{{ route('register.contacts.show', $occupancy->contact_id, false) }}">{{ $occupancy->contact->name }}</a>
             @else
                 {{ $occupancy->contact->name }}
             @endcan
@@ -50,15 +50,15 @@
             @if (! $past && $occupancy->moved_out === null)
                 @if ($officerMore)
                     <x-slot:actions>
-                        <a href="/register/occupancies/{{ $occupancy->id }}/move-out" class="text-sm">Moving out</a>
+                        <a href="{{ route('register.occupancies.move-out', $occupancy->id, false) }}" class="text-sm">Moving out</a>
                     </x-slot:actions>
                 @elseif ($ownerMore && ! $upcoming)
                     <x-slot:actions>
-                        <a href="/my-lots/{{ $lot->id }}/stays/{{ $occupancy->id }}/move-out" class="text-sm">Move out</a>
+                        <a href="{{ route('register.my-lots.stays.move-out', ['lot' => $lot->id, 'occupancy' => $occupancy->id], false) }}" class="text-sm">Move out</a>
                     </x-slot:actions>
                 @elseif (! $upcoming && Gate::allows('move-out-self', $occupancy))
                     <x-slot:actions>
-                        <a href="/me/homes/{{ $occupancy->id }}/move-out" class="text-sm">Move out</a>
+                        <a href="{{ route('register.me.move-out', $occupancy->id, false) }}" class="text-sm">Move out</a>
                     </x-slot:actions>
                 @endif
             @endif
@@ -71,7 +71,7 @@
                     <span class="text-bend-soft">Someone else receives them</span>
                     @can('edit-register')
                         <x-slot:actions>
-                            <form method="POST" action="/register/occupancies/{{ $occupancy->id }}/receives-bills">
+                            <form method="POST" action="{{ route('register.occupancies.receives-bills', $occupancy->id, false) }}">
                                 @csrf
                                 <button class="text-sm text-bend-teal underline hover:text-bend-teal-dark">Send the bills here</button>
                             </form>
@@ -86,9 +86,9 @@
         <div class="mt-2 border-t border-bend-line pt-2 text-sm text-bend-soft print:hidden">
             More:
             @if ($officerMore)
-                @include('register::partials.withdraw', ['action' => "/register/occupancies/{$occupancy->id}/withdraw", 'what' => 'this entry for '.$occupancy->contact->name])
+                @include('register::partials.withdraw', ['action' => route('register.occupancies.withdraw', $occupancy->id, false), 'what' => 'this entry for '.$occupancy->contact->name])
             @else
-                @include('register::partials.withdraw', ['action' => "/my-lots/{$lot->id}/stays/{$occupancy->id}/withdraw", 'what' => 'this entry for '.$occupancy->contact->name])
+                @include('register::partials.withdraw', ['action' => route('register.my-lots.stays.withdraw', ['lot' => $lot->id, 'occupancy' => $occupancy->id], false), 'what' => 'this entry for '.$occupancy->contact->name])
             @endif
         </div>
     @endif

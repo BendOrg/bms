@@ -36,7 +36,7 @@ class AccessGroupMemberController extends Controller
             throw ValidationException::withMessages(['contact_id' => $e->getMessage()]);
         }
 
-        return redirect("/access-groups/{$group->key}#members")->with('status', "{$person->name} is now in {$group->name}.");
+        return redirect()->to(route('core.access-groups.show', $group->key).'#members')->with('status', "{$person->name} is now in {$group->name}.");
     }
 
     public function remove(Request $request, string $group): RedirectResponse
@@ -50,7 +50,7 @@ class AccessGroupMemberController extends Controller
             throw ValidationException::withMessages(['contact_id' => $e->getMessage()]);
         }
 
-        return redirect("/access-groups/{$group->key}#members")->with('status', "{$person->name} is no longer in {$group->name}.");
+        return redirect()->to(route('core.access-groups.show', $group->key).'#members')->with('status', "{$person->name} is no longer in {$group->name}.");
     }
 
     /** @return array{0: AccessGroup, 1: Contact} the current group and the current person, after the checks every change needs */

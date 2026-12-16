@@ -2,7 +2,7 @@
 @section('title', 'Possible doubles '.$period->label())
 @section('content')
     @php
-        $back = '/work-hours/periods/'.$period->key().'/doubles';
+        $back = route('wh.periods.doubles', $period->key(), false);
     @endphp
 
     <x-page-heading>Possible doubles: {{ $period->label() }}</x-page-heading>
@@ -14,7 +14,7 @@
     @endif
 
     <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
-        <a href="/work-hours/periods/{{ $period->key() }}">&larr; Overview</a>
+        <a href="{{ route('wh.periods.show', $period->key(), false) }}">&larr; Overview</a>
     </p>
 
     <p class="mb-4 max-w-3xl text-sm text-bend-soft">Look at these before billing. Each group is either one person's lines for the same task and day, or one person's day with more hours than allowed. Withdraw the wrong line, or keep all of them if they are right. A group leaves this list once it has one line, or all its lines are kept.</p>
@@ -61,7 +61,7 @@
                             </td>
                             <td class="print:hidden">
                                 @can('withdraw-entry', $entry)
-                                    <form method="POST" action="/work-hours/entries/{{ $entry->id }}/withdraw" class="flex items-end gap-1">
+                                    <form method="POST" action="{{ route('wh.entries.withdraw', $entry->id, false) }}" class="flex items-end gap-1">
                                         @csrf
                                         <input type="hidden" name="back" value="{{ $back }}">
                                         <x-field name="reason" personal-note required maxlength="255" label="Why" aria-label="Why withdraw this line" :error="null" :old="false" />
@@ -74,7 +74,7 @@
                 </tbody>
             </x-table>
             @can('keep-doubles')
-                <form method="POST" action="/work-hours/doubles/keep" class="mt-3 print:hidden">
+                <form method="POST" action="{{ route('wh.doubles.keep', [], false) }}" class="mt-3 print:hidden">
                     @csrf
                     @foreach ($group['entries'] as $entry)
                         <input type="hidden" name="entry_ids[]" value="{{ $entry->id }}">

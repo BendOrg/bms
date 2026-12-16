@@ -7,7 +7,7 @@
 
     @php $action = $isSelf ? '' : '?person='.$person->id; @endphp
     @if (! $isSelf)
-        <p class="mb-4 text-sm text-bend-soft">You look after {{ $person->name }}. <a href="/me">Back to my details</a></p>
+        <p class="mb-4 text-sm text-bend-soft">You look after {{ $person->name }}. <a href="{{ route('register.me', [], false) }}">Back to my details</a></p>
     @endif
 
     <div class="grid items-start gap-4 md:grid-cols-2">
@@ -27,7 +27,7 @@
                     <p class="text-sm text-bend-soft">You can read your details but not change them. If a detail is wrong, ask the Admin Team in person or by email.</p>
                 </div>
             @else
-            <form method="POST" action="/me{{ $action }}" class="flex flex-col gap-4">
+            <form method="POST" action="{{ route('register.me.update', [], false) }}{{ $action }}" class="flex flex-col gap-4">
                 @csrf
                 @method('PATCH')
                 @if ($showGroups)<input type="hidden" name="groups_sent" value="1">@endif
@@ -41,7 +41,7 @@
                         <dt class="text-bend-soft">Email</dt><dd>{{ $email }}</dd>
                     </dl>
                     @if ($isSelf)
-                        <p class="text-sm text-bend-soft">Your email is also your log-in. <a href="/me/email" class="text-bend-teal underline">Change your log-in email</a></p>
+                        <p class="text-sm text-bend-soft">Your email is also your log-in. <a href="{{ route('core.me.email', [], false) }}" class="text-bend-teal underline">Change your log-in email</a></p>
                     @else
                         <p class="text-sm text-bend-soft">{{ $person->first_name }}'s email is also their log-in, so {{ $person->first_name }} or a system admin changes it.</p>
                     @endif
@@ -82,7 +82,7 @@
                         @pageSlot('register.me.home', ['occupancy' => $home['occupancy']])
                         @if ($home['occupancy']->expected_until)<span class="block text-sm text-bend-soft">Staying until about @date($home['occupancy']->expected_until)</span>@endif
                         @if ($isSelf && ! $readOnly && ! auth()->user()->isLeavingUser() && $stays->contains('id', $home['occupancy']->id))
-                            <form method="POST" action="/me/stays/{{ $home['occupancy']->id }}/leave" class="mt-1">
+                            <form method="POST" action="{{ route('register.me.stays.leave', $home['occupancy']->id, false) }}" class="mt-1">
                                 @csrf
                                 <x-button variant="secondary" size="sm">I've left</x-button>
                             </form>
@@ -102,7 +102,7 @@
             @if ($isSelf && ! $readOnly && ! auth()->user()->isLeavingUser())
                 <details class="mt-4" @if ($errors->has('household_id') || $errors->has('role') || $errors->has('expected_until')) open @endif>
                     <summary class="w-fit cursor-pointer rounded-lg border border-bend-teal px-2 py-1 text-sm text-bend-teal">Staying at another house for a while?</summary>
-                    <form method="POST" action="/me/stays" class="mt-2 flex flex-col gap-2">
+                    <form method="POST" action="{{ route('register.me.stays.store', [], false) }}" class="mt-2 flex flex-col gap-2">
                         @csrf
                         <p class="text-sm text-bend-soft">As a visitor, a house-sitter or something else. Your own home is not changed here. The Admin Team sees each stay recorded here. To see that lot's page, ask its owner or the Admin Team to record your stay.</p>
                         <x-field type="select" label="Which house?" name="household_id" required full>
@@ -137,7 +137,7 @@
                 @if ($removalRequest)
                     <p>{{ $isSelf ? 'Your' : 'The' }} request is number {{ $removalRequest->id }}. @if ($removalRequest->status === 'waiting') It is confirmed; the rest is wiped when the bills are settled and the roll keeping period has passed. @else An officer will deal with it. @endif</p>
                     @if ($mayWithdrawRemoval && in_array($removalRequest->status, ['asked', 'prepared'], true))
-                        <form method="POST" action="/removals/{{ $removalRequest->id }}/withdraw" class="flex flex-wrap items-end gap-2">
+                        <form method="POST" action="{{ route('core.removals.withdraw', $removalRequest->id, false) }}" class="flex flex-wrap items-end gap-2">
                             @csrf
                             <x-field name="reason" personal-note label="Changed your mind? Say why" required maxlength="200" :old="false" />
                             <x-button variant="secondary">Withdraw the request</x-button>
@@ -145,7 +145,7 @@
                     @endif
                 @else
                     <p>If you ask, two officers of Bend check that nothing stops it and carry it out. Your log-in, phones and notes go at once. Your name, email, address and address for service go when every bill is settled, and once Bend has no duty to keep your roll data. Bend must keep the roll data (who lived and owned here, and when) for some years after you leave the NA Roll. Bills come first: anything you owe is settled before your data goes. It cannot be undone.</p>
-                    <form method="POST" action="{{ $isSelf ? '/me/removal' : '/contacts/'.$person->id.'/removal' }}" class="flex flex-wrap items-end gap-3">
+                    <form method="POST" action="{{ $isSelf ? route('core.removals.ask-self', [], false) : route('core.removals.ask-for', $person->id, false) }}" class="flex flex-wrap items-end gap-3">
                         @csrf
                         <label class="flex items-center gap-2"><input type="checkbox" required> I understand, and I want {{ $isSelf ? 'my' : $person->first_name."'s" }} data removed.</label>
                         <x-button variant="danger">Ask Bend to remove {{ $isSelf ? 'my' : $person->first_name."'s" }} data</x-button>
@@ -159,7 +159,7 @@
         <x-section-heading tone="teal">People you look after</x-section-heading>
         <ul class="mt-2 list-disc pl-5">
             @foreach ($looksAfter as $child)
-                <li><a href="/me?person={{ $child->id }}">{{ $child->name }}</a></li>
+                <li><a href="{{ route('register.me', [], false) }}?person={{ $child->id }}">{{ $child->name }}</a></li>
             @endforeach
         </ul>
     @endif

@@ -35,7 +35,7 @@ class AgencyController extends Controller
 
         $lot = Lot::current()->find((int) $request->input('lot'));
 
-        return redirect($lot === null ? "/contacts/{$agency->id}" : "/register/lots/{$lot->id}")
+        return redirect($lot === null ? route('register.contacts.show', $agency->id) : route('register.lots.show', $lot->id))
             ->with('status', "{$agency->organisation_name}'s details are saved.");
     }
 
@@ -54,6 +54,6 @@ class AgencyController extends Controller
             OwnerChange::record($lot, $owner, 'edited_agency', null, $agency);
         }, 3);
 
-        return redirect("/register/lots/{$lot->id}")->with('status', "{$agency->organisation_name}'s details are saved.");
+        return redirect()->route('register.lots.show', $lot->id)->with('status', "{$agency->organisation_name}'s details are saved.");
     }
 }

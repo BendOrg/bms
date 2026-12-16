@@ -11,7 +11,7 @@
         ->values();
     $agentNow = $household->agentOn($today);
     $agentFuture = $household->agents->filter(fn ($a) => $a->applies_from->toDateString() > $today)->sortBy('applies_from');
-    $withdrawAgent = fn ($record) => Gate::allows('edit-register') ? "/register/household-agents/{$record->id}/withdraw" : "/my-lots/{$lot->id}/household-agents/{$record->id}/withdraw";
+    $withdrawAgent = fn ($record) => Gate::allows('edit-register') ? route('register.household-agents.withdraw', $record->id, false) : route('register.my-lots.household-agents.withdraw', ['lot' => $lot->id, 'agent' => $record->id], false);
     // An officer withdraws any record; an owner only one that began during their ownership (#183).
     $mayWithdrawAgent = fn ($record) => Gate::allows('edit-register') || in_array($record->id, $ownerWithdrawableAgents ?? [], true);
 @endphp
@@ -21,7 +21,7 @@
         {{ $household->pays_electricity ? 'Pays electricity' : 'Pays no electricity' }}
         @can('edit-register')
             <x-slot:actions>
-                <a href="/register/households/{{ $household->id }}/edit" class="text-sm">Edit the household</a>
+                <a href="{{ route('register.households.edit', $household->id, false) }}" class="text-sm">Edit the household</a>
             </x-slot:actions>
         @endcan
     </x-fact>
@@ -50,7 +50,7 @@
             @forelse ($recorded as $signature)
                 <span class="flex flex-wrap items-center gap-2 text-sm">
                     {{ $signature->version->policy->title }} v{{ $signature->version->number }}, signed by {{ $signature->contact->name }} @date($signature->signed_on)
-                    @include('register::partials.withdraw', ['action' => "/register/signatures/{$signature->id}/withdraw", 'what' => $signature->version->policy->title.' v'.$signature->version->number])
+                    @include('register::partials.withdraw', ['action' => route('register.signatures.withdraw', $signature->id, false), 'what' => $signature->version->policy->title.' v'.$signature->version->number])
                 </span>
             @empty
                 <span class="text-bend-soft">None</span>
@@ -59,10 +59,10 @@
                 <x-dialog :id="$signDialog" title="Record a signature">
                     @if ($signable->isEmpty())
                         <p class="text-sm text-bend-soft">There is no accepted version of the Electricity Agreement to sign yet.
-                            An officer enters it under @can('see-policies')<a href="/policies">Policies</a>@else Policies @endcan.</p>
+                            An officer enters it under @can('see-policies')<a href="{{ route('core.policies.index', [], false) }}">Policies</a>@else Policies @endcan.</p>
                         <x-button type="button" variant="secondary" size="sm" data-dialog-close class="mt-3">Close</x-button>
                     @else
-                        <form method="POST" action="/register/households/{{ $household->id }}/signatures" class="flex flex-col gap-3">
+                        <form method="POST" action="{{ route('register.households.signatures.store', $household->id, false) }}" class="flex flex-col gap-3">
                             @csrf
                             <input type="hidden" name="dialog" value="{{ $signDialog }}">
                             <p class="text-sm text-bend-soft">{{ $payer ? 'Signed by '.$payer->contact->name.', who receives the household bills.' : 'Nobody here receives the household bills yet, so nobody can sign.' }}</p>
@@ -107,7 +107,7 @@
                             'id' => "household-agent-{$household->id}",
                             'title' => $agentNow?->agency ? 'Change the managing agent' : 'Add a managing agent',
                             'trigger' => $agentNow?->agency ? 'Change' : 'Add a managing agent',
-                            'action' => $ownerControls ? "/my-lots/{$lot->id}/households/{$household->id}/managing-agent" : "/register/households/{$household->id}/managing-agent",
+                            'action' => $ownerControls ? route('register.my-lots.households.managing-agent', ['lot' => $lot->id, 'household' => $household->id], false) : route('register.households.managing-agent', $household->id, false),
                             'current' => $agentNow?->agency,
                             'date' => $today,
                         ])
@@ -125,13 +125,13 @@
         <x-fact label="Info pack">
             @if ($infoPack)
                 Given @date($infoPack->info_pack_given_on)
-                @include('register::partials.withdraw', ['action' => "/register/info-packs/{$infoPack->id}/withdraw", 'what' => 'the info pack date'])
+                @include('register::partials.withdraw', ['action' => route('register.info-packs.withdraw', $infoPack->id, false), 'what' => 'the info pack date'])
             @else
                 <span class="text-bend-soft">Not recorded</span>
             @endif
             <x-slot:actions>
                 <x-dialog :id="$packDialog" title="Info pack given" trigger="Record">
-                    <form method="POST" action="/register/households/{{ $household->id }}/info-pack" class="flex flex-col gap-3">
+                    <form method="POST" action="{{ route('register.households.info-pack', $household->id, false) }}" class="flex flex-col gap-3">
                         @csrf
                         <input type="hidden" name="dialog" value="{{ $packDialog }}">
                         <x-field label="Info pack given on" type="date" name="info_pack_given_on" required :error="null" :old="false" />
@@ -157,6 +157,6 @@
 
 @can('edit-register')
     <p class="mt-4 print:hidden">
-        <a href="/register/households/{{ $household->id }}/move-in" class="inline-flex items-center rounded-lg border border-transparent bg-bend-orange px-3 py-1.5 text-sm font-semibold text-white hover:bg-bend-orange-dark no-underline">Someone is moving in</a>
+        <a href="{{ route('register.households.move-in', $household->id, false) }}" class="inline-flex items-center rounded-lg border border-transparent bg-bend-orange px-3 py-1.5 text-sm font-semibold text-white hover:bg-bend-orange-dark no-underline">Someone is moving in</a>
     </p>
 @endcan

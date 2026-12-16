@@ -46,10 +46,10 @@ class RequireTwoStep
             && $this->rule->mustSetUp($user)) {
             // An htmx request must not swap a whole page into a fragment: tell the browser to go instead.
             if ($request->header('HX-Request') === 'true') {
-                return response()->noContent()->header('HX-Redirect', '/me/two-step');
+                return response()->noContent()->header('HX-Redirect', route('core.me.two-step', [], false));
             }
 
-            return redirect('/me/two-step');
+            return redirect()->route('core.me.two-step');
         }
 
         return $next($request);
@@ -67,9 +67,9 @@ class RequireTwoStep
             // The browser loads the log-in page itself, so the message waits in the session for it.
             $request->session()->flash('errors', (new ViewErrorBag)->put('default', new MessageBag($errors)));
 
-            return response()->noContent()->header('HX-Redirect', '/login');
+            return response()->noContent()->header('HX-Redirect', route('core.login', [], false));
         }
 
-        return redirect('/login')->withErrors($errors);
+        return redirect()->route('core.login')->withErrors($errors);
     }
 }

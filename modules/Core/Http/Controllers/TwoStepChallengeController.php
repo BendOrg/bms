@@ -45,14 +45,14 @@ class TwoStepChallengeController extends Controller
         ]);
         $useRecovery = filled($data['recovery'] ?? null);
         $field = $useRecovery ? 'recovery' : 'code';
-        $page = $useRecovery ? '/login/two-step?recovery=1' : '/login/two-step';
+        $page = route('core.login.two-step', $useRecovery ? ['recovery' => 1] : [], false);
 
         // The log-in may have been switched off, withdrawn or reset since the password was given.
         $user = Auth::getProvider()->retrieveByCredentials(WorkingLogin::credentials() + ['id' => $pending['contact']]);
         if (! $user instanceof Contact) {
             $request->session()->forget('two_step.pending');
 
-            return redirect('/login')->withErrors(['email' => WorkingLogin::FAILED]);
+            return redirect()->route('core.login')->withErrors(['email' => WorkingLogin::FAILED]);
         }
         $login = TwoStepLogin::currentFor($user);
         if ($login === null) {
@@ -125,6 +125,6 @@ class TwoStepChallengeController extends Controller
     {
         $request->session()->forget('two_step.pending');
 
-        return redirect('/login')->with('status', 'Please log in again.');
+        return redirect()->route('core.login')->with('status', 'Please log in again.');
     }
 }

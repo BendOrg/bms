@@ -21,11 +21,11 @@ class OverviewController extends Controller
             $own = $this->where->visibleLotIds($request->user());
 
             if ($own !== []) {
-                return redirect("/register/lots/{$own[0]}");
+                return redirect()->route('register.lots.show', $own[0]);
             }
 
             // No house yet: My details.
-            return redirect('/me');
+            return redirect()->route('register.me');
         }
 
         $on = now()->timezone('Australia/Sydney');

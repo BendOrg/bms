@@ -135,7 +135,7 @@ class ContactController extends Controller
         $contact->login = LoginKind::None;
         $contact->save();
 
-        return redirect("/contacts/{$contact->id}")->with('status', $contact->isOrganisation()
+        return redirect()->route('register.contacts.show', $contact->id)->with('status', $contact->isOrganisation()
             ? "{$contact->name} is added."
             : "{$contact->name} is added. Next: move them into a household from the lot's page, or give them a log-in below.");
     }
@@ -204,10 +204,10 @@ class ContactController extends Controller
 
         // The invitation goes out after the commit above, so its outcome is known only now.
         if ($changeEmail->resendFailed) {
-            return redirect("/contacts/{$contact->id}")->with('warning', "{$contact->name} is saved, but the invitation could not be sent to {$contact->email}. Tell them to use Forgot your password? on the log-in page.");
+            return redirect()->route('register.contacts.show', $contact->id)->with('warning', "{$contact->name} is saved, but the invitation could not be sent to {$contact->email}. Tell them to use Forgot your password? on the log-in page.");
         }
 
-        return redirect("/contacts/{$contact->id}")->with('status', "{$contact->name} is saved.");
+        return redirect()->route('register.contacts.show', $contact->id)->with('status', "{$contact->name} is saved.");
     }
 
     public function withdraw(Request $request, int $contact): RedirectResponse
@@ -239,7 +239,7 @@ class ContactController extends Controller
             throw ValidationException::withMessages(['reason' => $e->getMessage()]);
         }
 
-        return redirect('/contacts')->with('status', "{$contact->name} is withdrawn.");
+        return redirect()->route('register.contacts.index')->with('status', "{$contact->name} is withdrawn.");
     }
 
     /** @return array{0: string, 1: ?LoginKind, 2: ?AccessGroup} the search text, the log-in filter and the access-group filter */

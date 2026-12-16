@@ -10,7 +10,7 @@
     <div id="htmx-problem" role="alert" class="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-xl print:hidden"></div>
     <header class="relative bg-bend-orange pb-[17px] text-white print:hidden">
         <div class="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 pt-3 sm:px-6">
-            <a href="/" class="flex items-center gap-2.5 text-lg font-bold text-white no-underline">
+            <a href="{{ route('home', [], false) }}" class="flex items-center gap-2.5 text-lg font-bold text-white no-underline">
                 <img src="/images/bend-logo-small.jpg" alt="" width="40" height="40" class="size-10 rounded-md bg-white p-0.5">
                 Bend BMS
             </a>
@@ -24,17 +24,17 @@
                 <div id="site-nav" class="max-md:hidden max-md:w-full max-md:flex-col max-md:gap-3 max-md:pb-2 max-md:target:flex max-md:data-open:flex md:contents">
                 <nav class="flex flex-1 flex-wrap gap-1 max-md:flex-col" aria-label="Pages">
                     {{-- Core and the modules add the entries from their service providers (Modules\Core\Pages\Menu). --}}
-                    @foreach (app(\Modules\Core\Pages\Menu::class)->entries(auth()->user()) as $entry)
+                    @foreach (app(\Modules\Core\Pages\Menu::class)->entries(auth()->user(), request()->route()?->getName()) as $entry)
                         @if ($entry['kind'] === 'fold')
-                            <x-nav-menu :label="$entry['label']" :items="$entry['items']" :badge="$entry['badge']" :badge-label="$entry['badgeLabel']" />
+                            <x-nav-menu :label="$entry['label']" :items="$entry['items']" :current="$entry['current']" :badge="$entry['badge']" :badge-label="$entry['badgeLabel']" />
                         @else
-                            <x-nav-link :href="$entry['href']" :pattern="$entry['pattern']">{{ $entry['label'] }}</x-nav-link>
+                            <x-nav-link :href="$entry['href']" :current="$entry['current']">{{ $entry['label'] }}</x-nav-link>
                         @endif
                     @endforeach
                 </nav>
                 <div class="flex items-center gap-3 text-sm">
                     <span>{{ auth()->user()->name }}@if (auth()->user()->login !== \Modules\Core\Access\LoginKind::User) <span>({{ auth()->user()->login->label() }})</span>@endif</span>
-                    <form method="POST" action="/logout">
+                    <form method="POST" action="{{ route('core.logout', [], false) }}">
                         @csrf
                         <button type="submit" class="cursor-pointer rounded-lg border border-white/70 px-2.5 py-1 text-white hover:bg-bend-orange-dark">Log out</button>
                     </form>

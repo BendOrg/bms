@@ -66,7 +66,7 @@ class TaskListController extends Controller
 
         $task = $addTask->handle($request->user(), $project, $data['name'], $data['scope'] ?? null);
 
-        return redirect("/work-hours/tasks#project-{$project->id}")->with('status', $task->approved_at !== null
+        return redirect()->to(route('wh.tasks.index')."#project-{$project->id}")->with('status', $task->approved_at !== null
             ? "The task \"{$task->name}\" is on the list."
             : "The task \"{$task->name}\" is on the list. The group's convenors have been told about it.");
     }
@@ -87,7 +87,7 @@ class TaskListController extends Controller
     {
         $review->reinstate($request->user(), $task);
 
-        return redirect("/work-hours/tasks#project-{$task->project_id}")->with('status', 'The task is back on the list, and its hours count again.');
+        return redirect()->to(route('wh.tasks.index')."#project-{$task->project_id}")->with('status', 'The task is back on the list, and its hours count again.');
     }
 
     public function close(Request $request, Task $task, ReviewTask $review): View|RedirectResponse
@@ -121,6 +121,6 @@ class TaskListController extends Controller
             ]);
         }
 
-        return redirect("/work-hours/tasks#project-{$task->project_id}")->with('status', $done);
+        return redirect()->to(route('wh.tasks.index')."#project-{$task->project_id}")->with('status', $done);
     }
 }

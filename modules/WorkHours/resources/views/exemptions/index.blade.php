@@ -14,7 +14,7 @@
     @can('manage-exemptions')
         <x-card tone="leaf">
             <h2 class="mb-2 text-base font-semibold">Add an exemption</h2>
-            <form method="POST" action="/work-hours/exemptions" class="flex flex-col gap-3">
+            <form method="POST" action="{{ route('wh.exemptions.store', [], false) }}" class="flex flex-col gap-3">
                 @csrf
                 <div class="flex flex-wrap items-end gap-3">
                     <x-field type="select" name="contact_id" label="Person" required>
@@ -57,7 +57,7 @@
                             @if ($withdrawn)
                                 <x-badge>Withdrawn</x-badge> {{ $exemption->withdrawal_reason }}
                             @elseif (Gate::allows('manage-exemptions'))
-                                <form method="POST" action="/work-hours/exemptions/{{ $exemption->id }}/withdraw" class="flex items-end gap-1">
+                                <form method="POST" action="{{ route('wh.exemptions.withdraw', $exemption->id, false) }}" class="flex items-end gap-1">
                                     @csrf
                                     <x-field name="reason" personal-note required maxlength="255" label="What was wrong with the entry (no personal reasons)" :error="null" :old="false" />
                                     <x-button variant="secondary" size="sm">Withdraw</x-button>

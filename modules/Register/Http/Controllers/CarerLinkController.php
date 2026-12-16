@@ -58,7 +58,7 @@ class CarerLinkController extends Controller
             $link->save();
         }, 3);
 
-        return redirect("/contacts/{$person->id}")->with('status', "{$carer->name} now looks after {$person->name}.");
+        return redirect()->route('register.contacts.show', $person->id)->with('status', "{$carer->name} now looks after {$person->name}.");
     }
 
     public function end(Request $request, int $link): RedirectResponse
@@ -77,7 +77,7 @@ class CarerLinkController extends Controller
         $link->to = $data['to'];
         $link->save();
 
-        return redirect("/contacts/{$link->contact_id}")->with('status', 'The carer link is ended.');
+        return redirect()->route('register.contacts.show', $link->contact_id)->with('status', 'The carer link is ended.');
     }
 
     public function withdraw(WithdrawRequest $request, int $link): RedirectResponse
@@ -91,6 +91,6 @@ class CarerLinkController extends Controller
             return $fresh;
         }, 3);
 
-        return redirect("/contacts/{$withdrawn->contact_id}")->with('status', 'The carer link is withdrawn.');
+        return redirect()->route('register.contacts.show', $withdrawn->contact_id)->with('status', 'The carer link is withdrawn.');
     }
 }

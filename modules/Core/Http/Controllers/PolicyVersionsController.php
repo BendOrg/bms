@@ -40,7 +40,7 @@ class PolicyVersionsController extends Controller
             $request->user(),
         );
 
-        return redirect("/policies/{$policy->key}/versions/{$version->number}")->with('status', 'The draft was saved. Someone else must review it.');
+        return redirect()->route('core.policies.versions.show', ['key' => $policy->key, 'number' => $version->number])->with('status', 'The draft was saved. Someone else must review it.');
     }
 
     public function show(Request $request, string $key, string $number): View
@@ -71,7 +71,7 @@ class PolicyVersionsController extends Controller
         $version = $this->lookup->version($this->lookup->find($key), $number);
         $this->drafts->accept($version, $request->user());
 
-        return redirect("/policies/{$key}/versions/{$version->number}")->with('status', 'The draft was accepted.');
+        return redirect()->route('core.policies.versions.show', ['key' => $key, 'number' => $version->number])->with('status', 'The draft was accepted.');
     }
 
     public function reject(Request $request, string $key, string $number): RedirectResponse
@@ -80,7 +80,7 @@ class PolicyVersionsController extends Controller
         $version = $this->lookup->version($this->lookup->find($key), $number);
         $this->drafts->reject($version, $request->user(), $this->validReason($request, 'Give a reason for rejecting this draft.', max: 255));
 
-        return redirect("/policies/{$key}/versions/{$version->number}")->with('status', 'The draft was rejected.');
+        return redirect()->route('core.policies.versions.show', ['key' => $key, 'number' => $version->number])->with('status', 'The draft was rejected.');
     }
 
     public function withdraw(Request $request, string $key, string $number): RedirectResponse
@@ -89,7 +89,7 @@ class PolicyVersionsController extends Controller
         $version = $this->lookup->version($this->lookup->find($key), $number);
         $this->drafts->withdraw($version, $request->user(), $this->validReason($request, 'Give a reason for withdrawing this version.', max: 255));
 
-        return redirect("/policies/{$key}/versions/{$version->number}")->with('status', 'The version was withdrawn.');
+        return redirect()->route('core.policies.versions.show', ['key' => $key, 'number' => $version->number])->with('status', 'The version was withdrawn.');
     }
 
     public function file(string $key, string $number): StreamedResponse

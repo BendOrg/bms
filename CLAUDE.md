@@ -71,7 +71,7 @@ Ability keys, setting keys and tables sit in production rows and the audit trail
 - **Tables:** `<code>_<plural_noun>`, such as `wh_entries`.
 - **Commands:** `<code>:<name>`, such as `wh:mint-periods`; Core's site-wide commands use `bms:`.
 - **Addresses:** under `/<kebab-case module name>/`, such as `/work-hours/periods`, including a module's forms shown on another module's page through a page slot.
-- **Route names:** `<code>.<name>`, such as `wh.periods.show`, if a route is named at all.
+- **Route names:** `<code>.<name>`, such as `wh.periods.show` or `register.lots.show`. Every route has one. Views use `route('<name>', $parameters, false)`, controllers `redirect()->route(...)`, and menu items name their route and match route names (#223).
 
 ## Front end
 

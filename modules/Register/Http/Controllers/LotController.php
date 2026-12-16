@@ -135,7 +135,7 @@ class LotController extends Controller
             return $lot;
         });
 
-        return redirect("/register/lots/{$lot->id}")->with('status', "Lot {$lot->lot_no} is added, with its household.");
+        return redirect()->route('register.lots.show', $lot->id)->with('status', "Lot {$lot->lot_no} is added, with its household.");
     }
 
     public function edit(int $lot): View
@@ -153,7 +153,7 @@ class LotController extends Controller
         $lot->fill($this->validated($request, $lot));
         $lot->save();
 
-        return redirect("/register/lots/{$lot->id}")->with('status', "Lot {$lot->lot_no} is saved.");
+        return redirect()->route('register.lots.show', $lot->id)->with('status', "Lot {$lot->lot_no} is saved.");
     }
 
     /** @return array<string, mixed> */

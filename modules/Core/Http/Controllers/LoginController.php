@@ -88,7 +88,7 @@ class LoginController extends Controller
                 'intended' => $intended,
             ]);
 
-            return redirect('/login/two-step');
+            return redirect()->route('core.login.two-step');
         }
 
         $throttle->clear();
@@ -113,7 +113,7 @@ class LoginController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect('/login');
+        return redirect()->route('core.login');
     }
 
     /**

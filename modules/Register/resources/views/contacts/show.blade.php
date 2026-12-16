@@ -2,7 +2,7 @@
 @section('title', $contact->name)
 @section('content')
     @can('view-contacts')
-        <p class="text-sm text-bend-soft"><a href="/contacts">Contacts</a> › {{ $contact->name }}</p>
+        <p class="text-sm text-bend-soft"><a href="{{ route('register.contacts.index', [], false) }}">Contacts</a> › {{ $contact->name }}</p>
     @endcan
     <x-page-heading>{{ $contact->name }}</x-page-heading>
     @if ($contact->isOrganisation())
@@ -15,21 +15,21 @@
         <p class="mb-2 text-sm">Looked after by
             @foreach ($carers as $carer)
                 @can('see-person', $carer)
-                    <a href="/contacts/{{ $carer->id }}">{{ $carer->name }}</a>@else{{ $carer->name }}@endcan{{ $loop->last ? '.' : ',' }}
+                    <a href="{{ route('register.contacts.show', $carer->id, false) }}">{{ $carer->name }}</a>@else{{ $carer->name }}@endcan{{ $loop->last ? '.' : ',' }}
             @endforeach
         </p>
     @endif
     @if ($children->isNotEmpty())
         <p class="mb-2 text-sm">Looks after:
             @foreach ($children as $child)
-                <a href="/contacts/{{ $child->id }}">{{ $child->name }}</a>@if (! $loop->last), @endif
+                <a href="{{ route('register.contacts.show', $child->id, false) }}">{{ $child->name }}</a>@if (! $loop->last), @endif
             @endforeach
         </p>
     @endif
 
     @can('edit-register')
         <p class="flex flex-wrap gap-2">
-            <a href="/contacts/{{ $contact->id }}/edit" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Edit details and groups</a>
+            <a href="{{ route('register.contacts.edit', $contact->id, false) }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Edit details and groups</a>
         </p>
     @endcan
 
@@ -93,7 +93,7 @@
                 <tr @class(['text-bend-soft' => $past]) @if ($past) data-past="true" @endif>
                     <td>
                         @can('see-lot', $lot)
-                            <a href="/register/lots/{{ $lot->id }}">Lot {{ $lot->lot_no }}, {{ $occupancy->household->label }}</a>
+                            <a href="{{ route('register.lots.show', $lot->id, false) }}">Lot {{ $lot->lot_no }}, {{ $occupancy->household->label }}</a>
                         @else
                             Lot {{ $lot->lot_no }}, {{ $occupancy->household->label }}
                         @endcan
@@ -119,7 +119,7 @@
             @foreach ($owned as $owner)
                 <li>
                     @can('see-lot', $owner->lot)
-                        <a href="/register/lots/{{ $owner->lot_id }}">Lot {{ $owner->lot->lot_no }}</a>@else Lot {{ $owner->lot->lot_no }}@endcan,
+                        <a href="{{ route('register.lots.show', $owner->lot_id, false) }}">Lot {{ $owner->lot->lot_no }}</a>@else Lot {{ $owner->lot->lot_no }}@endcan,
                     @date($owner->owned_from) to {{ \Modules\Core\Pages\Format::date($owner->owned_to) ?? 'now' }}
                 </li>
             @endforeach
@@ -136,13 +136,13 @@
             @foreach ($agentFor['owners'] as $owner)
                 <li>
                     @can('see-lot', $owner->lot)
-                        <a href="/register/lots/{{ $owner->lot_id }}">Lot {{ $owner->lot->lot_no }}</a>@else Lot {{ $owner->lot->lot_no }}@endcan: agent of {{ $owner->contact->name }}
+                        <a href="{{ route('register.lots.show', $owner->lot_id, false) }}">Lot {{ $owner->lot->lot_no }}</a>@else Lot {{ $owner->lot->lot_no }}@endcan: agent of {{ $owner->contact->name }}
                 </li>
             @endforeach
             @foreach ($agentFor['households'] as $record)
                 <li>
                     @can('see-lot', $record->household->lot)
-                        <a href="/register/lots/{{ $record->household->lot_id }}#household-{{ $record->household_id }}">{{ $record->household->label }}</a>@else {{ $record->household->label }}@endcan:
+                        <a href="{{ route('register.lots.show', $record->household->lot_id, false) }}#household-{{ $record->household_id }}">{{ $record->household->label }}</a>@else {{ $record->household->label }}@endcan:
                     managing agent {{ $record->applies_from->toDateString() > $today ? 'from' : 'since' }} @date($record->applies_from)
                 </li>
             @endforeach
@@ -182,19 +182,19 @@
                     @foreach ($carerLinks as $link)
                         @php $past = $link->to !== null && $link->to->toDateString() <= $today; @endphp
                         <tr @class(['text-bend-soft' => $past]) @if ($past) data-past="true" @endif>
-                            <td><a href="/contacts/{{ $link->carer_contact_id }}">{{ $link->carer->name }}</a></td>
+                            <td><a href="{{ route('register.contacts.show', $link->carer_contact_id, false) }}">{{ $link->carer->name }}</a></td>
                             <td>@date($link->from)</td>
                             <td>{{ \Modules\Core\Pages\Format::date($link->to) ?? 'now' }}</td>
                             <td>
                                 <div class="flex flex-wrap items-end gap-2">
                                     @if ($link->to === null)
-                                        <form method="POST" action="/register/carer-links/{{ $link->id }}/end" class="flex items-center gap-1">
+                                        <form method="POST" action="{{ route('register.carer-links.end', $link->id, false) }}" class="flex items-center gap-1">
                                             @csrf
                                             <input type="date" name="to" value="{{ $today }}" min="{{ $link->from->toDateString() }}" required aria-label="First day no longer looking after them" class="rounded-lg border border-bend-field bg-white px-2 py-1 text-base">
                                             <x-button variant="secondary">End</x-button>
                                         </form>
                                     @endif
-                                    <form method="POST" action="/register/carer-links/{{ $link->id }}/withdraw" class="flex items-end gap-1">
+                                    <form method="POST" action="{{ route('register.carer-links.withdraw', $link->id, false) }}" class="flex items-end gap-1">
                                         @csrf
                                         <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for withdrawing the link" :error="null" :old="false" />
                                         <x-button variant="danger">Withdraw</x-button>
@@ -210,7 +210,7 @@
             <p class="mt-2 text-sm text-bend-soft">An organisation has no carers and looks after nobody.</p>
         @else
             <div class="mt-4 max-w-2xl border-t border-bend-line pt-4">
-                <form method="POST" action="/contacts/{{ $contact->id }}/carers" class="flex flex-wrap items-end gap-3">
+                <form method="POST" action="{{ route('register.contacts.carers.store', $contact->id, false) }}" class="flex flex-wrap items-end gap-3">
                     @csrf
                     <x-field label="Carer or parent" type="select" name="carer_contact_id" required :error="null">
                         <option value="">Pick someone</option>
@@ -235,7 +235,7 @@
                 @if ($contact->hasLogin() && ! auth()->user()->isSystemAdmin())
                 <p class="text-sm">{{ $contact->name }} has a log-in, which withdrawing ends, so a system admin withdraws them.</p>
                 @else
-                <form method="POST" action="/contacts/{{ $contact->id }}/withdraw" class="flex flex-wrap items-end gap-3">
+                <form method="POST" action="{{ route('register.contacts.withdraw', $contact->id, false) }}" class="flex flex-wrap items-end gap-3">
                     @csrf
                     @method('PATCH')
                     <x-field label="Reason (the contact stays in the audit trail)" name="reason" personal-note required maxlength="200" :error="null" :old="false" />

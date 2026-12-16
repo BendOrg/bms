@@ -20,7 +20,7 @@
     <dl class="divide-y divide-bend-line">
         <x-fact label="Owner">
             @can('see-person', $owner->contact)
-                <a href="/contacts/{{ $owner->contact_id }}">{{ $owner->contact->name }}</a>
+                <a href="{{ route('register.contacts.show', $owner->contact_id, false) }}">{{ $owner->contact->name }}</a>
             @else
                 {{ $owner->contact->name }}
             @endcan
@@ -32,7 +32,7 @@
                 @can('edit-register')
                     <x-slot:actions>
                         <x-dialog id="owner-end-{{ $owner->id }}" title="Ownership ended">
-                            <form method="POST" action="/register/lot-owners/{{ $owner->id }}/end" class="flex flex-col gap-3">
+                            <form method="POST" action="{{ route('register.lot-owners.end', $owner->id, false) }}" class="flex flex-col gap-3">
                                 @csrf
                                 <input type="hidden" name="dialog" value="owner-end-{{ $owner->id }}">
                                 <p class="text-sm text-bend-soft">The last day {{ $owner->contact->name }} owned Lot {{ $lot->lot_no }}.</p>
@@ -56,7 +56,7 @@
                     <span class="text-bend-soft">Another owner receives them</span>
                     @can('edit-register')
                         <x-slot:actions>
-                            <form method="POST" action="/register/lots/{{ $lot->id }}/owners/{{ $owner->id }}/receives-invoice">
+                            <form method="POST" action="{{ route('register.lots.owners.receives-invoice', ['lot' => $lot->id, 'owner' => $owner->id], false) }}">
                                 @csrf
                                 <button class="text-sm text-bend-teal underline hover:text-bend-teal-dark">Send the invoices here</button>
                             </form>
@@ -80,7 +80,7 @@
                                 'id' => "owner-agent-{$owner->id}",
                                 'title' => $owner->agency ? 'Change the agent' : 'Add an agent',
                                 'trigger' => $owner->agency ? 'Change' : 'Add an agent',
-                                'action' => $ownerControls ? "/my-lots/{$lot->id}/lot-owners/{$owner->id}/agent" : "/register/lot-owners/{$owner->id}/agent",
+                                'action' => $ownerControls ? route('register.my-lots.lot-owners.agent', ['lot' => $lot->id, 'owner' => $owner->id], false) : route('register.lot-owners.agent', $owner->id, false),
                                 'current' => $owner->agency,
                             ])
                         @endif
@@ -98,7 +98,7 @@
 
     @can('edit-register')
         <div class="mt-2 border-t border-bend-line pt-2 text-sm text-bend-soft print:hidden">
-            More: @include('register::partials.withdraw', ['action' => "/register/lot-owners/{$owner->id}/withdraw", 'what' => 'this ownership'])
+            More: @include('register::partials.withdraw', ['action' => route('register.lot-owners.withdraw', $owner->id, false), 'what' => 'this ownership'])
         </div>
     @endcan
 </x-fold-card>
