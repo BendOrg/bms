@@ -19,7 +19,7 @@
                 <div>
                     <b>{{ $entry['household']->label }}</b>
                     @forelse ($entry['residents'] as $occupancy)
-                        <a href="/contacts/{{ $occupancy->contact_id }}">{{ $occupancy->contact->name }}</a>@if (in_array($occupancy->role, \Modules\Register\Models\Occupancy::TEMPORARY, true)) <x-badge kind="warn">{{ strtolower(\Modules\Register\Models\Occupancy::ROLES[$occupancy->role]) }}</x-badge>@endif{{ $loop->last ? '' : ',' }}
+                        <a href="/contacts/{{ $occupancy->contact_id }}">{{ $occupancy->contact->name }}</a>@if ($occupancy->isStay()) <x-badge kind="warn">{{ strtolower(\Modules\Register\Models\Occupancy::ROLES[$occupancy->role]) }}</x-badge>@endif{{ $loop->last ? '' : ',' }}
                     @empty
                         <x-badge kind="warn">empty</x-badge>
                     @endforelse

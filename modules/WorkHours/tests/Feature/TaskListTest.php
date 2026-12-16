@@ -413,6 +413,46 @@ it('works out who manages each group once, not once per task', function () {
     expect($queries)->toBeLessThan(20);
 });
 
+it('refuses decline to a convenor when the task\'s earliest entry can no longer be recorded, even with recent entries (#199)', function () {
+    RulesFixture::save(['wh.cutoff_days' => '30']);
+    $this->travelTo('2027-01-20 10:00');
+    $project = Project::factory()->create();
+    $convenor = tlConvenor($project->group);
+    $task = tlUnapproved($project, Contact::factory()->create());
+    Entry::factory()->create(['task_id' => $task->id, 'work_date' => '2026-03-10']);
+    Entry::factory()->create(['task_id' => $task->id, 'work_date' => '2027-01-15']);
+
+    $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up'])
+        ->assertSessionHasErrors(['task' => 'Hours on this task can no longer be recorded, so only someone who reviews tasks can decline it now.']);
+    expect($task->fresh()->status)->toBe('listed');
+});
+
+it('lets someone who reviews tasks put a declined task back on the list, audited; nobody else (#199)', function () {
+    RulesFixture::save();
+    $this->travelTo('2027-01-20 10:00');
+    $project = Project::factory()->create(['name' => 'Made-up mowing project']);
+    $convenor = tlConvenor($project->group);
+    $task = tlUnapproved($project, Contact::factory()->create(), ['name' => 'Made-up mowing']);
+    $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up slip'])->assertSessionHasNoErrors();
+    expect($task->fresh()->status)->toBe('declined');
+
+    $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/reinstate")->assertForbidden();
+    $treasurer = Contact::factory()->inGroup('finance-team')->create();
+    $this->actingAs($treasurer)->get('/work-hours/tasks')->assertSee('Declined tasks')->assertSee('Made-up mowing')->assertSee('Made-up slip');
+    $this->actingAs($convenor)->get('/work-hours/tasks')->assertDontSee('Declined tasks');
+
+    $this->actingAs($treasurer)->post("/work-hours/tasks/{$task->id}/reinstate")->assertRedirect("/work-hours/tasks#project-{$project->id}");
+
+    $task->refresh();
+    expect($task->status)->toBe('listed')
+        ->and($task->declined_at)->toBeNull()
+        ->and($task->counts())->toBeTrue()
+        ->and(AuditEntry::query()->where('subject_type', Task::class)->where('subject_id', $task->id)->where('action', 'update')->count())->toBe(2);
+
+    // Only a declined task is put back.
+    $this->actingAs($treasurer)->post("/work-hours/tasks/{$task->id}/reinstate")->assertSessionHasErrors('task');
+});
+
 it('gives the review forms a plain POST fallback, which takes a step and goes back to the list without htmx (#213)', function () {
     $project = Project::factory()->create();
     $convenor = tlConvenor($project->group);
