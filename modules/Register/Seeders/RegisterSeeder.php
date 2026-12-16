@@ -160,6 +160,8 @@ class RegisterSeeder extends Seeder
         $this->owns($lots['23'], $recent, '2021-05-01');
         $account = new FinalAccount;
         $account->occupancy_id = $recentStay->id;
+        // They lived alone there, so they received the household's bills (#191).
+        $account->recipient_contact_id = $recent->id;
         $account->raised_on = '2026-11-16';
         $account->save();
 

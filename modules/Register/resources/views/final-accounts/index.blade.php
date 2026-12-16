@@ -12,7 +12,7 @@
 
     <x-section-heading tone="orange">To do ({{ $open->count() }})</x-section-heading>
     <x-table class="mb-6">
-        <thead><tr><th>Who</th><th>Household</th><th>Moved out</th><th>Raised on</th><th>Mark done</th></tr></thead>
+        <thead><tr><th>Who</th><th>Household</th><th>Bills to</th><th>Moved out</th><th>Raised on</th><th>Mark done</th></tr></thead>
         <tbody>
             @forelse ($open as $account)
                 <tr>
@@ -24,6 +24,8 @@
                         @endif
                     </td>
                     <td>Lot {{ $account->occupancy->household->lot->lot_no }}, {{ $account->occupancy->household->label }}</td>
+                    {{-- Who received the household's bills when the account was raised (#191), never today's tick. --}}
+                    <td>@if ($account->recipient){{ $account->recipient->name }}@else<span class="text-bend-soft">not recorded</span>@endif</td>
                     <td>@date($account->occupancy->moved_out)</td>
                     <td>@date($account->raised_on)@if ($account->notes)<br><span class="whitespace-pre-line text-bend-soft">{{ $account->notes }}</span>@endif</td>
                     <td>
@@ -38,14 +40,14 @@
                     </td>
                 </tr>
             @empty
-                <x-empty colspan="5">Nothing to do.</x-empty>
+                <x-empty colspan="6">Nothing to do.</x-empty>
             @endforelse
         </tbody>
     </x-table>
 
     <x-section-heading tone="leaf">Done ({{ $done->count() }})</x-section-heading>
     <x-table>
-        <thead><tr><th>Who</th><th>Household</th><th>Moved out</th><th>Done</th><th>Note</th></tr></thead>
+        <thead><tr><th>Who</th><th>Household</th><th>Bills to</th><th>Moved out</th><th>Done</th><th>Note</th></tr></thead>
         <tbody>
             @forelse ($done as $account)
                 <tr>
@@ -57,12 +59,14 @@
                         @endif
                     </td>
                     <td>Lot {{ $account->occupancy->household->lot->lot_no }}, {{ $account->occupancy->household->label }}</td>
+                    {{-- Who received the household's bills when the account was raised (#191), never today's tick. --}}
+                    <td>@if ($account->recipient){{ $account->recipient->name }}@else<span class="text-bend-soft">not recorded</span>@endif</td>
                     <td>@date($account->occupancy->moved_out)</td>
                     <td>@date($account->done_on)@if ($account->done_by && isset($doers[$account->done_by])) by {{ $doers[$account->done_by]->name }}@endif</td>
                     <td class="whitespace-pre-line">{{ $account->notes }}</td>
                 </tr>
             @empty
-                <x-empty colspan="5">None yet.</x-empty>
+                <x-empty colspan="6">None yet.</x-empty>
             @endforelse
         </tbody>
     </x-table>

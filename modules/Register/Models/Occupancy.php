@@ -262,11 +262,15 @@ class Occupancy extends Model
 
     /**
      * Ends the occupancy on a date (the first day not living there). A home raises a final account for
-     * the finance team; a stay does not. Returns whether a final account was raised.
+     * the finance team, stamped with who receives the household's bills then (#191); a stay does not.
+     * Returns whether a final account was raised.
      */
     public function endOn(string $movedOut, string $raisedOn, ?string $notes = null): bool
     {
         return DB::transaction(function () use ($movedOut, $raisedOn, $notes) {
+            // Who receives the household's bills up to the move-out, read before the move passes the tick on (#191).
+            $recipient = $this->isStay() ? null
+                : self::currentHomesIn($this->household_id)->where('receives_bills', true)->orderBy('id')->lockForUpdate()->value('contact_id');
             $this->moved_out = $movedOut;
             $this->save();
             PersonMovedOut::dispatch(RegisterReader::stayOf($this));
@@ -277,6 +281,7 @@ class Occupancy extends Model
 
             $final = new FinalAccount;
             $final->occupancy_id = $this->id;
+            $final->recipient_contact_id = $recipient === null ? null : (int) $recipient;
             $final->raised_on = $raisedOn;
             $final->notes = $notes;
             $final->save();

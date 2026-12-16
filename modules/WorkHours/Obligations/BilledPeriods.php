@@ -60,6 +60,8 @@ class BilledPeriods
                 $row->period_bill_id = $bill->id;
                 $row->line_no = $i + 1;
                 $row->payer = $line->payer;
+                // Who receives the bill now, kept with it: the ticks move on later (#191).
+                $row->payer_contact_id = $line->payerContactId;
                 $row->lot_no = $line->lotNo;
                 $row->hours = $line->hours;
                 $row->amount = $line->amount;

@@ -2,6 +2,7 @@
 
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
+use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 
@@ -123,14 +124,26 @@ it('ticks the new owner after a sale', function () {
         ->and($old->fresh()->owned_to->toDateString())->toBe('2025-03-01');
 });
 
-it('keeps the tick on a sole owner whose ownership ends', function () {
-    invoiceEditor();
-    $lot = Lot::factory()->create();
+it('keeps the tick on a sole owner whose ownership ends, and no reader takes it for a current one (#191)', function () {
+    invoiceEditor('finance-team');
+    $lot = Lot::factory()->create(['lot_no' => '17']);
     $only = ownerOf($lot);
 
     $this->post("/register/lot-owners/{$only->id}/end", ['owned_to' => '2024-01-01'])->assertSessionHasNoErrors();
 
-    expect($only->fresh()->receives_invoice)->toBeTrue();
+    // The tick stays as it was: it said who received the invoices while they owned the lot.
+    expect($only->fresh()->receives_invoice)->toBeTrue()
+        ->and(tickedOn($lot))->toBe([]);
+    // Nobody receives invoices on the lot page, no blocker stops their removal, and they choose no currency.
+    $html = $this->get("/register/lots/{$lot->id}")->assertOk()->getContent();
+    expect(substr_count($html, 'receives invoices'))->toBe(0)
+        ->and(collect(app(PersonalDataRegistry::class)->blockers($only->contact))->pluck('key')->all())->not->toContain('invoice-recipient');
+    $this->post("/register/lot-owners/{$only->id}/currency", ['currency' => 'dollars', 'effective_from' => '2023-01-01'])
+        ->assertSessionHasErrors('currency');
+    // A later owner takes the invoices from their first day.
+    $next = ownerOf($lot, '2025-01-01', 'Next');
+    expect($next->fresh()->receives_invoice)->toBeTrue()
+        ->and(tickedOn($lot))->toBe([$next->id]);
 });
 
 it('gives a Neighbour 403 on the route and changes nothing', function () {
