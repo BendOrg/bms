@@ -14,7 +14,7 @@
 
     @php $action = $isSelf ? '' : '?person='.$person->id; @endphp
     @if (! $isSelf)
-        <p class="mb-4 text-sm text-bend-soft">You look after {{ $person->name }}. <a href="/me" class="text-bend-teal underline">Back to my details</a></p>
+        <p class="mb-4 text-sm text-bend-soft">You look after {{ $person->name }}. <a href="/me">Back to my details</a></p>
     @endif
 
     <div class="grid items-start gap-4 md:grid-cols-2">
@@ -168,7 +168,7 @@
         <x-section-heading tone="teal">People you look after</x-section-heading>
         <ul class="mt-2 list-disc pl-5">
             @foreach ($looksAfter as $child)
-                <li><a href="/me?person={{ $child->id }}" class="text-bend-teal underline">{{ $child->name }}</a></li>
+                <li><a href="/me?person={{ $child->id }}">{{ $child->name }}</a></li>
             @endforeach
         </ul>
     @endif

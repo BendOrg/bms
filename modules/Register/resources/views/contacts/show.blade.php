@@ -2,7 +2,7 @@
 @section('title', $contact->name)
 @section('content')
     @can('view-contacts')
-        <p class="text-sm text-bend-soft"><a href="/contacts" class="text-bend-teal underline">Contacts</a> › {{ $contact->name }}</p>
+        <p class="text-sm text-bend-soft"><a href="/contacts">Contacts</a> › {{ $contact->name }}</p>
     @endcan
     <x-page-heading>{{ $contact->name }}</x-page-heading>
     @if ($contact->isOrganisation())
@@ -25,21 +25,21 @@
         <p class="mb-2 text-sm">Looked after by
             @foreach ($carers as $carer)
                 @can('see-person', $carer)
-                    <a href="/contacts/{{ $carer->id }}" class="text-bend-teal underline">{{ $carer->name }}</a>@else{{ $carer->name }}@endcan{{ $loop->last ? '.' : ',' }}
+                    <a href="/contacts/{{ $carer->id }}">{{ $carer->name }}</a>@else{{ $carer->name }}@endcan{{ $loop->last ? '.' : ',' }}
             @endforeach
         </p>
     @endif
     @if ($children->isNotEmpty())
         <p class="mb-2 text-sm">Looks after:
             @foreach ($children as $child)
-                <a href="/contacts/{{ $child->id }}" class="text-bend-teal underline">{{ $child->name }}</a>@if (! $loop->last), @endif
+                <a href="/contacts/{{ $child->id }}">{{ $child->name }}</a>@if (! $loop->last), @endif
             @endforeach
         </p>
     @endif
 
     @can('edit-register')
         <p class="flex flex-wrap gap-2">
-            <a href="/contacts/{{ $contact->id }}/edit" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Edit details and groups</a>
+            <a href="/contacts/{{ $contact->id }}/edit" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Edit details and groups</a>
         </p>
     @endcan
 
@@ -103,7 +103,7 @@
                 <tr @class(['text-bend-soft' => $past]) @if ($past) data-past="true" @endif>
                     <td>
                         @can('see-lot', $lot)
-                            <a href="/register/lots/{{ $lot->id }}" class="text-bend-teal underline">Lot {{ $lot->lot_no }}, {{ $occupancy->household->label }}</a>
+                            <a href="/register/lots/{{ $lot->id }}">Lot {{ $lot->lot_no }}, {{ $occupancy->household->label }}</a>
                         @else
                             Lot {{ $lot->lot_no }}, {{ $occupancy->household->label }}
                         @endcan
@@ -129,7 +129,7 @@
             @foreach ($owned as $owner)
                 <li>
                     @can('see-lot', $owner->lot)
-                        <a href="/register/lots/{{ $owner->lot_id }}" class="text-bend-teal underline">Lot {{ $owner->lot->lot_no }}</a>@else Lot {{ $owner->lot->lot_no }}@endcan,
+                        <a href="/register/lots/{{ $owner->lot_id }}">Lot {{ $owner->lot->lot_no }}</a>@else Lot {{ $owner->lot->lot_no }}@endcan,
                     {{ $owner->owned_from->format('j M Y') }} to {{ $owner->owned_to ? $owner->owned_to->format('j M Y') : 'now' }}
                 </li>
             @endforeach
@@ -146,13 +146,13 @@
             @foreach ($agentFor['owners'] as $owner)
                 <li>
                     @can('see-lot', $owner->lot)
-                        <a href="/register/lots/{{ $owner->lot_id }}" class="text-bend-teal underline">Lot {{ $owner->lot->lot_no }}</a>@else Lot {{ $owner->lot->lot_no }}@endcan: agent of {{ $owner->contact->name }}
+                        <a href="/register/lots/{{ $owner->lot_id }}">Lot {{ $owner->lot->lot_no }}</a>@else Lot {{ $owner->lot->lot_no }}@endcan: agent of {{ $owner->contact->name }}
                 </li>
             @endforeach
             @foreach ($agentFor['households'] as $record)
                 <li>
                     @can('see-lot', $record->household->lot)
-                        <a href="/register/lots/{{ $record->household->lot_id }}#household-{{ $record->household_id }}" class="text-bend-teal underline">{{ $record->household->label }}</a>@else {{ $record->household->label }}@endcan:
+                        <a href="/register/lots/{{ $record->household->lot_id }}#household-{{ $record->household_id }}">{{ $record->household->label }}</a>@else {{ $record->household->label }}@endcan:
                     managing agent {{ $record->applies_from->toDateString() > $today ? 'from' : 'since' }} {{ $record->applies_from->format('j M Y') }}
                 </li>
             @endforeach
@@ -192,7 +192,7 @@
                     @foreach ($carerLinks as $link)
                         @php $past = $link->to !== null && $link->to->toDateString() <= $today; @endphp
                         <tr @class(['text-bend-soft' => $past]) @if ($past) data-past="true" @endif>
-                            <td><a href="/contacts/{{ $link->carer_contact_id }}" class="text-bend-teal underline">{{ $link->carer->name }}</a></td>
+                            <td><a href="/contacts/{{ $link->carer_contact_id }}">{{ $link->carer->name }}</a></td>
                             <td>{{ $link->from->format('j M Y') }}</td>
                             <td>{{ $link->to ? $link->to->format('j M Y') : 'now' }}</td>
                             <td>
@@ -200,7 +200,7 @@
                                     @if ($link->to === null)
                                         <form method="POST" action="/register/carer-links/{{ $link->id }}/end" class="flex items-center gap-1">
                                             @csrf
-                                            <input type="date" name="to" value="{{ $today }}" min="{{ $link->from->toDateString() }}" required aria-label="First day no longer looking after them" class="rounded-lg border border-bend-line bg-white px-2 py-1 text-sm">
+                                            <input type="date" name="to" value="{{ $today }}" min="{{ $link->from->toDateString() }}" required aria-label="First day no longer looking after them" class="rounded-lg border border-bend-line bg-white px-2 py-1 text-sm no-underline">
                                             <x-button variant="secondary">End</x-button>
                                         </form>
                                     @endif

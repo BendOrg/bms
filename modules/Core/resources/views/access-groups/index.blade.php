@@ -11,7 +11,7 @@
         @forelse ($groups as $group)
             <x-card tone="teal" id="group-{{ $group->key }}">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 class="text-lg font-semibold text-bend-teal-dark"><a href="/access-groups/{{ $group->key }}" class="underline">{{ $group->name }}</a>@if (in_array($group->key, $locked, true)) <x-two-step-lock label="Members must use two-step log-in" class="align-baseline" />@endif</h3>
+                    <h3 class="text-lg font-semibold text-bend-teal-dark"><a href="/access-groups/{{ $group->key }}" class="text-inherit">{{ $group->name }}</a>@if (in_array($group->key, $locked, true)) <x-two-step-lock label="Members must use two-step log-in" class="align-baseline" />@endif</h3>
                     <x-badge kind="muted">{{ $group->members_count }} {{ \Illuminate\Support\Str::plural('member', $group->members_count) }}</x-badge>
                 </div>
                 @if ($group->description !== '')<p class="mt-1 text-sm text-bend-soft">{{ $group->description }}</p>@endif
@@ -25,7 +25,7 @@
         <x-section-heading tone="amber">Withdrawn</x-section-heading>
         <ul class="mb-8 list-disc pl-6 text-sm">
             @foreach ($withdrawn as $group)
-                <li><a href="/access-groups/{{ $group->key }}" class="text-bend-teal underline">{{ $group->name }}</a> <span class="text-bend-soft">({{ $group->key }}): {{ $group->withdrawal_reason }}</span></li>
+                <li><a href="/access-groups/{{ $group->key }}">{{ $group->name }}</a> <span class="text-bend-soft">({{ $group->key }}): {{ $group->withdrawal_reason }}</span></li>
             @endforeach
         </ul>
     @endif

@@ -5,7 +5,7 @@
         $current = $group->withdrawn_at === null;
         $mayChange = $isAdmin && $current;
     @endphp
-    <p class="text-sm text-bend-soft"><a href="/access-groups" class="text-bend-teal underline">Access groups</a> › {{ $group->name }}</p>
+    <p class="text-sm text-bend-soft"><a href="/access-groups">Access groups</a> › {{ $group->name }}</p>
     <x-page-heading>{{ $group->name }}</x-page-heading>
     <p class="mb-2 text-sm text-bend-soft">Key <code>{{ $group->key }}</code>@if ($group->description !== '') · {{ $group->description }}@endif</p>
     @unless ($current)
@@ -31,7 +31,7 @@
                     <tbody>
                         @foreach ($members as $member)
                             <tr>
-                                <td><a href="/contacts/{{ $member->contact_id }}" class="text-bend-teal underline">{{ $member->contact->list_name }}</a>@if (in_array($member->contact_id, $twoStepIds, true)) <x-two-step-lock label="Uses two-step log-in" class="align-baseline" />@endif</td>
+                                <td><a href="/contacts/{{ $member->contact_id }}">{{ $member->contact->list_name }}</a>@if (in_array($member->contact_id, $twoStepIds, true)) <x-two-step-lock label="Uses two-step log-in" class="align-baseline" />@endif</td>
                                 <td>{{ $member->created_at->timezone(config('app.timezone'))->format('j M Y') }}</td>
                                 @if ($canManage)
                                     <td>

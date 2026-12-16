@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Final accounts')
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/register" class="text-bend-teal underline">Residents</a> › Final accounts</p>
+    <p class="text-sm text-bend-soft"><a href="/register">Residents</a> › Final accounts</p>
     <x-page-heading>Final accounts</x-page-heading>
 
     @if (session('status'))
@@ -18,7 +18,7 @@
                 <tr>
                     <td>
                         @if ($account->occupancy->contact->withdrawn_at === null)
-                            <a href="/contacts/{{ $account->occupancy->contact_id }}" class="text-bend-teal underline">{{ $account->occupancy->contact->name }}</a>
+                            <a href="/contacts/{{ $account->occupancy->contact_id }}">{{ $account->occupancy->contact->name }}</a>
                         @else
                             {{ $account->occupancy->contact->name }}
                         @endif
@@ -51,7 +51,7 @@
                 <tr>
                     <td>
                         @if ($account->occupancy->contact->withdrawn_at === null)
-                            <a href="/contacts/{{ $account->occupancy->contact_id }}" class="text-bend-teal underline">{{ $account->occupancy->contact->name }}</a>
+                            <a href="/contacts/{{ $account->occupancy->contact_id }}">{{ $account->occupancy->contact->name }}</a>
                         @else
                             {{ $account->occupancy->contact->name }}
                         @endif

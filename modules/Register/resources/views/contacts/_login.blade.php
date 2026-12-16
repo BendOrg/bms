@@ -23,7 +23,7 @@
         <p>Access groups:
             @forelse ($contact->accessGroups as $accessGroup)
                 @if ($canSeeGroups)
-                    <a href="/access-groups/{{ $accessGroup->key }}" class="text-bend-teal underline">{{ $accessGroup->name }}</a>{{ $loop->last ? '' : ',' }}
+                    <a href="/access-groups/{{ $accessGroup->key }}">{{ $accessGroup->name }}</a>{{ $loop->last ? '' : ',' }}
                 @else
                     {{ $accessGroup->name }}{{ $loop->last ? '' : ',' }}
                 @endif

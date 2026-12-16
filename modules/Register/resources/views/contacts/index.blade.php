@@ -30,10 +30,10 @@
         </select>
         <x-button>Search</x-button>
         @can('edit-register')
-            <a href="/contacts/create" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Add a contact</a>
+            <a href="/contacts/create" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Add a contact</a>
         @endcan
         @can('add-contacts')
-            <a href="/contacts/add-many" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Add many</a>
+            <a href="/contacts/add-many" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Add many</a>
         @endcan
     </form>
 

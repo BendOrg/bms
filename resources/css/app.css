@@ -31,3 +31,21 @@
 
     --font-sans: "Inter Variable", "Segoe UI", Arial, sans-serif;
 }
+
+/* Links look like links everywhere (#214). Navigation, tiles and links styled as buttons opt out with
+   their own utility classes (no-underline and a text colour), which win over this base layer. */
+@layer base {
+    a {
+        color: var(--color-bend-teal);
+        text-decoration-line: underline;
+    }
+
+    a:hover {
+        color: var(--color-bend-teal-dark);
+    }
+
+    /* Laravel's pagination links are styled as buttons. */
+    nav[aria-label="Pagination Navigation"] a {
+        text-decoration-line: none;
+    }
+}
