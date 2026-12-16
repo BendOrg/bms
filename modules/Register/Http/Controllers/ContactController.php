@@ -95,7 +95,7 @@ class ContactController extends Controller
                 ->orderByDesc('moved_in')->orderByDesc('id')->get(),
             'owned' => LotOwner::current()->where('contact_id', $contact->id)->with('lot')
                 ->orderByDesc('owned_from')->orderByDesc('id')->get(),
-            'memberships' => $contact->memberships()->with('group.parent')->get()->sortBy(fn ($m) => $m->group->label())->values(),
+            'memberships' => GroupMemberships::relation($contact)->with('group.parent')->get()->sortBy(fn ($m) => $m->group->label())->values(),
             'carers' => $contact->carers(),
             'children' => $contact->caredFor(),
             // The links themselves, past and present, for the Secretary and Treasurer to add, end or withdraw.
@@ -153,7 +153,7 @@ class ContactController extends Controller
         return view('register::contacts.edit', [
             'contact' => $contact,
             'groups' => Group::current()->with('parent')->get()->sortBy(fn (Group $g) => $g->label())->values(),
-            'memberOf' => $contact->memberships()->pluck('group_id')->all(),
+            'memberOf' => GroupMemberships::relation($contact)->pluck('group_id')->all(),
         ]);
     }
 
@@ -194,7 +194,7 @@ class ContactController extends Controller
         $ticked = array_map('intval', array_unique($groups['groups'] ?? []));
         $organisationName = array_key_exists('organisation_name', $data) ? $data['organisation_name'] : $contact->organisation_name;
         if ($organisationName !== null && $organisationName !== ''
-            && array_diff($ticked, $contact->memberships()->pluck('group_id')->all()) !== []) {
+            && array_diff($ticked, GroupMemberships::relation($contact)->pluck('group_id')->all()) !== []) {
             throw ValidationException::withMessages(['groups' => 'An organisation cannot join a group.']);
         }
 
@@ -242,7 +242,7 @@ class ContactController extends Controller
 
         try {
             DB::transaction(function () use ($contact, $reason) {
-                foreach ($contact->memberships()->get() as $membership) {
+                foreach (GroupMemberships::relation($contact)->get() as $membership) {
                     $membership->withdraw("Person withdrawn: {$reason}");
                 }
                 $contact->withdraw($reason);

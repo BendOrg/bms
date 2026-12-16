@@ -59,7 +59,7 @@ class MyDetailsController extends Controller
             // A leaving user sees no group.
             'showGroups' => ! $viewer->isLeavingUser(),
             'groups' => Group::current()->with('parent')->get()->sortBy(fn (Group $g) => $g->label())->values(),
-            'memberOf' => $person->memberships()->pluck('group_id')->all(),
+            'memberOf' => GroupMemberships::relation($person)->pluck('group_id')->all(),
             // A leaving user cannot open the people they looked after, so they are not listed.
             'looksAfter' => $isSelf && ! $viewer->isLeavingUser() ? $person->caredFor() : collect(),
             'carer' => $isSelf ? null : $viewer,

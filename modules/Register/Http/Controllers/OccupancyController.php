@@ -159,11 +159,6 @@ class OccupancyController extends Controller
         return $this->moves->day($date);
     }
 
-    private function isDate(string $value): bool
-    {
-        return $this->moves->isDate($value);
-    }
-
     private function latestMoveIn(): string
     {
         return $this->moves->latestMoveIn();

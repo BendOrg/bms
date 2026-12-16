@@ -143,8 +143,10 @@ class WorkHoursPersonalData implements PersonalData
     private function wasIn(Contact $c, WhPeriod $period): bool
     {
         $register = app(RegisterReader::class);
+        $from = CarbonImmutable::parse($period->starts_on);
+        $to = CarbonImmutable::parse($period->ends_on);
 
-        return $register->staysBetween($period->starts_on, $period->ends_on, contactId: $c->id) !== []
-            || $register->ownershipsBetween($period->starts_on, $period->ends_on, contactId: $c->id) !== [];
+        return $register->staysBetween($from, $to, contactId: $c->id) !== []
+            || $register->ownershipsBetween($from, $to, contactId: $c->id) !== [];
     }
 }

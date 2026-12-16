@@ -132,13 +132,13 @@ class RegisterReader
             self::day($o->moved_in), self::lastDay($o->moved_out), (bool) $o->receives_bills, ! $o->isStay());
     }
 
-    private static function day(CarbonInterface $date): CarbonImmutable
+    private static function day(CarbonInterface|string $date): CarbonImmutable
     {
-        return CarbonImmutable::parse($date->toDateString())->startOfDay();
+        return CarbonImmutable::parse($date instanceof CarbonInterface ? $date->toDateString() : substr($date, 0, 10))->startOfDay();
     }
 
     /** The last day there, from the register's first day no longer there. */
-    private static function lastDay(?CarbonInterface $firstDayGone): ?CarbonImmutable
+    private static function lastDay(CarbonInterface|string|null $firstDayGone): ?CarbonImmutable
     {
         return $firstDayGone === null ? null : self::day($firstDayGone)->subDay();
     }

@@ -15,9 +15,7 @@ use Modules\Core\Modules\ModuleRegistry;
  *     $slots->add('register.lot.household', 'workhours', 'workhours::lot.household-hours',
  *         fn (array $context) => ['hours' => ...]);   // null: nothing to show here
  *
- *     {{-- In the host's view: --}}
- *
- *     @pageSlot('register.lot.household', ['household' => $household])
+ *     In the view: @pageSlot('register.lot.household', ['household' => $household])
  *
  * A contribution shows only while its module is switched on. Its data closure gets the context and returns
  * the view's extra data, or null to show nothing (the viewer may not see it, or there is nothing to show);
