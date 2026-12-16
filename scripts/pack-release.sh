@@ -68,6 +68,9 @@ tar --create --file "$out/release.tar" \
   --exclude='./package-lock.json' \
   --exclude='./tsconfig.json' \
   --exclude='./vite.config.ts' \
+  --exclude='./vitest.config.ts' \
+  --exclude='./eslint.config.ts' \
+  --exclude='./.prettierrc.json' \
   --exclude='./resources/ts' \
   --exclude='./resources/css' \
   --exclude='./public/hot' \
