@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Contact;
@@ -25,7 +26,7 @@ class LoginController extends Controller
 
     public function __construct(private AuditTrail $audit) {}
 
-    public function show()
+    public function show(): View
     {
         TurnstileNotConfigured::check();
 

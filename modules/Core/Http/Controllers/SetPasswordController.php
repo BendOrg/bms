@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Contact;
@@ -21,11 +22,11 @@ class SetPasswordController extends Controller
 {
     public function __construct(private AuditTrail $audit, private IpGuard $ipGuard) {}
 
-    public function show(Request $request, string $token)
+    public function show(Request $request, string $token): View
     {
         TurnstileNotConfigured::check();
 
-        return view('core::auth.set-password', ['token' => $token, 'email' => (string) $request->query('email')]);
+        return view('core::auth.set-password', ['token' => $token, 'email' => is_string($request->query('email')) ? $request->query('email') : '']);
     }
 
     public function store(Request $request): RedirectResponse

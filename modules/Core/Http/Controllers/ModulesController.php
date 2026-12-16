@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\ModuleSwitch;
 use Modules\Core\Modules\ModuleRegistry;
@@ -14,7 +15,7 @@ class ModulesController extends Controller
 {
     public function __construct(private readonly ModuleRegistry $modules) {}
 
-    public function index()
+    public function index(): View
     {
         Gate::authorize('view-modules');
 

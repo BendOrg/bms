@@ -7,11 +7,13 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
 use Modules\Core\Policies\PolicyDrafts;
 use Modules\Core\Policies\PolicyLookup;
 use Modules\Core\Policies\PolicyRegistry;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PolicyVersionsController extends Controller
 {
@@ -34,7 +36,7 @@ class PolicyVersionsController extends Controller
         return redirect("/policies/{$policy->key}/versions/{$version->number}")->with('status', 'The draft was saved. Someone else must review it.');
     }
 
-    public function show(string $key, string $number)
+    public function show(string $key, string $number): View
     {
         Gate::authorize('see-policies');
         $policy = $this->lookup->find($key);
@@ -64,7 +66,7 @@ class PolicyVersionsController extends Controller
     {
         Gate::authorize('review-policies');
         $version = $this->lookup->version($this->lookup->find($key), $number);
-        $this->drafts->reject($version, $request->user(), (string) $request->input('reason', ''));
+        $this->drafts->reject($version, $request->user(), $this->validReason($request, 'Give a reason for rejecting this draft.', max: 255));
 
         return redirect("/policies/{$key}/versions/{$version->number}")->with('status', 'The draft was rejected.');
     }
@@ -73,12 +75,12 @@ class PolicyVersionsController extends Controller
     {
         Gate::authorize('draft-policies');
         $version = $this->lookup->version($this->lookup->find($key), $number);
-        $this->drafts->withdraw($version, $request->user(), (string) $request->input('reason', ''));
+        $this->drafts->withdraw($version, $request->user(), $this->validReason($request, 'Give a reason for withdrawing this version.', max: 255));
 
         return redirect("/policies/{$key}/versions/{$version->number}")->with('status', 'The version was withdrawn.');
     }
 
-    public function file(string $key, string $number)
+    public function file(string $key, string $number): StreamedResponse
     {
         Gate::authorize('see-policies');
         $version = $this->lookup->version($this->lookup->find($key), $number);

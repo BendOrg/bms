@@ -77,7 +77,9 @@ class RemovalController extends Controller
     public function billsSettled(Request $request, Removals $removals, int $removal): RedirectResponse
     {
         $r = RemovalRequest::query()->findOrFail($removal);
-        $removals->billsSettled($r, $request->user(), (string) $request->input('bills_note', ''));
+        // Who may, before what they sent: the service checks the same again.
+        Gate::authorize('confirm-bills-settled');
+        $removals->billsSettled($r, $request->user(), $this->validReason($request, 'Say where the bills were settled, for example the accounts reference.', 'bills_note', 500));
 
         return back()->with('status', "Removal request #{$r->id}: the bills are settled.");
     }
@@ -85,7 +87,8 @@ class RemovalController extends Controller
     public function withdraw(Request $request, Removals $removals, int $removal): RedirectResponse
     {
         $r = RemovalRequest::query()->findOrFail($removal);
-        $removals->withdraw($r, $request->user(), (string) $request->input('reason', ''));
+        abort_unless(Removals::mayWithdraw($r, $request->user()), 403);
+        $removals->withdraw($r, $request->user(), $this->validReason($request, 'Give a reason for withdrawing the request.', max: 255));
 
         return back()->with('status', "Removal request #{$r->id} is withdrawn.");
     }

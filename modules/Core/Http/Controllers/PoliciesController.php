@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
@@ -21,7 +22,7 @@ class PoliciesController extends Controller
 {
     public function __construct(private readonly PolicyLookup $lookup, private readonly PolicyRegistry $registry) {}
 
-    public function index()
+    public function index(): View
     {
         Gate::authorize('see-policies');
 
@@ -43,16 +44,7 @@ class PoliciesController extends Controller
     {
         Gate::authorize('draft-policies');
 
-        $data = $request->validate([
-            'title' => ['required', 'string', 'max:80'],
-            'description' => ['nullable', 'string', 'max:1000'],
-            'signed_by' => ['required', Rule::in(PolicyDefinition::SIGNED_BY)],
-        ], [
-            'title.required' => 'Give the policy a title.',
-            'title.max' => 'The title can be at most 80 characters.',
-            'signed_by.required' => 'Say who signs it.',
-            'signed_by.in' => 'Choose who signs it from the list.',
-        ]);
+        $data = $this->validDetails($request);
 
         $key = 'doc-'.Str::slug($data['title']);
         if (strlen($key) <= 4 || strlen($key) > 60) {
@@ -79,7 +71,7 @@ class PoliciesController extends Controller
         return redirect("/policies/{$key}")->with('status', "{$policy->title} created. Enter its first version as a draft.");
     }
 
-    public function show(string $key)
+    public function show(string $key): View
     {
         Gate::authorize('see-policies');
         $policy = $this->lookup->find($key);
@@ -105,16 +97,7 @@ class PoliciesController extends Controller
         Gate::authorize('draft-policies');
         $policy = $this->lookup->find($key);
 
-        $data = $request->validate([
-            'title' => ['required', 'string', 'max:80'],
-            'description' => ['nullable', 'string', 'max:1000'],
-            'signed_by' => ['required', Rule::in(PolicyDefinition::SIGNED_BY)],
-        ], [
-            'title.required' => 'Give the policy a title.',
-            'title.max' => 'The title can be at most 80 characters.',
-            'signed_by.required' => 'Say who signs it.',
-            'signed_by.in' => 'Choose who signs it from the list.',
-        ]);
+        $data = $this->validDetails($request);
 
         // The declaration in code only gives the starting values; from here the row is ours to change.
         $policy = $this->lookup->save($policy);
@@ -124,5 +107,24 @@ class PoliciesController extends Controller
         $policy->save();
 
         return redirect("/policies/{$policy->key}")->with('status', 'The policy details were saved.');
+    }
+
+    /**
+     * A policy's title, description and who signs it, as the new-policy and the details forms send them.
+     *
+     * @return array{title: string, description?: ?string, signed_by: string}
+     */
+    private function validDetails(Request $request): array
+    {
+        return $request->validate([
+            'title' => ['required', 'string', 'max:80'],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'signed_by' => ['required', Rule::in(PolicyDefinition::SIGNED_BY)],
+        ], [
+            'title.required' => 'Give the policy a title.',
+            'title.max' => 'The title can be at most 80 characters.',
+            'signed_by.required' => 'Say who signs it.',
+            'signed_by.in' => 'Choose who signs it from the list.',
+        ]);
     }
 }

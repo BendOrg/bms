@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Http\Middleware\RequireTwoStep;
 use Modules\Core\Models\Contact;
@@ -21,7 +22,7 @@ use Modules\Core\TwoStep\RecoveryCodes;
  */
 class TwoStepChallengeController extends Controller
 {
-    public function show(Request $request)
+    public function show(Request $request): RedirectResponse|View
     {
         if ($this->pending($request) === null) {
             return $this->again($request);

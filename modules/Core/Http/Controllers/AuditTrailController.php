@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Audit\ChainCheck;
 use Modules\Core\Audit\ChainCheckpoint;
@@ -22,7 +23,7 @@ class AuditTrailController extends Controller
 
     private const CSV_HEAD = ['seq', 'happened_at', 'user', 'ip', 'module', 'action', 'subject_type', 'subject_id', 'summary', 'before_values', 'after_values', 'prev_hash', 'row_hash'];
 
-    public function index(Request $request)
+    public function index(Request $request): View
     {
         Gate::authorize('view-audit');
         $filters = $this->filters($request);

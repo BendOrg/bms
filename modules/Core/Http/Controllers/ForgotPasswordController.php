@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Logins\SendForgotLink;
@@ -35,7 +36,7 @@ class ForgotPasswordController extends Controller
 
     public function __construct(private AuditTrail $audit, private IpGuard $ipGuard) {}
 
-    public function show()
+    public function show(): View
     {
         TurnstileNotConfigured::check();
 

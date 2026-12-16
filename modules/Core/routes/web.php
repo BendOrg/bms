@@ -58,7 +58,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/access-groups/{group}/members/remove', [AccessGroupMemberController::class, 'remove'])->name('access-groups.members.remove');
 
     Route::get('/ip-blocks', [IpBlockController::class, 'index']);
-    Route::post('/ip-blocks/{block}/lift', [IpBlockController::class, 'lift']);
+    Route::post('/ip-blocks/{block}/lift', [IpBlockController::class, 'lift'])->whereNumber('block');
 
     Route::get('/me/email', [LoginEmailController::class, 'show']);
     Route::post('/me/email', [LoginEmailController::class, 'store'])->middleware('throttle:login');
