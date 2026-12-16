@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # Checks a deployed site: the health route answers, secrets are not exposed,
 # the security headers are sent, plain HTTP goes to HTTPS,
-# and the built CSS is served. Usage: scripts/smoke-test.sh <base-url>
+# and the built CSS is served. With a release token, it also checks that
+# public/release.txt names that release, so the new release is the one served (#249).
+# Usage: scripts/smoke-test.sh <base-url> [release-token]
 set -euo pipefail
 
-if [ $# -ne 1 ]; then
-  echo "usage: $0 <base-url>" >&2
+if [ $# -lt 1 ] || [ $# -gt 2 ]; then
+  echo "usage: $0 <base-url> [release-token]" >&2
   exit 2
 fi
 
 base="${1%/}"
+release="${2:-}"
 fail=0
 
 status() { # url -> http status code, 000 if the request failed
@@ -27,6 +30,14 @@ check() { # description, ok(0/1)
 
 code=$(status "$base/up")
 rc=0; [ "$code" = "200" ] || rc=1; check "$base/up answers 200 (got $code)" $rc
+
+if [ -n "$release" ]; then
+  # PHP may serve the previous release for a short while after the switch (docs/hosting.md),
+  # but release.txt is a plain file behind the public link, so Apache reads the new one at once.
+  # The query keeps any cache in front of the site from answering with an older copy.
+  served=$(curl -s --max-time 15 -H 'Cache-Control: no-cache' "$base/release.txt?r=$release" | tr -d ' \r\n' || true)
+  rc=0; [ "$served" = "$release" ] || rc=1; check "$base/release.txt names release $release (got '${served:0:80}')" $rc
+fi
 
 code=$(curl -s -o /tmp/smoke-env.$$ -w '%{http_code}' --max-time 15 "$base/.env" || true)
 if [ "$code" = "200" ] && grep -q 'APP_KEY' /tmp/smoke-env.$$ 2>/dev/null; then
