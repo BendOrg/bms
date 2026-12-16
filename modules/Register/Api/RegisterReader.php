@@ -66,7 +66,7 @@ class RegisterReader
             ->when($householdIds !== null, fn ($q) => $q->whereIn('household_id', $householdIds))
             ->when($contactId !== null, fn ($q) => $q->where('contact_id', $contactId))
             ->orderBy('contact_id')->orderBy('moved_in')->orderBy('id')
-            ->get()->map($this->stay(...))->all();
+            ->get()->map(self::stayOf(...))->all();
     }
 
     /**
@@ -79,7 +79,7 @@ class RegisterReader
         return Occupancy::current()->homes()->where('contact_id', $contactId)
             ->livingBetween($from->toDateString(), $to->toDateString())
             ->orderBy('moved_in')->orderBy('id')
-            ->get()->map($this->stay(...))->all();
+            ->get()->map(self::stayOf(...))->all();
     }
 
     /**
@@ -95,7 +95,7 @@ class RegisterReader
             ->when($lotIds !== null, fn ($q) => $q->whereIn('lot_id', $lotIds))
             ->when($contactId !== null, fn ($q) => $q->where('contact_id', $contactId))
             ->orderBy('lot_id')->orderBy('owned_from')->orderBy('id')
-            ->get()->map($this->ownershipRecord(...))->all();
+            ->get()->map(self::ownershipOf(...))->all();
     }
 
     /** One ownership by its key; a withdrawn one only when asked for. */
@@ -103,7 +103,7 @@ class RegisterReader
     {
         $o = ($withdrawnToo ? LotOwner::query() : LotOwner::current())->find($id);
 
-        return $o === null ? null : $this->ownershipRecord($o);
+        return $o === null ? null : self::ownershipOf($o);
     }
 
     /**
@@ -120,13 +120,15 @@ class RegisterReader
             ->distinct()->pluck('contact_id')->map(fn ($id) => (int) $id)->all();
     }
 
-    private function ownershipRecord(LotOwner $o): OwnershipRecord
+    /** @internal The record of an ownership, for Register's own events; other modules read through the methods above. */
+    public static function ownershipOf(LotOwner $o): OwnershipRecord
     {
         return new OwnershipRecord($o->id, (int) $o->lot_id, (int) $o->contact_id,
             self::day($o->owned_from), self::lastDay($o->owned_to), (bool) $o->receives_invoice);
     }
 
-    private function stay(Occupancy $o): StayRecord
+    /** @internal The record of an occupancy, for Register's own events; other modules read through the methods above. */
+    public static function stayOf(Occupancy $o): StayRecord
     {
         return new StayRecord($o->id, (int) $o->contact_id, (int) $o->household_id, (string) $o->role,
             self::day($o->moved_in), self::lastDay($o->moved_out), (bool) $o->receives_bills, ! $o->isStay());

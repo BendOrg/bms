@@ -10,6 +10,8 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
+use Modules\Register\Api\Events\PersonMovedIn;
+use Modules\Register\Api\RegisterReader;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\HouseholdAgent;
@@ -91,6 +93,8 @@ class Moves
                 }
                 $this->recordHouseholdAgent($household, $agency, $data['moved_in']);
             }
+
+            PersonMovedIn::dispatch(RegisterReader::stayOf($occupancy));
 
             return [$occupancy->setRelation('contact', $person), $leftFrom, $raised];
         }, 3);

@@ -11,6 +11,8 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Register\Api\Events\PersonMovedIn;
+use Modules\Register\Api\RegisterReader;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\OwnerChange;
@@ -89,6 +91,7 @@ class StayController extends Controller
             $stay->save();
 
             OwnerChange::record($household->lot, $person, 'declared_stay', $stay, $person, $household);
+            PersonMovedIn::dispatch(RegisterReader::stayOf($stay));
         }, 3);
 
         return redirect('/me')->with('status', 'Your stay is recorded.');
