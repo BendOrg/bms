@@ -29,4 +29,9 @@ return [
     'two_step_pending_minutes' => 5,
     'two_step_window' => 1,
     'seed_password' => env('SEED_PASSWORD'),
+    // Strict-Transport-Security is sent only in these APP_ENV values, which are served over HTTPS (#234).
+    // A day to start with, so a certificate problem cannot lock browsers out for long; raise it to a
+    // year (31536000) once HTTPS has run without trouble.
+    'hsts_environments' => ['production', 'staging'],
+    'hsts_max_age' => 86400,
 ];

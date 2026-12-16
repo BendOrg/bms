@@ -262,6 +262,14 @@ The address is the one on the block, as the audit trail shows it (for IPv6, the 
 
 The breached-password check asks Have I Been Pwned for the first five characters of the password's SHA-1 hash, never the password itself. If the service cannot be reached, Laravel lets the password through rather than stopping the resident; the length rule still applies.
 
+## HTTPS and security headers (#234)
+
+`public/.htaccess` sends every plain HTTP request to the same address over HTTPS (301), so it needs a working certificate on the subdomain (cPanel's AutoSSL). cPanel's own "Force HTTPS Redirect" switch under Domains does the same and may be left on as well.
+
+Every page in the `web` route group carries `X-Frame-Options: DENY` with `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin` (`modules/Core/Http/Middleware/SecurityHeaders.php`). On production and staging (`APP_ENV` in `bms.hsts_environments`) it also sends `Strict-Transport-Security` with `bms.hsts_max_age`, a day for now. Raise it to a year (31536000) once HTTPS has run without trouble for a few weeks; lowering it later only helps browsers that come back after the old value ran out.
+
+The full content security policy (scripts, styles and frames from the site itself and from Cloudflare Turnstile, script and style tags with the page's nonce) goes out as `Content-Security-Policy-Report-Only`. Browsers block nothing yet and list what they would block in the developer console. When a look through the pages finds no reports, rename the header in the middleware to `Content-Security-Policy`. `scripts/smoke-test.sh` checks the headers and the redirect after every deploy.
+
 ## Switching modules (#75)
 
 A new installation starts with every module on. A system admin or anyone in a group that may switch modules (Finance Team) switches an optional module (work hours today) off or on under Admin, then Modules (`/modules`), with a short note such as the general meeting's decision. Core and Register are always on.
