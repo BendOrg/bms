@@ -73,6 +73,24 @@ it('numbers sheets by the year they were handed in, starting again each year', f
         ->and(AuditEntry::query()->where('subject_type', PaperSheet::class)->where('subject_id', $sheet->id)->where('action', 'create')->exists())->toBeTrue();
 });
 
+it('tries once more when another save took the same number at the same moment (#210)', function () {
+    [, $person] = psNeighbour();
+    $raced = false;
+    // Stands in for a second save that took the number between the read and the insert.
+    PaperSheet::creating(function (PaperSheet $sheet) use (&$raced, $person) {
+        if (! $raced) {
+            $raced = true;
+            PaperSheet::factory()->create(['ref' => $sheet->ref, 'contact_id' => $person->id]);
+        }
+    });
+
+    $sheet = psLogged(psStaff(), $person);
+
+    expect($raced)->toBeTrue()
+        ->and($sheet->ref)->toBe('P-2027-001')
+        ->and(PaperSheet::query()->count())->toBe(1);
+});
+
 it('refuses a sheet without a person, with a future date or without the total', function (array $over, string $field) {
     [, $person] = psNeighbour();
 

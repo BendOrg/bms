@@ -302,8 +302,14 @@ class BoardJobs
         }
     }
 
+    /**
+     * The group's open "General jobs" project, made on first use. Called inside the posting's
+     * transaction; the group row is locked first, so two first postings cannot each make one (#210).
+     */
     private function generalJobs(Group $g): Project
     {
+        Group::query()->whereKey($g->id)->lockForUpdate()->first(['id']);
+
         $project = Project::query()
             ->where('group_id', $g->id)
             ->where('name', self::GENERAL)
