@@ -102,6 +102,7 @@ Then create `APP_ROOT/.env` from `.env.example` and set at least these values. M
 | `BACKUP_MYSQLDUMP` | only if `mysqldump` is not on cron's path: its full path | the same |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | the site's Cloudflare Turnstile keys (see below) | its own keys |
 | `BMS_IP_WHITELIST` | addresses or ranges never blocked after failed log-ins and not held to 5 "Forgot your password?" requests an hour, comma-separated; production should list Bend's own address before the bulk invitations | the same |
+| `BMS_OPS_EMAIL` | who is mailed when a nightly job fails, comma-separated | the same |
 
 The rest of `.env.example` (time zone `Australia/Sydney`, database sessions and cache) is right as it is.
 
@@ -138,7 +139,7 @@ The deploy job finds releases and staging resets in `deploy-queue/` and carries 
 * * * * * PHP_BIN=/usr/local/bin/ea-php83 bash /home/<user>/bms-staging.bend.org.au/scripts/cron-deploy.sh /home/<user>/bms-staging.bend.org.au
 ```
 
-The scheduler job runs Laravel's scheduled tasks: the leavers job at 01:10 (`register:leavers`), the job that finishes data removals at 01:30 (`core:finish-removals`), and the nightly backup at 04:30 (`bms:backup`). Every minute it also works the mail queue, which sends the "Forgot your password?" mails, so without it nobody can get a first or a new password:
+The scheduler job runs Laravel's scheduled tasks: the leavers job at 01:10 (`register:leavers`), the job that finishes data removals at 01:30 (`core:finish-removals`), and the nightly backup at 04:30 (`bms:backup`); a failure in any of them mails `BMS_OPS_EMAIL`. Every minute it also works the mail queue, which sends the "Forgot your password?" mails, so without it nobody can get a first or a new password:
 
 ```
 * * * * * cd /home/<user>/bms-staging.bend.org.au/current && /usr/local/bin/ea-php83 artisan schedule:run >> /dev/null 2>&1

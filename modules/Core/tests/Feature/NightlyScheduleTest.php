@@ -2,6 +2,9 @@
 
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Modules\Core\Mail\NightlyJobFailed;
 
 /** The scheduled jobs that run once a night, keyed by command name. */
 function nightlyEvents()
@@ -35,6 +38,71 @@ it('runs the nightly jobs at their times', function () {
         'wh:mint-periods' => '15 0 * * *',
         'register:leavers' => '10 1 * * *',
         'core:finish-removals' => '30 1 * * *',
+        'queue:prune-failed --hours='.config('bms.failed_jobs_keep_hours') => '45 0 * * *',
         'bms:backup' => '30 4 * * *',
     ]);
+});
+
+it('prunes failed queue jobs every night, so a failed forgot mail does not keep its address for long', function () {
+    $event = nightlyEvents()->first(fn (Event $e) => str_contains($e->command, 'queue:prune-failed'));
+
+    expect($event)->not->toBeNull()
+        ->and($event->command)->toContain('--hours='.config('bms.failed_jobs_keep_hours'));
+});
+
+/** Runs the hooks the scheduler runs after a job ended with this exit code. */
+function finishNightly(Event $event, int $exitCode): void
+{
+    $event->exitCode = $exitCode;
+    $event->callAfterCallbacks(app());
+}
+
+it('mails the operations address when any nightly job fails', function () {
+    Mail::fake();
+    config(['bms.ops_email' => ['ops@example.test', 'second@example.test']]);
+
+    nightlyEvents()->each(fn (Event $e) => finishNightly($e, 1));
+
+    $sent = Mail::sent(NightlyJobFailed::class);
+    expect($sent)->toHaveCount(nightlyEvents()->count())
+        ->and($sent->map(fn ($mail) => $mail->job)->sort()->values()->all())->toBe(nightlyEvents()->keys()->sort()->values()->all());
+    Mail::assertSent(NightlyJobFailed::class, fn ($mail) => $mail->hasTo('ops@example.test') && $mail->hasTo('second@example.test'));
+});
+
+it('sends nothing when a nightly job succeeds', function () {
+    Mail::fake();
+    config(['bms.ops_email' => ['ops@example.test']]);
+
+    nightlyEvents()->each(fn (Event $e) => finishNightly($e, 0));
+
+    Mail::assertNothingSent();
+});
+
+it('names the job and points to the log, without the job output', function () {
+    $mail = new NightlyJobFailed('bms:backup', 'production', '2027-04-04 04:30');
+
+    $mail->assertHasSubject('BMS nightly job failed: bms:backup (production)');
+    $mail->assertSeeInText('bms:backup');
+    $mail->assertSeeInText('storage/logs/laravel.log');
+});
+
+it('logs an error instead when no operations address is set', function () {
+    Mail::fake();
+    Log::spy();
+    config(['bms.ops_email' => []]);
+
+    finishNightly(nightlyEvents()->get('bms:backup'), 1);
+
+    Mail::assertNothingSent();
+    Log::shouldHaveReceived('error')->withArgs(fn ($message) => str_contains($message, 'bms:backup') && str_contains($message, 'BMS_OPS_EMAIL'));
+});
+
+it('logs and carries on when the failure mail cannot be sent', function () {
+    Mail::shouldReceive('to')->andThrow(new RuntimeException('smtp down'));
+    Log::spy();
+    config(['bms.ops_email' => ['ops@example.test']]);
+
+    finishNightly(nightlyEvents()->get('bms:backup'), 1);
+
+    Log::shouldHaveReceived('error')->withArgs(fn ($message) => str_contains($message, 'bms:backup'));
 });
