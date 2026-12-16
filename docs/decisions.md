@@ -8,6 +8,7 @@ Bend's own rules (hours owed, rates, keeping periods) are not recorded here. The
 
 | Date | Decision | Where |
 | --- | --- | --- |
+| 2026-12-17 | Every ability that changes something requires the view abilities of the pages it acts on; a group ticks them first. A change ability with no such view ability is listed, with the reason, in `tests/Unit/Architecture/ChangeAbilityPrerequisitesTest.php` (#285). | #285, `docs/release-notes.md`, "Change abilities need their view abilities" |
 | 2026-12-17 | The audit fingerprint now covers who owns each personal slot. The formula was changed outright before go-live, with no older form kept, and staging is reset; once production holds a trail, the formula must never change without a versioned one (#175). | #175, `modules/Core/Audit/AuditTrail.php` |
 | 2026-12-17 | The recipient of a bill is stamped on it when it is made: each billed work-hours line keeps the contact it went to, and a final account who received the household's bills when it was raised. The "receives bills" and "receives invoice" ticks stay undated; live figures read them as they are today (#191). | #191, `docs/superpowers/specs/2026-12-04-work-hours-design.md`, "How the hours owed are worked out", rule 5 |
 | 2026-12-17 | Who signs a policy can never be changed once a version of it is accepted (#177). | #177, `modules/Core/Http/Controllers/PoliciesController.php` |
