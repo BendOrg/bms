@@ -5,10 +5,11 @@
     @endphp
 
     <x-page-heading>Shortfall list: {{ $period->label() }}</x-page-heading>
+    <x-print-header>Period {{ $period->label() }} (@date($period->start) to @date($period->end)).</x-print-header>
 
     <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
         <a href="{{ route('wh.periods.show', $period->key(), false) }}">&larr; Overview</a>
-        <x-button type="button" variant="outline" size="sm" data-print class="print:hidden">Print</x-button>
+        <x-print-button />
     </p>
 
     @include('workhours::periods._billed')

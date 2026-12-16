@@ -1,6 +1,4 @@
-<x-mail::message>
-Hello,
-
+<x-bend-mail :name="$name">
 The task **{{ $taskName }}** ({{ $group }}, project {{ $project }}) was declined, with this note:
 
 {{ $note }}
@@ -29,4 +27,4 @@ Open my hours
 Open {{ $page['name'] }}'s hours
 </x-mail::button>
 @endforeach
-</x-mail::message>
+</x-bend-mail>

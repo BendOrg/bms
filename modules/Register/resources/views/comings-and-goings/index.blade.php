@@ -3,7 +3,7 @@
 @section('content')
     <x-breadcrumb :trail="[['Residents', route('register.overview', [], false)]]" class="print:hidden">Comings and goings</x-breadcrumb>
     <x-page-heading>Comings and goings</x-page-heading>
-    <div class="mb-3 hidden print:block"><p class="text-sm">Comings and goings, @date($from) to @date($to), printed {{ $printedOn }}</p></div>
+    <x-print-header>Recorded from @date($from) to @date($to).</x-print-header>
 
     <x-help class="mb-3 print:hidden">Every move-in and move-out on every lot, whoever recorded it, listed by when it was recorded. A move entered late with an earlier date shows on the day it was entered.</x-help>
 
@@ -15,7 +15,7 @@
         <x-field label="Recorded from" type="date" name="from" :value="$from->toDateString()" :error="null" :old="false" />
         <x-field label="To" type="date" name="to" :value="$to->toDateString()" :error="null" :old="false" />
         <x-button>Show</x-button>
-        <x-button type="button" variant="outline" size="sm" data-print class="ml-auto">Print</x-button>
+        <x-print-button class="ml-auto" />
     </form></x-card>
 
     <x-table>

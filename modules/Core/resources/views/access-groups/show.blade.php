@@ -36,7 +36,7 @@
                                 @if ($canManage)
                                     <td>
                                         @unless ($member->contact_id === auth()->id())
-                                            <details>
+                                            <details data-print-closed class="print:hidden">
                                                 <summary class="cursor-pointer font-semibold text-bend-teal focus-visible:outline-2 focus-visible:outline-bend-teal">Remove…</summary>
                                                 <form method="POST" action="{{ route('core.access-groups.members.remove', $group->key, false) }}" class="mt-1 flex items-end gap-1">
                                                     @csrf
@@ -94,7 +94,7 @@
                             </div>
                             @if ($mayChange)
                                 @if ($has)
-                                    <details class="rounded-lg border border-bend-line bg-white/60">
+                                    <details data-print-closed class="rounded-lg border border-bend-line bg-white/60 print:hidden">
                                         <summary class="cursor-pointer px-2 py-1 font-semibold text-bend-teal focus-visible:outline-2 focus-visible:outline-bend-teal">Untick…</summary>
                                         <form method="POST" action="{{ route('core.access-groups.untick', $group->key, false) }}" class="flex items-end gap-1 px-2 pb-2">
                                             @csrf

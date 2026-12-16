@@ -1,5 +1,5 @@
 // Collapsible category sections (<details data-section>): open the one holding
-// the linked element, open everything for printing, and an "Open all" toggle.
+// the linked element, and an "Open all" toggle. Printing opens them in print.ts.
 
 function sections(): HTMLDetailsElement[] {
     return Array.from(document.querySelectorAll<HTMLDetailsElement>('details[data-section]'));
@@ -40,11 +40,6 @@ document.addEventListener('click', (event) => {
 
 document.addEventListener('toggle', updateToggles, true);
 window.addEventListener('hashchange', openForHash);
-window.addEventListener('beforeprint', () => {
-    sections().forEach((s) => {
-        s.open = true;
-    });
-});
 
 // After a form inside a section is sent, the page that comes back (the same page, after a save or a
 // refused one) opens that section, and any fold around the form, and scrolls to the form.

@@ -44,7 +44,7 @@ it('shows each lot with its current owners and tenants', function () {
     app(Moves::class)->recordHouseholdAgent($stay->household, rollAgency('Bellingen Realty', '2 Hyde St'), '2025-01-01');
 
     $this->get('/register/roll')->assertOk()
-        ->assertSee('NA Roll, printed 20 Jan 2027')
+        ->assertSee('Bend Management System, printed 20 Jan 2027, 10:00 am')
         ->assertSeeInOrder(['Lot 7', 'Jane', '1 Mar 2019', 'PO Box 12', 'jane.owner@example.test', 'Smith &amp; Co', '4 Main St', 'Sam', '1 Jul 2025', '7 Bend Rd', 'postal address', 'Bellingen Realty'], false);
 });
 

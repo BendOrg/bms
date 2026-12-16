@@ -3,10 +3,10 @@
 @section('content')
     <x-breadcrumb :trail="[['Residents', route('register.overview', [], false)]]" class="print:hidden">NA Roll</x-breadcrumb>
     <x-page-heading>NA Roll</x-page-heading>
-    <div class="mb-3 hidden print:block"><p class="text-sm">NA Roll, printed {{ $printedOn }}</p></div>
+    <x-print-header>Owners and tenants on the day printed, with the address for service of each.</x-print-header>
 
     <p class="mb-4 flex flex-wrap items-center gap-3 print:hidden">
-        <x-button type="button" variant="outline" size="sm" data-print>Print</x-button>
+        <x-print-button />
         <span class="text-sm text-bend-soft">Owners and tenants today, with the address for service of each.</span>
     </p>
 

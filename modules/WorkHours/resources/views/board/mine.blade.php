@@ -48,7 +48,7 @@
                     <x-button variant="secondary" size="sm">Give it back</x-button>
                 </form>
             @elseif ($job->claimEntry !== null)
-                <p class="mt-2 text-sm">Claimed @hours($job->claimEntry->hours) hours @if ($job->overEstimate()) <x-badge kind="warn" title="More hours were claimed than the job was estimated to take">Over estimate</x-badge> @endif, finished @date($job->claimEntry->work_date). The hours count already.</p>
+                <p class="mt-2 text-sm">Claimed @hours($job->claimEntry->hours) hours @if ($job->overEstimate()) <x-badge kind="warn">Over estimate</x-badge> <span class="text-muted">(more hours claimed than estimated)</span> @endif, finished @date($job->claimEntry->work_date). The hours count already.</p>
             @endif
         </x-card>
     @empty
