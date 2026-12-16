@@ -765,3 +765,29 @@ it('puts the lock after the name of each contact who uses two-step log-in, in th
             ->and($row($html, $off))->not->toContain('Uses two-step log-in');
     }
 });
+
+it('gives the log-in panel forms a plain POST fallback with the token, which works without htmx (#213)', function () {
+    $admin = Contact::factory()->systemAdmin()->create();
+    $target = Contact::factory()->inGroup('residents')->create();
+    $this->actingAs($admin);
+
+    $html = $this->get("/contacts/{$target->id}")->assertOk()->getContent();
+    preg_match_all('/<form\b[^>]*\bhx-(post|patch)="[^"]*"[^>]*>/', $html, $forms);
+    preg_match_all('/<form\b[^>]*\bhx-(post|patch)="[^"]*"[^>]*>\s*<input type="hidden" name="_token"/', $html, $withToken);
+    // Make a system admin, end the log-in, switch off.
+    expect(count($forms[0]))->toBe(3)->and(count($withToken[0]))->toBe(3);
+    foreach ($forms[0] as $form) {
+        expect($form)->toContain('method="POST"')->toContain('hx-disabled-elt="find button"')
+            ->toMatch('/action="([^"]+)"[^>]*hx-(post|patch)="\1"/');
+    }
+    expect($html)->toContain('<input type="hidden" name="_method" value="PATCH">');
+
+    // A plain browser sends PATCH as a POST with _method.
+    $this->post("/contacts/{$target->id}/switch-off", ['_method' => 'PATCH', 'reason' => 'Made-up reason'])
+        ->assertRedirect("/contacts/{$target->id}");
+    expect($target->fresh()->active)->toBeFalse();
+    $this->post("/contacts/{$target->id}/switch-on", ['_method' => 'PATCH'])->assertRedirect("/contacts/{$target->id}");
+    expect($target->fresh()->active)->toBeTrue();
+    $this->post("/contacts/{$target->id}/login", ['login' => 'system_admin'])->assertRedirect("/contacts/{$target->id}");
+    expect($target->fresh()->login)->toBe(LoginKind::SystemAdmin);
+});

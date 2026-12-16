@@ -36,32 +36,39 @@
             <div class="flex flex-wrap items-center gap-2">
                 @unless ($isSelf)
                     @if (! $contact->isSystemAdmin())
-                        <form hx-post="{{ route('contacts.login.flag', $contact, false) }}" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML">
+                        <form method="POST" action="{{ route('contacts.login.flag', $contact, false) }}" hx-post="{{ route('contacts.login.flag', $contact, false) }}" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML" hx-disabled-elt="find button">
+                            @csrf
                             <input type="hidden" name="login" value="system_admin">
                             <x-button variant="secondary" size="sm">Make a system admin</x-button>
                         </form>
                     @endif
                     @if ($contact->login !== \Modules\Core\Access\LoginKind::User)
-                        <form hx-post="{{ route('contacts.login.flag', $contact, false) }}" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML">
+                        <form method="POST" action="{{ route('contacts.login.flag', $contact, false) }}" hx-post="{{ route('contacts.login.flag', $contact, false) }}" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML" hx-disabled-elt="find button">
+                            @csrf
                             <input type="hidden" name="login" value="user">
                             <x-button variant="secondary" size="sm">Make a user</x-button>
                         </form>
                     @endif
-                    <form hx-post="{{ route('contacts.login.flag', $contact, false) }}" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML"
-                        hx-confirm="End {{ $contact->name }}'s log-in? They leave every access group.">
+                    <form method="POST" action="{{ route('contacts.login.flag', $contact, false) }}" hx-post="{{ route('contacts.login.flag', $contact, false) }}" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML"
+                        hx-confirm="End {{ $contact->name }}'s log-in? They leave every access group." hx-disabled-elt="find button">
+                        @csrf
                         <input type="hidden" name="login" value="none">
                         <x-button variant="secondary" size="sm">End the log-in</x-button>
                     </form>
                 @endunless
                 @if ($contact->active)
                     @unless ($isSelf)
-                        <form class="flex items-end gap-1" hx-patch="/contacts/{{ $contact->id }}/switch-off" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML">
+                        <form method="POST" action="/contacts/{{ $contact->id }}/switch-off" class="flex items-end gap-1" hx-patch="/contacts/{{ $contact->id }}/switch-off" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML" hx-disabled-elt="find button">
+                            @csrf
+                            @method('PATCH')
                             <x-input name="reason" required maxlength="200" label="Reason" aria-label="Reason for switching off {{ $contact->name }}" />
                             <x-button variant="secondary" size="sm">Switch off</x-button>
                         </form>
                     @endunless
                 @else
-                    <form hx-patch="/contacts/{{ $contact->id }}/switch-on" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML">
+                    <form method="POST" action="/contacts/{{ $contact->id }}/switch-on" hx-patch="/contacts/{{ $contact->id }}/switch-on" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML" hx-disabled-elt="find button">
+                        @csrf
+                        @method('PATCH')
                         <x-button variant="secondary" size="sm">Switch on</x-button>
                     </form>
                 @endif
@@ -84,5 +91,5 @@
             </form>
         @endif
     @endif
-    @if (! empty($error))<p class="text-red-700">{{ $error }}</p>@endif
+    @if (! empty($error))<p role="alert" tabindex="-1" class="text-red-700">{{ $error }}</p>@endif
 </div>
