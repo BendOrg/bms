@@ -219,7 +219,8 @@ jobs:
   browser:
     # A few pages in a real browser (Playwright), each checked with axe for accessibility problems (#244).
     # The Browser testsuite is left out of the plain `pest` run, so the test job above does not need a browser.
-    runs-on: ubuntu-latest
+    # Playwright 1.59 (pinned for the browser plugin) has no Chromium for Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     services:
