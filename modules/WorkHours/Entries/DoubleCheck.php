@@ -37,7 +37,7 @@ class DoubleCheck
             ->get();
 
         foreach ($sameTaskAndDay as $entry) {
-            $recorded = self::hours($entry->hours);
+            $recorded = Hours::format($entry->hours);
             $source = self::source($entry);
             if ($entry->worker_contact_id !== $workerId) {
                 $reasons[] = "Someone else already recorded {$recorded} h on the same task and day for this person ({$source}).";
@@ -66,7 +66,7 @@ class DoubleCheck
         $max = $this->maxHoursPerDay($date);
 
         return $total > $max
-            ? 'With this line, '.self::hours($total).' h would be recorded for this day, more than the '.self::hours($max).' h allowed for one day.'
+            ? 'With this line, '.Hours::format($total).' h would be recorded for this day, more than the '.Hours::format($max).' h allowed for one day.'
             : null;
     }
 
@@ -79,7 +79,7 @@ class DoubleCheck
         $max = $this->maxHoursPerDay($date);
         $left = max(0.0, round($max - $this->recordedOn($workerId, $date), 2));
 
-        return 'At most '.self::hours($max).' hours can be claimed for one day, and '.self::hours($left).' are left for '.$date->format('j F Y')
+        return 'At most '.Hours::format($max).' hours can be claimed for one day, and '.Hours::format($left).' are left for '.$date->format('j F Y')
             .'. For a longer job, ask the group to split it into smaller jobs.';
     }
 
@@ -144,10 +144,5 @@ class DoubleCheck
         $period = (new PeriodCalendar($this->settings))->containing($date);
 
         return WorkHoursRules::forPeriod($period, $this->settings)->maxHoursPerDay;
-    }
-
-    private static function hours(float $value): string
-    {
-        return RecordEntry::number($value);
     }
 }

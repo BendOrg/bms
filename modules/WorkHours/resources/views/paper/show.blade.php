@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Paper sheet '.$sheet->ref)
 @section('content')
-    @php($number = fn (float $value) => \Modules\WorkHours\Entries\RecordEntry::number($value))
+    @php($number = \Modules\WorkHours\Entries\Hours::format(...))
     <x-page-heading>Paper sheet {{ $sheet->ref }}</x-page-heading>
     <p class="mb-4 text-sm"><a href="/work-hours/paper">&larr; All paper sheets</a></p>
     @if (session('status'))
@@ -61,7 +61,7 @@
         <x-section-heading>Enter a line</x-section-heading>
         <p class="mb-2 max-w-3xl text-sm text-bend-soft">One line per day and task, as written on the sheet. Dates from {{ $earliest->format('j F Y') }} to {{ $received->format('j F Y') }} (the day it was handed in) can be entered, and at most {{ $maxHours }} hours for one day. The task codes on the printed sheet are shown before each task.</p>
         <x-card tone="leaf">
-            <form method="POST" action="/work-hours/paper/{{ $sheet->id }}/lines" class="flex flex-col gap-4">
+            <form method="POST" action="/work-hours/paper/{{ $sheet->id }}/lines" data-submit-once class="flex flex-col gap-4">
                 @csrf
                 <div class="flex flex-wrap items-end gap-3">
                     <x-input type="date" name="work_date" label="Date" required min="{{ $earliest->toDateString() }}" max="{{ $received->toDateString() }}" :value="old('work_date')" :error="$errors->first('work_date')" />

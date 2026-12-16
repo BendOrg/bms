@@ -3,6 +3,7 @@
 namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Settings\PolicySettings;
@@ -18,7 +19,7 @@ use Modules\WorkHours\Obligations\WorkHoursRules;
  */
 class PeriodBillController extends Controller
 {
-    public function store(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, BilledPeriods $billed)
+    public function store(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, BilledPeriods $billed): RedirectResponse
     {
         Gate::authorize('bill-wh-periods');
         $period = $calendar->fromKey($start);
@@ -32,7 +33,7 @@ class PeriodBillController extends Controller
             ->with('status', 'The period is marked billed. Its figures cannot change now unless the mark is withdrawn.');
     }
 
-    public function withdraw(Request $request, PeriodBill $bill)
+    public function withdraw(Request $request, PeriodBill $bill): RedirectResponse
     {
         Gate::authorize('bill-wh-periods');
 

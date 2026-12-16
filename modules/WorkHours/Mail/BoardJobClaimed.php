@@ -6,7 +6,7 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
-use Modules\WorkHours\Entries\RecordEntry;
+use Modules\WorkHours\Entries\Hours;
 use Modules\WorkHours\Models\BoardJob;
 
 /**
@@ -36,8 +36,8 @@ class BoardJobClaimed extends Mailable
             'group' => $this->job->task->project->group->label(),
             'claimer' => $this->job->taker?->name ?? 'Someone',
             'finished' => $entry?->work_date->format('j F Y'),
-            'hours' => $entry === null ? null : RecordEntry::number($entry->hours),
-            'estimate' => $this->job->est_hours === null ? null : RecordEntry::number($this->job->est_hours),
+            'hours' => $entry === null ? null : Hours::format($entry->hours),
+            'estimate' => $this->job->est_hours === null ? null : Hours::format($this->job->est_hours),
             'url' => url('/work-hours/board#job-'.$this->job->id),
         ]);
     }

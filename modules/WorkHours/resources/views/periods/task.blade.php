@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Entries on '.$task->name.' '.$period->label())
 @section('content')
-    @php($number = fn (float $value) => \Modules\WorkHours\Entries\RecordEntry::number($value))
+    @php($number = \Modules\WorkHours\Entries\Hours::format(...))
     <x-page-heading>Entries on {{ $task->name }}: {{ $period->label() }}</x-page-heading>
 
     <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
