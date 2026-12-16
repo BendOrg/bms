@@ -35,6 +35,7 @@ Everything a module adds to BMS, it adds from its own service provider. `bootstr
 9. Its nightly jobs, with `NightlyJobs::add` inside `callAfterResolving(Schedule::class, ...)`, so they do not run while the module is off, and its commands (`$this->commands([...])` when running in the console).
 10. Its web middleware, if any, appended through the HTTP kernel (`appendMiddlewareToGroup('web', ...)`), as `CoreServiceProvider` does.
 11. Its demo seeder (`DemoSeeders::add`), which the skeleton registers. Every seeder starts with `SeedGuard::refuseProduction()`.
+12. Its listeners for the domain events of the modules below it (`Event::listen`, for example on `Modules\Register\Api\Events\PersonMovedOut`). A module never calls one above it; it announces its own changes as events (CLAUDE.md rule 17).
 
 ## Name things the way they will stay
 

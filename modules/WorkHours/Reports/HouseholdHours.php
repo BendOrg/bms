@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Values\Hours;
 use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Obligations\Facts\LotFact;
 use Modules\WorkHours\Obligations\Facts\OwnershipFact;
@@ -194,12 +195,12 @@ class HouseholdHours
 
     private function left(float $owed, float $done): float
     {
-        return max(0.0, round($owed - $done, 2));
+        return Hours::fromFloat($owed)->minus(Hours::fromFloat($done))->atLeastZero()->toFloat();
     }
 
     /** @param list<PersonFigures> $people */
     private function sum(array $people, string $field): float
     {
-        return round(array_sum(array_map(fn (PersonFigures $p): float => $p->{$field}, $people)), 2);
+        return Hours::sum(array_map(fn (PersonFigures $p): Hours => Hours::fromFloat($p->{$field}), $people))->toFloat();
     }
 }
