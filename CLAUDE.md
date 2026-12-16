@@ -52,6 +52,7 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 12. **Never call `env()` outside `config/` files.** The server caches config, and `env()` then returns nothing.
 13. **Never run DDL in a test** (`Schema::create` and the like). MariaDB commits the test's transaction when it does. The one exception is `Schema::create(...)->temporary()`, which does not commit.
 14. **Keep audited transactions short.** Every audited save locks the trail's one head row until the outermost transaction commits, so every other audited write on the site (log-ins included) waits meanwhile. Lock the business rows you need before the first audited save, keep files, mail and outside calls out of the transaction, and cut a batch (an import, a billing run) into transactions of a few hundred rows. A transaction that writes several audited rows and does nothing outside the database may retry a deadlock: `DB::transaction($work, 3)` (#170).
+15. **Released migrations are frozen.** Once a migration is listed in `tests/Support/released-migrations.sha256`, never edit, move or remove it: production will not run it again. Change the schema with a new migration, and append its line to the list when it is released (`CONTRIBUTING.md`).
 
 ## Code layout
 
