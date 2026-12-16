@@ -9,7 +9,7 @@ use RuntimeException;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * One made-up log-in per access level and a made-up accepted version of
+     * The seven starter access groups with one made-up log-in in each, and a made-up accepted version of
      * each settings policy, so the register and work hours can be built up by
      * hand. DemoSeeder adds the made-up register, the Electricity Agreement
      * and work hours on request.

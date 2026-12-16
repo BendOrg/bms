@@ -1,5 +1,7 @@
 # No more dates of birth (#95)
 
+Where this stands (16 December 2026): Built. This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
+
 Short design, approved 13 December 2026.
 
 ## What we want and why

@@ -4,6 +4,11 @@ namespace Modules\Core\Settings;
 
 use RuntimeException;
 
+/**
+ * A rule value BMS needs is not in force: no accepted version of its policy covers the date, or the
+ * version has no value for it. BMS stops with this message and never falls back to a default; the page
+ * shows it with a pointer to Policies (bootstrap/app.php).
+ */
 class MissingPolicySetting extends RuntimeException
 {
     public static function inVersion(string $key, string $policyTitle, int $versionNumber): self

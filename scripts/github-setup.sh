@@ -136,6 +136,9 @@ BOARD_CACHE=$(gh api graphql --paginate -f query='query($o:String!,$n:Int!,$endC
 
 # phase "Title" milestone "module labels (comma)" extra-labels "summary"
 # then task lines on stdin: title|anchor|stretch|summary[|module label overriding the parent list]
+# Issues are found by their exact title, so never change a title here (the Core
+# phase's "Eight access levels" stays, though access groups replaced the levels):
+# a new title makes a second issue on the next run.
 phase() {
   local title="$1" ms="$2" mods="$3" extra="$4" summary="$5" labels parent n body line
   labels="type:phase,$mods"; [ -n "$extra" ] && labels="$labels,$extra"
@@ -182,9 +185,9 @@ Fixture test of 142 figures against the Oct 2026 quarter|electricity||Test the p
 T
 
 phase "Core" "$M1" "module:core" "" \
-"Log-ins, access levels, policy settings, the audit trail and backups: what every other module relies on." <<'T'
+"Log-ins, access groups, policy settings, the audit trail and backups: what every other module relies on." <<'T'
 Log-ins and bulk invitations|log-ins||Members log in; the Secretary can invite many people at once.
-Eight access levels|who-sees-what||The eight access levels and who sees what.
+Eight access levels|who-sees-what||Who sees what: access groups, which replaced the eight access levels.
 Dated policy settings|policy-settings-no-rules-in-the-code||Rules live in settings with effective dates, not in code.
 Audit trail with fingerprint chain, nightly check and fingerprint email|audit-trail-for-the-finance-team-and-the-external-auditor||Every change is recorded in a fingerprint chain, checked nightly, with the fingerprint emailed.
 Nightly backups|backups||Automatic nightly backups of the database.

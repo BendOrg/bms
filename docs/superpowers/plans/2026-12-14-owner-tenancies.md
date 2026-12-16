@@ -1,5 +1,7 @@
 # Owners Manage the Tenancies on Their Lot: Implementation Plan
 
+Where this stands (16 December 2026): Built. A plan records how the work was done; for what holds now, read the design it implements. This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A current owner of a lot can move tenants in (an email-first wizard), move them out, change a tenancy's managing agent and withdraw a tenant stay, each change logged on a "Changes by owners" list for the Admin Team.

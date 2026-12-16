@@ -22,6 +22,8 @@
 # Before migrating, the live release runs `artisan bms:backup`; no backup, no
 # deploy, and the site comes back up unchanged. If migrate then fails before any
 # migration is recorded, current goes back to the old release and the site up.
+# After `optimize`, the new release runs `artisan bms:check-config`; an unsafe
+# .env leaves the site in maintenance mode, with the reasons in the log tail.
 #
 # Layout under <app-root>, all links relative:
 #   releases/<token>/      one unpacked release each; newest 3 are kept
@@ -402,7 +404,7 @@ WARNING: public.pre-release-$stamp/.user.ini is no longer in use. If its PHP set
   # When this deploy took the site down from a working release, count the
   # migrations that have run first: if migrate then fails before any of them is
   # recorded, the old release still matches the schema and can come back.
-  local ok=0 migrated=0 ran_before="" ran_after="" can_return=0
+  local ok=0 migrated=0 unsafe=0 ran_before="" ran_after="" can_return=0
   rm -f "$rel"/bootstrap/cache/config.php "$rel"/bootstrap/cache/events.php "$rel"/bootstrap/cache/routes-*.php
   if [ "$took_down" = 1 ]; then
     can_return=1
@@ -412,7 +414,13 @@ WARNING: public.pre-release-$stamp/.user.ini is no longer in use. If its PHP set
     migrated=1
     if "$php_bin" "$rel/artisan" optimize >>"$log" 2>&1; then
       if [ -f "$rel/bootstrap/cache/config.php" ]; then chmod 600 "$rel/bootstrap/cache/config.php"; fi
-      if "$php_bin" "$rel/artisan" up >>"$log" 2>&1; then ok=1; fi
+      # An unsafe .env (debug on, APP_ENV not production or staging, ...) keeps
+      # the site down; the check lists what to fix in the log.
+      if "$php_bin" "$rel/artisan" bms:check-config --no-ansi >>"$log" 2>&1; then
+        if "$php_bin" "$rel/artisan" up >>"$log" 2>&1; then ok=1; fi
+      else
+        unsafe=1
+      fi
     fi
   fi
   if [ -f "$rel/bootstrap/cache/config.php" ]; then chmod 600 "$rel/bootstrap/cache/config.php"; fi
@@ -422,6 +430,10 @@ WARNING: public.pre-release-$stamp/.user.ini is no longer in use. If its PHP set
   if [ "$ok" = 1 ]; then
     say "deploy $token done"
     write_state "done $token$warnings"
+  elif [ "$unsafe" = 1 ] && [ -z "$old" ]; then
+    write_failed "$token" "bms:check-config found unsafe settings in .env (see the log lines); first deploy, so the site was never in maintenance mode"
+  elif [ "$unsafe" = 1 ]; then
+    write_failed "$token" "bms:check-config found unsafe settings in .env (see the log lines); fix .env, then artisan optimize and up; site left in maintenance on releases/$token"
   elif [ -z "$old" ]; then
     # First deploy: there was no earlier release, so nothing put the site
     # into maintenance, and it may now be serving errors.

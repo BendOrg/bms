@@ -54,6 +54,9 @@ case "$2" in
   migrate:fresh)
     if [ "${FAIL_SEED:-0}" = 1 ]; then echo "seed error"; exit 1; fi
     ;;
+  bms:check-config)
+    if [ "${FAIL_CHECK:-0}" = 1 ]; then echo "- APP_DEBUG is true"; exit 1; fi
+    ;;
   up) rm -f "$rel_dir/storage/framework/down" ;;
 esac
 if [ -n "${SELF_COPY:-}" ] && [ "$2" = down ]; then
@@ -224,7 +227,7 @@ expect "first: cached config is 600" "$(stat -c %a "$app/releases/$A/bootstrap/c
 check "first: lock file in storage/framework" test -e "$app/storage/framework/deploy.lock"
 check "first: no lock file in deploy-queue" test ! -e "$(q .lock)"
 expect "first: down skipped, then migrate, optimize, up on the new release" "$(calls)" \
-  "$A migrate --force;$A optimize;$A up;"
+  "$A migrate --force;$A optimize;$A bms:check-config --no-ansi;$A up;"
 check "first: down skip logged" logged "no current release yet, skipping down"
 expect "first: current" "$(current)" "releases/$A"
 expect "first: current resolves to the release" "$(readlink -f "$app/current")" "$app/releases/$A"
@@ -258,7 +261,7 @@ echo "--- 5. second deploy"
 deploy_ok "$B"
 expect "second: state" "$(cat "$(q state)")" "done $B"
 expect "second: down and a backup on the old release, then the new one migrates" "$(calls)" \
-  "$A down --retry=60;$A bms:backup;$B migrate:status --no-ansi;$B migrate --force;$B optimize;$B up;"
+  "$A down --retry=60;$A bms:backup;$B migrate:status --no-ansi;$B migrate --force;$B optimize;$B bms:check-config --no-ansi;$B up;"
 expect "second: current was still the old release at down" "$(cat "$CALLS.current-at-down")" "releases/$A"
 expect "second: current switched" "$(current)" "releases/$B"
 expect "second: public link unchanged" "$(readlink "$app/public")" "current/public"
@@ -286,7 +289,7 @@ release "$B"; request "$B"; FAIL_DOWN=1 run
 expect "down fails, already down: state" "$(cat "$(q state)")" "done $B"
 check "down fails, already down: logged" logged "already in maintenance mode: continuing"
 expect "down fails, already down: deploy went ahead" "$(calls)" \
-  "$A down --retry=60;$A bms:backup;$B migrate --force;$B optimize;$B up;"
+  "$A down --retry=60;$A bms:backup;$B migrate --force;$B optimize;$B bms:check-config --no-ansi;$B up;"
 expect "down fails, already down: current switched" "$(current)" "releases/$B"
 check "down fails, already down: site is up" test ! -e "$app/storage/framework/down"
 
@@ -460,7 +463,7 @@ mkdir -p "$app/storage/framework"; echo '{}' >"$app/storage/framework/down"
 echo kept >"$app/releases/$B/marker"
 run
 check "crash recovery: live release not unpacked again" test -e "$app/releases/$B/marker"
-expect "crash recovery: migrate, optimize, up and no down" "$(calls)" "$B migrate --force;$B optimize;$B up;"
+expect "crash recovery: migrate, optimize, up and no down" "$(calls)" "$B migrate --force;$B optimize;$B bms:check-config --no-ansi;$B up;"
 expect "crash recovery: state" "$(state1)" "done $B"
 expect "crash recovery: current" "$(current)" "releases/$B"
 check "crash recovery: site is up" test ! -e "$app/storage/framework/down"
@@ -739,7 +742,7 @@ mkdir -p "$app/storage/framework"; echo '{}' >"$app/storage/framework/down"
 release "$B"; request "$B"; FAIL_DOWN=1 FAIL_BACKUP_ON="$A" run
 expect "old release broken: state" "$(state1)" "done $B"
 expect "old release broken: the new release takes the backup" "$(calls)" \
-  "$A down --retry=60;$A bms:backup;$B bms:backup;$B migrate --force;$B optimize;$B up;"
+  "$A down --retry=60;$A bms:backup;$B bms:backup;$B migrate --force;$B optimize;$B bms:check-config --no-ansi;$B up;"
 
 new_app 22c
 deploy_ok "$A"; : >"$CALLS"
@@ -791,6 +794,18 @@ echo '{}' >"$app/storage/framework/down"
 release "$B"; request "$B"; FAIL_DOWN=1 FAIL_MIGRATE=1 run
 expect "already down, migrate fails: stays on the new release" "$(current)" "releases/$B"
 check "already down, migrate fails: still in maintenance" test -e "$app/storage/framework/down"
+
+echo "--- 24. unsafe .env"
+new_app 24
+deploy_ok "$A"; : >"$CALLS"
+release "$B"; request "$B"; FAIL_CHECK=1 run
+expect "unsafe .env: state" "$(state_head)" "failed $B"
+check "unsafe .env: says check-config" bash -c 'head -n1 "$1" | grep -q "bms:check-config found unsafe settings"' _ "$(q state)"
+check "unsafe .env: the problem is in the log tail" grep -q "APP_DEBUG is true" "$(q state)"
+expect "unsafe .env: up not called" "$(calls)" \
+  "$A down --retry=60;$A bms:backup;$B migrate:status --no-ansi;$B migrate --force;$B optimize;$B bms:check-config --no-ansi;"
+expect "unsafe .env: current is the new release" "$(current)" "releases/$B"
+check "unsafe .env: still in maintenance" test -e "$app/storage/framework/down"
 
 [ "$failures" -eq 0 ] || { echo "$failures check(s) failed" >&2; exit 1; }
 echo "All cron-deploy checks passed"

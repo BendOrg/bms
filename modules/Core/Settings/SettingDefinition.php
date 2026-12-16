@@ -6,8 +6,8 @@ use Closure;
 use InvalidArgumentException;
 
 /**
- * Describes a policy setting. It holds no value: values are dated lines in
- * the policy_settings table.
+ * Describes a policy setting. It holds no value: each version of the setting's policy holds one
+ * (policy_version_settings), and PolicySettings reads the one in force on a date.
  */
 final class SettingDefinition
 {

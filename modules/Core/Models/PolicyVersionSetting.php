@@ -9,6 +9,10 @@ use LogicException;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Concerns\RecordsAudit;
 
+/**
+ * The value of one setting in one policy version, kept as text and read through PolicySettings. Written
+ * once with its version and never changed: a new value means a new version.
+ */
 class PolicyVersionSetting extends Model
 {
     use RecordsAudit;

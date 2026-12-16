@@ -28,7 +28,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToGroup('web', RequireTwoStep::class);
         $middleware->appendToGroup('web', LeavingUserLimits::class);
         $middleware->appendToGroup('web', WelcomeFirst::class);
-        //
+        // Answer only to the host name in APP_URL, so a forged Host header cannot reach the links BMS builds
+        // from the request (#246). Laravel skips the check in the local environment and in tests. The
+        // proxies to believe come from config/trustedproxy.php, which trusts none unless .env names them.
+        $middleware->trustHosts(subdomains: false);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
