@@ -4,11 +4,7 @@
     <p class="text-sm text-bend-soft"><a href="/contacts">Contacts</a> › <a href="/contacts/{{ $contact->id }}">{{ $contact->name }}</a> › Edit</p>
     <x-page-heading>Edit {{ $contact->name }}</x-page-heading>
 
-    @if ($errors->any())
-        <x-flash warn>
-            <ul class="list-disc pl-5">@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul>
-        </x-flash>
-    @endif
+    <x-flash-messages />
 
     <x-card tone="teal" class="max-w-2xl">
         <form method="POST" action="/contacts/{{ $contact->id }}/edit" class="flex flex-col gap-4">

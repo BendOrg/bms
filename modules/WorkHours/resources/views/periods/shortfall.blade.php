@@ -13,6 +13,8 @@
         <button type="button" data-print class="cursor-pointer rounded-lg border border-bend-teal px-2.5 py-1 text-bend-teal-dark hover:bg-white print:hidden">Print</button>
     </p>
 
+    @include('workhours::periods._billed')
+
     @if (! $billingOn)
         <p class="max-w-3xl text-sm text-bend-soft">Billing is switched off, so there is nothing to invoice for this period.</p>
     @elseif ($lines === [])

@@ -15,7 +15,7 @@
         <x-flash>{{ session('status') }}</x-flash>
     @endif
     @if ($errors->any())
-        <x-flash warn>{{ $errors->first() }}</x-flash>
+        <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
     <p class="mt-4 mb-3 text-sm print:hidden"><button type="button" data-sections-toggle class="text-bend-teal underline">Open all</button></p>

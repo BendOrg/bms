@@ -4,11 +4,7 @@
     <p class="text-sm text-bend-soft"><a href="/contacts">Contacts</a> › Add a contact</p>
     <x-page-heading>Add a contact</x-page-heading>
 
-    @if ($errors->any())
-        <x-flash warn>
-            <ul class="list-disc pl-5">@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul>
-        </x-flash>
-    @endif
+    <x-flash-messages />
     @if (session('namesakes'))
         <x-flash warn>
             Someone with this name is already a contact:

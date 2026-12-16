@@ -258,7 +258,7 @@ it('puts the lock after the name of each group whose members must use two-step l
         $start = strpos($html, 'id="group-'.$key.'"');
         expect($start)->not->toBeFalse();
 
-        return substr($html, $start, strpos($html, '</h3>', $start) - $start);
+        return substr($html, $start, strpos($html, '</h2>', $start) - $start);
     };
 
     expect($card('auditors'))->toContain('Members must use two-step log-in')

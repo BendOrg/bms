@@ -29,6 +29,7 @@ class WorkHoursAbilities
             new AbilityDefinition('check-convenor-board-jobs', 'workhours', 'Check convenors\' board jobs', 'Check a board job that a convenor of its own group did.', true),
             new AbilityDefinition('view-any-board-photo', 'workhours', 'See every board photo', 'See the photo sent with any claimed board job.', false),
             new AbilityDefinition('view-wh-periods', 'workhours', 'See hours periods', 'See each period\'s hours, the shortfall list and possible doubles.', false),
+            new AbilityDefinition('bill-wh-periods', 'workhours', 'Mark periods billed', 'Mark an ended period billed once its invoices are entered, which stores the shortfall list and stops its figures changing, and withdraw that mark.', true),
             new AbilityDefinition('keep-doubles', 'workhours', 'Keep possible doubles', 'Mark possible double entries as looked at and kept.', true),
             new AbilityDefinition('view-wh-reports', 'workhours', 'See GM reports', 'See the work-hours reports for the general meeting.', false),
             new AbilityDefinition('view-exemptions', 'workhours', 'See exemptions', 'See who is exempt from work hours, and why.', false),

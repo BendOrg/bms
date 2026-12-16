@@ -271,3 +271,25 @@ it('refuses a period that is not one of the calendar\'s', function () {
 
     expect(fn () => (new PeriodFactsReader)->read($odd, $calendar))->toThrow(InvalidArgumentException::class);
 });
+
+it('keeps a withdrawn contact\'s stays, ownerships, exemptions and hours in past periods (#201)', function () {
+    $calendar = pfrCalendar();
+    $period = $calendar->containing(pfrDay('2026-08-01'));
+    $lot = Lot::factory()->create(['lot_no' => '9']);
+    $household = Household::factory()->create(['lot_id' => $lot->id]);
+    $former = pfrPerson('Former');
+    $owner = pfrPerson('Owner');
+    pfrStay($former, $household, 'tenant', '2020-01-01', '2026-10-01');
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $former->id, 'owned_from' => '2026-07-01', 'owned_to' => '2026-08-01']);
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $owner->id, 'owned_from' => '2026-08-01']);
+    Exemption::factory()->create(['contact_id' => $former->id, 'from_date' => '2026-07-01', 'to_date' => '2026-07-31', 'share' => 1, 'decision_ref' => 'Made-up']);
+    pfrEntry($former, Task::factory()->approved()->create(), '2026-08-10', 3);
+
+    $before = app(PeriodFactsReader::class)->read($period, $calendar);
+    $former->withdraw('Made-up: left long ago');
+    $after = app(PeriodFactsReader::class)->read($period, $calendar);
+
+    expect($after)->toEqual($before)
+        ->and($after->people)->toHaveKey($former->id)
+        ->and($after->hoursDone[$former->id])->toBe(3.0);
+});

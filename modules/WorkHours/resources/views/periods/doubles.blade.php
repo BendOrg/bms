@@ -11,7 +11,7 @@
         <x-flash>{{ session('status') }}</x-flash>
     @endif
     @if ($errors->any())
-        <x-flash warn>{{ $errors->first() }}</x-flash>
+        <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
     <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">

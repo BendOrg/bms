@@ -98,8 +98,8 @@
     </dl>
 
     @can('edit-register')
-        <p class="mt-2 border-t border-bend-line pt-2 text-sm text-bend-soft print:hidden">
+        <div class="mt-2 border-t border-bend-line pt-2 text-sm text-bend-soft print:hidden">
             More: @include('register::partials.withdraw', ['action' => "/register/lot-owners/{$owner->id}/withdraw", 'what' => 'this ownership'])
-        </p>
+        </div>
     @endcan
 </x-fold-card>

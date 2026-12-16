@@ -7,7 +7,7 @@
         <x-flash>{{ session('status') }}</x-flash>
     @endif
     @if ($errors->any())
-        <x-flash warn>{{ $errors->first() }}</x-flash>
+        <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
     <p class="mb-4 max-w-3xl text-sm text-bend-soft">The jobs you took from the <a href="/work-hours/board" class="font-semibold">job board</a>. When a job is done, claim it with the date you finished and the total hours.</p>
@@ -15,7 +15,7 @@
     @forelse ($jobs as $job)
         <x-card class="mb-4 max-w-3xl" padding="sm" :tone="$job->state === 'done' ? 'leaf' : 'teal'" id="job-{{ $job->id }}">
             <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <h3 class="text-lg font-semibold text-bend-teal-dark">{{ $job->task->name }}</h3>
+                <h2 class="text-lg font-semibold text-bend-teal-dark">{{ $job->task->name }}</h2>
                 @if ($job->state === 'taken')
                     <x-badge>Taken</x-badge>
                 @elseif ($job->state === 'claimed')
