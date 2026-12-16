@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use Faker\Generator;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Http;
 use Modules\Core\Http\Middleware\RequireTwoStep;
@@ -19,6 +20,11 @@ abstract class TestCase extends BaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // The same made-up data on every run of a test, so a test that fails on an unlucky
+        // name or number fails every time and can be fixed (#247). Faker draws from PHP's
+        // mt_rand, which this seeds for the factories and fake() alike.
+        $this->app->make(Generator::class)->seed(crc32(static::class.'::'.$this->name()));
 
         // Most tests are about something else, so they skip the two-step set-up redirect. A test about it calls enforceTwoStep().
         $this->withoutMiddleware(RequireTwoStep::class);
