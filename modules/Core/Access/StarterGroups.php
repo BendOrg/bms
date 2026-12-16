@@ -3,6 +3,7 @@
 namespace Modules\Core\Access;
 
 use Illuminate\Support\Facades\DB;
+use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
 
@@ -136,10 +137,10 @@ final class StarterGroups
         });
     }
 
-    /** All seven, or none of them. */
+    /** All seven, or none of them, as one batch of audit entries (#170). */
     public static function ensureAll(?Contact $by = null): void
     {
-        DB::transaction(function () use ($by) {
+        AuditTrail::batch(function () use ($by) {
             foreach (self::GROUPS as $key => $_) {
                 self::ensure($key, $by);
             }
