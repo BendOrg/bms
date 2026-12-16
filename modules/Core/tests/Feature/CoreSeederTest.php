@@ -9,7 +9,6 @@ use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
-use Modules\Core\Models\PolicySetting;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Seeders\CoreSeeder;
 use Modules\Core\Seeders\PolicySeeding;
@@ -47,7 +46,6 @@ it('seeds an accepted version of each settings policy, and leaves the register a
 
     expect(Contact::count())->toBe(7);
     expect(Lot::count())->toBe(0);
-    expect(PolicySetting::count())->toBe(0);
     expect(Project::count())->toBe(0);
 
     foreach (['bms-application', 'work-contributions'] as $key) {
