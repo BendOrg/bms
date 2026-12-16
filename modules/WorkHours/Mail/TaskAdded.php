@@ -6,12 +6,13 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use Modules\Core\Mail\GreetsRecipient;
 use Modules\WorkHours\Models\Task;
 
 /** Tells a convenor that someone added a task to their group's list, or posted a job on its job board. */
 class TaskAdded extends Mailable
 {
-    use SerializesModels;
+    use GreetsRecipient, SerializesModels;
 
     public function __construct(public Task $task)
     {
@@ -26,6 +27,7 @@ class TaskAdded extends Mailable
     public function content(): Content
     {
         return new Content(markdown: 'workhours::mail.task-added', with: [
+            'name' => $this->recipientName(),
             'taskName' => $this->task->name,
             'group' => $this->task->project->group->label(),
             'project' => $this->task->project->name,
