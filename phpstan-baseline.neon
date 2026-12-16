@@ -1,0 +1,2233 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: modules/Core/Console/FinishRemovals.php
+
+		-
+			message: '#^Parameter \#2 \$statedAt of method Modules\\Core\\Privacy\\PersonalDataRegistry\:\:billsStatementStands\(\) expects DateTimeInterface\|null, string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: modules/Core/Console/FinishRemovals.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Core/Console/FirstLogin.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 6
+			path: modules/Core/Console/MakeSystemAdmin.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: modules/Core/Console/MakeSystemAdmin.php
+
+		-
+			message: '#^Cannot call method label\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/Core/Console/MakeSystemAdmin.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\Contact\:\:\$login \(string\) does not accept Modules\\Core\\Access\\LoginKind\:\:SystemAdmin\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: modules/Core/Console/MakeSystemAdmin.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 3
+			path: modules/Core/Console/ResetTwoStepCommand.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>login" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: modules/Core/Contacts/LoginEmailRule.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\AccessGroup\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: modules/Core/Http/Controllers/AccessGroupController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$list_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Core/Http/Controllers/AccessGroupController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>label" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: modules/Core/Http/Controllers/AccessGroupController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\AccessGroup\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Core/Http/Controllers/AccessGroupMemberController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: modules/Core/Http/Controllers/AccessGroupMemberController.php
+
+		-
+			message: '#^Call to function in_array\(\) with arguments string, array\{Modules\\Core\\Access\\LoginKind\:\:User, Modules\\Core\\Access\\LoginKind\:\:SystemAdmin\} and true will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: modules/Core/Http/Controllers/AccessGroupMemberController.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 1
+			path: modules/Core/Http/Controllers/AccessGroupMemberController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\AuditEntry\:\:\$current_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Core/Http/Controllers/AuditTrailController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\LazyCollection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:each\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: mixed, Closure\(Modules\\Core\\Models\\AuditEntry\)\: void given\.$#'
+			identifier: argument.type
+			count: 1
+			path: modules/Core/Http/Controllers/AuditTrailController.php
+
+		-
+			message: '#^Parameter \#2 \$statedAt of method Modules\\Core\\Privacy\\PersonalDataRegistry\:\:needsBillsStatement\(\) expects DateTimeInterface\|null, string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: modules/Core/Http/Controllers/RemovalController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Core/Logins/ChangeLoginEmail.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: modules/Core/Logins/InviteUser.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\Contact\:\:\$login \(string\) does not accept Modules\\Core\\Access\\LoginKind\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: modules/Core/Logins/InviteUser.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Core/Logins/LoginEmailChange.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Logins/Reauthenticate.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Core/Logins/SendForgotLink.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\AccessGroup\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Core/Models/AccessGroup.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 5
+			path: modules/Core/Models/AccessGroup.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Core\\Models\\AccessGroup\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Models/AccessGroup.php
+
+		-
+			message: '#^Method Modules\\Core\\Models\\AccessGroup\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Core\\Models\\AccessGroup\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Core/Models/AccessGroup.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\AccessGroup\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Core/Models/AccessGroup.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Core\\Models\\AccessGroupAbility\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Models/AccessGroupAbility.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Core\\Models\\AccessGroupAbility\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Models/AccessGroupAbility.php
+
+		-
+			message: '#^Method Modules\\Core\\Models\\AccessGroupAbility\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Core\\Models\\AccessGroupAbility\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Core/Models/AccessGroupAbility.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\AccessGroupAbility\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Core/Models/AccessGroupAbility.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>label" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: modules/Core/Models/AccessGroupAbility.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: modules/Core/Models/AccessGroupAbility.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Core\\Models\\AccessGroupMember\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Models/AccessGroupMember.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Core\\Models\\AccessGroupMember\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Models/AccessGroupMember.php
+
+		-
+			message: '#^Method Modules\\Core\\Models\\AccessGroupMember\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Core\\Models\\AccessGroupMember\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Core/Models/AccessGroupMember.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\AccessGroupMember\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Core/Models/AccessGroupMember.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: modules/Core/Models/AccessGroupMember.php
+
+		-
+			message: '#^Method Modules\\Core\\Models\\AuditEntry\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Core\\Models\\AuditEntry\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Core/Models/AuditEntry.php
+
+		-
+			message: '#^Method Modules\\Core\\Models\\AuditPersonal\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Core\\Models\\AuditPersonal\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Core/Models/AuditPersonal.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: modules/Core/Models/Contact.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Core\\Models\\Contact\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Models/Contact.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: modules/Core/Models/Contact.php
+
+		-
+			message: '#^Cannot call method label\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/Core/Models/Contact.php
+
+		-
+			message: '#^Method Modules\\Core\\Models\\Contact\:\:mailTo\(\) should return Illuminate\\Database\\Eloquent\\Collection\<int, Modules\\Core\\Models\\Contact\> but returns Illuminate\\Database\\Eloquent\\Collection\<int, \$this\(Modules\\Core\\Models\\Contact\)\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Core/Models/Contact.php
+
+		-
+			message: '#^Method Modules\\Core\\Models\\Contact\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Core\\Models\\Contact\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Core/Models/Contact.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\Contact\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Core/Models/Contact.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\Contact\:\:\$login \(string\) does not accept Modules\\Core\\Access\\LoginKind\:\:None\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: modules/Core/Models/Contact.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between string and Modules\\Core\\Access\\LoginKind\:\:None will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 2
+			path: modules/Core/Models/Contact.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and Modules\\Core\\Access\\LoginKind\:\:LeavingUser will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: modules/Core/Models/Contact.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and Modules\\Core\\Access\\LoginKind\:\:SystemAdmin will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: modules/Core/Models/Contact.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Core\\Models\\IpBlock\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Models/IpBlock.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Core\\Models\\IpBlock\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Models/IpBlock.php
+
+		-
+			message: '#^Method Modules\\Core\\Models\\IpBlock\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Core\\Models\\IpBlock\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Core/Models/IpBlock.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\IpBlock\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Core/Models/IpBlock.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Core\\Models\\ModuleSwitch\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Models/ModuleSwitch.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Core\\Models\\ModuleSwitch\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Models/ModuleSwitch.php
+
+		-
+			message: '#^Method Modules\\Core\\Models\\ModuleSwitch\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Core\\Models\\ModuleSwitch\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Core/Models/ModuleSwitch.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\ModuleSwitch\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Core/Models/ModuleSwitch.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Core\\Models\\Policy\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Models/Policy.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Core\\Models\\Policy\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Models/Policy.php
+
+		-
+			message: '#^Method Modules\\Core\\Models\\Policy\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Core\\Models\\Policy\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Core/Models/Policy.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\Policy\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Core/Models/Policy.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$key\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Core/Models/PolicyVersion.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Core\\Models\\PolicyVersion\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Models/PolicyVersion.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Core\\Models\\PolicyVersion\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Models/PolicyVersion.php
+
+		-
+			message: '#^Method Modules\\Core\\Models\\PolicyVersion\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Core\\Models\\PolicyVersion\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Core/Models/PolicyVersion.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\PolicyVersion\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Core/Models/PolicyVersion.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>key" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: modules/Core/Models/PolicyVersion.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Core\\Models\\PolicyVersionSetting\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Models/PolicyVersionSetting.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Core\\Models\\PolicyVersionSetting\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Models/PolicyVersionSetting.php
+
+		-
+			message: '#^Method Modules\\Core\\Models\\PolicyVersionSetting\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Core\\Models\\PolicyVersionSetting\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Core/Models/PolicyVersionSetting.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\PolicyVersionSetting\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Core/Models/PolicyVersionSetting.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Core\\Models\\RemovalRequest\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Models/RemovalRequest.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Core\\Models\\RemovalRequest\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Models/RemovalRequest.php
+
+		-
+			message: '#^Method Modules\\Core\\Models\\RemovalRequest\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Core\\Models\\RemovalRequest\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Core/Models/RemovalRequest.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\RemovalRequest\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Core/Models/RemovalRequest.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:withdraw\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: modules/Core/Models/TwoStepLogin.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Core\\Models\\TwoStepLogin\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Models/TwoStepLogin.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Core\\Models\\TwoStepLogin\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Models/TwoStepLogin.php
+
+		-
+			message: '#^Method Modules\\Core\\Models\\TwoStepLogin\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Core\\Models\\TwoStepLogin\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Core/Models/TwoStepLogin.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\TwoStepLogin\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Core/Models/TwoStepLogin.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$contact_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Core/Models/TwoStepRecoveryCode.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:codesLeft\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: modules/Core/Models/TwoStepRecoveryCode.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Core\\Models\\TwoStepRecoveryCode\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Models/TwoStepRecoveryCode.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Core\\Models\\TwoStepRecoveryCode\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Core/Models/TwoStepRecoveryCode.php
+
+		-
+			message: '#^Method Modules\\Core\\Models\\TwoStepRecoveryCode\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Core\\Models\\TwoStepRecoveryCode\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Core/Models/TwoStepRecoveryCode.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\TwoStepRecoveryCode\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Core/Models/TwoStepRecoveryCode.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: modules/Core/Policies/PolicyDrafts.php
+
+		-
+			message: '#^Parameter \#1 \$policy of method Modules\\Core\\Policies\\PolicyDrafts\:\:wholeDraftProblem\(\) expects Modules\\Core\\Models\\Policy, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: modules/Core/Policies/PolicyDrafts.php
+
+		-
+			message: '#^Parameter \#1 \$policy of static method Modules\\Core\\Policies\\PolicyDrafts\:\:mayStartInPast\(\) expects Modules\\Core\\Models\\Policy, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: modules/Core/Policies/PolicyDrafts.php
+
+		-
+			message: '#^Method Modules\\Core\\Policies\\PolicyLookup\:\:version\(\) should return Modules\\Core\\Models\\PolicyVersion but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Core/Policies/PolicyLookup.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: modules/Core/Privacy/Removals.php
+
+		-
+			message: '#^Cannot call method label\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/Core/Privacy/Removals.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\Contact\:\:\$login \(string\) does not accept Modules\\Core\\Access\\LoginKind\:\:None\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: modules/Core/Privacy/Removals.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between string and Modules\\Core\\Access\\LoginKind\:\:None will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: modules/Core/Privacy/Removals.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$title\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Core/Settings/VersionValues.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:withdraw\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: modules/Core/TwoStep/RecoveryCodes.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 3
+			path: modules/Core/TwoStep/ResetTwoStep.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: modules/Core/TwoStep/ResetTwoStep.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Core/TwoStep/SetUpTwoStep.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Register\\Models\\Occupancy\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Register/Access/RegisterAbilities.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: modules/Register/Console/Leavers.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: modules/Register/Console/Leavers.php
+
+		-
+			message: '#^Cannot call method label\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/Register/Console/Leavers.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/Register/Console/Leavers.php
+
+		-
+			message: '#^Cannot call method toImmutable\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/Register/Console/Leavers.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\Contact\:\:\$login \(string\) does not accept Modules\\Core\\Access\\LoginKind\:\:LeavingUser\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: modules/Register/Console/Leavers.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and Modules\\Core\\Access\\LoginKind\:\:LeavingUser will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: modules/Register/Console/Leavers.php
+
+		-
+			message: '#^Parameter \#1 \$from of static method Modules\\Register\\Contacts\\Connection\:\:span\(\) expects Carbon\\CarbonInterface, string given\.$#'
+			identifier: argument.type
+			count: 3
+			path: modules/Register/Contacts/Connection.php
+
+		-
+			message: '#^Parameter \#2 \$to of static method Modules\\Register\\Contacts\\Connection\:\:span\(\) expects Carbon\\CarbonInterface\|null, string\|null given\.$#'
+			identifier: argument.type
+			count: 2
+			path: modules/Register/Contacts/Connection.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\Contact\:\:\$login \(string\) does not accept Modules\\Core\\Access\\LoginKind\:\:None\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: modules/Register/Http/Controllers/AddContactsController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 4
+			path: modules/Register/Http/Controllers/CarerLinkController.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/Register/Http/Controllers/CarerLinkController.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/Register/Http/Controllers/CarerLinkController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 6
+			path: modules/Register/Http/Controllers/ContactController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Modules\\Core\\Models\\Contact\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: modules/Register/Http/Controllers/ContactController.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\Contact\:\:\$login \(string\) does not accept Modules\\Core\\Access\\LoginKind\:\:None\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: modules/Register/Http/Controllers/ContactController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 9
+			path: modules/Register/Http/Controllers/ContactLoginController.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: modules/Register/Http/Controllers/ContactLoginController.php
+
+		-
+			message: '#^Cannot call method label\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: modules/Register/Http/Controllers/ContactLoginController.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/Register/Http/Controllers/ContactLoginController.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\Contact\:\:\$login \(string\) does not accept Modules\\Core\\Access\\LoginKind\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: modules/Register/Http/Controllers/ContactLoginController.php
+
+		-
+			message: '#^Result of && is always false\.$#'
+			identifier: booleanAnd.alwaysFalse
+			count: 1
+			path: modules/Register/Http/Controllers/ContactLoginController.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between Modules\\Core\\Access\\LoginKind and string will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: modules/Register/Http/Controllers/ContactLoginController.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and Modules\\Core\\Access\\LoginKind\:\:LeavingUser will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: modules/Register/Http/Controllers/ContactLoginController.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and Modules\\Core\\Access\\LoginKind\:\:SystemAdmin will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: modules/Register/Http/Controllers/ContactLoginController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 3
+			path: modules/Register/Http/Controllers/GroupController.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/Register/Http/Controllers/HouseholdAgentController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$title\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Register/Http/Controllers/HouseholdController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: modules/Register/Http/Controllers/HouseholdController.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/Register/Http/Controllers/LotController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Register\\Models\\Lot\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Register/Http/Controllers/MyDetailsController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Support\\Collection\<int, Modules\\Register\\Models\\Household\>\:\:load\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: modules/Register/Http/Controllers/MyDetailsController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 3
+			path: modules/Register/Http/Controllers/OccupancyController.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/Register/Http/Controllers/OccupancyController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 4
+			path: modules/Register/Http/Controllers/OwnerTenancyController.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/Register/Http/Controllers/OwnerTenancyController.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 3
+			path: modules/Register/Http/Controllers/OwnerTenancyController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>owned_from" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: modules/Register/Http/Controllers/OwnerTenancyController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Register/Http/Controllers/OwnershipController.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: modules/Register/Http/Controllers/OwnershipController.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: modules/Register/Http/Controllers/OwnershipController.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\Contact\:\:\$login \(string\) does not accept Modules\\Core\\Access\\LoginKind\:\:None\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: modules/Register/Http/Controllers/OwnershipController.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/Register/Http/Controllers/ResidentsCsvController.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/Register/Http/Controllers/SelfMoveOutController.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: modules/Register/Http/Controllers/StayController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$lot_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Register/Http/Controllers/WithdrawController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$policy\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Register/Http/Controllers/WithdrawController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Register/Http/Controllers/WithdrawController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Register\\Models\\CarerLink\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Register/Models/CarerLink.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\:\:current\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: modules/Register/Models/CarerLink.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Register\\Models\\CarerLink\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/CarerLink.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Register\\Models\\CarerLink\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/CarerLink.php
+
+		-
+			message: '#^Cannot call method lt\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/Register/Models/CarerLink.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: modules/Register/Models/CarerLink.php
+
+		-
+			message: '#^Method Modules\\Register\\Models\\CarerLink\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Register\\Models\\CarerLink\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Register/Models/CarerLink.php
+
+		-
+			message: '#^Property Modules\\Register\\Models\\CarerLink\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Register/Models/CarerLink.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Register\\Models\\CurrencyChoice\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/CurrencyChoice.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Register\\Models\\CurrencyChoice\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/CurrencyChoice.php
+
+		-
+			message: '#^Method Modules\\Register\\Models\\CurrencyChoice\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Register\\Models\\CurrencyChoice\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Register/Models/CurrencyChoice.php
+
+		-
+			message: '#^Property Modules\\Register\\Models\\CurrencyChoice\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Register/Models/CurrencyChoice.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Register\\Models\\ElectricityAgreement\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/ElectricityAgreement.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Register\\Models\\ElectricityAgreement\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/ElectricityAgreement.php
+
+		-
+			message: '#^Method Modules\\Register\\Models\\ElectricityAgreement\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Register\\Models\\ElectricityAgreement\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Register/Models/ElectricityAgreement.php
+
+		-
+			message: '#^Property Modules\\Register\\Models\\ElectricityAgreement\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Register/Models/ElectricityAgreement.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Register\\Models\\FinalAccount\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/FinalAccount.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Register\\Models\\FinalAccount\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/FinalAccount.php
+
+		-
+			message: '#^Method Modules\\Register\\Models\\FinalAccount\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Register\\Models\\FinalAccount\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Register/Models/FinalAccount.php
+
+		-
+			message: '#^Property Modules\\Register\\Models\\FinalAccount\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Register/Models/FinalAccount.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Register\\Models\\Group\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/Group.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Register\\Models\\Group\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/Group.php
+
+		-
+			message: '#^Method Modules\\Register\\Models\\Group\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Register\\Models\\Group\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Register/Models/Group.php
+
+		-
+			message: '#^Property Modules\\Register\\Models\\Group\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Register/Models/Group.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Register\\Models\\GroupMembership\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/GroupMembership.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Register\\Models\\GroupMembership\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/GroupMembership.php
+
+		-
+			message: '#^Method Modules\\Register\\Models\\GroupMembership\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Register\\Models\\GroupMembership\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Register/Models/GroupMembership.php
+
+		-
+			message: '#^Property Modules\\Register\\Models\\GroupMembership\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Register/Models/GroupMembership.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Register\\Models\\Household\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/Household.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Register\\Models\\Household\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/Household.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: modules/Register/Models/Household.php
+
+		-
+			message: '#^Method Modules\\Register\\Models\\Household\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Register\\Models\\Household\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Register/Models/Household.php
+
+		-
+			message: '#^Property Modules\\Register\\Models\\Household\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Register/Models/Household.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Register\\Models\\HouseholdAgent\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/HouseholdAgent.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Register\\Models\\HouseholdAgent\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/HouseholdAgent.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/Register/Models/HouseholdAgent.php
+
+		-
+			message: '#^Method Modules\\Register\\Models\\HouseholdAgent\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Register\\Models\\HouseholdAgent\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Register/Models/HouseholdAgent.php
+
+		-
+			message: '#^Property Modules\\Register\\Models\\HouseholdAgent\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Register/Models/HouseholdAgent.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Register\\Models\\Lot\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/Lot.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Register\\Models\\Lot\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/Lot.php
+
+		-
+			message: '#^Method Modules\\Register\\Models\\Lot\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Register\\Models\\Lot\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Register/Models/Lot.php
+
+		-
+			message: '#^Property Modules\\Register\\Models\\Lot\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Register/Models/Lot.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Register\\Models\\LotOwner\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: modules/Register/Models/LotOwner.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Register\\Models\\LotOwner\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/LotOwner.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Register\\Models\\LotOwner\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/LotOwner.php
+
+		-
+			message: '#^Cannot call method lt\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/Register/Models/LotOwner.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 4
+			path: modules/Register/Models/LotOwner.php
+
+		-
+			message: '#^Method Modules\\Register\\Models\\LotOwner\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Register\\Models\\LotOwner\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Register/Models/LotOwner.php
+
+		-
+			message: '#^Property Modules\\Register\\Models\\LotOwner\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Register/Models/LotOwner.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Register\\Models\\Occupancy\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Register/Models/Occupancy.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Register\\Models\\Occupancy\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/Occupancy.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Register\\Models\\Occupancy\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/Occupancy.php
+
+		-
+			message: '#^Cannot call method lt\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/Register/Models/Occupancy.php
+
+		-
+			message: '#^Cannot call method toImmutable\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: modules/Register/Models/Occupancy.php
+
+		-
+			message: '#^Method Modules\\Register\\Models\\Occupancy\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Register\\Models\\Occupancy\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Register/Models/Occupancy.php
+
+		-
+			message: '#^Property Modules\\Register\\Models\\Occupancy\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Register/Models/Occupancy.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Register\\Models\\OwnerChange\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/OwnerChange.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Register\\Models\\OwnerChange\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/OwnerChange.php
+
+		-
+			message: '#^Method Modules\\Register\\Models\\OwnerChange\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Register\\Models\\OwnerChange\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Register/Models/OwnerChange.php
+
+		-
+			message: '#^Property Modules\\Register\\Models\\OwnerChange\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Register/Models/OwnerChange.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Register\\Models\\PolicySignature\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/PolicySignature.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Register\\Models\\PolicySignature\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/Register/Models/PolicySignature.php
+
+		-
+			message: '#^Method Modules\\Register\\Models\\PolicySignature\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Register\\Models\\PolicySignature\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Register/Models/PolicySignature.php
+
+		-
+			message: '#^Property Modules\\Register\\Models\\PolicySignature\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/Register/Models/PolicySignature.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Register/Privacy/RegisterPersonalData.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Register\\Models\\Household\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Register/Register/Agencies.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/Register/Register/Agencies.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\Contact\:\:\$login \(string\) does not accept Modules\\Core\\Access\\LoginKind\:\:None\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: modules/Register/Register/Agencies.php
+
+		-
+			message: '#^Method Modules\\Register\\Register\\LotOverview\:\:rows\(\) should return Illuminate\\Support\\Collection\<int, array\{lot\: Modules\\Register\\Models\\Lot, owners\: Illuminate\\Support\\Collection, households\: Illuminate\\Support\\Collection\<int, array\{household\: Modules\\Register\\Models\\Household, residents\: Illuminate\\Support\\Collection, agreement\: bool\}\>, agreements_signed\: int\}\> but returns Illuminate\\Support\\Collection\<int, array\{lot\: Modules\\Register\\Models\\Lot, owners\: Illuminate\\Support\\Collection\<\(int\|string\), mixed\>, households\: Illuminate\\Support\\Collection\<int, array\{household\: Modules\\Register\\Models\\Household, residents\: Illuminate\\Support\\Collection\<\(int\|string\), mixed\>, agreement\: bool\}\>, agreements_signed\: int\}\>\.$#'
+			identifier: return.type
+			count: 2
+			path: modules/Register/Register/LotOverview.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Collection\<int, Modules\\Core\\Models\\Contact\>\|Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Register/Register/Moves.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 4
+			path: modules/Register/Register/Moves.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 3
+			path: modules/Register/Register/Moves.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\Contact\:\:\$login \(string\) does not accept Modules\\Core\\Access\\LoginKind\:\:None\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: modules/Register/Register/Moves.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 8
+			path: modules/Register/Register/OwnerTenancies.php
+
+		-
+			message: '#^Method Modules\\Register\\Register\\PolicySignatures\:\:everyone\(\) should return Illuminate\\Support\\Collection\<int, array\{contact_id\: int, household_id\: int\|null\}\> but returns Illuminate\\Support\\Collection\<int, array\{contact_id\: int, household_id\: null\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Register/Register/PolicySignatures.php
+
+		-
+			message: '#^Method Modules\\Register\\Register\\PolicySignatures\:\:firstElectricityVersion\(\) should return Modules\\Core\\Models\\PolicyVersion but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Register/Register/PolicySignatures.php
+
+		-
+			message: '#^Method Modules\\Register\\Register\\PolicySignatures\:\:invoiceRecipients\(\) should return Illuminate\\Support\\Collection\<int, array\{contact_id\: int, household_id\: int\|null\}\> but returns Illuminate\\Support\\Collection\<int, array\{contact_id\: int, household_id\: int\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Register/Register/PolicySignatures.php
+
+		-
+			message: '#^Method Modules\\Register\\Register\\WhoLivesWhere\:\:ownersByLot\(\) should return Illuminate\\Support\\Collection\<int, Illuminate\\Support\\Collection\<int, Modules\\Register\\Models\\LotOwner\>\> but returns Illuminate\\Database\\Eloquent\\Collection\<\(int\|string\), Illuminate\\Database\\Eloquent\\Collection\<int, Modules\\Register\\Models\\LotOwner\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Register/Register/WhoLivesWhere.php
+
+		-
+			message: '#^Method Modules\\Register\\Register\\WhoLivesWhere\:\:residentsByHousehold\(\) should return Illuminate\\Support\\Collection\<int, Illuminate\\Support\\Collection\<int, Modules\\Register\\Models\\Occupancy\>\> but returns Illuminate\\Database\\Eloquent\\Collection\<\(int\|string\), Illuminate\\Database\\Eloquent\\Collection\<int, Modules\\Register\\Models\\Occupancy\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/Register/Register/WhoLivesWhere.php
+
+		-
+			message: '#^Property Modules\\Core\\Models\\Contact\:\:\$login \(string\) does not accept Modules\\Core\\Access\\LoginKind\:\:None\.$#'
+			identifier: assign.propertyType
+			count: 2
+			path: modules/Register/Seeders/RegisterSeeder.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/Register/database/factories/PolicySignatureFactory.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: modules/Register/database/factories/PolicySignatureFactory.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$is_board\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Access/WorkHoursAbilities.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$project\.$#'
+			identifier: property.notFound
+			count: 3
+			path: modules/WorkHours/Access/WorkHoursAbilities.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Register\\Models\\Group\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Access/WorkHoursAbilities.php
+
+		-
+			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\Entry\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Access/WorkHoursAbilities.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$added_by\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Board/BoardJobs.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$approved_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Board/BoardJobs.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$approved_by\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Board/BoardJobs.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$project\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Board/BoardJobs.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Board/BoardJobs.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: modules/WorkHours/Board/BoardJobs.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Register\\Models\\Group\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Board/BoardJobs.php
+
+		-
+			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\BoardJob\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Board/BoardJobs.php
+
+		-
+			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\Entry\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: modules/WorkHours/Board/BoardJobs.php
+
+		-
+			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\Project\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Board/BoardJobs.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:withdraw\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: modules/WorkHours/Board/BoardJobs.php
+
+		-
+			message: '#^Parameter \#1 \$task of method Modules\\WorkHours\\Tasks\\TaskNotifier\:\:added\(\) expects Modules\\WorkHours\\Models\\Task, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: modules/WorkHours/Board/BoardJobs.php
+
+		-
+			message: '#^Property Modules\\WorkHours\\Board\\BoardJobs\:\:\$settings is never read, only written\.$#'
+			identifier: property.onlyWritten
+			count: 1
+			path: modules/WorkHours/Board/BoardJobs.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$ref\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Entries/DoubleCheck.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: modules/WorkHours/Entries/DoubleCheck.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$completed_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Entries/RecordEntry.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$group\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Entries/RecordEntry.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: modules/WorkHours/Entries/RecordEntry.php
+
+		-
+			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\PaperSheet\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Entries/RecordEntry.php
+
+		-
+			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\Project\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Entries/RecordEntry.php
+
+		-
+			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\Task\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Entries/RecordEntry.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: modules/WorkHours/Entries/RecordEntry.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between Carbon\\CarbonImmutable\|null and false will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: modules/WorkHours/Entries/RecordEntry.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$approved_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Http/Controllers/BoardController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: modules/WorkHours/Http/Controllers/BoardController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Http/Controllers/BoardController.php
+
+		-
+			message: '#^Method Modules\\WorkHours\\Http\\Controllers\\BoardController\:\:where\(\) should return array\{Modules\\Register\\Models\\Group, Modules\\WorkHours\\Models\\Project\|null\} but returns array\{Illuminate\\Database\\Eloquent\\Model\|null, Modules\\WorkHours\\Models\\Project\}\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/WorkHours/Http/Controllers/BoardController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\Exemption\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Http/Controllers/ExemptionController.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: modules/WorkHours/Http/Controllers/ExemptionController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: modules/WorkHours/Http/Controllers/MyHoursController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$group\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Http/Controllers/PaperSheetController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Http/Controllers/PaperSheetController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Http/Controllers/PaperSheetController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\Entry\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Http/Controllers/PaperSheetController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\PaperSheet\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 3
+			path: modules/WorkHours/Http/Controllers/PaperSheetController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Relations\\HasMany\:\:open\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: modules/WorkHours/Http/Controllers/PaperSheetController.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/WorkHours/Http/Controllers/PaperSheetController.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/WorkHours/Http/Controllers/PaperSheetController.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/WorkHours/Http/Controllers/PeriodBillController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Register\\Models\\Group\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Http/Controllers/ProjectController.php
+
+		-
+			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\Project\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Http/Controllers/ProjectController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Relations\\HasMany\:\:open\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: modules/WorkHours/Http/Controllers/RecordController.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/WorkHours/Http/Controllers/RecordController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$group\.$#'
+			identifier: property.notFound
+			count: 2
+			path: modules/WorkHours/Http/Controllers/TaskListController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Relations\\HasMany\:\:open\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: modules/WorkHours/Http/Controllers/TaskListController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$hours\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Mail/BoardJobClaimed.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 3
+			path: modules/WorkHours/Mail/BoardJobClaimed.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$project\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Mail/BoardJobClaimed.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$work_date\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Mail/BoardJobClaimed.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: modules/WorkHours/Mail/BoardJobClaimed.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$group\.$#'
+			identifier: property.notFound
+			count: 2
+			path: modules/WorkHours/Mail/TaskAdded.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Mail/TaskAdded.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: modules/WorkHours/Mail/TaskAdded.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: modules/WorkHours/Mail/TaskAdded.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$group\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Mail/TaskDeclined.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Mail/TaskDeclined.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: modules/WorkHours/Mail/TaskDeclined.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<\(int\|string\),Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\|string\)\: mixed, Closure\(Modules\\Core\\Models\\Contact\)\: mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: modules/WorkHours/Mail/TaskDeclined.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Modules\\Core\\Models\\Contact\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: modules/WorkHours/Mail/TaskDeclined.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$hours\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Models/BoardJob.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\WorkHours\\Models\\BoardJob\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/WorkHours/Models/BoardJob.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\WorkHours\\Models\\BoardJob\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/WorkHours/Models/BoardJob.php
+
+		-
+			message: '#^Method Modules\\WorkHours\\Models\\BoardJob\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\WorkHours\\Models\\BoardJob\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/WorkHours/Models/BoardJob.php
+
+		-
+			message: '#^Property Modules\\WorkHours\\Models\\BoardJob\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/WorkHours/Models/BoardJob.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\WorkHours\\Models\\Entry\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/WorkHours/Models/Entry.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\WorkHours\\Models\\Entry\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/WorkHours/Models/Entry.php
+
+		-
+			message: '#^Method Modules\\WorkHours\\Models\\Entry\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\WorkHours\\Models\\Entry\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/WorkHours/Models/Entry.php
+
+		-
+			message: '#^Property Modules\\WorkHours\\Models\\Entry\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/WorkHours/Models/Entry.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\WorkHours\\Models\\Exemption\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/WorkHours/Models/Exemption.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\WorkHours\\Models\\Exemption\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/WorkHours/Models/Exemption.php
+
+		-
+			message: '#^Method Modules\\WorkHours\\Models\\Exemption\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\WorkHours\\Models\\Exemption\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/WorkHours/Models/Exemption.php
+
+		-
+			message: '#^Property Modules\\WorkHours\\Models\\Exemption\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/WorkHours/Models/Exemption.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\WorkHours\\Models\\PaperSheet\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/WorkHours/Models/PaperSheet.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\WorkHours\\Models\\PaperSheet\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/WorkHours/Models/PaperSheet.php
+
+		-
+			message: '#^Method Modules\\WorkHours\\Models\\PaperSheet\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\WorkHours\\Models\\PaperSheet\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/WorkHours/Models/PaperSheet.php
+
+		-
+			message: '#^Property Modules\\WorkHours\\Models\\PaperSheet\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/WorkHours/Models/PaperSheet.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\WorkHours\\Models\\PeriodBill\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/WorkHours/Models/PeriodBill.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\WorkHours\\Models\\PeriodBill\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/WorkHours/Models/PeriodBill.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: modules/WorkHours/Models/PeriodBill.php
+
+		-
+			message: '#^Method Modules\\WorkHours\\Models\\PeriodBill\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\WorkHours\\Models\\PeriodBill\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/WorkHours/Models/PeriodBill.php
+
+		-
+			message: '#^Property Modules\\WorkHours\\Models\\PeriodBill\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/WorkHours/Models/PeriodBill.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type string\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: modules/WorkHours/Models/PeriodBill.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\WorkHours\\Models\\PeriodBillLine\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/WorkHours/Models/PeriodBillLine.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\WorkHours\\Models\\PeriodBillLine\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/WorkHours/Models/PeriodBillLine.php
+
+		-
+			message: '#^Method Modules\\WorkHours\\Models\\PeriodBillLine\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\WorkHours\\Models\\PeriodBillLine\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/WorkHours/Models/PeriodBillLine.php
+
+		-
+			message: '#^Property Modules\\WorkHours\\Models\\PeriodBillLine\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/WorkHours/Models/PeriodBillLine.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\WorkHours\\Models\\Project\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/WorkHours/Models/Project.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\WorkHours\\Models\\Project\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/WorkHours/Models/Project.php
+
+		-
+			message: '#^Method Modules\\WorkHours\\Models\\Project\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\WorkHours\\Models\\Project\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/WorkHours/Models/Project.php
+
+		-
+			message: '#^Property Modules\\WorkHours\\Models\\Project\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/WorkHours/Models/Project.php
+
+		-
+			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\Task\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Models/Task.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\WorkHours\\Models\\Task\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/WorkHours/Models/Task.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\WorkHours\\Models\\Task\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/WorkHours/Models/Task.php
+
+		-
+			message: '#^Method Modules\\WorkHours\\Models\\Task\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\WorkHours\\Models\\Task\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/WorkHours/Models/Task.php
+
+		-
+			message: '#^Property Modules\\WorkHours\\Models\\Task\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/WorkHours/Models/Task.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\WorkHours\\Models\\WhPeriod\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/WorkHours/Models/WhPeriod.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\WorkHours\\Models\\WhPeriod\) and ''auditModule'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/WorkHours/Models/WhPeriod.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: modules/WorkHours/Models/WhPeriod.php
+
+		-
+			message: '#^Method Modules\\WorkHours\\Models\\WhPeriod\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\WorkHours\\Models\\WhPeriod\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/WorkHours/Models/WhPeriod.php
+
+		-
+			message: '#^Property Modules\\WorkHours\\Models\\WhPeriod\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: modules/WorkHours/Models/WhPeriod.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type string\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: modules/WorkHours/Models/WhPeriod.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: modules/WorkHours/Obligations/BilledPeriods.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 3
+			path: modules/WorkHours/Obligations/BilledPeriods.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<Modules\\WorkHours\\Obligations\\ShortfallLine\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: modules/WorkHours/Obligations/BilledPeriods.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>ownerName" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: modules/WorkHours/Obligations/ObligationCalculator.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type Modules\\WorkHours\\Obligations\\Facts\\OwnershipFact\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: modules/WorkHours/Obligations/ObligationCalculator.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between Carbon\\CarbonImmutable\|null and false will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: modules/WorkHours/Obligations/PeriodCalendar.php
+
+		-
+			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: modules/WorkHours/Obligations/PeriodFactsReader.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:counts\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: modules/WorkHours/Obligations/PeriodFactsReader.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: modules/WorkHours/Obligations/PeriodFactsReader.php
+
+		-
+			message: '#^Parameter \#1 \$date of method Modules\\WorkHours\\Obligations\\PeriodFactsReader\:\:day\(\) expects Carbon\\CarbonInterface\|null, string given\.$#'
+			identifier: argument.type
+			count: 4
+			path: modules/WorkHours/Obligations/PeriodFactsReader.php
+
+		-
+			message: '#^Parameter \#1 \$firstDayGone of method Modules\\WorkHours\\Obligations\\PeriodFactsReader\:\:lastDay\(\) expects Carbon\\CarbonInterface\|null, string\|null given\.$#'
+			identifier: argument.type
+			count: 2
+			path: modules/WorkHours/Obligations/PeriodFactsReader.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Carbon\\CarbonImmutable\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: modules/WorkHours/Obligations/PeriodFactsReader.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: modules/WorkHours/Obligations/PeriodMinter.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 3
+			path: modules/WorkHours/Privacy/WorkHoursPersonalData.php
+
+		-
+			message: '#^If condition is always true\.$#'
+			identifier: if.alwaysTrue
+			count: 1
+			path: modules/WorkHours/Privacy/WorkHoursPersonalData.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 1
+			path: modules/WorkHours/Privacy/WorkHoursPersonalData.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$project\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Reports/HoursByGroup.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:counts\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: modules/WorkHours/Reports/HoursByGroup.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Reports/UnapprovedTasks.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: modules/WorkHours/Reports/UnapprovedTasks.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: modules/WorkHours/Reports/UnapprovedTasks.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$project\.$#'
+			identifier: property.notFound
+			count: 2
+			path: modules/WorkHours/Reports/UnapprovedTasks.php
+
+		-
+			message: '#^Method Modules\\WorkHours\\Reports\\UnapprovedTasks\:\:for\(\) should return array\{total\: float, tasks\: list\<array\{task\: Modules\\WorkHours\\Models\\Task, group\: string, project\: string, added\: Carbon\\CarbonImmutable, hours\: float, people\: int\}\>\} but returns array\{total\: float, tasks\: list\<array\{task\: Illuminate\\Database\\Eloquent\\Model\|null, group\: mixed, project\: mixed, added\: Carbon\\CarbonImmutable, hours\: float, people\: int\<0, max\>\}\>\}\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/WorkHours/Reports/UnapprovedTasks.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: modules/WorkHours/Settings/WorkHoursSettings.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Tasks/AddTask.php
+
+		-
+			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\Project\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Tasks/AddTask.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$group\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Tasks/ReviewTask.php
+
+		-
+			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\Task\:\:\$withdrawn_at\.$#'
+			identifier: property.notFound
+			count: 3
+			path: modules/WorkHours/Tasks/ReviewTask.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$credit_contact_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Tasks/TaskNotifier.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$group\.$#'
+			identifier: property.notFound
+			count: 1
+			path: modules/WorkHours/Tasks/TaskNotifier.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$worker_contact_id\.$#'
+			identifier: property.notFound
+			count: 3
+			path: modules/WorkHours/Tasks/TaskNotifier.php
+
+		-
+			message: '#^Parameter \#2 \$except of method Modules\\WorkHours\\Tasks\\TaskNotifier\:\:recipients\(\) expects Modules\\Core\\Models\\Contact, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: modules/WorkHours/Tasks/TaskNotifier.php
