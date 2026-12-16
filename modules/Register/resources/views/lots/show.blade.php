@@ -2,7 +2,7 @@
 @section('title', 'Lot '.$lot->lot_no)
 @section('content')
     @can('view-register')
-        <p class="text-sm text-bend-soft"><a href="{{ route('register.overview', [], false) }}">Residents</a> › Lot {{ $lot->lot_no }}</p>
+        <x-breadcrumb :trail="[['Residents', route('register.overview', [], false)]]">Lot {{ $lot->lot_no }}</x-breadcrumb>
     @endcan
     <x-page-heading>Lot {{ $lot->lot_no }}</x-page-heading>
 
@@ -14,21 +14,21 @@
     </div>
     {{-- The lot notes are an officer's free text, as contact notes are (#192). --}}
     @if ($lot->notes && $history)
-        <p class="mt-3 text-sm text-bend-soft">{{ $lot->notes }}</p>
+        <x-help class="mt-3">{{ $lot->notes }}</x-help>
     @endif
     @can('edit-register')
         <p class="mt-3 flex flex-wrap gap-2">
-            <a href="{{ route('register.lots.edit', $lot->id, false) }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Edit the lot</a>
-            <a href="{{ route('register.lots.owners.create', $lot->id, false) }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Change the owner</a>
+            <x-button :href="route('register.lots.edit', $lot->id, false)" variant="secondary" size="sm">Edit the lot</x-button>
+            <x-button :href="route('register.lots.owners.create', $lot->id, false)" variant="secondary" size="sm">Change the owner</x-button>
         </p>
     @endcan
     @if ($ownerControls && $households->isNotEmpty())
         <p class="mt-3 flex flex-wrap gap-2">
-            <a href="{{ route('register.my-lots.tenants.create', $lot->id, false) }}" class="inline-flex items-center rounded-lg border border-transparent bg-bend-orange px-3 py-1.5 text-sm font-semibold text-white hover:bg-bend-orange-dark no-underline">Someone is moving in</a>
+            <x-button :href="route('register.my-lots.tenants.create', $lot->id, false)">Someone is moving in</x-button>
         </p>
     @endif
 
-    <p class="mt-7 mb-3 text-sm print:hidden"><button type="button" data-sections-toggle class="text-bend-teal underline">Open all</button></p>
+    <p class="mt-7 mb-3 text-sm print:hidden"><x-link data-sections-toggle>Open all</x-link></p>
     @php
         $ownersNow = $owners->filter(fn ($o) => $o->isOwningOn($today))->count();
     @endphp
@@ -39,7 +39,7 @@
         @forelse ($owners as $owner)
             @include('register::lots._owner', ['owner' => $owner])
         @empty
-            <p class="text-sm text-bend-soft">No owner on record.</p>
+            <x-empty>No owner on record.</x-empty>
         @endforelse
     </div>
     </x-collapsible-section>
@@ -70,7 +70,7 @@
                 @csrf
                 <x-field label="Label (such as 4a)" name="label" required maxlength="60" :error="null" :old="false" />
                 <input type="hidden" name="pays_electricity" value="0">
-                <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="pays_electricity" value="1" checked> Pays electricity</label>
+                <x-checkbox name="pays_electricity" value="1" checked class="text-sm">Pays electricity</x-checkbox>
                 <x-button>Add</x-button>
             </form>
         </x-card>

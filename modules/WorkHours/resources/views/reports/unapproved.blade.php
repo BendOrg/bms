@@ -10,23 +10,23 @@
         <x-page-heading>Hours on unapproved tasks: {{ $period->label() }}</x-page-heading>
         <p class="mb-4 flex flex-wrap items-center gap-3 text-sm">
             <a href="{{ route('wh.periods.summary', $period->key(), false) }}">Work-hours summary</a>
-            <button type="button" data-print class="cursor-pointer rounded-lg border border-bend-teal px-2.5 py-1 text-bend-teal-dark hover:bg-white">Print</button>
+            <x-print-button />
         </p>
     </div>
 
     <div class="mb-8 grid max-w-2xl gap-4 sm:grid-cols-2">
-        <x-card tone="amber" class="min-w-0"><p class="text-lg text-bend-soft">Hours on unapproved tasks</p><p class="text-4xl font-bold tabular-nums sm:text-5xl lg:text-6xl">@hours($total)</p></x-card>
-        <x-card tone="teal" class="min-w-0"><p class="text-lg text-bend-soft">Unapproved tasks</p><p class="text-4xl font-bold tabular-nums sm:text-5xl lg:text-6xl">{{ $taskCount }}</p></x-card>
+        <x-stat tone="amber" label="Hours on unapproved tasks">@hours($total)</x-stat>
+        <x-stat tone="teal" label="Unapproved tasks">{{ $taskCount }}</x-stat>
     </div>
 
     @if ($groups === [])
-        <p class="max-w-3xl text-bend-soft">No hours were recorded on unapproved tasks in this period.</p>
+        <x-empty size="base" class="max-w-3xl">No hours were recorded on unapproved tasks in this period.</x-empty>
     @else
-        <p class="mb-4 max-w-3xl text-sm text-bend-soft">These hours are recorded against tasks the group's convenors have not approved. Hours on these tasks count already. Approval only records that a convenor looked at the task.</p>
+        <x-help class="mb-4 max-w-3xl">These hours are recorded against tasks the group's convenors have not approved. Hours on these tasks count already. Approval only records that a convenor looked at the task.</x-help>
         @foreach ($groups as $group => $lines)
             <section class="mb-6 {{ $loop->first ? '' : 'print:break-before-page' }}">
                 <h2 class="mb-2 text-2xl font-bold text-bend-teal-dark">{{ $group }}</h2>
-                <x-table class="text-lg">
+                <x-table size="lg">
                     <thead><tr><th>Task</th><th>Project</th><th>Added</th><th class="text-right">Hours</th><th class="text-right">People</th></tr></thead>
                     <tbody>
                         @foreach ($lines as $line)

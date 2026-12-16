@@ -4,10 +4,10 @@
 @props(['name', 'type' => 'text', 'invalid' => false, 'full' => false])
 @php
     $control = $attributes->class([
-        'rounded-lg border bg-white px-2 py-1 text-base text-bend-ink pointer-coarse:min-h-11',
-        'focus:outline-2 focus:outline-offset-1 focus:outline-bend-teal',
-        'border-red-700' => (bool) $invalid,
-        'border-bend-field' => ! $invalid,
+        'rounded-lg border bg-surface px-2 py-1 text-base text-bend-ink pointer-coarse:min-h-11',
+        'focus:outline-2 focus:outline-offset-1 focus:outline-focus',
+        'border-danger' => (bool) $invalid,
+        'border-field-border' => ! $invalid,
         'w-full' => (bool) $full,
     ]);
 @endphp

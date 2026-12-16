@@ -1,12 +1,9 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Modules\Core\Privacy\ContactReference;
 use Modules\Core\Privacy\PersonalDataRegistry;
-
-uses(RefreshDatabase::class);
 
 it('declares every column that points at a contact', function () {
     $ignored = ['contacts', 'removal_requests', 'sessions', 'password_reset_tokens', 'jobs', 'job_batches', 'failed_jobs', 'migrations'];

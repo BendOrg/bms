@@ -35,9 +35,9 @@ use Modules\Register\Register\OwnerTenancies;
  */
 class OwnerTenancyController extends Controller
 {
-    public const REFUSED = "We can't add this person here. Ask the Admin Team.";
+    public const REFUSED = "We can't add this person here. Ask whoever keeps the register.";
 
-    public const TOO_MANY = 'Too many look-ups today. Try again tomorrow, or ask the Admin Team.';
+    public const TOO_MANY = 'Too many look-ups today. Try again tomorrow, or ask whoever keeps the register.';
 
     /** How each role reads after "as" in the move-in message. */
     private const ROLE_PHRASES = [
@@ -118,7 +118,7 @@ class OwnerTenancyController extends Controller
             'moved_in.required' => 'Give the moving-in date as year-month-day.',
             'moved_in.date_format' => 'Give the moving-in date as year-month-day.',
             'moved_in.before_or_equal' => 'The moving-in date can be at most a year from today ('.$latest.').',
-            'moved_in.after_or_equal' => 'The moving-in date cannot be before you became owner of this lot ('.$since->format('j M Y').'). Ask the Admin Team to record an earlier move.',
+            'moved_in.after_or_equal' => 'The moving-in date cannot be before you became owner of this lot ('.$since->format('j M Y').'). Ask whoever keeps the register to record an earlier move.',
             'expected_until.required_if' => 'A visitor or house-sitter needs an expected end date.',
             'expected_until.date_format' => 'Give the date as year-month-day.',
             'expected_until.after_or_equal' => 'The expected end cannot be before the moving-in date.',

@@ -2,9 +2,9 @@
 
 namespace Modules\WorkHours\Register;
 
-use Carbon\CarbonImmutable;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\MissingPolicySetting;
+use Modules\Core\Support\BendDate;
 use Modules\WorkHours\Obligations\NoPeriodBefore;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
@@ -36,7 +36,7 @@ class LotHours
         $none = ['period' => null, 'households' => [], 'vacant' => null];
         // A missing setting or no period yet leaves them out; so does a malformed setting (empty or not a number).
         try {
-            $period = app(PeriodCalendar::class)->containing(CarbonImmutable::parse(now()->timezone('Australia/Sydney')->toDateString()));
+            $period = app(PeriodCalendar::class)->containing(BendDate::today());
             $out = ['period' => $period, 'households' => [], 'vacant' => null];
             foreach (app(HouseholdHours::class)->for($period, $viewer, $lotId) as $figure) {
                 if ($figure->householdId === null) {

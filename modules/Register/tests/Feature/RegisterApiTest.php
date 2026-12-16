@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
 use Modules\Register\Api\Groups;
 use Modules\Register\Api\RegisterReader;
@@ -11,8 +10,6 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-
-uses(RefreshDatabase::class);
 
 /*
  * The read surface other modules use (#132). Its one date rule: the register's end date is the first day no

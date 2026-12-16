@@ -2,14 +2,14 @@
 @section('title', 'Changes by owners and residents')
 @section('content')
     <x-page-heading>Changes by owners and residents</x-page-heading>
-    <p class="mb-4 text-sm text-bend-soft">What owners and residents have recorded themselves. Look each one over and press Checked.</p>
+    <x-help class="mb-4">What owners and residents have recorded themselves. Look each one over and press Checked.</x-help>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
     @endif
 
     <x-section-heading>To check</x-section-heading>
     @if ($unchecked->isEmpty())
-        <p class="mb-6 text-sm text-bend-soft">Nothing to check.</p>
+        <x-empty class="mb-6">Nothing to check.</x-empty>
     @else
         <x-table class="mb-6">
             <thead><tr><th>When</th><th>Lot</th><th>Who</th><th>What</th><th>Person</th><th>Role</th><th></th></tr></thead>
@@ -40,7 +40,7 @@
 
     <x-section-heading>Checked, most recent 100</x-section-heading>
     @if ($checked->isEmpty())
-        <p class="text-sm text-bend-soft">None yet.</p>
+        <x-empty>None yet.</x-empty>
     @else
         <x-table>
             <thead><tr><th>When</th><th>Lot</th><th>Who</th><th>What</th><th>Person</th><th>Role</th><th>Checked</th></tr></thead>

@@ -1,14 +1,11 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AccessGroupAbility;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Lot;
-
-uses(RefreshDatabase::class);
 
 $matrix = [
     'view-register' => ['finance-team', 'bookkeepers', 'admin-team', 'convenors', 'auditors'],

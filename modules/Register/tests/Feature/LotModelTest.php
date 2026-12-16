@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -11,8 +10,6 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\PolicySignature;
-
-uses(RefreshDatabase::class);
 
 it('refuses a lot owner with no contact', function () {
     LotOwner::factory()->create(['contact_id' => null]);

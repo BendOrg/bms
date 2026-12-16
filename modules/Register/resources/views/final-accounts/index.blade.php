@@ -1,14 +1,14 @@
 @extends('layouts.app')
 @section('title', 'Final accounts')
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="{{ route('register.overview', [], false) }}">Residents</a> › Final accounts</p>
+    <x-breadcrumb :trail="[['Residents', route('register.overview', [], false)]]">Final accounts</x-breadcrumb>
     <x-page-heading>Final accounts</x-page-heading>
 
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
     @endif
 
-    <p class="mb-4 text-sm text-bend-soft">When someone moves out, their final account is checked: levies, electricity to the moving-out date, and any unworked hours.</p>
+    <x-help class="mb-4">When someone moves out, their final account is checked: levies, electricity to the moving-out date, and any unworked hours.</x-help>
 
     <x-section-heading tone="orange">To do ({{ $open->count() }})</x-section-heading>
     <x-table class="mb-6">
@@ -38,7 +38,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="5" class="text-bend-soft">Nothing to do.</td></tr>
+                <x-empty colspan="5">Nothing to do.</x-empty>
             @endforelse
         </tbody>
     </x-table>
@@ -62,7 +62,7 @@
                     <td class="whitespace-pre-line">{{ $account->notes }}</td>
                 </tr>
             @empty
-                <tr><td colspan="5" class="text-bend-soft">None yet.</td></tr>
+                <x-empty colspan="5">None yet.</x-empty>
             @endforelse
         </tbody>
     </x-table>

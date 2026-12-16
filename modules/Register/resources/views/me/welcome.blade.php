@@ -19,7 +19,7 @@
 
             <x-section-heading tone="orange">Where you live</x-section-heading>
             <div class="rounded-lg bg-bend-teal-light px-3 py-2">{{ $homeText }}</div>
-            <p class="text-sm text-bend-soft">The Admin Team keeps where you live. If it is wrong, ask them in person or by email.</p>
+            <x-help>Whoever keeps the register records where you live. If it is wrong, ask them in person or by email.</x-help>
 
             <x-section-heading tone="orange">How to reach you</x-section-heading>
             <div class="flex flex-wrap gap-2">
@@ -27,10 +27,10 @@
                 <x-field label="Mobile" optional autocomplete="tel" type="tel" name="mobile" maxlength="50" :value="$person->mobile" :error="null" />
             </div>
             <x-field label="Postal address (if not living at Bend)" autocomplete="street-address" name="address" maxlength="500" full :value="$person->address" :error="null" />
-            <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+            <dl class="grid grid-cols-label gap-x-3 gap-y-1">
                 <dt class="text-bend-soft">Email</dt><dd>{{ $person->email }}</dd>
             </dl>
-            <p class="text-sm text-bend-soft">Only you, the people who look after you and those who keep the contacts see your phone and email. Your email is also what you log in with; to change it, use <a href="{{ route('core.me.email', [], false) }}">Change your log-in email</a>.</p>
+            <x-help>Only you, the people who look after you and those who keep the contacts see your phone and email. Your email is also what you log in with; to change it, use <a href="{{ route('core.me.email', [], false) }}">Change your log-in email</a>.</x-help>
 
             @if ($showGroups)
                 <x-section-heading tone="orange">Groups you're part of</x-section-heading>

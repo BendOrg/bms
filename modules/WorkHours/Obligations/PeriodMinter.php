@@ -12,6 +12,7 @@ use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Settings\VersionValues;
+use Modules\Core\Support\BendDate;
 use Modules\WorkHours\Models\WhPeriod;
 use UnexpectedValueException;
 
@@ -41,7 +42,7 @@ class PeriodMinter
     public function periodFor(CarbonImmutable $date): Period
     {
         $day = $this->day($date);
-        $today = CarbonImmutable::today(config('app.timezone'));
+        $today = BendDate::today();
 
         if ($day > $today->addMonthsNoOverflow(self::MONTHS_AHEAD)) {
             throw PeriodTooFarAhead::on($day, self::MONTHS_AHEAD);
@@ -224,6 +225,6 @@ class PeriodMinter
     {
         return $date instanceof CarbonImmutable
             ? $date->startOfDay()
-            : CarbonImmutable::parse($date, config('app.timezone'))->startOfDay();
+            : CarbonImmutable::parse($date, BendDate::TIMEZONE)->startOfDay();
     }
 }

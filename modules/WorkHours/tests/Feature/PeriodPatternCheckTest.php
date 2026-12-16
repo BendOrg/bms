@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicyVersion;
@@ -10,8 +9,6 @@ use Modules\WorkHours\Models\WhPeriod;
 use Modules\WorkHours\Obligations\LatestPeriodStart;
 use Modules\WorkHours\Settings\WorkHoursSettings;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 function patternCheck(string $months, string $starts, string $from, ?PolicyVersion $inForce, bool $isFirst = false): ?string
 {

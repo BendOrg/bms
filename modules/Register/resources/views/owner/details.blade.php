@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Someone is moving in')
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="{{ route('register.lots.show', $lot->id, false) }}">Lot {{ $lot->lot_no }}</a> › Someone is moving in</p>
+    <x-breadcrumb :trail="[['Lot '.$lot->lot_no, route('register.lots.show', $lot->id, false)]]">Someone is moving in</x-breadcrumb>
     <x-page-heading>Someone is moving in</x-page-heading>
 
     @if ($settingError)
@@ -27,14 +27,13 @@
                     <p>Address for service: {{ $person['address'] ?: 'No address for service given' }}</p>
                 </div>
             @else
-                <fieldset class="flex flex-col gap-2 rounded-lg border border-bend-line p-3">
-                    <legend class="px-1 text-sm font-semibold text-bend-teal-dark">The person</legend>
+                <x-fieldset legend="The person">
                     <div class="flex flex-wrap gap-2">
                         <x-field label="First name" name="first_name" required maxlength="100" :value="$input['first_name'] ?? ''" :error="null" :old="false" />
                         <x-field label="Last name" name="last_name" required maxlength="100" :value="$input['last_name'] ?? ''" :error="null" :old="false" />
                     </div>
                     <x-field label="Address for service (optional)" type="textarea" name="address_for_service" rows="2" maxlength="500" full :error="null" :old="false">{{ $input['address_for_service'] ?? '' }}</x-field>
-                </fieldset>
+                </x-fieldset>
             @endif
 
             @if ($households->count() > 1)
@@ -68,13 +67,13 @@
                         <option value="{{ $agency->id }}" @selected((string) ($input['household_agency'] ?? '') === (string) $agency->id)>{{ $agency->name }}</option>
                     @endforeach
                 </x-field>
-                <p class="-mt-2 text-sm text-bend-soft">A new agency? Add it on the lot page after the move-in.</p>
+                <x-help class="-mt-2">A new agency? Add it on the lot page after the move-in.</x-help>
             @endif
 
-            <div class="flex gap-2">
+            <x-form-actions>
                 <x-button>Save</x-button>
-                <a href="{{ route('register.lots.show', $lot->id, false) }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
-            </div>
+                <x-button :href="route('register.lots.show', $lot->id, false)" variant="secondary">Cancel</x-button>
+            </x-form-actions>
         </form>
     </x-card>
 @endsection

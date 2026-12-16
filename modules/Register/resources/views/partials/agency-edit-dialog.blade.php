@@ -6,9 +6,7 @@
     $reopen = old('dialog') === $id && $errors->any();
     $value = fn (string $field, ?string $saved) => $reopen ? old($field, $saved) : $saved;
 @endphp
-<button type="button" data-dialog-open="{{ $id }}" class="text-sm text-bend-teal underline print:hidden">Edit details</button>
-<dialog id="{{ $id }}"{{ $reopen ? ' data-open-on-load' : '' }} aria-labelledby="{{ $id }}-title" class="m-auto w-full max-w-lg rounded-lg border border-bend-line bg-white p-5 text-left backdrop:bg-black/40">
-    <h2 id="{{ $id }}-title" class="mb-3 text-lg font-semibold text-bend-teal-dark">{{ $agency->organisation_name }}</h2>
+<x-dialog :id="$id" :title="$agency->organisation_name" trigger="Edit details">
     <form method="POST" action="{{ $action }}" class="flex flex-col gap-3">
         @csrf
         <input type="hidden" name="dialog" value="{{ $id }}">
@@ -25,9 +23,9 @@
             <x-field label="Phone" name="agency_phone" maxlength="50" :value="$value('agency_phone', $agency->phone)" :error="$reopen ? $errors->first('agency_phone') : null" :old="false" />
             <x-field label="Email" type="email" name="agency_email" maxlength="255" :value="$value('agency_email', $agency->email)" :error="$reopen ? $errors->first('agency_email') : null" :old="false" />
         </div>
-        <div class="flex gap-2">
+        <x-form-actions>
             <x-button size="sm">Save</x-button>
             <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
-        </div>
+        </x-form-actions>
     </form>
-</dialog>
+</x-dialog>

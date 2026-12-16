@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\AuditEntry;
@@ -16,9 +15,7 @@ use Modules\Register\Models\PolicySignature;
 use Modules\Register\Register\PolicySignatures;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
-use Modules\WorkHours\tests\Feature\RulesFixture;
-
-uses(RefreshDatabase::class);
+use Tests\Support\WorkHoursRulesFixture;
 
 function lotUser(string $level): Contact
 {
@@ -460,7 +457,7 @@ it('refuses a lot without a first household or with no registered households (#7
 
 function hoursScene(): array
 {
-    RulesFixture::save(['wh.hours_per_period' => '24', 'wh.roles_owing' => 'owner,tenant,family']);
+    WorkHoursRulesFixture::save(['wh.hours_per_period' => '24', 'wh.roles_owing' => 'owner,tenant,family']);
     test()->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
     $lot = Lot::factory()->create(['lot_no' => '19']);
     $people = [];
@@ -525,14 +522,14 @@ it('shows no work hours line when the hours setting is malformed (#121)', functi
     $owner = Contact::factory()->inGroup('residents')->create();
     Occupancy::factory()->create(['contact_id' => $owner->id, 'household_id' => $household->id, 'role' => 'owner', 'moved_in' => '2020-01-01', 'moved_out' => null]);
     LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $owner->id, 'owned_from' => '2015-01-01']);
-    RulesFixture::save(['wh.hours_per_period' => $value]);
+    WorkHoursRulesFixture::save(['wh.hours_per_period' => $value]);
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
     test()->actingAs($owner);
     $this->get("/register/lots/{$lot->id}")->assertOk()->assertDontSee('so far:')->assertDontSee('Earlier periods on My hours');
 })->with(['empty' => [''], 'not a number' => ['abc']]);
 
 it('shows an owner the vacant lot share and a tenant not (#121)', function () {
-    RulesFixture::save(['wh.hours_per_period' => '24', 'wh.roles_owing' => 'owner,tenant,family']);
+    WorkHoursRulesFixture::save(['wh.hours_per_period' => '24', 'wh.roles_owing' => 'owner,tenant,family']);
     test()->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
     $lot = Lot::factory()->create(['lot_no' => '23']);
     $household = Household::factory()->create(['lot_id' => $lot->id, 'label' => 'Main']);

@@ -7,5 +7,5 @@
     @if ($exception->getMessage() !== '' && $exception->getMessage() !== 'This action is unauthorized.')
         <p>{{ $exception->getMessage() }}</p>
     @endif
-    <p>Your log-in does not give you this page. If you think it should, ask the Admin Team.</p>
+    <p>Your log-in does not give you this page. If you think it should, ask whoever looks after the access groups.</p>
 @endsection

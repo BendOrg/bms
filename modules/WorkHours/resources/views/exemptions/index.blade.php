@@ -9,14 +9,14 @@
         <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
-    <p class="mb-4 max-w-3xl text-sm text-bend-soft">A person is fully or partly exempt from work hours by a decision. The share is the part of their hours they do not owe: 1 is fully exempt, 0.5 is half. The exemption runs from the first day to the last day, both included. A wrong entry is withdrawn with a reason and entered again; it stays on the list, struck through.</p>
+    <x-help class="mb-4 max-w-3xl">A person is fully or partly exempt from work hours by a decision. The share is the part of their hours they do not owe: 1 is fully exempt, 0.5 is half. The exemption runs from the first day to the last day, both included. A wrong entry is withdrawn with a reason and entered again; it stays on the list, struck through.</x-help>
 
     @can('manage-exemptions')
         <x-card tone="leaf">
             <h2 class="mb-2 text-base font-semibold">Add an exemption</h2>
             <form method="POST" action="{{ route('wh.exemptions.store', [], false) }}" class="flex flex-col gap-3">
                 @csrf
-                <div class="flex flex-wrap items-end gap-3">
+                <x-form-row>
                     <x-field type="select" name="contact_id" label="Person" required>
                         <option value="">Pick a person</option>
                         @foreach ($people as $person)
@@ -26,10 +26,10 @@
                     <x-field type="date" name="from" label="First exempt day" required />
                     <x-field type="date" name="to" label="Last exempt day (leave empty if open-ended)" />
                     <x-field type="number" name="share" label="Share (0.01 to 1)" required min="0.01" max="1" step="0.01" />
-                </div>
+                </x-form-row>
                 <div>
                     <x-field name="decision_ref" label="Decision" required maxlength="80" full wrapper="max-w-xl" />
-                    <p class="mt-1 text-sm text-bend-soft">Write the decision only, for example 'CC 3 Mar 2027', or Child or Over 75 for an exemption by age. Never write any other reason, such as a health matter.</p>
+                    <x-help class="mt-1">Write the decision only, for example 'CC 3 Mar 2027', or Child or Over 75 for an exemption by age. Never write any other reason, such as a health matter.</x-help>
                 </div>
                 <div><x-button>Add the exemption</x-button></div>
             </form>
@@ -38,7 +38,7 @@
 
     <x-section-heading>Exemptions</x-section-heading>
     @if ($exemptions->isEmpty())
-        <p class="text-sm text-bend-soft">No exemptions recorded.</p>
+        <x-empty>No exemptions recorded.</x-empty>
     @else
         <x-table>
             <thead>
@@ -72,7 +72,7 @@
         </x-table>
         <div class="mt-4">{{ $exemptions->links() }}</div>
         @can('manage-exemptions')
-            <p class="mt-2 text-sm text-bend-soft">When withdrawing, say what was wrong with the entry, never the reason for the exemption.</p>
+            <x-help class="mt-2">When withdrawing, say what was wrong with the entry, never the reason for the exemption.</x-help>
         @endcan
     @endif
 @endsection

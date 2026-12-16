@@ -58,6 +58,7 @@ use Modules\Core\Policies\PolicyDefinition;
 use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Privacy\CorePersonalData;
 use Modules\Core\Privacy\PersonalDataRegistry;
+use Modules\Core\Schema\BlueprintMacros;
 use Modules\Core\Security\IpGuard;
 use Modules\Core\Security\SecurityConfig;
 use Modules\Core\Security\TurnstileNotConfigured;
@@ -65,6 +66,7 @@ use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Core\Settings\SettingRegistry;
+use Modules\Core\Support\BendDate;
 use Modules\Core\TwoStep\TwoStepRule;
 use Throwable;
 
@@ -75,6 +77,8 @@ class CoreServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // $table->actor() and $table->withdrawable() for every module's migrations (#176).
+        BlueprintMacros::register();
         $this->app->singleton(AbilityRegistry::class);
         // One per request or job: it remembers each contact's abilities (#147).
         $this->app->scoped(Access::class);
@@ -99,6 +103,9 @@ class CoreServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Every "today" in BMS is Bend's (#150); a server in another time zone stops here.
+        BendDate::checkAppTimezone(config('app.timezone'));
+
         $this->protectProductionDatabase();
 
         Abilities::register($this->app->make(AbilityRegistry::class));

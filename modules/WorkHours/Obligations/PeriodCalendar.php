@@ -5,6 +5,7 @@ namespace Modules\WorkHours\Obligations;
 use Carbon\CarbonImmutable;
 use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Support\BendDate;
 use Throwable;
 
 /**
@@ -77,6 +78,6 @@ class PeriodCalendar
     {
         return $date instanceof CarbonImmutable
             ? $date->startOfDay()
-            : CarbonImmutable::parse($date, config('app.timezone'))->startOfDay();
+            : CarbonImmutable::parse($date, BendDate::TIMEZONE)->startOfDay();
     }
 }

@@ -22,7 +22,8 @@ jobs:
     services:
       # Throwaway, for booting the release before it is uploaded.
       mariadb:
-        image: mariadb:11.4
+        # Docker's official image, from Amazon's mirror: Docker Hub refuses anonymous pulls at busy times.
+        image: public.ecr.aws/docker/library/mariadb:11.4
         env:
           MARIADB_ROOT_PASSWORD: password
           MARIADB_DATABASE: release

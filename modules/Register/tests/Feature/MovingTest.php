@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\FinalAccount;
@@ -12,8 +11,6 @@ use Modules\Register\Models\PolicySignature;
 use Modules\Register\Register\Moves;
 use Modules\Register\Register\WhoLivesWhere;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 function movingUser(string $level): Contact
 {
@@ -266,7 +263,7 @@ it('builds the role help from the setting in force, and follows a change of the 
 
     $this->get('/register/role-help?role=family')->assertOk()->assertSee('is not responsible for work hours');
     $this->get('/register/role-help?role=tenant')->assertOk()->assertSee('is responsible for work hours');
-    $this->get('/register/role-help?role=other')->assertOk()->assertSee('the Admin Team will check what applies');
+    $this->get('/register/role-help?role=other')->assertOk()->assertSee('whoever keeps the register will check what applies');
 
     movingRolesOwing('owner,tenant,family', '2026-06-01');
     $this->travelTo(now()->timezone('Australia/Sydney')->setDate(2026, 12, 3));
@@ -417,4 +414,17 @@ it('records the household agent for a family move-in too', function () {
     $this->post("/register/households/{$household->id}/move-in", newPersonForm(['role' => 'family', 'moved_in' => '2027-02-01', 'household_agency' => (string) movingAgency('Family Realty')->id]))
         ->assertSessionHasNoErrors();
     expect($household->fresh(['agents.agency'])->agentOn('2027-02-01')->agency->organisation_name)->toBe('Family Realty');
+});
+
+it('shows the role help on the lot page by click, tap or keyboard, not only on hover (#229)', function () {
+    movingUser('admin-team');
+    movingRolesOwing('owner,tenant');
+    $occupancy = Occupancy::factory()->create(['role' => 'family', 'moved_in' => '2026-01-01']);
+
+    $html = $this->get("/register/lots/{$occupancy->household->lot_id}")->assertOk()
+        ->assertSee('(no work hours)')
+        ->assertSeeInOrder(['<details data-print-closed', '<summary', 'aria-label="What this role means"', 'Family member or partner of someone living here; this role is not responsible for work hours.', '</details>'], false)
+        ->getContent();
+
+    expect($html)->not->toContain('title="Family member');
 });

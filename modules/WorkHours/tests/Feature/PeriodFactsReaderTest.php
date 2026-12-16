@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
@@ -25,8 +24,6 @@ use Modules\WorkHours\Obligations\PeriodFacts;
 use Modules\WorkHours\Obligations\PeriodFactsReader;
 use Modules\WorkHours\tests\Unit\FactsBuilder;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 function pfrCalendar(): PeriodCalendar
 {

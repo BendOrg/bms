@@ -1,13 +1,10 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\Access;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
 use Tests\Support\AbilityFixture;
-
-uses(RefreshDatabase::class);
 
 beforeEach(function () {
     AbilityFixture::register();

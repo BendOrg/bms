@@ -2,7 +2,7 @@
 @section('title', $contact->name)
 @section('content')
     @can('view-contacts')
-        <p class="text-sm text-bend-soft"><a href="{{ route('register.contacts.index', [], false) }}">Contacts</a> › {{ $contact->name }}</p>
+        <x-breadcrumb :trail="[['Contacts', route('register.contacts.index', [], false)]]">{{ $contact->name }}</x-breadcrumb>
     @endcan
     <x-page-heading>{{ $contact->name }}</x-page-heading>
     @if ($contact->isOrganisation())
@@ -29,15 +29,15 @@
 
     @can('edit-register')
         <p class="flex flex-wrap gap-2">
-            <a href="{{ route('register.contacts.edit', $contact->id, false) }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-2 py-1 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Edit details and groups</a>
+            <x-button :href="route('register.contacts.edit', $contact->id, false)" variant="secondary" size="sm">Edit details and groups</x-button>
         </p>
     @endcan
 
-    <p class="mt-7 mb-3 text-sm print:hidden"><button type="button" data-sections-toggle class="text-bend-teal underline">Open all</button></p>
+    <p class="mt-7 mb-3 text-sm print:hidden"><x-link data-sections-toggle>Open all</x-link></p>
     <x-collapsible-section tone="leaf" id="details">
     <x-slot:heading>Details</x-slot:heading>
     <x-card tone="leaf">
-    <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+    <dl class="grid grid-cols-label gap-x-4 gap-y-1.5">
         @if ($contact->isOrganisation())
             <dt class="text-bend-soft">Organisation name</dt><dd>{{ $contact->organisation_name }}</dd>
         @endif
@@ -55,7 +55,7 @@
         @endif
     </dl>
     @unless ($showContacts)
-        <p class="mt-3 text-sm text-bend-soft">Contact details are shown only to the person and to those whose access groups let them see contacts.</p>
+        <x-help class="mt-3">Contact details are shown only to the person and to those whose access groups let them see contacts.</x-help>
     @endunless
     </x-card>
     </x-collapsible-section>
@@ -99,7 +99,7 @@
                     <td>{{ $past ? \Modules\Core\Pages\Format::date($occupancy->moved_out) : 'living here' }}</td>
                 </tr>
             @empty
-                <tr><td colspan="4" class="text-bend-soft">Not living at Bend (owner or contact only).</td></tr>
+                <x-empty colspan="4">Not living at Bend (owner or contact only).</x-empty>
             @endforelse
         </tbody>
     </x-table>
@@ -152,7 +152,7 @@
     <x-slot:heading>Groups</x-slot:heading>
     <x-card tone="amber">
     @if ($memberships->isEmpty())
-        <p class="text-sm text-bend-soft">None yet.</p>
+        <x-empty>None yet.</x-empty>
     @else
         <p class="flex flex-wrap gap-2">
             @foreach ($memberships as $membership)
@@ -170,7 +170,7 @@
         <x-slot:heading>Carers and parents</x-slot:heading>
         <x-card tone="teal">
         @if ($carerLinks->isEmpty())
-            <p class="text-sm text-bend-soft">Nobody looks after them.</p>
+            <x-help>Nobody looks after them.</x-help>
         @else
             <x-table>
                 <thead><tr><th>Carer or parent</th><th>From</th><th>To</th><th></th></tr></thead>
@@ -182,7 +182,7 @@
                             <td>@date($link->from)</td>
                             <td>{{ \Modules\Core\Pages\Format::date($link->to) ?? 'now' }}</td>
                             <td>
-                                <div class="flex flex-wrap items-end gap-2">
+                                <x-form-row tight>
                                     @if ($link->to === null)
                                         <form method="POST" action="{{ route('register.carer-links.end', $link->id, false) }}" class="flex items-center gap-1">
                                             @csrf
@@ -195,7 +195,7 @@
                                         <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for withdrawing the link" :error="null" :old="false" />
                                         <x-button variant="danger">Withdraw</x-button>
                                     </form>
-                                </div>
+                                </x-form-row>
                             </td>
                         </tr>
                     @endforeach
@@ -203,7 +203,7 @@
             </x-table>
         @endif
         @if ($contact->isOrganisation())
-            <p class="mt-2 text-sm text-bend-soft">An organisation has no carers and looks after nobody.</p>
+            <x-help class="mt-2">An organisation has no carers and looks after nobody.</x-help>
         @else
             <div class="mt-4 max-w-2xl border-t border-bend-line pt-4">
                 <form method="POST" action="{{ route('register.contacts.carers.store', $contact->id, false) }}" class="flex flex-wrap items-end gap-3">
@@ -227,7 +227,7 @@
             <x-collapsible-section tone="amber" id="withdraw">
             <x-slot:heading>Withdraw</x-slot:heading>
             <x-card tone="amber" class="max-w-2xl">
-                <p class="mb-2 text-sm text-bend-soft">For a contact entered by mistake. Someone who lives or owns here now, or is due to move in or take over a lot, cannot be withdrawn: move them out or end the ownership first.</p>
+                <x-help class="mb-2">For a contact entered by mistake. Someone who lives or owns here now, or is due to move in or take over a lot, cannot be withdrawn: move them out or end the ownership first.</x-help>
                 @if ($contact->hasLogin() && ! auth()->user()->isSystemAdmin())
                 <p class="text-sm">{{ $contact->name }} has a log-in, which withdrawing ends, so a system admin withdraws them.</p>
                 @else

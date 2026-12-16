@@ -83,7 +83,7 @@ class OccupancyController extends Controller
         if ($leftFrom->isNotEmpty()) {
             $status .= ', and has moved out of '.$leftFrom->implode(' and ');
         }
-        $status .= '.'.($raised ? " A final account is now on the finance team's list." : '');
+        $status .= '.'.($raised ? ' A final account is now on the list of final accounts to do.' : '');
 
         return redirect()->route('register.lots.show', $household->lot_id)->with('status', $status);
     }
@@ -110,7 +110,7 @@ class OccupancyController extends Controller
         $name = $occupancy->contact->name;
 
         return redirect()->route('register.lots.show', $occupancy->household->lot_id)->with('status', $raised
-            ? "{$name} has moved out. A final account is now on the finance team's list."
+            ? "{$name} has moved out. A final account is now on the list of final accounts to do."
             : "{$name} has moved out.");
     }
 

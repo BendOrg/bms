@@ -5,9 +5,9 @@
         $current = $group->withdrawn_at === null;
         $mayChange = $isAdmin && $current;
     @endphp
-    <p class="text-sm text-bend-soft"><a href="{{ route('core.access-groups.index', [], false) }}">Access groups</a> › {{ $group->name }}</p>
+    <x-breadcrumb :trail="[['Access groups', route('core.access-groups.index', [], false)]]">{{ $group->name }}</x-breadcrumb>
     <x-page-heading>{{ $group->name }}</x-page-heading>
-    <p class="mb-2 text-sm text-bend-soft">Key <code>{{ $group->key }}</code>@if ($group->description !== '') · {{ $group->description }}@endif</p>
+    <x-help class="mb-2">Key <code>{{ $group->key }}</code>@if ($group->description !== '') · {{ $group->description }}@endif</x-help>
     @unless ($current)
         <x-flash warn>Withdrawn on @date($group->withdrawn_at->timezone(config('app.timezone'))): {{ $group->withdrawal_reason }}. It gives its members nothing.</x-flash>
     @endunless
@@ -18,13 +18,13 @@
         <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
-    <p class="mt-4 mb-3 text-sm print:hidden"><button type="button" data-sections-toggle class="text-bend-teal underline">Open all</button></p>
+    <p class="mt-4 mb-3 text-sm print:hidden"><x-link data-sections-toggle>Open all</x-link></p>
 
     <x-collapsible-section tone="leaf" id="members" :summary="$members->count().' '.\Illuminate\Support\Str::plural('member', $members->count())">
         <x-slot:heading>Members</x-slot:heading>
         <x-card tone="leaf">
             @if ($members->isEmpty())
-                <p class="mb-4 text-sm text-bend-soft">Nobody is in this group.</p>
+                <x-help class="mb-4">Nobody is in this group.</x-help>
             @else
                 <x-table class="mb-4">
                     <thead><tr><th>Name</th><th>Since</th>@if ($canManage)<th></th>@endif</tr></thead>
@@ -36,7 +36,7 @@
                                 @if ($canManage)
                                     <td>
                                         @unless ($member->contact_id === auth()->id())
-                                            <details>
+                                            <details data-print-closed class="print:hidden">
                                                 <summary class="cursor-pointer font-semibold text-bend-teal focus-visible:outline-2 focus-visible:outline-bend-teal">Remove…</summary>
                                                 <form method="POST" action="{{ route('core.access-groups.members.remove', $group->key, false) }}" class="mt-1 flex items-end gap-1">
                                                     @csrf
@@ -70,9 +70,9 @@
     </x-collapsible-section>
 
     <x-section-heading tone="teal">What the group may do</x-section-heading>
-    <p class="mb-3 text-sm text-bend-soft">"Reads" only shows things; "changes" also changes them. @if ($mayChange) A tick takes effect at once; taking one away needs a reason. @endif</p>
+    <x-help class="mb-3">"Reads" only shows things; "changes" also changes them. @if ($mayChange) A tick takes effect at once; taking one away needs a reason. @endif</x-help>
     @if ($locked !== [])
-        <p class="mb-3 text-sm text-bend-soft">Members must use two-step log-in because of: {{ collect($locked)->map(fn ($a) => $a->label)->implode(', ') }}</p>
+        <x-help class="mb-3">Members must use two-step log-in because of: {{ collect($locked)->map(fn ($a) => $a->label)->implode(', ') }}</x-help>
     @endif
     @foreach ($byModule as $module)
         @php($tickedHere = collect($module['abilities'])->filter(fn ($a) => in_array($a->key, $ticked, true))->count())
@@ -94,7 +94,7 @@
                             </div>
                             @if ($mayChange)
                                 @if ($has)
-                                    <details class="rounded-lg border border-bend-line bg-white/60">
+                                    <details data-print-closed class="rounded-lg border border-bend-line bg-white/60 print:hidden">
                                         <summary class="cursor-pointer px-2 py-1 font-semibold text-bend-teal focus-visible:outline-2 focus-visible:outline-bend-teal">Untick…</summary>
                                         <form method="POST" action="{{ route('core.access-groups.untick', $group->key, false) }}" class="flex items-end gap-1 px-2 pb-2">
                                             @csrf

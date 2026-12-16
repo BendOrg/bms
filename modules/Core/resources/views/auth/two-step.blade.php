@@ -1,7 +1,7 @@
 @extends('core::layouts.guest')
 @section('title', 'Two-step log-in')
 @section('content')
-    <h2 class="mb-4 text-lg font-semibold text-bend-teal-dark">Two-step log-in</h2>
+    <x-card-title class="mb-4">Two-step log-in</x-card-title>
     <form method="POST" action="{{ route('core.login.two-step.verify', [], false) }}" class="space-y-4">
         @csrf
         @if ($recovery)

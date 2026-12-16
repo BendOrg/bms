@@ -2,7 +2,7 @@
 @section('title', $policy->title.', version '.$version->number)
 @section('content')
     @php($failed = $errors->any())
-    <p class="text-sm text-bend-soft"><a href="{{ route('core.policies.index', [], false) }}">Policies</a> › <a href="{{ route('core.policies.show', $policy->key, false) }}">{{ $policy->title }}</a> › Version {{ $version->number }}</p>
+    <x-breadcrumb :trail="[['Policies', route('core.policies.index', [], false)], [$policy->title, route('core.policies.show', $policy->key, false)]]">Version {{ $version->number }}</x-breadcrumb>
     <x-page-heading>{{ $policy->title }}, version {{ $version->number }}</x-page-heading>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
@@ -35,10 +35,10 @@
             </form>
         </div>
     @elseif ($ownDraftToReview)
-        <p class="mb-4 text-sm text-bend-soft">You entered this draft, so someone else must review it.</p>
+        <x-help class="mb-4">You entered this draft, so someone else must review it.</x-help>
     @endif
 
-    <p class="mt-4 mb-3 text-sm print:hidden"><button type="button" data-sections-toggle class="text-bend-teal underline">Open all</button></p>
+    <p class="mt-4 mb-3 text-sm print:hidden"><x-link data-sections-toggle>Open all</x-link></p>
 
     @if ($canReview)
         @php($rejectFailed = $failed && old('form') === 'reject')
@@ -81,7 +81,7 @@
                                 @else<strong>{{ $values[$def->key] }}</strong>@endif
                             </span>
                         </div>
-                        @if ($def->help !== '')<p class="mt-1 text-sm text-bend-soft">{{ $def->help }}</p>@endif
+                        @if ($def->help !== '')<x-help class="mt-1">{{ $def->help }}</x-help>@endif
                     </x-card>
                 @endforeach
             @endforeach

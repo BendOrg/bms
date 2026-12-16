@@ -13,5 +13,5 @@
         <td>{{ $contact->accessGroups->pluck('name')->implode(', ') }}</td>
     </tr>
 @empty
-    <tr><td colspan="4" class="text-bend-soft">No contact matches.</td></tr>
+    <x-empty colspan="4">No contact matches.</x-empty>
 @endforelse
