@@ -2,41 +2,53 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
+/**
+ * Contacts: every person and organisation BMS knows, and the log-ins among them, with Laravel's
+ * password-reset and session tables.
+ */
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
+        // A database built by the migrations the baseline replaced has these already (#174).
+        if (Schema::hasTable('contacts') && DB::table(config('database.migrations.table'))->where('migration', '0001_01_01_000000_create_users_table')->exists()) {
+            return;
+        }
+
         Schema::create('contacts', function (Blueprint $table) {
             $table->id();
-            $table->string('first_name', 100);
-            $table->string('last_name', 100);
+            // Null once a removed person's names are wiped; the list shows "Removed person 123" instead.
+            $table->string('first_name', 100)->nullable();
+            $table->string('last_name', 100)->nullable();
             $table->string('organisation_name', 120)->nullable();
-            $table->date('birth_date')->nullable();
             // Not unique: contacts without a log-in may share an email. login_email below keeps log-ins apart.
             $table->string('email')->nullable()->index();
-            $table->timestamp('email_verified_at')->nullable();
             $table->string('password')->nullable();
             $table->string('address', 500)->nullable();
+            // Where Bend sends formal notices (the NA Roll, #94). Without one the roll shows the postal address.
+            $table->string('address_for_service', 500)->nullable();
             $table->string('phone', 50)->nullable();
             $table->string('mobile', 50)->nullable();
             $table->dateTime('details_confirmed_at')->nullable();
             $table->text('notes')->nullable();
-            $table->string('access_level', 20)->default('none');
+            // The log-in kind: none, user, system_admin or leaving_user.
+            $table->string('login', 20)->default('none');
             $table->boolean('active')->default(true);
             // The day they stopped being connected to Bend; set by the nightly leavers job.
             $table->date('left_on')->nullable();
             $table->dateTime('withdrawn_at')->nullable();
             $table->unsignedBigInteger('withdrawn_by')->nullable();
             $table->string('withdrawal_reason')->nullable();
-            // The email of a log-in (a level other than none, not withdrawn), else null. Its unique index lets
+            // A removed person keeps the row, with when and by which request (#76).
+            $table->dateTime('removed_at')->nullable();
+            $table->unsignedBigInteger('removal_request_id')->nullable();
+            // The email of a log-in (any kind but none, not withdrawn), else null. Its unique index lets
             // no two log-ins share an email, while contacts without a log-in may. MariaDB allows many nulls.
             $table->string('login_email')->nullable()
-                ->storedAs("CASE WHEN access_level <> 'none' AND withdrawn_at IS NULL THEN email ELSE NULL END")
+                ->storedAs("CASE WHEN login <> 'none' AND withdrawn_at IS NULL THEN email ELSE NULL END")
                 ->unique();
             $table->dateTime('invited_at')->nullable();
             $table->dateTime('password_set_at')->nullable();
@@ -62,13 +74,10 @@ return new class extends Migration
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        Schema::dropIfExists('contacts');
-        Schema::dropIfExists('password_reset_tokens');
         Schema::dropIfExists('sessions');
+        Schema::dropIfExists('password_reset_tokens');
+        Schema::dropIfExists('contacts');
     }
 };

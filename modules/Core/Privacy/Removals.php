@@ -180,7 +180,6 @@ class Removals
                 // An organisation stays one, so past periods still treat it as an organisation.
                 $person->organisation_name = $person->isOrganisation() ? 'Removed organisation' : null;
                 $person->email = null;
-                $person->email_verified_at = null;
                 $person->address = null;
                 $person->address_for_service = null;
                 // A typed reason such as "Deceased" or "Duplicate of ..." goes with the names (#165).
