@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Someone is moving in')
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $lot->id }}" class="text-bend-teal underline">Lot {{ $lot->lot_no }}</a> › Someone is moving in</p>
+    <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $lot->id }}">Lot {{ $lot->lot_no }}</a> › Someone is moving in</p>
     <x-page-heading>Someone is moving in</x-page-heading>
 
     @if ($settingError)
@@ -18,7 +18,7 @@
         <form method="POST" action="/my-lots/{{ $lot->id }}/tenants" class="flex flex-col gap-4">
             @csrf
             <input type="hidden" name="email" value="{{ $email }}">
-            <p class="text-sm">Email: <strong>{{ $email }}</strong>. <a href="/my-lots/{{ $lot->id }}/tenants/new" class="text-bend-teal underline">Use another email</a></p>
+            <p class="text-sm">Email: <strong>{{ $email }}</strong>. <a href="/my-lots/{{ $lot->id }}/tenants/new">Use another email</a></p>
 
             @if ($person !== null)
                 <div class="flex flex-col gap-1 rounded-lg border border-bend-line p-3 text-sm">
@@ -79,7 +79,7 @@
 
             <div class="flex gap-2">
                 <x-button>Save</x-button>
-                <a href="/register/lots/{{ $lot->id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Cancel</a>
+                <a href="/register/lots/{{ $lot->id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
             </div>
         </form>
     </x-card>

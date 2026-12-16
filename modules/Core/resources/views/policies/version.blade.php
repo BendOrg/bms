@@ -11,7 +11,7 @@
         $canReview = $me->can('review-policies') && $version->status === 'draft' && ! $own;
         $failed = $errors->any();
     @endphp
-    <p class="text-sm text-bend-soft"><a href="/policies" class="text-bend-teal underline">Policies</a> › <a href="/policies/{{ $policy->key }}" class="text-bend-teal underline">{{ $policy->title }}</a> › Version {{ $version->number }}</p>
+    <p class="text-sm text-bend-soft"><a href="/policies">Policies</a> › <a href="/policies/{{ $policy->key }}">{{ $policy->title }}</a> › Version {{ $version->number }}</p>
     <x-page-heading>{{ $policy->title }}, version {{ $version->number }}</x-page-heading>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
@@ -31,7 +31,7 @@
             <dt class="text-bend-soft">Entered by</dt><dd>{{ $people[$version->created_by]->name ?? 'Not recorded' }}</dd>
             <dt class="text-bend-soft">Reviewed by</dt><dd>{{ $people[$version->reviewed_by]->name ?? 'Not reviewed' }}</dd>
             @if ($version->file_path)
-                <dt class="text-bend-soft">File</dt><dd><a href="/policies/{{ $policy->key }}/versions/{{ $version->number }}/file" class="text-bend-teal underline">Download the PDF</a></dd>
+                <dt class="text-bend-soft">File</dt><dd><a href="/policies/{{ $policy->key }}/versions/{{ $version->number }}/file">Download the PDF</a></dd>
             @endif
         </dl>
     </x-card>

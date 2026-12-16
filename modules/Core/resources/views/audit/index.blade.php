@@ -26,7 +26,7 @@
             </x-input>
         <x-input label="Words" type="search" name="q" :value="$filters['q']" />
         <x-button>Filter</x-button>
-        <a href="/audit" class="px-2 py-1 text-bend-teal underline">Clear</a>
+        <a href="/audit" class="px-2 py-1">Clear</a>
         <a href="/audit.csv?{{ http_build_query(array_filter($filters, fn ($v) => $v !== '')) }}" class="ml-auto rounded-lg border border-bend-teal px-3 py-1.5 font-semibold text-bend-teal no-underline hover:bg-bend-teal-light">Download CSV</a>
     </form></x-card>
 

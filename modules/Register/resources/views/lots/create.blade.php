@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Add a lot')
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/register" class="text-bend-teal underline">Residents</a> › Add a lot</p>
+    <p class="text-sm text-bend-soft"><a href="/register">Residents</a> › Add a lot</p>
     <x-page-heading>Add a lot</x-page-heading>
 
     @if ($errors->any())
@@ -18,7 +18,7 @@
             <p class="-mt-2 text-sm text-bend-soft">Every lot has at least one household, such as "House 9" or "4a". Add more on the lot's page.</p>
             <div class="flex gap-2">
                 <x-button>Save</x-button>
-                <a href="/register" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light">Cancel</a>
+                <a href="/register" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
             </div>
         </form>
     </x-card>
