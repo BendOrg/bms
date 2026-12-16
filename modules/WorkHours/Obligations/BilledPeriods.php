@@ -6,6 +6,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
+use Modules\Core\Values\Hours;
+use Modules\Core\Values\Money;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PeriodBill;
 use Modules\WorkHours\Models\PeriodBillLine;
@@ -48,8 +50,8 @@ class BilledPeriods
             $bill = new PeriodBill;
             $bill->period_start = $period->start->toDateString();
             $bill->period_end = $period->end->toDateString();
-            $bill->hours = round(array_sum(array_map(fn (ShortfallLine $l) => $l->hours, $lines)), 2);
-            $bill->amount = round(array_sum(array_map(fn (ShortfallLine $l) => $l->amount, $lines)), 2);
+            $bill->hours = Hours::sum(array_map(fn (ShortfallLine $l): Hours => Hours::fromFloat($l->hours), $lines))->toFloat();
+            $bill->amount = Money::sum(array_map(fn (ShortfallLine $l): Money => Money::fromFloat($l->amount), $lines))->toFloat();
             $bill->billed_by = $by->id;
             $bill->save();
 

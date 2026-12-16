@@ -14,6 +14,7 @@ use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Pages\Format;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Values\Hours;
 use Modules\Register\Api\Groups;
 use Modules\Register\Models\Group;
 use Modules\WorkHours\Entries\PaperSheets;
@@ -81,7 +82,7 @@ class PaperSheetController extends Controller
             'sheet' => $sheet->load('contact'),
             'entries' => $entries,
             'mayWithdraw' => $sheet->withdrawn_at === null && $entries->every(fn (Entry $entry) => $entry->withdrawn_at !== null),
-            'enteredTotal' => self::enteredTotal($sheet),
+            'enteredTotal' => self::enteredTotal($sheet)->toFloat(),
             'earliest' => $window->earliest($received),
             'received' => $received,
             'maxHours' => Format::hours($rules->maxHoursPerDay),
@@ -116,7 +117,7 @@ class PaperSheetController extends Controller
             }
 
             $entered = self::enteredTotal($locked);
-            $differs = round($entered, 2) !== round((float) $locked->hours_on_sheet, 2);
+            $differs = ! $entered->equals(Hours::fromFloat((float) $locked->hours_on_sheet));
             $data = $request->validate(
                 ['difference_reason' => [$differs ? 'required' : 'nullable', 'string', 'max:255']],
                 [
@@ -195,9 +196,9 @@ class PaperSheetController extends Controller
         ]);
     }
 
-    private static function enteredTotal(PaperSheet $sheet): float
+    private static function enteredTotal(PaperSheet $sheet): Hours
     {
-        return round((float) Entry::query()->where('paper_sheet_id', $sheet->id)->whereNull('withdrawn_at')->sum('hours'), 2);
+        return Hours::fromFloat((float) Entry::query()->where('paper_sheet_id', $sheet->id)->whereNull('withdrawn_at')->sum('hours'));
     }
 
     /** @return Collection<int, Contact> */

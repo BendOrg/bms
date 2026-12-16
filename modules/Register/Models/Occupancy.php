@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
+use Modules\Register\Api\Events\PersonMovedOut;
+use Modules\Register\Api\RegisterReader;
 use Modules\Register\Database\Factories\OccupancyFactory;
 
 class Occupancy extends Model
@@ -246,6 +248,7 @@ class Occupancy extends Model
         return DB::transaction(function () use ($movedOut, $raisedOn, $notes) {
             $this->moved_out = $movedOut;
             $this->save();
+            PersonMovedOut::dispatch(RegisterReader::stayOf($this));
 
             if ($this->isStay()) {
                 return false;

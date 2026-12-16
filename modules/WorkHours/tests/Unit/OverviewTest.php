@@ -493,3 +493,21 @@ it('gives each line a bill mode to branch on, apart from the words shown (#205)'
         ->and([$household->mode, $household->billTo])->toBe([BillMode::EachHousehold, 'each household'])
         ->and([$nobody->mode, $nobody->payerName, $nobody->billTo])->toBe([BillMode::NoOwner, null, 'no owner recorded']);
 });
+
+it('invoices what the shortfall list bills, to the cent, when the rate has cents (#206)', function (string $billTo) {
+    // Each of two people is 0.5 h short at $0.33: each bill is $0.165, so $0.17, and the lot $0.34, not 1 h × $0.33.
+    $f = FactsBuilder::halfYear()->person(1, 'Ada Lane')->person(2, 'Bo Reed')
+        ->stay(1, 10, 'owner', '2020-01-01')
+        ->stay(2, 10, 'tenant', '2020-01-01', null, 99)
+        ->owner(10, 1, '2020-01-01')
+        ->done(1, 23.5)->done(2, 23.5)->build();
+    $calc = ovCalculator(['billTo' => $billTo, 'ratePerHour' => 0.33]);
+
+    $o = $calc->overview($f);
+    $lines = $calc->shortfall($o);
+
+    expect(array_map(fn ($l) => [$l->hours, $l->amount], $lines))->toBe([[0.5, 0.17], [0.5, 0.17]])
+        ->and(ovLot($o, 10)->short)->toBe(1.0)
+        ->and(ovLot($o, 10)->amount)->toBe(0.34)
+        ->and($o->totals()['amount'])->toBe(0.34);
+})->with(['person', 'household']);
