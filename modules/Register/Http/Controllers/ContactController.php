@@ -15,18 +15,19 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Contacts\LoginEmailRule;
-use Modules\Core\Http\Controllers\RemovalController;
 use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Logins\LastSystemAdmin;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
+use Modules\Core\Privacy\RemovalPanel;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Register\Agencies;
+use Modules\Register\Register\GroupMemberships;
 
 /**
  * The Contacts pages: one record per person or organisation. The list and a contact's page, and the
@@ -76,7 +77,7 @@ class ContactController extends Controller
         if ($found->withdrawn_at !== null) {
             abort_unless(Gate::allows('remove-personal-data'), 404);
 
-            return view('register::contacts.withdrawn', ['contact' => $found, 'removalPanel' => RemovalController::panel($found, $request->user())]);
+            return view('register::contacts.withdrawn', ['contact' => $found, 'removalPanel' => RemovalPanel::for($found, $request->user())]);
         }
         $contact = Contact::current()->findOrFail($contact);
         // Whoever sees the register, the person themselves, or someone who looks after them.
@@ -104,7 +105,7 @@ class ContactController extends Controller
             'showContacts' => $isSelf || $isCarer || Gate::allows('view-contacts'),
             // The log-in and the notes are for staff.
             'showStaff' => Gate::allows('view-contacts'),
-            'removalPanel' => RemovalController::panel($contact, $viewer),
+            'removalPanel' => RemovalPanel::for($contact, $viewer),
             // Where an agency acts as an agent today or from a later date.
             'agentFor' => $contact->isOrganisation() && Gate::allows('view-register') ? app(Agencies::class)->currentLinks($contact) : null,
         ]);
@@ -204,7 +205,7 @@ class ContactController extends Controller
             if ($newLoginEmail !== null) {
                 $changeEmail($contact, $newLoginEmail, $request->user());
             }
-            $contact->syncGroups($ticked);
+            GroupMemberships::sync($contact, $ticked);
         });
 
         // The invitation goes out after the commit above, so its outcome is known only now.

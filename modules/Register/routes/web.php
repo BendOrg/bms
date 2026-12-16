@@ -25,7 +25,7 @@ use Modules\Register\Http\Controllers\StayController;
 use Modules\Register\Http\Controllers\WithdrawController;
 
 Route::middleware('auth')->group(function () {
-    Route::get('/me', [MyDetailsController::class, 'show']);
+    Route::get('/me', [MyDetailsController::class, 'show'])->name('me');
     Route::patch('/me', [MyDetailsController::class, 'update']);
     Route::post('/me/confirm', [MyDetailsController::class, 'confirm']);
     Route::post('/me/stays', [StayController::class, 'store']);
@@ -83,7 +83,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/contacts', [ContactController::class, 'store']);
     Route::get('/contacts/add-many', [AddContactsController::class, 'create']);
     Route::post('/contacts/add-many', [AddContactsController::class, 'store']);
-    Route::get('/contacts/{contact}', [ContactController::class, 'show'])->whereNumber('contact');
+    Route::get('/contacts/{contact}', [ContactController::class, 'show'])->whereNumber('contact')->name('contacts.show');
     Route::get('/contacts/{contact}/edit', [ContactController::class, 'edit'])->whereNumber('contact');
     Route::patch('/contacts/{contact}/edit', [ContactController::class, 'update'])->whereNumber('contact');
     Route::patch('/contacts/{contact}/withdraw', [ContactController::class, 'withdraw'])->whereNumber('contact');

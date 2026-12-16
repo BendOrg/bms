@@ -20,6 +20,7 @@ use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Register\GroupMemberships;
 use Modules\Register\Register\RoleHelp;
 use Modules\Register\Register\WhoLivesWhere;
 
@@ -217,7 +218,7 @@ class MyDetailsController extends Controller
             $person->fill($data);
             $person->save();
             if ($groupIds !== null) {
-                $person->syncGroups($groupIds);
+                GroupMemberships::sync($person, $groupIds);
             }
         });
     }

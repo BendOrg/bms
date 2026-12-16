@@ -11,7 +11,6 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Auth;
@@ -20,16 +19,18 @@ use InvalidArgumentException;
 use Modules\Core\Access\Access;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Contacts\CarerLinks;
 use Modules\Core\Database\Factories\ContactFactory;
 use Modules\Core\Logins\EndSessions;
 use Modules\Core\Logins\LastSystemAdmin;
 use Modules\Core\Models\Concerns\RecordsAudit;
-use Modules\Register\Models\CarerLink;
-use Modules\Register\Models\GroupMembership;
 
 /**
  * A person known to Bend, with or without a log-in. The log-in is a property of the
  * contact: a contact whose log-in kind is None cannot sign in.
+ *
+ * Register adds the relation memberships() (the contact's current group memberships) from its service
+ * provider, and answers carers(), caredFor() and isCarerOf() through CarerLinks, so Core uses nothing of Register.
  */
 #[Fillable(['first_name', 'last_name', 'email', 'password', 'address', 'address_for_service', 'phone', 'mobile', 'notes'])]
 #[Hidden(['password', 'remember_token'])]
@@ -315,15 +316,13 @@ class Contact extends Authenticatable
 
     /**
      * The carers and parents who look after this contact on the day (today when none is given):
-     * a current link, and a carer who is not withdrawn.
+     * a current link, and a carer who is not withdrawn. The links are kept by Register (CarerLinks).
      *
      * @return Collection<int, Contact>
      */
     public function carers(?CarbonImmutable $on = null): Collection
     {
-        return self::current()
-            ->whereIn('id', CarerLink::query()->inForce($on)->where('contact_id', $this->id)->select('carer_contact_id'))
-            ->orderBy('first_name')->orderBy('last_name')->orderBy('id')->get();
+        return app(CarerLinks::class)->carersOf($this, $on);
     }
 
     /**
@@ -333,16 +332,13 @@ class Contact extends Authenticatable
      */
     public function caredFor(?CarbonImmutable $on = null): Collection
     {
-        return self::current()
-            ->whereIn('id', CarerLink::query()->inForce($on)->where('carer_contact_id', $this->id)->select('contact_id'))
-            ->orderBy('first_name')->orderBy('last_name')->orderBy('id')->get();
+        return app(CarerLinks::class)->caredForBy($this, $on);
     }
 
     /** Whether this contact looks after the other on the day: a current link, neither of them withdrawn. */
     public function isCarerOf(Contact $other, ?CarbonImmutable $on = null): bool
     {
-        return $this->withdrawn_at === null && $other->withdrawn_at === null && $this->id !== $other->id
-            && CarerLink::query()->inForce($on)->where('carer_contact_id', $this->id)->where('contact_id', $other->id)->exists();
+        return app(CarerLinks::class)->looksAfter($this, $other, $on);
     }
 
     /**
@@ -363,39 +359,5 @@ class Contact extends Authenticatable
         }
 
         return $this->carers()->filter(fn (Contact $carer) => trim((string) $carer->email) !== '')->values();
-    }
-
-    /** @return HasMany<GroupMembership, $this> */
-    public function memberships(): HasMany
-    {
-        return $this->hasMany(GroupMembership::class)->whereNull('group_memberships.withdrawn_at');
-    }
-
-    /**
-     * Makes the current memberships match the ticked groups. A new tick adds a member;
-     * an untick withdraws the membership with the reason "Left the group". A group the
-     * contact stays in is left alone, so a convenor role survives.
-     *
-     * @param  list<int>  $groupIds
-     */
-    public function syncGroups(array $groupIds): void
-    {
-        DB::transaction(function () use ($groupIds) {
-            $current = GroupMembership::query()->where('contact_id', $this->id)->current()->get();
-
-            foreach ($current as $membership) {
-                if (! in_array($membership->group_id, $groupIds, true)) {
-                    $membership->withdraw('Left the group');
-                }
-            }
-
-            $held = $current->pluck('group_id')->all();
-            foreach (array_diff($groupIds, $held) as $groupId) {
-                $membership = new GroupMembership;
-                $membership->contact_id = $this->id;
-                $membership->group_id = $groupId;
-                $membership->save();
-            }
-        });
     }
 }

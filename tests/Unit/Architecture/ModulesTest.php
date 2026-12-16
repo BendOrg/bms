@@ -26,10 +26,6 @@ const MODULE_LAYERS = [
  * Uses that break the layers today, as "file -> class".
  */
 const LAYER_EXCEPTIONS = [
-    // #131: Contact asks Register for carers and group memberships; the factory makes carer links.
-    'modules/Core/Models/Contact.php -> Modules\Register\Models\CarerLink',
-    'modules/Core/Models/Contact.php -> Modules\Register\Models\GroupMembership',
-    'modules/Core/database/factories/ContactFactory.php -> Modules\Register\Models\CarerLink',
     // #130: the lot page shows work-hours facts by calling Work hours directly.
     'modules/Register/Http/Controllers/LotController.php -> Modules\WorkHours\Obligations\NoPeriodBefore',
     'modules/Register/Http/Controllers/LotController.php -> Modules\WorkHours\Obligations\PeriodCalendar',
@@ -37,10 +33,7 @@ const LAYER_EXCEPTIONS = [
 ];
 
 /** Uses of another module's controllers and middleware, as "file -> class". */
-const HTTP_EXCEPTIONS = [
-    // #131: the contact page asks Core's removal controller for its panel; it belongs in Core\Privacy.
-    'modules/Register/Http/Controllers/ContactController.php -> Modules\Core\Http\Controllers\RemovalController',
-];
+const HTTP_EXCEPTIONS = [];
 
 /** @return list<array{file: string, module: string, line: int, name: string, target: string}> */
 function crossModuleNames(): array
@@ -106,3 +99,7 @@ it('never uses test code from production code', function () {
 arch('Core never uses Work hours')
     ->expect('Modules\Core')
     ->not->toUse('Modules\WorkHours');
+
+arch('Core never uses Register')
+    ->expect('Modules\Core')
+    ->not->toUse('Modules\Register');

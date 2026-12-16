@@ -24,6 +24,8 @@ use Modules\Core\Console\FirstLogin;
 use Modules\Core\Console\LiftIpBlock;
 use Modules\Core\Console\MakeSystemAdmin;
 use Modules\Core\Console\ResetTwoStepCommand;
+use Modules\Core\Contacts\CarerLinks;
+use Modules\Core\Contacts\NoCarerLinks;
 use Modules\Core\Http\Middleware\ModuleOn;
 use Modules\Core\Http\Middleware\SecurityHeaders;
 use Modules\Core\Models\Contact;
@@ -52,6 +54,8 @@ class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(SettingRegistry::class);
         $this->app->singleton(ModuleRegistry::class);
         $this->app->singleton(PersonalDataRegistry::class);
+        // Nobody looks after anybody until a module that keeps carer links binds its own (Register does).
+        $this->app->singletonIf(CarerLinks::class, NoCarerLinks::class);
     }
 
     public function boot(): void

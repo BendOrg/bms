@@ -26,7 +26,7 @@ class TwoStepSetupController extends Controller
     {
         $user = $request->user();
         if (TwoStepLogin::currentFor($user) !== null) {
-            return redirect('/me');
+            return redirect()->route('me');
         }
         $secret = $request->session()->get('two_step.new_secret');
         if (! is_string($secret)) {
@@ -56,7 +56,7 @@ class TwoStepSetupController extends Controller
         try {
             $codes = $setUp->confirm($request->user(), $secret, $data['code']);
         } catch (DomainException) {
-            return redirect('/me')->withErrors(['two_step' => 'Two-step log-in is already set up.']);
+            return redirect()->route('me')->withErrors(['two_step' => 'Two-step log-in is already set up.']);
         }
         if ($codes === null) {
             return back()->withErrors(['code' => 'That code is not right. Check the code in your app and try again.']);
@@ -75,7 +75,7 @@ class TwoStepSetupController extends Controller
     {
         $codes = $request->session()->get('two_step.codes');
         if (! is_array($codes) || $codes === []) {
-            return redirect('/me');
+            return redirect()->route('me');
         }
 
         return response()->view('core::two-step.codes', ['codes' => $codes])->header('Cache-Control', self::NO_STORE);
@@ -86,18 +86,18 @@ class TwoStepSetupController extends Controller
         $data = $request->validate(['code' => ['required', 'string', 'max:20']]);
         $login = TwoStepLogin::currentFor($request->user());
         if ($login === null) {
-            return redirect('/me')->withErrors(['two_step' => 'Two-step log-in is not set up.']);
+            return redirect()->route('me')->withErrors(['two_step' => 'Two-step log-in is not set up.']);
         }
         $user = $request->user();
         $throttle = LoginThrottle::newRecoveryCodes($user, (string) $request->ip());
         if (($paused = $throttle->attempt()) !== null) {
-            return redirect('/me')->withErrors(['code' => $paused]);
+            return redirect()->route('me')->withErrors(['code' => $paused]);
         }
         if (! $login->acceptCode($data['code'])) {
             AuditTrail::record('core', 'two_step_failed', "Wrong two-step code from {contact:{$user->id}} when making new recovery codes.", $user);
             $throttle->fail();
 
-            return redirect('/me')->withErrors(['code' => 'That code is not right. Use the current code from your app.']);
+            return redirect()->route('me')->withErrors(['code' => 'That code is not right. Use the current code from your app.']);
         }
         $throttle->clear();
 
