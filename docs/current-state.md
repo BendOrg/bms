@@ -38,4 +38,4 @@ Modules sit in layers: Core at the bottom, then Register, then Work hours. A mod
 
 ## Running the sites
 
-`docs/hosting.md` (deploys, backups, the scheduler, the settings in `.env`) and `docs/new-cpanel-account.md` (setting up a new hosting account).
+`docs/operations.md` (the runbook: deploys, backups, the scheduler, the settings in `.env`, the go-live checklist, what to do when something breaks), `docs/release-notes.md` (one-off steps for particular releases) and `docs/new-cpanel-account.md` (setting up a new hosting account). Rulings are listed in `docs/decisions.md`.

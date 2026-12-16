@@ -53,7 +53,7 @@ jobs:
             fi
           done
           if [ "${#missing[@]}" -gt 0 ]; then
-            echo "::error::Missing secrets in the '${{ github.ref_name == 'main' && 'production' || 'staging' }}' environment: ${missing[*]}. See docs/hosting.md, 'Setting up a new environment'."
+            echo "::error::Missing secrets in the '${{ github.ref_name == 'main' && 'production' || 'staging' }}' environment: ${missing[*]}. See docs/operations.md, 'Setting up a new environment'."
             exit 1
           fi
 

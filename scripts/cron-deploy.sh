@@ -379,11 +379,11 @@ deploy() {
     # document root's .htaccess; the release's own .htaccess replaces it.
     if [ -f "$moved/.htaccess" ] && grep -q '# php -- BEGIN cPanel-generated handler' "$moved/.htaccess"; then
       warnings="$warnings
-WARNING: public.pre-release-$stamp/.htaccess has a cPanel PHP handler block that is no longer in use. Check the PHP version in MultiPHP Manager; if the block is needed, add it to public/.htaccess in the repository (see docs/hosting.md)."
+WARNING: public.pre-release-$stamp/.htaccess has a cPanel PHP handler block that is no longer in use. Check the PHP version in MultiPHP Manager; if the block is needed, add it to public/.htaccess in the repository (see docs/operations.md)."
     fi
     if [ -f "$moved/.user.ini" ]; then
       warnings="$warnings
-WARNING: public.pre-release-$stamp/.user.ini is no longer in use. If its PHP settings are needed, add them to the repository's public/ (see docs/hosting.md)."
+WARNING: public.pre-release-$stamp/.user.ini is no longer in use. If its PHP settings are needed, add them to the repository's public/ (see docs/operations.md)."
     fi
   elif [ ! -e "$app/public" ]; then
     ln -s current/public "$app/public"
