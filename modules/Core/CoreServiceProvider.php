@@ -20,6 +20,7 @@ use Modules\Core\Console\FinishRemovals;
 use Modules\Core\Console\FirstLogin;
 use Modules\Core\Console\LiftIpBlock;
 use Modules\Core\Console\MakeSystemAdmin;
+use Modules\Core\Console\ResetTwoStepCommand;
 use Modules\Core\Http\Middleware\ModuleOn;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleRegistry;
@@ -29,6 +30,7 @@ use Modules\Core\Privacy\CorePersonalData;
 use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Core\Settings\SettingRegistry;
+use Modules\Core\TwoStep\TwoStepRule;
 
 /**
  * Template for every module's service provider: copy it, change the name.
@@ -39,6 +41,7 @@ class CoreServiceProvider extends ServiceProvider
     {
         $this->app->singleton(AbilityRegistry::class);
         $this->app->singleton(Access::class);
+        $this->app->singleton(TwoStepRule::class);
         $this->app->singleton(PolicyRegistry::class);
         $this->app->singleton(SettingRegistry::class);
         $this->app->singleton(ModuleRegistry::class);
@@ -94,7 +97,7 @@ class CoreServiceProvider extends ServiceProvider
         Markdown::withSecuredEncoding();
 
         if ($this->app->runningInConsole()) {
-            $this->commands([CheckAuditTrail::class, Backup::class, FinishRemovals::class, FirstLogin::class, LiftIpBlock::class, MakeSystemAdmin::class]);
+            $this->commands([CheckAuditTrail::class, Backup::class, FinishRemovals::class, FirstLogin::class, LiftIpBlock::class, MakeSystemAdmin::class, ResetTwoStepCommand::class]);
         }
 
         // Coarse per-IP cap on log-in posts, so rotating emails cannot grow the audit trail without bound.

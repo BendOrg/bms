@@ -85,6 +85,7 @@ Route::middleware('auth')->group(function () {
     Route::patch('/contacts/{contact}/edit', [ContactController::class, 'update'])->whereNumber('contact');
     Route::patch('/contacts/{contact}/withdraw', [ContactController::class, 'withdraw'])->whereNumber('contact');
     Route::post('/contacts/{contact}/login', [ContactLoginController::class, 'flag'])->whereNumber('contact')->name('contacts.login.flag');
+    Route::post('/contacts/{contact}/two-step/reset', [ContactLoginController::class, 'resetTwoStep'])->whereNumber('contact')->name('contacts.two-step.reset');
     Route::patch('/contacts/{contact}/switch-off', [ContactLoginController::class, 'switchOff'])->whereNumber('contact');
     Route::patch('/contacts/{contact}/switch-on', [ContactLoginController::class, 'switchOn'])->whereNumber('contact');
     Route::post('/contacts/{contact}/carers', [CarerLinkController::class, 'store'])->whereNumber('contact');
