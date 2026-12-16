@@ -14,14 +14,11 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
-use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Privacy\Removals;
-use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Register\GroupMemberships;
-use Modules\Register\Register\RoleHelp;
 use Modules\Register\Register\WhoLivesWhere;
 
 /**
@@ -43,24 +40,11 @@ class MyDetailsController extends Controller
         $welcome = ! $readOnly && $isSelf && $person->details_confirmed_at === null && $person->carers()->isEmpty() && ! $request->has('person');
         $today = now()->timezone('Australia/Sydney');
 
-        $workHoursOn = app(ModuleRegistry::class)->isOn('workhours');
         $homes = Occupancy::current()->where('contact_id', $person->id)
             ->where('moved_in', '<=', $today->toDateString())
             ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today->toDateString()))
             ->with('household.lot')->orderBy('moved_in')->orderBy('id')->get()
-            ->map(function (Occupancy $o) use ($today, $workHoursOn) {
-                if (! $workHoursOn) {
-                    return ['occupancy' => $o, 'help' => null];
-                }
-
-                try {
-                    $help = RoleHelp::for($o->role, $today);
-                } catch (MissingPolicySetting) {
-                    $help = null;
-                }
-
-                return ['occupancy' => $o, 'help' => $help];
-            });
+            ->map(fn (Occupancy $o) => ['occupancy' => $o]);
 
         return view($welcome ? 'register::me.welcome' : 'register::me.show', [
             'person' => $person,

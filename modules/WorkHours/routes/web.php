@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\WorkHours\Http\Controllers\BoardController;
+use Modules\WorkHours\Http\Controllers\CurrencyChoiceController;
 use Modules\WorkHours\Http\Controllers\DoublesController;
 use Modules\WorkHours\Http\Controllers\EntryWithdrawController;
 use Modules\WorkHours\Http\Controllers\ExemptionController;
@@ -12,6 +13,7 @@ use Modules\WorkHours\Http\Controllers\PeriodController;
 use Modules\WorkHours\Http\Controllers\ProjectController;
 use Modules\WorkHours\Http\Controllers\RecordController;
 use Modules\WorkHours\Http\Controllers\ReportController;
+use Modules\WorkHours\Http\Controllers\RoleHelpController;
 use Modules\WorkHours\Http\Controllers\TaskListController;
 use Modules\WorkHours\Http\Controllers\UploadController;
 
@@ -60,3 +62,11 @@ Route::middleware(['auth', 'module:workhours'])->group(function () {
     Route::post('/work-hours/board/{job}/withdraw', [BoardController::class, 'withdraw'])->whereNumber('job');
     Route::get('/work-hours/files/{kind}/{id}', UploadController::class)->whereNumber('id');
 });
+
+// Work hours' parts of the register's pages (shown there through page slots), at the register's addresses.
+Route::middleware(['auth', 'module:workhours'])->group(function () {
+    Route::post('/register/lot-owners/{owner}/currency', [CurrencyChoiceController::class, 'store'])->whereNumber('owner');
+    Route::post('/register/currency-choices/{choice}/withdraw', [CurrencyChoiceController::class, 'withdraw'])->whereNumber('choice');
+});
+// Answers an empty help while work hours is off, as the move-in form may still ask.
+Route::get('/register/role-help', RoleHelpController::class)->middleware('auth');

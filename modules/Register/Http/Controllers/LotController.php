@@ -3,27 +3,19 @@
 namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
-use Modules\Core\Modules\ModuleRegistry;
-use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Models\CarerLink;
-use Modules\Register\Models\CurrencyChoice;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Register\Agencies;
 use Modules\Register\Register\OwnerTenancies;
-use Modules\Register\Register\RoleHelp;
 use Modules\Register\Register\Withdrawals;
-use Modules\WorkHours\Obligations\NoPeriodBefore;
-use Modules\WorkHours\Obligations\PeriodCalendar;
-use Modules\WorkHours\Reports\HouseholdHours;
 
 class LotController extends Controller
 {
@@ -32,10 +24,7 @@ class LotController extends Controller
         $lot = Lot::current()->findOrFail($lot);
         Gate::authorize('see-lot', $lot);
 
-        $on = now()->timezone('Australia/Sydney');
-        $workHoursOn = app(ModuleRegistry::class)->isOn('workhours');
-
-        $today = $on->toDateString();
+        $today = now()->timezone('Australia/Sydney')->toDateString();
         // Who owned the lot and lived on it before is the officers' and auditors' to see; a resident, visitor
         // or owner sees the current and upcoming records only (#192).
         $history = Gate::allows('view-register');
@@ -50,63 +39,9 @@ class LotController extends Controller
             ->sortBy('label', SORT_NATURAL)
             ->values();
 
-        // The (i) help and the "no work hours" note follow the policy setting; without one, or with the
-        // work hours module off, they are left out.
-        $owing = null;
-        $roleHelp = [];
-        if ($workHoursOn) {
-            try {
-                $owing = RoleHelp::owing($on);
-                $roleHelp = collect(array_keys(Occupancy::ROLES))->mapWithKeys(fn (string $role) => [$role => RoleHelp::for($role, $on)])->all();
-            } catch (MissingPolicySetting) {
-                $owing = null;
-                $roleHelp = [];
-            }
-        }
-
-        // This period's hours for each household the viewer may see, keyed by household id; the vacant share
-        // (no household) is kept apart. A missing setting or no period yet leaves them out.
-        $householdHours = [];
-        $vacantShare = null;
-        $hoursPeriod = null;
-        if ($workHoursOn) {
-            // A malformed setting (empty or not a number) is left out like a missing one.
-            try {
-                $period = app(PeriodCalendar::class)->containing(CarbonImmutable::parse($on->toDateString()));
-                foreach (app(HouseholdHours::class)->for($period, $request->user(), $lot->id) as $figure) {
-                    if ($figure->householdId === null) {
-                        $vacantShare = $figure;
-                    } else {
-                        $householdHours[$figure->householdId] = $figure;
-                    }
-                }
-                $hoursPeriod = $period;
-            } catch (MissingPolicySetting|NoPeriodBefore|\UnexpectedValueException $e) {
-                // Left out of the page, but a malformed setting still reaches the log.
-                if ($e instanceof \UnexpectedValueException) {
-                    report($e);
-                }
-                $householdHours = [];
-                $vacantShare = null;
-                $hoursPeriod = null;
-            }
-        }
-
         $owners = LotOwner::current()->where('lot_id', $lot->id)->with(['contact', 'agency'])
             ->when(! $history, fn ($q) => $q->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $today)))
             ->orderByDesc('owned_from')->orderByDesc('id')->get();
-        // Each owner's currency choices for the work-hour bill, newest first, and the alternative's name.
-        $currencyChoices = collect();
-        $altCurrencyName = null;
-        if ($workHoursOn) {
-            $currencyChoices = CurrencyChoice::current()->whereIn('lot_owner_id', $owners->pluck('id'))
-                ->orderByDesc('effective_from')->orderByDesc('id')->get()->groupBy('lot_owner_id');
-            try {
-                $altCurrencyName = trim(setting('wh.alt_currency_name', $on)) ?: null;
-            } catch (MissingPolicySetting) {
-                $altCurrencyName = null;
-            }
-        }
 
         // An owner who may manage the lot's tenancies gets the owner controls; an officer keeps their own only.
         $mayManage = Gate::allows('manage-tenancies-on', $lot);
@@ -155,18 +90,11 @@ class LotController extends Controller
             'ownerWithdrawableAgents' => $ownerWithdrawableAgents,
             'seesAgents' => $mayManage || Gate::allows('view-register'),
             'owners' => $owners,
-            'currencyChoices' => $currencyChoices,
-            'altCurrencyName' => $altCurrencyName,
             'households' => $households,
             // People looked after by a carer today, for the "looked after" badge.
             'lookedAfter' => CarerLink::query()->inForce()->pluck('contact_id')->all(),
             'today' => $today,
             'history' => $history,
-            'owing' => $owing,
-            'roleHelp' => $roleHelp,
-            'householdHours' => $householdHours,
-            'vacantShare' => $vacantShare,
-            'hoursPeriod' => $hoursPeriod,
         ]);
     }
 

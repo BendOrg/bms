@@ -7,15 +7,18 @@ use Illuminate\Support\ServiceProvider;
 use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleRegistry;
+use Modules\Core\Pages\PageSlots;
 use Modules\Core\Policies\PolicyDefinition;
 use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Settings\SettingRegistry;
+use Modules\Register\Register\MoveInChecks;
 use Modules\WorkHours\Access\WorkHoursAbilities;
 use Modules\WorkHours\Console\MintPeriods;
 use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Privacy\WorkHoursPersonalData;
+use Modules\WorkHours\Register\RegisterPages;
 use Modules\WorkHours\Settings\WorkHoursSettings;
 
 class WorkHoursServiceProvider extends ServiceProvider
@@ -30,6 +33,8 @@ class WorkHoursServiceProvider extends ServiceProvider
     {
         WorkHoursAbilities::register($this->app->make(AbilityRegistry::class));
         $this->app->make(PersonalDataRegistry::class)->add(new WorkHoursPersonalData);
+        // Work hours' parts of the register's pages, and its check before a move-in.
+        RegisterPages::register($this->app->make(PageSlots::class), $this->app->make(MoveInChecks::class));
 
         $this->app->make(ModuleRegistry::class)->define(new ModuleDefinition(
             key: 'workhours',

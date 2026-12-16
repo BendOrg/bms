@@ -1,16 +1,17 @@
 <?php
 
-namespace Modules\Register\Models;
+namespace Modules\WorkHours\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\RecordsAudit;
-use Modules\Register\Database\Factories\CurrencyChoiceFactory;
+use Modules\Register\Api\RegisterReader;
+use Modules\WorkHours\Database\Factories\CurrencyChoiceFactory;
 
 /**
  * The currency a lot owner pays their work-hour bill in, from a date: Australian dollars, or the
- * alternative currency that the policy setting wh.alt_currency_name names.
+ * alternative currency that the policy setting wh.alt_currency_name names. It belongs to an ownership in the
+ * register (lot_owner_id); the table keeps its name, and its trail entries their module, from when Register held it.
  */
 class CurrencyChoice extends Model
 {
@@ -57,17 +58,15 @@ class CurrencyChoice extends Model
         ];
     }
 
-    /** @return BelongsTo<LotOwner, $this> */
-    public function lotOwner(): BelongsTo
+    /** The lot of the ownership the choice belongs to. */
+    public function lotId(): int
     {
-        return $this->belongsTo(LotOwner::class);
+        return (int) app(RegisterReader::class)->ownership((int) $this->lot_owner_id, withdrawnToo: true)?->lotId;
     }
 
     /** The notes and reasons are about the lot owner who made the choice. */
     public function auditPersonOwner(): ?int
     {
-        $id = LotOwner::query()->whereKey($this->getAttribute('lot_owner_id'))->value('contact_id');
-
-        return $id === null ? null : (int) $id;
+        return app(RegisterReader::class)->ownership((int) $this->getAttribute('lot_owner_id'), withdrawnToo: true)?->contactId;
     }
 }

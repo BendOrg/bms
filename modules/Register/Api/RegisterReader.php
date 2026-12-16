@@ -19,6 +19,9 @@ use Modules\Register\Models\Occupancy;
  */
 class RegisterReader
 {
+    /** The roles someone lives in a household as: key => name for people. */
+    public const ROLES = Occupancy::ROLES;
+
     /** @return list<LotRecord> the current lots, in natural lot-number order */
     public function lots(): array
     {
@@ -92,10 +95,15 @@ class RegisterReader
             ->when($lotIds !== null, fn ($q) => $q->whereIn('lot_id', $lotIds))
             ->when($contactId !== null, fn ($q) => $q->where('contact_id', $contactId))
             ->orderBy('lot_id')->orderBy('owned_from')->orderBy('id')
-            ->get()
-            ->map(fn (LotOwner $o) => new OwnershipRecord($o->id, (int) $o->lot_id, (int) $o->contact_id,
-                self::day($o->owned_from), self::lastDay($o->owned_to), (bool) $o->receives_invoice))
-            ->all();
+            ->get()->map($this->ownershipRecord(...))->all();
+    }
+
+    /** One ownership by its key; a withdrawn one only when asked for. */
+    public function ownership(int $id, bool $withdrawnToo = false): ?OwnershipRecord
+    {
+        $o = ($withdrawnToo ? LotOwner::query() : LotOwner::current())->find($id);
+
+        return $o === null ? null : $this->ownershipRecord($o);
     }
 
     /**
@@ -110,6 +118,12 @@ class RegisterReader
 
         return Occupancy::current()->whereIn('household_id', $households)->livingBetween($day, $day)
             ->distinct()->pluck('contact_id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    private function ownershipRecord(LotOwner $o): OwnershipRecord
+    {
+        return new OwnershipRecord($o->id, (int) $o->lot_id, (int) $o->contact_id,
+            self::day($o->owned_from), self::lastDay($o->owned_to), (bool) $o->receives_invoice);
     }
 
     private function stay(Occupancy $o): StayRecord

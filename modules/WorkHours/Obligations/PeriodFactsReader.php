@@ -9,7 +9,7 @@ use InvalidArgumentException;
 use Modules\Core\Models\Contact;
 use Modules\Register\Api\OwnershipRecord;
 use Modules\Register\Api\RegisterReader;
-use Modules\Register\Models\CurrencyChoice;
+use Modules\WorkHours\Models\CurrencyChoice;
 use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Obligations\Facts\ExemptionFact;
 use Modules\WorkHours\Obligations\Facts\LotFact;

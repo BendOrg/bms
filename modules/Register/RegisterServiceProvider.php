@@ -17,6 +17,7 @@ use Modules\Register\Database\Factories\CarerStates;
 use Modules\Register\Http\Controllers\StayController;
 use Modules\Register\Privacy\RegisterPersonalData;
 use Modules\Register\Register\GroupMemberships;
+use Modules\Register\Register\MoveInChecks;
 use Throwable;
 
 class RegisterServiceProvider extends ServiceProvider
@@ -25,6 +26,8 @@ class RegisterServiceProvider extends ServiceProvider
     {
         // Core asks who looks after whom; the register's carer links answer.
         $this->app->singleton(CarerLinks::class, RegisterCarerLinks::class);
+        // What other modules need before someone moves in; they add their checks in their providers.
+        $this->app->singleton(MoveInChecks::class);
     }
 
     public function boot(): void

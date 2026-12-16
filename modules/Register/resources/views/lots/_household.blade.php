@@ -27,22 +27,8 @@
         @endcan
     </x-fact>
 
-    @php
-        $hours = $householdHours[$household->id] ?? null;
-    @endphp
-    @if ($hours)
-        <x-fact label="Work hours">
-            {{ $hoursPeriod->label() }}, so far: {{ $hours->summary() }}
-            @if ($hours->people !== null)
-                @foreach ($hours->people as $person)
-                    <span class="block text-sm">{{ $person->name }}: {{ $person->summary() }}</span>
-                @endforeach
-            @endif
-            <x-slot:actions>
-                <a href="/work-hours" class="text-sm">Earlier periods on My hours</a>
-            </x-slot:actions>
-        </x-fact>
-    @endif
+    {{-- Other modules' facts about the household (Work hours: this period's hours). --}}
+    @pageSlot('register.lot.household', ['lot' => $lot, 'household' => $household])
 
     @foreach ($owed as $entry)
         <x-fact :label="$entry['policy']->title">

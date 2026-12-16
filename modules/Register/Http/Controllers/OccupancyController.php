@@ -11,13 +11,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Modules\Core\Models\Contact;
-use Modules\Core\Modules\ModuleRegistry;
-use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Register\Agencies;
 use Modules\Register\Register\Moves;
-use Modules\Register\Register\RoleHelp;
 
 class OccupancyController extends Controller
 {
@@ -30,10 +27,8 @@ class OccupancyController extends Controller
         $today = $this->today();
 
         // After a refused save the form comes back with what was sent: show the help for that role and date.
-        $on = RoleHelp::dayFor($this->day(old('moved_in')));
         $role = array_key_exists((string) old('role'), Occupancy::ROLES) ? old('role') : 'tenant';
-        $workHoursOn = app(ModuleRegistry::class)->isOn('workhours');
-        $settingError = $workHoursOn ? $this->moves->settingErrorFor($on->toDateString()) : null;
+        $settingError = $this->moves->settingErrorFor($this->day(old('moved_in'))->toDateString());
 
         return view('register::occupancies.move-in', [
             'household' => $household,
@@ -41,7 +36,6 @@ class OccupancyController extends Controller
             'roles' => Occupancy::ROLES,
             'hasAgreement' => $household->agreementInForce() !== null,
             'settingError' => $settingError,
-            'roleHelp' => $workHoursOn && $settingError === null ? RoleHelp::for($role, $on) : null,
             'selectedRole' => $role,
             'agencies' => app(Agencies::class)->list(),
             'today' => $today,
@@ -147,30 +141,6 @@ class OccupancyController extends Controller
 
         return redirect("/register/lots/{$chosen->household->lot_id}")
             ->with('status', "Bills for household {$chosen->household->label} now go to {$chosen->contact->name}.");
-    }
-
-    public function roleHelp(Request $request)
-    {
-        $role = (string) $request->query('role');
-        abort_unless(array_key_exists($role, Occupancy::ROLES), 422, 'Unknown role.');
-
-        // The help follows the move-in date being typed; with no date yet it is today's.
-        $movedIn = trim((string) $request->query('moved_in'));
-        abort_unless($movedIn === '' || $this->isDate($movedIn), 422, 'Give the moving-in date as year-month-day.');
-
-        if (! app(ModuleRegistry::class)->isOn('workhours')) {
-            return view('register::partials.role-help-empty');
-        }
-
-        try {
-            $text = RoleHelp::for($role, RoleHelp::dayFor($this->day($movedIn)));
-            $missing = false;
-        } catch (MissingPolicySetting $e) {
-            $text = $e->getMessage();
-            $missing = true;
-        }
-
-        return view('register::partials.role-help', ['text' => $text, 'missing' => $missing]);
     }
 
     private function openOccupancy(int $id): Occupancy
