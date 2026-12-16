@@ -1,14 +1,11 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Modules\Core\Events\ContactWithdrawn;
 use Modules\Core\Events\ModuleSwitched;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleRegistry;
-
-uses(RefreshDatabase::class);
 
 it('announces a withdrawn contact once, with the reason', function () {
     Event::fake([ContactWithdrawn::class]);

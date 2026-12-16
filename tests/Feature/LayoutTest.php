@@ -1,13 +1,10 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\MessageBag;
 use Illuminate\Support\ViewErrorBag;
 use Illuminate\View\ViewException;
 use Modules\Core\Models\Contact;
-
-uses(RefreshDatabase::class);
 
 it('shows the Contacts menu link to those who see contacts, and no Log-ins link', function (string $level, bool $sees) {
     $response = $this->actingAs(Contact::factory()->inGroup($level)->create())->get('/')->assertOk();

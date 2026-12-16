@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
@@ -16,8 +15,6 @@ use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\Reports\SettingsInForce;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 function rulesLine(string $key, string $value, string $from = '2016-07-01'): void
 {

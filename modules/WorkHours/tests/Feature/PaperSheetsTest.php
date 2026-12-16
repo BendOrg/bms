@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -14,15 +13,13 @@ use Modules\WorkHours\Entries\DoubleCheck;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Task;
-use Modules\WorkHours\tests\Feature\RulesFixture;
-
-uses(RefreshDatabase::class);
+use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
     Mail::fake();
     Storage::fake('local');
     Storage::fake('public');
-    RulesFixture::save();
+    WorkHoursRulesFixture::save();
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 

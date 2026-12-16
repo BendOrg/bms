@@ -1,18 +1,15 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\Exemption;
-use Modules\WorkHours\tests\Feature\RulesFixture;
-
-uses(RefreshDatabase::class);
+use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
-    RulesFixture::save(['wh.hours_per_period' => '24']);
+    WorkHoursRulesFixture::save(['wh.hours_per_period' => '24']);
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 

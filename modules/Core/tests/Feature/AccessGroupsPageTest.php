@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Access\Access;
 use Modules\Core\Access\LoginKind;
@@ -12,8 +11,6 @@ use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Modules\ModuleRegistry;
-
-uses(RefreshDatabase::class);
 
 beforeEach(fn () => StarterGroups::ensureAll());
 

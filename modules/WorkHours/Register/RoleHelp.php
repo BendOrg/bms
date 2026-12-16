@@ -3,9 +3,9 @@
 namespace Modules\WorkHours\Register;
 
 use Carbon\CarbonInterface;
-use Illuminate\Support\Carbon;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Api\RegisterReader;
 
 /** The little (i) text beside a role in the register (whether it owes work hours), built from the policy setting in force. */
@@ -43,7 +43,7 @@ class RoleHelp
             return $movedIn;
         }
 
-        return Carbon::createFromFormat('Y-m-d', $first, 'Australia/Sydney')->startOfDay();
+        return BendDate::startOf($first);
     }
 
     /** @throws MissingPolicySetting when no line is in force on the day. */

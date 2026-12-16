@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -8,8 +7,6 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\WorkHours\Models\CurrencyChoice;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 function currencyEditor(string $level = 'finance-team'): Contact
 {

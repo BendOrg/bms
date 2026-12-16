@@ -1,11 +1,8 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Register\Register\MoveInChecks;
-
-uses(RefreshDatabase::class);
 
 it('asks the modules that are switched on whether a move-in may go ahead, and gives the first reason (#130)', function () {
     $checks = new MoveInChecks;

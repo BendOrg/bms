@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -107,7 +108,7 @@ class WhoLivesWhere
             return [];
         }
 
-        $today = now()->timezone('Australia/Sydney')->toDateString();
+        $today = BendDate::todayString();
 
         $lived = Occupancy::current()
             ->where('contact_id', $person->id)
@@ -133,6 +134,6 @@ class WhoLivesWhere
     /** The Bend local date of a moment, without touching the caller's object. */
     private function day(CarbonInterface $on): string
     {
-        return CarbonImmutable::instance($on)->timezone('Australia/Sydney')->toDateString();
+        return CarbonImmutable::instance($on)->timezone(BendDate::TIMEZONE)->toDateString();
     }
 }

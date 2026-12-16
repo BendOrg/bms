@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Audit\AuditTrail;
@@ -8,8 +7,6 @@ use Modules\Core\Audit\ChainCheck;
 use Modules\Core\Audit\ChainCheckpoint;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
-
-uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->actingAs(Contact::factory()->inGroup('auditors')->create());

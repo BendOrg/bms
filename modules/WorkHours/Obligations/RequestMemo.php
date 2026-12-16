@@ -5,6 +5,7 @@ namespace Modules\WorkHours\Obligations;
 use Carbon\CarbonImmutable;
 use Closure;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Support\BendDate;
 
 /**
  * The work-hours periods and their rules, each read once a request (#208). One instance serves a request
@@ -48,7 +49,7 @@ final class RequestMemo
 
     private function fresh(): void
     {
-        $today = CarbonImmutable::today(config('app.timezone'))->toDateString();
+        $today = BendDate::todayString();
         if ($this->generation !== PolicySettings::generation() || $this->today !== $today) {
             $this->periods = [];
             $this->rules = [];

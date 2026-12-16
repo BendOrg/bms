@@ -1,22 +1,21 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\BoardJob;
+use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Obligations\PeriodCalendar;
-use Modules\WorkHours\tests\Feature\RulesFixture;
-
-uses(RefreshDatabase::class);
+use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
     Storage::fake('local');
-    RulesFixture::save();
+    WorkHoursRulesFixture::save();
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 
@@ -77,4 +76,16 @@ it('stops and keeps the path when a file will not delete, and clears a path whos
 
     expect(fn () => app(PersonalDataRegistry::class)->wipeFiles($person))->toThrow(RuntimeException::class)
         ->and($stuck->fresh()->scan_path)->toBe('paper/stuck.pdf');
+});
+
+it('keeps a work-hours note in a slot of the person who worked, and its withdrawal reason too', function () {
+    $entry = Entry::factory()->create(['note' => 'Helped Zebedee Quorn after his fall']);
+    $entry->withdraw('Zebedee asked us to take it off');
+
+    $entries = AuditEntry::query()->where('subject_type', $entry->getMorphClass())->where('subject_id', $entry->id)->get();
+    $raw = $entries->map(fn ($e) => $e->getRawOriginal('summary').$e->getRawOriginal('after_values'))->implode("\n");
+    $owners = DB::table('audit_personal')->whereIn('audit_entry_id', $entries->pluck('id'))->whereIn('slot', ['after.note', 'reason'])->pluck('contact_id', 'slot')->all();
+
+    expect($raw)->not->toContain('Zebedee')
+        ->and($owners)->toBe(['after.note' => $entry->worker_contact_id, 'reason' => $entry->worker_contact_id]);
 });

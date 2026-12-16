@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\CarerLink;
@@ -13,8 +12,6 @@ use Modules\Register\Models\PolicySignature;
 use Modules\Register\Register\PolicySignatures;
 use Modules\WorkHours\Models\CurrencyChoice;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 // "Check there is none, then add one" holds only when the parent row is locked before the check (#193):
 // a lock on a set that may be empty does not stop a second insert. Each test shows the parent's lock comes

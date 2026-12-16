@@ -1,13 +1,10 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\AuditEntry;
 use Modules\WorkHours\Board\JobState;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Tasks\TaskStatus;
-
-uses(RefreshDatabase::class);
 
 it('reads a task\'s status and a board job\'s state as enums, and stores their plain values (#205)', function () {
     $task = Task::factory()->declined()->create();

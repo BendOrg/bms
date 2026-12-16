@@ -1,12 +1,9 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Group;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
-
-uses(RefreshDatabase::class);
 
 it('shows each group as a closed section with its project and task counts', function () {
     $user = Contact::factory()->inGroup('residents')->create();
