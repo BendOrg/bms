@@ -17,6 +17,9 @@ class FinalAccount extends Model
 
     protected string $auditModule = 'register';
 
+    /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
+    protected array $auditPersonal = ['notes', 'withdrawal_reason'];
+
     protected function casts(): array
     {
         return [
@@ -29,5 +32,13 @@ class FinalAccount extends Model
     public function occupancy(): BelongsTo
     {
         return $this->belongsTo(Occupancy::class);
+    }
+
+    /** The notes and reasons are about the person whose stay the account closes. */
+    public function auditPersonOwner(): ?int
+    {
+        $id = Occupancy::query()->whereKey($this->getAttribute('occupancy_id'))->value('contact_id');
+
+        return $id === null ? null : (int) $id;
     }
 }

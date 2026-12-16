@@ -6,6 +6,7 @@ use DomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Logins\EndSessions;
 use Modules\Core\Mail\TwoStepWasReset;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
@@ -26,6 +27,8 @@ class ResetTwoStep
                 throw new DomainException("{$person->name} has no two-step log-in to reset.");
             }
             $login->withdrawWithCodes($reason);
+            // A session opened before the reset must not set up the new two-step (#154): only a fresh log-in may.
+            EndSessions::for($person);
             $text = AuditTrail::freeText($reason);
             AuditTrail::record('core', 'two_step_reset', $by === null
                 ? "{$person->auditRef()}'s two-step log-in was reset from the server (bms:reset-two-step): {$text}."

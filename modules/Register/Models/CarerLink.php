@@ -29,6 +29,9 @@ class CarerLink extends Model
 
     protected string $auditModule = 'register';
 
+    /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
+    protected array $auditPersonal = ['withdrawal_reason'];
+
     protected static function newFactory(): CarerLinkFactory
     {
         return CarerLinkFactory::new();

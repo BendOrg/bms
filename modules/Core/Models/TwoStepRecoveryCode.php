@@ -16,6 +16,9 @@ class TwoStepRecoveryCode extends Model
 
     protected string $auditModule = 'core';
 
+    /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
+    protected array $auditPersonal = ['withdrawal_reason'];
+
     protected array $auditHidden = ['code_hash'];
 
     protected $hidden = ['code_hash'];

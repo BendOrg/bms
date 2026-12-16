@@ -35,9 +35,8 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('audit_personal');
-        Schema::table('audit_entries', function (Blueprint $table) {
-            $table->dropColumn('personal_digest');
-        });
+        // The audit trail is append-only: rolling this back would drop it (#167). Rebuild a local
+        // database with migrate:fresh instead.
+        throw new LogicException('The audit trail is never rolled back.');
     }
 };
