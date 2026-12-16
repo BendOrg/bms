@@ -102,6 +102,7 @@ Then create `APP_ROOT/.env` from `.env.example` and set at least these values. M
 | `BACKUP_MYSQLDUMP` | only if `mysqldump` is not on cron's path: its full path | the same |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | the site's Cloudflare Turnstile keys (see below) | its own keys |
 | `BMS_IP_WHITELIST` | addresses or ranges never blocked after failed log-ins and not held to 5 "Forgot your password?" requests an hour, comma-separated; production should list Bend's own address before the bulk invitations | the same |
+| `TRUSTED_PROXIES` | leave empty unless a proxy sits in front of PHP (see "Visitor addresses and proxies" in `docs/hosting.md`) | the same |
 | `BMS_OPS_EMAIL` | who is mailed when a nightly job fails, comma-separated | the same |
 
 The rest of `.env.example` (time zone `Australia/Sydney`, database sessions and cache) is right as it is.
@@ -204,7 +205,7 @@ If it fails at "Wait for the server to deploy", the cron job did not answer: che
 
 ## 14. Check it once
 
-- Make one wrong log-in, then open the Audit trail as an officer and compare the IP address in the entry with your own public address. If they differ, a proxy sits in front of PHP and every visitor shares one log-in limit; tell the other developer before going live.
+- Make one wrong log-in, then open the Audit trail as an officer and compare the IP address in the entry with your own public address. If they differ, a proxy sits in front of PHP and every visitor shares one log-in limit; set `TRUSTED_PROXIES` as "Visitor addresses and proxies" in `docs/hosting.md` describes, and record the result there.
 - The next morning, check that `APP_ROOT/storage/backups/` holds a backup from 04:30. If not, run `php artisan bms:backup` over SSH and read its error (usually `mysqldump` missing from the path: set `BACKUP_MYSQLDUMP`).
 - Send yourself an invitation from the Contacts page and check it arrives, not in spam. Then use "Forgot your password?" on the log-in page with that email and check the link arrives within a couple of minutes; that proves the scheduler cron job and the queue work.
 - Arrange for `storage/backups/` to be copied off the server regularly; a backup on the same server is lost with it.

@@ -284,7 +284,7 @@ After the deploy:
 
 1. Run *Reset staging data* (see "Resetting staging data").
 2. Log in once as each starter group's made-up user, using `<group key>@example.test` (for example `finance-team@example.test`) and `SEED_PASSWORD`.
-3. Check once that the log-in throttle sees each visitor's real IP address. The app has no trusted-proxy setting, so if the host puts a proxy in front of PHP, everyone shares the limit of 30 log-in attempts per minute and, since #78, one IP block: ten failed log-ins by anyone would lock everybody out for 24 hours. A pause after failed attempts still hits only one email address. To check: make one failed log-in, open the Audit trail as an administrator, and compare the IP in that entry with your own public IP (search "what is my IP"). If they differ, stop and tell the other developer; the app needs a trusted-proxy setting before production.
+3. Check once that the log-in throttle sees each visitor's real IP address, as "Visitor addresses and proxies" describes.
 
 ## Deploying the log-in hardening (#78)
 
@@ -303,6 +303,24 @@ php artisan bms:lift-ip-block <address> "<reason>"
 The address is the one on the block, as the audit trail shows it (for IPv6, the `/64` range or any address in it). The command writes an audit entry like the page does. Removing a person's data leaves blocks alone: the block keeps its address and stays in force, because once the person's sessions and the trail's links to them are wiped, nothing ties the address to them.
 
 The breached-password check asks Have I Been Pwned for the first five characters of the password's SHA-1 hash, never the password itself. If the service cannot be reached, Laravel lets the password through rather than stopping the resident; the length rule still applies.
+
+## Visitor addresses and proxies (#246)
+
+The log-in throttle (30 log-in attempts a minute from one address), the limit of 5 "Forgot your password?" requests an hour and the 24-hour block after 10 failed log-ins all count by the visitor's IP address. They rest on one fact about the host that the code cannot see: whether PHP is talked to directly by the visitor's browser, or by a proxy in front of it. If a proxy sits in front and BMS does not know it, every visitor arrives with the proxy's address, so they all share one count, and ten typos by anyone lock everybody out for a day. If we told BMS to believe the `X-Forwarded-For` header from anyone, a visitor could put any address there and never be blocked.
+
+So BMS believes the header only from the proxies listed in `TRUSTED_PROXIES` in `.env` (`config/trustedproxy.php`). It is empty by default, which trusts nobody, and that is right for a host where PHP sees the visitor directly. A wildcard (`*`) is ignored on purpose.
+
+Check the fact once on staging, and again on production before go-live and whenever something changes in front of the site (Cloudflare's proxy switched on, say):
+
+1. Find your own public address (search "what is my IP" in a browser).
+2. Make one failed log-in on the site.
+3. Open the Audit trail as an administrator and look at the IP address in the failed log-in's entry.
+
+If it is your own address, nothing needs doing; write the date and the result below. If it is someone else's, a proxy is in front of PHP and that address is the proxy's. Find out from the host (or from Cloudflare's published list, if it is Cloudflare) which addresses its proxies use, put them in `TRUSTED_PROXIES`, comma-separated, as single addresses or ranges (`10.0.0.1,192.0.2.0/24`), rebuild the config cache (see "Changing `.env` on a running site"), and check again. Never list more than the proxy's own addresses: any address in the list can claim to be any visitor.
+
+Result of the check: not yet recorded on staging or production.
+
+BMS also answers only to the host name in `APP_URL` (`trustHosts` in `bootstrap/app.php`), so a request carrying another site's name in its `Host` header gets an error, never a page or a link built from that name. That is one more reason `APP_URL` must be exact.
 
 ## HTTPS and security headers (#234)
 
@@ -345,6 +363,7 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
    - Mail (invitations are sent by email). In cPanel, Email Accounts, create a mailbox such as `bms@bend.org.au` and set its password there; keep the password out of this file. Then set `MAIL_MAILER=smtp`, `MAIL_HOST` to the mail host cPanel shows for that mailbox (its "Configure Mail Client" settings), `MAIL_PORT=465`, `MAIL_SCHEME=smtps` (SSL, port 465), `MAIL_USERNAME` to the full mailbox address, `MAIL_PASSWORD` to the mailbox password, and `MAIL_FROM_ADDRESS` to the same mailbox address. Put the password in double quotes, `MAIL_PASSWORD="…"`: an unquoted value ends at the first space or `#`, so a password with either of them reaches the mail server cut short. If the password holds a `$` or a `"`, use single quotes instead, because inside double quotes `${…}` is read as a variable.
    - `SESSION_SECURE_COOKIE=true`
    - `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, the site's Cloudflare Turnstile keys. Log-ins are refused while the secret is missing. `docs/new-cpanel-account.md` (step 6) says how to create them.
+   - `TRUSTED_PROXIES`, normally left empty. Only if a proxy sits in front of PHP: its addresses (see "Visitor addresses and proxies").
    - `BMS_IP_WHITELIST`, optional: addresses or ranges that are never blocked after failed log-ins and not held to 5 "Forgot your password?" requests an hour, comma-separated.
 
    **Warning:** never regenerate `APP_KEY` once an environment is live. It breaks every session and anything encrypted with it. Every two-step log-in secret is encrypted with `APP_KEY`, so losing or changing the key locks every officer out of two-step log-in, and each would need a reset. If the key must be rotated, put the old one in `APP_PREVIOUS_KEYS` (comma-separated), so that Laravel can still decrypt what the old key encrypted.
