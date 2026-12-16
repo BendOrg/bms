@@ -6,7 +6,7 @@ namespace Modules\Core\Access;
  * Core's abilities. Which access groups hold them is kept in BMS, not here; the starter ticks only say
  * which of the starter groups hold them when a new BMS makes its groups.
  */
-class Abilities
+class CoreAbilities
 {
     public static function register(AbilityRegistry $registry): void
     {

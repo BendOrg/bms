@@ -8,7 +8,7 @@ use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\OwnerChange;
-use Modules\Register\Register\Moves;
+use Modules\Register\Occupancy\Moves;
 use Tests\Support\PolicyFixture;
 
 const HA_DUPLICATE = 'This household already has a managing agent from that date. Withdraw it first.';

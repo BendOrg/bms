@@ -8,7 +8,7 @@ use Illuminate\View\View;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Register\Api\RegisterReader;
-use Modules\Register\Register\Moves;
+use Modules\Register\Occupancy\Moves;
 use Modules\WorkHours\Register\RoleHelp;
 
 /** The (i) help beside the role on the register's move-in form, again for the role and date being typed (htmx). */

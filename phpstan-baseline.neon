@@ -1180,79 +1180,79 @@ parameters:
 			message: '#^Access to an undefined property Modules\\Register\\Models\\Household\:\:\$withdrawn_at\.$#'
 			identifier: property.notFound
 			count: 1
-			path: modules/Register/Register/Agencies.php
+			path: modules/Register/Occupancy/Agencies.php
 
 		-
 			message: '#^Cannot call method toDateString\(\) on string\.$#'
 			identifier: method.nonObject
 			count: 1
-			path: modules/Register/Register/Agencies.php
+			path: modules/Register/Occupancy/Agencies.php
 
 		-
 			message: '#^Property Modules\\Core\\Models\\Contact\:\:\$login \(string\) does not accept Modules\\Core\\Access\\LoginKind\:\:None\.$#'
 			identifier: assign.propertyType
 			count: 1
-			path: modules/Register/Register/Agencies.php
+			path: modules/Register/Occupancy/Agencies.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Collection\<int, Modules\\Core\\Models\\Contact\>\|Modules\\Core\\Models\\Contact\:\:\$name\.$#'
 			identifier: property.notFound
 			count: 1
-			path: modules/Register/Register/Moves.php
+			path: modules/Register/Occupancy/Moves.php
 
 		-
 			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
 			identifier: property.notFound
 			count: 4
-			path: modules/Register/Register/Moves.php
+			path: modules/Register/Occupancy/Moves.php
 
 		-
 			message: '#^Cannot call method toDateString\(\) on string\.$#'
 			identifier: method.nonObject
 			count: 3
-			path: modules/Register/Register/Moves.php
+			path: modules/Register/Occupancy/Moves.php
 
 		-
 			message: '#^Property Modules\\Core\\Models\\Contact\:\:\$login \(string\) does not accept Modules\\Core\\Access\\LoginKind\:\:None\.$#'
 			identifier: assign.propertyType
 			count: 1
-			path: modules/Register/Register/Moves.php
+			path: modules/Register/Occupancy/Moves.php
 
 		-
 			message: '#^Cannot call method toDateString\(\) on string\.$#'
 			identifier: method.nonObject
 			count: 8
-			path: modules/Register/Register/OwnerTenancies.php
+			path: modules/Register/Occupancy/OwnerTenancies.php
 
 		-
-			message: '#^Method Modules\\Register\\Register\\PolicySignatures\:\:everyone\(\) should return Illuminate\\Support\\Collection\<int, array\{contact_id\: int, household_id\: int\|null\}\> but returns Illuminate\\Support\\Collection\<int, array\{contact_id\: int, household_id\: null\}\>\.$#'
+			message: '#^Method Modules\\Register\\Signatures\\PolicySignatures\:\:everyone\(\) should return Illuminate\\Support\\Collection\<int, array\{contact_id\: int, household_id\: int\|null\}\> but returns Illuminate\\Support\\Collection\<int, array\{contact_id\: int, household_id\: null\}\>\.$#'
 			identifier: return.type
 			count: 1
-			path: modules/Register/Register/PolicySignatures.php
+			path: modules/Register/Signatures/PolicySignatures.php
 
 		-
-			message: '#^Method Modules\\Register\\Register\\PolicySignatures\:\:firstElectricityVersion\(\) should return Modules\\Core\\Models\\PolicyVersion but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			message: '#^Method Modules\\Register\\Signatures\\PolicySignatures\:\:firstElectricityVersion\(\) should return Modules\\Core\\Models\\PolicyVersion but returns Illuminate\\Database\\Eloquent\\Model\.$#'
 			identifier: return.type
 			count: 1
-			path: modules/Register/Register/PolicySignatures.php
+			path: modules/Register/Signatures/PolicySignatures.php
 
 		-
-			message: '#^Method Modules\\Register\\Register\\PolicySignatures\:\:invoiceRecipients\(\) should return Illuminate\\Support\\Collection\<int, array\{contact_id\: int, household_id\: int\|null\}\> but returns Illuminate\\Support\\Collection\<int, array\{contact_id\: int, household_id\: int\}\>\.$#'
+			message: '#^Method Modules\\Register\\Signatures\\PolicySignatures\:\:invoiceRecipients\(\) should return Illuminate\\Support\\Collection\<int, array\{contact_id\: int, household_id\: int\|null\}\> but returns Illuminate\\Support\\Collection\<int, array\{contact_id\: int, household_id\: int\}\>\.$#'
 			identifier: return.type
 			count: 1
-			path: modules/Register/Register/PolicySignatures.php
+			path: modules/Register/Signatures/PolicySignatures.php
 
 		-
-			message: '#^Method Modules\\Register\\Register\\WhoLivesWhere\:\:ownersByLot\(\) should return Illuminate\\Support\\Collection\<int, Illuminate\\Support\\Collection\<int, Modules\\Register\\Models\\LotOwner\>\> but returns Illuminate\\Database\\Eloquent\\Collection\<\(int\|string\), Illuminate\\Database\\Eloquent\\Collection\<int, Modules\\Register\\Models\\LotOwner\>\>\.$#'
+			message: '#^Method Modules\\Register\\Occupancy\\WhoLivesWhere\:\:ownersByLot\(\) should return Illuminate\\Support\\Collection\<int, Illuminate\\Support\\Collection\<int, Modules\\Register\\Models\\LotOwner\>\> but returns Illuminate\\Database\\Eloquent\\Collection\<\(int\|string\), Illuminate\\Database\\Eloquent\\Collection\<int, Modules\\Register\\Models\\LotOwner\>\>\.$#'
 			identifier: return.type
 			count: 1
-			path: modules/Register/Register/WhoLivesWhere.php
+			path: modules/Register/Occupancy/WhoLivesWhere.php
 
 		-
-			message: '#^Method Modules\\Register\\Register\\WhoLivesWhere\:\:residentsByHousehold\(\) should return Illuminate\\Support\\Collection\<int, Illuminate\\Support\\Collection\<int, Modules\\Register\\Models\\Occupancy\>\> but returns Illuminate\\Database\\Eloquent\\Collection\<\(int\|string\), Illuminate\\Database\\Eloquent\\Collection\<int, Modules\\Register\\Models\\Occupancy\>\>\.$#'
+			message: '#^Method Modules\\Register\\Occupancy\\WhoLivesWhere\:\:residentsByHousehold\(\) should return Illuminate\\Support\\Collection\<int, Illuminate\\Support\\Collection\<int, Modules\\Register\\Models\\Occupancy\>\> but returns Illuminate\\Database\\Eloquent\\Collection\<\(int\|string\), Illuminate\\Database\\Eloquent\\Collection\<int, Modules\\Register\\Models\\Occupancy\>\>\.$#'
 			identifier: return.type
 			count: 1
-			path: modules/Register/Register/WhoLivesWhere.php
+			path: modules/Register/Occupancy/WhoLivesWhere.php
 
 		-
 			message: '#^Property Modules\\Core\\Models\\Contact\:\:\$login \(string\) does not accept Modules\\Core\\Access\\LoginKind\:\:None\.$#'

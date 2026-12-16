@@ -8,8 +8,8 @@ use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
-use Modules\Register\Register\OwnerTenancies;
-use Modules\Register\Register\WhoLivesWhere;
+use Modules\Register\Occupancy\OwnerTenancies;
+use Modules\Register\Occupancy\WhoLivesWhere;
 
 class RegisterAbilities
 {

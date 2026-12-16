@@ -8,8 +8,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Modules\Core\Support\BendDate;
-use Modules\Register\Register\LotOverview;
-use Modules\Register\Register\WhoLivesWhere;
+use Modules\Register\Occupancy\LotOverview;
+use Modules\Register\Occupancy\WhoLivesWhere;
 
 /**
  * The register's front page: every lot, with an htmx search, for whoever may view the register. Anyone

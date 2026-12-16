@@ -1,6 +1,6 @@
 <?php
 
-namespace Modules\Register\Register;
+namespace Modules\Register\Occupancy;
 
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;

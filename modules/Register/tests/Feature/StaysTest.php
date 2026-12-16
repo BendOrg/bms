@@ -10,7 +10,7 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\OwnerChange;
-use Modules\Register\Register\WhoLivesWhere;
+use Modules\Register\Occupancy\WhoLivesWhere;
 use Tests\Support\PolicyFixture;
 
 // One definition of a stay, stays that end at their expected end, and stays people record themselves (#180).
