@@ -122,11 +122,18 @@ class Backup extends Command
         $write = app()->bound('core.backup.gzwrite') ? app('core.backup.gzwrite') : 'gzwrite';
         $tail = '';
         $stderr = '';
+        // Once the callback has thrown, it ignores later output: Symfony's Process keeps the callback and calls it
+        // again when it stops, which the destructor does whenever the object is freed, possibly much later.
+        $failed = false;
         try {
-            $process->run(function (string $type, string $buffer) use ($gz, $write, $process, &$tail, &$stderr): void {
+            $process->run(function (string $type, string $buffer) use ($gz, $write, $process, &$tail, &$stderr, &$failed): void {
+                if ($failed) {
+                    return;
+                }
                 if ($type === Process::OUT) {
                     $written = $write($gz, $buffer);
                     if ($written === false || $written < strlen($buffer)) {
+                        $failed = true;
                         throw new BackupFailure('Short write to the backup file (disk full?)');
                     }
                     $tail = substr($tail.$buffer, -512);
@@ -139,6 +146,10 @@ class Backup extends Command
             });
         } catch (ProcessStartFailedException $e) {
             throw new BackupFailure('Could not start mysqldump', $e->getMessage());
+        } catch (Throwable $e) {
+            // Stop mysqldump now, so it neither runs on nor reaches the callback from the destructor later.
+            $process->stop(0);
+            throw $e;
         }
 
         if (! $process->isSuccessful()) {
