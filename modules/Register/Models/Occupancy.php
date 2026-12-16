@@ -2,6 +2,7 @@
 
 namespace Modules\Register\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -28,8 +29,11 @@ class Occupancy extends Model
         'other' => 'Other',
     ];
 
-    /** Roles that are stays with an expected end. */
+    /** Roles that are always stays. "other" is a stay too when it has an expected end; see isStay(). */
     public const TEMPORARY = ['visitor', 'house_sitter'];
+
+    /** Roles that are a stay when they have an expected end: every TEMPORARY role and "other". */
+    private const STAY_WITH_END = ['visitor', 'house_sitter', 'other'];
 
     protected $table = 'occupancies';
 
@@ -111,7 +115,7 @@ class Occupancy extends Model
 
         return self::current()
             ->whereIn('contact_id', collect($contactIds)->all())
-            ->whereNotIn('role', self::TEMPORARY)
+            ->homes()
             ->where('moved_in', '<=', $today)
             ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today))
             ->whereHas('household', fn ($q) => $q->current())
@@ -150,18 +154,72 @@ class Occupancy extends Model
             'moved_out' => 'date',
             'expected_until' => 'date',
             'receives_bills' => 'boolean',
+            'self_declared' => 'boolean',
             'withdrawn_at' => 'datetime',
         ];
     }
 
     /**
      * A stay rather than a home (ruling K): a visitor or house-sitter always, and "other" only with an
-     * expected end. A stay raises no final account when it ends; a home does.
+     * expected end. A stay raises no final account when it ends; a home does. The scopes stays() and
+     * homes() are the same rule as a query; keep the three together.
      */
     public function isStay(): bool
     {
         return in_array($this->role, self::TEMPORARY, true)
             || ($this->role === 'other' && $this->expected_until !== null);
+    }
+
+    /**
+     * Only stays, as isStay() decides.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeStays(Builder $query): void
+    {
+        $query->where(fn (Builder $q) => $q->whereIn('role', self::TEMPORARY)
+            ->orWhere(fn (Builder $q) => $q->where('role', 'other')->whereNotNull('expected_until')));
+    }
+
+    /**
+     * Only homes: everything isStay() does not call a stay.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeHomes(Builder $query): void
+    {
+        $query->whereNotIn('role', self::TEMPORARY)
+            ->where(fn (Builder $q) => $q->where('role', '!=', 'other')->orWhereNull('expected_until'));
+    }
+
+    /**
+     * Occupancies that count on the day: moved in by then, not yet moved out, and, for a stay, not past
+     * its expected end. A stay nobody ended still shows on the lot page, so it can be ended there, but it
+     * stops granting anything the day after its expected end (#180).
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeCountingOn(Builder $query, string $day): void
+    {
+        $query->where('moved_in', '<=', $day)
+            ->where(fn (Builder $q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $day))
+            ->where(fn (Builder $q) => $q->whereNull('expected_until')->orWhere('expected_until', '>=', $day)
+                ->orWhereNotIn('role', self::STAY_WITH_END));
+    }
+
+    /**
+     * The first day the occupancy no longer counts, or null while it runs on: the move-out, or for a stay
+     * the day after its expected end, whichever comes first. expected_until is the last day of the stay.
+     */
+    public function countsUntil(): ?CarbonImmutable
+    {
+        $out = $this->moved_out?->toImmutable();
+        if (! $this->isStay() || $this->expected_until === null) {
+            return $out;
+        }
+        $afterExpected = $this->expected_until->toImmutable()->addDay();
+
+        return $out === null ? $afterExpected : min($out, $afterExpected);
     }
 
     /**

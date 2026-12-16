@@ -12,7 +12,6 @@ use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Obligations\Facts\LotFact;
 use Modules\WorkHours\Obligations\Facts\OwnershipFact;
-use Modules\WorkHours\Obligations\Facts\StayFact;
 use Modules\WorkHours\Obligations\ObligationCalculator;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
@@ -148,12 +147,21 @@ class HouseholdHours
             ->where('owned_from', '<=', $end)
             ->where(fn (Builder $q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $start))
             ->exists()
-            || Occupancy::current()->where('contact_id', $viewer->id)
-                ->whereNotIn('role', Occupancy::TEMPORARY)
+            || $this->homesIn($period, $viewer->id)
                 ->whereIn('household_id', Household::current()->where('lot_id', $lotId)->select('id'))
-                ->where('moved_in', '<=', $end)
-                ->where(fn (Builder $q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $start))
                 ->exists();
+    }
+
+    /**
+     * The person's homes (not a stay, by Occupancy's one rule) that overlap the period.
+     *
+     * @return Builder<Occupancy>
+     */
+    private function homesIn(Period $period, int $personId): Builder
+    {
+        return Occupancy::current()->homes()->where('contact_id', $personId)
+            ->where('moved_in', '<=', $period->end->toDateString())
+            ->where(fn (Builder $q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $period->start->toDateString()));
     }
 
     /** @return array<int, true> the lots the person owned at some point in the period */
@@ -170,16 +178,18 @@ class HouseholdHours
         return $owns;
     }
 
-    /** @return array<int, true> the households the person made their home in at some point in the period (not a visit or a house-sit) */
+    /**
+     * The households the person made their home in at some point in the period: not a stay, as Occupancy::isStay()
+     * decides, so an "other" with an expected end is a stay too. Read from the register rather than the facts, which
+     * do not carry the expected end; only households in the facts can be shown, so a withdrawn one adds nothing.
+     *
+     * @return array<int, true>
+     */
     private function homes(PeriodFacts $facts, int $personId): array
     {
         $homes = [];
-        foreach ($facts->stays as $stay) {
-            /** @var StayFact $stay */
-            if ($stay->personId === $personId && ! in_array($stay->role, Occupancy::TEMPORARY, true)
-                && $this->overlaps($facts->period, $stay->from, $stay->to)) {
-                $homes[$stay->householdId] = true;
-            }
+        foreach ($this->homesIn($facts->period, $personId)->pluck('household_id') as $householdId) {
+            $homes[(int) $householdId] = true;
         }
 
         return $homes;

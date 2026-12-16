@@ -14,6 +14,7 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Register\WhoLivesWhere;
+use Tests\Support\PolicyFixture;
 
 uses(RefreshDatabase::class);
 
@@ -192,7 +193,10 @@ function stayToday(): string
     return now()->timezone('Australia/Sydney')->toDateString();
 }
 
-it('records a house-sitting stay at another house, which the house-sitter can then see', function () {
+// A stay recorded here is the person's word alone, so it no longer opens the lot page (#180): the
+// house-sitter does not see the lot until the owner or the Admin Team records the stay.
+it('records a house-sitting stay at another house, which does not open that lot', function () {
+    PolicyFixture::set('bms-application', ['register.stay_max_months' => '6'], '2016-07-01');
     [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
     $away = stayHousehold();
     $until = now()->timezone('Australia/Sydney')->addDays(20)->toDateString();
@@ -203,7 +207,8 @@ it('records a house-sitting stay at another house, which the house-sitter can th
     $stay = Occupancy::sole();
     expect($stay->role)->toBe('house_sitter')->and($stay->contact_id)->toBe($me->id)->and($stay->household_id)->toBe($away->id)
         ->and($stay->moved_in->toDateString())->toBe(stayToday())->and($stay->expected_until->toDateString())->toBe($until);
-    expect(app(WhoLivesWhere::class)->visibleLotIds($user))->toBe([$away->lot_id]);
+    expect($stay->self_declared)->toBeTrue()->and(app(WhoLivesWhere::class)->visibleLotIds($user))->toBe([]);
+    $this->get("/register/lots/{$away->lot_id}")->assertForbidden();
     $this->get('/me')->assertSee('House-sitter')->assertSee('Staying until about')->assertSee("I've left", false);
     expect(AuditEntry::where('subject_type', Occupancy::class)->where('action', 'create')->count())->toBe(1);
 });
@@ -222,6 +227,7 @@ it('ends a stay with today and raises no final account', function () {
 });
 
 it('refuses a stay as owner or tenant, at your own house, or ending before it starts (422)', function () {
+    PolicyFixture::set('bms-application', ['register.stay_max_months' => '6'], '2016-07-01');
     [$user, $me] = myResident(person: ['details_confirmed_at' => now()]);
     $away = stayHousehold();
     $own = stayHousehold('L8', '8a');
@@ -231,7 +237,8 @@ it('refuses a stay as owner or tenant, at your own house, or ending before it st
     foreach (['owner', 'tenant', 'family'] as $role) {
         $this->postJson('/me/stays', ['household_id' => $away->id, 'role' => $role, 'expected_until' => '2099-01-01'])->assertUnprocessable()->assertJsonValidationErrors('role');
     }
-    $this->postJson('/me/stays', ['household_id' => $own->id, 'role' => 'visitor', 'expected_until' => '2099-01-01'])->assertUnprocessable()->assertJsonValidationErrors('household_id');
+    $soon = now()->timezone('Australia/Sydney')->addDays(20)->toDateString();
+    $this->postJson('/me/stays', ['household_id' => $own->id, 'role' => 'visitor', 'expected_until' => $soon])->assertUnprocessable()->assertJsonValidationErrors('household_id');
     $this->postJson('/me/stays', ['household_id' => $away->id, 'role' => 'visitor', 'expected_until' => '2020-01-01'])->assertUnprocessable()->assertJsonValidationErrors('expected_until');
     expect(Occupancy::count())->toBe(1);
 });
