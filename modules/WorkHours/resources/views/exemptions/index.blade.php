@@ -17,18 +17,18 @@
             <form method="POST" action="/work-hours/exemptions" class="flex flex-col gap-3">
                 @csrf
                 <div class="flex flex-wrap items-end gap-3">
-                    <x-input type="select" name="contact_id" label="Person" required :error="$errors->first('contact_id')">
+                    <x-field type="select" name="contact_id" label="Person" required>
                         <option value="">Pick a person</option>
                         @foreach ($people as $person)
                             <option value="{{ $person->id }}" @selected((string) old('contact_id') === (string) $person->id)>{{ $person->name }}</option>
                         @endforeach
-                    </x-input>
-                    <x-input type="date" name="from" label="First exempt day" required :value="old('from')" :error="$errors->first('from')" />
-                    <x-input type="date" name="to" label="Last exempt day (leave empty if open-ended)" :value="old('to')" :error="$errors->first('to')" />
-                    <x-input type="number" name="share" label="Share (0.01 to 1)" required min="0.01" max="1" step="0.01" :value="old('share')" :error="$errors->first('share')" />
+                    </x-field>
+                    <x-field type="date" name="from" label="First exempt day" required />
+                    <x-field type="date" name="to" label="Last exempt day (leave empty if open-ended)" />
+                    <x-field type="number" name="share" label="Share (0.01 to 1)" required min="0.01" max="1" step="0.01" />
                 </div>
                 <div>
-                    <x-input name="decision_ref" label="Decision" required maxlength="80" full wrapper="max-w-xl" :value="old('decision_ref')" :error="$errors->first('decision_ref')" />
+                    <x-field name="decision_ref" label="Decision" required maxlength="80" full wrapper="max-w-xl" />
                     <p class="mt-1 text-sm text-bend-soft">Write the decision only, for example 'CC 3 Mar 2027', or Child or Over 75 for an exemption by age. Never write any other reason, such as a health matter.</p>
                 </div>
                 <div><x-button>Add the exemption</x-button></div>
@@ -49,9 +49,9 @@
                     @php $withdrawn = $exemption->withdrawn_at !== null; @endphp
                     <tr @class(['text-bend-soft' => $withdrawn])>
                         <td @class(['line-through' => $withdrawn])>{{ $exemption->contact->name }}</td>
-                        <td @class(['whitespace-nowrap', 'line-through' => $withdrawn])>{{ $exemption->from_date->format('j M Y') }}</td>
-                        <td @class(['whitespace-nowrap', 'line-through' => $withdrawn])>{{ $exemption->to_date?->format('j M Y') ?? 'Open-ended' }}</td>
-                        <td @class(['tabular-nums', 'line-through' => $withdrawn])>{{ rtrim(rtrim(number_format($exemption->share, 2), '0'), '.') }}</td>
+                        <td @class(['whitespace-nowrap', 'line-through' => $withdrawn])>@date($exemption->from_date)</td>
+                        <td @class(['whitespace-nowrap', 'line-through' => $withdrawn])>{{ \Modules\Core\Pages\Format::date($exemption->to_date) ?? 'Open-ended' }}</td>
+                        <td @class(['tabular-nums', 'line-through' => $withdrawn])>@number($exemption->share)</td>
                         <td @class(['line-through' => $withdrawn])>{{ $exemption->decision_ref }}</td>
                         <td>
                             @if ($withdrawn)
@@ -59,7 +59,7 @@
                             @elseif (Gate::allows('manage-exemptions'))
                                 <form method="POST" action="/work-hours/exemptions/{{ $exemption->id }}/withdraw" class="flex items-end gap-1">
                                     @csrf
-                                    <x-input name="reason" required maxlength="255" label="What was wrong with the entry (no personal reasons)" />
+                                    <x-field name="reason" personal-note required maxlength="255" label="What was wrong with the entry (no personal reasons)" :error="null" :old="false" />
                                     <x-button variant="secondary" size="sm">Withdraw</x-button>
                                 </form>
                             @else

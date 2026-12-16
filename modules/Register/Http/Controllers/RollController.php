@@ -4,6 +4,7 @@ namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use Illuminate\View\View;
+use Modules\Core\Pages\Format;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
@@ -39,7 +40,7 @@ class RollController extends Controller
             'bendHomes' => Occupancy::bendHomesOf(
                 $owners->flatten()->pluck('contact_id')->merge($tenants->flatten()->pluck('contact_id'))->unique()
             ),
-            'printedOn' => now()->timezone('Australia/Sydney')->format('j M Y'),
+            'printedOn' => Format::date(now()->timezone('Australia/Sydney')),
         ]);
     }
 }

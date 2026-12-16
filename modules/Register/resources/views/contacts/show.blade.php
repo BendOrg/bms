@@ -99,8 +99,8 @@
                         @endcan
                     </td>
                     <td>{{ \Modules\Register\Models\Occupancy::ROLES[$occupancy->role] }}</td>
-                    <td>{{ $occupancy->moved_in->format('j M Y') }}</td>
-                    <td>{{ $past ? $occupancy->moved_out->format('j M Y') : 'living here' }}</td>
+                    <td>@date($occupancy->moved_in)</td>
+                    <td>{{ $past ? \Modules\Core\Pages\Format::date($occupancy->moved_out) : 'living here' }}</td>
                 </tr>
             @empty
                 <tr><td colspan="4" class="text-bend-soft">Not living at Bend (owner or contact only).</td></tr>
@@ -120,7 +120,7 @@
                 <li>
                     @can('see-lot', $owner->lot)
                         <a href="/register/lots/{{ $owner->lot_id }}">Lot {{ $owner->lot->lot_no }}</a>@else Lot {{ $owner->lot->lot_no }}@endcan,
-                    {{ $owner->owned_from->format('j M Y') }} to {{ $owner->owned_to ? $owner->owned_to->format('j M Y') : 'now' }}
+                    @date($owner->owned_from) to {{ \Modules\Core\Pages\Format::date($owner->owned_to) ?? 'now' }}
                 </li>
             @endforeach
         </ul>
@@ -143,7 +143,7 @@
                 <li>
                     @can('see-lot', $record->household->lot)
                         <a href="/register/lots/{{ $record->household->lot_id }}#household-{{ $record->household_id }}">{{ $record->household->label }}</a>@else {{ $record->household->label }}@endcan:
-                    managing agent {{ $record->applies_from->toDateString() > $today ? 'from' : 'since' }} {{ $record->applies_from->format('j M Y') }}
+                    managing agent {{ $record->applies_from->toDateString() > $today ? 'from' : 'since' }} @date($record->applies_from)
                 </li>
             @endforeach
         </ul>
@@ -183,8 +183,8 @@
                         @php $past = $link->to !== null && $link->to->toDateString() <= $today; @endphp
                         <tr @class(['text-bend-soft' => $past]) @if ($past) data-past="true" @endif>
                             <td><a href="/contacts/{{ $link->carer_contact_id }}">{{ $link->carer->name }}</a></td>
-                            <td>{{ $link->from->format('j M Y') }}</td>
-                            <td>{{ $link->to ? $link->to->format('j M Y') : 'now' }}</td>
+                            <td>@date($link->from)</td>
+                            <td>{{ \Modules\Core\Pages\Format::date($link->to) ?? 'now' }}</td>
                             <td>
                                 <div class="flex flex-wrap items-end gap-2">
                                     @if ($link->to === null)
@@ -196,7 +196,7 @@
                                     @endif
                                     <form method="POST" action="/register/carer-links/{{ $link->id }}/withdraw" class="flex items-end gap-1">
                                         @csrf
-                                        <x-input name="reason" required maxlength="200" label="Reason" aria-label="Reason for withdrawing the link" />
+                                        <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for withdrawing the link" :error="null" :old="false" />
                                         <x-button variant="danger">Withdraw</x-button>
                                     </form>
                                 </div>
@@ -212,13 +212,13 @@
             <div class="mt-4 max-w-2xl border-t border-bend-line pt-4">
                 <form method="POST" action="/contacts/{{ $contact->id }}/carers" class="flex flex-wrap items-end gap-3">
                     @csrf
-                    <x-input label="Carer or parent" type="select" name="carer_contact_id" required>
+                    <x-field label="Carer or parent" type="select" name="carer_contact_id" required :error="null">
                         <option value="">Pick someone</option>
                         @foreach ($carerChoices as $choice)
                             <option value="{{ $choice->id }}" @selected((string) old('carer_contact_id') === (string) $choice->id)>{{ $choice->last_name }}, {{ $choice->first_name }}</option>
                         @endforeach
-                    </x-input>
-                    <x-input label="From" type="date" name="from" required :value="old('from', $today)" />
+                    </x-field>
+                    <x-field label="From" type="date" name="from" required :value="$today" :error="null" />
                     <x-button>Add a carer or parent</x-button>
                 </form>
             </div>
@@ -238,7 +238,7 @@
                 <form method="POST" action="/contacts/{{ $contact->id }}/withdraw" class="flex flex-wrap items-end gap-3">
                     @csrf
                     @method('PATCH')
-                    <x-input label="Reason (the contact stays in the audit trail)" name="reason" required maxlength="200" />
+                    <x-field label="Reason (the contact stays in the audit trail)" name="reason" personal-note required maxlength="200" :error="null" :old="false" />
                     <x-button variant="danger">Withdraw this contact</x-button>
                 </form>
                 @endif

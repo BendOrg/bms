@@ -10,6 +10,7 @@ use Modules\Core\Logins\EndSessions;
 use Modules\Core\Mail\TwoStepWasReset;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
+use Modules\Core\Pages\Format;
 
 /**
  * Resets someone's two-step log-in, from their contact page by another system admin or from the server
@@ -41,7 +42,7 @@ class ResetTwoStep
         });
 
         try {
-            Mail::to($person->email)->send(new TwoStepWasReset($person->name, $by?->name ?? 'the server', now()->timezone('Australia/Sydney')->format('j F Y')));
+            Mail::to($person->email)->send(new TwoStepWasReset($person->name, $by?->name ?? 'the server', Format::dateLong(now()->timezone('Australia/Sydney'))));
         } catch (\Throwable $e) {
             report($e);
         }

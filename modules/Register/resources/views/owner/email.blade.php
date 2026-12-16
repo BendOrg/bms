@@ -9,7 +9,7 @@
     <x-card tone="teal" class="max-w-2xl">
         <form method="POST" action="/my-lots/{{ $lot->id }}/tenants/lookup" class="flex flex-col gap-4">
             @csrf
-            <x-input label="Their email" type="email" name="email" required maxlength="255" :value="old('email')" full />
+            <x-field label="Their email" type="email" name="email" required maxlength="255" full :error="null" />
             <p class="text-sm text-bend-soft">If they are already in BMS, the next step shows their name. Otherwise you enter their details.</p>
             <div class="flex gap-2">
                 <x-button>Next</x-button>

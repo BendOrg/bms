@@ -27,7 +27,7 @@
             <x-badge kind="signed">Approved</x-badge>
         @endif
         @if ($row === 'review')
-            <span class="block text-bend-soft">Added by {{ $task->addedBy?->name ?? 'someone' }}, {{ $task->created_at->format('j M Y') }}</span>
+            <span class="block text-bend-soft">Added by {{ $task->addedBy?->name ?? 'someone' }}, @date($task->created_at)</span>
         @endif
     </td>
     @if ($manage || $row === 'review')
@@ -45,7 +45,7 @@
                         <form method="POST" action="/work-hours/tasks/{{ $task->id }}/decline" class="flex items-end gap-1" hx-post="/work-hours/tasks/{{ $task->id }}/decline" hx-target="closest tr" hx-swap="outerHTML" hx-disabled-elt="find button">
                             @csrf
                             <input type="hidden" name="row" value="{{ $row }}">
-                            <x-input name="note" required maxlength="255" label="Why it is declined" aria-label="Why it is declined: {{ $task->name }}" />
+                            <x-field name="note" personal-note required maxlength="255" label="Why it is declined" aria-label="Why it is declined: {{ $task->name }}" :error="null" :old="false" />
                             <x-button variant="secondary" size="sm">Decline</x-button>
                         </form>
                     @endif

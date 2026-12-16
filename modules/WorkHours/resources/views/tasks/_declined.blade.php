@@ -8,7 +8,7 @@
             @foreach ($declined as $task)
                 <tr>
                     <td><span class="font-semibold">{{ $task->name }}</span><span class="block text-bend-soft">{{ $task->project->group->label() }} › {{ $task->project->name }}</span></td>
-                    <td>{{ $task->declined_at?->format('j M Y') }}@if ($task->note)<span class="block text-bend-soft">{{ $task->note }}</span>@endif</td>
+                    <td>@date($task->declined_at)@if ($task->note)<span class="block text-bend-soft">{{ $task->note }}</span>@endif</td>
                     <td>
                         <form method="POST" action="/work-hours/tasks/{{ $task->id }}/reinstate">
                             @csrf

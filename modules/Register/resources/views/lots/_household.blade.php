@@ -33,7 +33,7 @@
         <x-fact :label="$entry['policy']->title">
             @if ($entry['signature'])
                 <x-badge kind="signed">v{{ $entry['version']->number }} signed</x-badge>
-                <span class="text-sm">by {{ $entry['payer']->contact->name }}, {{ $entry['signature']->signed_on->format('j M Y') }}</span>
+                <span class="text-sm">by {{ $entry['payer']->contact->name }}, @date($entry['signature']->signed_on)</span>
             @elseif ($entry['payer'])
                 <x-badge kind="warn">not signed</x-badge>
                 <span class="text-sm text-bend-soft">{{ $entry['payer']->contact->name }} receives the bills and has not signed v{{ $entry['version']->number }}</span>
@@ -49,7 +49,7 @@
         <x-fact label="Signatures recorded">
             @forelse ($recorded as $signature)
                 <span class="flex flex-wrap items-center gap-2 text-sm">
-                    {{ $signature->version->policy->title }} v{{ $signature->version->number }}, signed by {{ $signature->contact->name }} {{ $signature->signed_on->format('j M Y') }}
+                    {{ $signature->version->policy->title }} v{{ $signature->version->number }}, signed by {{ $signature->contact->name }} @date($signature->signed_on)
                     @include('register::partials.withdraw', ['action' => "/register/signatures/{$signature->id}/withdraw", 'what' => $signature->version->policy->title.' v'.$signature->version->number])
                 </span>
             @empty
@@ -66,12 +66,12 @@
                             @csrf
                             <input type="hidden" name="dialog" value="{{ $signDialog }}">
                             <p class="text-sm text-bend-soft">{{ $payer ? 'Signed by '.$payer->contact->name.', who receives the household bills.' : 'Nobody here receives the household bills yet, so nobody can sign.' }}</p>
-                            <x-input label="Version signed" type="select" name="policy_version_id" required full>
+                            <x-field label="Version signed" type="select" name="policy_version_id" required full :error="null">
                                 @foreach ($signable as $version)
-                                    <option value="{{ $version->id }}">{{ $version->policy->title }} v{{ $version->number }}, in effect from {{ $version->in_effect_from->format('j M Y') }}</option>
+                                    <option value="{{ $version->id }}">{{ $version->policy->title }} v{{ $version->number }}, in effect from @date($version->in_effect_from)</option>
                                 @endforeach
-                            </x-input>
-                            <x-input label="Signed on" type="date" name="signed_on" required />
+                            </x-field>
+                            <x-field label="Signed on" type="date" name="signed_on" required :error="null" :old="false" />
                             <div class="flex gap-2">
                                 <x-button size="sm">Record</x-button>
                                 <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
@@ -87,17 +87,17 @@
         <x-fact label="Managing agent">
             @if ($agentNow?->agency)
                 @include('register::partials.agency-link', ['agency' => $agentNow->agency])
-                <span class="text-sm text-bend-soft">since {{ $agentNow->applies_from->format('j M Y') }}</span>
+                <span class="text-sm text-bend-soft">since @date($agentNow->applies_from)</span>
             @else
                 <span class="text-bend-soft">No managing agent</span>
             @endif
             @if ($changesAgents && $agentNow !== null && $mayWithdrawAgent($agentNow))
-                <span class="block">@include('register::partials.withdraw', ['action' => $withdrawAgent($agentNow), 'what' => 'the managing agent record from '.$agentNow->applies_from->format('j M Y')])</span>
+                <span class="block">@include('register::partials.withdraw', ['action' => $withdrawAgent($agentNow), 'what' => 'the managing agent record from '.\Modules\Core\Pages\Format::date($agentNow->applies_from)])</span>
             @endif
             @foreach ($agentFuture as $future)
-                <span class="mt-1 block text-sm text-bend-soft">From {{ $future->applies_from->format('j M Y') }}: @if ($future->agency)@include('register::partials.agency-link', ['agency' => $future->agency])@else no managing agent @endif</span>
+                <span class="mt-1 block text-sm text-bend-soft">From @date($future->applies_from): @if ($future->agency)@include('register::partials.agency-link', ['agency' => $future->agency])@else no managing agent @endif</span>
                 @if ($changesAgents && $mayWithdrawAgent($future))
-                    @include('register::partials.withdraw', ['action' => $withdrawAgent($future), 'what' => 'the managing agent record from '.$future->applies_from->format('j M Y')])
+                    @include('register::partials.withdraw', ['action' => $withdrawAgent($future), 'what' => 'the managing agent record from '.\Modules\Core\Pages\Format::date($future->applies_from)])
                 @endif
             @endforeach
             @if ($changesAgents || $agentNow?->agency)
@@ -124,7 +124,7 @@
         @php($packDialog = "info-pack-{$household->id}")
         <x-fact label="Info pack">
             @if ($infoPack)
-                Given {{ $infoPack->info_pack_given_on->format('j M Y') }}
+                Given @date($infoPack->info_pack_given_on)
                 @include('register::partials.withdraw', ['action' => "/register/info-packs/{$infoPack->id}/withdraw", 'what' => 'the info pack date'])
             @else
                 <span class="text-bend-soft">Not recorded</span>
@@ -134,7 +134,7 @@
                     <form method="POST" action="/register/households/{{ $household->id }}/info-pack" class="flex flex-col gap-3">
                         @csrf
                         <input type="hidden" name="dialog" value="{{ $packDialog }}">
-                        <x-input label="Info pack given on" type="date" name="info_pack_given_on" required />
+                        <x-field label="Info pack given on" type="date" name="info_pack_given_on" required :error="null" :old="false" />
                         <div class="flex gap-2">
                             <x-button size="sm">Record</x-button>
                             <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>

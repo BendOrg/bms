@@ -73,7 +73,9 @@ class StayController extends Controller
         }
 
         DB::transaction(function () use ($person, $data, $today) {
-            $household = Household::current()->findOrFail($data['household_id']);
+            // The household is locked before the check, as a move-in locks it (Moves), so a double click
+            // cannot record the stay twice (#193).
+            $household = Household::current()->lockForUpdate()->findOrFail($data['household_id']);
             $already = Occupancy::current()->where('contact_id', $person->id)->where('household_id', $household->id)
                 ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today))
                 ->lockForUpdate()->exists();

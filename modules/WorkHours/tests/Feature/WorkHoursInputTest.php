@@ -8,7 +8,6 @@ use Modules\Core\Models\Contact;
 use Modules\Register\Models\Group;
 use Modules\WorkHours\Board\BoardJobs;
 use Modules\WorkHours\Entries\EntryRules;
-use Modules\WorkHours\Entries\Hours;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Tasks\ProjectLists;
@@ -33,15 +32,6 @@ function wiErrors(array $input): array
 
     return [];
 }
-
-it('writes hours and dollars one way (#207)', function () {
-    expect(Hours::format(2.0))->toBe('2')
-        ->and(Hours::format(2.5))->toBe('2.5')
-        ->and(Hours::format(2.25))->toBe('2.25')
-        ->and(Hours::format(1234.5))->toBe('1234.5')
-        ->and(Hours::money(1234.5))->toBe('$1,234.50')
-        ->and(Hours::money(0))->toBe('$0.00');
-});
 
 it('states the rules of a line of hours once, with the form\'s words (#207)', function () {
     $line = ['task_id' => 1, 'work_date' => '2027-01-15', 'hours' => '2.5'];

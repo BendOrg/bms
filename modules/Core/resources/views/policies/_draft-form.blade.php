@@ -23,13 +23,13 @@
                     <p class="text-sm font-semibold">{{ $def->label }} <code class="text-xs font-normal text-bend-soft">{{ $def->key }}</code></p>
                     @if ($def->help !== '')<p class="text-sm text-bend-soft">{{ $def->help }}</p>@endif
                     @if (in_array($def->kind, ['yesno', 'choice'], true))
-                        <x-input :name="'values['.$def->key.']'" type="select" :aria-label="$def->label" :error="$error">
+                        <x-field :name="'values['.$def->key.']'" type="select" :aria-label="$def->label" :error="$error">
                             @foreach ($def->kind === 'yesno' ? ['yes', 'no'] : $def->choices as $choice)
                                 <option value="{{ $choice }}" @selected((string) $current === (string) $choice)>{{ $choice }}</option>
                             @endforeach
-                        </x-input>
+                        </x-field>
                     @else
-                        <x-input :name="'values['.$def->key.']'" maxlength="255" :aria-label="$def->label" :value="$current" :error="$error" />
+                        <x-field :name="'values['.$def->key.']'" maxlength="255" :aria-label="$def->label" :value="$current" :error="$error" :old="false" />
                     @endif
                 </div>
             @endforeach
@@ -37,13 +37,13 @@
     @endif
 
     <div class="grid max-w-xl gap-3 sm:grid-cols-2">
-        <x-input name="adopted_on" type="date" label="Adopted on" required :value="$failed ? old('adopted_on') : ''" :error="$failed ? $errors->first('adopted_on') : null" />
-        <x-input name="in_effect_from" type="date" label="In effect from" :min="\Modules\Core\Policies\PolicyDrafts::mayStartInPast($policy) ? null : now()->toDateString()" required :value="$failed ? old('in_effect_from') : ''" :error="$failed ? $errors->first('in_effect_from') : null" />
-        <x-input name="adopted_by" label="Adopted by" required maxlength="120" placeholder="For example NA at the GM of 3 March 2027" :value="$failed ? old('adopted_by') : ''" :error="$failed ? $errors->first('adopted_by') : null" />
-        <x-input name="note" label="Decision" required maxlength="500" placeholder="For example CC 2026/12 item 4" :value="$failed ? old('note') : ''" :error="$failed ? $errors->first('note') : null" />
+        <x-field name="adopted_on" type="date" label="Adopted on" required :value="$failed ? old('adopted_on') : ''" :error="$failed ? $errors->first('adopted_on') : null" :old="false" />
+        <x-field name="in_effect_from" type="date" label="In effect from" :min="\Modules\Core\Policies\PolicyDrafts::mayStartInPast($policy) ? null : now()->toDateString()" required :value="$failed ? old('in_effect_from') : ''" :error="$failed ? $errors->first('in_effect_from') : null" :old="false" />
+        <x-field name="adopted_by" label="Adopted by" required maxlength="120" placeholder="For example NA at the GM of 3 March 2027" :value="$failed ? old('adopted_by') : ''" :error="$failed ? $errors->first('adopted_by') : null" :old="false" />
+        <x-field name="note" personal-note label="Decision" required maxlength="500" placeholder="For example CC 2026/12 item 4" :value="$failed ? old('note') : ''" :error="$failed ? $errors->first('note') : null" :old="false" />
     </div>
     <div class="max-w-xl">
-        <x-input name="file" type="file" accept="application/pdf" :label="$policy->kind === 'document' ? 'The policy as a PDF (up to 20 MB)' : 'The policy as a PDF, if there is one (up to 20 MB)'" :required="$policy->kind === 'document'" :error="$failed ? $errors->first('file') : null" />
+        <x-field name="file" type="file" accept="application/pdf" :label="$policy->kind === 'document' ? 'The policy as a PDF (up to 20 MB)' : 'The policy as a PDF, if there is one (up to 20 MB)'" :required="$policy->kind === 'document'" :error="$failed ? $errors->first('file') : null" />
         <p class="mt-1 text-sm text-bend-soft">The file is chosen now and cannot be changed afterwards.</p>
     </div>
     @if ($failed && $errors->has('draft'))

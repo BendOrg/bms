@@ -9,10 +9,10 @@
     <x-card tone="amber" class="max-w-2xl">
         <form method="POST" action="/register/occupancies/{{ $occupancy->id }}/move-out" class="flex flex-col gap-4">
             @csrf
-            <p class="text-sm">{{ $occupancy->contact->name }} has lived in {{ $occupancy->household->label }} since {{ $occupancy->moved_in->format('j M Y') }}.</p>
-            <x-input label="Moving-out date" type="date" name="moved_out" required :value="old('moved_out', $today)" min="{{ $occupancy->moved_in->toDateString() }}" max="{{ $today }}" />
+            <p class="text-sm">{{ $occupancy->contact->name }} has lived in {{ $occupancy->household->label }} since @date($occupancy->moved_in).</p>
+            <x-field label="Moving-out date" type="date" name="moved_out" required :value="$today" min="{{ $occupancy->moved_in->toDateString() }}" max="{{ $today }}" :error="null" />
             @if ($needsFinalAccount)
-                <x-input label="Note for the final account (optional)" type="textarea" name="notes" rows="2" maxlength="1000" full>{{ old('notes') }}</x-input>
+                <x-field label="Note for the final account (optional)" type="textarea" name="notes" personal-note rows="2" maxlength="1000" full :error="null"></x-field>
                 <p class="text-sm text-bend-soft">They stay on the records as a former resident. The finance team gets a final account to do.</p>
             @else
                 <p class="text-sm text-bend-soft">They stay on the records as a former resident. A short stay needs no final account.</p>

@@ -10,12 +10,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Modules\Core\Pages\Format;
 use Modules\Register\Api\Groups;
 use Modules\Register\Models\Group;
 use Modules\WorkHours\Board\BoardJobs;
 use Modules\WorkHours\Board\JobState;
 use Modules\WorkHours\Entries\DoubleCheck;
-use Modules\WorkHours\Entries\Hours;
 use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Http\Requests\ClaimBoardJobRequest;
 use Modules\WorkHours\Http\Requests\PostBoardJobRequest;
@@ -118,7 +118,7 @@ class BoardController extends Controller
 
         $entry = $board->claim($request->user(), $job, $data['work_date'], (float) $data['hours'], $request->file('photo'), $data['note'] ?? null);
 
-        return redirect('/work-hours/board/mine')->with('status', 'Claimed '.Hours::format($entry->hours).' hours. They count already; the group will check the job.');
+        return redirect('/work-hours/board/mine')->with('status', 'Claimed '.Format::hours($entry->hours).' hours. They count already; the group will check the job.');
     }
 
     public function done(Request $request, BoardJob $job, BoardJobs $board): RedirectResponse

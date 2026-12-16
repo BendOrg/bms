@@ -2,8 +2,6 @@
 @section('title', 'Work-hours summary '.$period->label())
 @section('content')
     @php
-        $number = \Modules\WorkHours\Entries\Hours::format(...);
-        $money = \Modules\WorkHours\Entries\Hours::money(...);
     @endphp
 
     @include('workhours::reports.print-header', ['heading' => 'summary', 'period' => $period, 'settingsInForce' => $settingsInForce])
@@ -17,12 +15,12 @@
     </div>
 
     <div class="mb-8 grid gap-4 sm:grid-cols-2 {{ $billingOn ? 'lg:grid-cols-5' : 'lg:grid-cols-3' }} print:grid-cols-3">
-        <x-card tone="teal" class="min-w-0"><p class="text-lg text-bend-soft">Hours owed</p><p class="text-4xl font-bold tabular-nums sm:text-5xl lg:text-6xl">{{ $number($totals['owed']) }}</p></x-card>
-        <x-card tone="leaf" class="min-w-0"><p class="text-lg text-bend-soft">Hours done</p><p class="text-4xl font-bold tabular-nums sm:text-5xl lg:text-6xl">{{ $number($totals['done']) }}</p></x-card>
-        <x-card tone="amber" class="min-w-0"><p class="text-lg text-bend-soft">Hours short</p><p class="text-4xl font-bold tabular-nums sm:text-5xl lg:text-6xl">{{ $number($totals['short']) }}</p></x-card>
+        <x-card tone="teal" class="min-w-0"><p class="text-lg text-bend-soft">Hours owed</p><p class="text-4xl font-bold tabular-nums sm:text-5xl lg:text-6xl">@hours($totals['owed'])</p></x-card>
+        <x-card tone="leaf" class="min-w-0"><p class="text-lg text-bend-soft">Hours done</p><p class="text-4xl font-bold tabular-nums sm:text-5xl lg:text-6xl">@hours($totals['done'])</p></x-card>
+        <x-card tone="amber" class="min-w-0"><p class="text-lg text-bend-soft">Hours short</p><p class="text-4xl font-bold tabular-nums sm:text-5xl lg:text-6xl">@hours($totals['short'])</p></x-card>
         @if ($billingOn)
             <x-card tone="amber" class="min-w-0"><p class="text-lg text-bend-soft">Lots short</p><p class="text-4xl font-bold tabular-nums sm:text-5xl lg:text-6xl">{{ $lotsShort }}</p></x-card>
-            <x-card tone="orange" class="min-w-0"><p class="text-lg text-bend-soft">To invoice</p><p class="text-4xl font-bold tabular-nums sm:text-5xl lg:text-6xl">{{ $money($totals['amount']) }}</p></x-card>
+            <x-card tone="orange" class="min-w-0"><p class="text-lg text-bend-soft">To invoice</p><p class="text-4xl font-bold tabular-nums sm:text-5xl lg:text-6xl">@money($totals['amount'])</p></x-card>
         @endif
     </div>
 
@@ -34,7 +32,7 @@
             <thead><tr><th>Group</th><th class="text-right">Hours</th></tr></thead>
             <tbody>
                 @foreach ($groups as $group => $hours)
-                    <tr class="break-inside-avoid"><td>{{ $group }}</td><td class="text-right font-semibold tabular-nums">{{ $number($hours) }}</td></tr>
+                    <tr class="break-inside-avoid"><td>{{ $group }}</td><td class="text-right font-semibold tabular-nums">@hours($hours)</td></tr>
                 @endforeach
             </tbody>
         </x-table>
