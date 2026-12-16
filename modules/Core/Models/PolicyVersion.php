@@ -5,6 +5,7 @@ namespace Modules\Core\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use LogicException;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Settings\PolicySettings;
@@ -24,6 +25,13 @@ use Modules\Core\Settings\PolicySettings;
  *
  * So the only ways out of DRAFT are ACCEPTED, REJECTED and WITHDRAWN, and the only way out of ACCEPTED is
  * WITHDRAWN, before the start date. inForce() picks the accepted version that applies on a date.
+ *
+ * @property-read Carbon $adopted_on
+ * @property-read Carbon|null $accepted_on
+ * @property-read Carbon $in_effect_from
+ * @property-write \DateTimeInterface|string $adopted_on
+ * @property-write \DateTimeInterface|string|null $accepted_on
+ * @property-write \DateTimeInterface|string $in_effect_from
  */
 class PolicyVersion extends Model
 {
@@ -86,6 +94,7 @@ class PolicyVersion extends Model
         ];
     }
 
+    /** @return BelongsTo<Policy, $this> */
     public function policy(): BelongsTo
     {
         return $this->belongsTo(Policy::class);
