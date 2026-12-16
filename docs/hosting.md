@@ -133,7 +133,7 @@ If the cron job stopped part way (the host killed it, for example), the request 
 
 ## Backups
 
-The app saves a gzipped dump of the whole database every night at 03:30 (`php artisan bms:backup`, run by Laravel's scheduler). Each backup is `<app root>/storage/backups/bms-YYYYMMDD-HHMMSS.sql.gz`, readable only by the cPanel user. Backups older than 30 days (`backup_keep_days`) are deleted by the same command. Each run, and each failure, writes an audit entry.
+The app saves a gzipped dump of the whole database every night at 04:30 (`php artisan bms:backup`, run by Laravel's scheduler). Each backup is `<app root>/storage/backups/bms-YYYYMMDD-HHMMSS.sql.gz`, readable only by the cPanel user. Backups older than 30 days (`backup_keep_days`) are deleted by the same command. Each run, and each failure, writes an audit entry.
 
 ### The scheduler cron job
 
@@ -149,13 +149,15 @@ Production:
 * * * * * cd ~/bms-production.bend.org.au/current && /usr/local/bin/ea-php83 artisan schedule:run >> /dev/null 2>&1
 ```
 
+The nightly jobs run at 00:15 (`wh:mint-periods`), 01:10 (`register:leavers`), 01:30 (`core:finish-removals`) and 04:30 (`bms:backup`), Sydney time. We keep them out of 02:00 to 03:59: the night daylight saving ends, 02:00 to 03:00 happens twice, and the night it starts that hour is skipped, so a job there may run twice or late. A new nightly job goes outside those hours too, and must do no harm if it runs twice. Each one holds a lock for up to two hours, so it never runs twice at once.
+
 The same cron job sends the "Forgot your password?" mail. The page puts a job on the database queue (`QUEUE_CONNECTION=database`, the default) and answers at once, so that the response takes the same time whether or not the email has a log-in. Every minute the scheduler runs `queue:work --stop-when-empty`, which makes the link and sends the mail. A forgot mail therefore arrives up to about a minute after the request, and if the cron job does not run, no forgot mail goes out. Invitations and the other notices are still sent straight away.
 
 The database user needs no special privileges beyond reading its own database (the dump runs with `--no-tablespaces`, because shared hosting users lack the PROCESS privilege). If `mysqldump` is not on the cron job's path, set `BACKUP_MYSQLDUMP` in the environment's `.env` to its full path. To check it works, run `php artisan bms:backup` over SSH once and look at `storage/backups/`.
 
 ### Removing a person's data
 
-When someone asks for their data to be removed and two officers confirm the request, BMS wipes at once what may go at once: the log-in, phones, notes and files, and in the audit trail the phones, notes and IP addresses. Someone who was never on the NA Roll and never received bills is wiped completely there and then. For everyone else the name, email and address wait, and `php artisan core:finish-removals`, which the scheduler runs every day at 02:30, wipes them. It finishes a request only when its waits are over: Finance Team has said the bills are settled (and said so after the last work-hours period the person was in closed and after their final account was done), and the years the roll is kept have passed since the person left the roll. It works the keeping period out again each night from the setting in force, so raising the setting makes a request wait longer. A request still waiting is left alone.
+When someone asks for their data to be removed and two officers confirm the request, BMS wipes at once what may go at once: the log-in, phones, notes and files, and in the audit trail the phones, notes and IP addresses. Someone who was never on the NA Roll and never received bills is wiped completely there and then. For everyone else the name, email and address wait, and `php artisan core:finish-removals`, which the scheduler runs every day at 01:30, wipes them. It finishes a request only when its waits are over: Finance Team has said the bills are settled (and said so after the last work-hours period the person was in closed and after their final account was done), and the years the roll is kept have passed since the person left the roll. It works the keeping period out again each night from the setting in force, so raising the setting makes a request wait longer. A request still waiting is left alone.
 
 The scheduler cron job sends its output to `/dev/null`, so nobody sees what the job prints. What matters goes to the log, `storage/logs/laravel.log`, as well: a request the job cannot finish (`Removal request could not be finished`, with the request's number and the kind of error, never its message, which may hold the person's data) and the missing keeping period. The other requests still go on, and the command exits with a failure. A database error on a page is logged the same way, with its query but without the values in it.
 
@@ -226,7 +228,7 @@ The job `wh:mint-periods` (00:15, run by the existing scheduler cron) makes the 
 
 Policy PDFs can be up to 20 MB. The host's PHP `upload_max_filesize` and `post_max_size` must allow that, with headroom for the form (25M is enough); otherwise uploads fail before BMS sees them. `docs/new-cpanel-account.md` says where to set it.
 
-The nightly job `register:leavers` (02:30, run by the scheduler) needs two policy settings: `core.leaving_user_months` and `core.groups_not_leaving`. Both sit in the BMS Application Policy. On staging the reset seeds a made-up version of it, so nothing needs entering there. On production, enter both in the Application Policy (Admin, Policies) before the job's first night: `core.leaving_user_months` is the number of months a leaving user keeps their log-in (today's value is 3), and `core.groups_not_leaving` lists the access-group keys whose members are never treated as having left (`auditors,bookkeepers`). A system admin is never treated as having left either. Until both exist the job stops each night with an error naming the missing setting, and nothing changes.
+The nightly job `register:leavers` (01:10, run by the scheduler) needs two policy settings: `core.leaving_user_months` and `core.groups_not_leaving`. Both sit in the BMS Application Policy. On staging the reset seeds a made-up version of it, so nothing needs entering there. On production, enter both in the Application Policy (Admin, Policies) before the job's first night: `core.leaving_user_months` is the number of months a leaving user keeps their log-in (today's value is 3), and `core.groups_not_leaving` lists the access-group keys whose members are never treated as having left (`auditors,bookkeepers`). A system admin is never treated as having left either. Until both exist the job stops each night with an error naming the missing setting, and nothing changes.
 
 ## Deploying the Core phase
 
