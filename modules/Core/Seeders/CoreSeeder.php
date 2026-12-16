@@ -54,8 +54,10 @@ class CoreSeeder extends Seeder
 
     public static function makeUser(string $firstName, string $lastName, string $email, LoginKind $kind, string $password): Contact
     {
-        $user = new Contact(['first_name' => $firstName, 'last_name' => $lastName, 'email' => $email, 'password' => $password]);
+        $user = new Contact(['first_name' => $firstName, 'last_name' => $lastName]);
         $user->forceFill([
+            'email' => $email,
+            'password' => $password,
             'login' => $kind->value,
             'active' => true,
             'password_set_at' => now(),

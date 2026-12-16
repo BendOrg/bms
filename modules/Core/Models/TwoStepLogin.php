@@ -29,8 +29,6 @@ class TwoStepLogin extends Model
 
     protected $hidden = ['secret'];
 
-    protected $guarded = [];
-
     protected static function booted(): void
     {
         static::updating(function (self $row) {

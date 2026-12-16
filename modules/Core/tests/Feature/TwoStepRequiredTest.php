@@ -53,14 +53,14 @@ it('sends a person who joins an officer group mid-session on their next click', 
 
 it('sends a person whose two-step log-in was reset to set-up even if they do not need it', function () {
     $resident = Contact::factory()->inNoGroup()->inGroup('residents')->create();
-    TwoStepLogin::create(['contact_id' => $resident->id, 'secret' => 'JBSWY3DPEHPK3PXP', 'confirmed_at' => now()])->withdraw('Reset');
+    TwoStepLogin::forceCreate(['contact_id' => $resident->id, 'secret' => 'JBSWY3DPEHPK3PXP', 'confirmed_at' => now()])->withdraw('Reset');
 
     $this->actingAs($resident)->get('/')->assertRedirect('/me/two-step');
 });
 
 it('lets a leaving user whose two-step log-in was reset reach set-up', function () {
     $leaver = Contact::factory()->leavingUser()->create();
-    TwoStepLogin::create(['contact_id' => $leaver->id, 'secret' => 'JBSWY3DPEHPK3PXP', 'confirmed_at' => now()])->withdraw('Reset');
+    TwoStepLogin::forceCreate(['contact_id' => $leaver->id, 'secret' => 'JBSWY3DPEHPK3PXP', 'confirmed_at' => now()])->withdraw('Reset');
 
     $this->actingAs($leaver)->get('/me/two-step')->assertOk();
 });
@@ -80,7 +80,7 @@ it('sends a module\'s officers to set-up when the module is switched on', functi
 
 function requiredLoginFor(Contact $c, string $secret = 'JBSWY3DPEHPK3PXP'): TwoStepLogin
 {
-    return TwoStepLogin::create(['contact_id' => $c->id, 'secret' => $secret, 'confirmed_at' => now()]);
+    return TwoStepLogin::forceCreate(['contact_id' => $c->id, 'secret' => $secret, 'confirmed_at' => now()]);
 }
 
 it('logs out a password-only session once the person sets up two-step log-in elsewhere', function () {

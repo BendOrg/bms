@@ -23,8 +23,6 @@ class Task extends Model
 
     protected $table = 'wh_tasks';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'workhours';
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */

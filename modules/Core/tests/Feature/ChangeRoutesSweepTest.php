@@ -97,7 +97,7 @@ function sweepParameters(Contact $actor): array
         'choice' => CurrencyChoice::factory()->create(['lot_owner_id' => $owner->id])->id,
         'finalAccount' => $final->id,
         'household' => $household->id,
-        'agent' => tap(new HouseholdAgent(['household_id' => $household->id, 'applies_from' => '2027-01-01']))->save()->id,
+        'agent' => tap((new HouseholdAgent)->forceFill(['household_id' => $household->id, 'applies_from' => '2027-01-01']))->save()->id,
         'row' => ElectricityAgreement::factory()->create(['household_id' => $household->id])->id,
         'owner' => $owner->id,
         'lot' => $owner->lot_id,
@@ -112,7 +112,7 @@ function sweepParameters(Contact $actor): array
         'path' => 'made-up.txt',
         'token' => str_repeat('a', 64),
         'start' => '2026-07-01',
-        'bill' => tap(new PeriodBill(['period_start' => '2026-07-01', 'period_end' => '2026-12-31', 'hours' => 0, 'amount' => 0, 'billed_by' => $removalPerson->id]))->save()->id,
+        'bill' => tap((new PeriodBill)->forceFill(['period_start' => '2026-07-01', 'period_end' => '2026-12-31', 'hours' => 0, 'amount' => 0, 'billed_by' => $removalPerson->id]))->save()->id,
     ];
 }
 
