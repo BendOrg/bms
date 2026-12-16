@@ -14,6 +14,8 @@ For Carsten/**/storage/*
 
 # Dependencies / tooling
 vendor/
+# Laravel's published views (the branded mail theme, #231) are ours to keep.
+!/resources/views/vendor/
 node_modules/
 .idea/
 .vscode/
