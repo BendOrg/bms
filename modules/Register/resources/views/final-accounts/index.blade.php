@@ -31,7 +31,7 @@
                             <form method="POST" action="/register/final-accounts/{{ $account->id }}/done" class="flex flex-wrap items-end gap-2">
                                 @csrf
                                 @method('PATCH')
-                                <x-input name="notes" maxlength="1000" label="Note" optional />
+                                <x-field name="notes" personal-note maxlength="1000" label="Note" optional :error="null" :old="false" />
                                 <x-button size="sm">Done</x-button>
                             </form>
                         @endif

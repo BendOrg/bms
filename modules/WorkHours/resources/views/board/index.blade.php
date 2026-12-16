@@ -41,7 +41,7 @@
                                 </form>
                                 <form method="POST" action="/work-hours/board/{{ $job->id }}/not-finished" class="flex flex-wrap items-end gap-2">
                                     @csrf
-                                    <x-input name="note" label="What is still to do" required maxlength="255" />
+                                    <x-field name="note" personal-note label="What is still to do" required maxlength="255" :error="null" :old="false" />
                                     <x-button variant="secondary" size="sm">Not finished yet</x-button>
                                 </form>
                             </div>
@@ -82,7 +82,7 @@
                                     @if ($withdrawable->contains($job->id))
                                         <form method="POST" action="/work-hours/board/{{ $job->id }}/withdraw" class="flex flex-wrap items-end gap-1">
                                             @csrf
-                                            <x-input name="reason" required maxlength="255" label="Why it is withdrawn" aria-label="Why it is withdrawn: the job {{ $job->task->name }}" />
+                                            <x-field name="reason" personal-note required maxlength="255" label="Why it is withdrawn" aria-label="Why it is withdrawn: the job {{ $job->task->name }}" :error="null" :old="false" />
                                             <x-button variant="secondary" size="sm">Withdraw</x-button>
                                         </form>
                                     @endif
@@ -100,7 +100,7 @@
         <x-card tone="leaf" class="max-w-3xl">
             <form method="POST" action="/work-hours/board" class="flex flex-col gap-3">
                 @csrf
-                <x-input type="select" name="where" label="Group, and project if you know it" required :error="$errors->first('where')">
+                <x-field type="select" name="where" label="Group, and project if you know it" required>
                     @foreach ($groups as $group)
                         <optgroup label="{{ $group->label() }}">
                             <option value="group:{{ $group->id }}" @selected(old('where') === 'group:'.$group->id)>{{ $group->label() }}: General jobs</option>
@@ -109,12 +109,12 @@
                             @endforeach
                         </optgroup>
                     @endforeach
-                </x-input>
-                <x-input name="what" label="The job" required maxlength="160" :value="old('what')" :error="$errors->first('what')" full />
-                <x-input type="textarea" name="details" label="Details (optional)" maxlength="1000" rows="3" :error="$errors->first('details')" full>{{ old('details') }}</x-input>
+                </x-field>
+                <x-field name="what" label="The job" required maxlength="160" full />
+                <x-field type="textarea" name="details" personal-note label="Details (optional)" maxlength="1000" rows="3" full></x-field>
                 <div class="flex flex-wrap gap-3">
-                    <x-input type="number" name="est_hours" label="Estimated hours (optional)" step="0.25" min="0.25" :value="old('est_hours')" :error="$errors->first('est_hours')" />
-                    <x-input type="date" name="needed_by" label="Needed by (optional)" min="{{ $today->toDateString() }}" :value="old('needed_by')" :error="$errors->first('needed_by')" />
+                    <x-field type="number" name="est_hours" label="Estimated hours (optional)" step="0.25" min="0.25" />
+                    <x-field type="date" name="needed_by" label="Needed by (optional)" min="{{ $today->toDateString() }}" />
                 </div>
                 <div><x-button>Post the job</x-button></div>
             </form>

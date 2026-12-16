@@ -28,7 +28,7 @@
     @if ($mayBill)
         <form method="POST" action="/work-hours/period-bills/{{ $bill->id }}/withdraw" class="mb-4 flex flex-wrap items-end gap-3 print:hidden">
             @csrf
-            <x-input name="reason" label="Reason for withdrawing the billing mark" maxlength="255" required />
+            <x-field name="reason" personal-note label="Reason for withdrawing the billing mark" maxlength="255" required :error="null" :old="false" />
             <x-button variant="secondary">Withdraw the billing mark</x-button>
         </form>
     @endif

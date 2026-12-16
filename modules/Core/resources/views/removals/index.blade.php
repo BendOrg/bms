@@ -27,7 +27,7 @@
                                 @endif
                                 <form method="POST" action="/removals/{{ $removal->id }}/bills-settled" class="flex flex-wrap items-end gap-2">
                                     @csrf
-                                    <x-input name="bills_note" required maxlength="500" label="Where were the bills settled?" aria-label="Where were the bills settled? Request {{ $removal->id }}" />
+                                    <x-field name="bills_note" personal-note required maxlength="500" label="Where were the bills settled?" aria-label="Where were the bills settled? Request {{ $removal->id }}" :error="null" :old="false" />
                                     <x-button size="sm">All bills settled</x-button>
                                 </form>
                             @else

@@ -50,13 +50,13 @@
             <form method="POST" action="/policies" @if ($failed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
                 @csrf
                 <input type="hidden" name="form" value="new-policy">
-                <x-input name="title" label="Title" required maxlength="80" full :value="$failed ? old('title') : ''" :error="$failed ? $errors->first('title') : null" />
-                <x-input name="description" type="textarea" label="Description" maxlength="1000" rows="3" full :error="$failed ? $errors->first('description') : null">{{ $failed ? old('description') : '' }}</x-input>
-                <x-input name="signed_by" type="select" label="Who signs it" :error="$failed ? $errors->first('signed_by') : null">
+                <x-field name="title" label="Title" required maxlength="80" full :value="$failed ? old('title') : ''" :error="$failed ? $errors->first('title') : null" :old="false" />
+                <x-field name="description" type="textarea" label="Description" maxlength="1000" rows="3" full :error="$failed ? $errors->first('description') : null" :old="false">{{ $failed ? old('description') : '' }}</x-field>
+                <x-field name="signed_by" type="select" label="Who signs it" :error="$failed ? $errors->first('signed_by') : null">
                     @foreach (['nobody' => 'Nobody signs it', 'everyone' => 'Every resident and carer', 'invoice_recipients' => 'The person who receives a household\'s bills'] as $value => $label)
                         <option value="{{ $value }}" @selected($failed && old('signed_by') === $value)>{{ $label }}</option>
                     @endforeach
-                </x-input>
+                </x-field>
                 <div><x-button>Create policy</x-button></div>
             </form>
         </x-collapsible-section>

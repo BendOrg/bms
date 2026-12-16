@@ -37,7 +37,7 @@
                 @if (in_array($request->status, ['asked', 'prepared'], true))
                     <form method="POST" action="/removals/{{ $request->id }}/withdraw" class="flex flex-wrap items-end gap-2">
                         @csrf
-                        <x-input name="reason" label="Withdraw the request, saying why" required maxlength="200" :error="$errors->first('reason')" />
+                        <x-field name="reason" personal-note label="Withdraw the request, saying why" required maxlength="200" :old="false" />
                         <x-button variant="secondary">Withdraw</x-button>
                     </form>
                 @endif
@@ -45,10 +45,10 @@
         @else
             <form method="POST" action="{{ route('removals.ask-for', $person->id, false) }}" class="flex flex-wrap items-end gap-2">
                 @csrf
-                <x-input type="select" label="How was it asked?" name="asked_how">
+                <x-field type="select" label="How was it asked?" name="asked_how" :error="null">
                     <option value="email">By email</option>
                     <option value="paper">On paper</option>
-                </x-input>
+                </x-field>
                 <x-button>Record a request</x-button>
             </form>
         @endif

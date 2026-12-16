@@ -47,12 +47,12 @@
         @endif
         <form method="POST" action="/register/groups/{{ $group->id }}/convenors" class="flex flex-wrap items-end gap-2">
             @csrf
-            <x-input type="select" label="Name someone else as convenor" name="contact_id" required>
+            <x-field type="select" label="Name someone else as convenor" name="contact_id" required :error="null">
                 <option value="">Choose a person</option>
                 @foreach ($people as $person)
                     <option value="{{ $person->id }}">{{ $person->name }}</option>
                 @endforeach
-            </x-input>
+            </x-field>
             <x-button size="sm">Name as convenor</x-button>
         </form>
     </x-card>
@@ -62,7 +62,7 @@
         <form method="POST" action="/register/groups/{{ $group->id }}" class="flex flex-wrap items-end gap-2">
             @csrf
             @method('PATCH')
-            <x-input label="Name" name="name" required maxlength="150" :value="old('name', $group->name)" />
+            <x-field label="Name" name="name" required maxlength="150" :value="$group->name" :error="null" />
             <x-button size="sm">Save the name</x-button>
         </form>
     </x-card>

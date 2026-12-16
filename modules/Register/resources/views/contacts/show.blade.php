@@ -196,7 +196,7 @@
                                     @endif
                                     <form method="POST" action="/register/carer-links/{{ $link->id }}/withdraw" class="flex items-end gap-1">
                                         @csrf
-                                        <x-input name="reason" required maxlength="200" label="Reason" aria-label="Reason for withdrawing the link" />
+                                        <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for withdrawing the link" :error="null" :old="false" />
                                         <x-button variant="danger">Withdraw</x-button>
                                     </form>
                                 </div>
@@ -212,13 +212,13 @@
             <div class="mt-4 max-w-2xl border-t border-bend-line pt-4">
                 <form method="POST" action="/contacts/{{ $contact->id }}/carers" class="flex flex-wrap items-end gap-3">
                     @csrf
-                    <x-input label="Carer or parent" type="select" name="carer_contact_id" required>
+                    <x-field label="Carer or parent" type="select" name="carer_contact_id" required :error="null">
                         <option value="">Pick someone</option>
                         @foreach ($carerChoices as $choice)
                             <option value="{{ $choice->id }}" @selected((string) old('carer_contact_id') === (string) $choice->id)>{{ $choice->last_name }}, {{ $choice->first_name }}</option>
                         @endforeach
-                    </x-input>
-                    <x-input label="From" type="date" name="from" required :value="old('from', $today)" />
+                    </x-field>
+                    <x-field label="From" type="date" name="from" required :value="$today" :error="null" />
                     <x-button>Add a carer or parent</x-button>
                 </form>
             </div>
@@ -238,7 +238,7 @@
                 <form method="POST" action="/contacts/{{ $contact->id }}/withdraw" class="flex flex-wrap items-end gap-3">
                     @csrf
                     @method('PATCH')
-                    <x-input label="Reason (the contact stays in the audit trail)" name="reason" required maxlength="200" />
+                    <x-field label="Reason (the contact stays in the audit trail)" name="reason" personal-note required maxlength="200" :error="null" :old="false" />
                     <x-button variant="danger">Withdraw this contact</x-button>
                 </form>
                 @endif

@@ -10,8 +10,8 @@
         <form method="POST" action="/me/homes/{{ $occupancy->id }}/move-out" class="flex flex-col gap-4">
             @csrf
             <p class="text-sm">You have lived in {{ $occupancy->household->label }} since @date($occupancy->moved_in).</p>
-            <x-input label="The day I moved out" type="date" name="moved_out" required :value="old('moved_out', $today)" min="{{ $occupancy->moved_in->toDateString() }}" max="{{ $today }}" />
-            <x-input label="Note for the final account (optional)" type="textarea" name="notes" rows="2" maxlength="1000" full>{{ old('notes') }}</x-input>
+            <x-field label="The day I moved out" type="date" name="moved_out" required :value="$today" min="{{ $occupancy->moved_in->toDateString() }}" max="{{ $today }}" :error="null" />
+            <x-field label="Note for the final account (optional)" type="textarea" name="notes" personal-note rows="2" maxlength="1000" full :error="null"></x-field>
             <p class="text-sm text-bend-soft">You stay on the records as a former resident. The finance team gets a final account to do, and the Admin Team is told.</p>
             <div class="flex gap-2">
                 <x-button>Save</x-button>

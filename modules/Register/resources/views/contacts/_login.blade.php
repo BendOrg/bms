@@ -61,7 +61,7 @@
                         <form method="POST" action="/contacts/{{ $contact->id }}/switch-off" class="flex items-end gap-1" hx-patch="/contacts/{{ $contact->id }}/switch-off" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML" hx-disabled-elt="find button">
                             @csrf
                             @method('PATCH')
-                            <x-input name="reason" required maxlength="200" label="Reason" aria-label="Reason for switching off {{ $contact->name }}" />
+                            <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for switching off {{ $contact->name }}" :error="null" :old="false" />
                             <x-button variant="secondary" size="sm">Switch off</x-button>
                         </form>
                     @endunless

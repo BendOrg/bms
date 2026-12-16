@@ -12,8 +12,8 @@
     @endforeach
 
     <x-card tone="amber" padding="sm" class="mb-4 print:hidden"><form method="GET" action="/register/comings-and-goings" class="flex flex-wrap items-end gap-3 text-sm">
-        <x-input label="Recorded from" type="date" name="from" :value="$from->toDateString()" />
-        <x-input label="To" type="date" name="to" :value="$to->toDateString()" />
+        <x-field label="Recorded from" type="date" name="from" :value="$from->toDateString()" :error="null" :old="false" />
+        <x-field label="To" type="date" name="to" :value="$to->toDateString()" :error="null" :old="false" />
         <x-button>Show</x-button>
         <button type="button" data-print class="ml-auto cursor-pointer rounded-lg border border-bend-teal px-2.5 py-1 text-bend-teal-dark hover:bg-white">Print</button>
     </form></x-card>

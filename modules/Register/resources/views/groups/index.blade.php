@@ -36,18 +36,18 @@
         <x-section-heading>Add a group</x-section-heading>
         <form method="POST" action="/register/groups" class="flex flex-col gap-3">
             @csrf
-            <x-input label="Name" name="name" required maxlength="150" full :value="old('name')" :error="$errors->first('name')" />
-            <x-input type="select" label="Kind" name="kind" required full :error="$errors->first('kind')">
+            <x-field label="Name" name="name" required maxlength="150" full />
+            <x-field type="select" label="Kind" name="kind" required full>
                 @foreach (\Modules\Register\Models\Group::KINDS as $key => $label)
                     <option value="{{ $key }}" @selected(old('kind') === $key)>{{ $label }}</option>
                 @endforeach
-            </x-input>
-            <x-input type="select" label="Within another group (optional)" name="parent_id" full :error="$errors->first('parent_id')">
+            </x-field>
+            <x-field type="select" label="Within another group (optional)" name="parent_id" full>
                 <option value="">None</option>
                 @foreach ($parents as $parent)
                     <option value="{{ $parent->id }}" @selected((int) old('parent_id') === $parent->id)>{{ $parent->name }}</option>
                 @endforeach
-            </x-input>
+            </x-field>
             <div><x-button>Add the group</x-button></div>
         </form>
     </x-card>

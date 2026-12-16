@@ -12,7 +12,7 @@
             <p>If you lose your phone, ask a system admin to reset it.</p>
             <form method="POST" action="/me/two-step/codes" class="flex flex-wrap items-end gap-2">
                 @csrf
-                <x-input label="Code from your app, to make new recovery codes" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="20" :error="$errors->first('code')" />
+                <x-field label="Code from your app, to make new recovery codes" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="20" :old="false" />
                 <x-button variant="secondary" size="sm">Make new recovery codes</x-button>
             </form>
         @endif

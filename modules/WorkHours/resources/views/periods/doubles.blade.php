@@ -64,7 +64,7 @@
                                     <form method="POST" action="/work-hours/entries/{{ $entry->id }}/withdraw" class="flex items-end gap-1">
                                         @csrf
                                         <input type="hidden" name="back" value="{{ $back }}">
-                                        <x-input name="reason" required maxlength="255" label="Why" aria-label="Why withdraw this line" />
+                                        <x-field name="reason" personal-note required maxlength="255" label="Why" aria-label="Why withdraw this line" :error="null" :old="false" />
                                         <x-button variant="secondary" size="sm">Withdraw</x-button>
                                     </form>
                                 @endcan

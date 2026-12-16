@@ -23,7 +23,7 @@
                         <td>
                             <form method="POST" action="/ip-blocks/{{ $block->id }}/lift" class="flex flex-wrap items-end gap-2">
                                 @csrf
-                                <x-input label="Reason" name="reason" :error="$errors->first('reason')" required />
+                                <x-field label="Reason" name="reason" personal-note required :old="false" />
                                 <x-button size="sm" variant="secondary">Lift the block</x-button>
                             </form>
                         </td>

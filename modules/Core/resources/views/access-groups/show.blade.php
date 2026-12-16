@@ -41,7 +41,7 @@
                                                 <form method="POST" action="{{ route('access-groups.members.remove', $group->key, false) }}" class="mt-1 flex items-end gap-1">
                                                     @csrf
                                                     <input type="hidden" name="contact_id" value="{{ $member->contact_id }}">
-                                                    <x-input name="reason" required maxlength="200" label="Reason" aria-label="Reason for removing {{ $member->contact->name }}" />
+                                                    <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for removing {{ $member->contact->name }}" :error="null" :old="false" />
                                                     <x-button variant="secondary" size="sm">Remove</x-button>
                                                 </form>
                                             </details>
@@ -57,12 +57,12 @@
             @if ($canManage)
                 <form method="POST" action="{{ route('access-groups.members.add', $group->key, false) }}" class="flex flex-wrap items-end gap-2">
                     @csrf
-                    <x-input name="contact_id" type="select" label="Add a member" required>
+                    <x-field name="contact_id" type="select" label="Add a member" required :error="null">
                         <option value="">Pick someone with a log-in</option>
                         @foreach ($candidates as $candidate)
                             <option value="{{ $candidate->id }}">{{ $candidate->list_name }}</option>
                         @endforeach
-                    </x-input>
+                    </x-field>
                     <x-button size="sm">Add</x-button>
                 </form>
             @endif
@@ -99,7 +99,7 @@
                                         <form method="POST" action="{{ route('access-groups.untick', $group->key, false) }}" class="flex items-end gap-1 px-2 pb-2">
                                             @csrf
                                             <input type="hidden" name="ability" value="{{ $ability->key }}">
-                                            <x-input name="reason" required maxlength="200" label="Reason" aria-label="Reason for taking away {{ $ability->label }}" />
+                                            <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for taking away {{ $ability->label }}" :error="null" :old="false" />
                                             <x-button variant="secondary" size="sm">Take away</x-button>
                                         </form>
                                     </details>
@@ -126,8 +126,8 @@
             <form method="POST" action="{{ route('access-groups.update', $group->key, false) }}" class="flex flex-col gap-3">
                     @csrf
                     @method('PATCH')
-                    <x-input name="name" label="Name" required maxlength="120" full :value="old('name', $group->name)" />
-                    <x-input name="description" type="textarea" label="What the group is for" maxlength="1000" rows="2" full>{{ old('description', $group->description) }}</x-input>
+                    <x-field name="name" label="Name" required maxlength="120" full :value="$group->name" :error="null" />
+                    <x-field name="description" type="textarea" label="What the group is for" maxlength="1000" rows="2" full :error="null" :value="$group->description"></x-field>
                     <div><x-button size="sm">Save</x-button></div>
                 </form>
             </x-card>
@@ -138,7 +138,7 @@
             <form method="POST" action="{{ route('access-groups.withdraw', $group->key, false) }}" class="flex flex-col gap-3">
                     @csrf
                     <p class="text-sm">Its {{ $members->count() }} {{ \Illuminate\Support\Str::plural('member', $members->count()) }} lose everything it gives them at once. The group, its key and its history stay.</p>
-                    <x-input name="reason" required maxlength="200" label="Why? (shown in the audit trail)" />
+                    <x-field name="reason" personal-note required maxlength="200" label="Why? (shown in the audit trail)" :error="null" :old="false" />
                     <div><x-button variant="danger" size="sm">Withdraw {{ $group->name }}</x-button></div>
                 </form>
             </x-card>

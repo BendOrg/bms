@@ -36,7 +36,7 @@
                                 @csrf
                                 <input type="hidden" name="dialog" value="owner-end-{{ $owner->id }}">
                                 <p class="text-sm text-bend-soft">The last day {{ $owner->contact->name }} owned Lot {{ $lot->lot_no }}.</p>
-                                <x-input label="Ownership ended on" type="date" name="owned_to" :value="$today" :min="$owner->owned_from->toDateString()" :max="$today" required />
+                                <x-field label="Ownership ended on" type="date" name="owned_to" :value="$today" :min="$owner->owned_from->toDateString()" :max="$today" required :error="null" :old="false" />
                                 <div class="flex gap-2">
                                     <x-button size="sm">Ownership ended</x-button>
                                     <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>

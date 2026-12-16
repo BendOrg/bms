@@ -66,12 +66,12 @@
                             @csrf
                             <input type="hidden" name="dialog" value="{{ $signDialog }}">
                             <p class="text-sm text-bend-soft">{{ $payer ? 'Signed by '.$payer->contact->name.', who receives the household bills.' : 'Nobody here receives the household bills yet, so nobody can sign.' }}</p>
-                            <x-input label="Version signed" type="select" name="policy_version_id" required full>
+                            <x-field label="Version signed" type="select" name="policy_version_id" required full :error="null">
                                 @foreach ($signable as $version)
                                     <option value="{{ $version->id }}">{{ $version->policy->title }} v{{ $version->number }}, in effect from @date($version->in_effect_from)</option>
                                 @endforeach
-                            </x-input>
-                            <x-input label="Signed on" type="date" name="signed_on" required />
+                            </x-field>
+                            <x-field label="Signed on" type="date" name="signed_on" required :error="null" :old="false" />
                             <div class="flex gap-2">
                                 <x-button size="sm">Record</x-button>
                                 <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
@@ -134,7 +134,7 @@
                     <form method="POST" action="/register/households/{{ $household->id }}/info-pack" class="flex flex-col gap-3">
                         @csrf
                         <input type="hidden" name="dialog" value="{{ $packDialog }}">
-                        <x-input label="Info pack given on" type="date" name="info_pack_given_on" required />
+                        <x-field label="Info pack given on" type="date" name="info_pack_given_on" required :error="null" :old="false" />
                         <div class="flex gap-2">
                             <x-button size="sm">Record</x-button>
                             <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>

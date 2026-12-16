@@ -33,8 +33,8 @@
                 @if ($showGroups)<input type="hidden" name="groups_sent" value="1">@endif
                 <x-section-heading tone="orange">{{ $isSelf ? 'About you' : 'About '.$person->name }}</x-section-heading>
                 <div class="flex flex-wrap gap-2">
-                    <x-input label="First name" :autocomplete="$isSelf ? 'given-name' : 'off'" name="first_name" required maxlength="100" :value="old('first_name', $person->first_name)" :error="$errors->first('first_name')" />
-                    <x-input label="Last name" :autocomplete="$isSelf ? 'family-name' : 'off'" name="last_name" required maxlength="100" :value="old('last_name', $person->last_name)" :error="$errors->first('last_name')" />
+                    <x-field label="First name" :autocomplete="$isSelf ? 'given-name' : 'off'" name="first_name" required maxlength="100" :value="$person->first_name" />
+                    <x-field label="Last name" :autocomplete="$isSelf ? 'family-name' : 'off'" name="last_name" required maxlength="100" :value="$person->last_name" />
                 </div>
                 @unless ($emailEditable)
                     <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
@@ -48,13 +48,13 @@
                 @endunless
                 <div class="flex flex-wrap gap-2">
                     @if ($emailEditable)
-                        <x-input label="Email" :autocomplete="$isSelf ? 'email' : 'off'" type="email" name="email" maxlength="255" :value="old('email', $email)" :error="$errors->first('email')" />
+                        <x-field label="Email" :autocomplete="$isSelf ? 'email' : 'off'" type="email" name="email" maxlength="255" :value="$email" />
                     @endif
-                    <x-input label="Phone" optional :autocomplete="$isSelf ? 'tel' : 'off'" type="tel" name="phone" maxlength="50" :value="old('phone', $person->phone)" />
-                    <x-input label="Mobile" optional :autocomplete="$isSelf ? 'tel' : 'off'" type="tel" name="mobile" maxlength="50" :value="old('mobile', $person->mobile)" />
+                    <x-field label="Phone" optional :autocomplete="$isSelf ? 'tel' : 'off'" type="tel" name="phone" maxlength="50" :value="$person->phone" :error="null" />
+                    <x-field label="Mobile" optional :autocomplete="$isSelf ? 'tel' : 'off'" type="tel" name="mobile" maxlength="50" :value="$person->mobile" :error="null" />
                 </div>
-                <x-input label="Postal address (if not living at Bend)" :autocomplete="$isSelf ? 'street-address' : 'off'" name="address" maxlength="500" full :value="old('address', $person->address)" />
-                <x-input label="Address for service (optional)" autocomplete="off" name="address_for_service" maxlength="500" full :value="old('address_for_service', $person->address_for_service)" />
+                <x-field label="Postal address (if not living at Bend)" :autocomplete="$isSelf ? 'street-address' : 'off'" name="address" maxlength="500" full :value="$person->address" :error="null" />
+                <x-field label="Address for service (optional)" autocomplete="off" name="address_for_service" maxlength="500" full :value="$person->address_for_service" :error="null" />
                 <p class="text-sm text-bend-soft">Where Bend sends formal notices, if not your postal address.</p>
                 @if ($isSelf)
                     <p class="text-sm text-bend-soft">Only you, the people who look after you and those who keep the contacts see your phone and email. Your email is also what you log in with.</p>
@@ -105,18 +105,18 @@
                     <form method="POST" action="/me/stays" class="mt-2 flex flex-col gap-2">
                         @csrf
                         <p class="text-sm text-bend-soft">As a visitor, a house-sitter or something else. Your own home is not changed here. The Admin Team sees each stay recorded here. To see that lot's page, ask its owner or the Admin Team to record your stay.</p>
-                        <x-input type="select" label="Which house?" name="household_id" required full :error="$errors->first('household_id')">
+                        <x-field type="select" label="Which house?" name="household_id" required full>
                             <option value="">Choose a house</option>
                             @foreach ($stayHouseholds as $household)
                                 <option value="{{ $household->id }}" @selected((int) old('household_id') === $household->id)>Lot {{ $household->lot->lot_no }}, {{ $household->label }}</option>
                             @endforeach
-                        </x-input>
-                        <x-input type="select" label="How are you staying?" name="role" required full :error="$errors->first('role')">
+                        </x-field>
+                        <x-field type="select" label="How are you staying?" name="role" required full>
                             @foreach (\Modules\Register\Http\Controllers\StayController::ROLES as $role)
                                 <option value="{{ $role }}" @selected(old('role', 'house_sitter') === $role)>{{ \Modules\Register\Models\Occupancy::ROLES[$role] }}</option>
                             @endforeach
-                        </x-input>
-                        <x-input type="date" label="Until about" name="expected_until" required full :value="old('expected_until')" :error="$errors->first('expected_until')" />
+                        </x-field>
+                        <x-field type="date" label="Until about" name="expected_until" required full />
                         <div><x-button>Record my stay</x-button></div>
                     </form>
                 </details>
@@ -139,7 +139,7 @@
                     @if ($mayWithdrawRemoval && in_array($removalRequest->status, ['asked', 'prepared'], true))
                         <form method="POST" action="/removals/{{ $removalRequest->id }}/withdraw" class="flex flex-wrap items-end gap-2">
                             @csrf
-                            <x-input name="reason" label="Changed your mind? Say why" required maxlength="200" :error="$errors->first('reason')" />
+                            <x-field name="reason" personal-note label="Changed your mind? Say why" required maxlength="200" :old="false" />
                             <x-button variant="secondary">Withdraw the request</x-button>
                         </form>
                     @endif

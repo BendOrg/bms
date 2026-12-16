@@ -36,10 +36,10 @@
                 @endif
                 <form method="POST" action="/work-hours/board/{{ $job->id }}/claim" data-submit-once enctype="multipart/form-data" class="mt-3 flex flex-wrap items-end gap-3">
                     @csrf
-                    <x-input type="date" name="work_date" label="Date finished" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="old('work_date', $today->toDateString())" />
-                    <x-input type="number" name="hours" label="Total hours" required step="0.01" min="0.01" />
-                    <x-input name="note" label="Note (optional)" maxlength="255" />
-                    <x-input type="file" name="photo" label="Photo (optional, up to 5 MB)" accept="image/jpeg,image/png,image/webp,image/heic" />
+                    <x-field type="date" name="work_date" label="Date finished" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="$today->toDateString()" :error="null" />
+                    <x-field type="number" name="hours" label="Total hours" required step="0.01" min="0.01" :error="null" :old="false" />
+                    <x-field name="note" personal-note label="Note (optional)" maxlength="255" :error="null" :old="false" />
+                    <x-field type="file" name="photo" label="Photo (optional, up to 5 MB)" accept="image/jpeg,image/png,image/webp,image/heic" :error="null" />
                     <x-button>Claim the job</x-button>
                 </form>
                 <p class="mt-1 text-sm text-bend-soft">{{ $claimLimit }}</p>
