@@ -97,7 +97,7 @@
                 </thead>
                 <tbody>
                     @foreach ($entries as $entry)
-                        @php($declined = $entry->task->status === 'declined')
+                        @php($declined = $entry->task->status === \Modules\WorkHours\Tasks\TaskStatus::Declined)
                         <tr @class(['text-bend-soft' => $entry->withdrawn_at !== null || $declined])>
                             <td class="whitespace-nowrap">{{ $entry->work_date->format('j M Y') }}</td>
                             <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</td>

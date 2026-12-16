@@ -7,6 +7,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
+use Modules\WorkHours\Board\JobState;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Obligations\ObligationCalculator;
@@ -50,7 +51,7 @@ class MyHoursController extends Controller
         $jobs = null;
         // A leaving user cannot take a job, so is not pointed at the board.
         if ($left > 0 && ! $viewer->isLeavingUser()) {
-            $open = BoardJob::query()->live()->where('state', 'open')->get();
+            $open = BoardJob::query()->live()->where('state', JobState::Open)->get();
             if ($open->isNotEmpty()) {
                 $jobs = ['count' => $open->count(), 'hours' => round((float) $open->sum('est_hours'), 2)];
             }

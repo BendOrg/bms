@@ -11,11 +11,13 @@ use Illuminate\Validation\ValidationException;
 use Modules\Register\Api\Groups;
 use Modules\Register\Models\Group;
 use Modules\WorkHours\Board\BoardJobs;
+use Modules\WorkHours\Board\JobState;
 use Modules\WorkHours\Entries\DoubleCheck;
 use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Project;
+use Modules\WorkHours\Tasks\TaskStatus;
 
 /**
  * The job board: open jobs to take, the form to post one, and the claimed jobs the user may check.
@@ -36,13 +38,13 @@ class BoardController extends Controller
             ->get()
             ->groupBy('group_id');
 
-        $toCheck = $this->jobs('claimed')
+        $toCheck = $this->jobs(JobState::Claimed)
             ->with('taker', 'claimEntry')
             ->get()
             ->filter(fn (BoardJob $job) => Gate::forUser($user)->allows('check-board-job', $job))
             ->values();
 
-        $open = $this->jobs('open')->live()->get();
+        $open = $this->jobs(JobState::Open)->live()->get();
         $withdrawable = $open->filter(fn (BoardJob $job) => Gate::forUser($user)->allows('withdraw-board-job', $job))->pluck('id');
 
         return view('workhours::board.index', [
@@ -62,7 +64,7 @@ class BoardController extends Controller
 
         $jobs = BoardJob::query()
             ->where('taken_by_contact_id', $person->id)
-            ->whereIn('state', ['taken', 'claimed', 'done'])
+            ->whereIn('state', [JobState::Taken, JobState::Claimed, JobState::Done])
             ->whereNull('withdrawn_at')
             ->with(['task.project.group.parent', 'claimEntry'])
             ->orderByRaw("FIELD(state, 'taken', 'claimed', 'done')")
@@ -77,7 +79,7 @@ class BoardController extends Controller
             'today' => $today,
             'earliest' => $window->earliest($today),
             // The claim form starts on today, so it says what is left of today.
-            'claimLimit' => $jobs->contains('state', 'taken') ? $doubles->claimLimit($person->id, $today) : null,
+            'claimLimit' => $jobs->getCollection()->contains(fn (BoardJob $job) => $job->state === JobState::Taken) ? $doubles->claimLimit($person->id, $today) : null,
         ]);
     }
 
@@ -176,12 +178,12 @@ class BoardController extends Controller
      *
      * @return Builder<BoardJob>
      */
-    private function jobs(string $state): Builder
+    private function jobs(JobState $state): Builder
     {
         return BoardJob::query()
             ->where('state', $state)
             ->whereNull('withdrawn_at')
-            ->whereHas('task', fn (Builder $task) => $task->whereNull('withdrawn_at')->where('status', 'listed'))
+            ->whereHas('task', fn (Builder $task) => $task->whereNull('withdrawn_at')->where('status', TaskStatus::Listed))
             ->with('task.project.group.parent')
             ->orderByRaw('needed_by IS NULL')
             ->orderBy('needed_by')

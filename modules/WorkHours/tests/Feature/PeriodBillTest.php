@@ -14,6 +14,7 @@ use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Models\PeriodBill;
 use Modules\WorkHours\Models\PeriodBillLine;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Tasks\TaskStatus;
 use Modules\WorkHours\tests\Feature\RulesFixture;
 
 uses(RefreshDatabase::class);
@@ -126,7 +127,7 @@ it('refuses to decline a task with hours in a billed period, even for someone wh
     pbBill();
 
     $this->actingAs(pbTreasurer())->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up'])->assertSessionHasErrors('task');
-    expect($task->fresh()->status)->toBe('listed');
+    expect($task->fresh()->status)->toBe(TaskStatus::Listed);
 });
 
 it('withdraws the billing mark with a reason, and the period takes changes again', function () {

@@ -12,7 +12,11 @@ use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Database\Factories\TaskFactory;
+use Modules\WorkHours\Tasks\TaskStatus;
 
+/**
+ * @property TaskStatus $status
+ */
 class Task extends Model
 {
     use HasFactory, NeverDeleted, RecordsAudit;
@@ -37,6 +41,7 @@ class Task extends Model
     protected function casts(): array
     {
         return [
+            'status' => TaskStatus::class,
             'is_board' => 'boolean',
             'approved_at' => 'datetime',
             'declined_at' => 'datetime',
@@ -73,7 +78,7 @@ class Task extends Model
      */
     public function scopeOpen(Builder $query): void
     {
-        $query->where('status', 'listed')
+        $query->where('status', TaskStatus::Listed)
             ->whereNull('withdrawn_at')
             ->where('is_board', false)
             ->whereHas('project', fn (Builder $project) => $project
@@ -84,7 +89,7 @@ class Task extends Model
     /** Hours on this task count when it is listed or closed and not withdrawn. */
     public function counts(): bool
     {
-        return in_array($this->status, ['listed', 'closed'], true) && $this->withdrawn_at === null;
+        return in_array($this->status, [TaskStatus::Listed, TaskStatus::Closed], true) && $this->withdrawn_at === null;
     }
 
     /** A decline note or a reason answers the person who added the task. */

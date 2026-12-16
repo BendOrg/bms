@@ -12,6 +12,7 @@ use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Tasks\AddTask;
 use Modules\WorkHours\Tasks\ReviewTask;
+use Modules\WorkHours\Tasks\TaskStatus;
 
 class TaskListController extends Controller
 {
@@ -54,7 +55,7 @@ class TaskListController extends Controller
             'canAdd' => $user->withdrawn_at === null && Gate::forUser($user)->allows('add-task'),
             // Declined tasks, for whoever may put one back (#199).
             'declined' => Gate::forUser($user)->allows('review-tasks')
-                ? Task::query()->where('status', 'declined')->whereNull('withdrawn_at')->with('project.group.parent')->orderByDesc('declined_at')->orderByDesc('id')->get()
+                ? Task::query()->where('status', TaskStatus::Declined)->whereNull('withdrawn_at')->with('project.group.parent')->orderByDesc('declined_at')->orderByDesc('id')->get()
                 : collect(),
         ]);
     }

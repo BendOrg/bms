@@ -20,6 +20,7 @@ use Modules\WorkHours\Obligations\NoPeriodBefore;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\Tasks\AddTask;
+use Modules\WorkHours\Tasks\TaskStatus;
 use Throwable;
 
 /**
@@ -351,8 +352,8 @@ class RecordEntry
             $task === null => 'Pick a task from the list.',
             $task->is_board && ! $allowBoard => 'This task is a job-board job; record it from the job board.',
             $task->withdrawn_at !== null => 'This task is withdrawn, so it takes no hours.',
-            $task->status === 'declined' => 'This task was declined, so it takes no hours.',
-            $task->status === 'closed' => 'This task is closed, so it takes no new hours.',
+            $task->status === TaskStatus::Declined => 'This task was declined, so it takes no hours.',
+            $task->status === TaskStatus::Closed => 'This task is closed, so it takes no new hours.',
             ! $task->counts() => 'This task takes no hours.',
             $task->project->completed_at !== null || $task->project->withdrawn_at !== null || $task->project->group->withdrawn_at !== null => 'This task\'s project is finished, so it takes no new hours.',
             default => null,

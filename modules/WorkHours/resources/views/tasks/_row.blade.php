@@ -2,7 +2,7 @@
      The list passes $canManage, worked out once per group; the htmx single-row response asks the gate. --}}
 @php
     $group = $task->project->group;
-    $manage = ($canManage ?? auth()->user()->can('manage-group-tasks', $group)) && $task->status === 'listed' && $task->withdrawn_at === null;
+    $manage = ($canManage ?? auth()->user()->can('manage-group-tasks', $group)) && $task->status === \Modules\WorkHours\Tasks\TaskStatus::Listed && $task->withdrawn_at === null;
     $own = $task->added_by === auth()->id();
 @endphp
 <tr id="{{ $row }}-{{ $task->id }}">
@@ -16,10 +16,10 @@
     <td>
         @if ($task->withdrawn_at !== null)
             <x-badge kind="muted">Withdrawn</x-badge>
-        @elseif ($task->status === 'declined')
+        @elseif ($task->status === \Modules\WorkHours\Tasks\TaskStatus::Declined)
             <x-badge kind="muted">Declined</x-badge>
             @if ($task->note)<span class="block text-bend-soft">{{ $task->note }}</span>@endif
-        @elseif ($task->status === 'closed')
+        @elseif ($task->status === \Modules\WorkHours\Tasks\TaskStatus::Closed)
             <x-badge kind="muted">Closed</x-badge>
         @elseif ($task->approved_at === null)
             <x-badge kind="warn">New</x-badge>
