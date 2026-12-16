@@ -124,7 +124,7 @@
                     <tr @class(['text-bend-soft' => $entry->withdrawn_at !== null])>
                         <td class="whitespace-nowrap">{{ $entry->work_date->format('j M Y') }}</td>
                         <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</td>
-                        <td @class(['tabular-nums', 'line-through' => $entry->withdrawn_at !== null])>{{ \Modules\WorkHours\Entries\RecordEntry::number($entry->hours) }}</td>
+                        <td @class(['tabular-nums', 'line-through' => $entry->withdrawn_at !== null])>{{ \Modules\WorkHours\Entries\Hours::format($entry->hours) }}</td>
                         <td>
                             {{ $entry->worker->name }}
                             @if ($entry->credit_contact_id !== $entry->worker_contact_id)

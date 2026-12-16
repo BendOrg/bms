@@ -46,17 +46,10 @@ class BoardJobs
         $this->person($by, 'Only people on the register can post a job.');
 
         $what = trim($what);
-        if ($what === '' || mb_strlen($what) > 160) {
-            throw ValidationException::withMessages(['what' => 'Say what the job is, in up to 160 characters.']);
-        }
         $details = $details === null || trim($details) === '' ? null : trim($details);
-        if ($details !== null && mb_strlen($details) > 1000) {
-            throw ValidationException::withMessages(['details' => 'Keep the details to 1000 characters.']);
-        }
-        if ($estHours !== null && ($estHours <= 0 || $estHours > 999.99)) {
-            throw ValidationException::withMessages(['est_hours' => 'Give the estimated hours as a number more than 0, or leave it empty.']);
-        }
-        $needed = $this->neededBy($neededBy);
+        // The form's rules, stated once (#207).
+        JobPostingRules::check(['what' => $what, 'details' => $details, 'est_hours' => $estHours, 'needed_by' => $neededBy === null || trim($neededBy) === '' ? null : $neededBy]);
+        $needed = $neededBy === null || trim($neededBy) === '' ? null : CarbonImmutable::createFromFormat('!Y-m-d', $neededBy);
 
         if ($g->withdrawn_at !== null) {
             throw ValidationException::withMessages(['where' => 'This group is withdrawn, so it takes no jobs.']);
@@ -328,22 +321,6 @@ class BoardJobs
         $project->save();
 
         return $project;
-    }
-
-    private function neededBy(?string $raw): ?CarbonImmutable
-    {
-        if ($raw === null || trim($raw) === '') {
-            return null;
-        }
-        $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw) ? CarbonImmutable::createFromFormat('!Y-m-d', $raw) : false;
-        if ($date === false || $date->toDateString() !== $raw) {
-            throw ValidationException::withMessages(['needed_by' => 'Give the date it is needed by, or leave it empty.']);
-        }
-        if ($date < CarbonImmutable::today()) {
-            throw ValidationException::withMessages(['needed_by' => 'The date it is needed by cannot be in the past.']);
-        }
-
-        return $date;
     }
 
     private function person(Contact $by, string $refusal): Contact

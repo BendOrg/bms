@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Paper sheet '.$sheet->ref)
 @section('content')
-    @php($number = fn (float $value) => \Modules\WorkHours\Entries\RecordEntry::number($value))
+    @php($number = \Modules\WorkHours\Entries\Hours::format(...))
     <x-page-heading>Paper sheet {{ $sheet->ref }}</x-page-heading>
     <p class="mb-4 text-sm"><a href="/work-hours/paper">&larr; All paper sheets</a></p>
     @if (session('status'))

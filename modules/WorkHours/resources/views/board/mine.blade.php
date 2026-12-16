@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'My jobs')
 @section('content')
-    @php($number = fn (?float $value) => $value === null ? '' : \Modules\WorkHours\Entries\RecordEntry::number($value))
+    @php($number = fn (?float $value) => $value === null ? '' : \Modules\WorkHours\Entries\Hours::format($value))
     <x-page-heading>My jobs</x-page-heading>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>

@@ -2,7 +2,7 @@
 @section('title', 'Possible doubles '.$period->label())
 @section('content')
     @php
-        $number = fn (float $value) => \Modules\WorkHours\Entries\RecordEntry::number($value);
+        $number = \Modules\WorkHours\Entries\Hours::format(...);
         $back = '/work-hours/periods/'.$period->key().'/doubles';
     @endphp
 

@@ -3,34 +3,30 @@
 namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 use Modules\Register\Api\Groups;
 use Modules\Register\Models\Group;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Tasks\AddTask;
+use Modules\WorkHours\Tasks\ProjectLists;
 use Modules\WorkHours\Tasks\ReviewTask;
 use Modules\WorkHours\Tasks\TaskStatus;
 
 class TaskListController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): View
     {
         $user = $request->user();
 
         $groups = app(Groups::class)->current();
         $managed = $groups->filter(fn (Group $group) => Gate::forUser($user)->allows('manage-group-tasks', $group))->values();
 
-        $projects = Project::query()
-            ->whereNull('completed_at')
-            ->whereNull('withdrawn_at')
-            ->whereIn('group_id', $groups->pluck('id'))
-            ->with(['tasks' => fn ($query) => $query->open()->orderBy('name')])
-            ->orderBy('name')
-            ->get()
-            ->groupBy('group_id');
+        $projects = ProjectLists::open($groups);
 
         // Under a withdrawn group only the Treasurer and Secretary are left to settle the tasks (the gate says who).
         $unapproved = Task::query()->open()
@@ -60,7 +56,7 @@ class TaskListController extends Controller
         ]);
     }
 
-    public function store(Request $request, Project $project, AddTask $addTask)
+    public function store(Request $request, Project $project, AddTask $addTask): RedirectResponse
     {
         Gate::authorize('add-task');
         $data = $request->validate([
@@ -75,26 +71,26 @@ class TaskListController extends Controller
             : "The task \"{$task->name}\" is on the list. The group's convenors have been told about it.");
     }
 
-    public function approve(Request $request, Task $task, ReviewTask $review)
+    public function approve(Request $request, Task $task, ReviewTask $review): View|RedirectResponse
     {
         return $this->step($request, $task, fn () => $review->approve($request->user(), $task), 'The task is approved.');
     }
 
-    public function decline(Request $request, Task $task, ReviewTask $review)
+    public function decline(Request $request, Task $task, ReviewTask $review): View|RedirectResponse
     {
         $note = $request->input('note');
 
         return $this->step($request, $task, fn () => $review->decline($request->user(), $task, is_string($note) ? $note : ''), 'The task is declined.');
     }
 
-    public function reinstate(Request $request, Task $task, ReviewTask $review)
+    public function reinstate(Request $request, Task $task, ReviewTask $review): RedirectResponse
     {
         $review->reinstate($request->user(), $task);
 
         return redirect("/work-hours/tasks#project-{$task->project_id}")->with('status', 'The task is back on the list, and its hours count again.');
     }
 
-    public function close(Request $request, Task $task, ReviewTask $review)
+    public function close(Request $request, Task $task, ReviewTask $review): View|RedirectResponse
     {
         return $this->step($request, $task, fn () => $review->close($request->user(), $task), 'The task is closed.');
     }
@@ -103,7 +99,7 @@ class TaskListController extends Controller
      * Runs a review step. An htmx request gets the task's row back, with the problem
      * shown in it when the step is refused; any other request goes back to the list.
      */
-    private function step(Request $request, Task $task, \Closure $action, string $done)
+    private function step(Request $request, Task $task, \Closure $action, string $done): View|RedirectResponse
     {
         $htmx = $request->hasHeader('HX-Request');
         $error = null;

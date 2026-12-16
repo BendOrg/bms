@@ -6,7 +6,7 @@
         @php
             $own = $person->id === $viewer->id;
             $whose = $own ? '' : 'person='.$person->id.'&';
-            $number = fn (float $value) => \Modules\WorkHours\Entries\RecordEntry::number($value);
+            $number = \Modules\WorkHours\Entries\Hours::format(...);
             $percent = $owed->hours > 0 ? min(100, (int) round($done / $owed->hours * 100)) : 100;
             $plural = fn (float $value, string $word) => $number($value).' '.$word.($number($value) === '1' ? '' : 's');
         @endphp

@@ -3,6 +3,7 @@
 namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Modules\WorkHours\Models\Entry;
@@ -10,7 +11,7 @@ use Modules\WorkHours\Obligations\BilledPeriods;
 
 class EntryWithdrawController extends Controller
 {
-    public function __invoke(Request $request, Entry $entry, BilledPeriods $billed)
+    public function __invoke(Request $request, Entry $entry, BilledPeriods $billed): RedirectResponse
     {
         Gate::authorize('withdraw-entry', $entry);
 

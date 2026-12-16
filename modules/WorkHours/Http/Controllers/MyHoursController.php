@@ -5,6 +5,7 @@ namespace Modules\WorkHours\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\WorkHours\Board\JobState;
@@ -19,7 +20,7 @@ use Modules\WorkHours\Reports\PeriodEntries;
 
 class MyHoursController extends Controller
 {
-    public function __invoke(Request $request, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, HouseholdHours $householdHours)
+    public function __invoke(Request $request, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, HouseholdHours $householdHours): View
     {
         $viewer = $request->user();
         $person = $this->whose($request, $viewer);
