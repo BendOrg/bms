@@ -57,7 +57,7 @@ class AuditTrailController extends Controller
 
             $this->query($filters)->when($maxSeq !== null, fn ($q) => $q->where('audit_entries.seq', '<=', $maxSeq))->orderBy('audit_entries.seq')->lazyById(500, 'audit_entries.seq', 'seq')->each(function (AuditEntry $e) use ($out) {
                 $name = $e->actorShown() ?? $e->current_name;
-                $email = $e->personalShown('actor_email') ?? $e->actor_email;
+                $email = $e->personalShown('actor_email');
                 $who = $name === null ? '' : ($email === null ? $name : "{$name} <{$email}>");
                 $before = $e->beforeShown();
                 $after = $e->afterShown();
@@ -65,7 +65,7 @@ class AuditTrailController extends Controller
                     $e->seq,
                     $e->happened_at->format(AuditTrail::DATE_FORMAT),
                     $who,
-                    $e->personalShown('ip') ?? $e->ip,
+                    $e->personalShown('ip'),
                     $e->module,
                     $e->action,
                     $e->subject_type,

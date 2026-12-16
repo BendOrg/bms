@@ -17,16 +17,17 @@ use Modules\Core\Models\Contact;
  * Writes entries to the audit trail and computes their fingerprints.
  *
  * row_hash = sha256(prev_hash . "\n" . json_encode([seq, happened_at, user_id,
- * ip, module, action, subject_type, subject_id, summary, before, after,
- * (actor_name, actor_email,) (personal_digest)])), with before/after keys sorted
- * recursively. The first entry follows 64 zeros.
+ * null, module, action, subject_type, subject_id, summary, before, after
+ * (, personal_digest)])), with before/after keys sorted recursively. The fourth
+ * place is always null (it once held the IP, which is now a personal slot), and
+ * personal_digest is there only when the entry has personal text. The first entry
+ * follows 64 zeros.
  *
  * Personal text (the actor's name, email and IP, people named in the summary,
  * personal before/after values) is kept in audit_personal, one row per slot, and
  * the entry holds {slot} where the text was. personal_digest = sha256(json_encode
  * of [slot, digest] pairs sorted by slot), digest = sha256(salt . value), so a
- * wiped value leaves every fingerprint as it was. Entries written before this
- * have no personal_digest and keep the actor and IP in their own columns.
+ * wiped value leaves every fingerprint as it was.
  *
  * Writers queue on the single audit_head row (locked by primary key), which
  * holds the last seq and fingerprint. The unique key on seq is a safety net.
@@ -114,9 +115,6 @@ class AuditTrail
         $fields = [
             'happened_at' => now()->format(self::DATE_FORMAT),
             'user_id' => $userId,
-            'actor_name' => null,
-            'actor_email' => null,
-            'ip' => null,
             'module' => $module,
             'action' => $action,
             'subject_type' => $subject?->getMorphClass(),
@@ -246,7 +244,6 @@ class AuditTrail
         int $seq,
         string $happenedAt,
         ?int $userId,
-        ?string $ip,
         string $module,
         string $action,
         ?string $subjectType,
@@ -254,18 +251,12 @@ class AuditTrail
         string $summary,
         ?array $before,
         ?array $after,
-        ?string $actorName = null,
-        ?string $actorEmail = null,
-        ?string $personalDigest = null,
+        ?string $personalDigest,
     ): string {
-        $parts = [$seq, $happenedAt, $userId, $ip, $module, $action, $subjectType, $subjectId, $summary,
+        // The null stands where the IP once was, so every fingerprint keeps its shape.
+        $parts = [$seq, $happenedAt, $userId, null, $module, $action, $subjectType, $subjectId, $summary,
             self::sortKeys($before), self::sortKeys($after)];
-        // Entries written before names were kept have neither, and keep their original fingerprint.
-        if ($actorName !== null || $actorEmail !== null) {
-            $parts[] = $actorName;
-            $parts[] = $actorEmail;
-        }
-        // Entries written before personal text moved out have none, and keep theirs too.
+        // An entry without personal text (BMS acting, with nobody named) has no digest to cover.
         if ($personalDigest !== null) {
             $parts[] = $personalDigest;
         }
@@ -296,10 +287,10 @@ class AuditTrail
                 'seq' => $seq,
                 'prev_hash' => $prevHash,
                 'row_hash' => self::fingerprint(
-                    $prevHash, $seq, $fields['happened_at'], $fields['user_id'], $fields['ip'],
+                    $prevHash, $seq, $fields['happened_at'], $fields['user_id'],
                     $fields['module'], $fields['action'], $fields['subject_type'], $fields['subject_id'],
                     $fields['summary'], $fields['before_values'], $fields['after_values'],
-                    $fields['actor_name'], $fields['actor_email'], $fields['personal_digest'],
+                    $fields['personal_digest'],
                 ),
             ]);
             $entry->save();
