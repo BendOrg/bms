@@ -23,6 +23,12 @@ class Task extends Model
 
     protected string $auditModule = 'workhours';
 
+    /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
+    protected array $auditPersonal = ['note', 'withdrawal_reason'];
+
+    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    protected array $auditSafe = ['name', 'scope'];
+
     protected static function newFactory(): TaskFactory
     {
         return TaskFactory::new();
@@ -79,5 +85,13 @@ class Task extends Model
     public function counts(): bool
     {
         return in_array($this->status, ['listed', 'closed'], true) && $this->withdrawn_at === null;
+    }
+
+    /** A decline note or a reason answers the person who added the task. */
+    public function auditPersonOwner(): ?int
+    {
+        $id = $this->getAttribute('added_by');
+
+        return $id === null ? null : (int) $id;
     }
 }

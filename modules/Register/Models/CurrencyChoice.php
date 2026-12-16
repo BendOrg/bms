@@ -25,6 +25,12 @@ class CurrencyChoice extends Model
 
     protected string $auditModule = 'register';
 
+    /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
+    protected array $auditPersonal = ['notes', 'withdrawal_reason'];
+
+    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    protected array $auditSafe = ['currency'];
+
     protected static function newFactory(): CurrencyChoiceFactory
     {
         return CurrencyChoiceFactory::new();
@@ -55,5 +61,13 @@ class CurrencyChoice extends Model
     public function lotOwner(): BelongsTo
     {
         return $this->belongsTo(LotOwner::class);
+    }
+
+    /** The notes and reasons are about the lot owner who made the choice. */
+    public function auditPersonOwner(): ?int
+    {
+        $id = LotOwner::query()->whereKey($this->getAttribute('lot_owner_id'))->value('contact_id');
+
+        return $id === null ? null : (int) $id;
     }
 }

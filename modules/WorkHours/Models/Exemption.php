@@ -20,6 +20,12 @@ class Exemption extends Model
 
     protected string $auditModule = 'workhours';
 
+    /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
+    protected array $auditPersonal = ['withdrawal_reason'];
+
+    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    protected array $auditSafe = ['decision_ref'];
+
     protected static function newFactory(): ExemptionFactory
     {
         return ExemptionFactory::new();
