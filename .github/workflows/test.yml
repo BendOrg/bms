@@ -52,8 +52,18 @@ jobs:
       - name: Install PHP dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 
+      # Known advisories in the locked PHP packages. It reports without failing
+      # the job until the laravel/framework advisories of December 2026 are
+      # cleared by an update; then remove continue-on-error.
+      - name: Audit PHP dependencies
+        run: composer audit --locked
+        continue-on-error: true
+
       - name: Install JavaScript dependencies
         run: npm ci
+
+      - name: Audit JavaScript dependencies
+        run: npm audit --audit-level=high
 
       - name: Type check
         run: npm run typecheck
