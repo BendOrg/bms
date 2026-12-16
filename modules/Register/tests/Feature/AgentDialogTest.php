@@ -82,7 +82,7 @@ it('shows Edit details to an owner only for an agency only their lot uses', func
         ->assertSee("{$lots}/lot-owners/{$this->ownership->id}/agent", false)
         ->assertSee('Change the managing agent')->assertSee('Change the agent')
         ->assertSee("{$lots}/agencies/{$mine->id}", false)
-        ->assertSee('Other lots use this agency. Ask the Admin Team to change its details.')
+        ->assertSee('Other lots or owners use this agency. Ask the Admin Team to change its details.')
         ->assertDontSee("{$lots}/agencies/{$shared->id}", false);
 });
 
@@ -95,7 +95,7 @@ it('gives an officer Edit details for every current agency, back to the lot', fu
     $this->get("/register/lots/{$this->lot->id}")->assertOk()
         ->assertSee("/register/agencies/{$agency->id}", false)
         ->assertSee('name="lot" value="'.$this->lot->id.'"', false)
-        ->assertDontSee('Other lots use this agency.');
+        ->assertDontSee('Other lots or owners use this agency.');
 });
 
 it('offers no Edit details for an agency off the list, and names it above the pop-up\'s select', function () {
@@ -111,7 +111,7 @@ it('offers no Edit details for an agency off the list, and names it above the po
         $page = $this->get("/register/lots/{$this->lot->id}")->assertOk()
             ->assertSeeTextInOrder(['Agent', 'Gone Realty', 'Managing agent', 'Gone Realty'])
             ->assertDontSee("/agencies/{$gone->id}", false)
-            ->assertDontSee('Other lots use this agency.')
+            ->assertDontSee('Other lots or owners use this agency.')
             ->assertSee('<option value="unlisted" selected', false);
         expect(substr_count($page->getContent(), $current))->toBe(2);
     }

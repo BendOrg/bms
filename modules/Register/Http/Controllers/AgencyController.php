@@ -15,12 +15,12 @@ use Modules\Register\Register\Agencies;
 
 /**
  * An agency's own details: name, contact person, service address, phone and email. Officers change any
- * agency; an owner changes one only when every current link to it is on a lot they own. The old and new
+ * agency; an owner changes one only as Agencies::ownerMayEdit() allows. The old and new
  * values are in the audit trail's entry for the contact.
  */
 class AgencyController extends Controller
 {
-    public const OTHER_LOTS = 'Other lots use this agency. Ask the Admin Team to change its details.';
+    public const OTHER_LOTS = 'Other lots or owners use this agency. Ask the Admin Team to change its details.';
 
     public function __construct(private readonly Agencies $agencies) {}
 

@@ -205,13 +205,14 @@ class OwnershipController extends Controller
         abort_unless(Lot::current()->whereKey($lot->id)->exists(), 404);
         $actor = Auth::user();
         abort_unless($actor instanceof Contact, 403);
-        $ownership = LotOwner::current()->where('lot_id', $lot->id)->findOrFail($owner);
+        // Only the owner's own ownership: a co-owner's agent, or a buyer's entered ahead, is theirs or an officer's (#184).
+        $ownership = LotOwner::current()->where('lot_id', $lot->id)->where('contact_id', $actor->id)->findOrFail($owner);
         abort_if($this->hasEnded($ownership), 404);
 
         $data = $request->validate($this->agencies->rules(), $this->agencies->messages());
 
         DB::transaction(function () use ($ownership, $data, $lot, $actor) {
-            $fresh = LotOwner::current()->lockForUpdate()->findOrFail($ownership->id);
+            $fresh = LotOwner::current()->where('contact_id', $actor->id)->lockForUpdate()->findOrFail($ownership->id);
             $agency = $this->agencies->resolve($data);
             if ($this->agencies->isNew($data)) {
                 OwnerChange::record($lot, $actor, 'added_agency', null, $agency);
