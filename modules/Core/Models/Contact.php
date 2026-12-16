@@ -50,7 +50,7 @@ class Contact extends Authenticatable
     protected array $auditHidden = ['password', 'remember_token'];
 
     /** Kept beside the audit trail, so they can be wiped when the person is removed. */
-    protected array $auditPersonal = ['first_name', 'last_name', 'organisation_name', 'email', 'login_email', 'address', 'address_for_service', 'phone', 'mobile', 'notes'];
+    protected array $auditPersonal = ['first_name', 'last_name', 'organisation_name', 'email', 'login_email', 'address', 'address_for_service', 'phone', 'mobile', 'notes', 'withdrawal_reason'];
 
     protected static function newFactory(): ContactFactory
     {
