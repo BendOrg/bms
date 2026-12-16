@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Register\Http\Controllers\AddContactsController;
 use Modules\Register\Http\Controllers\AgencyController;
 use Modules\Register\Http\Controllers\CarerLinkController;
+use Modules\Register\Http\Controllers\ComingsAndGoingsController;
 use Modules\Register\Http\Controllers\ContactController;
 use Modules\Register\Http\Controllers\ContactLoginController;
 use Modules\Register\Http\Controllers\FinalAccountController;
@@ -18,6 +19,7 @@ use Modules\Register\Http\Controllers\OwnershipController;
 use Modules\Register\Http\Controllers\OwnerTenancyController;
 use Modules\Register\Http\Controllers\ResidentsCsvController;
 use Modules\Register\Http\Controllers\RollController;
+use Modules\Register\Http\Controllers\SelfMoveOutController;
 use Modules\Register\Http\Controllers\StayController;
 use Modules\Register\Http\Controllers\WithdrawController;
 
@@ -28,11 +30,15 @@ Route::middleware('auth')->group(function () {
     Route::post('/me/stays', [StayController::class, 'store']);
     Route::post('/me/stays/{occupancy}/leave', [StayController::class, 'leave'])->whereNumber('occupancy');
 
+    Route::get('/me/homes/{occupancy}/move-out', [SelfMoveOutController::class, 'form'])->whereNumber('occupancy');
+    Route::post('/me/homes/{occupancy}/move-out', [SelfMoveOutController::class, 'store'])->whereNumber('occupancy');
+
     Route::get('/owner-changes', [OwnerChangeController::class, 'index']);
     Route::post('/owner-changes/{change}/checked', [OwnerChangeController::class, 'checked'])->whereNumber('change');
 
     Route::get('/register', [OverviewController::class, 'index']);
     Route::get('/register/roll', [RollController::class, 'index']);
+    Route::get('/register/comings-and-goings', [ComingsAndGoingsController::class, 'index']);
     Route::get('/register/search', [OverviewController::class, 'search']);
 
     // /register/lots/create is declared before {lot}, and {lot} takes numbers only.
@@ -79,6 +85,7 @@ Route::middleware('auth')->group(function () {
     Route::patch('/contacts/{contact}/edit', [ContactController::class, 'update'])->whereNumber('contact');
     Route::patch('/contacts/{contact}/withdraw', [ContactController::class, 'withdraw'])->whereNumber('contact');
     Route::post('/contacts/{contact}/login', [ContactLoginController::class, 'flag'])->whereNumber('contact')->name('contacts.login.flag');
+    Route::post('/contacts/{contact}/two-step/reset', [ContactLoginController::class, 'resetTwoStep'])->whereNumber('contact')->name('contacts.two-step.reset');
     Route::patch('/contacts/{contact}/switch-off', [ContactLoginController::class, 'switchOff'])->whereNumber('contact');
     Route::patch('/contacts/{contact}/switch-on', [ContactLoginController::class, 'switchOn'])->whereNumber('contact');
     Route::post('/contacts/{contact}/carers', [CarerLinkController::class, 'store'])->whereNumber('contact');

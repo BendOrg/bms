@@ -133,6 +133,11 @@
         </x-card>
     </div>
 
+    {{-- Two-step log-in is for the person themself; a carer never sets it up for someone else. --}}
+    @if ($isSelf)
+        @include('core::two-step._my-details')
+    @endif
+
     {{-- Anyone may ask for their own data to go, the read-only auditor included. --}}
         <x-collapsible-section tone="amber" id="removal" :open="$errors->has('removal') || $errors->has('reason')">
         <x-slot:heading>{{ $isSelf ? 'Remove my data' : 'Remove '.$person->name."'s data" }}</x-slot:heading>

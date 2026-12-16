@@ -3,6 +3,7 @@
 namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,9 @@ use Modules\Register\Models\Occupancy;
 use Modules\Register\Register\Agencies;
 use Modules\Register\Register\OwnerTenancies;
 use Modules\Register\Register\RoleHelp;
+use Modules\WorkHours\Obligations\NoPeriodBefore;
+use Modules\WorkHours\Obligations\PeriodCalendar;
+use Modules\WorkHours\Reports\HouseholdHours;
 
 class LotController extends Controller
 {
@@ -51,6 +55,34 @@ class LotController extends Controller
             }
         }
 
+        // This period's hours for each household the viewer may see, keyed by household id; the vacant share
+        // (no household) is kept apart. A missing setting or no period yet leaves them out.
+        $householdHours = [];
+        $vacantShare = null;
+        $hoursPeriod = null;
+        if ($workHoursOn) {
+            // A malformed setting (empty or not a number) is left out like a missing one.
+            try {
+                $period = app(PeriodCalendar::class)->containing(CarbonImmutable::parse($on->toDateString()));
+                foreach (app(HouseholdHours::class)->for($period, $request->user(), $lot->id) as $figure) {
+                    if ($figure->householdId === null) {
+                        $vacantShare = $figure;
+                    } else {
+                        $householdHours[$figure->householdId] = $figure;
+                    }
+                }
+                $hoursPeriod = $period;
+            } catch (MissingPolicySetting|NoPeriodBefore|\UnexpectedValueException $e) {
+                // Left out of the page, but a malformed setting still reaches the log.
+                if ($e instanceof \UnexpectedValueException) {
+                    report($e);
+                }
+                $householdHours = [];
+                $vacantShare = null;
+                $hoursPeriod = null;
+            }
+        }
+
         $owners = LotOwner::current()->where('lot_id', $lot->id)->with(['contact', 'agency'])
             ->orderByDesc('owned_from')->orderByDesc('id')->get();
         // Each owner's currency choices for the work-hour bill, newest first, and the alternative's name.
@@ -69,11 +101,16 @@ class LotController extends Controller
         // An owner who may manage the lot's tenancies gets the owner controls; an officer keeps their own only.
         $mayManage = Gate::allows('manage-tenancies-on', $lot);
         $ownerControls = $mayManage && Gate::denies('edit-register');
+        $ownerActsOn = [];
         $ownerWithdrawable = [];
         if ($ownerControls) {
             $tenancies = app(OwnerTenancies::class);
-            $ownerWithdrawable = $households->flatMap->occupancies
-                ->filter(fn (Occupancy $o) => $o->role === 'tenant' && $tenancies->overlapsOwnership($request->user(), $o))
+            $lotOwnerIds = $tenancies->ownerIdsOf($lot);
+            $acts = $households->flatMap->occupancies
+                ->filter(fn (Occupancy $o) => $tenancies->mayActOnAmong($request->user(), $o, $lotOwnerIds));
+            $ownerActsOn = $acts->pluck('id')->all();
+            $ownerships = $tenancies->ownershipsOn($request->user(), $lot);
+            $ownerWithdrawable = $acts->filter(fn (Occupancy $o) => $tenancies->overlapsAmong($o, $ownerships))
                 ->pluck('id')->all();
         }
 
@@ -98,6 +135,7 @@ class LotController extends Controller
             'agencies' => $agencies,
             'ownerMayEdit' => $ownerMayEdit,
             'ownerControls' => $ownerControls,
+            'ownerActsOn' => $ownerActsOn,
             'ownerWithdrawable' => $ownerWithdrawable,
             'seesAgents' => $mayManage || Gate::allows('view-register'),
             'owners' => $owners,
@@ -109,6 +147,9 @@ class LotController extends Controller
             'today' => $on->toDateString(),
             'owing' => $owing,
             'roleHelp' => $roleHelp,
+            'householdHours' => $householdHours,
+            'vacantShare' => $vacantShare,
+            'hoursPeriod' => $hoursPeriod,
         ]);
     }
 

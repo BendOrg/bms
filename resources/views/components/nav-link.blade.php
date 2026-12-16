@@ -1,6 +1,7 @@
 @props(['href', 'pattern' => null])
 @php
-    $current = request()->is($pattern ?? ltrim($href, '/'), ...($pattern === null ? [ltrim($href, '/').'/*'] : []));
+    // $pattern is a string or a list of them; without one the link matches its own page and the pages under it.
+    $current = request()->is(...($pattern === null ? [ltrim($href, '/'), ltrim($href, '/').'/*'] : (array) $pattern));
 @endphp
 <a href="{{ $href }}" @if ($current) data-current="true" aria-current="page" @endif {{ $attributes->class([
     'rounded-lg px-3 py-1.5 text-sm no-underline',

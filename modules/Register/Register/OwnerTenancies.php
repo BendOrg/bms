@@ -2,6 +2,8 @@
 
 namespace Modules\Register\Register;
 
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Lot;
@@ -14,12 +16,18 @@ class OwnerTenancies
     /** The person's current, not withdrawn ownership of the lot. */
     public function ownershipOf(Contact $c, Lot $lot): ?LotOwner
     {
-        $today = $this->today();
+        return $this->owningToday($lot)->where('contact_id', $c->id)->orderBy('id')->first();
+    }
 
-        return LotOwner::current()->where('lot_id', $lot->id)->where('contact_id', $c->id)
-            ->where('owned_from', '<=', $today)
-            ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $today))
-            ->orderBy('id')->first();
+    /**
+     * The people who own the lot today, as contact ids: one query, so a page that checks many stays of the
+     * lot (see mayActOnAmong) needs none per stay.
+     *
+     * @return list<int>
+     */
+    public function ownerIdsOf(Lot $lot): array
+    {
+        return $this->owningToday($lot)->distinct()->pluck('contact_id')->map(fn ($id) => (int) $id)->values()->all();
     }
 
     public function mayManage(Contact $c, Lot $lot): bool
@@ -27,6 +35,31 @@ class OwnerTenancies
         return Gate::forUser($c)->allows('manage-own-tenancies')
             && ! $c->isLeavingUser()
             && $this->ownershipOf($c, $lot) !== null;
+    }
+
+    /** Any stay on the lot, unless it is another current owner's: only that owner or an officer ends it. */
+    public function mayActOn(Contact $owner, Occupancy $stay): bool
+    {
+        $lot = Lot::query()->find($stay->household()->value('lot_id'));
+        if ($lot === null || $stay->contact_id === $owner->id) {
+            return true;
+        }
+        $other = Contact::query()->find($stay->contact_id);
+
+        return $other === null || $this->ownershipOf($other, $lot) === null;
+    }
+
+    /**
+     * As mayActOn, for a stay on the lot whose owners today are $lotOwnerIds (from ownerIdsOf). Reads the
+     * stay's contact relation, so load it with the stays.
+     *
+     * @param  list<int>  $lotOwnerIds
+     */
+    public function mayActOnAmong(Contact $owner, Occupancy $stay, array $lotOwnerIds): bool
+    {
+        return $stay->contact_id === $owner->id
+            || $stay->contact === null
+            || ! in_array($stay->contact_id, $lotOwnerIds, true);
     }
 
     /** Whether the stay overlaps any ownership of its lot by this person. */
@@ -42,6 +75,41 @@ class OwnerTenancies
             ->when($o->moved_out !== null, fn ($q) => $q->where('owned_from', '<', $o->moved_out->toDateString()))
             ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $movedIn))
             ->exists();
+    }
+
+    /**
+     * The person's ownerships of the lot, past and present (not withdrawn): one query, so a page that checks
+     * many stays of the lot (see overlapsAmong) needs none per stay.
+     *
+     * @return Collection<int, LotOwner>
+     */
+    public function ownershipsOn(Contact $c, Lot $lot): Collection
+    {
+        return LotOwner::current()->where('lot_id', $lot->id)->where('contact_id', $c->id)->get();
+    }
+
+    /**
+     * As overlapsOwnership, for a stay on the lot whose ownerships by the person were read with ownershipsOn.
+     *
+     * @param  Collection<int, LotOwner>  $ownerships
+     */
+    public function overlapsAmong(Occupancy $o, Collection $ownerships): bool
+    {
+        $movedIn = $o->moved_in->toDateString();
+        $movedOut = $o->moved_out?->toDateString();
+
+        return $ownerships->contains(fn (LotOwner $l) => ($movedOut === null || $l->owned_from->toDateString() < $movedOut)
+            && ($l->owned_to === null || $l->owned_to->toDateString() > $movedIn));
+    }
+
+    /** @return Builder<LotOwner> */
+    private function owningToday(Lot $lot): Builder
+    {
+        $today = $this->today();
+
+        return LotOwner::current()->where('lot_id', $lot->id)
+            ->where('owned_from', '<=', $today)
+            ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $today));
     }
 
     private function today(): string

@@ -6,20 +6,22 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Contact;
-use Modules\Core\Security\IpGuard;
+use Modules\Core\Models\TwoStepLogin;
+use Modules\Core\Security\LoginThrottle;
 use Modules\Core\Security\Turnstile;
 use Modules\Core\Security\TurnstileNotConfigured;
 
 class LoginController extends Controller
 {
-    public function __construct(private AuditTrail $audit, private IpGuard $ipGuard) {}
+    /** One message for every failure, so the page never tells which emails BMS knows (#78). */
+    public const FAILED = 'The email or password is wrong, or this log-in is switched off.';
+
+    public function __construct(private AuditTrail $audit) {}
 
     public function show()
     {
@@ -36,55 +38,47 @@ class LoginController extends Controller
             Turnstile::FIELD => [new Turnstile($request->ip())],
         ]);
         $email = Str::lower($credentials['email']);
-        $key = $email.'|'.$request->ip();
-        $max = config('bms.login_max_attempts');
-
-        $lock = 'lock|'.$key;
-        $minutes = config('bms.login_lockout_minutes');
-
-        // The pause runs 15 minutes from the 5th wrong try: that try sets a separate lock.
-        if (RateLimiter::tooManyAttempts($lock, 1)) {
-            if (Cache::add('paused-audited|'.$key, true, RateLimiter::availableIn($lock))) {
-                $this->audit->record('core', 'login_paused', 'Log-in paused for {email}: too many wrong tries.', personal: AuditTrail::emailSlot($email));
-            }
-
-            throw ValidationException::withMessages([
-                'email' => "Too many wrong tries. Please wait {$minutes} minutes and try again.",
-            ]);
+        $throttle = LoginThrottle::logIn($email, (string) $request->ip());
+        if (($paused = $throttle->attempt()) !== null) {
+            throw ValidationException::withMessages(['email' => $paused]);
         }
 
-        $ok = Auth::attempt([
-            'email' => $credentials['email'],
-            'password' => $credentials['password'],
-            'active' => true,
-            // Only a log-in signs in: contacts without one may share its email.
-            fn ($query) => $query->whereNull('withdrawn_at')->where('login', '!=', LoginKind::None->value),
-        ], false);
+        $check = self::canLogIn() + ['email' => $credentials['email'], 'password' => $credentials['password']];
+        $provider = Auth::getProvider();
+        $user = $provider->retrieveByCredentials($check);
 
-        if (! $ok) {
-            RateLimiter::hit($key, $minutes * 60);
-            if (RateLimiter::attempts($key) >= $max) {
-                RateLimiter::hit($lock, $minutes * 60);
-                RateLimiter::clear($key);
-            }
+        if (! $user instanceof Contact || ! $provider->validateCredentials($user, $check)) {
             $this->audit->record('core', 'login_failed', 'Failed log-in for {email}.', personal: AuditTrail::emailSlot($email));
-            $this->ipGuard->recordFailure((string) $request->ip());
+            $throttle->fail();
 
-            // One message for every failure, so the page never tells which emails BMS knows (#78).
-            throw ValidationException::withMessages(['email' => 'The email or password is wrong, or this log-in is switched off.']);
+            throw ValidationException::withMessages(['email' => self::FAILED]);
         }
-
-        RateLimiter::clear($key);
-        RateLimiter::clear($lock);
-        $request->session()->regenerate();
-        $user = Auth::user();
-        $this->audit->record('core', 'login', "{$user->auditRef()} logged in.", $user);
+        if (config('hashing.rehash_on_login', true)) {
+            $provider->rehashPasswordIfRequired($user, $check);
+        }
 
         $intended = $request->session()->pull('url.intended', '/');
-        $path = parse_url($intended, PHP_URL_PATH) ?: '/';
 
-        // A partial is a fragment for htmx, never a page to land on.
-        return redirect(str_starts_with($path, '/partials/') ? '/' : $intended);
+        if (TwoStepLogin::currentFor($user) !== null) {
+            // Not logged in yet: the code comes first. Earlier wrong tries stay counted until it does.
+            $throttle->release();
+            $request->session()->regenerate();
+            $request->session()->put('two_step.pending', [
+                'contact' => $user->getKey(), 'email' => $email, 'at' => now()->timestamp, 'ip' => (string) $request->ip(),
+                'intended' => $intended,
+            ]);
+
+            return redirect('/login/two-step');
+        }
+
+        $throttle->clear();
+        // An earlier password step that is still waiting for its code must not outlive this log-in.
+        $request->session()->forget('two_step.pending');
+        Auth::login($user);
+        $request->session()->regenerate();
+        $this->audit->record('core', 'login', "{$user->auditRef()} logged in.", $user);
+
+        return self::landing($intended);
     }
 
     public function logout(Request $request): RedirectResponse
@@ -99,5 +93,28 @@ class LoginController extends Controller
         $request->session()->regenerateToken();
 
         return redirect('/login');
+    }
+
+    /**
+     * What a contact needs to log in, as credentials for the user provider: an active, current log-in.
+     * Only a log-in signs in: contacts without one may share its email.
+     *
+     * @return array<int|string, mixed>
+     */
+    public static function canLogIn(): array
+    {
+        return [
+            'active' => true,
+            fn ($query) => $query->whereNull('withdrawn_at')->where('login', '!=', LoginKind::None->value),
+        ];
+    }
+
+    /** Where a log-in lands: the page asked for, but a partial is a fragment for htmx, never a page to land on. */
+    public static function landing(mixed $intended): RedirectResponse
+    {
+        $intended = is_string($intended) && $intended !== '' ? $intended : '/';
+        $path = parse_url($intended, PHP_URL_PATH) ?: '/';
+
+        return redirect(str_starts_with($path, '/partials/') ? '/' : $intended);
     }
 }

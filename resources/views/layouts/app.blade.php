@@ -16,13 +16,6 @@
             </a>
             @auth
                 <nav class="flex flex-1 flex-wrap gap-1" aria-label="Pages">
-                    @can('view-register')<x-nav-link href="/register">Register</x-nav-link>@endcan
-                    @can('view-contacts')<x-nav-link href="/contacts">Contacts</x-nav-link>@endcan
-                    @cannot('view-register')
-                        @php $myLots = auth()->user()->isLeavingUser() ? [] : app(\Modules\Register\Register\WhoLivesWhere::class)->visibleLotIds(auth()->user()); @endphp
-                        @if ($myLots !== [])<x-nav-link :href="count($myLots) === 1 ? '/register/lots/'.$myLots[0] : '/register'">Where I live</x-nav-link>@endif
-                    @endcannot
-                    <x-nav-link href="/me">My details</x-nav-link>
                     @php
                         $registry = app(\Modules\Core\Modules\ModuleRegistry::class);
                         $user = auth()->user();
@@ -37,18 +30,31 @@
                         $adminBadge = $blockedNow + $ownerChangesNow;
                         $badgeParts = array_filter([
                             $blockedNow > 0 ? $blockedNow.' blocked '.\Illuminate\Support\Str::plural('address', $blockedNow) : null,
-                            $ownerChangesNow > 0 ? $ownerChangesNow.' owner '.\Illuminate\Support\Str::plural('change', $ownerChangesNow) : null,
+                            $ownerChangesNow > 0 ? $ownerChangesNow.' owner or resident '.\Illuminate\Support\Str::plural('change', $ownerChangesNow) : null,
                         ]);
                         $adminItems = $permitted([
                             ['label' => 'Policies', 'href' => '/policies', 'ability' => 'see-policies', 'pattern' => 'policies*'],
                             ['label' => 'Audit trail', 'href' => '/audit', 'ability' => 'view-audit', 'pattern' => null],
                             ['label' => 'Modules', 'href' => '/modules', 'ability' => 'view-modules', 'pattern' => null],
                             ['label' => 'Blocked addresses'.($blockedNow > 0 ? " ({$blockedNow})" : ''), 'href' => '/ip-blocks', 'ability' => 'manage-ip-blocks', 'pattern' => null],
-                            ['label' => 'Changes by owners'.($ownerChangesNow > 0 ? " ({$ownerChangesNow})" : ''), 'href' => '/owner-changes', 'ability' => 'edit-register', 'pattern' => null],
+                            ['label' => 'Changes by owners and residents'.($ownerChangesNow > 0 ? " ({$ownerChangesNow})" : ''), 'href' => '/owner-changes', 'ability' => 'edit-register', 'pattern' => null],
                             ['label' => 'Removals', 'href' => '/removals', 'ability' => 'view-removals', 'pattern' => null],
                             ['label' => 'Access groups', 'href' => '/access-groups', 'ability' => 'view-access-groups', 'pattern' => null],
                         ]);
                     @endphp
+                    <x-nav-menu label="Register" :items="$permitted([
+                        // Overview lights on every register page but the roll and the report, which have their own items.
+                        ['label' => 'Overview', 'href' => '/register', 'ability' => 'view-register',
+                            'pattern' => ['register', 'register/lots/*', 'register/households/*', 'register/occupancies/*', 'register/final-accounts']],
+                        ['label' => 'NA Roll', 'href' => '/register/roll', 'ability' => 'view-roll', 'pattern' => null],
+                        ['label' => 'Comings and goings', 'href' => '/register/comings-and-goings', 'ability' => 'view-register', 'pattern' => null],
+                    ])" />
+                    @can('view-contacts')<x-nav-link href="/contacts">Contacts</x-nav-link>@endcan
+                    @cannot('view-register')
+                        @php $myLots = auth()->user()->isLeavingUser() ? [] : app(\Modules\Register\Register\WhoLivesWhere::class)->visibleLotIds(auth()->user()); @endphp
+                        @if ($myLots !== [])<x-nav-link :href="count($myLots) === 1 ? '/register/lots/'.$myLots[0] : '/register'">Where I live</x-nav-link>@endif
+                    @endcannot
+                    <x-nav-link href="/me">My details</x-nav-link>
                     @foreach ($registry->all() as $module)
                         @if ($module->menu !== [] && $registry->isOn($module->key))
                             <x-nav-menu :label="$module->name" :items="$permitted($module->menu)" />

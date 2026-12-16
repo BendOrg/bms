@@ -10,6 +10,7 @@ $matrix = [
     'view-register' => ['finance-team', 'bookkeepers', 'admin-team', 'convenors', 'auditors'],
     'view-roll' => ['admin-team', 'finance-team', 'auditors'],
     'manage-own-tenancies' => ['residents'],
+    'record-own-move-out' => ['residents'],
     'edit-register' => ['finance-team', 'admin-team'],
     'record-signatures' => ['finance-team', 'admin-team'],
     'view-contacts' => ['finance-team', 'bookkeepers', 'admin-team', 'auditors'],
@@ -64,4 +65,9 @@ it('does not let a withdrawn carer or a withdrawn cared-for person grant see-per
     $carer2->withdraw('Entered by mistake');
 
     expect(Gate::forUser($user2->fresh())->allows('see-person', $child2->fresh()))->toBeFalse();
+});
+
+it('labels the owner tenancy ability for every role', function () {
+    $ability = app(\Modules\Core\Access\AbilityRegistry::class)->get('manage-own-tenancies');
+    expect($ability->label)->toBe('Move people in and out of a lot you own');
 });

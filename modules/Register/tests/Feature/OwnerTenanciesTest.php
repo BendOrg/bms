@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
+use Modules\Core\Modules\ModuleRegistry;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -55,7 +56,7 @@ function otStay(array $over = []): Occupancy
 
 function otStore(array $data): TestResponse
 {
-    return test()->post('/my-lots/'.test()->lot->id.'/tenants', $data + ['moved_in' => '2027-01-15']);
+    return test()->post('/my-lots/'.test()->lot->id.'/tenants', $data + ['moved_in' => '2027-01-15', 'role' => 'tenant']);
 }
 
 /** @return list<string> */
@@ -70,7 +71,7 @@ it('moves a new tenant in through the wizard', function () {
 
     $this->post("/my-lots/{$this->lot->id}/tenants/lookup", ['email' => '  Sam@Example.TEST '])->assertOk()
         ->assertSee('name="first_name"', false)->assertSee('sam@example.test')->assertDontSee('Already in BMS')
-        ->assertDontSee('name="role"', false)->assertDontSee('name="phone"', false)
+        ->assertSee('name="role"', false)->assertDontSee('name="phone"', false)
         ->assertSee('Managing agent for this household (optional)')->assertSee('name="household_agency"', false);
 
     otStore(['email' => '  Sam@Example.TEST ', 'first_name' => 'Sam', 'last_name' => 'Tenant', 'address_for_service' => 'PO Box 1', 'household_agency' => (string) otAgency('Bellingen Realty')->id])
@@ -85,6 +86,101 @@ it('moves a new tenant in through the wizard', function () {
     expect($change->occupancy_id)->toBe($stay->id)->and($change->contact_id)->toBe($sam->id)
         ->and($change->owner_contact_id)->toBe($this->owner->id)->and($change->lot_id)->toBe($this->lot->id)
         ->and(otKinds())->toBe(['moved_in', 'managing_agent']);
+});
+
+it('lets an owner choose any role but owner', function () {
+    $this->actingAs($this->owner);
+
+    $html = $this->post("/my-lots/{$this->lot->id}/tenants/lookup", ['email' => 'new@example.test'])->assertOk()
+        ->assertSee('name="role"', false)->getContent();
+
+    preg_match('~<select[^>]*name="role".*?</select>~s', $html, $select);
+    preg_match_all('~<option value="([^"]*)"[^>]*>([^<]*)</option>~', $select[0] ?? '', $options, PREG_SET_ORDER);
+    $offered = collect($options)->mapWithKeys(fn (array $o) => [$o[1] => trim($o[2])])->all();
+
+    expect($offered)->toBe([
+        '' => 'Choose a role',
+        'tenant' => 'Tenant',
+        'family' => 'Family or partner',
+        'visitor' => 'Visitor',
+        'house_sitter' => 'House-sitter',
+        'other' => 'Other',
+    ])->and($html)->not->toContain('value="owner"');
+});
+
+it('says naturally how the person moved in, for each role', function (string $role, string $phrase) {
+    $this->actingAs($this->owner);
+
+    otStore(['email' => "{$role}@example.test", 'first_name' => 'Pat', 'last_name' => 'Person', 'role' => $role, 'expected_until' => '2027-03-01'])
+        ->assertRedirect("/register/lots/{$this->lot->id}")
+        ->assertSessionHas('status', "Pat Person now lives in 7a, as {$phrase}.");
+})->with([
+    'tenant' => ['tenant', 'a tenant'],
+    'family' => ['family', 'family or partner'],
+    'visitor' => ['visitor', 'a visitor'],
+    'house-sitter' => ['house_sitter', 'a house-sitter'],
+    'other' => ['other', 'other'],
+]);
+
+it('shows the role help on the wizard while Work hours is on', function () {
+    $this->actingAs($this->owner);
+
+    $this->post("/my-lots/{$this->lot->id}/tenants/lookup", ['email' => 'new@example.test'])->assertOk()
+        ->assertSee('(i) Tenant: Rents a home here and lives here long term; this role is responsible for work hours.')
+        ->assertSee('(i) Visitor: Stays here for a short time; this role is not responsible for work hours.')
+        ->assertDontSee('(i) Owner:');
+});
+
+it('shows no role help on the wizard while Work hours is off', function () {
+    app(ModuleRegistry::class)->switchTo('workhours', false, 'Test');
+    $this->actingAs($this->owner);
+
+    $this->post("/my-lots/{$this->lot->id}/tenants/lookup", ['email' => 'new@example.test'])->assertOk()
+        ->assertSee('name="role"', false)
+        ->assertDontSee('responsible for work hours');
+});
+
+it('moves a family member in', function () {
+    $this->actingAs($this->owner);
+
+    otStore(['email' => 'fam@example.test', 'first_name' => 'Fay', 'last_name' => 'Family', 'role' => 'family'])
+        ->assertRedirect("/register/lots/{$this->lot->id}")
+        ->assertSessionHas('status', fn (string $m) => str_contains($m, 'as family or partner'));
+
+    expect(Occupancy::query()->sole()->role)->toBe('family')->and(array_slice(otKinds(), -1))->toBe(['moved_in']);
+});
+
+it('refuses a posted owner role', function () {
+    $this->actingAs($this->owner);
+
+    otStore(['email' => 'boss@example.test', 'first_name' => 'Bo', 'last_name' => 'Ss', 'role' => 'owner'])
+        ->assertOk()->assertSee('Choose how they will live here.');
+
+    expect(Occupancy::query()->exists())->toBeFalse();
+});
+
+it('needs an expected end for a visitor', function () {
+    $this->actingAs($this->owner);
+    $data = ['email' => 'vis@example.test', 'first_name' => 'Vi', 'last_name' => 'Sitor', 'role' => 'visitor'];
+
+    otStore($data)->assertOk()->assertSee('A visitor or house-sitter needs an expected end date.');
+    expect(Occupancy::query()->exists())->toBeFalse();
+
+    otStore($data + ['expected_until' => '2027-02-01'])->assertRedirect("/register/lots/{$this->lot->id}");
+    expect(Occupancy::query()->sole()->role)->toBe('visitor');
+});
+
+it('still refuses a known person with a home elsewhere, whatever the role', function () {
+    $elsewhere = Household::factory()->create(['label' => 'Faraway 9']);
+    $person = Contact::factory()->withoutLogin()->create(['email' => 'away@example.test']);
+    Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $elsewhere->id, 'role' => 'family', 'moved_in' => '2024-01-01']);
+    $this->actingAs($this->owner);
+
+    $this->followingRedirects()->post("/my-lots/{$this->lot->id}/tenants/lookup", ['email' => 'away@example.test'])->assertSee(OT_REFUSED, false);
+    $this->followingRedirects()->post("/my-lots/{$this->lot->id}/tenants", ['email' => 'away@example.test', 'moved_in' => '2027-01-15', 'role' => 'visitor', 'expected_until' => '2027-02-01'])
+        ->assertSee(OT_REFUSED, false);
+
+    expect(otKinds())->toBe(['refused', 'refused']);
 });
 
 it('shows a known person read-only and moves them in', function () {
@@ -186,11 +282,11 @@ it('lets a visitor elsewhere move in', function () {
         ->and(Occupancy::query()->where('household_id', $this->household->id)->where('contact_id', $person->id)->exists())->toBeTrue();
 });
 
-it('ignores a forged role and contact id', function () {
+it('ignores a forged contact id', function () {
     $someone = Contact::factory()->create();
     $this->actingAs($this->owner);
 
-    otStore(['email' => 'fresh@example.test', 'first_name' => 'Fresh', 'last_name' => 'Face', 'role' => 'family', 'contact_id' => $someone->id, 'phone' => '0400 000 000'])
+    otStore(['email' => 'fresh@example.test', 'first_name' => 'Fresh', 'last_name' => 'Face', 'contact_id' => $someone->id, 'phone' => '0400 000 000'])
         ->assertRedirect("/register/lots/{$this->lot->id}");
 
     $stay = Occupancy::query()->where('household_id', $this->household->id)->sole();
@@ -237,7 +333,7 @@ it('refuses, as any other step-2 refusal, when the person vanishes before the st
         }
     });
 
-    $this->followingRedirects()->post("/my-lots/{$this->lot->id}/tenants", ['email' => 'gone@example.test', 'moved_in' => '2027-01-15'])
+    $this->followingRedirects()->post("/my-lots/{$this->lot->id}/tenants", ['email' => 'gone@example.test', 'moved_in' => '2027-01-15', 'role' => 'tenant'])
         ->assertOk()->assertSee(OT_REFUSED, false);
     expect(otKinds())->toBe(['refused'])->and(Occupancy::query()->count())->toBe(0);
 });
@@ -373,13 +469,12 @@ it('withdraws the stay that holds the bills tick as an officer would', function 
     expect($result($mine))->toBe($result($theirs))->toBe([false, true, true, true, true]);
 });
 
-it('refuses a family stay and another lot\'s stay', function () {
-    $family = otStay(['role' => 'family']);
+it('refuses another lot\'s stay and one in a withdrawn household', function () {
     $foreign = Occupancy::factory()->create(['role' => 'tenant', 'moved_in' => '2025-01-01']);
     $orphan = Occupancy::factory()->create(['role' => 'tenant', 'moved_in' => '2025-01-01', 'household_id' => Household::factory()->create(['withdrawn_at' => now()])->id]);
     $this->actingAs($this->owner);
 
-    foreach ([$family, $foreign, $orphan] as $stay) {
+    foreach ([$foreign, $orphan] as $stay) {
         $this->get("/my-lots/{$this->lot->id}/stays/{$stay->id}/move-out")->assertNotFound();
         $this->post("/my-lots/{$this->lot->id}/stays/{$stay->id}/move-out", ['moved_out' => '2027-01-18'])->assertNotFound();
         $this->post("/my-lots/{$this->lot->id}/stays/{$stay->id}/withdraw", ['reason' => 'X'])->assertNotFound();
@@ -387,6 +482,59 @@ it('refuses a family stay and another lot\'s stay', function () {
         expect($fresh->moved_out)->toBeNull()->and($fresh->withdrawn_at)->toBeNull();
     }
     expect(OwnerChange::query()->exists())->toBeFalse();
+});
+
+it('moves a family member out', function () {
+    $family = otStay(['role' => 'family']);
+    $this->actingAs($this->owner);
+
+    $this->get("/my-lots/{$this->lot->id}/stays/{$family->id}/move-out")->assertOk();
+    $this->post("/my-lots/{$this->lot->id}/stays/{$family->id}/move-out", ['moved_out' => '2027-01-19'])
+        ->assertRedirect("/register/lots/{$this->lot->id}");
+    expect($family->fresh()->moved_out->toDateString())->toBe('2027-01-19')->and(array_slice(otKinds(), -1))->toBe(['moved_out']);
+});
+
+it('lets an owner move themselves out', function () {
+    $mine = otStay(['contact_id' => $this->owner->id, 'role' => 'owner', 'receives_bills' => true]);
+    $family = otStay(['role' => 'family', 'receives_bills' => false]);
+    $this->actingAs($this->owner);
+
+    $this->post("/my-lots/{$this->lot->id}/stays/{$mine->id}/move-out", ['moved_out' => '2027-01-19'])
+        ->assertRedirect("/register/lots/{$this->lot->id}");
+    expect($mine->fresh()->moved_out->toDateString())->toBe('2027-01-19')->and($family->fresh()->receives_bills)->toBeTrue();
+});
+
+it('refuses a co-owner\'s stay, whatever its role', function () {
+    $other = Contact::factory()->inGroup('residents')->create();
+    otOwns($other, $this->lot);
+    $theirs = otStay(['contact_id' => $other->id, 'role' => 'family']);
+    $this->actingAs($this->owner);
+    $lots = "/my-lots/{$this->lot->id}";
+
+    $this->get("{$lots}/stays/{$theirs->id}/move-out")->assertNotFound();
+    $this->post("{$lots}/stays/{$theirs->id}/move-out", ['moved_out' => '2027-01-18'])->assertNotFound();
+    $this->post("{$lots}/stays/{$theirs->id}/withdraw", ['reason' => 'X'])->assertNotFound();
+    $this->get("/register/lots/{$this->lot->id}")->assertOk()
+        ->assertDontSee("{$lots}/stays/{$theirs->id}/", false);
+    expect($theirs->fresh()->moved_out)->toBeNull()->and(OwnerChange::query()->exists())->toBeFalse();
+});
+
+it('treats a former owner as anyone else', function () {
+    $other = Contact::factory()->inGroup('residents')->create();
+    otOwns($other, $this->lot, ['owned_to' => '2026-06-01']);
+    $theirs = otStay(['contact_id' => $other->id, 'role' => 'owner']);
+    $this->actingAs($this->owner);
+
+    $this->post("/my-lots/{$this->lot->id}/stays/{$theirs->id}/move-out", ['moved_out' => '2027-01-18'])->assertRedirect();
+    expect($theirs->fresh()->moved_out)->not->toBeNull();
+});
+
+it('withdraws a family stay that overlaps the ownership', function () {
+    $family = otStay(['role' => 'family']);
+    $this->actingAs($this->owner);
+
+    $this->post("/my-lots/{$this->lot->id}/stays/{$family->id}/withdraw", ['reason' => 'Wrong person'])->assertRedirect();
+    expect($family->fresh()->withdrawn_at)->not->toBeNull();
 });
 
 it('refuses a former owner, a leaving user and a non-owner', function () {
@@ -421,8 +569,8 @@ it('offers no move-in to a lot without a household', function () {
 
     $this->get("/my-lots/{$empty->id}/tenants/new")->assertNotFound();
     $this->post("/my-lots/{$empty->id}/tenants/lookup", ['email' => 'a@example.test'])->assertNotFound();
-    $this->get("/register/lots/{$empty->id}")->assertOk()->assertDontSee('Move a tenant in');
-    $this->get("/register/lots/{$this->lot->id}")->assertOk()->assertSee('Move a tenant in');
+    $this->get("/register/lots/{$empty->id}")->assertOk()->assertDontSee('Someone is moving in');
+    $this->get("/register/lots/{$this->lot->id}")->assertOk()->assertSee('Someone is moving in');
 });
 
 it('shows the owner controls on the lot page and hides them from a tenant', function () {
@@ -434,7 +582,7 @@ it('shows the owner controls on the lot page and hides them from a tenant', func
     $lots = "/my-lots/{$this->lot->id}";
 
     $this->actingAs($this->owner)->get("/register/lots/{$this->lot->id}")->assertOk()
-        ->assertSee('Move a tenant in')->assertSee("{$lots}/tenants/new", false)
+        ->assertSee('Someone is moving in')->assertSee("{$lots}/tenants/new", false)
         ->assertSee('Bellingen Realty')
         ->assertSee("{$lots}/stays/{$current->id}/move-out", false)
         ->assertSee("{$lots}/households/{$this->household->id}/managing-agent", false)
@@ -443,11 +591,12 @@ it('shows the owner controls on the lot page and hides them from a tenant', func
         ->assertSee("{$lots}/stays/{$current->id}/withdraw", false)
         ->assertDontSee("{$lots}/stays/{$future->id}/move-out", false)
         ->assertSee("{$lots}/stays/{$future->id}/withdraw", false)
-        ->assertDontSee("{$lots}/stays/{$family->id}/", false)
+        ->assertSee("{$lots}/stays/{$family->id}/move-out", false)
+        ->assertSee("{$lots}/stays/{$family->id}/withdraw", false)
         ->assertDontSee('/register/occupancies/', false);
 
     $this->actingAs($tenant)->get("/register/lots/{$this->lot->id}")->assertOk()
-        ->assertDontSee('/my-lots/', false)->assertDontSee('Move a tenant in')->assertDontSee('Bellingen Realty');
+        ->assertDontSee('/my-lots/', false)->assertDontSee('Someone is moving in')->assertDontSee('Bellingen Realty');
 
     // Someone who edits the register and owns the lot sees the officers' controls only.
     $officer = Contact::factory()->inGroup('admin-team', 'residents')->create();
