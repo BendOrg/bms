@@ -5,6 +5,7 @@ namespace Modules\Register\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\View\View;
 use Modules\Core\Pages\Format;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
@@ -15,7 +16,7 @@ class RollController extends Controller
     /** The NA Roll: each lot with its owners and tenants as they stand today, and where to write to each. */
     public function index(): View
     {
-        $today = now()->timezone('Australia/Sydney')->toDateString();
+        $today = BendDate::todayString();
 
         $lots = Lot::current()->get()->sortBy('lot_no', SORT_NATURAL)->values();
 
@@ -41,7 +42,7 @@ class RollController extends Controller
             'bendHomes' => Occupancy::bendHomesOf(
                 $owners->flatten()->pluck('contact_id')->merge($tenants->flatten()->pluck('contact_id'))->unique()
             ),
-            'printedOn' => Format::date(now()->timezone('Australia/Sydney')),
+            'printedOn' => Format::date(BendDate::now()),
         ]);
     }
 }

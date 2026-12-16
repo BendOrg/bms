@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Modules\Core\Models\AuditEntry;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\OwnerChange;
 
@@ -33,8 +34,8 @@ class ComingsAndGoings
             ->with('personal')
             ->where('module', 'register')
             ->whereBetween('happened_at', [
-                $from->timezone('Australia/Sydney')->startOfDay()->format('Y-m-d H:i:s'),
-                $to->timezone('Australia/Sydney')->endOfDay()->format('Y-m-d H:i:s'),
+                $from->timezone(BendDate::TIMEZONE)->startOfDay()->format('Y-m-d H:i:s'),
+                $to->timezone(BendDate::TIMEZONE)->endOfDay()->format('Y-m-d H:i:s'),
             ])
             ->where('subject_type', Occupancy::class)
             // Every create, and only the updates that set a moving-out date. The JSON check leaves out both an

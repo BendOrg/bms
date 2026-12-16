@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Api\Events\PersonMovedOut;
 use Modules\Register\Api\RegisterReader;
 use Modules\Register\Database\Factories\OccupancyFactory;
@@ -136,7 +137,7 @@ class Occupancy extends Model
      */
     public static function bendHomesOf(iterable $contactIds): Collection
     {
-        $today = now()->timezone('Australia/Sydney')->toDateString();
+        $today = BendDate::todayString();
 
         return self::current()
             ->whereIn('contact_id', collect($contactIds)->all())

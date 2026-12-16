@@ -16,6 +16,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Support\BendDate;
 
 /**
  * Carries out a request to remove a person's data (#76). Anyone may ask for themselves, a carer for the
@@ -265,7 +266,7 @@ class Removals
     public function keepYears(): ?int
     {
         try {
-            $value = trim($this->settings->get(self::SETTING, CarbonImmutable::today(config('app.timezone'))));
+            $value = trim($this->settings->get(self::SETTING, BendDate::today()));
         } catch (MissingPolicySetting) {
             return null;
         }

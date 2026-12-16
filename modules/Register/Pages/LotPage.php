@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -27,7 +28,7 @@ class LotPage
     /** @return array<string, mixed> the view's variables */
     public function data(Lot $lot, Contact $user): array
     {
-        $today = now()->timezone('Australia/Sydney')->toDateString();
+        $today = BendDate::todayString();
         // Who owned the lot and lived on it before is the officers' and auditors' to see; a resident, visitor
         // or owner sees the current and upcoming records only (#192).
         $history = Gate::forUser($user)->allows('view-register');

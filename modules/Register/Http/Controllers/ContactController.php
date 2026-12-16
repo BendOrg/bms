@@ -21,6 +21,7 @@ use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Privacy\RemovalPanel;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Http\Requests\ContactRules;
 use Modules\Register\Http\Requests\WithdrawRequest;
 use Modules\Register\Models\CarerLink;
@@ -89,7 +90,7 @@ class ContactController extends Controller
 
         return view('register::contacts.show', [
             'contact' => $contact,
-            'today' => now()->timezone('Australia/Sydney')->toDateString(),
+            'today' => BendDate::todayString(),
             'occupancies' => Occupancy::current()->where('contact_id', $contact->id)->with('household.lot')
                 ->orderByDesc('moved_in')->orderByDesc('id')->get(),
             'owned' => LotOwner::current()->where('contact_id', $contact->id)->with('lot')
@@ -222,7 +223,7 @@ class ContactController extends Controller
         $reason = WithdrawRequest::reasonFrom($request, 'Give a reason for withdrawing this contact.');
 
         // Withdrawing is for mistakes (typed twice), not for people who have lived or owned here.
-        $today = now()->timezone('Australia/Sydney')->toDateString();
+        $today = BendDate::todayString();
         $notEnded = fn ($column) => fn ($q) => $q->whereNull($column)->orWhere($column, '>', $today);
         $lives = Occupancy::current()->where('contact_id', $contact->id)->where($notEnded('moved_out'))->exists();
         $owns = LotOwner::current()->where('contact_id', $contact->id)->where($notEnded('owned_to'))->exists();
