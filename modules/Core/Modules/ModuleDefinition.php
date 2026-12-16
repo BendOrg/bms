@@ -11,12 +11,17 @@ namespace Modules\Core\Modules;
  * A module that stands on another switchable module requires it: it cannot be switched on while that one is
  * off, and that one cannot be switched off while it is on. Core and Register cannot be switched off and need
  * no mention.
+ *
+ * Its code is the short prefix of the names it stores for good (#141): setting keys `<code>.`, tables
+ * `<code>_`, commands `<code>:` and route names `<code>.`. Those names sit in production rows and the audit
+ * trail, so a code never changes once released. Without one, the code is the key.
  */
 final class ModuleDefinition
 {
     /**
      * @param  list<string>  $owns  what the module owns, in words, for the Modules page
      * @param  list<string>  $requires  keys of the switchable modules it stands on
+     * @param  string  $code  the short prefix of its persistent names (CLAUDE.md, "Persistent names")
      */
     public function __construct(
         public readonly string $key,
@@ -24,5 +29,11 @@ final class ModuleDefinition
         public readonly string $description,
         public readonly array $owns,
         public readonly array $requires = [],
+        public readonly string $code = '',
     ) {}
+
+    public function code(): string
+    {
+        return $this->code !== '' ? $this->code : $this->key;
+    }
 }

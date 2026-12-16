@@ -81,6 +81,7 @@ class WorkHoursServiceProvider extends ServiceProvider
                 'The wh. policy settings',
                 'Task emails and the nightly work-hours jobs',
             ],
+            code: 'wh',
         ));
 
         $this->app->make(PolicyRegistry::class)->declare(
