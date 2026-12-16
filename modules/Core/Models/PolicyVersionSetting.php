@@ -9,6 +9,7 @@ use Illuminate\Support\Str;
 use LogicException;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Settings\PolicySettings;
 
 /**
  * The value of one setting in one policy version, kept as text and read through PolicySettings. Written
@@ -62,6 +63,7 @@ class PolicyVersionSetting extends Model
                 throw new LogicException('A setting value goes only into a draft, which a second person reviews; a new value needs a new version.');
             }
         });
+        static::saved(fn () => PolicySettings::forget());
         static::updating(function () {
             throw new LogicException('The settings of a policy version are written once and never changed.');
         });

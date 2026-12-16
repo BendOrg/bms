@@ -255,3 +255,12 @@ it('pins the gate on every policy route', function (string $level, string $metho
     'resident reject' => ['residents', 'POST', '/policies/bms-application/versions/1/reject', ['reason' => 'No']],
     'resident withdraw' => ['residents', 'POST', '/policies/bms-application/versions/1/withdraw', ['reason' => 'No']],
 ]);
+
+it('says what a blank value means for each setting, and nothing it does not (#172)', function () {
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '6', 'core.groups_not_leaving' => '', 'core.roll_keep_years' => '', 'core.leaving_grace_days' => '7', 'register.stay_max_months' => '6']);
+
+    $html = $this->actingAs(policy_user('finance-team'))->get('/policies/bms-application/versions/1')->assertOk()->getContent();
+
+    expect($html)->not->toContain('no limit')
+        ->and($html)->toContain('empty (roll data waits)');
+});

@@ -86,7 +86,7 @@
                             <h4 class="text-base font-semibold text-bend-teal-dark">{{ $def->label }} <code class="text-xs font-normal text-bend-soft">{{ $def->key }}</code></h4>
                             <span class="text-sm">
                                 @if (! array_key_exists($def->key, $values))<x-badge kind="warn">not in this version</x-badge>
-                                @elseif ($values[$def->key] === '')<span class="text-bend-soft">empty (no limit)</span>
+                                @elseif ($values[$def->key] === '')<span class="text-bend-soft">empty{{ $def->blank !== '' ? ' ('.$def->blank.')' : '' }}</span>
                                 @else<strong>{{ $values[$def->key] }}</strong>@endif
                             </span>
                         </div>

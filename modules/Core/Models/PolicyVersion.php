@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use LogicException;
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Settings\PolicySettings;
 
 /**
  * One version of a policy, with its dates (adopted, accepted, in effect from), the decision behind it and,
@@ -45,6 +46,8 @@ class PolicyVersion extends Model
 
     protected static function booted(): void
     {
+        // A new version or a change of status changes what is in force.
+        static::saved(fn () => PolicySettings::forget());
         static::updating(function (self $version) {
             $allowed = ['status', 'reviewed_by', 'accepted_on', 'status_reason', 'updated_at'];
             if (array_diff(array_keys($version->getDirty()), $allowed) !== []) {
