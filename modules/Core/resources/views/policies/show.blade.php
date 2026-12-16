@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', $policy->title)
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/policies" class="text-bend-teal underline">Policies</a> › {{ $policy->title }}</p>
+    <p class="text-sm text-bend-soft"><a href="/policies">Policies</a> › {{ $policy->title }}</p>
     <x-page-heading>{{ $policy->title }}</x-page-heading>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
@@ -64,7 +64,7 @@
                 <tbody>
                     @foreach ($versions as $version)
                         <tr id="version-{{ $version->number }}">
-                            <td><a href="/policies/{{ $policy->key }}/versions/{{ $version->number }}" class="text-bend-teal underline">Version {{ $version->number }}</a></td>
+                            <td><a href="/policies/{{ $policy->key }}/versions/{{ $version->number }}">Version {{ $version->number }}</a></td>
                             <td>
                                 <x-badge :kind="$version->status === 'accepted' ? 'signed' : ($version->status === 'draft' ? 'warn' : 'muted')">{{ ucfirst($version->status) }}</x-badge>
                                 @if ($version->status_reason)<br><span class="text-bend-soft">{{ $version->status_reason }}</span>@endif
@@ -75,7 +75,7 @@
                             <td>{{ $people[$version->created_by]->name ?? '' }}</td>
                             <td>{{ $people[$version->reviewed_by]->name ?? '' }}</td>
                             <td>{{ $version->note }}</td>
-                            <td>@if ($version->file_path)<a href="/policies/{{ $policy->key }}/versions/{{ $version->number }}/file" class="text-bend-teal underline">PDF</a>@endif</td>
+                            <td>@if ($version->file_path)<a href="/policies/{{ $policy->key }}/versions/{{ $version->number }}/file">PDF</a>@endif</td>
                         </tr>
                     @endforeach
                 </tbody>

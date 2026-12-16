@@ -15,7 +15,7 @@
                 <x-input label="Your current password" type="password" name="current_password" required autocomplete="current-password" :error="$errors->first('current_password')" />
                 <x-button>Turn on two-step log-in</x-button>
             </form>
-            <p class="text-sm"><a href="/me" class="text-bend-teal underline">Back to my details</a></p>
+            <p class="text-sm"><a href="/me">Back to my details</a></p>
         </div>
     </x-card>
 @endsection

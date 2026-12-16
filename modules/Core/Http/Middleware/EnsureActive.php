@@ -5,6 +5,8 @@ namespace Modules\Core\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\MessageBag;
+use Illuminate\Support\ViewErrorBag;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Contact;
 use Symfony\Component\HttpFoundation\Response;
@@ -30,6 +32,13 @@ class EnsureActive
             $message = $user->withdrawn_at === null && ! $user->hasLogin()
                 ? 'This contact has no log-in.'
                 : 'This log-in has been switched off. Please ask a system admin.';
+
+            // An htmx request must not swap the log-in page into a fragment: the browser loads it itself (#213).
+            if ($request->header('HX-Request') === 'true') {
+                $request->session()->flash('errors', (new ViewErrorBag)->put('default', new MessageBag(['email' => $message])));
+
+                return response()->noContent()->header('HX-Redirect', '/login');
+            }
 
             return redirect('/login')->withErrors(['email' => $message]);
         }
