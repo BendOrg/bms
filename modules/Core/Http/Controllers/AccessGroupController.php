@@ -10,9 +10,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 use Modules\Core\Access\AbilityDefinition;
 use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Access\LoginKind;
+use Modules\Core\Logins\WorkingLogin;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\Contact;
@@ -32,7 +34,7 @@ class AccessGroupController extends Controller
         private readonly ModuleRegistry $modules,
     ) {}
 
-    public function index()
+    public function index(): View
     {
         Gate::authorize('view-access-groups');
 
@@ -49,7 +51,7 @@ class AccessGroupController extends Controller
         ]);
     }
 
-    public function show(Request $request, string $group)
+    public function show(Request $request, string $group): View
     {
         Gate::authorize('view-access-groups');
         $group = $this->group($group);
@@ -69,9 +71,8 @@ class AccessGroupController extends Controller
             'isAdmin' => $request->user()->isSystemAdmin(),
             'canManage' => $canManage,
             // Anyone with a log-in that is switched on who is not already in the group, and never the viewer themselves.
-            'candidates' => $canManage ? Contact::offerable()
+            'candidates' => $canManage ? WorkingLogin::constrain(Contact::offerable())
                 ->whereIn('login', [LoginKind::User->value, LoginKind::SystemAdmin->value])
-                ->where('active', true)
                 ->whereNotIn('id', $members->pluck('contact_id'))
                 ->where('id', '!=', $request->user()->id)
                 ->orderBy('last_name')->orderBy('first_name')->get() : collect(),
@@ -123,7 +124,7 @@ class AccessGroupController extends Controller
     {
         $this->onlySystemAdmin($request);
         $group = $this->currentGroup($group);
-        $reason = $this->reason($request, 'Give a reason for withdrawing this group.');
+        $reason = $this->validReason($request, 'Give a reason for withdrawing this group.');
 
         $group->withdraw($reason);
 
@@ -134,7 +135,7 @@ class AccessGroupController extends Controller
     {
         $this->onlySystemAdmin($request);
         $group = $this->currentGroup($group);
-        $ability = (string) $request->input('ability');
+        $ability = $this->ability($request);
 
         try {
             DB::transaction(fn () => $group->tick($ability, $request->user()));
@@ -150,8 +151,8 @@ class AccessGroupController extends Controller
     {
         $this->onlySystemAdmin($request);
         $group = $this->currentGroup($group);
-        $ability = (string) $request->input('ability');
-        $reason = $this->reason($request, 'Give a reason for taking this away.');
+        $ability = $this->ability($request);
+        $reason = $this->validReason($request, 'Give a reason for taking this away.');
 
         try {
             DB::transaction(fn () => $group->untick($ability, $request->user(), $reason));
@@ -210,14 +211,9 @@ class AccessGroupController extends Controller
         return $group;
     }
 
-    /** The reason given, trimmed; none is refused with the message. */
-    private function reason(Request $request, string $message): string
+    /** The ability key sent with a tick or untick. */
+    private function ability(Request $request): string
     {
-        $reason = trim((string) $request->input('reason'));
-        if ($reason === '' || mb_strlen($reason) > 200) {
-            throw ValidationException::withMessages(['reason' => $reason === '' ? $message : 'Keep the reason to 200 characters.']);
-        }
-
-        return $reason;
+        return $request->validate(['ability' => ['required', 'string', 'max:100']], ['ability.*' => 'Pick an ability.'])['ability'];
     }
 }

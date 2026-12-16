@@ -4,7 +4,6 @@ namespace Modules\Core\Console;
 
 use Illuminate\Console\Command;
 use Modules\Core\Audit\ChainCheck;
-use Modules\Core\Http\Controllers\AuditTrailController;
 
 class CheckAuditTrail extends Command
 {
@@ -15,7 +14,7 @@ class CheckAuditTrail extends Command
     public function handle(): int
     {
         $result = ChainCheck::current(whole: true);
-        $this->line(AuditTrailController::chainLine($result));
+        $this->line($result->line());
         $this->line('Latest fingerprint: '.($result->latestHash ?? 'none'));
         $status = $result->intact ? self::SUCCESS : self::FAILURE;
 

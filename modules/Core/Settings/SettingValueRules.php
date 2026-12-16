@@ -20,10 +20,23 @@ final class SettingValueRules
     public static function rules(SettingDefinition $definition): array
     {
         $empty = ['nullable', 'string', 'max:255'];
+        // Written plainly: digits and a decimal point, no exponent or hex (#172). A sign only where the
+        // definition allows a value below zero. No 'numeric' rule: beside it, max:255 would cap the value.
+        $sign = $definition->min !== null && $definition->min < 0 ? '-?' : '';
+        $bounds = function ($attribute, $value, $fail) use ($definition) {
+            if (! is_numeric($value)) {
+                return;
+            }
+            if ($definition->min !== null && (float) $value < $definition->min) {
+                $fail("The :attribute must be at least {$definition->min}.");
+            } elseif ($definition->max !== null && (float) $value > $definition->max) {
+                $fail("The :attribute must be at most {$definition->max}.");
+            }
+        };
 
         return match ($definition->kind) {
-            'number' => [...$empty, 'numeric'],
-            'money' => [...$empty, 'regex:/^\d+(\.\d{1,2})?$/'],
+            'number' => [...$empty, 'regex:/^\s*'.$sign.'\d+(\.\d+)?\s*$/', $bounds],
+            'money' => [...$empty, 'regex:/^\d+(\.\d{1,2})?$/', $bounds],
             'yesno' => ['required', Rule::in(['yes', 'no'])],
             'choice' => ['required', Rule::in($definition->choices)],
             'months' => [...$empty, function ($attribute, $value, $fail) {

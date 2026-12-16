@@ -30,6 +30,12 @@ final class VersionValues
         return $this->parseNumber($key, $this->get($key));
     }
 
+    /** A money setting in whole cents. */
+    public function money(string $key): int
+    {
+        return $this->parseMoney($key, $this->get($key));
+    }
+
     public function yes(string $key): bool
     {
         return $this->parseYes($key, $this->get($key));

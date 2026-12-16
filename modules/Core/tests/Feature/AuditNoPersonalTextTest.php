@@ -148,7 +148,7 @@ it('names a contact being created in the entry that records the creation', funct
 it('does not read a contact token with more than nineteen digits', function () {
     $entry = AuditTrail::record('core', 'test', 'Odd {contact:99999999999999999999} token');
 
-    expect($entry->summary)->toBe('Odd {contact:99999999999999999999} token');
+    expect($entry->summary)->toBe('Odd (contact:99999999999999999999) token');
 });
 
 it('gives an email typed at log-in to the contact whose log-in it is, even when their email differs', function () {

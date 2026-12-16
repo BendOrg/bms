@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
 use Modules\Core\Logins\LoginEmailChange;
 use Modules\Core\Logins\Reauthenticate;
 use Modules\Core\Models\Contact;
@@ -18,7 +19,7 @@ use Modules\Core\Models\TwoStepLogin;
  */
 class LoginEmailController extends Controller
 {
-    public function show(Request $request)
+    public function show(Request $request): View
     {
         $person = $this->person($request);
 
@@ -42,7 +43,7 @@ class LoginEmailController extends Controller
         return redirect()->route('me')->with('status', 'We sent a link to the new address. Your log-in email changes once you open it; until then you log in as before.');
     }
 
-    public function confirmShow(Request $request, LoginEmailChange $change, string $token)
+    public function confirmShow(Request $request, LoginEmailChange $change, string $token): View
     {
         $person = $this->person($request);
 

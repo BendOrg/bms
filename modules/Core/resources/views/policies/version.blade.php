@@ -2,13 +2,7 @@
 @section('title', $policy->title.', version '.$version->number)
 @section('content')
     @php
-        $modules = app(\Modules\Core\Modules\ModuleRegistry::class)->all();
-        $me = auth()->user();
-        $own = $version->created_by === $me->id;
         $badge = $version->status === 'accepted' ? 'signed' : ($version->status === 'draft' ? 'warn' : 'muted');
-        $notYetInEffect = $version->in_effect_from->toDateString() > now()->toDateString();
-        $canWithdraw = $me->can('draft-policies') && (($version->status === 'draft' && $own) || ($version->status === 'accepted' && $notYetInEffect));
-        $canReview = $me->can('review-policies') && $version->status === 'draft' && ! $own;
         $failed = $errors->any();
     @endphp
     <p class="text-sm text-bend-soft"><a href="/policies">Policies</a> › <a href="/policies/{{ $policy->key }}">{{ $policy->title }}</a> › Version {{ $version->number }}</p>
@@ -43,7 +37,7 @@
                 <x-button>Accept</x-button>
             </form>
         </div>
-    @elseif ($version->status === 'draft' && $me->can('review-policies') && $own)
+    @elseif ($ownDraftToReview)
         <p class="mb-4 text-sm text-bend-soft">You entered this draft, so someone else must review it.</p>
     @endif
 
@@ -86,7 +80,7 @@
                             <h4 class="text-base font-semibold text-bend-teal-dark">{{ $def->label }} <code class="text-xs font-normal text-bend-soft">{{ $def->key }}</code></h4>
                             <span class="text-sm">
                                 @if (! array_key_exists($def->key, $values))<x-badge kind="warn">not in this version</x-badge>
-                                @elseif ($values[$def->key] === '')<span class="text-bend-soft">empty (no limit)</span>
+                                @elseif ($values[$def->key] === '')<span class="text-bend-soft">empty{{ $def->blank !== '' ? ' ('.$def->blank.')' : '' }}</span>
                                 @else<strong>{{ $values[$def->key] }}</strong>@endif
                             </span>
                         </div>

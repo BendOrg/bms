@@ -31,7 +31,7 @@ it('throws before the first version and when the version lacks the key', functio
 it('ignores a withdrawn or rejected version', function () {
     PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '6'], '2020-01-01');
     foreach ([PolicyVersion::WITHDRAWN, PolicyVersion::REJECTED] as $i => $status) {
-        $v = PolicyFixture::change('bms-application', ['core.leaving_user_months' => '99'], '2021-0'.($i + 1).'-01');
+        $v = PolicyFixture::draft('bms-application', ['core.leaving_user_months' => '99'], '2021-0'.($i + 1).'-01');
         $v->status = $status;
         $v->save();
     }

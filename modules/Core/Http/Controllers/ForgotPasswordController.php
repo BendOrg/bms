@@ -9,10 +9,10 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Modules\Core\Access\LoginKind;
+use Illuminate\View\View;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Logins\SendForgotLink;
-use Modules\Core\Models\Contact;
+use Modules\Core\Logins\WorkingLogin;
 use Modules\Core\Security\IpGuard;
 use Modules\Core\Security\SecurityConfig;
 use Modules\Core\Security\Turnstile;
@@ -35,7 +35,7 @@ class ForgotPasswordController extends Controller
 
     public function __construct(private AuditTrail $audit, private IpGuard $ipGuard) {}
 
-    public function show()
+    public function show(): View
     {
         TurnstileNotConfigured::check();
 
@@ -62,12 +62,7 @@ class ForgotPasswordController extends Controller
         }
 
         // The same log-ins that may log in: contacts without one may share its email.
-        $login = Contact::query()
-            ->where('login_email', $email)
-            ->whereNull('withdrawn_at')
-            ->where('login', '!=', LoginKind::None->value)
-            ->where('active', true)
-            ->first();
+        $login = WorkingLogin::query()->where('login_email', $email)->first();
 
         if ($login === null) {
             $this->audit->record('core', 'password_forgot_unknown', 'Forgot-password request for {email}: no log-in.', personal: AuditTrail::emailSlot($email));
