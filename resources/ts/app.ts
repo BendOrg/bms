@@ -19,12 +19,10 @@ window.htmx = htmx;
 
 // Send Laravel's CSRF token with every htmx request.
 document.body.addEventListener('htmx:configRequest', (event) => {
-    const token = document
-        .querySelector<HTMLMetaElement>('meta[name="csrf-token"]')
-        ?.content;
+    const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content;
 
     if (token) {
-        (event as CustomEvent).detail.headers['X-CSRF-TOKEN'] = token;
+        (event as CustomEvent<{ headers: Record<string, string> }>).detail.headers['X-CSRF-TOKEN'] = token;
     }
 });
 
@@ -50,7 +48,8 @@ function showProblem(text: string): void {
         return;
     }
     const box = document.createElement('div');
-    box.className = 'flex items-start gap-3 rounded-lg border border-red-700 bg-white px-4 py-3 text-sm text-red-800 shadow-lg';
+    box.className =
+        'flex items-start gap-3 rounded-lg border border-red-700 bg-white px-4 py-3 text-sm text-red-800 shadow-lg';
     const message = document.createElement('p');
     message.className = 'flex-1';
     message.textContent = text;

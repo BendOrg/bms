@@ -103,8 +103,13 @@ function readSpot(): ReturnSpot | null {
     }
     try {
         const spot = JSON.parse(saved) as Partial<ReturnSpot>;
-        if (typeof spot.path !== 'string' || typeof spot.section !== 'string' || typeof spot.action !== 'string'
-            || typeof spot.form !== 'number' || typeof spot.at !== 'number') {
+        if (
+            typeof spot.path !== 'string' ||
+            typeof spot.section !== 'string' ||
+            typeof spot.action !== 'string' ||
+            typeof spot.form !== 'number' ||
+            typeof spot.at !== 'number'
+        ) {
             return null;
         }
         return spot as ReturnSpot;

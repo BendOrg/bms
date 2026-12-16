@@ -192,6 +192,13 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
+      # ESLint with typescript-eslint, and Prettier's check of the layout (#225).
+      - name: Lint the TypeScript
+        run: npm run lint
+
+      - name: Front-end tests (Vitest)
+        run: npm test
+
       - name: Build front end
         run: npm run build
 
