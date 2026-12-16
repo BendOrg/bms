@@ -16,7 +16,7 @@
             <tbody>
                 @foreach ($groups as $group)
                     <tr>
-                        <td><a href="/register/groups/{{ $group->id }}" class="text-bend-teal underline">{{ $group->label() }}</a></td>
+                        <td><a href="/register/groups/{{ $group->id }}">{{ $group->label() }}</a></td>
                         <td>{{ \Modules\Register\Models\Group::KINDS[$group->kind] ?? $group->kind }}</td>
                         <td class="tabular-nums">{{ $group->memberships_count }}</td>
                         <td>
