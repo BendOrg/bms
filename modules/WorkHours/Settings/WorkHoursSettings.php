@@ -5,7 +5,12 @@ namespace Modules\WorkHours\Settings;
 use Closure;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Settings\SettingDefinition;
+use Modules\WorkHours\Obligations\BillTo;
+use Modules\WorkHours\Obligations\CarryOverRule;
 use Modules\WorkHours\Obligations\LatestPeriodStart;
+use Modules\WorkHours\Obligations\OrgBilling;
+use Modules\WorkHours\Obligations\OrgPassOn;
+use Modules\WorkHours\Obligations\VacantLotOwners;
 
 /**
  * The settings of the Work Contributions Policy that the work-hours module reads. They hold no values:
@@ -34,7 +39,7 @@ final class WorkHoursSettings
                 policy: 'work-contributions',
                 help: 'Hours the owner of a lot owes for a whole period in which nobody who owes hours lives on it. Part of a period counts by days.'),
             new SettingDefinition('wh.vacant_lot_owners_owing', $m, 'Owners who owe hours for an empty lot', 'choice',
-                choices: ['one', 'each'],
+                choices: array_column(VacantLotOwners::cases(), 'value'),
                 policy: 'work-contributions',
                 help: 'When a lot with more than one owner stands empty. one: only the owner ticked "receives invoice" owes the vacant-lot hours. each: every owner owes them. A lot owned by an organisation follows wh.org_billing instead.'),
             new SettingDefinition('wh.rate_per_hour', $m, 'Dollars per hour not worked', 'money',
@@ -50,25 +55,25 @@ final class WorkHoursSettings
                 policy: 'work-contributions',
                 help: 'Online entries and job board claims that would take one person\'s day over this are refused.'),
             new SettingDefinition('wh.carry_over', $m, 'Whose extra hours carry over', 'choice',
-                choices: ['none', 'vacant_nonresident', 'everyone'],
+                choices: array_column(CarryOverRule::cases(), 'value'),
                 policy: 'work-contributions',
                 help: 'Who may count an entry in the period before or after the one it was worked in. none: nobody. vacant_nonresident: owners of a lot that stands empty for part of the period and who do not live on it. everyone: anyone.'),
             new SettingDefinition('wh.household_offset', $m, 'Hours worked offset others in the household', 'yesno',
                 policy: 'work-contributions',
                 help: 'yes: one adult\'s extra hours cover another adult\'s shortfall in the same household. no: each adult\'s hours count only for themselves.'),
             new SettingDefinition('wh.bill_to', $m, 'Who receives the bill', 'choice',
-                choices: ['lot_owner', 'person', 'household'],
+                choices: array_column(BillTo::cases(), 'value'),
                 policy: 'work-contributions',
                 help: 'lot_owner: the lot owner ticked "receives invoice" gets the bill for everyone on the lot, tenants included. person: each person is billed for their own shortfall. household: the resident ticked "receives household bills" gets the bill for everyone in their household; hours owed for an empty lot still go to the lot owner.'),
             new SettingDefinition('wh.org_billing', $m, 'How work for organisations is billed', 'choice',
-                choices: ['all_hours', 'shortfall', 'residents', 'none'],
+                choices: array_column(OrgBilling::cases(), 'value'),
                 policy: 'work-contributions',
                 help: 'For a lot owned by an organisation. all_hours: all mandatory hours will be billed worked and un-worked. shortfall: the organisation pays only for the hours its residents did not work. residents: each resident is billed for their own hours not worked. none: nothing is billed. For example, with 24 hours per period, 2 households of one adult each and 30 hours worked: all_hours bills 48 hours, shortfall bills 18.'),
             new SettingDefinition('wh.org_rate', $m, 'Dollars per hour billed to an organisation', 'money',
                 policy: 'work-contributions',
                 help: 'The rate used when an organisation pays for hours on its lot. Leave empty to use the normal rate per hour.'),
             new SettingDefinition('wh.org_passon', $m, 'What is passed on to the worker for organisation work', 'choice',
-                choices: ['worked', 'received', 'none'],
+                choices: array_column(OrgPassOn::cases(), 'value'),
                 policy: 'work-contributions',
                 help: 'The amount shown as to be passed on for an organisation lot, to whoever the next setting names. worked: the value of the hours its residents worked. received: everything the organisation was billed. none: nothing.'),
             new SettingDefinition('wh.org_passon_to', $m, 'Who organisation pass-on goes to', 'text',

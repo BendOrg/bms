@@ -3,12 +3,12 @@
 namespace Modules\WorkHours\Entries;
 
 use Modules\Core\Settings\PolicySettings;
+use Modules\WorkHours\Obligations\CarryOverRule;
 use Modules\WorkHours\Obligations\ObligationCalculator;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodFactsReader;
 use Modules\WorkHours\Obligations\WorkHoursRules;
-use UnexpectedValueException;
 
 /**
  * Who may count hours they worked in the previous or next period instead of the one they
@@ -29,10 +29,9 @@ class CarryOver
         $rules = WorkHoursRules::forPeriod($worked, $this->settings);
 
         return match ($rules->carryOver) {
-            'everyone' => true,
-            'none' => false,
-            'vacant_nonresident' => $this->ownsVacantLotAwayFrom($personId, $worked, $rules),
-            default => throw new UnexpectedValueException("Unknown value '{$rules->carryOver}' for the policy setting 'wh.carry_over'."),
+            CarryOverRule::Everyone => true,
+            CarryOverRule::None => false,
+            CarryOverRule::VacantNonresident => $this->ownsVacantLotAwayFrom($personId, $worked, $rules),
         };
     }
 

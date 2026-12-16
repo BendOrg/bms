@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
@@ -41,7 +42,7 @@ it('puts task mails on the queue, one per recipient, and sends nothing in the re
     Queue::assertPushed(SendWorkHoursMail::class, fn (SendWorkHoursMail $job) => $job->to->is($first) && $job->mail instanceof TaskAdded);
     Queue::assertPushed(SendWorkHoursMail::class, fn (SendWorkHoursMail $job) => $job->to->is($second));
     expect((new SendWorkHoursMail($first, new TaskAdded(Task::query()->sole()), Task::query()->sole(), 'task_mail_failed', 'x')))
-        ->toBeInstanceOf(Illuminate\Contracts\Queue\ShouldQueueAfterCommit::class);
+        ->toBeInstanceOf(ShouldQueueAfterCommit::class);
 });
 
 it('keeps names and addresses out of the queued job', function () {

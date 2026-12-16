@@ -13,13 +13,13 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Group;
 use Modules\WorkHours\Entries\RecordEntry;
-use Modules\WorkHours\Obligations\BilledPeriods;
 use Modules\WorkHours\Mail\BoardJobClaimed;
 use Modules\WorkHours\Mail\SendWorkHoursMail;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Obligations\BilledPeriods;
 use Modules\WorkHours\Tasks\TaskNotifier;
 use Throwable;
 
