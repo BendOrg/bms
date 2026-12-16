@@ -87,3 +87,13 @@ it('refuses personal data of no module', function () {
 
     expect(fn () => app(PersonalDataRegistry::class)->add($data))->toThrow(LogicException::class, "module 'nope'");
 });
+
+it('merges a module\'s config/<key>.php under its key from the base, and git keeps that file (#148)', function () {
+    expect((string) file_get_contents(base_path('modules/Register/RegisterServiceProvider.php')))->not->toContain('mergeConfigFrom')
+        ->and(config('register.owner_lookups_per_day'))->not->toBeNull();
+
+    $rules = array_filter(array_map('trim', file(base_path('.gitignore')) ?: []), fn (string $line) => str_contains($line, 'config.php') && ! str_starts_with($line, '#'));
+    foreach ($rules as $rule) {
+        expect($rule)->toStartWith('/For Carsten/');
+    }
+});
