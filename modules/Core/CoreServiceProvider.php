@@ -29,6 +29,7 @@ use Modules\Core\Console\CheckConfig;
 use Modules\Core\Console\FinishRemovals;
 use Modules\Core\Console\FirstLogin;
 use Modules\Core\Console\LiftIpBlock;
+use Modules\Core\Console\MakeModule;
 use Modules\Core\Console\MakeSystemAdmin;
 use Modules\Core\Console\NightlyJobs;
 use Modules\Core\Console\ResetTwoStepCommand;
@@ -44,6 +45,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\IpBlock;
 use Modules\Core\Modules\DemoSeeders;
 use Modules\Core\Modules\ModuleRegistry;
+use Modules\Core\Pages\Format;
 use Modules\Core\Pages\Menu;
 use Modules\Core\Pages\MenuItem;
 use Modules\Core\Pages\PageSlots;
@@ -138,6 +140,10 @@ class CoreServiceProvider extends ServiceProvider
         Blade::if('module', fn (string $key) => app(ModuleRegistry::class)->isOn($key));
         // @pageSlot('slot.name', [context]): what the switched-on modules add to the page here (PageSlots).
         Blade::directive('pageSlot', fn (string $expression) => '<?php echo app(\\'.PageSlots::class.'::class)->render('.$expression.'); ?>');
+        // @date, @dateLong, @datetime, @hours, @number, @money: the house formats (#226), see Format.
+        foreach (['date' => 'date', 'dateLong' => 'dateLong', 'datetime' => 'dateTime', 'hours' => 'hours', 'number' => 'number', 'money' => 'money'] as $directive => $method) {
+            Blade::directive($directive, fn (string $expression) => '<?php echo e(\\'.Format::class.'::'.$method.'('.$expression.')); ?>');
+        }
         Route::aliasMiddleware('module', ModuleOn::class);
         // Through the HTTP kernel, not the router: the kernel copies its own groups over the router's when it
         // is built. First in the web group, so every page the group answers carries the headers (#234); the
@@ -179,7 +185,7 @@ class CoreServiceProvider extends ServiceProvider
         Markdown::withSecuredEncoding();
 
         if ($this->app->runningInConsole()) {
-            $this->commands([CheckAuditTrail::class, CheckConfig::class, Backup::class, FinishRemovals::class, FirstLogin::class, LiftIpBlock::class, MakeSystemAdmin::class, ResetTwoStepCommand::class, UnheldAbilities::class]);
+            $this->commands([CheckAuditTrail::class, CheckConfig::class, Backup::class, FinishRemovals::class, FirstLogin::class, LiftIpBlock::class, MakeModule::class, MakeSystemAdmin::class, ResetTwoStepCommand::class, UnheldAbilities::class]);
         }
 
         // Coarse per-address cap on log-in posts, so rotating emails cannot grow the audit trail without bound.

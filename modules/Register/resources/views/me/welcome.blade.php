@@ -13,8 +13,8 @@
 
             <x-section-heading tone="orange">About you</x-section-heading>
             <div class="flex flex-wrap gap-2">
-                <x-input label="First name" autocomplete="given-name" name="first_name" required maxlength="100" :value="old('first_name', $person->first_name)" :error="$errors->first('first_name')" />
-                <x-input label="Last name" autocomplete="family-name" name="last_name" required maxlength="100" :value="old('last_name', $person->last_name)" :error="$errors->first('last_name')" />
+                <x-field label="First name" autocomplete="given-name" name="first_name" required maxlength="100" :value="$person->first_name" />
+                <x-field label="Last name" autocomplete="family-name" name="last_name" required maxlength="100" :value="$person->last_name" />
             </div>
 
             <x-section-heading tone="orange">Where you live</x-section-heading>
@@ -23,10 +23,10 @@
 
             <x-section-heading tone="orange">How to reach you</x-section-heading>
             <div class="flex flex-wrap gap-2">
-                <x-input label="Phone" optional autocomplete="tel" type="tel" name="phone" maxlength="50" :value="old('phone', $person->phone)" />
-                <x-input label="Mobile" optional autocomplete="tel" type="tel" name="mobile" maxlength="50" :value="old('mobile', $person->mobile)" />
+                <x-field label="Phone" optional autocomplete="tel" type="tel" name="phone" maxlength="50" :value="$person->phone" :error="null" />
+                <x-field label="Mobile" optional autocomplete="tel" type="tel" name="mobile" maxlength="50" :value="$person->mobile" :error="null" />
             </div>
-            <x-input label="Postal address (if not living at Bend)" autocomplete="street-address" name="address" maxlength="500" full :value="old('address', $person->address)" />
+            <x-field label="Postal address (if not living at Bend)" autocomplete="street-address" name="address" maxlength="500" full :value="$person->address" :error="null" />
             <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
                 <dt class="text-bend-soft">Email</dt><dd>{{ $person->email }}</dd>
             </dl>

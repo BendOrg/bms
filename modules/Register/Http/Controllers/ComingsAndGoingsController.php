@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Modules\Core\Pages\Format;
 use Modules\Register\Reports\ComingsAndGoings;
 
 class ComingsAndGoingsController extends Controller
@@ -31,7 +32,7 @@ class ComingsAndGoingsController extends Controller
             $from = $to->subDays(self::MOST_DAYS - 1);
         }
 
-        $shows = 'this shows '.$from->format('j M Y').' to '.$to->format('j M Y').'.';
+        $shows = 'this shows '.Format::date($from).' to '.Format::date($to).'.';
         $notes = [];
         if (($this->given($askedFrom) && $this->date($askedFrom) === null) || ($this->given($askedTo) && $this->date($askedTo) === null)) {
             $notes[] = 'A date was not understood, so '.$shows;
@@ -45,7 +46,7 @@ class ComingsAndGoingsController extends Controller
             'from' => $from,
             'to' => $to,
             'notes' => $notes,
-            'printedOn' => $today->format('j M Y'),
+            'printedOn' => Format::date($today),
         ]);
     }
 

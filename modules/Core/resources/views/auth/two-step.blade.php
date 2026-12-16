@@ -6,10 +6,10 @@
         @csrf
         @if ($recovery)
             <p class="text-sm">Type one of the recovery codes you saved when you set up two-step log-in. Each code works once.</p>
-            <x-input label="Recovery code" name="recovery" required autofocus autocomplete="off" maxlength="40" :error="$errors->first('recovery')" full />
+            <x-field label="Recovery code" name="recovery" required autofocus autocomplete="off" maxlength="40" full :old="false" />
         @else
             <p class="text-sm">Open the authenticator app on your phone and type the 6-digit code it shows for Bend BMS.</p>
-            <x-input label="Code" name="code" required autofocus inputmode="numeric" autocomplete="one-time-code" maxlength="20" :error="$errors->first('code')" full />
+            <x-field label="Code" name="code" required autofocus inputmode="numeric" autocomplete="one-time-code" maxlength="20" full :old="false" />
         @endif
         <x-button class="w-full">Log in</x-button>
     </form>

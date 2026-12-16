@@ -2,6 +2,8 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\MessageBag;
+use Illuminate\Support\ViewErrorBag;
 use Illuminate\View\ViewException;
 use Modules\Core\Models\Contact;
 
@@ -106,7 +108,7 @@ it('renders the flash as a div that can hold a list, with a role that fits its k
 it('shows the session status, the warning and the form errors once through x-flash-messages', function () {
     session()->flash('status', 'All saved');
     session()->flash('warning', 'Mind the gap');
-    session()->flash('errors', (new \Illuminate\Support\ViewErrorBag)->put('default', new \Illuminate\Support\MessageBag(['name' => 'Name is missing', 'email' => 'Email is wrong'])));
+    session()->flash('errors', (new ViewErrorBag)->put('default', new MessageBag(['name' => 'Name is missing', 'email' => 'Email is wrong'])));
 
     $html = Blade::render('<x-flash-messages />');
     expect($html)->toContain('All saved')->toContain('Mind the gap')
@@ -116,35 +118,67 @@ it('shows the session status, the warning and the form errors once through x-fla
     expect(Blade::render('<x-flash-messages inline />'))->toContain('All saved')->not->toContain('Name is missing');
 });
 
-it('renders the input with label, field classes and error', function () {
-    $html = Blade::render('<x-input label="Name" name="name" value="Ann" error="Too short" />');
+it('renders the field with label, field classes and error', function () {
+    $html = Blade::render('<x-field label="Name" name="name" value="Ann" error="Too short" />');
 
     expect($html)->toContain('Name')->toContain('name="name"')->toContain('value="Ann"')
         ->toContain('rounded-lg border bg-white px-2 py-1 text-base')->toContain('Too short');
 
-    expect(Blade::render('<x-input type="select" name="x"><option>a</option></x-input>'))->toContain('<select')->toContain('<option>a</option>');
-    expect(Blade::render('<x-input type="textarea" name="x">hi</x-input>'))->toContain('<textarea')->toContain('hi</textarea>');
+    expect(Blade::render('<x-field type="select" name="x"><option>a</option></x-field>'))->toContain('<select')->toContain('<option>a</option>');
+    expect(Blade::render('<x-field type="textarea" name="x">hi</x-field>'))->toContain('<textarea')->toContain('hi</textarea>');
 });
 
-it('ties the label, hint and error to the field and marks an invalid field', function () {
-    $html = Blade::render('<x-input label="Reason" name="reason" error="Say why" />');
+it('offers the bare input, select and textarea the field wraps', function () {
+    expect(Blade::render('<x-input name="a" value="1" />'))->toContain('<input type="text" name="a"')->toContain('value="1"')->toContain('border-bend-field')
+        ->and(Blade::render('<x-input name="a" invalid />'))->toContain('border-red-700')->not->toContain('border-bend-field')
+        ->and(Blade::render('<x-select name="b"><option>x</option></x-select>'))->toContain('<select name="b"')->toContain('<option>x</option></select>')
+        ->and(Blade::render('<x-textarea name="c" rows="2">hi</x-textarea>'))->toContain('<textarea name="c"')->toContain('rows="2"')->toContain('>hi</textarea>');
+});
+
+it('ties the label, note, help and error to the field and marks an invalid field', function () {
+    $html = Blade::render('<x-field label="Reason" name="reason" error="Say why" personal-note help="One line" />');
 
     expect($html)->toMatch('/<label for="(field-[a-z0-9]+)">Reason<\/label>/');
     preg_match('/<label for="(field-[a-z0-9]+)">/', $html, $m);
     $id = $m[1];
 
     expect($html)->toContain('id="'.$id.'"')
-        ->toContain('aria-describedby="'.$id.'-hint '.$id.'-error"')
+        ->toContain('aria-describedby="'.$id.'-hint '.$id.'-help '.$id.'-error"')
         ->toContain('aria-invalid="true"')
         ->toContain('id="'.$id.'-hint"')
+        ->toContain('<span id="'.$id.'-help" class="text-xs text-bend-soft">One line</span>')
         ->toContain('<span id="'.$id.'-error"')
         ->toContain('border-red-700')->not->toContain('border-bend-field')
         // The error and hint sit outside the label, so they are not part of the field's name.
         ->not->toMatch('/<label[^>]*>[^<]*<span/');
 });
 
+it('shows the personal-data note only when asked, whatever the field is called', function () {
+    $note = "Don't name people here";
+
+    expect(Blade::render('<x-field label="Reason" name="reason" />'))->not->toContain($note)
+        ->and(Blade::render('<x-field label="Comment" name="comment" personal-note />'))->toContain($note);
+});
+
+it('takes the error from the form errors and the value from the old input', function () {
+    $errors = (new ViewErrorBag)
+        ->put('default', new MessageBag(['name' => 'Name is missing', 'values.rate' => 'Rate is wrong']))
+        ->put('agent', new MessageBag(['name' => 'Agent name is missing']));
+    view()->share('errors', $errors);
+    request()->setLaravelSession(session()->driver());
+    session()->flashInput(['name' => 'Typed', 'values' => ['rate' => '12']]);
+
+    expect(Blade::render('<x-field label="Name" name="name" value="Saved" />'))->toContain('Name is missing')->toContain('value="Typed"')->toContain('aria-invalid="true"')
+        ->and(Blade::render('<x-field label="Rate" name="values[rate]" />'))->toContain('Rate is wrong')->toContain('value="12"')
+        ->and(Blade::render('<x-field label="Name" name="name" bag="agent" />'))->toContain('Agent name is missing')->not->toContain('Name is missing')
+        // An error or value the caller gives wins, null included: a page with two forms decides itself.
+        ->and(Blade::render('<x-field label="Name" name="name" :error="null" value="Saved" :old="false" />'))->not->toContain('missing')->toContain('value="Saved"')->not->toContain('aria-invalid')
+        ->and(Blade::render('<x-field label="Notes" name="name" type="textarea" />'))->toContain('>Typed</textarea>')
+        ->and(Blade::render('<x-field label="Password" name="name" type="password" />'))->not->toContain('value=');
+});
+
 it('leaves a valid field without aria-invalid, keeps a chosen id and an own describedby, and says optional', function () {
-    $html = Blade::render('<x-input label="Phone" name="phone" id="the-phone" aria-describedby="phone-note" optional />');
+    $html = Blade::render('<x-field label="Phone" name="phone" id="the-phone" aria-describedby="phone-note" optional />');
 
     expect($html)->toContain('<label for="the-phone">Phone <span class="text-bend-soft">(optional)</span></label>')
         ->toContain('id="the-phone"')

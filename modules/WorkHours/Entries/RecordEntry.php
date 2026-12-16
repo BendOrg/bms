@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
+use Modules\Core\Pages\Format;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Models\Entry;
@@ -225,10 +226,10 @@ class RecordEntry
         if ($sheet !== null) {
             $received = CarbonImmutable::parse($sheet->received_date->toDateString());
             if (! $this->window->allows($date, $received)) {
-                throw ValidationException::withMessages(['work_date' => 'Lines on this sheet can be dated from '.$this->window->earliest($received)->format('j F Y').' to '.$received->format('j F Y').', the day it was handed in.']);
+                throw ValidationException::withMessages(['work_date' => 'Lines on this sheet can be dated from '.Format::dateLong($this->window->earliest($received)).' to '.Format::dateLong($received).', the day it was handed in.']);
             }
         } elseif (! $this->window->allows($date, $today)) {
-            throw ValidationException::withMessages(['work_date' => 'Hours can be recorded from '.$this->window->earliest($today)->format('j F Y').' onwards.']);
+            throw ValidationException::withMessages(['work_date' => 'Hours can be recorded from '.Format::dateLong($this->window->earliest($today)).' onwards.']);
         }
 
         return $date;
@@ -242,7 +243,7 @@ class RecordEntry
         if ($hours > $max) {
             throw ValidationException::withMessages(['hours' => $claimer !== null
                 ? $this->doubles->claimLimit($claimer->id, $date)
-                : 'At most '.Hours::format($max).' hours can be recorded for one day.']);
+                : 'At most '.Format::hours($max).' hours can be recorded for one day.']);
         }
 
         return $hours;

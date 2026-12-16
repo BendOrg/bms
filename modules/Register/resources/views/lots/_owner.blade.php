@@ -11,7 +11,7 @@
 <x-fold-card id="owner-{{ $owner->id }}" :muted="$past" :data-past="$past ? 'true' : null">
     <x-slot:summary>
         <span class="font-semibold text-bend-ink">{{ $owner->contact->name }}</span>
-        <span class="text-sm text-bend-soft">{{ $owner->owned_from->format('j M Y') }} – {{ $owner->owned_to ? $owner->owned_to->format('j M Y') : 'now' }}</span>
+        <span class="text-sm text-bend-soft">@date($owner->owned_from) – {{ \Modules\Core\Pages\Format::date($owner->owned_to) ?? 'now' }}</span>
         @if ($current && $owner->receives_invoice)
             <x-badge kind="signed">receives invoices</x-badge>
         @endif
@@ -27,7 +27,7 @@
         </x-fact>
 
         <x-fact label="Owned">
-            {{ $owner->owned_from->format('j M Y') }} – {{ $owner->owned_to ? $owner->owned_to->format('j M Y') : 'now' }}
+            @date($owner->owned_from) – {{ \Modules\Core\Pages\Format::date($owner->owned_to) ?? 'now' }}
             @if ($current)
                 @can('edit-register')
                     <x-slot:actions>
@@ -36,7 +36,7 @@
                                 @csrf
                                 <input type="hidden" name="dialog" value="owner-end-{{ $owner->id }}">
                                 <p class="text-sm text-bend-soft">The last day {{ $owner->contact->name }} owned Lot {{ $lot->lot_no }}.</p>
-                                <x-input label="Ownership ended on" type="date" name="owned_to" :value="$today" :min="$owner->owned_from->toDateString()" :max="$today" required />
+                                <x-field label="Ownership ended on" type="date" name="owned_to" :value="$today" :min="$owner->owned_from->toDateString()" :max="$today" required :error="null" :old="false" />
                                 <div class="flex gap-2">
                                     <x-button size="sm">Ownership ended</x-button>
                                     <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>

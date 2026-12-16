@@ -10,7 +10,7 @@
         <form method="POST" action="/register/lots/create" class="flex flex-col gap-4">
             @csrf
             @include('register::partials.lot-fields', ['lot' => null])
-            <x-input label="First household" name="household_label" required maxlength="60" :value="old('household_label')" />
+            <x-field label="First household" name="household_label" required maxlength="60" :error="null" />
             <p class="-mt-2 text-sm text-bend-soft">Every lot has at least one household, such as "House 9" or "4a". Add more on the lot's page.</p>
             <div class="flex gap-2">
                 <x-button>Save</x-button>

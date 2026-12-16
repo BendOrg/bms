@@ -4,7 +4,7 @@
     <p class="text-sm text-bend-soft"><a href="/contacts">Contacts</a> › {{ $contact->name }}</p>
     <x-page-heading>{{ $contact->name }}</x-page-heading>
     <x-flash-messages />
-    <p class="mb-4">This contact was withdrawn on {{ $contact->withdrawn_at->timezone(config('app.timezone'))->format('j M Y') }}. Only their data can still be removed here.</p>
+    <p class="mb-4">This contact was withdrawn on @date($contact->withdrawn_at->timezone(config('app.timezone'))). Only their data can still be removed here.</p>
     @if ($removalPanel !== null)
         @include('core::removals._panel', ['person' => $contact, 'panel' => $removalPanel])
     @endif

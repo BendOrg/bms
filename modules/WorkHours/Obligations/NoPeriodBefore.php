@@ -3,6 +3,7 @@
 namespace Modules\WorkHours\Obligations;
 
 use Carbon\CarbonInterface;
+use Modules\Core\Pages\Format;
 use RuntimeException;
 
 /**
@@ -12,6 +13,6 @@ class NoPeriodBefore extends RuntimeException
 {
     public static function on(CarbonInterface $date): self
     {
-        return new self('No Work Contributions Policy was in force on '.$date->format('j F Y').'.');
+        return new self('No Work Contributions Policy was in force on '.Format::dateLong($date).'.');
     }
 }

@@ -46,14 +46,35 @@ class RecoveryCodes
         return $code;
     }
 
+    /**
+     * The hashes of the codes, made before any transaction opens: bcrypt is slow on purpose, and an audited
+     * transaction holds the trail's head lock, so hashing inside one would make every audited write wait (#170).
+     *
+     * @param  list<string>  $codes
+     * @return list<string>
+     */
+    public function hash(array $codes): array
+    {
+        return array_map(fn (string $code) => Hash::make($code), $codes);
+    }
+
     /** @param  list<string>  $codes */
     public function store(TwoStepLogin $login, array $codes): void
     {
-        DB::transaction(function () use ($login, $codes) {
-            foreach ($codes as $code) {
-                TwoStepRecoveryCode::create(['two_step_login_id' => $login->id, 'code_hash' => Hash::make($code)]);
-            }
-        });
+        $hashes = $this->hash($codes);
+        DB::transaction(fn () => $this->storeHashed($login, $hashes));
+    }
+
+    /**
+     * Saves hashes made by hash(); call it inside the caller's transaction.
+     *
+     * @param  list<string>  $hashes
+     */
+    public function storeHashed(TwoStepLogin $login, array $hashes): void
+    {
+        foreach ($hashes as $hash) {
+            TwoStepRecoveryCode::create(['two_step_login_id' => $login->id, 'code_hash' => $hash]);
+        }
     }
 
     public function use(TwoStepLogin $login, string $typed): bool
@@ -78,14 +99,16 @@ class RecoveryCodes
     /** @return list<string> */
     public function renew(TwoStepLogin $login, string $reason): array
     {
-        return DB::transaction(function () use ($login, $reason) {
+        $codes = $this->generate();
+        $hashes = $this->hash($codes);
+
+        DB::transaction(function () use ($login, $reason, $hashes) {
             foreach ($login->recoveryCodes()->get() as $row) {
                 $row->withdraw($reason);
             }
-            $codes = $this->generate();
-            $this->store($login, $codes);
-
-            return $codes;
+            $this->storeHashed($login, $hashes);
         });
+
+        return $codes;
     }
 }

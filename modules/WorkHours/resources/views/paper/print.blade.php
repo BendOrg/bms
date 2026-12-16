@@ -7,12 +7,12 @@
         <div class="mb-6 flex flex-wrap items-end gap-3 text-sm">
             @if ($people->isNotEmpty())
                 <form method="GET" action="/work-hours/paper/print" class="flex flex-wrap items-end gap-2">
-                    <x-input type="select" name="person" label="Whose sheet">
+                    <x-field type="select" name="person" label="Whose sheet" :error="null">
                         <option value="">Blank, name filled in by hand</option>
                         @foreach ($people as $someone)
                             <option value="{{ $someone->id }}" @selected($person?->id === $someone->id)>{{ $someone->name }}</option>
                         @endforeach
-                    </x-input>
+                    </x-field>
                     <x-button variant="secondary">Show</x-button>
                 </form>
             @else
@@ -73,6 +73,6 @@
                 @endforeach
             </div>
         @endif
-        <p class="mt-4 hidden text-xs print:block">Printed {{ now()->format('j F Y') }}.</p>
+        <p class="mt-4 hidden text-xs print:block">Printed @dateLong(now()).</p>
     </div>
 @endsection
