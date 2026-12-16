@@ -45,6 +45,16 @@ class SettingRegistry
     }
 
     /**
+     * The settings every version of a policy must hold, in definition order.
+     *
+     * @return list<SettingDefinition>
+     */
+    public function forPolicy(string $policyKey): array
+    {
+        return array_values(array_filter($this->definitions, fn (SettingDefinition $s) => $s->policy === $policyKey));
+    }
+
+    /**
      * @return array<string, list<SettingDefinition>> by module, in definition order
      */
     public function byModule(): array

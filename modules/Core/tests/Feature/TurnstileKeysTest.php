@@ -2,7 +2,7 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
-use Modules\Core\Http\Controllers\LoginController;
+use Modules\Core\Logins\WorkingLogin;
 use Modules\Core\Models\Contact;
 use Modules\Core\Security\LoginThrottle;
 use Modules\Core\Security\TurnstileNotConfigured;
@@ -41,7 +41,7 @@ it('refuses a token solved for another site when the keys are real', function ()
 it('says a log-in is paused without asking Cloudflare', function () {
     $user = Contact::factory()->create(['password' => 'a-long-enough-pass']);
     for ($i = 0; $i < config('bms.login_max_attempts'); $i++) {
-        $this->post('/login', ['email' => $user->email, 'password' => 'wrong-password'])->assertSessionHasErrors(['email' => LoginController::FAILED]);
+        $this->post('/login', ['email' => $user->email, 'password' => 'wrong-password'])->assertSessionHasErrors(['email' => WorkingLogin::FAILED]);
     }
 
     $asked = Http::recorded()->count();

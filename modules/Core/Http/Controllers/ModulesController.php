@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\ModuleSwitch;
 use Modules\Core\Modules\ModuleRegistry;
@@ -14,15 +15,17 @@ class ModulesController extends Controller
 {
     public function __construct(private readonly ModuleRegistry $modules) {}
 
-    public function index()
+    public function index(): View
     {
         Gate::authorize('view-modules');
 
-        $history = ModuleSwitch::query()->orderByDesc('id')->get();
-        $people = Contact::query()->whereIn('id', $history->pluck('created_by')->filter()->unique())->get()->keyBy('id');
+        $history = ModuleSwitch::query()->orderByDesc('id')->paginate(50);
+        $people = Contact::query()->whereIn('id', $history->getCollection()->pluck('created_by')->filter()->unique())->get()->keyBy('id');
+        $modules = $this->modules->all();
 
         return view('core::modules.index', [
-            'modules' => $this->modules->all(),
+            'modules' => $modules,
+            'on' => array_map(fn (string $key) => $this->modules->isOn($key), array_combine(array_keys($modules), array_keys($modules))),
             'history' => $history,
             'people' => $people,
         ]);

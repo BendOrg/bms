@@ -286,3 +286,30 @@ it('records nothing when the file cannot be stored', function () {
         ->toThrow(RuntimeException::class, 'could not be saved');
     expect(PolicyVersion::query()->where('policy_id', $policy->id)->count())->toBe(0);
 });
+
+it('refuses an adoption date in the future (#177)', function () {
+    expect(errorsOf(fn () => drafts()->draft(appPolicy(), fields(['adopted_on' => '2026-12-13']), goodValues(), null, treasurer())))
+        ->toHaveKey('adopted_on');
+});
+
+it('accepts a first version adopted after it took effect (#177)', function () {
+    $v = drafts()->draft(appPolicy(), fields(['adopted_on' => '2026-12-10', 'in_effect_from' => '2016-07-01']), goodValues(), null, treasurer());
+
+    expect($v->adopted_on->toDateString())->toBe('2026-12-10');
+});
+
+it('refuses to accept a draft that lacks a setting defined since it was entered (#177)', function () {
+    $v = drafts()->draft(appPolicy(), fields(), goodValues(), null, treasurer());
+    app(SettingRegistry::class)->define(new SettingDefinition('core.test_new', 'core', 'Test new', 'text', policy: 'bms-application'));
+
+    expect(errorsOf(fn () => drafts()->accept($v, secretary()))['draft'][0])->toContain('Test new')
+        ->and($v->fresh()->status)->toBe(PolicyVersion::DRAFT);
+});
+
+it('reads the author and reviewer of a version as whole numbers (#177)', function () {
+    $author = treasurer();
+    $v = drafts()->draft(appPolicy(), fields(), goodValues(), null, $author);
+    $fresh = PolicyVersion::query()->findOrFail($v->id);
+
+    expect($fresh->created_by)->toBe($author->id)->and($fresh->policy_id)->toBeInt()->and($fresh->number)->toBe(1);
+});

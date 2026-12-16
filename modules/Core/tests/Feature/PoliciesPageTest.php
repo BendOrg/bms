@@ -2,6 +2,7 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\Contact;
@@ -255,3 +256,51 @@ it('pins the gate on every policy route', function (string $level, string $metho
     'resident reject' => ['residents', 'POST', '/policies/bms-application/versions/1/reject', ['reason' => 'No']],
     'resident withdraw' => ['residents', 'POST', '/policies/bms-application/versions/1/withdraw', ['reason' => 'No']],
 ]);
+
+it('says what a blank value means for each setting, and nothing it does not (#172)', function () {
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '6', 'core.groups_not_leaving' => '', 'core.roll_keep_years' => '', 'core.leaving_grace_days' => '7', 'register.stay_max_months' => '6']);
+
+    $html = $this->actingAs(policy_user('finance-team'))->get('/policies/bms-application/versions/1')->assertOk()->getContent();
+
+    expect($html)->not->toContain('no limit')
+        ->and($html)->toContain('empty (roll data waits)');
+});
+
+it('keeps who signs a policy once a version of it is accepted (#177)', function () {
+    $this->actingAs(policy_user('finance-team'));
+    $this->post('/policies', ['title' => 'Pet Policy', 'description' => '', 'signed_by' => 'nobody']);
+    $policy = Policy::query()->where('key', 'doc-pet-policy')->firstOrFail();
+    $version = new PolicyVersion(['policy_id' => $policy->id, 'number' => 1, 'status' => PolicyVersion::ACCEPTED, 'adopted_on' => '2026-12-01',
+        'adopted_by' => 'Community Council', 'accepted_on' => '2026-12-01', 'in_effect_from' => '2026-12-01', 'note' => 'Decision 1']);
+    $version->save();
+
+    $this->patch('/policies/doc-pet-policy', ['title' => 'Pets at Bend', 'description' => 'New text', 'signed_by' => 'everyone'])
+        ->assertSessionHasErrors('signed_by');
+    $this->patch('/policies/doc-pet-policy', ['title' => 'Pets at Bend', 'description' => 'New text', 'signed_by' => 'nobody'])
+        ->assertSessionHasNoErrors();
+
+    expect($policy->fresh()->signed_by)->toBe('nobody')->and($policy->fresh()->title)->toBe('Pets at Bend');
+});
+
+it('lists the policies with the same number of queries however many versions they have (#178)', function () {
+    $this->actingAs(policy_user('finance-team'));
+    $count = function () {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->get('/policies')->assertOk();
+
+        return count(DB::getQueryLog());
+    };
+    foreach (['a', 'b', 'c'] as $i => $name) {
+        Policy::create(['key' => "doc-{$name}", 'kind' => Policy::DOCUMENT, 'title' => "Doc {$name}", 'description' => '', 'signed_by' => 'nobody']);
+    }
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '6']);
+    $count(); // the first request also fills caches
+    $few = $count();
+
+    PolicyFixture::accept('work-contributions', ['wh.period_months' => '6']);
+    PolicyFixture::accept('work-contributions', ['wh.period_months' => '6'], '2030-01-01');
+    PolicyFixture::draft('bms-application', ['core.leaving_user_months' => '7'], '2031-01-01');
+
+    expect($count())->toBe($few);
+});

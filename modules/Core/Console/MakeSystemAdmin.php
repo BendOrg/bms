@@ -24,8 +24,10 @@ class MakeSystemAdmin extends Command
     {
         $email = Str::lower(trim((string) $this->argument('email')));
 
-        $contact = Contact::current()->whereRaw('LOWER(email) = ?', [$email])->where('login', '!=', LoginKind::None->value)->first()
-            ?? Contact::current()->whereRaw('LOWER(email) = ?', [$email])->first();
+        // The log-in with this email, through the index on login_email, else any contact with it, for the
+        // message. The columns compare without regard to case (#163).
+        $contact = Contact::current()->where('login_email', $email)->first()
+            ?? Contact::current()->where('email', $email)->first();
         if ($contact === null) {
             $this->error("No contact has the email {$email}.");
 

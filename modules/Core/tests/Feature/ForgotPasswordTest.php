@@ -5,6 +5,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Queue;
 use Modules\Core\Logins\SendForgotLink;
 use Modules\Core\Mail\PasswordLink;
@@ -255,4 +256,15 @@ it('shows the answer on the forgot page even without a referrer', function () {
 
     $this->post('/password/forgot', ['email' => 'nobody@example.test'])
         ->assertRedirect('/password/forgot')->assertSessionHas('status', FORGOT_ANSWER);
+});
+
+it('refuses a link for a log-in switched off since it was sent (#163)', function () {
+    $login = Contact::factory()->create(['password' => null, 'password_set_at' => null]);
+    $token = Password::broker()->createToken($login);
+    $login->active = false;
+    $login->save();
+
+    $this->post('/password/set', ['token' => $token, 'email' => $login->email, 'password' => 'a-long-enough-pass', 'password_confirmation' => 'a-long-enough-pass'])
+        ->assertSessionHasErrors('email');
+    expect($login->fresh()->password)->toBeNull();
 });

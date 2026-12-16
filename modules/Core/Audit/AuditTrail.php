@@ -71,6 +71,12 @@ class AuditTrail
      * the contact it belongs to: the summary and the before/after values show it as {slot}. A
      * {contact:ID} token in the summary becomes a slot holding that contact's name at the time.
      *
+     * Every other brace in the summary is text (#173): a {slot} the caller did not give in $personal
+     * (the actor's own slots among them) and a {contact:ID} of no contact become (slot) and
+     * (contact:ID), so text that reached the summary without freeText() can neither show someone's
+     * address nor stop the write. Typed text still goes through freeText(): a {contact:ID} of a real
+     * contact cannot be told from one the code wrote.
+     *
      * @param  array<array-key, mixed>|null  $before
      * @param  array<array-key, mixed>|null  $after
      * @param  array<string, array{contact: ?int, value: string}>  $personal
@@ -96,10 +102,21 @@ class AuditTrail
         }
 
         $summary = Str::limit($summary, 255, '');
-        preg_match_all('/\{contact:(\d{1,19})\}/', $summary, $tokens);
-        foreach (array_unique($tokens[1]) as $id) {
-            $personal["contact:{$id}"] = ['contact' => (int) $id, 'value' => self::contactName((int) $id, $subject, $actor)];
-        }
+        $given = $personal;
+        $summary = preg_replace_callback('/\{([^{}]*)\}/', function (array $m) use (&$personal, $given, $subject, $actor): string {
+            if (preg_match('/^contact:(\d{1,19})$/', $m[1], $id) === 1) {
+                $name = self::contactName((int) $id[1], $subject, $actor);
+                if ($name !== null) {
+                    $personal[$m[1]] = ['contact' => (int) $id[1], 'value' => $name];
+
+                    return $m[0];
+                }
+            } elseif (array_key_exists($m[1], $given)) {
+                return $m[0];
+            }
+
+            return '('.$m[1].')';
+        }, $summary);
 
         // The name and email the person acted under, so a later rename does not rewrite who
         // acted. getOriginal, because when someone renames themselves the logged-in contact is
@@ -212,7 +229,7 @@ class AuditTrail
      * organisation, otherwise first and last name. The subject or actor being saved is asked for
      * its original, as the database may already hold the new name.
      */
-    private static function contactName(int $id, ?Model $subject, mixed $actor): string
+    private static function contactName(int $id, ?Model $subject, mixed $actor): ?string
     {
         $model = match (true) {
             $subject instanceof Contact && (int) $subject->getKey() === $id => $subject,
@@ -227,7 +244,7 @@ class AuditTrail
             $names = (object) ['first_name' => $model->getAttribute('first_name'), 'last_name' => $model->getAttribute('last_name'), 'organisation_name' => $model->getAttribute('organisation_name')];
         }
         if ($names === null) {
-            throw new InvalidArgumentException("The audit summary names contact {$id}, which does not exist.");
+            return null;
         }
         $organisation = trim((string) $names->organisation_name);
         $name = $organisation !== '' ? $organisation : trim($names->first_name.' '.$names->last_name);

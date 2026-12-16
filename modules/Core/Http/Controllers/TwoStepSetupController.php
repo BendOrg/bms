@@ -4,7 +4,9 @@ namespace Modules\Core\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use DomainException;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Http\Middleware\RequireTwoStep;
 use Modules\Core\Logins\Reauthenticate;
@@ -22,7 +24,7 @@ class TwoStepSetupController extends Controller
 {
     private const NO_STORE = 'no-store, private';
 
-    public function show(Request $request, Authenticator $authenticator)
+    public function show(Request $request, Authenticator $authenticator): RedirectResponse|Response
     {
         $user = $request->user();
         if (TwoStepLogin::currentFor($user) !== null) {
@@ -41,7 +43,7 @@ class TwoStepSetupController extends Controller
         ])->header('Cache-Control', self::NO_STORE);
     }
 
-    public function store(Request $request, SetUpTwoStep $setUp, Reauthenticate $reauthenticate)
+    public function store(Request $request, SetUpTwoStep $setUp, Reauthenticate $reauthenticate): RedirectResponse
     {
         $data = $request->validate(['code' => ['required', 'string', 'max:20']]);
         $secret = $request->session()->get('two_step.new_secret');
@@ -71,7 +73,7 @@ class TwoStepSetupController extends Controller
         return redirect('/me/two-step/codes');
     }
 
-    public function codes(Request $request)
+    public function codes(Request $request): RedirectResponse|Response
     {
         $codes = $request->session()->get('two_step.codes');
         if (! is_array($codes) || $codes === []) {
@@ -81,7 +83,7 @@ class TwoStepSetupController extends Controller
         return response()->view('core::two-step.codes', ['codes' => $codes])->header('Cache-Control', self::NO_STORE);
     }
 
-    public function renew(Request $request, RecoveryCodes $recoveryCodes)
+    public function renew(Request $request, RecoveryCodes $recoveryCodes): RedirectResponse
     {
         $data = $request->validate(['code' => ['required', 'string', 'max:20']]);
         $login = TwoStepLogin::currentFor($request->user());

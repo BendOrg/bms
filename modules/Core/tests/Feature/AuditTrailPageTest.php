@@ -5,7 +5,6 @@ use Illuminate\Support\Facades\DB;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Audit\ChainCheck;
 use Modules\Core\Audit\ChainResult;
-use Modules\Core\Http\Controllers\AuditTrailController;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 
@@ -112,10 +111,10 @@ it('guards CSV values that start with a tab or carriage return', function () {
 
 it('says "1 entry" for a single entry and names the end of the trail for a head break', function () {
     $chain = new ChainResult(true, null, null, 1, str_repeat('a', 64));
-    expect(AuditTrailController::chainLine($chain))->toStartWith('Chain intact (1 entry, latest');
+    expect($chain->line())->toStartWith('Chain intact (1 entry, latest');
 
     $broken = new ChainResult(false, null, 'head', 3, null);
-    expect(AuditTrailController::chainLine($broken))->toStartWith('Chain broken at the end of the trail: ')->not->toContain('?');
+    expect($broken->line())->toStartWith('Chain broken at the end of the trail: ')->not->toContain('?');
 });
 
 it('keeps the CSV rows within the chain the stated fingerprint covers', function () {
