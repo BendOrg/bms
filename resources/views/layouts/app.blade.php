@@ -23,8 +23,8 @@
                 </a>
                 <div id="site-nav" class="max-md:hidden max-md:w-full max-md:flex-col max-md:gap-3 max-md:pb-2 max-md:target:flex max-md:data-open:flex md:contents">
                 <nav class="flex flex-1 flex-wrap gap-1 max-md:flex-col" aria-label="Pages">
-                    {{-- Core and the modules add the entries from their service providers (Modules\Core\Pages\Menu). --}}
-                    @foreach (app(\Modules\Core\Pages\Menu::class)->entries(auth()->user(), request()->route()?->getName()) as $entry)
+                    {{-- Core and the modules add the entries from their service providers (Modules\Core\Pages\Menu); LayoutComposer hands them over. --}}
+                    @foreach ($menuEntries as $entry)
                         @if ($entry['kind'] === 'fold')
                             <x-nav-menu :label="$entry['label']" :items="$entry['items']" :current="$entry['current']" :badge="$entry['badge']" :badge-label="$entry['badgeLabel']" />
                         @else
@@ -33,7 +33,7 @@
                     @endforeach
                 </nav>
                 <div class="flex items-center gap-3 text-sm">
-                    <span>{{ auth()->user()->name }}@if (auth()->user()->login !== \Modules\Core\Access\LoginKind::User) <span>({{ auth()->user()->login->label() }})</span>@endif</span>
+                    <span>{{ auth()->user()->name }}@if ($loginKindLabel !== null) <span>({{ $loginKindLabel }})</span>@endif</span>
                     <form method="POST" action="{{ route('core.logout', [], false) }}">
                         @csrf
                         <button type="submit" class="cursor-pointer rounded-lg border border-white/70 px-2.5 py-1 text-white hover:bg-bend-orange-dark">Log out</button>
@@ -46,15 +46,13 @@
     </header>
 
     <main id="main" tabindex="-1" class="focus:outline-none mx-auto w-full max-w-[1180px] flex-1 px-4 py-6 sm:px-6">
-        @php $onAdminPage = auth()->check() && app(\Modules\Core\Pages\Menu::class)->isOnPageOf('admin', request()); @endphp
-        {{-- Every Admin page warns the system admins while they are only one, so that nobody is locked out. --}}
-        @if ($onAdminPage && auth()->user()->isSystemAdmin()
-            && \Modules\Core\Logins\LastSystemAdmin::count() === 1)
+        {{-- Every Admin page warns the system admins while they are only one, so that nobody is locked out (LayoutComposer). --}}
+        @if ($onlyOneSystemAdmin)
             <x-flash warn role="alert">BMS has only one system admin. Make a second one so that nobody is locked out.</x-flash>
         @endif
         {{-- And everyone on an Admin page while the nightly backup is overdue (#236). --}}
-        @if ($onAdminPage && \Modules\Core\Console\BackupOverdue::check())
-            <x-flash warn role="alert">No backup has succeeded in the last {{ \Modules\Core\Console\BackupOverdue::hours() }} hours. Check the operations mail and <code>storage/logs/laravel.log</code> on the server (docs/operations.md, Backups).</x-flash>
+        @if ($backupOverdueHours !== null)
+            <x-flash warn role="alert">No backup has succeeded in the last {{ $backupOverdueHours }} hours. Check the operations mail and <code>storage/logs/laravel.log</code> on the server (docs/operations.md, Backups).</x-flash>
         @endif
         {{-- Optional page slots (#216): a breadcrumb above the heading; `heading` with `actions` draws the
              page heading with the page's buttons beside it. Pages that draw their own heading leave them out. --}}

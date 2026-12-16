@@ -1,10 +1,7 @@
 @extends('layouts.app')
 @section('title', $policy->title.', version '.$version->number)
 @section('content')
-    @php
-        $badge = $version->status === 'accepted' ? 'signed' : ($version->status === 'draft' ? 'warn' : 'muted');
-        $failed = $errors->any();
-    @endphp
+    @php($failed = $errors->any())
     <p class="text-sm text-bend-soft"><a href="{{ route('core.policies.index', [], false) }}">Policies</a> › <a href="{{ route('core.policies.show', $policy->key, false) }}">{{ $policy->title }}</a> › Version {{ $version->number }}</p>
     <x-page-heading>{{ $policy->title }}, version {{ $version->number }}</x-page-heading>
     @if (session('status'))
@@ -15,15 +12,15 @@
     @endif
 
     <x-card :tone="$version->status === 'accepted' ? 'leaf' : 'amber'" class="mb-4">
-        <p><x-badge :kind="$badge">{{ ucfirst($version->status) }}</x-badge>
+        <p><x-badge :kind="$statusBadge">{{ ucfirst($version->status) }}</x-badge>
             @if ($version->accepted_on) on @date($version->accepted_on)@endif</p>
         @if ($version->status_reason)<p class="mt-1 text-sm">Reason: {{ $version->status_reason }}</p>@endif
         <dl class="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
             <dt class="text-bend-soft">Adopted</dt><dd>@date($version->adopted_on) by {{ $version->adopted_by }}</dd>
             <dt class="text-bend-soft">In effect from</dt><dd>@date($version->in_effect_from)</dd>
             <dt class="text-bend-soft">Decision</dt><dd>{{ $version->note }}</dd>
-            <dt class="text-bend-soft">Entered by</dt><dd>{{ $people[$version->created_by]->name ?? 'Not recorded' }}</dd>
-            <dt class="text-bend-soft">Reviewed by</dt><dd>{{ $people[$version->reviewed_by]->name ?? 'Not reviewed' }}</dd>
+            <dt class="text-bend-soft">Entered by</dt><dd>{{ $enteredBy ?? 'Not recorded' }}</dd>
+            <dt class="text-bend-soft">Reviewed by</dt><dd>{{ $reviewedBy ?? 'Not reviewed' }}</dd>
             @if ($version->file_path)
                 <dt class="text-bend-soft">File</dt><dd><a href="{{ route('core.policies.versions.file', ['key' => $policy->key, 'number' => $version->number], false) }}">Download the PDF</a></dd>
             @endif

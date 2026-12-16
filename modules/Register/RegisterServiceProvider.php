@@ -5,6 +5,7 @@ namespace Modules\Register;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Modules\Core\Access\AbilityDefinition;
@@ -27,6 +28,7 @@ use Modules\Register\Database\Factories\CarerStates;
 use Modules\Register\Http\Controllers\StayController;
 use Modules\Register\Http\Middleware\WelcomeFirst;
 use Modules\Register\Models\OwnerChange;
+use Modules\Register\Pages\LoginPanelComposer;
 use Modules\Register\Privacy\RegisterPersonalData;
 use Modules\Register\Register\GroupMemberships;
 use Modules\Register\Register\MoveInChecks;
@@ -125,6 +127,8 @@ class RegisterServiceProvider extends ServiceProvider
         $this->app->make(DemoSeeders::class)->add(RegisterSeeder::class);
 
         $this->menu($this->app->make(Menu::class));
+        // The log-in panel's facts come from a view composer, not from the view (#220).
+        View::composer('register::contacts._login', LoginPanelComposer::class);
 
         // Someone who has not yet checked their details sees the welcome first; after Core's own web middleware.
         $this->app->make(HttpKernel::class)->appendMiddlewareToGroup('web', WelcomeFirst::class);

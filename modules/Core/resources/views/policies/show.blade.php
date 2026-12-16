@@ -16,8 +16,8 @@
         @else
             <x-badge kind="warn">no version in force</x-badge>
         @endif
-        @if ($policy->signed_by !== 'nobody')
-            Signed by {{ ['everyone' => 'every resident and carer', 'invoice_recipients' => 'the person who receives the household\'s bills'][$policy->signed_by] }}.
+        @if ($policy->signedByPhrase() !== null)
+            Signed by {{ $policy->signedByPhrase() }}.
         @endif
     </p>
 
@@ -27,14 +27,14 @@
         @php($editFailed = $errors->any() && old('form') === 'edit')
         <x-collapsible-section tone="teal" id="edit-policy" :open="$editFailed">
             <x-slot:heading>Edit</x-slot:heading>
-            <form method="POST" action="{{ route('core.policies.show', $policy->key, false) }}" @if ($editFailed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
+            <form method="POST" action="{{ route('core.policies.update', $policy->key, false) }}" @if ($editFailed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
                 @csrf @method('PATCH')
                 <input type="hidden" name="form" value="edit">
                 <x-field name="title" label="Title" required maxlength="80" full :value="$editFailed ? old('title') : $policy->title" :error="$editFailed ? $errors->first('title') : null" :old="false" />
                 <x-field name="description" type="textarea" label="Description" maxlength="1000" rows="3" full :error="$editFailed ? $errors->first('description') : null" :old="false">{{ $editFailed ? old('description') : $policy->description }}</x-field>
                 @php($signedNow = $editFailed ? old('signed_by') : $policy->signed_by)
                     <x-field name="signed_by" type="select" label="Who signs it" :error="$editFailed ? $errors->first('signed_by') : null">
-                        @foreach (['nobody' => 'Nobody signs it', 'everyone' => 'Every resident and carer', 'invoice_recipients' => 'The person who receives a household\'s bills'] as $value => $label)
+                        @foreach ($signedByChoices as $value => $label)
                             <option value="{{ $value }}" @selected($signedNow === $value)>{{ $label }}</option>
                         @endforeach
                     </x-field>

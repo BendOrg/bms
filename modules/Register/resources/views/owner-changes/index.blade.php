@@ -21,7 +21,7 @@
                         <td>{{ $change->owner->name }}</td>
                         <td>{{ \Modules\Register\Models\OwnerChange::KINDS[$change->kind] ?? $change->kind }}</td>
                         <td>{{ $change->person?->name }}@if ($change->household) Household {{ $change->household->label }}@endif</td>
-                        <td>{{ \Modules\Register\Models\Occupancy::ROLES[$change->occupancy?->role] ?? '' }}</td>
+                        <td>{{ $change->occupancy?->roleLabel() ?? '' }}</td>
                         <td>
                             @if ((int) $change->owner_contact_id === (int) auth()->id())
                                 <span class="text-sm text-bend-soft">Another officer checks this</span>
@@ -52,7 +52,7 @@
                         <td>{{ $change->owner->name }}</td>
                         <td>{{ \Modules\Register\Models\OwnerChange::KINDS[$change->kind] ?? $change->kind }}</td>
                         <td>{{ $change->person?->name }}@if ($change->household) Household {{ $change->household->label }}@endif</td>
-                        <td>{{ \Modules\Register\Models\Occupancy::ROLES[$change->occupancy?->role] ?? '' }}</td>
+                        <td>{{ $change->occupancy?->roleLabel() ?? '' }}</td>
                         <td>Checked by {{ $change->checker?->name }} on @datetime($change->checked_at)</td>
                     </tr>
                 @endforeach

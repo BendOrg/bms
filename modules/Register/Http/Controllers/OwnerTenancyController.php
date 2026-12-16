@@ -350,6 +350,7 @@ class OwnerTenancyController extends Controller
             'person' => $person === null ? null : ['name' => $person->name, 'address' => $person->address_for_service],
             'input' => $input,
             'formErrors' => $errors,
+            'roles' => Occupancy::roleChoices(self::OWNER_ROLES),
             'agencies' => app(Agencies::class)->list(),
             'settingError' => $settingError,
             'today' => $this->moves->today(),

@@ -50,11 +50,11 @@
 
             <x-field label="How they will live here" type="select" name="role" required full :error="null">
                 <option value="">Choose a role</option>
-                @foreach (\Modules\Register\Http\Controllers\OwnerTenancyController::OWNER_ROLES as $role)
-                    <option value="{{ $role }}" @selected(($input['role'] ?? '') === $role)>{{ \Modules\Register\Models\Occupancy::ROLES[$role] }}</option>
+                @foreach ($roles as $role => $roleLabel)
+                    <option value="{{ $role }}" @selected(($input['role'] ?? '') === $role)>{{ $roleLabel }}</option>
                 @endforeach
             </x-field>
-            @pageSlot('register.owner-move-in.roles', ['roles' => \Modules\Register\Http\Controllers\OwnerTenancyController::OWNER_ROLES, 'movedIn' => $input['moved_in'] ?? $today])
+            @pageSlot('register.owner-move-in.roles', ['roles' => array_keys($roles), 'movedIn' => $input['moved_in'] ?? $today])
 
             <div class="flex flex-wrap gap-2">
                 <x-field label="Moving-in date" type="date" name="moved_in" required :value="$input['moved_in'] ?? $today" :max="$latest" :error="null" :old="false" />

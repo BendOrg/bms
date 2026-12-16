@@ -57,7 +57,7 @@
             :summary="$livingNow === 0 ? 'nobody living here' : $livingNow.' living here'">
         <x-slot:heading>Household {{ $household->label }}</x-slot:heading>
         <x-card :tone="$tone">
-            @include('register::lots._household', ['household' => $household])
+            @include('register::lots._household', ['household' => $household, 'card' => $cards[$household->id]])
         </x-card>
         </x-collapsible-section>
     @endforeach

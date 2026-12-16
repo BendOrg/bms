@@ -7,6 +7,6 @@
     @elseif ($ownerMayEdit[$agency->id] ?? false)
         @include('register::partials.agency-edit-dialog', ['id' => $id, 'action' => route('register.my-lots.agencies.update', ['lot' => $lot->id, 'contact' => $agency->id], false), 'agency' => $agency])
     @else
-        <span class="text-sm text-bend-soft">{{ \Modules\Register\Http\Controllers\AgencyController::OTHER_LOTS }}</span>
+        <span class="text-sm text-bend-soft">{{ $otherLotsNote }}</span>
     @endif
 @endif

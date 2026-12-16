@@ -3,8 +3,8 @@
 @php
     $past = $occupancy->moved_out !== null && $occupancy->moved_out->toDateString() <= $today;
     $upcoming = ! $past && $occupancy->moved_in->toDateString() > $today;
-    $role = \Modules\Register\Models\Occupancy::ROLES[$occupancy->role];
-    $officerMore = Gate::allows('edit-register');
+    $role = $occupancy->roleLabel();
+    $officerMore = $officer;
     $ownerMore = $ownerControls && in_array($occupancy->id, $ownerActsOn, true);
 @endphp
 <x-fold-card id="stay-{{ $occupancy->id }}" :muted="$past" :data-past="$past ? 'true' : null">

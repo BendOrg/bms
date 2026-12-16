@@ -53,7 +53,7 @@ class PoliciesController extends Controller
             ];
         }
 
-        return view('core::policies.index', ['rows' => $rows, 'modules' => $this->modules->all()]);
+        return view('core::policies.index', ['rows' => $rows, 'modules' => $this->modules->all(), 'signedByChoices' => PolicyDefinition::SIGNED_BY_CHOICES]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -105,6 +105,7 @@ class PoliciesController extends Controller
             'prefill' => $basis?->values() ?? [],
             'inForce' => $inForce,
             'hasDraft' => $versions->contains('status', PolicyVersion::DRAFT),
+            'signedByChoices' => PolicyDefinition::SIGNED_BY_CHOICES,
             'people' => Contact::query()->whereIn('id', $versions->pluck('created_by')->merge($versions->pluck('reviewed_by'))->filter()->unique())->get()->keyBy('id'),
         ]);
     }

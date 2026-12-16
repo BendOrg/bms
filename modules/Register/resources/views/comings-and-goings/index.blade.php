@@ -34,7 +34,7 @@
                             {{ $stay->contact->name }}
                         @endcan
                     </td>
-                    <td>{{ \Modules\Register\Models\Occupancy::ROLES[$stay->role] ?? $stay->role }}</td>
+                    <td>{{ $stay->roleLabel() }}</td>
                     <td class="whitespace-nowrap">
                         {{ $movement->direction === 'in' ? 'Moved in' : 'Moved out' }} @date($movement->date)
                         {{-- inline-block keeps the row's strike-through off the reason. --}}

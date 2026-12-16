@@ -4,7 +4,7 @@
     $past = ! $owner->hasNotEndedBy($today);
     // One definition of owning on a day (#182): a buyer entered ahead is not an owner yet, the seller still is.
     $current = $owner->isOwningOn($today);
-    $seesOwnerAgent = Gate::allows('view-register') || $ownerControls;
+    $seesOwnerAgent = $history || $ownerControls;
     // An owner sets the agent on their own ownership only, not a co-owner's (#184).
     $changesThisAgent = $changesAgents && (! $ownerControls || (int) $owner->contact_id === (int) auth()->id());
 @endphp

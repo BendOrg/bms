@@ -47,10 +47,6 @@
             <dt class="text-bend-soft">Email</dt><dd>{{ $contact->email ?? 'none' }}</dd>
             <dt class="text-bend-soft">Phone</dt><dd>{{ $contact->phone ?? 'none' }}</dd>
             <dt class="text-bend-soft">Mobile</dt><dd>{{ $contact->mobile ?? 'none' }}</dd>
-            @php
-                // Where at Bend they live now (homes only, not visits), for an empty postal address.
-                $bendHome = \Modules\Register\Models\Occupancy::bendHomesOf([$contact->id])->get($contact->id);
-            @endphp
             <dt class="text-bend-soft">Postal address</dt><dd class="whitespace-pre-line">{{ $contact->address ?? ($bendHome ? 'none, lives at '.$bendHome.' at Bend' : 'none') }}</dd>
             <dt class="text-bend-soft">Address for service</dt><dd class="whitespace-pre-line">{{ $contact->address_for_service ?? ($contact->address ? 'none, the postal address is used' : 'none') }}</dd>
         @endif
@@ -98,7 +94,7 @@
                             Lot {{ $lot->lot_no }}, {{ $occupancy->household->label }}
                         @endcan
                     </td>
-                    <td>{{ \Modules\Register\Models\Occupancy::ROLES[$occupancy->role] }}</td>
+                    <td>{{ $occupancy->roleLabel() }}</td>
                     <td>@date($occupancy->moved_in)</td>
                     <td>{{ $past ? \Modules\Core\Pages\Format::date($occupancy->moved_out) : 'living here' }}</td>
                 </tr>

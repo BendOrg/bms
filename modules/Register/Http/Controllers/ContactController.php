@@ -101,7 +101,9 @@ class ContactController extends Controller
             'carerLinks' => $canEdit ? CarerLink::query()->whereNull('withdrawn_at')->where('contact_id', $contact->id)->with('carer')
                 ->orderByDesc('from')->orderByDesc('id')->get() : collect(),
             'carerChoices' => $canEdit && ! $contact->isOrganisation() ? $this->carerChoices($contact) : collect(),
-            'showContacts' => $isSelf || $isCarer || Gate::allows('view-contacts'),
+            'showContacts' => $showContacts = $isSelf || $isCarer || Gate::allows('view-contacts'),
+            // Where at Bend they live now (homes only, not visits), for an empty postal address.
+            'bendHome' => $showContacts && $contact->address === null ? Occupancy::bendHomesOf([$contact->id])->get($contact->id) : null,
             // The log-in and the notes are for staff.
             'showStaff' => Gate::allows('view-contacts'),
             'removalPanel' => RemovalPanel::for($contact, $viewer),

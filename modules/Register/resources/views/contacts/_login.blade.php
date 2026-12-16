@@ -1,9 +1,5 @@
-{{-- A contact's log-in, its access groups, and its controls, which only a system admin has. The htmx controls swap this panel. --}}
-@php
-    $isAdmin = auth()->user()->isSystemAdmin();
-    $isSelf = $contact->is(auth()->user());
-    $canSeeGroups = auth()->user()->can('view-access-groups');
-@endphp
+{{-- A contact's log-in, its access groups, and its controls, which only a system admin has. The htmx controls swap this panel.
+     LoginPanelComposer adds $isAdmin, $isSelf, $canSeeGroups, $ordinaryLogin and $accessGroupChoices. --}}
 <div id="login-{{ $contact->id }}" class="flex flex-col gap-2 text-sm">
     @if ($contact->isOrganisation())
         <p class="text-bend-soft">An organisation has no log-in: the person behind it logs in as themselves.</p>
@@ -42,13 +38,13 @@
                             <x-button variant="secondary" size="sm">Make a system admin</x-button>
                         </form>
                     @endif
-                    @if ($contact->login !== \Modules\Core\Access\LoginKind::User)
+                    @unless ($ordinaryLogin)
                         <form method="POST" action="{{ route('register.contacts.login.flag', $contact, false) }}" hx-post="{{ route('register.contacts.login.flag', $contact, false) }}" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML" hx-disabled-elt="find button">
                             @csrf
                             <input type="hidden" name="login" value="user">
                             <x-button variant="secondary" size="sm">Make a user</x-button>
                         </form>
-                    @endif
+                    @endunless
                     <form method="POST" action="{{ route('register.contacts.login.flag', $contact, false) }}" hx-post="{{ route('register.contacts.login.flag', $contact, false) }}" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML"
                         hx-confirm="End {{ $contact->name }}'s log-in? They leave every access group." hx-disabled-elt="find button">
                         @csrf
@@ -82,7 +78,7 @@
                 <input type="hidden" name="login" value="user">
                 <fieldset class="flex flex-wrap gap-x-4 gap-y-1">
                     <legend class="mb-1">Access groups for the new log-in</legend>
-                    @foreach (\Modules\Core\Models\AccessGroup::current()->orderBy('name')->get() as $accessGroup)
+                    @foreach ($accessGroupChoices as $accessGroup)
                         <label class="flex items-center gap-1.5"><input type="checkbox" name="groups[]" value="{{ $accessGroup->key }}" @checked(in_array($accessGroup->key, (array) old('groups', []), true))> {{ $accessGroup->name }}</label>
                     @endforeach
                 </fieldset>

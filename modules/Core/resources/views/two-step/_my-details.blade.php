@@ -1,4 +1,4 @@
-@php $twoStep = \Modules\Core\Models\TwoStepLogin::currentFor(auth()->user()); @endphp
+{{-- The person's own two-step log-in; TwoStepComposer adds $twoStep. --}}
 <x-section-heading tone="teal">Two-step log-in</x-section-heading>
 <x-card tone="teal">
     <div class="flex flex-col gap-3 text-sm">
@@ -10,7 +10,7 @@
             <p>On since @dateLong($twoStep->confirmed_at->timezone('Australia/Sydney'))</p>
             <p>{{ $twoStep->codesLeft() }} recovery codes left</p>
             <p>If you lose your phone, ask a system admin to reset it.</p>
-            <form method="POST" action="{{ route('core.me.two-step.codes', [], false) }}" class="flex flex-wrap items-end gap-2">
+            <form method="POST" action="{{ route('core.me.two-step.renew', [], false) }}" class="flex flex-wrap items-end gap-2">
                 @csrf
                 <x-field label="Code from your app, to make new recovery codes" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="20" :old="false" />
                 <x-button variant="secondary" size="sm">Make new recovery codes</x-button>

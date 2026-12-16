@@ -78,7 +78,7 @@
                 @forelse ($homes as $home)
                     <li>
                         <b>Lot {{ $home['occupancy']->household->lot->lot_no }}, {{ $home['occupancy']->household->label }}</b>:
-                        {{ \Modules\Register\Models\Occupancy::ROLES[$home['occupancy']->role] }}
+                        {{ $home['occupancy']->roleLabel() }}
                         @pageSlot('register.me.home', ['occupancy' => $home['occupancy']])
                         @if ($home['occupancy']->expected_until)<span class="block text-sm text-bend-soft">Staying until about @date($home['occupancy']->expected_until)</span>@endif
                         @if ($isSelf && ! $readOnly && ! auth()->user()->isLeavingUser() && $stays->contains('id', $home['occupancy']->id))
@@ -112,8 +112,8 @@
                             @endforeach
                         </x-field>
                         <x-field type="select" label="How are you staying?" name="role" required full>
-                            @foreach (\Modules\Register\Http\Controllers\StayController::ROLES as $role)
-                                <option value="{{ $role }}" @selected(old('role', 'house_sitter') === $role)>{{ \Modules\Register\Models\Occupancy::ROLES[$role] }}</option>
+                            @foreach ($stayRoles as $role => $roleLabel)
+                                <option value="{{ $role }}" @selected(old('role', 'house_sitter') === $role)>{{ $roleLabel }}</option>
                             @endforeach
                         </x-field>
                         <x-field type="date" label="Until about" name="expected_until" required full />

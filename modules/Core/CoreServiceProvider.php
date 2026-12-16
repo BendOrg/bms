@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Modules\Core\Access\Abilities;
@@ -46,10 +47,12 @@ use Modules\Core\Models\IpBlock;
 use Modules\Core\Modules\DemoSeeders;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Pages\Format;
+use Modules\Core\Pages\LayoutComposer;
 use Modules\Core\Pages\Menu;
 use Modules\Core\Pages\MenuItem;
 use Modules\Core\Pages\PageSlots;
 use Modules\Core\Pages\StopPages;
+use Modules\Core\Pages\TwoStepComposer;
 use Modules\Core\Policies\PolicyDefinition;
 use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Privacy\CorePersonalData;
@@ -137,6 +140,10 @@ class CoreServiceProvider extends ServiceProvider
 
             return $user->isSystemAdmin() || in_array($ability, app(Access::class)->abilitiesOf($user), true);
         });
+        // The layout's and the two-step partials' facts come from view composers, not from the views (#220).
+        View::composer('layouts.app', LayoutComposer::class);
+        View::composer('core::two-step._status', TwoStepComposer::class.'@status');
+        View::composer('core::two-step._my-details', TwoStepComposer::class.'@mine');
         Blade::if('module', fn (string $key) => app(ModuleRegistry::class)->isOn($key));
         // @pageSlot('slot.name', [context]): what the switched-on modules add to the page here (PageSlots).
         Blade::directive('pageSlot', fn (string $expression) => '<?php echo app(\\'.PageSlots::class.'::class)->render('.$expression.'); ?>');
