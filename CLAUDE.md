@@ -46,7 +46,7 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 6. **Secrets.** Never commit `.env` or credentials. Deployment (FTP) secrets live only in GitHub environment secrets.
 7. **Residents never see accounting detail** such as Xero account codes.
 8. **Access.** Code checks abilities only and never names an access group. Only a system admin sets the log-in flag (the leavers job may set `leaving_user`, and a confirmed data removal ends the log-in as BMS). Nobody changes their own log-in or group memberships. The auditor reads and never changes: the Auditors group holds no ability that changes anything.
-9. **Save audited models through model instances.** A bulk `query()->update()` skips the audit trail.
+9. **Save audited models through model instances.** A bulk `query()->update()` skips the audit trail, so an audited model's query refuses bulk writes, and a save with the events off (`saveQuietly`, `withoutEvents`) throws (`RefusesBulkWrites`). Raw `DB::table()` writes are for the few files listed in `tests/Unit/Architecture/RulesTest.php`.
 10. **Every record a module adds uses `RecordsAudit` and is withdrawn**, never edited or deleted, unless a ruling says otherwise.
 11. **Seeders live in `modules/<Name>/Seeders/`** (namespace `Modules\<Name>\Seeders`), and every seeder refuses production.
 12. **Never call `env()` outside `config/` files.** The server caches config, and `env()` then returns nothing.

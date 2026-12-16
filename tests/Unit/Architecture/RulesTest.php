@@ -7,6 +7,7 @@
  */
 
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Models\Concerns\RefusesBulkWrites;
 use Tests\Support\SourceScan;
 
 /** Folders of our own PHP outside config/ (which alone may call env()). */
@@ -156,6 +157,9 @@ it('audits every model', function () {
         $models[] = $class;
         if (! in_array(RecordsAudit::class, class_uses_recursive($class), true) && ! in_array($class, NOT_AUDITED_MODELS, true)) {
             $missing[] = $class;
+        }
+        if (! in_array(RefusesBulkWrites::class, class_uses_recursive($class), true)) {
+            $missing[] = "{$class} (RefusesBulkWrites)";
         }
     }
 
