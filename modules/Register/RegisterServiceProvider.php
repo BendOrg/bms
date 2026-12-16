@@ -34,7 +34,10 @@ class RegisterServiceProvider extends ServiceProvider
     {
         // What Register adds to Core's contact: its group memberships, and the factory's carer states.
         Contact::resolveRelationUsing('memberships', GroupMemberships::relation(...));
-        CarerStates::register();
+        // The factories are development-only (autoload-dev); a release has neither them nor ContactFactory (#240).
+        if (class_exists(CarerStates::class)) {
+            CarerStates::register();
+        }
 
         RegisterAbilities::register($this->app->make(AbilityRegistry::class));
         $this->app->make(PersonalDataRegistry::class)->add(new RegisterPersonalData);
