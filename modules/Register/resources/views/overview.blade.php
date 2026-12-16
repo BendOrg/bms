@@ -23,7 +23,7 @@
     <form method="GET" action="/register" class="mb-4 flex flex-wrap items-center gap-2" role="search">
         <input type="search" name="q" value="{{ $search }}" placeholder="Search a name, lot or household" aria-label="Search a name, lot or household"
             class="min-w-60 flex-1 rounded-lg border border-bend-field bg-white px-3 py-1.5 text-base"
-            hx-get="/register/search" hx-trigger="input changed delay:250ms, search" hx-target="#lot-rows" hx-swap="innerHTML">
+            hx-get="/register/search" hx-trigger="input changed delay:400ms, search" hx-target="#lot-rows" hx-swap="innerHTML">
         <x-button>Search</x-button>
         @can('view-contacts')
             <a href="/register/residents.csv" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Download (CSV)</a>

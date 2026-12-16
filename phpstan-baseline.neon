@@ -1291,12 +1291,6 @@ parameters:
 			path: modules/Register/Register/Agencies.php
 
 		-
-			message: '#^Method Modules\\Register\\Register\\LotOverview\:\:rows\(\) should return Illuminate\\Support\\Collection\<int, array\{lot\: Modules\\Register\\Models\\Lot, owners\: Illuminate\\Support\\Collection, households\: Illuminate\\Support\\Collection\<int, array\{household\: Modules\\Register\\Models\\Household, residents\: Illuminate\\Support\\Collection, agreement\: bool\}\>, agreements_signed\: int\}\> but returns Illuminate\\Support\\Collection\<int, array\{lot\: Modules\\Register\\Models\\Lot, owners\: Illuminate\\Support\\Collection\<\(int\|string\), mixed\>, households\: Illuminate\\Support\\Collection\<int, array\{household\: Modules\\Register\\Models\\Household, residents\: Illuminate\\Support\\Collection\<\(int\|string\), mixed\>, agreement\: bool\}\>, agreements_signed\: int\}\>\.$#'
-			identifier: return.type
-			count: 2
-			path: modules/Register/Register/LotOverview.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Collection\<int, Modules\\Core\\Models\\Contact\>\|Modules\\Core\\Models\\Contact\:\:\$name\.$#'
 			identifier: property.notFound
 			count: 1

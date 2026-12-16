@@ -29,11 +29,7 @@ class OverviewController extends Controller
         $on = now()->timezone('Australia/Sydney');
         $search = trim((string) $request->query('q'));
 
-        return view('register::overview', [
-            'rows' => $this->overview->rows($on, $search),
-            'tiles' => $this->overview->tiles($on),
-            'search' => $search,
-        ]);
+        return view('register::overview', [...$this->overview->page($on, $search), 'search' => $search]);
     }
 
     /** The htmx search: just the table rows. */
