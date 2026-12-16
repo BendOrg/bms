@@ -136,7 +136,18 @@ If the cron job stopped part way (the host killed it, for example), the request 
 
 ## Backups
 
-The app saves a gzipped dump of the whole database every night at 03:30 (`php artisan bms:backup`, run by Laravel's scheduler). Each backup is `<app root>/storage/backups/bms-YYYYMMDD-HHMMSS.sql.gz`, readable only by the cPanel user. Backups older than 30 days (`backup_keep_days`) are deleted by the same command. Each run, and each failure, writes an audit entry.
+The app saves a backup every night at 03:30 (`php artisan bms:backup`, run by Laravel's scheduler), and every deploy takes one just before it migrates (see "What a deploy does"). Each backup is two files in `<app root>/storage/backups/`, readable only by the cPanel user:
+
+- `bms-YYYYMMDD-HHMMSS.sql.gz`, a gzipped dump of the database. The transient tables (`sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `password_reset_tokens`; the list is `backup_structure_only_tables` in `config/bms.php`) are in it with their structure only, never their rows: sessions can hold a two-step secret for a few minutes, reset tokens are live links, and the rest is rebuilt by itself. A restored site therefore logs everyone out.
+- `bms-YYYYMMDD-HHMMSS-files.tar.gz`, a tar of `storage/app/private`: the adopted policy PDFs, the scanned paper sheets and the board photos. Restore it with the dump that has the same time, or rows will point at files that are not there.
+
+Backups older than 30 days (`backup_keep_days`) are deleted by the same command. Each run, and each failure, writes an audit entry. A failure's entry says only what went wrong in general terms (for example `mysqldump exited with code 2`); the program's own message, which can name the database user and host, goes to `storage/logs/laravel.log`.
+
+CI checks the backup on every pull request: `scripts/test-backup-restore.sh` backs up a seeded database with the real `mariadb-dump`, restores it into a second database, compares the two, and runs `bms:audit-check` on the copy. In Sail run it with `DB_HOST=mariadb DB_USERNAME=sail DB_PASSWORD=password DB_DATABASE=testing_<name> bash scripts/test-backup-restore.sh` inside the container.
+
+### What the backups do not hold: `.env` and `APP_KEY`
+
+`.env` is not in any backup, and it must not be: it holds the database and mail passwords and `APP_KEY`. Without `APP_KEY` a restored database is of little use, because every two-step log-in secret is encrypted with it (see the warning in "Setting up a new environment"). So keep a copy of each environment's whole `.env`, `APP_KEY` included, in the committee's password manager, as a secure note per environment, and update it whenever `.env` changes on the server. Never put `.env` or `APP_KEY` in the off-site copies below, in email or in the repository.
 
 ### The scheduler cron job
 
@@ -170,7 +181,31 @@ Backups keep removed data until they age out. A person removed today is still in
 
 ### Copy backups off the server
 
-A backup on the same server does not help if the server is lost. Copy `storage/backups/` somewhere else regularly: for example, download the folder over FTP or SFTP once a month, and keep the copies somewhere only the committee can reach. Backups hold real personal data on production, so treat them like the database itself.
+A backup on the same server does not help if the server or the hosting account is lost. Production's backups go off the server every day, encrypted, by a pull from a machine the committee controls (a small always-on computer or a NAS at Bend, say). A pull means the web server holds no credentials for anywhere else, so a break-in on the host cannot reach or delete the off-site copies.
+
+Set it up once:
+
+1. Pick the machine. It needs to run a daily scheduled job, `sftp` (or `lftp` or `curl` for FTPS) and [`age`](https://age-encryption.org) for encryption.
+2. Give it read access to `<app root>/storage/backups/` and nothing else. Either add its fixed public IP address to the host's SSH allow-list and give it its own SSH key, or create a separate FTP account in cPanel restricted to `bms-production.bend.org.au/storage/backups`. Keep the key or the FTP password on that machine and in the password manager, nowhere else.
+3. Make an encryption key pair with `age-keygen -o bms-backup.key`. Put the private key (`bms-backup.key`) in the password manager and delete it from the machine; keep only the public key (the `age1...` line) there. The machine can then encrypt but not read the copies, so losing the machine does not expose them.
+4. Schedule a daily job for after 03:30 (05:00, say) that downloads the newest `bms-*.sql.gz` and `bms-*-files.tar.gz`, encrypts each with `age -r <public key> -o <name>.age <name>`, deletes the unencrypted download, and deletes `.age` files older than 30 days, so that removed people age out of the copies as they do on the server (see "Removing a person's data"). Have the job report a failure to someone (an email from the machine, for example); a copy that silently stopped a month ago is the usual way backups fail.
+5. Once a month, check that the newest `.age` files are from last night and that one of them decrypts (`age -d -i bms-backup.key`, with the key from the password manager).
+
+Staging holds made-up data only and needs no off-site copy.
+
+### Restore drill on staging
+
+Do one restore on staging before go-live, and again after any change to the backup or the database layout, and write down how it went. On the staging server, over SSH (`APP_ROOT=~/bms-staging.bend.org.au`, `PHP=/usr/local/bin/ea-php83`):
+
+1. Note the time. Run `$PHP current/artisan bms:backup` and note the two file names it prints.
+2. Make a visible change, for example add a made-up contact, so you can tell the restore worked.
+3. `$PHP current/artisan down`.
+4. Restore the dump as in "Restoring a backup" below, into the staging database, and unpack the files over the old ones: `tar -xzf storage/backups/bms-<time>-files.tar.gz -C "$APP_ROOT/storage/app"`.
+5. `$PHP current/artisan bms:audit-check` must say the chain is intact. Then `$PHP current/artisan up`.
+6. Log in (everyone has to, the sessions were not in the backup), check that the made-up contact from step 2 is gone, and open a policy PDF and a paper-sheet scan.
+7. Record the date, who did it, the backup's name, how long it took and anything that went wrong, in the issue for the drill or in the committee's notes. Fix this document where it was wrong.
+
+Then do the same with an off-site copy: decrypt it on your own machine, upload it to staging, and restore that, so that the whole way back has been walked once.
 
 ### Restoring a backup
 
@@ -180,7 +215,7 @@ Put the database in a known state first (an empty database, or the one you mean 
 gunzip -c bms-YYYYMMDD-HHMMSS.sql.gz | mysql --defaults-extra-file=/path/to/my.cnf <database name>
 ```
 
-`my.cnf` is a private file (chmod 600) with a `[client]` section holding `user=`, `password=` and `host=`, so the password stays out of the shell history and the process list. Delete it afterwards. Check the audit trail with `php artisan bms:audit-check` after a restore.
+`my.cnf` is a private file (chmod 600) with a `[client]` section holding `user=`, `password=` and `host=`, so the password stays out of the shell history and the process list. Delete it afterwards. Then unpack the files tar with the same time into `storage/app` (`tar -xzf bms-YYYYMMDD-HHMMSS-files.tar.gz -C <app root>/storage/app`), which recreates `storage/app/private`. Check the audit trail with `php artisan bms:audit-check` after a restore. On a new server, `.env` comes from the password manager; its `APP_KEY` must be the one the backup was made under.
 
 ## Resetting staging data
 

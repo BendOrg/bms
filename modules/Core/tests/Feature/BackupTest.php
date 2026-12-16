@@ -3,6 +3,7 @@
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Modules\Core\Models\AuditEntry;
 
 uses(RefreshDatabase::class);
@@ -14,7 +15,7 @@ function backupSandbox(string $mysqldumpBody): array
     $script = $dir.'/fake-mysqldump';
     file_put_contents($script, "#!/bin/sh\n".$mysqldumpBody);
     chmod($script, 0755);
-    config(['bms.backup_mysqldump' => $script, 'bms.backup_dir' => $dir.'/backups']);
+    config(['bms.backup_mysqldump' => $script, 'bms.backup_dir' => $dir.'/backups', 'bms.backup_files_dir' => $dir.'/private']);
 
     return [$dir, $dir.'/backups'];
 }
@@ -76,7 +77,7 @@ it('records a backup audit entry with file name and size', function () {
 it('removes backups older than 30 days only, and only bms-*.sql.gz files', function () {
     [, $backups] = backupSandbox(OK_DUMP);
     mkdir($backups, 0700);
-    foreach (['bms-20260101-000000.sql.gz' => 31, 'bms-20260102-000000.sql.gz' => 29, 'notes.txt' => 90] as $name => $days) {
+    foreach (['bms-20260101-000000.sql.gz' => 31, 'bms-20260102-000000.sql.gz' => 29, 'bms-20260101-000000-files.tar.gz' => 31, 'bms-20260102-000000-files.tar.gz' => 29, 'notes.txt' => 90] as $name => $days) {
         file_put_contents($backups.'/'.$name, 'x');
         touch($backups.'/'.$name, time() - $days * 86400);
     }
@@ -85,19 +86,91 @@ it('removes backups older than 30 days only, and only bms-*.sql.gz files', funct
 
     expect(file_exists($backups.'/bms-20260101-000000.sql.gz'))->toBeFalse()
         ->and(file_exists($backups.'/bms-20260102-000000.sql.gz'))->toBeTrue()
+        ->and(file_exists($backups.'/bms-20260101-000000-files.tar.gz'))->toBeFalse()
+        ->and(file_exists($backups.'/bms-20260102-000000-files.tar.gz'))->toBeTrue()
         ->and(file_exists($backups.'/notes.txt'))->toBeTrue();
 });
 
 it('exits 1, records backup_failed and leaves no file when mysqldump fails', function () {
-    [$dir, $backups] = backupSandbox("echo 'partial'\necho 'access denied' >&2\nexit 2\n");
+    [$dir, $backups] = backupSandbox("echo 'partial'\necho 'access denied for user bms@db.example.test' >&2\nexit 2\n");
+    Log::spy();
 
     $this->artisan('bms:backup')->expectsOutputToContain('access denied')->assertExitCode(1);
 
     expect(glob($backups.'/*'))->toBe([]);
     $entry = AuditEntry::query()->where('action', 'backup_failed')->firstOrFail();
-    expect($entry->summary)->toContain('access denied');
+    expect($entry->summary)->toBe('Backup failed: mysqldump exited with code 2. The log has the details.');
     expect(AuditEntry::query()->where('action', 'backup')->exists())->toBeFalse();
+    Log::shouldHaveReceived('error')->with('Backup failed', Mockery::on(
+        fn (array $context) => str_contains($context['detail'], 'access denied for user bms@db.example.test'),
+    ))->once();
 });
+
+it('keeps the path of a missing mysqldump out of the audit trail', function () {
+    backupSandbox(OK_DUMP);
+    config(['bms.backup_mysqldump' => '/secret/place/mysqldump']);
+
+    $this->artisan('bms:backup')->assertExitCode(1);
+
+    expect(AuditEntry::query()->where('action', 'backup_failed')->firstOrFail()->summary)
+        ->toStartWith('Backup failed: ')->not->toContain('/secret/place');
+});
+
+it('dumps the rows of every table except the transient ones, whose structure follows', function () {
+    [$dir, $backups] = backupSandbox(OK_DUMP);
+    $db = config('database.connections.'.config('database.default').'.database');
+
+    $this->artisan('bms:backup')->assertExitCode(0);
+
+    $calls = array_values(array_filter(explode("\n", gzdecode(file_get_contents(glob($backups.'/bms-*.sql.gz')[0]))), fn ($l) => str_starts_with($l, '-- args: ')));
+    expect($calls)->toHaveCount(2);
+    foreach (['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'password_reset_tokens'] as $table) {
+        expect($calls[0])->toContain("--ignore-table={$db}.{$table}")
+            ->and($calls[1])->toContain(' '.$table);
+    }
+    expect($calls[0])->not->toContain('--no-data')->toEndWith(' '.$db)
+        ->and($calls[1])->toContain('--no-data '.$db.' ');
+});
+
+it('saves the uploaded files as a private tar next to the dump', function () {
+    [$dir, $backups] = backupSandbox(OK_DUMP);
+    mkdir($dir.'/private/policies', 0755, true);
+    file_put_contents($dir.'/private/policies/adopted.pdf', '%PDF made-up');
+
+    $this->artisan('bms:backup')->assertExitCode(0);
+
+    $tars = glob($backups.'/bms-*-files.tar.gz');
+    expect($tars)->toHaveCount(1)
+        ->and(basename($tars[0]))->toMatch('/^bms-\d{8}-\d{6}-files\.tar\.gz$/')
+        ->and(decoct(fileperms($tars[0]) & 0777))->toBe('600');
+    $sql = glob($backups.'/bms-*.sql.gz')[0];
+    expect(basename($tars[0], '-files.tar.gz'))->toBe(basename($sql, '.sql.gz'));
+    exec('tar -tzf '.escapeshellarg($tars[0]), $members);
+    expect($members)->toContain('private/policies/adopted.pdf');
+    expect(AuditEntry::query()->where('action', 'backup')->firstOrFail()->summary)->toContain(basename($tars[0]));
+});
+
+it('says so when there is no uploaded files folder', function () {
+    [, $backups] = backupSandbox(OK_DUMP);
+
+    $this->artisan('bms:backup')->assertExitCode(0);
+
+    expect(glob($backups.'/*-files.tar.gz'))->toBe([])
+        ->and(AuditEntry::query()->where('action', 'backup')->firstOrFail()->summary)->toContain('no uploaded files folder');
+});
+
+it('fails when the files cannot be archived, and leaves no part file', function () {
+    [$dir, $backups] = backupSandbox(OK_DUMP);
+    mkdir($dir.'/private', 0755);
+    file_put_contents($dir.'/private/locked.pdf', 'x');
+    chmod($dir.'/private/locked.pdf', 0000);
+
+    $this->artisan('bms:backup')->assertExitCode(1);
+
+    chmod($dir.'/private/locked.pdf', 0600);
+    expect(glob($backups.'/*.part'))->toBe([])->and(glob($backups.'/*-files.tar.gz'))->toBe([]);
+    expect(AuditEntry::query()->where('action', 'backup_failed')->firstOrFail()->summary)->toContain('uploaded files');
+})->skip(fn () => function_exists('posix_geteuid') && posix_geteuid() === 0, 'root reads every file');
 
 it('fails clearly when the mysqldump program cannot be started', function () {
     backupSandbox(OK_DUMP);
