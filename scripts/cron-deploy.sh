@@ -13,7 +13,9 @@
 #
 # The reset-staging workflow instead uploads only deploy-queue/request-seed (the
 # token). The script then runs `migrate:fresh --seed --force` on the current
-# release, between `down` and `up`, and answers the same way. A queued
+# release, between `down` and `up`, and answers the same way. If it also uploaded
+# deploy-queue/request-seed-demo with the same token, `db:seed --class=DemoSeeder
+# --force` follows, for the made-up contacts, register and work hours. A queued
 # request-deploy always goes first; the seed request waits for a later minute.
 # It is refused unless APP_ENV in <app-root>/.env is exactly "staging" (an
 # allowlist, so a missing or odd value never wipes anything), with the same
@@ -486,13 +488,18 @@ WARNING: public.pre-release-$stamp/.user.ini is no longer in use. If its PHP set
 # main, so it sees main's locals and helpers. Refuses unless APP_ENV is staging.
 seed_staging() {
   local token="$1"
-  local cur env_value="" env_line ok=0 seed_ok=0
+  local cur env_value="" env_line ok=0 seed_ok=0 demo=0 demo_ok=1
 
-  finish_seed() { # only if the request is still ours
+  finish_seed() { # only if the request is still ours; a demo request never outlives its reset
     if [ "$(tr -d ' \t\r\n' 2>/dev/null <"$queue/request-seed")" = "$token" ]; then
       rm -f "$queue/request-seed"
     fi
+    rm -f "$queue/request-seed-demo"
   }
+
+  if [ -f "$queue/request-seed-demo" ] && [ "$(tr -d ' \t\r\n' 2>/dev/null <"$queue/request-seed-demo")" = "$token" ]; then
+    demo=1
+  fi
 
   if older_than_minutes "$queue/request-seed" "$too_old_minutes"; then
     write_failed "$token" "request too old (cron was not running?)"
@@ -534,10 +541,16 @@ seed_staging() {
   fi
 
   if "$php_bin" "$cur/artisan" migrate:fresh --seed --force >>"$log" 2>&1; then seed_ok=1; fi
+  if [ "$seed_ok" = 1 ] && [ "$demo" = 1 ]; then
+    say "seed $token: adding the demo data"
+    if ! "$php_bin" "$cur/artisan" db:seed --class=DemoSeeder --force >>"$log" 2>&1; then demo_ok=0; fi
+  fi
   # Whatever happened, do not leave staging in maintenance mode.
   if "$php_bin" "$cur/artisan" up >>"$log" 2>&1; then ok=1; fi
 
-  if [ "$seed_ok" = 1 ] && [ "$ok" = 1 ]; then
+  if [ "$seed_ok" = 1 ] && [ "$ok" = 1 ] && [ "$demo_ok" = 0 ]; then
+    write_failed "$token" "the data was reset, but DemoSeeder failed; the site is back up without the demo data"
+  elif [ "$seed_ok" = 1 ] && [ "$ok" = 1 ]; then
     say "seed $token done"
     write_state "done $token"
   elif [ "$seed_ok" = 1 ]; then
