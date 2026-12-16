@@ -59,12 +59,13 @@ class Occupancy extends Model
 
     protected $table = 'occupancies';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'register';
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
     protected array $auditPersonal = ['withdrawal_reason'];
+
+    /** What a move takes from the form. Who receives the bills and the dates are set on their own. */
+    protected $fillable = ['role', 'expected_until'];
 
     protected static function newFactory(): OccupancyFactory
     {

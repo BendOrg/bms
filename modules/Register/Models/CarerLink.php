@@ -25,8 +25,6 @@ class CarerLink extends Model
 
     protected $table = 'carer_links';
 
-    protected $guarded = [];
-
     protected string $auditModule = 'register';
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */

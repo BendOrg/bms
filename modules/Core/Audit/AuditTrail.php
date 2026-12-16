@@ -343,7 +343,7 @@ class AuditTrail
             $seq = (int) ($head['seq'] ?? $head['last_seq']) + 1;
             $prevHash = (string) ($head['hash'] ?? $head['last_hash']);
 
-            $entry = new AuditEntry([
+            $entry = (new AuditEntry)->forceFill([
                 ...$fields,
                 'seq' => $seq,
                 'prev_hash' => $prevHash,
@@ -357,7 +357,7 @@ class AuditTrail
             $entry->save();
             $rows = new Collection;
             foreach ($personal as $row) {
-                $text = new AuditPersonal([...$row, 'audit_entry_id' => $entry->id]);
+                $text = (new AuditPersonal)->forceFill([...$row, 'audit_entry_id' => $entry->id]);
                 $text->save();
                 $rows->push($text);
             }

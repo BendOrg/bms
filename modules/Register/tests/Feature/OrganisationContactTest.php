@@ -6,7 +6,6 @@ use Modules\Core\Access\LoginKind;
 use Modules\Core\Logins\InviteUser;
 use Modules\Core\Mail\Invitation;
 use Modules\Core\Models\Contact;
-use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -40,7 +39,7 @@ it('bills an organisation-owned lot to its contact', function () {
     $org = Contact::factory()->organisation('Made-up Housing Co-op')->create(['first_name' => 'Jane', 'last_name' => 'Smith']);
     LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $org->id, 'owned_from' => '2010-01-01']);
 
-    $calendar = new PeriodCalendar(app(PolicySettings::class));
+    $calendar = app(PeriodCalendar::class);
     $facts = (new PeriodFactsReader)->read($calendar->containing('2026-08-15'), $calendar);
     $calculator = new ObligationCalculator(FactsBuilder::rules(['ratePerHour' => 25.0, 'orgBilling' => 'shortfall']));
     $lines = $calculator->shortfall($calculator->overview($facts));
