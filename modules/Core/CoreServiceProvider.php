@@ -7,6 +7,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
@@ -50,6 +51,8 @@ class CoreServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->protectProductionDatabase();
+
         Abilities::register($this->app->make(AbilityRegistry::class));
         $this->app->make(PersonalDataRegistry::class)->add(new CorePersonalData);
 
@@ -109,5 +112,14 @@ class CoreServiceProvider extends ServiceProvider
         if (! $this->app->routesAreCached()) {
             Route::middleware('web')->group(__DIR__.'/routes/web.php');
         }
+    }
+
+    /**
+     * On production, migrate:fresh, migrate:refresh, migrate:reset, migrate:rollback and db:wipe refuse
+     * to run, --force or not: they would drop the audit trail and the roll (#167).
+     */
+    public function protectProductionDatabase(): void
+    {
+        DB::prohibitDestructiveCommands($this->app->isProduction());
     }
 }

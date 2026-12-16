@@ -19,6 +19,9 @@ class Group extends Model
 
     protected string $auditModule = 'register';
 
+    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    protected array $auditSafe = ['name', 'withdrawal_reason'];
+
     protected static function newFactory(): GroupFactory
     {
         return GroupFactory::new();
