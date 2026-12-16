@@ -40,6 +40,12 @@ class PolicySettings
         self::$generation++;
     }
 
+    /** Changes whenever forget() is called; a module's own memo of what it read from the settings starts again then. */
+    public static function generation(): int
+    {
+        return self::$generation;
+    }
+
     public function get(string $key, CarbonInterface|string|null $on = null): string
     {
         $policyKey = $this->registry->find($key)->policy;

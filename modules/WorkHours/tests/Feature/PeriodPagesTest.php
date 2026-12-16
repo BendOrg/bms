@@ -2,6 +2,7 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -133,4 +134,20 @@ it('shows the currency each billed owner pays in on the overview and the shortfa
         ->assertSeeText('pays in not recorded');
     $this->actingAs($bookkeeper)->get('/work-hours/periods/2027-01-01/shortfall')->assertOk()
         ->assertSeeInOrder(['Pays in', 'Olive Owner', 'Lot 3', 'Sapphs']);
+});
+
+it('reads the period\'s entries once for the overview (#208)', function () {
+    ppRegister();
+    $treasurer = ppUser('finance-team');
+    $this->actingAs($treasurer)->get('/work-hours/periods/2027-01-01')->assertOk();
+
+    $reads = 0;
+    DB::listen(function ($query) use (&$reads) {
+        if (str_starts_with(strtolower($query->sql), 'select * from `wh_entries`')) {
+            $reads++;
+        }
+    });
+    $this->get('/work-hours/periods/2027-01-01')->assertOk();
+
+    expect($reads)->toBe(1);
 });

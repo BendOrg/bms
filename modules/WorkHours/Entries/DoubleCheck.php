@@ -11,6 +11,7 @@ use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\WorkHoursRules;
+use Modules\WorkHours\Reports\PeriodEntries;
 
 /**
  * Looks for lines of hours that may have been recorded twice: when a new line is
@@ -100,17 +101,23 @@ class DoubleCheck
      * entries for the same task and day, where any line is not yet kept; and one worker's
      * days above the maximum, where any line is not yet kept.
      *
+     * @param  ?Collection<int, Entry>  $read  the period's entries when the caller has read them already
+     *                                         (PeriodEntries::countingOrWorkedIn()); otherwise they are read here
      * @return list<array{kind: 'same'|'day', date: CarbonImmutable, total: float, entries: Collection<int, Entry>}>
      */
-    public function waiting(Period $period): array
+    public function waiting(Period $period, ?Collection $read = null): array
     {
-        $entries = Entry::query()
-            ->whereNull('withdrawn_at')
-            ->whereBetween('work_date', [$period->start->toDateString(), $period->end->toDateString()])
-            ->with(['paperSheet', 'worker', 'creditTo', 'task.project.group.parent'])
-            ->orderBy('work_date')
-            ->orderBy('id')
-            ->get();
+        $entries = $read !== null
+            ? $read->filter(fn (Entry $e): bool => PeriodEntries::workedIn($e, $period))
+                ->sortBy([fn (Entry $a, Entry $b): int => [PeriodEntries::workDay($a), $a->id] <=> [PeriodEntries::workDay($b), $b->id]])
+                ->values()
+            : Entry::query()
+                ->whereNull('withdrawn_at')
+                ->whereBetween('work_date', [$period->start->toDateString(), $period->end->toDateString()])
+                ->with(['paperSheet', 'worker', 'creditTo', 'task.project.group.parent'])
+                ->orderBy('work_date')
+                ->orderBy('id')
+                ->get();
 
         $max = WorkHoursRules::forPeriod($period, $this->settings)->maxHoursPerDay;
         $groups = [];

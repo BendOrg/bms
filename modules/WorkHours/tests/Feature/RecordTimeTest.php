@@ -360,3 +360,25 @@ it('refuses the second of two identical submits, and its form is sent only once 
 
     expect(Entry::query()->count())->toBe(1);
 });
+
+it('reads the periods and the policy version once when recording one line (#208)', function () {
+    [$user] = rtResident();
+    $task = rtTask();
+    // The periods are minted once, on their first day; this measures an ordinary day after that.
+    $calendar = app(PeriodCalendar::class);
+    $calendar->previous($calendar->containing('2027-01-15'));
+    app()->forgetScopedInstances();
+
+    $log = [];
+    DB::listen(function ($query) use (&$log) {
+        $sql = strtolower($query->sql);
+        if (str_starts_with($sql, 'select') && (str_contains($sql, 'from `wh_periods`') || str_contains($sql, 'from `policy_versions`'))) {
+            $log[] = $sql;
+        }
+    });
+
+    app(RecordEntry::class)->handle($user, rtInput($task, ['count_in_period' => '2027-01-01']));
+
+    // The period worked in, the one before (a choice for carrying hours) and the version they run under, each read once.
+    expect(count($log))->toBeLessThanOrEqual(3);
+});

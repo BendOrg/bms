@@ -5,12 +5,14 @@ namespace Modules\WorkHours\Obligations;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use InvalidArgumentException;
 use Modules\Core\Models\Contact;
 use Modules\Core\Values\Hours;
 use Modules\Register\Api\OwnershipRecord;
 use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Models\CurrencyChoice;
+use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Obligations\Facts\ExemptionFact;
 use Modules\WorkHours\Obligations\Facts\LotFact;
@@ -27,7 +29,11 @@ final class PeriodFactsReader
 {
     public function __construct(private readonly RegisterReader $register = new RegisterReader) {}
 
-    public function read(Period $p, PeriodCalendar $calendar): PeriodFacts
+    /**
+     * @param  ?Collection<int, Entry>  $entries  the period's entries when the caller has read them already
+     *                                            (PeriodEntries::countingOrWorkedIn()); otherwise they are read here
+     */
+    public function read(Period $p, PeriodCalendar $calendar, ?Collection $entries = null): PeriodFacts
     {
         $expected = $calendar->containing($p->start);
         if ($expected->key() !== $p->key() || ! $expected->end->equalTo($p->end)) {
@@ -53,10 +59,9 @@ final class PeriodFactsReader
             ->orderBy('contact_id')->orderBy('from_date')->orderBy('id')
             ->get();
 
-        $entries = PeriodEntries::query($p)
-            ->with('task')
-            ->orderBy('id')
-            ->get();
+        $entries = $entries !== null
+            ? $entries->filter(fn (Entry $entry): bool => PeriodEntries::counts($entry, $p))->values()
+            : PeriodEntries::query($p)->with('task')->orderBy('id')->get();
 
         $personIds = $occupancies->pluck('contactId')
             ->merge($owners->pluck('contactId'))

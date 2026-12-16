@@ -69,6 +69,12 @@ final readonly class WorkHoursRules
      */
     public static function forPeriod(Period $p, PolicySettings $s): self
     {
+        // Read once a request: recording one line asks for the same rules several times (#208).
+        return app(RequestMemo::class)->rules($p, fn (): self => self::read($p, $s));
+    }
+
+    private static function read(Period $p, PolicySettings $s): self
+    {
         $version = $p->versionId !== null
             ? PolicyVersion::query()->with('policy')->findOrFail($p->versionId)
             : $s->versionInForce(PeriodMinter::POLICY, $p->start);
