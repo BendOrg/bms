@@ -6,7 +6,7 @@
         <p class="mb-4 max-w-3xl text-sm text-bend-soft">A sheet for writing hours down by hand: 14 lines, and the codes of the tasks open now. Hand the filled-in sheet to someone who enters paper sheets, such as the Finance Team, the Bookkeepers or the Admin Team.</p>
         <div class="mb-6 flex flex-wrap items-end gap-3 text-sm">
             @if ($people->isNotEmpty())
-                <form method="GET" action="/work-hours/paper/print" class="flex flex-wrap items-end gap-2">
+                <form method="GET" action="{{ route('wh.paper.print', [], false) }}" class="flex flex-wrap items-end gap-2">
                     <x-field type="select" name="person" label="Whose sheet" :error="null">
                         <option value="">Blank, name filled in by hand</option>
                         @foreach ($people as $someone)
@@ -16,8 +16,8 @@
                     <x-button variant="secondary">Show</x-button>
                 </form>
             @else
-                @if ($mine !== null)<a href="/work-hours/paper/print?person={{ $mine->id }}">My sheet</a>@endif
-                <a href="/work-hours/paper/print">Blank sheet</a>
+                @if ($mine !== null)<a href="{{ route('wh.paper.print', [], false) }}?person={{ $mine->id }}">My sheet</a>@endif
+                <a href="{{ route('wh.paper.print', [], false) }}">Blank sheet</a>
             @endif
             <button type="button" data-print class="cursor-pointer rounded-lg border border-bend-teal px-2.5 py-1 text-bend-teal-dark hover:bg-white">Print</button>
         </div>

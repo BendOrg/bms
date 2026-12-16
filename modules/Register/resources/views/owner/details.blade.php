@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Someone is moving in')
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $lot->id }}">Lot {{ $lot->lot_no }}</a> › Someone is moving in</p>
+    <p class="text-sm text-bend-soft"><a href="{{ route('register.lots.show', $lot->id, false) }}">Lot {{ $lot->lot_no }}</a> › Someone is moving in</p>
     <x-page-heading>Someone is moving in</x-page-heading>
 
     @if ($settingError)
@@ -15,10 +15,10 @@
 
     <x-card tone="teal" class="max-w-2xl">
         {{-- The email rides along unchanged; BMS looks it up again when this is saved. --}}
-        <form method="POST" action="/my-lots/{{ $lot->id }}/tenants" class="flex flex-col gap-4">
+        <form method="POST" action="{{ route('register.my-lots.tenants.store', $lot->id, false) }}" class="flex flex-col gap-4">
             @csrf
             <input type="hidden" name="email" value="{{ $email }}">
-            <p class="text-sm">Email: <strong>{{ $email }}</strong>. <a href="/my-lots/{{ $lot->id }}/tenants/new">Use another email</a></p>
+            <p class="text-sm">Email: <strong>{{ $email }}</strong>. <a href="{{ route('register.my-lots.tenants.create', $lot->id, false) }}">Use another email</a></p>
 
             @if ($person !== null)
                 <div class="flex flex-col gap-1 rounded-lg border border-bend-line p-3 text-sm">
@@ -50,11 +50,11 @@
 
             <x-field label="How they will live here" type="select" name="role" required full :error="null">
                 <option value="">Choose a role</option>
-                @foreach (\Modules\Register\Http\Controllers\OwnerTenancyController::OWNER_ROLES as $role)
-                    <option value="{{ $role }}" @selected(($input['role'] ?? '') === $role)>{{ \Modules\Register\Models\Occupancy::ROLES[$role] }}</option>
+                @foreach ($roles as $role => $roleLabel)
+                    <option value="{{ $role }}" @selected(($input['role'] ?? '') === $role)>{{ $roleLabel }}</option>
                 @endforeach
             </x-field>
-            @pageSlot('register.owner-move-in.roles', ['roles' => \Modules\Register\Http\Controllers\OwnerTenancyController::OWNER_ROLES, 'movedIn' => $input['moved_in'] ?? $today])
+            @pageSlot('register.owner-move-in.roles', ['roles' => array_keys($roles), 'movedIn' => $input['moved_in'] ?? $today])
 
             <div class="flex flex-wrap gap-2">
                 <x-field label="Moving-in date" type="date" name="moved_in" required :value="$input['moved_in'] ?? $today" :max="$latest" :error="null" :old="false" />
@@ -73,7 +73,7 @@
 
             <div class="flex gap-2">
                 <x-button>Save</x-button>
-                <a href="/register/lots/{{ $lot->id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
+                <a href="{{ route('register.lots.show', $lot->id, false) }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
             </div>
         </form>
     </x-card>

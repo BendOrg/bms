@@ -190,7 +190,7 @@ class OwnerTenancyController extends Controller
             $this->refuse($lot, $owner, true);
         }
 
-        return redirect("/register/lots/{$lot->id}")->with('status', "{$occupancy->contact->name} now lives in {$household->label}, as ".(self::ROLE_PHRASES[$occupancy->role] ?? 'other').'.');
+        return redirect()->route('register.lots.show', $lot->id)->with('status', "{$occupancy->contact->name} now lives in {$household->label}, as ".(self::ROLE_PHRASES[$occupancy->role] ?? 'other').'.');
     }
 
     public function moveOutForm(Lot $lot, int $occupancy): View
@@ -212,7 +212,7 @@ class OwnerTenancyController extends Controller
             OwnerChange::record($lot, $owner, 'moved_out', $fresh, $stay->contact);
         }, 3);
 
-        return redirect("/register/lots/{$lot->id}")->with('status', "{$stay->contact->name} has moved out.");
+        return redirect()->route('register.lots.show', $lot->id)->with('status', "{$stay->contact->name} has moved out.");
     }
 
     /**
@@ -233,7 +233,7 @@ class OwnerTenancyController extends Controller
             OwnerChange::record($lot, $owner, 'withdrew', $withdrawn, $stay->contact);
         }, 3);
 
-        return redirect("/register/lots/{$lot->id}")->with('status', "{$stay->contact->name} in {$stay->household->label} is withdrawn.");
+        return redirect()->route('register.lots.show', $lot->id)->with('status', "{$stay->contact->name} in {$stay->household->label} is withdrawn.");
     }
 
     /**
@@ -328,7 +328,7 @@ class OwnerTenancyController extends Controller
     /** Back to step 1 with a message, and nothing else. */
     private function stop(Lot $lot, string $message): never
     {
-        throw ValidationException::withMessages(['email' => $message])->redirectTo("/my-lots/{$lot->id}/tenants/new");
+        throw ValidationException::withMessages(['email' => $message])->redirectTo(route('register.my-lots.tenants.create', $lot->id));
     }
 
     /**
@@ -354,6 +354,7 @@ class OwnerTenancyController extends Controller
             'person' => $person === null ? null : ['name' => $person->name, 'address' => $person->address_for_service],
             'input' => $input,
             'formErrors' => $errors,
+            'roles' => Occupancy::roleChoices(self::OWNER_ROLES),
             'agencies' => app(Agencies::class)->list(),
             'settingError' => $settingError,
             'today' => $this->moves->today(),

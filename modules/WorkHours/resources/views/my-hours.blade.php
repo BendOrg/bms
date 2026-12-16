@@ -12,24 +12,24 @@
         @if ($caredFor->isNotEmpty())
             {{-- A carer switches between their own hours and those of each person they look after. --}}
             <nav aria-label="Whose hours" class="mb-4 flex flex-wrap gap-2 text-sm">
-                <a href="/work-hours" @if ($own) aria-current="page" class="font-semibold" @endif>My hours</a>
+                <a href="{{ route('wh.my-hours', [], false) }}" @if ($own) aria-current="page" class="font-semibold" @endif>My hours</a>
                 @foreach ($caredFor as $other)
-                    <a href="/work-hours?person={{ $other->id }}" @if ($other->id === $person->id) aria-current="page" class="font-semibold" @endif>{{ $other->name }}</a>
+                    <a href="{{ route('wh.my-hours', [], false) }}?person={{ $other->id }}" @if ($other->id === $person->id) aria-current="page" class="font-semibold" @endif>{{ $other->name }}</a>
                 @endforeach
             </nav>
         @endif
 
         <p class="mb-4 flex flex-wrap items-center gap-3 text-sm">
-            @if ($previous !== null)<a href="/work-hours?{{ $whose }}period={{ $previous->key() }}">&larr; {{ $previous->label() }}</a>@endif
+            @if ($previous !== null)<a href="{{ route('wh.my-hours', [], false) }}?{{ $whose }}period={{ $previous->key() }}">&larr; {{ $previous->label() }}</a>@endif
             <b>{{ $period->label() }}</b>
-            @if ($next !== null)<a href="/work-hours?{{ $whose }}period={{ $next->key() }}">{{ $next->label() }} &rarr;</a>@endif
+            @if ($next !== null)<a href="{{ route('wh.my-hours', [], false) }}?{{ $whose }}period={{ $next->key() }}">{{ $next->label() }} &rarr;</a>@endif
             {{-- A leaving user reads their own hours and records none. --}}
             @unless ($viewer->isLeavingUser())
                 <span class="flex gap-3">
-                    <a href="/work-hours/record">Record time</a>
-                    <a href="/work-hours/tasks">Task lists</a>
-                    <a href="/work-hours/board">Job board</a>
-                    @if ($own)<a href="/work-hours/paper/print?person={{ $person->id }}">Print a paper sheet</a>@endif
+                    <a href="{{ route('wh.record', [], false) }}">Record time</a>
+                    <a href="{{ route('wh.tasks.index', [], false) }}">Task lists</a>
+                    <a href="{{ route('wh.board.index', [], false) }}">Job board</a>
+                    @if ($own)<a href="{{ route('wh.paper.print', [], false) }}?person={{ $person->id }}">Print a paper sheet</a>@endif
                 </span>
             @endunless
         </p>
@@ -55,7 +55,7 @@
         </x-card>
 
         @if ($jobs !== null)
-            <x-flash>{{ \Modules\Core\Pages\Format::count($jobs['count'], 'job') }} on the job board{{ $jobs['hours'] > 0 ? ', about '.\Modules\Core\Pages\Format::count($jobs['hours'], 'hour') : '' }}. Have a look if any suit you. <a href="/work-hours/board">Open the job board</a></x-flash>
+            <x-flash>{{ \Modules\Core\Pages\Format::count($jobs['count'], 'job') }} on the job board{{ $jobs['hours'] > 0 ? ', about '.\Modules\Core\Pages\Format::count($jobs['hours'], 'hour') : '' }}. Have a look if any suit you. <a href="{{ route('wh.board.index', [], false) }}">Open the job board</a></x-flash>
         @endif
 
         @if ($households !== [])

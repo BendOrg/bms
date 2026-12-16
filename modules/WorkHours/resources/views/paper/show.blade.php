@@ -2,7 +2,7 @@
 @section('title', 'Paper sheet '.$sheet->ref)
 @section('content')
     <x-page-heading>Paper sheet {{ $sheet->ref }}</x-page-heading>
-    <p class="mb-4 text-sm"><a href="/work-hours/paper">&larr; All paper sheets</a></p>
+    <p class="mb-4 text-sm"><a href="{{ route('wh.paper.index', [], false) }}">&larr; All paper sheets</a></p>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
     @endif
@@ -31,7 +31,7 @@
             <dt class="font-semibold">Total on the sheet</dt><dd class="tabular-nums">@hours((float) $sheet->hours_on_sheet) hours</dd>
             <dt class="font-semibold">Entered so far</dt><dd class="tabular-nums">@hours($enteredTotal) hours</dd>
             @if ($sheet->scan_path !== null)
-                <dt class="font-semibold">Scan</dt><dd><a href="/work-hours/files/paper-sheet/{{ $sheet->id }}" target="_blank" rel="noopener">Open the scan</a></dd>
+                <dt class="font-semibold">Scan</dt><dd><a href="{{ route('wh.files.show', ['kind' => 'paper-sheet', 'id' => $sheet->id], false) }}" target="_blank" rel="noopener">Open the scan</a></dd>
             @endif
             <dt class="font-semibold">Status</dt>
             <dd>
@@ -48,7 +48,7 @@
             </dd>
         </dl>
         @if ($mayWithdraw)
-            <form method="POST" action="/work-hours/paper/{{ $sheet->id }}/withdraw" class="mt-3 flex flex-wrap items-end gap-2 border-t border-bend-line pt-3">
+            <form method="POST" action="{{ route('wh.paper.withdraw', $sheet->id, false) }}" class="mt-3 flex flex-wrap items-end gap-2 border-t border-bend-line pt-3">
                 @csrf
                 <x-field name="reason" personal-note label="Logged by mistake? Withdraw the sheet, saying why" required maxlength="255" wrapper="min-w-0 flex-1" full :old="false" />
                 <x-button variant="secondary" size="sm">Withdraw the sheet</x-button>
@@ -60,7 +60,7 @@
         <x-section-heading>Enter a line</x-section-heading>
         <p class="mb-2 max-w-3xl text-sm text-bend-soft">One line per day and task, as written on the sheet. Dates from @dateLong($earliest) to @dateLong($received) (the day it was handed in) can be entered, and at most {{ $maxHours }} hours for one day. The task codes on the printed sheet are shown before each task.</p>
         <x-card tone="leaf">
-            <form method="POST" action="/work-hours/paper/{{ $sheet->id }}/lines" data-submit-once class="flex flex-col gap-4">
+            <form method="POST" action="{{ route('wh.paper.lines.store', $sheet->id, false) }}" data-submit-once class="flex flex-col gap-4">
                 @csrf
                 <div class="flex flex-wrap items-end gap-3">
                     <x-field type="date" name="work_date" label="Date" required min="{{ $earliest->toDateString() }}" max="{{ $received->toDateString() }}" />
@@ -145,9 +145,9 @@
                             @if ($entry->withdrawn_at !== null)
                                 <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}
                             @elseif (Gate::allows('withdraw-entry', $entry))
-                                <form method="POST" action="/work-hours/entries/{{ $entry->id }}/withdraw" class="flex items-end gap-1">
+                                <form method="POST" action="{{ route('wh.entries.withdraw', $entry->id, false) }}" class="flex items-end gap-1">
                                     @csrf
-                                    <input type="hidden" name="back" value="/work-hours/paper/{{ $sheet->id }}">
+                                    <input type="hidden" name="back" value="{{ route('wh.paper.show', $sheet->id, false) }}">
                                     <x-field name="reason" personal-note required maxlength="255" label="Why" aria-label="Why withdraw this line" :error="null" :old="false" />
                                     <x-button variant="secondary" size="sm">Withdraw</x-button>
                                 </form>
@@ -171,7 +171,7 @@
                     They match.
                 @endif
             </p>
-            <form method="POST" action="/work-hours/paper/{{ $sheet->id }}/check" class="flex flex-wrap items-end gap-3">
+            <form method="POST" action="{{ route('wh.paper.check', $sheet->id, false) }}" class="flex flex-wrap items-end gap-3">
                 @csrf
                 @if ($differs)
                     <x-field name="difference_reason" personal-note label="Why the total differs" required maxlength="255" wrapper="flex-1" full />

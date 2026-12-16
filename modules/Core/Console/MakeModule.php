@@ -71,7 +71,7 @@ class MakeModule extends Command
             $files->ensureDirectoryExists("{$dir}/{$folder}");
         }
         $files->put("{$dir}/{$name}ServiceProvider.php", $this->provider($name, $key, $code));
-        $files->put("{$dir}/routes/web.php", $this->routes($name, $key));
+        $files->put("{$dir}/routes/web.php", $this->routes($name, $key, $code));
         $files->put("{$dir}/config/{$key}.php", $this->config($name, $key));
         $files->put("{$dir}/Seeders/{$name}Seeder.php", $this->seeder($name));
         foreach (self::FOLDERS as $folder) {
@@ -143,7 +143,7 @@ class {$name}ServiceProvider extends ServiceProvider
 PHP;
     }
 
-    private function routes(string $name, string $key): string
+    private function routes(string $name, string $key, string $code): string
     {
         $path = Str::kebab($name);
 
@@ -154,7 +154,7 @@ use Illuminate\\Support\\Facades\\Route;
 
 // The {$key} module's pages, all under /{$path}/ (CLAUDE.md, "Persistent names"). They close while it is switched off.
 Route::middleware(['auth', 'module:{$key}'])->group(function () {
-    // Route::get('/{$path}', ...);
+    // Route::get('/{$path}', ...)->name('{$code}.index');   // every route is named "<code>.<name>" (#223)
 });
 
 PHP;

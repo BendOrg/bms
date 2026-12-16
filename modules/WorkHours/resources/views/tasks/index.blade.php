@@ -9,7 +9,7 @@
         <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
-    <p class="mb-4 max-w-3xl text-sm text-bend-soft">Each group keeps its projects and tasks here. Anyone can add a task: it is listed at once, hours can be recorded on it, and the group's convenors are told so they can look at it. <a href="/work-hours/record" class="font-semibold">Record time</a></p>
+    <p class="mb-4 max-w-3xl text-sm text-bend-soft">Each group keeps its projects and tasks here. Anyone can add a task: it is listed at once, hours can be recorded on it, and the group's convenors are told so they can look at it. <a href="{{ route('wh.record', [], false) }}" class="font-semibold">Record time</a></p>
 
     @if ($unapproved->isNotEmpty())
         <x-section-heading tone="amber">Not yet approved</x-section-heading>
@@ -28,7 +28,7 @@
 
     @if ($managed->isNotEmpty())
         <x-card class="mt-6" tone="leaf">
-            <form method="POST" action="/work-hours/projects" class="flex flex-wrap items-end gap-3">
+            <form method="POST" action="{{ route('wh.projects.store', [], false) }}" class="flex flex-wrap items-end gap-3">
                 @csrf
                 <x-field type="select" name="group_id" label="Group" required :error="null">
                     @foreach ($managed as $group)
@@ -60,7 +60,7 @@
                 <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <h3 class="text-lg font-semibold text-bend-teal-dark">{{ $project->name }}</h3>
                     @if ($managesGroup)
-                        <form method="POST" action="/work-hours/projects/{{ $project->id }}/complete">
+                        <form method="POST" action="{{ route('wh.projects.complete', $project->id, false) }}">
                             @csrf
                             <x-button variant="secondary" size="sm">Complete the project</x-button>
                         </form>
@@ -81,7 +81,7 @@
                     </x-table>
                 @endif
                 @if ($canAdd)
-                    <form method="POST" action="/work-hours/projects/{{ $project->id }}/tasks" class="mt-3 flex flex-wrap items-end gap-3">
+                    <form method="POST" action="{{ route('wh.projects.tasks.store', $project->id, false) }}" class="mt-3 flex flex-wrap items-end gap-3">
                         @csrf
                         <x-field name="name" label="Add a task" required maxlength="160" :error="null" :old="false" />
                         <x-field name="scope" label="Scope (optional)" maxlength="400" placeholder="For example: not the planted windbreak strip" wrapper="flex-1" full :error="null" :old="false" />

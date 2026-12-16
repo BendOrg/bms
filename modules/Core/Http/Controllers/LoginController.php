@@ -90,7 +90,7 @@ class LoginController extends Controller
             // A right password is worth knowing even before the code: a leaked one shows here first (#161).
             $this->audit->record('core', 'password_accepted', "{$user->auditRef()} gave the right password and is waiting for the two-step code.", $user);
 
-            return redirect('/login/two-step');
+            return redirect()->route('core.login.two-step');
         }
 
         $throttle->clear();
@@ -115,7 +115,7 @@ class LoginController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect('/login');
+        return redirect()->route('core.login');
     }
 
     /**

@@ -26,14 +26,14 @@
         </details>
     @endif
     @if ($mayBill)
-        <form method="POST" action="/work-hours/period-bills/{{ $bill->id }}/withdraw" class="mb-4 flex flex-wrap items-end gap-3 print:hidden">
+        <form method="POST" action="{{ route('wh.period-bills.withdraw', $bill->id, false) }}" class="mb-4 flex flex-wrap items-end gap-3 print:hidden">
             @csrf
             <x-field name="reason" personal-note label="Reason for withdrawing the billing mark" maxlength="255" required :error="null" :old="false" />
             <x-button variant="secondary">Withdraw the billing mark</x-button>
         </form>
     @endif
 @elseif ($mayBill && $billingOn && $ended)
-    <form method="POST" action="/work-hours/periods/{{ $period->key() }}/bill" class="mb-4 flex flex-wrap items-center gap-3 print:hidden">
+    <form method="POST" action="{{ route('wh.periods.bill', $period->key(), false) }}" class="mb-4 flex flex-wrap items-center gap-3 print:hidden">
         @csrf
         <x-button>Mark the period billed</x-button>
         <span class="max-w-xl text-sm text-bend-soft">Once the invoices are entered: this stores the list as it is now and stops the period's figures changing.</span>

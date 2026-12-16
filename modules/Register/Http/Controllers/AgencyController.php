@@ -19,8 +19,6 @@ use Modules\Register\Register\Agencies;
  */
 class AgencyController extends Controller
 {
-    public const OTHER_LOTS = 'Other lots or owners use this agency. Ask the Admin Team to change its details.';
-
     public function __construct(private readonly Agencies $agencies) {}
 
     /** Back to the lot named in the form ("lot"), else to the agency's contact page. */
@@ -35,7 +33,7 @@ class AgencyController extends Controller
 
         $lot = Lot::current()->find((int) $request->input('lot'));
 
-        return redirect($lot === null ? "/contacts/{$agency->id}" : "/register/lots/{$lot->id}")
+        return redirect($lot === null ? route('register.contacts.show', $agency->id) : route('register.lots.show', $lot->id))
             ->with('status', "{$agency->organisation_name}'s details are saved.");
     }
 
@@ -46,7 +44,7 @@ class AgencyController extends Controller
         $agency = $this->agencies->listed($contact);
         // Only an agency acting for this lot, so the change is recorded against a lot it acts for.
         abort_if($agency === null || ! $this->agencies->actsFor($agency, $lot), 404);
-        abort_unless($this->agencies->ownerMayEdit($agency, $owner), 403, self::OTHER_LOTS);
+        abort_unless($this->agencies->ownerMayEdit($agency, $owner), 403, Agencies::OTHER_LOTS);
 
         $data = $request->validate($this->agencies->fieldRules(), $this->agencies->messages());
         DB::transaction(function () use ($agency, $data, $lot, $owner) {
@@ -54,6 +52,6 @@ class AgencyController extends Controller
             OwnerChange::record($lot, $owner, 'edited_agency', null, $agency);
         }, 3);
 
-        return redirect("/register/lots/{$lot->id}")->with('status', "{$agency->organisation_name}'s details are saved.");
+        return redirect()->route('register.lots.show', $lot->id)->with('status', "{$agency->organisation_name}'s details are saved.");
     }
 }

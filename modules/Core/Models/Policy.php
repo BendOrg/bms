@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Concerns\AuditsChanges;
+use Modules\Core\Policies\PolicyDefinition;
 
 /**
  * A policy of the organisation, such as the BMS Application Policy. A settings policy (SETTINGS) holds the
@@ -31,6 +32,12 @@ class Policy extends Model
     public function versions(): HasMany
     {
         return $this->hasMany(PolicyVersion::class);
+    }
+
+    /** Who signs it, in words for "Signed by ...", or null when nobody does. */
+    public function signedByPhrase(): ?string
+    {
+        return PolicyDefinition::SIGNED_BY_PHRASES[$this->signed_by] ?? null;
     }
 
     public function auditSummary(string $action): string

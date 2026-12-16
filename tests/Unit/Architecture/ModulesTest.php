@@ -151,3 +151,12 @@ it('runs no model query in the shared views', function () {
 
     expect($found)->toBe([], 'A menu badge is a count closure on its MenuItem, added by the module that owns it.');
 });
+
+it('keeps queries, controllers\' constants and label tables out of the modules\' views', function () {
+    $found = [];
+    foreach (SourceScan::files(['modules/*/resources/views', 'resources/views']) as $file) {
+        $found = [...$found, ...SourceScan::grep($file, '/::(?:query|current)\s*\(|Http\\\\Controllers\\\\|::ROLES\b/', keepStrings: true)];
+    }
+
+    expect($found)->toBe([], 'Read in the controller, a presenter (LotPage, VersionPage) or a view composer, and use label() methods (#220).');
+});

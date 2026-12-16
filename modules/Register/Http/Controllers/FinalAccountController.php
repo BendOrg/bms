@@ -11,6 +11,10 @@ use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\FinalAccount;
 
+/**
+ * The final accounts raised when someone who lived on a lot long term moves out: the list for view-final-accounts,
+ * and marking one done (with an optional note) for mark-final-accounts.
+ */
 class FinalAccountController extends Controller
 {
     public function index(Request $request): View
@@ -55,7 +59,7 @@ class FinalAccountController extends Controller
             return true;
         }, 3);
 
-        return redirect('/register/final-accounts')->with('status', $marked
+        return redirect()->route('register.final-accounts.index')->with('status', $marked
             ? 'Marked as done.'
             : 'That final account was already done.');
     }

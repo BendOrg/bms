@@ -46,7 +46,7 @@ it('draws the menu in the modules\' order: Register, Contacts, My details, Work 
 
 it('hides the menu items of a switched-off module, wherever they sit', function () {
     app(ModuleRegistry::class)->define(new ModuleDefinition('test', 'Test module', 'For tests.', []));
-    app(Menu::class)->add('admin', new MenuItem('test', 'Made-up test page', '/made-up-test', order: 65));
+    app(Menu::class)->add('admin', new MenuItem('test', 'Made-up test page', fn () => '/made-up-test', order: 65));
     $this->actingAs(Contact::factory()->inGroup('finance-team')->create());
 
     $this->get('/me')->assertSee('href="/made-up-test"', false);
@@ -57,16 +57,24 @@ it('hides the menu items of a switched-off module, wherever they sit', function 
 
 it('counts a module\'s Admin page as an Admin page, whoever may open it', function () {
     $menu = app(Menu::class);
+    // The menu matches route names, so each request is given the route it would reach (#223).
+    $routed = function (string $path): Request {
+        $request = Request::create($path);
+        $route = app('router')->getRoutes()->match($request);
+        $request->setRouteResolver(fn () => $route);
 
-    expect($menu->isOnPageOf('admin', Request::create('/owner-changes')))->toBeTrue()
-        ->and($menu->isOnPageOf('admin', Request::create('/policies/work-contributions')))->toBeTrue()
-        ->and($menu->isOnPageOf('admin', Request::create('/access-groups/3')))->toBeTrue()
-        ->and($menu->isOnPageOf('admin', Request::create('/me')))->toBeFalse()
-        ->and($menu->isOnPageOf('admin', Request::create('/register')))->toBeFalse();
+        return $request;
+    };
+
+    expect($menu->isOnPageOf('admin', $routed('/owner-changes')))->toBeTrue()
+        ->and($menu->isOnPageOf('admin', $routed('/policies/work-contributions')))->toBeTrue()
+        ->and($menu->isOnPageOf('admin', $routed('/access-groups/3')))->toBeTrue()
+        ->and($menu->isOnPageOf('admin', $routed('/me')))->toBeFalse()
+        ->and($menu->isOnPageOf('admin', $routed('/register')))->toBeFalse();
 });
 
 it('refuses an item in a fold-out nobody declared', function () {
-    expect(fn () => app(Menu::class)->add('no-such-fold', new MenuItem('core', 'X', '/x')))
+    expect(fn () => app(Menu::class)->add('no-such-fold', new MenuItem('core', 'X', 'core.audit.index')))
         ->toThrow(InvalidArgumentException::class, 'no-such-fold');
 });
 

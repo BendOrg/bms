@@ -40,7 +40,7 @@ class SelfMoveOutController extends Controller
         }, 3);
 
         // A resident who no longer lives on the lot cannot see its page, so they land on their own details.
-        $to = Gate::allows('see-lot', $lot) ? "/register/lots/{$lot->id}" : '/me';
+        $to = Gate::allows('see-lot', $lot) ? route('register.lots.show', $lot->id) : route('register.me');
 
         return redirect($to)->with('status', "You have moved out of {$stay->household->label}.");
     }

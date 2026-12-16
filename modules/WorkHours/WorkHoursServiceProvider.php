@@ -112,11 +112,11 @@ class WorkHoursServiceProvider extends ServiceProvider
         $menu = $this->app->make(Menu::class);
         $menu->fold('workhours', 'Work hours', 50);
         $menu->add('workhours',
-            new MenuItem('workhours', 'My hours', '/work-hours', pattern: 'work-hours*', order: 10),
-            new MenuItem('workhours', 'Hours periods', '/work-hours/periods', 'view-wh-periods', order: 20),
-            new MenuItem('workhours', 'GM reports', '/work-hours/reports', 'view-wh-reports', pattern: 'work-hours/periods/*/summary', order: 30),
-            new MenuItem('workhours', 'Exemptions', '/work-hours/exemptions', 'view-exemptions', order: 40),
-            new MenuItem('workhours', 'Paper sheets', '/work-hours/paper', 'manage-paper-sheets', order: 50),
+            new MenuItem('workhours', 'My hours', 'wh.my-hours', pattern: 'wh.*', order: 10),
+            new MenuItem('workhours', 'Hours periods', 'wh.periods.current', 'view-wh-periods', pattern: 'wh.periods.*', order: 20),
+            new MenuItem('workhours', 'GM reports', 'wh.reports.current', 'view-wh-reports', pattern: 'wh.periods.summary', order: 30),
+            new MenuItem('workhours', 'Exemptions', 'wh.exemptions.index', 'view-exemptions', pattern: 'wh.exemptions.*', order: 40),
+            new MenuItem('workhours', 'Paper sheets', 'wh.paper.index', 'manage-paper-sheets', pattern: 'wh.paper.*', order: 50),
         );
 
         // A leaving user still sees their own hours.

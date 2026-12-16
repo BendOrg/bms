@@ -69,7 +69,7 @@ class CurrencyChoiceController extends Controller
         $name = CurrencyChoice::label($choice->currency, self::alternativeName());
         $person = Contact::query()->find($owner->contactId)?->name;
 
-        return redirect("/register/lots/{$owner->lotId}")
+        return redirect()->route('register.lots.show', $owner->lotId)
             ->with('status', "{$person} pays work hours in {$name} from {$choice->effective_from->format('j M Y')}.");
     }
 
@@ -90,7 +90,7 @@ class CurrencyChoiceController extends Controller
             return $fresh;
         }, 3);
 
-        return redirect("/register/lots/{$withdrawn->lotId()}")->with('status', 'The currency choice is withdrawn.');
+        return redirect()->route('register.lots.show', $withdrawn->lotId())->with('status', 'The currency choice is withdrawn.');
     }
 
     /** The alternative currency's name today, or null when the policy setting is missing. */

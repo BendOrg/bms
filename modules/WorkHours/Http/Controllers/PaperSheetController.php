@@ -58,7 +58,7 @@ class PaperSheetController extends Controller
         $data = $request->validated();
         $sheet = $sheets->log($request->user(), (int) $data['contact_id'], $data['received_date'], (float) $data['hours_on_sheet'], $request->file('scan'));
 
-        return redirect('/work-hours/paper/'.$sheet->id)->with('status', 'Sheet '.$sheet->ref.' is logged. Write the number on the paper sheet, then enter its lines.');
+        return redirect()->route('wh.paper.show', $sheet->id)->with('status', 'Sheet '.$sheet->ref.' is logged. Write the number on the paper sheet, then enter its lines.');
     }
 
     public function show(PaperSheet $sheet, RecordingWindow $window, PolicySettings $settings, PeriodCalendar $calendar): View
@@ -100,7 +100,7 @@ class PaperSheetController extends Controller
 
         $entry = $record->handle($request->user(), $input);
 
-        return redirect('/work-hours/paper/'.$sheet->id)->with('status', 'Entered '.Format::hours($entry->hours).' hours on '.$entry->work_date->format('j F Y').'.');
+        return redirect()->route('wh.paper.show', $sheet->id)->with('status', 'Entered '.Format::hours($entry->hours).' hours on '.$entry->work_date->format('j F Y').'.');
     }
 
     /** Marks the sheet entered. A total that differs from the one written on the sheet needs a reason. */
@@ -134,7 +134,7 @@ class PaperSheetController extends Controller
             $locked->save();
         });
 
-        return redirect('/work-hours/paper/'.$sheet->id)->with('status', 'Sheet '.$sheet->ref.' is checked and entered.');
+        return redirect()->route('wh.paper.show', $sheet->id)->with('status', 'Sheet '.$sheet->ref.' is checked and entered.');
     }
 
     /**
@@ -162,7 +162,7 @@ class PaperSheetController extends Controller
             $locked->withdraw(trim($data['reason']));
         });
 
-        return redirect('/work-hours/paper/'.$sheet->id)->with('status', 'Sheet '.$sheet->ref.' is withdrawn. It stays listed, marked withdrawn.');
+        return redirect()->route('wh.paper.show', $sheet->id)->with('status', 'Sheet '.$sheet->ref.' is withdrawn. It stays listed, marked withdrawn.');
     }
 
     /** A sheet to print: blank, your own, that of someone you look after, or (for those who manage sheets) anyone's. */

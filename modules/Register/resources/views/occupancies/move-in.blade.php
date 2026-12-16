@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Moving into '.$household->label)
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $household->lot_id }}">Lot {{ $household->lot->lot_no }}</a> › Moving in</p>
+    <p class="text-sm text-bend-soft"><a href="{{ route('register.lots.show', $household->lot_id, false) }}">Lot {{ $household->lot->lot_no }}</a> › Moving in</p>
     <x-page-heading>Moving into {{ $household->label }}</x-page-heading>
 
     @if ($settingError)
@@ -13,7 +13,7 @@
     <x-flash-messages except="lives_elsewhere" />
 
     <x-card tone="teal" class="max-w-2xl">
-        <form method="POST" action="/register/households/{{ $household->id }}/move-in" class="flex flex-col gap-4">
+        <form method="POST" action="{{ route('register.households.move-in.store', $household->id, false) }}" class="flex flex-col gap-4">
             @csrf
             <x-field label="Who" type="select" name="contact_id" full :error="null">
                 <option value="">New person (type below)</option>
@@ -36,7 +36,7 @@
 
             <div class="flex flex-col gap-1">
                 <x-field label="Living here as" type="select" name="role" full
-                    hx-get="/register/role-help" hx-trigger="change" hx-include="[name='moved_in']" hx-target="#role-help" hx-swap="outerHTML" :error="null">
+                    hx-get="{{ route('wh.role-help', [], false) }}" hx-trigger="change" hx-include="[name='moved_in']" hx-target="#role-help" hx-swap="outerHTML" :error="null">
                     @foreach ($roles as $key => $label)
                         <option value="{{ $key }}" @selected($selectedRole === $key)>{{ $label }}</option>
                     @endforeach
@@ -52,7 +52,7 @@
 
             <div class="flex flex-wrap gap-2">
                 <x-field label="Moving-in date" type="date" name="moved_in" required :value="$today" :max="$latest"
-                    hx-get="/register/role-help" hx-trigger="change" hx-include="[name='role']" hx-target="#role-help" hx-swap="outerHTML" :error="null" />
+                    hx-get="{{ route('wh.role-help', [], false) }}" hx-trigger="change" hx-include="[name='role']" hx-target="#role-help" hx-swap="outerHTML" :error="null" />
                 <x-field label="Until about (visitors and house-sitters, optional)" type="date" name="expected_until" :error="null" />
             </div>
 
@@ -73,13 +73,13 @@
                     <p class="text-sm">Do you want to move them out of there on the moving-in date? That ends their stay in the other household, and the finance team gets a final account for it.</p>
                     <div class="flex gap-2">
                         <x-button name="move_out_elsewhere" value="1">Move them out of there, and save</x-button>
-                        <a href="/register/lots/{{ $household->lot_id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
+                        <a href="{{ route('register.lots.show', $household->lot_id, false) }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
                     </div>
                 </div>
             @else
             <div class="flex gap-2">
                 <x-button>Save</x-button>
-                <a href="/register/lots/{{ $household->lot_id }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
+                <a href="{{ route('register.lots.show', $household->lot_id, false) }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
             </div>
             @endif
         </form>

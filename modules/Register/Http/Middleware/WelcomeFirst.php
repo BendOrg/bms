@@ -23,10 +23,10 @@ class WelcomeFirst
             && self::mustWelcome($user->id)) {
             // An htmx request must not swap a whole page into a fragment: tell the browser to go instead.
             if ($request->header('HX-Request') === 'true') {
-                return response()->noContent()->header('HX-Redirect', '/me');
+                return response()->noContent()->header('HX-Redirect', route('register.me', [], false));
             }
 
-            return redirect('/me');
+            return redirect()->route('register.me');
         }
 
         return $next($request);

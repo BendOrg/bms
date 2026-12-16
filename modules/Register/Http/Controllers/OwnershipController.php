@@ -20,6 +20,7 @@ use Modules\Register\Register\Agencies;
 use Modules\Register\Register\Moves;
 use Modules\Register\Register\Ownerships;
 
+/** A lot's owners: adding and ending an ownership, the owner who receives the invoices, and the owner's agency. */
 class OwnershipController extends Controller
 {
     public function __construct(private readonly Agencies $agencies) {}
@@ -75,7 +76,7 @@ class OwnershipController extends Controller
 
         app(Ownerships::class)->record($lot, $data);
 
-        return redirect("/register/lots/{$lot->id}")->with('status', $data['mode'] === 'replace'
+        return redirect()->route('register.lots.show', $lot->id)->with('status', $data['mode'] === 'replace'
             ? 'The new owner is recorded. The earlier ownership ended on the same day.'
             : 'The co-owner is recorded.');
     }
@@ -94,7 +95,7 @@ class OwnershipController extends Controller
             return $owner;
         }, 3);
 
-        return redirect("/register/lots/{$owner->lot_id}")->with('status', $owner->agent_contact_id === null ? 'The agent is cleared.' : 'The agent is saved.');
+        return redirect()->route('register.lots.show', $owner->lot_id)->with('status', $owner->agent_contact_id === null ? 'The agent is cleared.' : 'The agent is saved.');
     }
 
     /** An owner sets the agent of an ownership on their own lot; the Admin Team sees what they changed. */
@@ -118,7 +119,7 @@ class OwnershipController extends Controller
             OwnerChange::record($lot, $actor, 'owner_agent', null, $agency);
         }, 3);
 
-        return redirect("/register/lots/{$lot->id}")->with('status', 'The agent is saved.');
+        return redirect()->route('register.lots.show', $lot->id)->with('status', 'The agent is saved.');
     }
 
     /** An ownership that ended today or before. */
@@ -148,7 +149,7 @@ class OwnershipController extends Controller
         $owner->save();
         OwnershipChanged::dispatch(RegisterReader::ownershipOf($owner));
 
-        return redirect("/register/lots/{$owner->lot_id}")->with('status', 'The ownership is ended.');
+        return redirect()->route('register.lots.show', $owner->lot_id)->with('status', 'The ownership is ended.');
     }
 
     /** Invoices for the lot go to this owner. The tick only moves to a current owner of the lot, so it is never left off. */
@@ -165,6 +166,6 @@ class OwnershipController extends Controller
             return $chosen;
         }, 3);
 
-        return redirect("/register/lots/{$lot->id}")->with('status', "Invoices for this lot now go to {$chosen->contact->name}.");
+        return redirect()->route('register.lots.show', $lot->id)->with('status', "Invoices for this lot now go to {$chosen->contact->name}.");
     }
 }
