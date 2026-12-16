@@ -2,6 +2,7 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use Modules\Core\Http\Middleware\RequireTwoStep;
 use Modules\Core\Mail\ConfirmLoginEmail;
 use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Models\AuditEntry;
@@ -98,7 +99,7 @@ it('asks for the two-step code as well when the person has one', function () {
     $me = emailChanger();
     TwoStepLogin::create(['contact_id' => $me->id, 'secret' => EMAIL_CHANGE_SECRET, 'confirmed_at' => now()]);
 
-    $this->actingAs($me)->withSession([\Modules\Core\Http\Middleware\RequireTwoStep::VERIFIED => TwoStepLogin::currentFor($me)->id])
+    $this->actingAs($me)->withSession([RequireTwoStep::VERIFIED => TwoStepLogin::currentFor($me)->id])
         ->post('/me/email', ['email' => 'moved@example.test', 'current_password' => 'password'])->assertSessionHasErrors('current_code');
     $this->post('/me/email', ['email' => 'moved@example.test', 'current_password' => 'password', 'current_code' => '000000'])->assertSessionHasErrors('current_password');
     Mail::assertNothingSent();

@@ -152,7 +152,7 @@ it('lets a former resident still change their own details', function () {
         ->assertRedirect('/me')->assertSessionHasNoErrors();
     // Their log-in email too, with their password and a link to the new address (#155).
     $this->post('/me/email', ['email' => 'moved@example.test', 'current_password' => 'password'])->assertRedirect('/me')->assertSessionHasNoErrors();
-    Mail::assertSent(ConfirmLoginEmail::class, function ($m) use ($former) {
+    Mail::assertSent(ConfirmLoginEmail::class, function ($m) {
         $this->post(parse_url($m->url, PHP_URL_PATH))->assertRedirect('/me');
 
         return $m->hasTo('moved@example.test');
