@@ -6,6 +6,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
+use Modules\Core\Support\BendDate;
 
 /**
  * Reads the value in force on a date, from the accepted version of the setting's
@@ -128,7 +129,7 @@ class PolicySettings
 
     private function dateOf(CarbonInterface|string|null $on): string
     {
-        $tz = config('app.timezone');
+        $tz = BendDate::TIMEZONE;
         if ($on === null) {
             return Carbon::today($tz)->toDateString();
         }

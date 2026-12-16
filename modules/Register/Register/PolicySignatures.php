@@ -7,6 +7,7 @@ use Illuminate\Support\Collection;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
@@ -151,7 +152,7 @@ class PolicySignatures
         $version->status = PolicyVersion::ACCEPTED;
         $version->adopted_on = $ymd;
         $version->adopted_by = 'Taken over from the old agreements';
-        $version->accepted_on = CarbonImmutable::now(config('app.timezone'))->toDateString();
+        $version->accepted_on = BendDate::now()->toDateString();
         $version->in_effect_from = $ymd;
         $version->note = mb_substr($note, 0, 500);
         $version->save();

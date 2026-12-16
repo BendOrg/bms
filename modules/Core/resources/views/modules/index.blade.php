@@ -2,7 +2,7 @@
 @section('title', 'Modules')
 @section('content')
     <x-page-heading>Modules</x-page-heading>
-    <p class="mb-6 text-sm text-bend-soft">A module that is switched off is gone from the menu, its pages, its permissions and its settings. Nothing is deleted: switching it on again shows everything as it was.</p>
+    <x-help class="mb-6">A module that is switched off is gone from the menu, its pages, its permissions and its settings. Nothing is deleted: switching it on again shows everything as it was.</x-help>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
     @endif
@@ -10,17 +10,17 @@
     <div class="mb-8 flex flex-col gap-4">
         <x-card tone="leaf">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 class="text-lg font-semibold text-bend-teal-dark">Core</h2>
+                <x-card-title>Core</x-card-title>
                 <x-badge kind="muted">always on</x-badge>
             </div>
-            <p class="mt-1 text-sm text-bend-soft">Log-ins, access groups, settings, audit trail</p>
+            <x-help class="mt-1">Log-ins, access groups, settings, audit trail</x-help>
         </x-card>
         <x-card tone="leaf">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 class="text-lg font-semibold text-bend-teal-dark">Register</h2>
+                <x-card-title>Register</x-card-title>
                 <x-badge kind="muted">always on</x-badge>
             </div>
-            <p class="mt-1 text-sm text-bend-soft">Lots, households, contacts</p>
+            <x-help class="mt-1">Lots, households, contacts</x-help>
         </x-card>
 
         @foreach ($modules as $key => $module)
@@ -31,10 +31,10 @@
             @endphp
             <x-card :tone="$isOn ? 'leaf' : 'amber'" id="module-{{ $key }}">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
-                    <h2 class="text-lg font-semibold text-bend-teal-dark">{{ $module->name }}</h2>
+                    <x-card-title>{{ $module->name }}</x-card-title>
                     <x-badge :kind="$isOn ? 'signed' : 'warn'">{{ $isOn ? 'On' : 'Off' }}</x-badge>
                 </div>
-                <p class="mt-1 text-sm text-bend-soft">{{ $module->description }}</p>
+                <x-help class="mt-1">{{ $module->description }}</x-help>
 
                 @can('switch-modules')
                     @if ($isOn)
@@ -70,7 +70,7 @@
 
     <x-section-heading>History</x-section-heading>
     @if ($history->isEmpty())
-        <p class="text-sm text-bend-soft">No module has been switched yet.</p>
+        <x-empty>No module has been switched yet.</x-empty>
     @else
         <x-table>
             <thead><tr><th>When</th><th>Module</th><th>Switched</th><th>By</th><th>Note</th></tr></thead>

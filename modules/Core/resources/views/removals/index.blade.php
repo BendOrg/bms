@@ -2,11 +2,11 @@
 @section('title', 'Removals')
 @section('content')
     <x-page-heading>Removals</x-page-heading>
-    <p class="mb-4 text-sm text-bend-soft">Requests to remove a person's data. Open the person's page to prepare or confirm a request. Once a person is removed, only the number is shown.</p>
+    <x-help class="mb-4">Requests to remove a person's data. Open the person's page to prepare or confirm a request. Once a person is removed, only the number is shown.</x-help>
     <x-flash-messages />
 
     @if ($requests->isEmpty())
-        <p class="text-sm text-bend-soft">No one has asked yet.</p>
+        <x-empty>No one has asked yet.</x-empty>
     @else
         <x-table>
             <thead><tr><th>Request</th><th>Person</th><th>State</th><th>Asked</th><th>Bills settled</th></tr></thead>
@@ -31,7 +31,7 @@
                                     <x-button size="sm">All bills settled</x-button>
                                 </form>
                             @else
-                                <span class="text-bend-soft">{{ isset($needsStatement[$removal->id]) ? 'Waiting for the Finance Team' : ($removal->status === 'waiting' ? 'No bills' : 'Not yet') }}</span>
+                                <span class="text-bend-soft">{{ isset($needsStatement[$removal->id]) ? 'Waiting for the bills statement' : ($removal->status === 'waiting' ? 'No bills' : 'Not yet') }}</span>
                             @endif
                         </td>
                     </tr>

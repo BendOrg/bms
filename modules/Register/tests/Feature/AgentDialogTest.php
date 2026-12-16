@@ -1,15 +1,12 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Register\Moves;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-03-01 10:00', 'Australia/Sydney'));
@@ -82,7 +79,7 @@ it('shows Edit details to an owner only for an agency only their lot uses', func
         ->assertSee("{$lots}/lot-owners/{$this->ownership->id}/agent", false)
         ->assertSee('Change the managing agent')->assertSee('Change the agent')
         ->assertSee("{$lots}/agencies/{$mine->id}", false)
-        ->assertSee('Other lots or owners use this agency. Ask the Admin Team to change its details.')
+        ->assertSee('Other lots or owners use this agency. Ask whoever keeps the register to change its details.')
         ->assertDontSee("{$lots}/agencies/{$shared->id}", false);
 });
 

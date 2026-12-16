@@ -28,8 +28,8 @@ class RegisterAbilities
             new AbilityDefinition('mark-final-accounts', 'register', 'Mark final accounts done', 'Mark a final account as done, with a note.', true, requires: ['view-final-accounts']),
             new AbilityDefinition('manage-groups', 'register', 'Manage community groups', 'Add, rename and withdraw focus groups, teams and committees, and name or stand down their convenors.', true),
             new AbilityDefinition('view-roll', 'register', 'See the NA Roll', 'See the NA Roll: every owner and tenant with their address for service and agent.', false),
-            new AbilityDefinition('manage-own-tenancies', 'register', 'Move people in and out of a lot you own', 'Move people in and out of a lot you own, change their managing agent and withdraw a stay on it, except another owner\'s. Every change is logged for the Admin Team.', true, selfService: true),
-            new AbilityDefinition('record-own-move-out', 'register', 'Record that you moved out', 'Record the day you moved out of your home at Bend. Every one is logged for the Admin Team.', true, selfService: true),
+            new AbilityDefinition('manage-own-tenancies', 'register', 'Move people in and out of a lot you own', 'Move people in and out of a lot you own, change their managing agent and withdraw a stay on it, except another owner\'s. Every change is logged for whoever keeps the register.', true, selfService: true),
+            new AbilityDefinition('record-own-move-out', 'register', 'Record that you moved out', 'Record the day you moved out of your home at Bend. Every one is logged for whoever keeps the register.', true, selfService: true),
             new AbilityDefinition('see-person', 'register', 'See a person', 'Whoever sees the register, the person themselves, or someone who looks after them.', false, objectRule: true),
             new AbilityDefinition('see-lot', 'register', 'See a lot', 'Whoever sees the register, or someone who lives on, sits for or owns the lot.', false, objectRule: true),
         );

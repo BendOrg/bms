@@ -1,13 +1,10 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
-
-uses(RefreshDatabase::class);
 
 function finalAccountFor(string $last, string $raised = '2026-11-01', ?string $doneOn = null): FinalAccount
 {

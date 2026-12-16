@@ -11,6 +11,7 @@ use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Contacts\Connection;
 use Modules\Register\Register\GroupMemberships;
 use UnexpectedValueException;
@@ -31,7 +32,7 @@ class Leavers extends Command
 
     public function handle(PolicySettings $settings): int
     {
-        $today = CarbonImmutable::today(config('app.timezone'));
+        $today = BendDate::today();
         // The settings are read before anything changes, so a missing or bad one stops the whole run.
         $months = self::months($settings->get('core.leaving_user_months', $today));
         $exemptGroups = self::groups($settings->get('core.groups_not_leaving', $today));

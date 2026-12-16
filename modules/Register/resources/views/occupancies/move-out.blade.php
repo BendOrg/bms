@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', $occupancy->contact->name.' is moving out')
 @section('content')
-    <p class="text-sm text-bend-soft"><a href="{{ route('register.lots.show', $occupancy->household->lot_id, false) }}">Lot {{ $occupancy->household->lot->lot_no }}</a> › Moving out</p>
+    <x-breadcrumb :trail="[['Lot '.$occupancy->household->lot->lot_no, route('register.lots.show', $occupancy->household->lot_id, false)]]">Moving out</x-breadcrumb>
     <x-page-heading>{{ $occupancy->contact->name }} is moving out</x-page-heading>
 
     <x-flash-messages />
@@ -13,14 +13,14 @@
             <x-field label="Moving-out date" type="date" name="moved_out" required :value="$today" min="{{ $occupancy->moved_in->toDateString() }}" max="{{ $today }}" :error="null" />
             @if ($needsFinalAccount)
                 <x-field label="Note for the final account (optional)" type="textarea" name="notes" personal-note rows="2" maxlength="1000" full :error="null"></x-field>
-                <p class="text-sm text-bend-soft">They stay on the records as a former resident. The finance team gets a final account to do.</p>
+                <x-help>They stay on the records as a former resident. A final account goes on the list of final accounts to do.</x-help>
             @else
-                <p class="text-sm text-bend-soft">They stay on the records as a former resident. A short stay needs no final account.</p>
+                <x-help>They stay on the records as a former resident. A short stay needs no final account.</x-help>
             @endif
-            <div class="flex gap-2">
+            <x-form-actions>
                 <x-button>Save</x-button>
-                <a href="{{ route('register.lots.show', $occupancy->household->lot_id, false) }}" class="inline-flex items-center rounded-lg border border-bend-teal bg-white px-3 py-1.5 text-sm font-semibold text-bend-teal hover:bg-bend-teal-light no-underline">Cancel</a>
-            </div>
+                <x-button :href="route('register.lots.show', $occupancy->household->lot_id, false)" variant="secondary">Cancel</x-button>
+            </x-form-actions>
         </form>
     </x-card>
 @endsection

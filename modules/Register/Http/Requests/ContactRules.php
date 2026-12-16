@@ -8,6 +8,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Contacts\LoginEmailRule;
 use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
@@ -21,7 +22,7 @@ final class ContactRules
     /** Whether the contact has an unwithdrawn ownership that has not ended. */
     private static function ownsALot(Contact $contact): bool
     {
-        $today = now()->timezone('Australia/Sydney')->toDateString();
+        $today = BendDate::todayString();
 
         return LotOwner::current()->where('contact_id', $contact->id)
             ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $today))->exists();
@@ -30,7 +31,7 @@ final class ContactRules
     /** Why the person cannot become an organisation: a carer link that has not ended, or a stay that has not. */
     private static function organisationProblem(Contact $contact): ?string
     {
-        $today = now()->timezone('Australia/Sydney')->toDateString();
+        $today = BendDate::todayString();
         $notEnded = fn (string $column) => fn ($q) => $q->whereNull($column)->orWhere($column, '>', $today);
 
         $linked = CarerLink::query()->whereNull('withdrawn_at')->where($notEnded('to'))

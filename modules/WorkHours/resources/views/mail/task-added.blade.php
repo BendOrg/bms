@@ -1,6 +1,4 @@
-<x-mail::message>
-Hello,
-
+<x-bend-mail :name="$name" :why="'You get this email as a convenor of '.$group.', or because you get these emails when a group has no other convenor.'">
 @if ($board)
 {{ $addedBy }} posted a job on the job board for {{ $group }}, under the project {{ $project }}:
 @else
@@ -26,6 +24,4 @@ It is listed now and people can record hours on it. Please look at it on the tas
 Open the task list
 </x-mail::button>
 @endif
-
-You get this email as a convenor of {{ $group }}, or because you get these emails when a group has no other convenor.
-</x-mail::message>
+</x-bend-mail>

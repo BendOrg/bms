@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use InvalidArgumentException;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Database\Factories\CarerLinkFactory;
 
 /**
@@ -66,7 +67,7 @@ class CarerLink extends Model
      */
     public function scopeCurrent(Builder $query, ?CarbonImmutable $on = null): void
     {
-        $day = ($on ?? CarbonImmutable::now('Australia/Sydney'))->toDateString();
+        $day = ($on ?? BendDate::now())->toDateString();
 
         $query->whereNull($this->qualifyColumn('withdrawn_at'))
             ->where($this->qualifyColumn('from'), '<=', $day)
@@ -87,7 +88,7 @@ class CarerLink extends Model
 
     public function isCurrent(?CarbonImmutable $on = null): bool
     {
-        $day = ($on ?? CarbonImmutable::now('Australia/Sydney'))->toDateString();
+        $day = ($on ?? BendDate::now())->toDateString();
 
         return $this->withdrawn_at === null && $this->from->toDateString() <= $day
             && ($this->to === null || $this->to->toDateString() > $day);

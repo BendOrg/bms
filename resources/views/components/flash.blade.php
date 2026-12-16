@@ -9,7 +9,7 @@
     [$styles, $role] = [
         'status' => ['border-bend-amber bg-bend-butter', 'status'],
         'warn' => ['border-bend-orange-bright bg-bend-peach', null],
-        'error' => ['border-red-700 bg-bend-peach', 'alert'],
+        'error' => ['border-danger bg-bend-peach', 'alert'],
     ][$kind] ?? throw new InvalidArgumentException("Unknown flash kind '{$kind}'");
     $role = $attributes->has('role') ? ($attributes->get('role') ?: null) : $role;
 @endphp

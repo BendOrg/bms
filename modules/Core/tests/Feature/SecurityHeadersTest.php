@@ -1,9 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
-
-uses(RefreshDatabase::class);
-
 beforeEach(function () {
     config(['bms.turnstile_site_key' => '1x00000000000000000000AA', 'bms.turnstile_secret_key' => '1x0000000000000000000000000000000AA']);
 });

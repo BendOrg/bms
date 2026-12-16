@@ -21,7 +21,7 @@
                 @endphp
                 <div class="max-w-xl" id="value-{{ $def->key }}">
                     <p class="text-sm font-semibold">{{ $def->label }} <code class="text-xs font-normal text-bend-soft">{{ $def->key }}</code></p>
-                    @if ($def->help !== '')<p class="text-sm text-bend-soft">{{ $def->help }}</p>@endif
+                    @if ($def->help !== '')<x-help>{{ $def->help }}</x-help>@endif
                     @if (in_array($def->kind, ['yesno', 'choice'], true))
                         <x-field :name="'values['.$def->key.']'" type="select" :aria-label="$def->label" :error="$error">
                             @foreach ($def->kind === 'yesno' ? ['yes', 'no'] : $def->choices as $choice)
@@ -44,10 +44,10 @@
     </div>
     <div class="max-w-xl">
         <x-field name="file" type="file" accept="application/pdf" :label="$policy->kind === 'document' ? 'The policy as a PDF (up to 20 MB)' : 'The policy as a PDF, if there is one (up to 20 MB)'" :required="$policy->kind === 'document'" :error="$failed ? $errors->first('file') : null" />
-        <p class="mt-1 text-sm text-bend-soft">The file is chosen now and cannot be changed afterwards.</p>
+        <x-help class="mt-1">The file is chosen now and cannot be changed afterwards.</x-help>
     </div>
     @if ($failed && $errors->has('draft'))
-        <p class="text-sm text-red-700">{{ $errors->first('draft') }}</p>
+        <p class="text-sm text-danger">{{ $errors->first('draft') }}</p>
     @endif
     <div><x-button>Save draft</x-button></div>
 </form>

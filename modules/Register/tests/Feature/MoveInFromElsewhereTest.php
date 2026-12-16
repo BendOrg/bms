@@ -1,14 +1,11 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 /** @return array{0: Contact, 1: Occupancy, 2: Household} the person, their current home, and the new household */
 function livesElsewhere(string $role = 'tenant', array $home = []): array
@@ -59,7 +56,7 @@ it('moves them out of the other household on the moving-in date when asked', fun
 
     $this->post("/register/households/{$new->id}/move-in", moveInForm($person, ['move_out_elsewhere' => '1']))
         ->assertRedirect("/register/lots/{$new->lot_id}")->assertSessionHasNoErrors()
-        ->assertSessionHas('status', 'Made-up Mover now lives in 1b, and has moved out of House 5. A final account is now on the finance team\'s list.');
+        ->assertSessionHas('status', 'Made-up Mover now lives in 1b, and has moved out of House 5. A final account is now on the list of final accounts to do.');
 
     expect($home->fresh()->moved_out->toDateString())->toBe($today)
         ->and(FinalAccount::query()->where('occupancy_id', $home->id)->exists())->toBeTrue()

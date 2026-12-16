@@ -6,6 +6,7 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use Modules\Core\Mail\GreetsRecipient;
 use Modules\Core\Pages\Format;
 use Modules\WorkHours\Models\BoardJob;
 
@@ -15,7 +16,7 @@ use Modules\WorkHours\Models\BoardJob;
  */
 class BoardJobClaimed extends Mailable
 {
-    use SerializesModels;
+    use GreetsRecipient, SerializesModels;
 
     public function __construct(public BoardJob $job)
     {
@@ -32,6 +33,7 @@ class BoardJobClaimed extends Mailable
         $entry = $this->job->claimEntry;
 
         return new Content(markdown: 'workhours::mail.board-job-claimed', with: [
+            'name' => $this->recipientName(),
             'jobName' => $this->job->task->name,
             'group' => $this->job->task->project->group->label(),
             'claimer' => $this->job->taker?->name ?? 'Someone',

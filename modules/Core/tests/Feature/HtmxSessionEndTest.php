@@ -1,11 +1,8 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Route;
 use Modules\Core\Models\Contact;
-
-uses(RefreshDatabase::class);
 
 // An htmx request whose session has ended gets an empty answer with HX-Redirect, so the browser loads
 // the page itself instead of htmx swapping the log-in page into a fragment (#213).

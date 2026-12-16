@@ -11,6 +11,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -23,7 +24,7 @@ use Modules\Register\Models\LotOwner;
 class Agencies
 {
     /** Why an owner may not change an agency's details, shown beside it and given with the refusal. */
-    public const OTHER_LOTS = 'Other lots or owners use this agency. Ask the Admin Team to change its details.';
+    public const OTHER_LOTS = 'Other lots or owners use this agency. Ask whoever keeps the register to change its details.';
 
     /**
      * Organisation contacts linked as an agent by any unwithdrawn record, by name.
@@ -241,6 +242,6 @@ class Agencies
 
     private function today(): string
     {
-        return now()->timezone('Australia/Sydney')->toDateString();
+        return BendDate::todayString();
     }
 }
