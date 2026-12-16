@@ -7,7 +7,7 @@
 - Staging (testing) site: `phoenix.bend.org.au`, deployed from `develop`, permanent.
 - Production site: `bms.bend.org.au`, deployed from `main`, live from 1 January 2027.
 - Document roots: `~/bms-staging.bend.org.au/public` (staging) and `~/bms-production.bend.org.au/public` (production).
-- Databases: staging `eckelman_bms_staging`, production `eckelman_bms_prod`. Each has a database user of the same name.
+- Databases: staging `<prefix>_bms_staging`, production `<prefix>_bms_prod`. Each has a database user of the same name. `<prefix>` is the database prefix cPanel puts in front of every database and database user (usually the account name).
 
 ## Deploys
 
@@ -360,7 +360,7 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
    mkdir -p "$APP_ROOT"/deploy-queue "$APP_ROOT"/scripts "$APP_ROOT"/storage/{app,framework/{cache,sessions,views},logs}
    ```
 
-2. Create the environment's database and a user of the same name in cPanel, and give the user all privileges on it: staging `eckelman_bms_staging`, production `eckelman_bms_prod`. Keep the passwords out of this file.
+2. Create the environment's database and a user of the same name in cPanel, and give the user all privileges on it: staging `<prefix>_bms_staging`, production `<prefix>_bms_prod`. Keep the passwords out of this file.
 3. Generate the app key on your own machine with `./vendor/bin/sail artisan key:generate --show`. Use a different key for staging and production.
 4. Write `$APP_ROOT/.env`. Copy `.env.example`: its values are already the safe ones for production (the `#dev` lines are for your own machine and stay comments here). Fill in or check these values:
    - `APP_ENV=production` on production, and `APP_ENV=staging` on staging. The staging value is required: resetting staging data (below) refuses unless `.env` says exactly `staging`.
