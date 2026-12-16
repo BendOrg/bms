@@ -18,3 +18,8 @@ it('offers My details to a resident and Residents to an officer', function () {
 
     $this->actingAs(Contact::factory()->inGroup('finance-team')->create())->get('/')->assertSee('>Residents</button>', false);
 });
+
+it('shows the thank-you after the welcome step on the landing page', function () {
+    $this->actingAs(Contact::factory()->create())->withSession(['status' => "Thank you, that's all done."])->get('/')
+        ->assertOk()->assertSee('role="status"', false)->assertSee("Thank you, that's all done.");
+});

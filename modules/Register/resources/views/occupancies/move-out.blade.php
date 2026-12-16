@@ -4,11 +4,7 @@
     <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $occupancy->household->lot_id }}">Lot {{ $occupancy->household->lot->lot_no }}</a> › Moving out</p>
     <x-page-heading>{{ $occupancy->contact->name }} is moving out</x-page-heading>
 
-    @if ($errors->any())
-        <x-flash warn>
-            <ul class="list-disc pl-5">@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul>
-        </x-flash>
-    @endif
+    <x-flash-messages />
 
     <x-card tone="amber" class="max-w-2xl">
         <form method="POST" action="/register/occupancies/{{ $occupancy->id }}/move-out" class="flex flex-col gap-4">
