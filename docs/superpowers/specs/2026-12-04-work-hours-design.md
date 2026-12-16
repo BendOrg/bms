@@ -78,7 +78,7 @@ The period settings (`wh.period_months`, `wh.period_starts`) are checked when sa
 
 A period runs from a start month in `wh.period_starts` for `wh.period_months` months. Days are counted inclusive, and overlapping stays are counted once.
 
-For each person, the calculator finds the window in which they owe hours: from the day they reach `wh.adult_age` (or the period start) to the day before they reach `wh.exempt_from_age` (or the period end). A person with no birthdate counts as an adult, with a note. Within that window it counts the days they lived on the lot in a role listed in `wh.roles_owing`, takes off exempt days (an exemption has a share, 1 for full and 0.5 for half, and a decision reference), and owes `wh.hours_per_period × counted days ÷ period days`, rounded to 2 decimals.
+For each person, the calculator finds the window in which they owe hours: from the day they reach `wh.adult_age` (or the period start) to the day before they reach `wh.exempt_from_age` (or the period end). A person with no birthdate counts as an adult, with a note. Within that window it counts the days they lived on the lot in a role listed in `wh.roles_owing`, takes off exempt days (an exemption has a share, 1 for full and 0.5 for half, and a decision reference; where two exemptions of one person overlap, each day counts the highest share, never the sum, #198), and owes `wh.hours_per_period × counted days ÷ period days`, rounded to 2 decimals.
 
 Hours done are the hours credited to the person in the period that count: entries that are not withdrawn, on a task that is listed or closed. Entries on a declined task stop counting and stay visible with the convenor's note. An entry with a carry-over period counts in that period instead of the one it was worked in.
 

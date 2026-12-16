@@ -2,6 +2,7 @@
 
 namespace Modules\WorkHours\Obligations;
 
+use Carbon\CarbonImmutable;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\WorkHours\Obligations\Facts\LotFact;
 use Modules\WorkHours\Obligations\Facts\OwnershipFact;
@@ -17,6 +18,11 @@ final class ObligationCalculator
 
     /**
      * Hours a person owes in the period, on one lot when a lot is given.
+     *
+     * Exemptions do not add up: on each day the person owes, the highest share of the
+     * exemptions covering that day counts, and the others count nothing that day (#198).
+     * A standing half exemption with a full one for three months of a six-month period
+     * leaves three months at half and three at nothing.
      */
     public function owed(PeriodFacts $f, int $personId, ?int $lotId = null): Owed
     {
@@ -50,20 +56,8 @@ final class ObligationCalculator
             return new Owed(0.0, 0, $notes);
         }
 
-        $exemptDays = 0.0;
-        foreach ($f->exemptions as $exemption) {
-            if ($exemption->personId !== $personId) {
-                continue;
-            }
-            $covered = Days::union(Days::clip($owing, $exemption->from, $exemption->to ?? $to));
-            if ($covered === 0) {
-                continue;
-            }
-            $exemptDays += $exemption->share * $covered;
-            $full = $exemption->share >= 1 && $covered === $days;
-            $notes[] = ($full ? 'exempt' : 'partly exempt').' ('.$exemption->decisionRef.')';
-        }
-        $exemptDays = min($exemptDays, (float) $days);
+        [$exemptDays, $exemptNotes] = $this->exemptDays($f, $personId, $owing, $days, $to);
+        array_push($notes, ...$exemptNotes);
 
         if ($days < Days::between($from, $to)) {
             $notes[] = 'part of the period ('.$days.' days)';
@@ -72,6 +66,71 @@ final class ObligationCalculator
         $hours = round($this->rules->hoursPerPeriod * ($days - $exemptDays) / $period->days(), 2);
 
         return new Owed($hours, $days, $notes);
+    }
+
+    /**
+     * Exempt days (each day weighted by the highest share covering it) within the owing days,
+     * with a note for each exemption that counts on at least one day.
+     *
+     * @param  list<array{CarbonImmutable, CarbonImmutable}>  $owing  merged owing ranges
+     * @return array{float, list<string>}
+     */
+    private function exemptDays(PeriodFacts $f, int $personId, array $owing, int $days, CarbonImmutable $periodEnd): array
+    {
+        $exemptions = [];
+        $bounds = [];
+        foreach ($f->exemptions as $exemption) {
+            if ($exemption->personId !== $personId) {
+                continue;
+            }
+            $from = $exemption->from->startOfDay();
+            $to = ($exemption->to ?? $periodEnd)->startOfDay();
+            if (Days::union(Days::clip($owing, $from, $to)) === 0) {
+                continue;
+            }
+            $exemptions[] = [$exemption, $from, $to];
+            $bounds[] = $from;
+            $bounds[] = $to->addDay();
+        }
+        if ($exemptions === []) {
+            return [0.0, []];
+        }
+
+        // Cut the time at every exemption's start and day after its end; within each piece the
+        // same exemptions apply, and the highest share counts (the first given on a tie).
+        usort($bounds, fn (CarbonImmutable $a, CarbonImmutable $b): int => $a <=> $b);
+        $exemptDays = 0.0;
+        $counted = [];
+        for ($k = 0; $k < count($bounds) - 1; $k++) {
+            $start = $bounds[$k];
+            $end = $bounds[$k + 1]->subDay();
+            $covered = Days::union(Days::clip($owing, $start, $end));
+            if ($covered === 0) {
+                continue;
+            }
+            $best = null;
+            foreach ($exemptions as $n => [$exemption, $from, $to]) {
+                if ($from <= $start && $to >= $end && ($best === null || $exemption->share > $exemptions[$best][0]->share)) {
+                    $best = $n;
+                }
+            }
+            if ($best === null) {
+                continue;
+            }
+            $exemptDays += $exemptions[$best][0]->share * $covered;
+            $counted[$best] = ($counted[$best] ?? 0) + $covered;
+        }
+
+        $notes = [];
+        foreach ($exemptions as $n => [$exemption]) {
+            if (! isset($counted[$n])) {
+                continue;
+            }
+            $full = $exemption->share >= 1 && $counted[$n] === $days;
+            $notes[] = ($full ? 'exempt' : 'partly exempt').' ('.$exemption->decisionRef.')';
+        }
+
+        return [min($exemptDays, (float) $days), $notes];
     }
 
     /**
