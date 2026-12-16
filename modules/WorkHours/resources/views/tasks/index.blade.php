@@ -94,4 +94,6 @@
     @empty
         <p class="text-sm text-bend-soft">No group has a project yet.</p>
     @endforelse
+
+    @include('workhours::tasks._declined')
 @endsection

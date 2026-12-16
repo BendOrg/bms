@@ -26,6 +26,7 @@ Route::middleware(['auth', 'module:workhours'])->group(function () {
     Route::post('/work-hours/projects/{project}/tasks', [TaskListController::class, 'store']);
     Route::post('/work-hours/tasks/{task}/approve', [TaskListController::class, 'approve']);
     Route::post('/work-hours/tasks/{task}/decline', [TaskListController::class, 'decline']);
+    Route::post('/work-hours/tasks/{task}/reinstate', [TaskListController::class, 'reinstate']);
     Route::post('/work-hours/tasks/{task}/close', [TaskListController::class, 'close']);
     Route::get('/work-hours/exemptions', [ExemptionController::class, 'index']);
     Route::post('/work-hours/exemptions', [ExemptionController::class, 'store']);
