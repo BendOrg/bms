@@ -7,6 +7,7 @@ use Modules\WorkHours\Http\Controllers\EntryWithdrawController;
 use Modules\WorkHours\Http\Controllers\ExemptionController;
 use Modules\WorkHours\Http\Controllers\MyHoursController;
 use Modules\WorkHours\Http\Controllers\PaperSheetController;
+use Modules\WorkHours\Http\Controllers\PeriodBillController;
 use Modules\WorkHours\Http\Controllers\PeriodController;
 use Modules\WorkHours\Http\Controllers\ProjectController;
 use Modules\WorkHours\Http\Controllers\RecordController;
@@ -32,6 +33,8 @@ Route::middleware(['auth', 'module:workhours'])->group(function () {
     Route::get('/work-hours/periods', [PeriodController::class, 'current']);
     Route::get('/work-hours/periods/{start}', [PeriodController::class, 'overview']);
     Route::get('/work-hours/periods/{start}/shortfall', [PeriodController::class, 'shortfall']);
+    Route::post('/work-hours/periods/{start}/bill', [PeriodBillController::class, 'store']);
+    Route::post('/work-hours/period-bills/{bill}/withdraw', [PeriodBillController::class, 'withdraw'])->whereNumber('bill');
     Route::get('/work-hours/periods/{start}/doubles', [DoublesController::class, 'index']);
     Route::get('/work-hours/periods/{start}/tasks/{task}', [PeriodController::class, 'task'])->whereNumber('task');
     Route::post('/work-hours/doubles/keep', [DoublesController::class, 'keep']);

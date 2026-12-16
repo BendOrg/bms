@@ -24,6 +24,7 @@ use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Models\PaperSheet;
+use Modules\WorkHours\Models\PeriodBill;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\tests\Feature\RulesFixture;
@@ -107,6 +108,8 @@ function sweepParameters(Contact $actor): array
         'project' => $project->id,
         'task' => $task->id,
         'path' => 'made-up.txt',
+        'start' => '2026-07-01',
+        'bill' => tap(new PeriodBill(['period_start' => '2026-07-01', 'period_end' => '2026-12-31', 'hours' => 0, 'amount' => 0, 'billed_by' => $removalPerson->id]))->save()->id,
     ];
 }
 

@@ -16,6 +16,7 @@ use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Obligations\BilledPeriods;
 use Modules\WorkHours\Obligations\NoPeriodBefore;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\WorkHoursRules;
@@ -34,6 +35,7 @@ class RecordEntry
         private readonly AddTask $addTask,
         private readonly DoubleCheck $doubles,
         private readonly CarryOver $carryOver,
+        private readonly BilledPeriods $billed,
     ) {}
 
     /**
@@ -78,6 +80,8 @@ class RecordEntry
             // for the same worker waits here and then sees this line (#203).
             Contact::query()->whereKey($worker->id)->lockForUpdate()->first(['id']);
             $confirmed = $this->checkDoubles($worker, $credit, $date, $task, $hours, $tick, $allowBoard);
+            // A billed period's figures stay as invoiced (#202).
+            $this->billed->refuseOn($countIn ?? $date, $countIn !== null ? 'count_in_period' : 'work_date', 'Hours counted there');
             if ($task === null) {
                 [$project, $name, $scope] = $newTask;
                 $task = $this->addTask->handle($by, $project, $name, $scope);

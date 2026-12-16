@@ -9,6 +9,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Obligations\BilledPeriods;
 
 /**
  * A convenor's steps on a task: approve, decline with a note, or close. Each is an
@@ -19,6 +20,7 @@ class ReviewTask
     public function __construct(
         private readonly TaskNotifier $notifier,
         private readonly RecordingWindow $window,
+        private readonly BilledPeriods $billed,
     ) {}
 
     public function approve(Contact $by, Task $task): void
@@ -55,6 +57,12 @@ class ReviewTask
             if ($latest !== null && CarbonImmutable::parse($latest)->startOfDay() < $this->window->earliest(CarbonImmutable::today())) {
                 throw ValidationException::withMessages(['task' => 'Hours on this task can no longer be recorded, so only someone who reviews tasks can decline it now.']);
             }
+        }
+
+        // Declining drops every entry on the task, so not while any counts in a billed period (#202).
+        $bill = $this->billed->billedForTask($task);
+        if ($bill !== null) {
+            $this->billed->refuse($bill, 'task', 'Declining this task');
         }
 
         $task->status = 'declined';
