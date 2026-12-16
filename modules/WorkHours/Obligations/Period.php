@@ -5,11 +5,9 @@ namespace Modules\WorkHours\Obligations;
 use Carbon\CarbonImmutable;
 
 /**
- * A stretch of whole months that work hours are counted over.
- */
-/**
- * A work-hours period. A stored (minted) one carries its id and the id of the Work Contributions
- * Policy version it runs under; one not started yet has neither.
+ * A work-hours period: a stretch of whole months that work hours are counted over. A stored
+ * (minted) one carries its id and the id of the Work Contributions Policy version it runs under;
+ * one not started yet has neither. PeriodCalendar finds periods and the one before or after.
  */
 final readonly class Period
 {

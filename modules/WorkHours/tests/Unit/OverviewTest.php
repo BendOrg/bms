@@ -1,10 +1,13 @@
 <?php
 
 use Modules\Core\Settings\MissingPolicySetting;
+use Modules\WorkHours\Obligations\BillMode;
+use Modules\WorkHours\Obligations\LotKind;
 use Modules\WorkHours\Obligations\LotLine;
 use Modules\WorkHours\Obligations\ObligationCalculator;
 use Modules\WorkHours\Obligations\PeriodOverview;
 use Modules\WorkHours\Obligations\PersonLine;
+use Modules\WorkHours\Obligations\UnknownSettingValue;
 use Modules\WorkHours\tests\Unit\FactsBuilder;
 
 /**
@@ -84,7 +87,7 @@ it('bills the owner of a lot without residents for the vacant-lot hours', functi
     $line = ovPeople($vacant, 5)[0];
     $home = ovPeople(ovLot($o, 20), 5)[0];
 
-    expect($vacant->kind)->toBe('vacant')
+    expect($vacant->kind)->toBe(LotKind::Vacant)
         ->and([$line->owed, $line->done, $line->short])->toBe([24.0, 10.0, 14.0])
         ->and($line->notes)->toBe(['owner of a vacant lot'])
         ->and($vacant->billTo)->toBe('Person 5')
@@ -104,13 +107,13 @@ it('counts the days a lot is left without residents', function () {
     expect($calc->vacantDays($f, 10))->toBe(92)
         ->and($owner->owed)->toBe(12.0)
         ->and($owner->notes)->toBe(['owner – lot without residents for 92 days'])
-        ->and($line->kind)->toBe('residents');
+        ->and($line->kind)->toBe(LotKind::Residents);
 });
 
 it('bills an organisation for all the hours its households owe', function () {
     $line = ovLot(ovCalculator()->overview(ovOrgLot(6, 4)->build()), 10);
 
-    expect($line->kind)->toBe('organisation')
+    expect($line->kind)->toBe(LotKind::Organisation)
         ->and($line->billTo)->toBe('Organisation 7')
         ->and($line->payerPersonId)->toBeNull()
         ->and($line->amount)->toBe(1200.0)
@@ -364,7 +367,7 @@ it('stops on an unknown value for the vacant-lot owners setting (#72)', function
     $f = FactsBuilder::halfYear()->person(5)->lot(10)->owner(10, 5, '2015-01-01')->build();
 
     ovCalculator(['vacantLotOwnersOwing' => 'some'])->overview($f);
-})->throws(UnexpectedValueException::class, "Unknown value 'some' for the policy setting 'wh.vacant_lot_owners_owing'.");
+})->throws(UnknownSettingValue::class, "Unknown value 'some' for the policy setting 'wh.vacant_lot_owners_owing'.");
 
 it('bills each household\'s shortfall to the resident who receives its bills (#72)', function () {
     $f = FactsBuilder::halfYear()
@@ -475,4 +478,18 @@ it('spends an owner\'s spare hours once: on the household offset, not again on t
     }
     expect(ovLot($o, 10)->short)->toBe(24.0)
         ->and(ovLot($o, 20)->short)->toBe(0.0);
+});
+
+it('gives each line a bill mode to branch on, apart from the words shown (#205)', function () {
+    $f = FactsBuilder::halfYear()->person(1)->person(5)->stay(1, 10, 'tenant', '2020-01-01')->owner(10, 5, '2015-01-01')->build();
+
+    $owner = ovLot(ovCalculator()->overview($f), 10);
+    $person = ovLot(ovCalculator(['billTo' => 'person'])->overview($f), 10);
+    $household = ovLot(ovCalculator(['billTo' => 'household'])->overview($f), 10);
+    $nobody = ovLot(ovCalculator()->overview(FactsBuilder::halfYear()->person(1)->stay(1, 10, 'tenant', '2020-01-01')->build()), 10);
+
+    expect([$owner->mode, $owner->payerName, $owner->billTo])->toBe([BillMode::Payer, 'Person 5', 'Person 5'])
+        ->and([$person->mode, $person->payerName, $person->billTo])->toBe([BillMode::EachPerson, null, 'each person'])
+        ->and([$household->mode, $household->billTo])->toBe([BillMode::EachHousehold, 'each household'])
+        ->and([$nobody->mode, $nobody->payerName, $nobody->billTo])->toBe([BillMode::NoOwner, null, 'no owner recorded']);
 });
