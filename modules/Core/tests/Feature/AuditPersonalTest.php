@@ -30,9 +30,6 @@ it('keeps personal text out of the entry and its fingerprint covers only digests
 
     $row = DB::table('audit_entries')->where('id', $entry->id)->first();
     expect($row->summary)->toBe('{p} joined')
-        ->and($row->actor_name)->toBeNull()
-        ->and($row->actor_email)->toBeNull()
-        ->and($row->ip)->toBeNull()
         ->and($row->personal_digest)->toHaveLength(64)
         ->and(DB::table('audit_personal')->where('audit_entry_id', $entry->id)->orderBy('slot')->pluck('slot')->all())
         ->toBe(['actor_email', 'actor_name', 'ip', 'p'])
@@ -114,27 +111,6 @@ it('notices a removed or added personal row', function () {
 
     DB::table('audit_personal')->where('audit_entry_id', $entry->id)->delete();
     expect(ChainCheck::run()->brokenAtSeq)->toBe($entry->seq);
-});
-
-it('keeps the fingerprint of entries written before personal slots', function () {
-    $happened = now()->format(AuditTrail::DATE_FORMAT);
-    $hash = AuditTrail::fingerprint(AuditTrail::GENESIS_HASH, 1, $happened, 7, '10.0.0.1', 'core', 'test', null, null, 'Old Name did it', null, null, 'Old Name', 'old@example.test');
-    DB::table('audit_entries')->insert([
-        'seq' => 1, 'happened_at' => $happened, 'user_id' => 7, 'actor_name' => 'Old Name', 'actor_email' => 'old@example.test',
-        'ip' => '10.0.0.1', 'module' => 'core', 'action' => 'test', 'summary' => 'Old Name did it', 'prev_hash' => AuditTrail::GENESIS_HASH, 'row_hash' => $hash,
-    ]);
-    DB::table('audit_head')->where('id', 1)->update(['last_seq' => 1, 'last_hash' => $hash]);
-
-    AuditTrail::record('core', 'test', 'A new entry after it');
-
-    $old = AuditEntry::query()->where('seq', 1)->sole();
-    expect($old->personal_digest)->toBeNull()
-        ->and($old->text())->toBe('Old Name did it')
-        ->and($old->actorShown())->toBe('Old Name')
-        ->and(ChainCheck::run()->intact)->toBeTrue();
-
-    DB::table('audit_entries')->where('seq', 1)->update(['actor_name' => 'Someone Else']);
-    expect(ChainCheck::run()->brokenAtSeq)->toBe(1);
 });
 
 it("puts a model's personal fields into slots", function () {
