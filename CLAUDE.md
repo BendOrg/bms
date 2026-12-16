@@ -20,6 +20,7 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 - `./vendor/bin/sail up -d` starts the stack; `sail down` stops it.
 - `sail pest` runs the tests. Feature tests that render `@vite` need `sail npm run build` first (they need the manifest).
 - `sail npm run dev` runs Vite; `sail npm run build` builds assets.
+- `sail pest --testsuite=Browser` opens a few pages in a real browser (Playwright) and checks them with axe; the plain `sail pest` leaves it out. It needs `sail npx playwright install chromium` once (and `sail npm run build`). CI runs it in its own job; PHP coverage runs weekly and on `main` (`coverage` workflow, number in the job summary).
 - `sail npm run typecheck` runs the TypeScript check. It must pass before you commit.
 - `sail npm run lint` runs ESLint and Prettier on `resources/ts/` (`sail npm run format` fixes the formatting); `sail npm test` runs the Vitest front-end tests. CI runs both.
 - `sail bin pint --dirty` formats the PHP files you changed; CI checks the PHP files a pull request changes with `pint --test`.

@@ -3,6 +3,7 @@
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="vendor/autoload.php"
          colors="true"
+         defaultTestSuite="Unit,Feature"
 >
     <testsuites>
         <testsuite name="Unit">
@@ -12,6 +13,10 @@
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
             <directory>modules/*/tests/Feature</directory>
+        </testsuite>
+        <!-- A real browser through Playwright (#244). Not in the default run; run it with pest and the Browser testsuite. -->
+        <testsuite name="Browser">
+            <directory>tests/Browser</directory>
         </testsuite>
     </testsuites>
     <source>

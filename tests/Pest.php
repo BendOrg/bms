@@ -24,8 +24,11 @@ use Tests\TestCase;
 | The suite runs in parallel (`pest --parallel`): each process gets its own
 | copy of the testing database, so a test must not rely on another's rows.
 |
+| tests/Browser opens pages in a real browser (Playwright) and is a testsuite
+| of its own, left out of the default run: `pest --testsuite=Browser` (#244).
+|
 */
 
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
-    ->in('Feature', '../modules/*/tests/Feature');
+    ->in('Feature', 'Browser', '../modules/*/tests/Feature');
