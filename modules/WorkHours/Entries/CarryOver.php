@@ -49,19 +49,20 @@ class CarryOver
     }
 
     /**
-     * The person personally owns a lot with days in the period when nobody who owes hours lived
-     * there, and has no stay of their own on that lot in the period.
+     * The person owes a lot's vacant-lot hours in the period, by the calculator's own owner rule
+     * (an owner on the period's last day, as wh.vacant_lot_owners_owing picks them, #209), and has no
+     * stay of their own on that lot in the period.
      */
     private function ownsVacantLotAwayFrom(int $personId, Period $worked, WorkHoursRules $rules): bool
     {
         $facts = $this->reader->read($worked, new PeriodCalendar($this->settings));
         $calculator = new ObligationCalculator($rules);
 
-        foreach ($facts->ownerships as $ownership) {
-            if ($ownership->contactId !== $personId || $ownership->isOrganisation || $calculator->vacantDays($facts, $ownership->lotId) === 0) {
+        foreach ($facts->lots as $lot) {
+            if (! $calculator->owesVacantLot($facts, $personId, $lot->id)) {
                 continue;
             }
-            $stays = array_filter($facts->stays, fn ($stay): bool => $stay->personId === $personId && $stay->lotId === $ownership->lotId);
+            $stays = array_filter($facts->stays, fn ($stay): bool => $stay->personId === $personId && $stay->lotId === $lot->id);
             if ($stays === []) {
                 return true;
             }

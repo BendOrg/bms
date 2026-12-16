@@ -174,14 +174,10 @@ final class ObligationCalculator
         $notes = $owed->notes;
 
         foreach ($f->lots as $lot) {
-            $owes = array_filter($this->vacantOwners($f, $lot->id), fn (OwnershipFact $o): bool => $o->contactId === $personId);
-            if ($owes === []) {
+            if (! $this->owesVacantLot($f, $personId, $lot->id)) {
                 continue;
             }
             $vacant = $this->vacantDays($f, $lot->id);
-            if ($vacant === 0) {
-                continue;
-            }
             $hours += $this->vacantHours($f, $vacant);
             $notes[] = 'owner of lot '.$lot->lotNo.($vacant < $f->period->days()
                 ? ', without residents for '.$vacant.' days'
@@ -579,6 +575,23 @@ final class ObligationCalculator
             VacantLotOwners::One => [$payer],
             VacantLotOwners::Each => array_values(array_filter($this->currentOwners($f, $lotId), fn (OwnershipFact $o): bool => ! $o->isOrganisation)),
         };
+    }
+
+    /**
+     * Whether the person owes the lot's vacant-lot hours this period (#209). The debt follows the lot:
+     * it falls on the owners on the period's last day (as wh.vacant_lot_owners_owing picks them), for
+     * every day the lot was without residents, including days before they bought it. Someone who sold
+     * during the period owes none of it, and with no owner on the last day nobody does.
+     */
+    public function owesVacantLot(PeriodFacts $f, int $personId, int $lotId): bool
+    {
+        foreach ($this->vacantOwners($f, $lotId) as $owner) {
+            if ($owner->contactId === $personId) {
+                return $this->vacantDays($f, $lotId) > 0;
+            }
+        }
+
+        return false;
     }
 
     private function vacantHours(PeriodFacts $f, int $vacantDays): float
