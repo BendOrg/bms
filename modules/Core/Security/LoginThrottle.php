@@ -109,6 +109,22 @@ final class LoginThrottle
         return null;
     }
 
+    /**
+     * Whether the subject is paused now, without counting a try: the message to show, or null. A cheap check
+     * that runs before the robot check calls Cloudflare (#159).
+     */
+    public function paused(): ?string
+    {
+        if (RateLimiter::tooManyAttempts($this->lock(), 1)) {
+            return $this->refuse(RateLimiter::availableIn($this->lock()));
+        }
+        if (RateLimiter::attempts($this->key) >= SecurityConfig::int($this->maxSetting)) {
+            return $this->refuse(RateLimiter::availableIn($this->key));
+        }
+
+        return null;
+    }
+
     /** The secret was wrong: the try stays counted, the limit sets the pause, and the address is told. */
     public function fail(): void
     {

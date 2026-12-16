@@ -15,7 +15,7 @@ return [
     'ip_block_hours' => 24,
     // Addresses and ranges (203.0.113.0/24) that are never blocked, comma-separated in .env.
     'ip_whitelist' => array_values(array_filter(array_map('trim', explode(',', (string) env('BMS_IP_WHITELIST', ''))))),
-    // Cloudflare Turnstile on the log-in and password pages. Both are required; .env.example has Cloudflare's test keys.
+    // Cloudflare Turnstile on the log-in and password pages. Both are required; .env.example has Cloudflare's test keys, which production refuses (#159).
     'turnstile_site_key' => env('TURNSTILE_SITE_KEY'),
     'turnstile_secret_key' => env('TURNSTILE_SECRET_KEY'),
     'password_link_hours' => 24,

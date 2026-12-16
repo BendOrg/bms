@@ -37,10 +37,14 @@ class LoginController extends Controller
         $credentials = $request->validate([
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string'],
-            Turnstile::FIELD => [new Turnstile($request->ip())],
         ]);
         $email = Str::lower($credentials['email']);
         $throttle = LoginThrottle::logIn($email, (string) $request->ip());
+        // A paused email and address is told so before Cloudflare is asked: that call is slow (#159).
+        if (($paused = $throttle->paused()) !== null) {
+            throw ValidationException::withMessages(['email' => $paused]);
+        }
+        $request->validate([Turnstile::FIELD => [new Turnstile($request->ip())]]);
         if (($paused = $throttle->attempt()) !== null) {
             throw ValidationException::withMessages(['email' => $paused]);
         }
