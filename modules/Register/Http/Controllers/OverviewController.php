@@ -35,8 +35,6 @@ class OverviewController extends Controller
     /** The htmx search: just the table rows. */
     public function search(Request $request)
     {
-        Gate::authorize('view-register');
-
         return view('register::partials.lot-rows', [
             'rows' => $this->overview->rows(now()->timezone('Australia/Sydney'), trim((string) $request->query('q'))),
         ]);

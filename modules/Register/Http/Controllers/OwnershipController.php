@@ -5,14 +5,13 @@ namespace Modules\Register\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
+use Modules\Register\Http\Middleware\LotOwnerControls;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\OwnerChange;
@@ -25,7 +24,6 @@ class OwnershipController extends Controller
 
     public function create(int $lot)
     {
-        Gate::authorize('edit-register');
         $lot = Lot::current()->findOrFail($lot);
 
         return view('register::ownership.create', [
@@ -44,7 +42,6 @@ class OwnershipController extends Controller
      */
     public function store(Request $request, int $lot): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $lot = Lot::current()->findOrFail($lot);
         // Typed ahead for a settlement, but at most as far ahead as a move-in: further is a typo in the year (#182).
         $latest = app(Moves::class)->latestMoveIn();
@@ -128,7 +125,6 @@ class OwnershipController extends Controller
     /** The agency that receives notices for this owner: changed later by whoever edits the register, audited. */
     public function agent(Request $request, int $owner): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $data = $request->validate($this->agencies->rules(), $this->agencies->messages());
 
         $owner = DB::transaction(function () use ($owner, $data) {
@@ -144,13 +140,9 @@ class OwnershipController extends Controller
     }
 
     /** An owner sets the agent of an ownership on their own lot; the Admin Team sees what they changed. */
-    public function agentForOwner(Request $request, int $lot, int $owner): RedirectResponse
+    public function agentForOwner(Request $request, Lot $lot, int $owner): RedirectResponse
     {
-        $lot = Lot::query()->findOrFail($lot);
-        Gate::authorize('manage-tenancies-on', $lot);
-        abort_unless(Lot::current()->whereKey($lot->id)->exists(), 404);
-        $actor = Auth::user();
-        abort_unless($actor instanceof Contact, 403);
+        $actor = LotOwnerControls::owner();
         // Only the owner's own ownership: a co-owner's agent, or a buyer's entered ahead, is theirs or an officer's (#184).
         $ownership = LotOwner::current()->where('lot_id', $lot->id)->where('contact_id', $actor->id)->findOrFail($owner);
         abort_if($this->hasEnded($ownership), 404);
@@ -180,7 +172,6 @@ class OwnershipController extends Controller
     /** One ownership ends on a date; the other owners stay. */
     public function end(Request $request, int $owner): RedirectResponse
     {
-        Gate::authorize('edit-register');
         // An owner of today, a seller whose settlement is entered ahead included (#182).
         $owner = LotOwner::currentOwnersOf(LotOwner::query()->findOrFail($owner)->lot_id)->findOrFail($owner);
         $from = $owner->owned_from->toDateString();
@@ -204,7 +195,6 @@ class OwnershipController extends Controller
     /** Invoices for the lot go to this owner. The tick only moves to a current owner of the lot, so it is never left off. */
     public function receivesInvoice(int $lot, int $owner): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $lot = Lot::current()->findOrFail($lot);
 
         $chosen = DB::transaction(function () use ($lot, $owner) {

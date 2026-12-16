@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Policy;
@@ -21,7 +20,6 @@ class HouseholdController extends Controller
 {
     public function store(Request $request, int $lot): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $lot = Lot::current()->findOrFail($lot);
         $data = $this->validated($request, $lot->id, null);
 
@@ -35,8 +33,6 @@ class HouseholdController extends Controller
 
     public function edit(int $household)
     {
-        Gate::authorize('edit-register');
-
         $household = Household::current()->with('lot')->findOrFail($household);
 
         return view('register::households.edit', ['household' => $household, 'blockers' => app(Withdrawals::class)->householdBlockers($household)]);
@@ -44,7 +40,6 @@ class HouseholdController extends Controller
 
     public function update(Request $request, int $household): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $household = Household::current()->findOrFail($household);
 
         $household->fill($this->validated($request, $household->lot_id, $household));
@@ -55,7 +50,6 @@ class HouseholdController extends Controller
 
     public function signature(Request $request, int $household): RedirectResponse
     {
-        Gate::authorize('record-signatures');
         $household = Household::current()->findOrFail($household);
         $today = now()->timezone('Australia/Sydney')->toDateString();
 
@@ -103,7 +97,6 @@ class HouseholdController extends Controller
 
     public function infoPack(Request $request, int $household): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $household = Household::current()->findOrFail($household);
 
         $data = $request->validate(['info_pack_given_on' => ['required', 'date_format:Y-m-d']], [

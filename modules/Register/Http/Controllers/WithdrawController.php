@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\LotOwner;
@@ -25,7 +24,6 @@ class WithdrawController extends Controller
     /** The occupancy, and its final account if one is still open, go together. */
     public function occupancy(Request $request, int $occupancy): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $reason = $this->reason($request);
 
         $withdrawn = app(Moves::class)->withdrawStay($occupancy, $reason);
@@ -36,7 +34,6 @@ class WithdrawController extends Controller
 
     public function owner(Request $request, int $owner): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $reason = $this->reason($request);
 
         $withdrawn = DB::transaction(function () use ($owner, $reason) {
@@ -51,7 +48,6 @@ class WithdrawController extends Controller
 
     public function signature(Request $request, int $signature): RedirectResponse
     {
-        Gate::authorize('record-signatures');
         $reason = $this->reason($request);
 
         $withdrawn = DB::transaction(function () use ($signature, $reason) {
@@ -69,7 +65,6 @@ class WithdrawController extends Controller
 
     public function infoPack(Request $request, int $row): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $reason = $this->reason($request);
 
         $withdrawn = DB::transaction(function () use ($row, $reason) {
@@ -85,7 +80,6 @@ class WithdrawController extends Controller
     /** A household added by mistake, refused while anything hangs off it (#186). */
     public function household(Request $request, int $household): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $reason = $this->reason($request);
 
         $withdrawn = app(Withdrawals::class)->withdrawHousehold($household, $reason);
@@ -96,7 +90,6 @@ class WithdrawController extends Controller
     /** A lot added by mistake, with its households, refused while anything hangs off them (#186). */
     public function lot(Request $request, int $lot): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $reason = $this->reason($request);
 
         $withdrawn = app(Withdrawals::class)->withdrawLot($lot, $reason);

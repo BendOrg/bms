@@ -6,9 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -17,6 +15,7 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Security\SecurityConfig;
+use Modules\Register\Http\Middleware\LotOwnerControls;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Lot;
@@ -27,7 +26,7 @@ use Modules\Register\Register\Moves;
 use Modules\Register\Register\OwnerTenancies;
 
 /**
- * An owner keeps the tenancy records of their own lot: moves a person in (email first) in any role,
+ * The routes check the owner's right to the lot (LotOwnerControls). An owner keeps the tenancy records of their own lot: moves a person in (email first) in any role,
  * moves one out, changes their managing agent and withdraws a stay. Every change is logged for the Admin
  * Team. An owner learns as little as possible about people already in BMS: for a known email only the
  * name and address for service, read-only, and nothing at all when the answer is no.
@@ -55,18 +54,16 @@ class OwnerTenancyController extends Controller
     public function __construct(private readonly Moves $moves, private readonly OwnerTenancies $owners) {}
 
     /** Step 1: the email of the person moving in. */
-    public function create(int $lot): View
+    public function create(Lot $lot): View
     {
-        $lot = $this->lot($lot);
         $this->households($lot);
 
         return view('register::owner.email', ['lot' => $lot]);
     }
 
     /** Step 1 posted: look the email up, counted towards the day's limit, and show step 2. */
-    public function lookup(Request $request, int $lot): View
+    public function lookup(Request $request, Lot $lot): View
     {
-        $lot = $this->lot($lot);
         $households = $this->households($lot);
         $email = $this->email($request, $lot);
         $owner = $this->owner();
@@ -85,9 +82,8 @@ class OwnerTenancyController extends Controller
     }
 
     /** Step 2 posted. The look-up is run again: nothing from step 1 is taken on trust. */
-    public function store(Request $request, int $lot): View|RedirectResponse
+    public function store(Request $request, Lot $lot): View|RedirectResponse
     {
-        $lot = $this->lot($lot);
         $households = $this->households($lot);
         $email = $this->email($request, $lot);
         $owner = $this->owner();
@@ -197,17 +193,15 @@ class OwnerTenancyController extends Controller
         return redirect("/register/lots/{$lot->id}")->with('status', "{$occupancy->contact->name} now lives in {$household->label}, as ".(self::ROLE_PHRASES[$occupancy->role] ?? 'other').'.');
     }
 
-    public function moveOutForm(int $lot, int $occupancy): View
+    public function moveOutForm(Lot $lot, int $occupancy): View
     {
-        $lot = $this->lot($lot);
         $stay = $this->leavingStay($lot, $occupancy);
 
         return view('register::owner.move-out', ['lot' => $lot, 'occupancy' => $stay, 'today' => $this->moves->today()]);
     }
 
-    public function moveOut(Request $request, int $lot, int $occupancy): RedirectResponse
+    public function moveOut(Request $request, Lot $lot, int $occupancy): RedirectResponse
     {
-        $lot = $this->lot($lot);
         $stay = $this->leavingStay($lot, $occupancy);
         $today = $this->moves->today();
         $movedIn = $stay->moved_in->toDateString();
@@ -235,9 +229,8 @@ class OwnerTenancyController extends Controller
      * A stay on the lot that began during the owner's ownership and has not ended, without a final account,
      * and not another current owner's own stay: anything else only that owner or an officer withdraws (#183).
      */
-    public function withdraw(Request $request, int $lot, int $occupancy): RedirectResponse
+    public function withdraw(Request $request, Lot $lot, int $occupancy): RedirectResponse
     {
-        $lot = $this->lot($lot);
         $stay = $this->lotStay($lot, $occupancy);
         $owner = $this->owner();
         abort_unless($this->owners->mayWithdraw($owner, $stay), 403);
@@ -255,16 +248,6 @@ class OwnerTenancyController extends Controller
         }, 3);
 
         return redirect("/register/lots/{$lot->id}")->with('status', "{$stay->contact->name} in {$stay->household->label} is withdrawn.");
-    }
-
-    /** The lot, once the person may manage it: a current lot, else 404. */
-    private function lot(int $id): Lot
-    {
-        $lot = Lot::query()->findOrFail($id);
-        Gate::authorize('manage-tenancies-on', $lot);
-        abort_unless(Lot::current()->whereKey($lot->id)->exists(), 404);
-
-        return $lot;
     }
 
     /**
@@ -302,10 +285,7 @@ class OwnerTenancyController extends Controller
 
     private function owner(): Contact
     {
-        $user = Auth::user();
-        abort_unless($user instanceof Contact, 403);
-
-        return $user;
+        return LotOwnerControls::owner();
     }
 
     /** The email typed, trimmed and in lower case. */

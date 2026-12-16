@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
@@ -20,7 +19,6 @@ class CarerLinkController extends Controller
 {
     public function store(Request $request, int $contact): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $person = Contact::current()->findOrFail($contact);
         abort_if($person->isRemovalWaiting(), 422, Contact::REMOVAL_WAITING);
 
@@ -64,7 +62,6 @@ class CarerLinkController extends Controller
 
     public function end(Request $request, int $link): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $link = CarerLink::query()->whereNull('withdrawn_at')->whereNull('to')->findOrFail($link);
         $from = $link->from->toDateString();
 
@@ -84,7 +81,6 @@ class CarerLinkController extends Controller
 
     public function withdraw(Request $request, int $link): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $message = 'Give a reason for withdrawing it.';
         $data = $request->validate(['reason' => ['required', 'string', 'max:200']], ['reason.required' => $message]);
         $reason = trim($data['reason']);

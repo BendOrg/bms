@@ -37,7 +37,6 @@ class ContactController extends Controller
 {
     public function index(Request $request)
     {
-        Gate::authorize('view-contacts');
         [$search, $login, $group] = $this->filters($request);
 
         $contacts = $this->found($search, $login, $group);
@@ -56,7 +55,6 @@ class ContactController extends Controller
     /** The htmx search: just the table rows. */
     public function search(Request $request)
     {
-        Gate::authorize('view-contacts');
         [$search, $login, $group] = $this->filters($request);
 
         $contacts = $this->found($search, $login, $group);
@@ -113,14 +111,11 @@ class ContactController extends Controller
 
     public function create()
     {
-        Gate::authorize('edit-register');
-
         return view('register::contacts.create');
     }
 
     public function store(Request $request): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $data = $this->validated($request, null);
 
         // Families have namesakes: warn once, with a link, and save on the second submit.
@@ -146,7 +141,6 @@ class ContactController extends Controller
 
     public function edit(int $contact)
     {
-        Gate::authorize('edit-register');
         $contact = Contact::current()->findOrFail($contact);
         abort_if($contact->isRemovalWaiting(), 422, Contact::REMOVAL_WAITING);
 
@@ -159,7 +153,6 @@ class ContactController extends Controller
 
     public function update(Request $request, int $contact, ChangeLoginEmail $changeEmail): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $contact = Contact::current()->findOrFail($contact);
         // Phones, notes and group memberships of someone being removed are not typed back in (#76).
         abort_if($contact->isRemovalWaiting(), 422, Contact::REMOVAL_WAITING);
@@ -218,7 +211,6 @@ class ContactController extends Controller
 
     public function withdraw(Request $request, int $contact): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $contact = Contact::current()->findOrFail($contact);
         // Withdrawing ends the log-in, which only a system admin does, and nobody changes their own log-in.
         abort_if($contact->is($request->user()), 403, 'You cannot withdraw your own contact.');

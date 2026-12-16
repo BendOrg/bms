@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -23,8 +22,6 @@ class GroupController extends Controller
 {
     public function index(): View
     {
-        Gate::authorize('manage-groups');
-
         return view('register::groups.index', [
             'groups' => Group::current()->with('parent')->withCount('memberships')->get()->sortBy(fn (Group $g) => $g->label())->values(),
             'parents' => Group::current()->whereNull('parent_id')->orderBy('name')->get(),
@@ -34,7 +31,6 @@ class GroupController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        Gate::authorize('manage-groups');
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'kind' => ['required', Rule::in(array_keys(Group::KINDS))],
@@ -66,7 +62,6 @@ class GroupController extends Controller
 
     public function show(int $communityGroup): View
     {
-        Gate::authorize('manage-groups');
         $group = Group::current()->with('parent')->findOrFail($communityGroup);
         $memberships = GroupMembership::current()->where('group_id', $group->id)->with('contact')->get()
             ->sortBy(fn (GroupMembership $m) => [$m->group_role === 'convenor' ? 0 : 1, $m->contact->name])->values();
@@ -81,7 +76,6 @@ class GroupController extends Controller
 
     public function rename(Request $request, int $communityGroup): RedirectResponse
     {
-        Gate::authorize('manage-groups');
         $data = $request->validate(['name' => ['required', 'string', 'max:150']], ['name.required' => 'Give the group a name.']);
 
         $group = DB::transaction(function () use ($communityGroup, $data) {
@@ -98,7 +92,6 @@ class GroupController extends Controller
 
     public function withdraw(Request $request, int $communityGroup): RedirectResponse
     {
-        Gate::authorize('manage-groups');
         $reason = $this->reason($request);
         $group = Group::current()->findOrFail($communityGroup);
         $group->withdrawWithMembers($reason);
@@ -108,7 +101,6 @@ class GroupController extends Controller
 
     public function addConvenor(Request $request, int $communityGroup): RedirectResponse
     {
-        Gate::authorize('manage-groups');
         $group = Group::current()->findOrFail($communityGroup);
         $data = $request->validate(['contact_id' => ['required', 'integer']], ['contact_id.required' => 'Choose who convenes the group.']);
         $person = Contact::offerable()->people()->find((int) $data['contact_id'])
@@ -121,7 +113,6 @@ class GroupController extends Controller
 
     public function standDown(int $communityGroup, int $contact): RedirectResponse
     {
-        Gate::authorize('manage-groups');
         $group = Group::current()->findOrFail($communityGroup);
         $person = Contact::query()->findOrFail($contact);
         abort_unless(GroupMembership::current()->where('group_id', $group->id)->where('contact_id', $person->id)->where('group_role', 'convenor')->exists(), 404);

@@ -5,7 +5,6 @@ namespace Modules\Register\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 use Modules\Register\Reports\ComingsAndGoings;
 
 class ComingsAndGoingsController extends Controller
@@ -15,7 +14,6 @@ class ComingsAndGoingsController extends Controller
 
     public function index(Request $request, ComingsAndGoings $report)
     {
-        Gate::authorize('view-register');
         $today = CarbonImmutable::now('Australia/Sydney')->startOfDay();
 
         $askedFrom = $request->query('from');

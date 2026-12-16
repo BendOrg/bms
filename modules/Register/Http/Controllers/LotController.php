@@ -111,14 +111,11 @@ class LotController extends Controller
 
     public function create()
     {
-        Gate::authorize('edit-register');
-
         return view('register::lots.create');
     }
 
     public function store(Request $request): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $data = $this->validated($request, null);
         $label = $data['household_label'];
         unset($data['household_label']);
@@ -142,8 +139,6 @@ class LotController extends Controller
 
     public function edit(int $lot)
     {
-        Gate::authorize('edit-register');
-
         $lot = Lot::current()->findOrFail($lot);
 
         return view('register::lots.edit', ['lot' => $lot, 'blockers' => app(Withdrawals::class)->lotBlockers($lot)]);
@@ -151,7 +146,6 @@ class LotController extends Controller
 
     public function update(Request $request, int $lot): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $lot = Lot::current()->findOrFail($lot);
 
         // An instance save, so the audit entry keeps the before and after.

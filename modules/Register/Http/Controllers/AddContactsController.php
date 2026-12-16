@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\LoginKind;
@@ -24,15 +23,11 @@ class AddContactsController extends Controller
 {
     public function create()
     {
-        Gate::authorize('add-contacts');
-
         return view('register::contacts.add-many', ['groups' => AccessGroup::current()->orderBy('name')->get()]);
     }
 
     public function store(Request $request, InviteUser $invite): RedirectResponse
     {
-        Gate::authorize('add-contacts');
-
         $data = $request->validate(['batch' => ['required', 'string', 'max:20000']], ['batch.required' => 'Enter at least one contact.']);
 
         [$rows, $errors] = $this->parseBatch($data['batch'], $request->user()->isSystemAdmin());

@@ -13,8 +13,6 @@ class FinalAccountController extends Controller
 {
     public function index(Request $request)
     {
-        Gate::authorize('view-final-accounts');
-
         $accounts = FinalAccount::current()
             ->with(['occupancy.contact', 'occupancy.household.lot'])
             ->orderByDesc('raised_on')
@@ -33,8 +31,6 @@ class FinalAccountController extends Controller
 
     public function done(Request $request, FinalAccount $finalAccount)
     {
-        Gate::authorize('mark-final-accounts');
-
         $data = $request->validate(['notes' => ['nullable', 'string', 'max:1000']]);
         $note = trim((string) ($data['notes'] ?? ''));
 

@@ -3,7 +3,6 @@
 namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Support\Facades\Gate;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Register\Models\Household;
 use Modules\Register\Register\WhoLivesWhere;
@@ -16,8 +15,6 @@ class ResidentsCsvController extends Controller
 
     public function __invoke()
     {
-        Gate::authorize('view-contacts');
-
         $on = now()->timezone('Australia/Sydney');
         $byHousehold = $this->where->residentsByHousehold($on);
         $households = Household::current()->with('lot')->whereIn('id', $byHousehold->keys())

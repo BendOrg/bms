@@ -23,6 +23,9 @@ use Modules\Core\TwoStep\ResetTwoStep;
  * log-in in some access groups, which sends the invitation; making a log-in a user or a system admin;
  * ending it), and switching it off and on. Nobody changes their own log-in, and the
  * last system admin stays. An htmx request gets the log-in panel back.
+ *
+ * Each action finds the contact by id among all contacts, withdrawn ones included, as the route binding
+ * used to; flag() and switchOn() refuse a withdrawn one with their own message.
  */
 class ContactLoginController extends Controller
 {
@@ -31,8 +34,9 @@ class ContactLoginController extends Controller
      * leavers job. Giving a log-in may put the person into access groups in the same step. The last system
      * admin is never made a user or left without a log-in.
      */
-    public function flag(Request $request, Contact $contact, InviteUser $invite)
+    public function flag(Request $request, int $contact, InviteUser $invite)
     {
+        $contact = Contact::query()->findOrFail($contact);
         $actor = $request->user();
         abort_unless($actor->isSystemAdmin(), 403, 'Only a system admin can change a log-in.');
         abort_if($contact->is($actor), 403, 'You cannot change your own log-in.');
@@ -119,8 +123,9 @@ class ContactLoginController extends Controller
         return $this->panelOr($request, $contact, null, fn () => redirect("/contacts/{$contact->id}")->with('status', $status));
     }
 
-    public function resetTwoStep(Request $request, Contact $contact, ResetTwoStep $reset)
+    public function resetTwoStep(Request $request, int $contact, ResetTwoStep $reset)
     {
+        $contact = Contact::query()->findOrFail($contact);
         $actor = $request->user();
         abort_unless($actor->isSystemAdmin(), 403, 'Only a system admin can reset a two-step log-in.');
         abort_if($contact->is($actor), 403, 'You cannot reset your own two-step log-in.');
@@ -145,8 +150,9 @@ class ContactLoginController extends Controller
         return $this->panelOr($request, $contact, null, fn () => redirect("/contacts/{$contact->id}")->with('status', "{$contact->name}'s two-step log-in was reset."));
     }
 
-    public function switchOff(Request $request, Contact $contact)
+    public function switchOff(Request $request, int $contact)
     {
+        $contact = Contact::query()->findOrFail($contact);
         abort_unless($request->user()->isSystemAdmin(), 403, 'Only a system admin can switch a log-in off.');
         abort_if($contact->is($request->user()), 403, 'You cannot switch off your own log-in.');
         abort_unless($contact->hasLogin(), 422, 'This contact has no log-in to switch off.');
@@ -187,8 +193,9 @@ class ContactLoginController extends Controller
         return $this->panelOr($request, $contact, null, fn () => redirect("/contacts/{$contact->id}")->with('status', "{$contact->name}'s log-in is switched off."));
     }
 
-    public function switchOn(Request $request, Contact $contact)
+    public function switchOn(Request $request, int $contact)
     {
+        $contact = Contact::query()->findOrFail($contact);
         abort_unless($request->user()->isSystemAdmin(), 403, 'Only a system admin can switch a log-in on.');
         abort_if($contact->withdrawn_at !== null, 422, 'A withdrawn log-in cannot be switched on.');
         abort_unless($contact->hasLogin(), 422, 'This contact has no log-in to switch on.');

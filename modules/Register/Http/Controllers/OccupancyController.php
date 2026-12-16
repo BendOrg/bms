@@ -8,7 +8,6 @@ use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
@@ -22,7 +21,6 @@ class OccupancyController extends Controller
 
     public function moveInForm(Request $request, int $household)
     {
-        Gate::authorize('edit-register');
         $household = Household::current()->with('lot')->findOrFail($household);
         $today = $this->today();
 
@@ -45,7 +43,6 @@ class OccupancyController extends Controller
 
     public function moveIn(Request $request, int $household): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $household = Household::current()->findOrFail($household);
         $latest = $this->latestMoveIn();
 
@@ -90,7 +87,6 @@ class OccupancyController extends Controller
 
     public function moveOutForm(int $occupancy)
     {
-        Gate::authorize('edit-register');
         $occupancy = $this->openOccupancy($occupancy);
 
         return view('register::occupancies.move-out', [
@@ -102,7 +98,6 @@ class OccupancyController extends Controller
 
     public function moveOut(Request $request, int $occupancy): RedirectResponse
     {
-        Gate::authorize('edit-register');
         $occupancy = $this->openOccupancy($occupancy);
         $today = $this->today();
         $movedIn = $occupancy->moved_in->toDateString();
@@ -129,8 +124,6 @@ class OccupancyController extends Controller
     /** The household's bills go to this resident. The tick only moves to someone living there as their home. */
     public function receivesBills(int $occupancy): RedirectResponse
     {
-        Gate::authorize('edit-register');
-
         $chosen = DB::transaction(function () use ($occupancy) {
             $chosen = Occupancy::current()->with(['contact', 'household'])->whereNull('moved_out')->lockForUpdate()->findOrFail($occupancy);
             abort_if($chosen->isStay(), 404);

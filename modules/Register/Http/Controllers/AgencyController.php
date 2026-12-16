@@ -5,10 +5,9 @@ namespace Modules\Register\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\Contact;
+use Modules\Register\Http\Middleware\LotOwnerControls;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\OwnerChange;
 use Modules\Register\Register\Agencies;
@@ -27,7 +26,6 @@ class AgencyController extends Controller
     /** Back to the lot named in the form ("lot"), else to the agency's contact page. */
     public function update(Request $request, int $contact): RedirectResponse
     {
-        Gate::authorize('edit-register');
         // Only an agency on the list: a lot-owning organisation is changed on its contact page.
         $agency = $this->agencies->listed($contact);
         abort_if($agency === null, 404);
@@ -41,13 +39,10 @@ class AgencyController extends Controller
             ->with('status', "{$agency->organisation_name}'s details are saved.");
     }
 
-    public function updateForOwner(Request $request, int $lot, int $contact): RedirectResponse
+    /** The route has checked the owner's right to the lot (LotOwnerControls). */
+    public function updateForOwner(Request $request, Lot $lot, int $contact): RedirectResponse
     {
-        $lot = Lot::query()->findOrFail($lot);
-        Gate::authorize('manage-tenancies-on', $lot);
-        abort_unless(Lot::current()->whereKey($lot->id)->exists(), 404);
-        $owner = Auth::user();
-        abort_unless($owner instanceof Contact, 403);
+        $owner = LotOwnerControls::owner();
         $agency = $this->agencies->listed($contact);
         // Only an agency acting for this lot, so the change is recorded against a lot it acts for.
         abort_if($agency === null || ! $this->agencies->actsFor($agency, $lot), 404);
