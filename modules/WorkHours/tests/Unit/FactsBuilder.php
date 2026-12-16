@@ -3,6 +3,8 @@
 namespace Modules\WorkHours\tests\Unit;
 
 use Carbon\CarbonImmutable;
+use Modules\Core\Values\Hours;
+use Modules\Core\Values\Money;
 use Modules\WorkHours\Obligations\BillTo;
 use Modules\WorkHours\Obligations\CarryOverRule;
 use Modules\WorkHours\Obligations\Facts\ExemptionFact;
@@ -85,6 +87,17 @@ final class FactsBuilder
             'orgBilling' => [OrgBilling::class, 'wh.org_billing'],
             'orgPassOn' => [OrgPassOn::class, 'wh.org_passon'],
         ];
+        // Hours and rates may be given as plain numbers.
+        foreach (['hoursPerPeriod', 'hoursPerVacantLotPeriod', 'maxHoursPerDay'] as $name) {
+            if (is_int($values[$name]) || is_float($values[$name])) {
+                $values[$name] = Hours::fromFloat($values[$name]);
+            }
+        }
+        foreach (['ratePerHour', 'orgRate'] as $name) {
+            if (is_int($values[$name]) || is_float($values[$name])) {
+                $values[$name] = Money::fromFloat($values[$name]);
+            }
+        }
         foreach ($choices as $name => [$enum, $key]) {
             if (is_string($values[$name])) {
                 $values[$name] = WorkHoursRules::choice($enum, $key, $values[$name]);

@@ -7,6 +7,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use InvalidArgumentException;
 use Modules\Core\Models\Contact;
+use Modules\Core\Values\Hours;
 use Modules\Register\Api\OwnershipRecord;
 use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Models\CurrencyChoice;
@@ -144,9 +145,9 @@ final class PeriodFactsReader
             if ($entry->task === null || ! $entry->task->counts() || ! isset($personFacts[$entry->credit_contact_id])) {
                 continue;
             }
-            $hoursDone[$entry->credit_contact_id] = ($hoursDone[$entry->credit_contact_id] ?? 0.0) + (float) $entry->hours;
+            $hoursDone[$entry->credit_contact_id] = ($hoursDone[$entry->credit_contact_id] ?? Hours::zero())->plus($entry->hoursValue());
         }
-        $hoursDone = array_map(fn (float $hours): float => round($hours, 2), $hoursDone);
+        $hoursDone = array_map(fn (Hours $hours): float => $hours->toFloat(), $hoursDone);
 
         return new PeriodFacts($p, $lotFacts, $personFacts, $stays, $ownerships, $exemptionFacts, $hoursDone);
     }

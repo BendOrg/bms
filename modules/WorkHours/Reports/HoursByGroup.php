@@ -2,6 +2,7 @@
 
 namespace Modules\WorkHours\Reports;
 
+use Modules\Core\Values\Hours;
 use Modules\WorkHours\Obligations\Period;
 
 /**
@@ -19,10 +20,10 @@ final class HoursByGroup
                 continue;
             }
             $label = $entry->task->project->group->label();
-            $groups[$label] = ($groups[$label] ?? 0.0) + (float) $entry->hours;
+            $groups[$label] = ($groups[$label] ?? Hours::zero())->plus($entry->hoursValue());
         }
         ksort($groups);
 
-        return array_map(fn (float $hours): float => round($hours, 2), $groups);
+        return array_map(fn (Hours $hours): float => $hours->toFloat(), $groups);
     }
 }

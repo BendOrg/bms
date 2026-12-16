@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Modules\Core\Pages\Format;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Values\Hours;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
@@ -42,7 +43,7 @@ class DoubleCheck
             $source = self::source($entry);
             if ($entry->worker_contact_id !== $workerId) {
                 $reasons[] = "Someone else already recorded {$recorded} h on the same task and day for this person ({$source}).";
-            } elseif (round($entry->hours, 2) === round($hours, 2)) {
+            } elseif ($entry->hoursValue()->equals(Hours::fromFloat($hours))) {
                 $reasons[] = "This exact line, {$recorded} h on the same task and day, is already recorded ({$source}).";
             } else {
                 $reasons[] = "{$recorded} h on the same task and day are already recorded ({$source}) – a correction, or extra time?";
@@ -63,10 +64,10 @@ class DoubleCheck
      */
     public function overTheDay(int $workerId, CarbonImmutable $date, float $hours): ?string
     {
-        $total = round($this->recordedOn($workerId, $date) + $hours, 2);
+        $total = $this->recordedOn($workerId, $date)->plus(Hours::fromFloat($hours));
         $max = $this->maxHoursPerDay($date);
 
-        return $total > $max
+        return $total->greaterThan($max)
             ? 'With this line, '.Format::hours($total).' h would be recorded for this day, more than the '.Format::hours($max).' h allowed for one day.'
             : null;
     }
@@ -78,20 +79,20 @@ class DoubleCheck
     public function claimLimit(int $workerId, CarbonImmutable $date): string
     {
         $max = $this->maxHoursPerDay($date);
-        $left = max(0.0, round($max - $this->recordedOn($workerId, $date), 2));
+        $left = $max->minus($this->recordedOn($workerId, $date))->atLeastZero();
 
         return 'At most '.Format::hours($max).' hours can be claimed for one day, and '.Format::hours($left).' are left for '.Format::dateLong($date)
             .'. For a longer job, ask the group to split it into smaller jobs.';
     }
 
     /** The worker's current hours on the day. */
-    private function recordedOn(int $workerId, CarbonImmutable $date): float
+    private function recordedOn(int $workerId, CarbonImmutable $date): Hours
     {
-        return (float) Entry::query()
+        return Hours::fromFloat((float) Entry::query()
             ->whereNull('withdrawn_at')
             ->where('worker_contact_id', $workerId)
             ->where('work_date', $date->toDateString())
-            ->sum('hours');
+            ->sum('hours'));
     }
 
     /**
@@ -117,15 +118,15 @@ class DoubleCheck
         $same = $entries->groupBy(fn (Entry $e) => $e->credit_contact_id.'|'.$e->work_date->toDateString().'|'.$e->task_id);
         foreach ($same as $lines) {
             if ($lines->count() > 1 && $lines->contains(fn (Entry $e) => $e->double_kept_by === null)) {
-                $groups[] = ['kind' => 'same', 'date' => CarbonImmutable::parse($lines->first()->work_date), 'total' => round((float) $lines->sum('hours'), 2), 'entries' => $lines->values()];
+                $groups[] = ['kind' => 'same', 'date' => CarbonImmutable::parse($lines->first()->work_date), 'total' => self::total($lines)->toFloat(), 'entries' => $lines->values()];
             }
         }
 
         $days = $entries->groupBy(fn (Entry $e) => $e->worker_contact_id.'|'.$e->work_date->toDateString());
         foreach ($days as $lines) {
-            $total = round((float) $lines->sum('hours'), 2);
-            if ($total > $max && $lines->contains(fn (Entry $e) => $e->double_kept_by === null)) {
-                $groups[] = ['kind' => 'day', 'date' => CarbonImmutable::parse($lines->first()->work_date), 'total' => $total, 'entries' => $lines->values()];
+            $total = self::total($lines);
+            if ($total->greaterThan($max) && $lines->contains(fn (Entry $e) => $e->double_kept_by === null)) {
+                $groups[] = ['kind' => 'day', 'date' => CarbonImmutable::parse($lines->first()->work_date), 'total' => $total->toFloat(), 'entries' => $lines->values()];
             }
         }
 
@@ -140,7 +141,13 @@ class DoubleCheck
         return $entry->paper_sheet_id === null ? 'online' : 'paper sheet '.$entry->paperSheet->ref;
     }
 
-    private function maxHoursPerDay(CarbonImmutable $date): float
+    /** @param  Collection<int, Entry>  $lines */
+    private static function total(Collection $lines): Hours
+    {
+        return Hours::sum($lines->map(fn (Entry $e): Hours => $e->hoursValue()));
+    }
+
+    private function maxHoursPerDay(CarbonImmutable $date): Hours
     {
         $period = (new PeriodCalendar($this->settings))->containing($date);
 

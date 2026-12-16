@@ -3,6 +3,8 @@
 namespace Modules\WorkHours\Reports;
 
 use Carbon\CarbonImmutable;
+use Modules\Core\Values\Hours;
+use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Tasks\TaskStatus;
@@ -34,13 +36,13 @@ final class UnapprovedTasks
                 'group' => $task->project->group->label(),
                 'project' => $task->project->name,
                 'added' => CarbonImmutable::instance($task->created_at),
-                'hours' => round((float) $rows->sum('hours'), 2),
+                'hours' => Hours::sum($rows->map(fn (Entry $e): Hours => $e->hoursValue()))->toFloat(),
                 'people' => $rows->pluck('worker_contact_id')->unique()->count(),
             ];
         }
         usort($tasks, fn (array $a, array $b): int => [$a['group'], $a['project'], $a['task']->name, $a['task']->id]
             <=> [$b['group'], $b['project'], $b['task']->name, $b['task']->id]);
 
-        return ['total' => round(array_sum(array_column($tasks, 'hours')), 2), 'tasks' => $tasks];
+        return ['total' => Hours::sum(array_map(fn (array $t): Hours => Hours::fromFloat($t['hours']), $tasks))->toFloat(), 'tasks' => $tasks];
     }
 }

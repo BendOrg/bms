@@ -56,13 +56,13 @@ it('keeps a running period on its own version when a later version changes the h
     $january = $calendar->containing('2027-02-10');
     // A page that asks after 1 March still reads the version the period was minted with.
     $this->travelTo(CarbonImmutable::parse('2027-04-02 09:00'));
-    expect(WorkHoursRules::forPeriod($calendar->fromKey('2027-01-01'), $settings)->hoursPerPeriod)->toBe(20.0)
-        ->and(WorkHoursRules::forPeriod($january, $settings)->hoursPerPeriod)->toBe(20.0);
+    expect(WorkHoursRules::forPeriod($calendar->fromKey('2027-01-01'), $settings)->hoursPerPeriod->toFloat())->toBe(20.0)
+        ->and(WorkHoursRules::forPeriod($january, $settings)->hoursPerPeriod->toFloat())->toBe(20.0);
 
     $this->travelTo(CarbonImmutable::parse('2027-07-01 09:00'));
     $july = $calendar->containing('2027-07-01');
     expect($july->id)->not->toBeNull()
-        ->and(WorkHoursRules::forPeriod($july, $settings)->hoursPerPeriod)->toBe(18.0);
+        ->and(WorkHoursRules::forPeriod($july, $settings)->hoursPerPeriod->toFloat())->toBe(18.0);
 });
 
 it('follows a change of pattern from a period boundary, going forward and going back', function () {
@@ -129,7 +129,7 @@ it('leaves a stored period alone when a later version is withdrawn', function ()
     $again = $calendar->containing('2027-02-10');
     expect($again->versionId)->toBe($period->versionId)
         ->and(WhPeriod::query()->sole()->policy_version_id)->toBe(firstWcVersion()->id)
-        ->and(WorkHoursRules::forPeriod($again, app(PolicySettings::class))->hoursPerPeriod)->toBe(20.0);
+        ->and(WorkHoursRules::forPeriod($again, app(PolicySettings::class))->hoursPerPeriod->toFloat())->toBe(20.0);
 });
 
 it('mints a period once however often it is asked for, with BMS as the actor', function () {
@@ -157,7 +157,7 @@ it('gives a period after today without storing it', function () {
 
     expect($future->id)->toBeNull()
         ->and($future->key())->toBe('2027-07-01')
-        ->and(WorkHoursRules::forPeriod($future, app(PolicySettings::class))->hoursPerPeriod)->toBe(18.0)
+        ->and(WorkHoursRules::forPeriod($future, app(PolicySettings::class))->hoursPerPeriod->toFloat())->toBe(18.0)
         ->and(WhPeriod::query()->where('starts_on', '2027-07-01')->exists())->toBeFalse();
 });
 

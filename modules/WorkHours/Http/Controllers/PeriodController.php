@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Values\Hours;
+use Modules\Core\Values\Money;
 use Modules\WorkHours\Entries\DoubleCheck;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
@@ -65,8 +67,8 @@ class PeriodController extends Controller
             'period' => $period,
             'billingOn' => $rules->billingOn,
             'lines' => $lines,
-            'hours' => round(array_sum(array_map(fn ($line) => $line->hours, $lines)), 2),
-            'amount' => round(array_sum(array_map(fn ($line) => $line->amount, $lines)), 2),
+            'hours' => Hours::sum(array_map(fn ($line) => Hours::fromFloat($line->hours), $lines))->toFloat(),
+            'amount' => Money::sum(array_map(fn ($line) => Money::fromFloat($line->amount), $lines))->toFloat(),
             'bill' => $billed->current($period)?->load('lines', 'billedBy'),
             'mayBill' => Gate::allows('bill-wh-periods'),
             'ended' => CarbonImmutable::now()->startOfDay() > $period->end,
