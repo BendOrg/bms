@@ -397,12 +397,6 @@ parameters:
 			path: modules/Core/Models/Policy.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$key\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/Core/Models/PolicyVersion.php
-
-		-
 			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Core\\Models\\PolicyVersion\) and ''auditPersonOwner'' will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
@@ -547,24 +541,6 @@ parameters:
 			path: modules/Core/Models/TwoStepRecoveryCode.php
 
 		-
-			message: '#^Cannot call method toDateString\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 2
-			path: modules/Core/Policies/PolicyDrafts.php
-
-		-
-			message: '#^Parameter \#1 \$policy of method Modules\\Core\\Policies\\PolicyDrafts\:\:wholeDraftProblem\(\) expects Modules\\Core\\Models\\Policy, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: modules/Core/Policies/PolicyDrafts.php
-
-		-
-			message: '#^Parameter \#1 \$policy of static method Modules\\Core\\Policies\\PolicyDrafts\:\:mayStartInPast\(\) expects Modules\\Core\\Models\\Policy, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: modules/Core/Policies/PolicyDrafts.php
-
-		-
 			message: '#^Method Modules\\Core\\Policies\\PolicyLookup\:\:version\(\) should return Modules\\Core\\Models\\PolicyVersion but returns Illuminate\\Database\\Eloquent\\Model\.$#'
 			identifier: return.type
 			count: 1
@@ -593,12 +569,6 @@ parameters:
 			identifier: notIdentical.alwaysTrue
 			count: 1
 			path: modules/Core/Privacy/Removals.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$title\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/Core/Settings/VersionValues.php
 
 		-
 			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:withdraw\(\)\.$#'
@@ -791,12 +761,6 @@ parameters:
 			identifier: method.nonObject
 			count: 1
 			path: modules/Register/Http/Controllers/HouseholdAgentController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$title\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/Register/Http/Controllers/HouseholdController.php
 
 		-
 			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
@@ -2141,12 +2105,6 @@ parameters:
 			identifier: return.type
 			count: 1
 			path: modules/WorkHours/Reports/UnapprovedTasks.php
-
-		-
-			message: '#^Cannot call method toDateString\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: modules/WorkHours/Settings/WorkHoursSettings.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$withdrawn_at\.$#'

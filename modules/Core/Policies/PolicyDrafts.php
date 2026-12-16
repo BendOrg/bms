@@ -11,6 +11,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Models\PolicyVersionSetting;
+use Modules\Core\Settings\SettingRegistry;
 use Modules\Core\Settings\SettingValueRules;
 use RuntimeException;
 
@@ -20,7 +21,7 @@ use RuntimeException;
  */
 class PolicyDrafts
 {
-    public function __construct(private readonly PolicyRegistry $registry) {}
+    public function __construct(private readonly PolicyRegistry $registry, private readonly SettingRegistry $settings) {}
 
     /**
      * @param  array{adopted_on?: mixed, adopted_by?: mixed, in_effect_from?: mixed, note?: mixed}  $fields
@@ -116,6 +117,16 @@ class PolicyDrafts
             }
 
             $policy = $locked->policy;
+            // A setting may have been defined since the draft was entered (#177).
+            if ($policy->kind === Policy::SETTINGS) {
+                $missing = array_diff_key(
+                    array_column(array_map(fn ($d) => ['key' => $d->key, 'label' => $d->label], $this->settings->forPolicy($policy->key)), 'label', 'key'),
+                    $locked->values(),
+                );
+                if ($missing !== []) {
+                    throw ValidationException::withMessages(['draft' => 'This draft has no value for '.implode(', ', $missing).', which was added since it was entered. Reject it and enter a new draft.']);
+                }
+            }
             $problem = $this->wholeDraftProblem($policy, $locked->values(), $from);
             if ($problem !== null) {
                 throw ValidationException::withMessages(['draft' => $problem]);
@@ -154,7 +165,7 @@ class PolicyDrafts
 
             if ($locked->status === PolicyVersion::DRAFT) {
                 Gate::forUser($actor)->authorize('draft-policies');
-                if ($locked->created_by !== $actor->id) {
+                if ((int) $locked->created_by !== (int) $actor->id) {
                     throw ValidationException::withMessages(['draft' => 'Only the author can withdraw a draft.']);
                 }
             } elseif ($locked->status === PolicyVersion::ACCEPTED) {
@@ -172,6 +183,28 @@ class PolicyDrafts
         }, 3);
     }
 
+    /** Whether $reviewer may accept or reject $version: a draft, and someone who may review but did not enter it. */
+    public function mayReview(PolicyVersion $version, Contact $reviewer): bool
+    {
+        return $version->status === PolicyVersion::DRAFT
+            && Gate::forUser($reviewer)->allows('review-policies')
+            && (int) $version->created_by !== (int) $reviewer->id;
+    }
+
+    /** Whether $actor may withdraw $version: their own draft, or an accepted version that has not taken effect. */
+    public function mayWithdraw(PolicyVersion $version, Contact $actor): bool
+    {
+        if (! Gate::forUser($actor)->allows('draft-policies')) {
+            return false;
+        }
+
+        return match ($version->status) {
+            PolicyVersion::DRAFT => (int) $version->created_by === (int) $actor->id,
+            PolicyVersion::ACCEPTED => $version->in_effect_from->toDateString() > now()->toDateString(),
+            default => false,
+        };
+    }
+
     /**
      * The first version of a policy may start in the past: nothing has been
      * in force before it, so no period, bill or signature can change. Once a
@@ -187,7 +220,7 @@ class PolicyDrafts
         $validator = Validator::make(
             ['adopted_on' => $fields['adopted_on'] ?? null, 'adopted_by' => $fields['adopted_by'] ?? null, 'in_effect_from' => $fields['in_effect_from'] ?? null, 'note' => $fields['note'] ?? null, 'file' => $file],
             [
-                'adopted_on' => ['required', 'date_format:Y-m-d'],
+                'adopted_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.$today],
                 'adopted_by' => ['required', 'string', 'max:120'],
                 'in_effect_from' => ['required', 'date_format:Y-m-d'],
                 'note' => ['required', 'string', 'max:500'],
@@ -196,6 +229,7 @@ class PolicyDrafts
             [
                 'adopted_on.required' => 'Give the date the policy was adopted.',
                 'adopted_on.date_format' => 'Give the adoption date as year-month-day.',
+                'adopted_on.before_or_equal' => 'The adoption date cannot be in the future.',
                 'adopted_by.required' => 'Say which body adopted it.',
                 'in_effect_from.required' => 'Give the date the policy takes effect.',
                 'in_effect_from.date_format' => 'Give the start date as year-month-day.',
@@ -214,7 +248,7 @@ class PolicyDrafts
     {
         $errors = [];
         $clean = [];
-        $definitions = $this->registry->settingsOf($policy->key);
+        $definitions = $this->settings->forPolicy($policy->key);
 
         foreach ($definitions as $definition) {
             $key = $definition->key;
@@ -290,7 +324,7 @@ class PolicyDrafts
 
     private function refuseOwn(PolicyVersion $version, Contact $reviewer, string $verb): void
     {
-        if ($version->created_by === $reviewer->id) {
+        if ((int) $version->created_by === (int) $reviewer->id) {
             throw ValidationException::withMessages(['draft' => "You entered this draft, so someone else must {$verb} it."]);
         }
     }

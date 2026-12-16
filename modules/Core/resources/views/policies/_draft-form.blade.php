@@ -1,6 +1,5 @@
 {{-- A new draft. Values start as the version in force today, else the newest accepted one. $failed: this form came back with errors. --}}
 @php
-    $modules = app(\Modules\Core\Modules\ModuleRegistry::class)->all();
     $groups = [];
     foreach ($definitions as $definition) {
         $groups[$definition->module][] = $definition;

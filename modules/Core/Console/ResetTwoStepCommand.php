@@ -5,7 +5,6 @@ namespace Modules\Core\Console;
 use DomainException;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
-use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\TwoStep\ResetTwoStep;
@@ -21,8 +20,10 @@ class ResetTwoStepCommand extends Command
         $email = Str::lower(trim((string) $this->argument('email')));
         $reason = trim((string) $this->argument('reason'));
 
-        $contact = Contact::current()->whereRaw('LOWER(email) = ?', [$email])->where('login', '!=', LoginKind::None->value)->first()
-            ?? Contact::current()->whereRaw('LOWER(email) = ?', [$email])->first();
+        // The log-in with this email, through the index on login_email, else any contact with it, for the
+        // message. The columns compare without regard to case (#163).
+        $contact = Contact::current()->where('login_email', $email)->first()
+            ?? Contact::current()->where('email', $email)->first();
         if ($contact === null) {
             $this->error("No contact has the email {$email}.");
 

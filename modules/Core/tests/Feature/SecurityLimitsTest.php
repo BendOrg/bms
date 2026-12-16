@@ -3,7 +3,7 @@
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Modules\Core\Http\Controllers\ForgotPasswordController;
-use Modules\Core\Http\Controllers\LoginController;
+use Modules\Core\Logins\WorkingLogin;
 use Modules\Core\Security\IpGuard;
 
 uses(RefreshDatabase::class);
@@ -24,6 +24,6 @@ it('counts a failed log-in even when the address lock does not come free', funct
     // Another request holds the lock for longer than a failure waits for it (5 seconds).
     expect(Cache::lock('ip-guard|127.0.0.1', 10)->get())->toBeTrue();
 
-    $this->post('/login', ['email' => 'nobody@example.test', 'password' => 'wrong'])->assertSessionHasErrors(['email' => LoginController::FAILED]);
+    $this->post('/login', ['email' => 'nobody@example.test', 'password' => 'wrong'])->assertSessionHasErrors(['email' => WorkingLogin::FAILED]);
     expect(Cache::get('ip-failures|127.0.0.1'))->toHaveCount(1);
 });

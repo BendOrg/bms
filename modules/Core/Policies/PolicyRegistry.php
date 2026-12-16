@@ -5,13 +5,11 @@ namespace Modules\Core\Policies;
 use Illuminate\Database\UniqueConstraintViolationException;
 use InvalidArgumentException;
 use Modules\Core\Models\Policy;
-use Modules\Core\Settings\SettingDefinition;
-use Modules\Core\Settings\SettingRegistry;
 
 /**
  * The settings policies that the modules declare in their service providers. row() makes a policy's
- * database row from its declaration the first time it is needed, and settingsOf() lists the settings
- * (declared in the SettingRegistry) that every version of the policy must hold.
+ * database row from its declaration the first time it is needed. SettingRegistry::forPolicy() lists the
+ * settings that every version of a policy must hold.
  */
 class PolicyRegistry
 {
@@ -40,15 +38,6 @@ class PolicyRegistry
     public function all(): array
     {
         return $this->definitions;
-    }
-
-    /** @return list<SettingDefinition> */
-    public function settingsOf(string $key): array
-    {
-        return array_values(array_filter(
-            app(SettingRegistry::class)->all(),
-            fn (SettingDefinition $s) => $s->policy === $key,
-        ));
     }
 
     public function row(string $key): Policy

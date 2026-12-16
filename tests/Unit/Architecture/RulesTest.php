@@ -192,3 +192,35 @@ it('keeps seeders in modules/<Name>/Seeders or database/seeders', function () {
 
     expect($found)->toBe([]);
 });
+
+it('writes policy values outside a draft only in the named places', function () {
+    // A setting value goes into a draft, which a second person reviews (#171). These alone write
+    // into a version that is already accepted, each for its stated reason.
+    $allowed = [
+        'modules/Core/Models/PolicyVersionSetting.php',   // defines it
+        'modules/Core/Policies/AddSettingToVersions.php', // a new setting, blank only
+        'modules/Core/Seeders/PolicySeeding.php',         // made-up data
+        'tests/Support/PolicyFixture.php',                // made-up data for tests
+    ];
+    $found = [];
+    foreach (SourceScan::files(OWN_CODE) as $file) {
+        if (! in_array($file, $allowed, true)) {
+            $found = [...$found, ...SourceScan::grep($file, '/\boutsideDraft\s*\(/')];
+        }
+    }
+
+    expect($found)->toBe([], 'Policy values go into a draft and are reviewed (CLAUDE.md rule 1).');
+});
+
+it('keeps Core controllers to answering requests: nothing else calls them', function () {
+    // Shared logic lives in a service or value class, not on a controller (#163). Core only, for now.
+    $found = [];
+    foreach (SourceScan::files(['modules/Core']) as $file) {
+        if (SourceScan::isTest($file) || str_contains($file, '/routes/')) {
+            continue;
+        }
+        $found = [...$found, ...SourceScan::grep($file, '/\b[A-Z]\w*Controller::(?!class\b)\w+/')];
+    }
+
+    expect($found)->toBe([], 'Move what is shared off the controller into a class of its own.');
+});

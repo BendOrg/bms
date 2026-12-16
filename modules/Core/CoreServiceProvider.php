@@ -5,10 +5,12 @@ namespace Modules\Core;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
@@ -37,6 +39,7 @@ use Modules\Core\Privacy\CorePersonalData;
 use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Core\Security\IpGuard;
 use Modules\Core\Security\SecurityConfig;
+use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Core\Settings\SettingRegistry;
 use Modules\Core\TwoStep\TwoStepRule;
@@ -55,6 +58,8 @@ class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(SettingRegistry::class);
         $this->app->singleton(ModuleRegistry::class);
         $this->app->singleton(PersonalDataRegistry::class);
+        // One per request or job: it remembers the versions it has read (#172).
+        $this->app->scoped(PolicySettings::class);
         $this->app->singleton(PageSlots::class);
         // Nobody looks after anybody until a module that keeps carer links binds its own (Register does).
         $this->app->singletonIf(CarerLinks::class, NoCarerLinks::class);
@@ -65,6 +70,8 @@ class CoreServiceProvider extends ServiceProvider
         $this->protectProductionDatabase();
 
         Abilities::register($this->app->make(AbilityRegistry::class));
+        // A version read inside a transaction that then rolled back may never have been saved.
+        Event::listen(TransactionRolledBack::class, fn () => PolicySettings::forget());
         $this->app->make(PersonalDataRegistry::class)->add(new CorePersonalData);
 
         $this->app->make(PolicyRegistry::class)->declare(
@@ -77,6 +84,7 @@ class CoreServiceProvider extends ServiceProvider
                 policy: 'bms-application',
                 label: "Years to keep a person's roll data after they leave the NA Roll",
                 kind: 'number',
+                blank: 'roll data waits',
                 help: 'When someone on the NA Roll asks for their data to be removed, their name, email and address stay this many years after they leave the roll. Leave empty until Bend has checked what the Act requires: roll data then waits.',
                 // Checked when the draft is saved, so the nightly job never meets a value it cannot read.
                 check: fn (string $value): ?string => $value === '' || (preg_match('/^\d{1,3}$/', $value) === 1 && (int) $value >= 1 && (int) $value <= 100)

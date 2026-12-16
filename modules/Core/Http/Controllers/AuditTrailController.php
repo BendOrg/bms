@@ -8,10 +8,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Audit\ChainCheck;
 use Modules\Core\Audit\ChainCheckpoint;
-use Modules\Core\Audit\ChainResult;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -22,7 +22,7 @@ class AuditTrailController extends Controller
 
     private const CSV_HEAD = ['seq', 'happened_at', 'user', 'ip', 'module', 'action', 'subject_type', 'subject_id', 'summary', 'before_values', 'after_values', 'prev_hash', 'row_hash'];
 
-    public function index(Request $request)
+    public function index(Request $request): View
     {
         Gate::authorize('view-audit');
         $filters = $this->filters($request);
@@ -31,7 +31,7 @@ class AuditTrailController extends Controller
 
         return view('core::audit.index', [
             'chain' => $chain,
-            'line' => self::chainLine($chain),
+            'line' => $chain->line(),
             'wholeCheckedAt' => self::wholeCheckedAt(),
             'entries' => $this->query($filters)->orderByDesc('audit_entries.seq')->paginate(50)->withQueryString(),
             'filters' => $filters,
@@ -48,14 +48,14 @@ class AuditTrailController extends Controller
         $maxSeq = $chain->intact ? $chain->checked : null;
 
         // The free-text search can be a person's name, so only the fact that it was used is kept.
-        $used = collect($filters)->filter(fn ($v) => $v !== '')->map(fn ($v, $k) => $k === 'q' ? 'q=yes' : "{$k}={$v}")->implode(', ');
+        $used = collect($filters)->filter(fn ($v) => $v !== '')->map(fn ($v, $k) => $k === 'q' ? 'q=yes' : $k.'='.AuditTrail::freeText($v))->implode(', ');
         AuditTrail::record('core', 'download', 'Downloaded the audit trail as CSV'.($used === '' ? ' (no filters)' : " ({$used})"));
 
         $name = 'audit-trail-'.now()->format('Y-m-d').'.csv';
 
         return response()->streamDownload(function () use ($chain, $filters, $maxSeq) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, [self::chainLine($chain)], ',', '"', '');
+            fputcsv($out, [$chain->line()], ',', '"', '');
             fputcsv($out, ['Latest fingerprint: '.($chain->latestHash ?? 'none')], ',', '"', '');
             fputcsv($out, self::CSV_HEAD, ',', '"', '');
 
@@ -83,22 +83,6 @@ class AuditTrailController extends Controller
             });
             fclose($out);
         }, $name, ['Content-Type' => 'text/csv; charset=UTF-8']);
-    }
-
-    public static function chainLine(ChainResult $chain): string
-    {
-        if ($chain->intact) {
-            return "Chain intact ({$chain->checked} ".($chain->checked === 1 ? 'entry' : 'entries').', latest fingerprint '.($chain->latestHash ?? 'none').')';
-        }
-        $reason = match ($chain->reason) {
-            'gap' => 'an entry is missing or out of order',
-            'prev_hash' => 'the link to the previous entry does not match',
-            'row_hash' => 'the entry was changed after it was written',
-            'head' => 'the trail does not end where the record of its end says',
-            default => 'unknown reason',
-        };
-
-        return ($chain->brokenAtSeq === null ? 'Chain broken at the end of the trail' : "Chain broken at entry {$chain->brokenAtSeq}").": {$reason}";
     }
 
     /** When the whole chain was last found intact, for the page; null when it never was. */

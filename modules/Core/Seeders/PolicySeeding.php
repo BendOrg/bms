@@ -71,12 +71,15 @@ final class PolicySeeding
         $version->note = 'Made-up seed data';
         $version->save();
 
-        foreach ($values as $key => $value) {
-            $line = new PolicyVersionSetting;
-            $line->policy_version_id = $version->id;
-            $line->setting_key = $key;
-            $line->value = $value;
-            $line->save();
-        }
+        // Made-up data, accepted at once: the seeders are among the few writers outside a draft (#171).
+        PolicyVersionSetting::outsideDraft(function () use ($values, $version) {
+            foreach ($values as $key => $value) {
+                $line = new PolicyVersionSetting;
+                $line->policy_version_id = $version->id;
+                $line->setting_key = $key;
+                $line->value = $value;
+                $line->save();
+            }
+        });
     }
 }

@@ -42,10 +42,7 @@ class AccessGroupMemberController extends Controller
     public function remove(Request $request, string $group): RedirectResponse
     {
         [$group, $person] = $this->checked($request, $group);
-        $reason = trim((string) $request->input('reason'));
-        if ($reason === '' || mb_strlen($reason) > 200) {
-            throw ValidationException::withMessages(['reason' => $reason === '' ? 'Give a reason for taking them out of the group.' : 'Keep the reason to 200 characters.']);
-        }
+        $reason = $this->validReason($request, 'Give a reason for taking them out of the group.');
 
         try {
             DB::transaction(fn () => $group->removeMember($person, $request->user(), $reason));
