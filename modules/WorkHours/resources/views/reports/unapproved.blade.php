@@ -10,7 +10,7 @@
         <x-page-heading>Hours on unapproved tasks: {{ $period->label() }}</x-page-heading>
         <p class="mb-4 flex flex-wrap items-center gap-3 text-sm">
             <a href="{{ route('wh.periods.summary', $period->key(), false) }}">Work-hours summary</a>
-            <button type="button" data-print class="cursor-pointer rounded-lg border border-bend-teal px-2.5 py-1 text-bend-teal-dark hover:bg-white">Print</button>
+            <x-print-button />
         </p>
     </div>
 

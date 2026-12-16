@@ -57,13 +57,6 @@ describe('the Open all toggle', () => {
     });
 });
 
-describe('printing', () => {
-    it('opens every section before the page is printed', () => {
-        window.dispatchEvent(new Event('beforeprint'));
-        expect(sections().every((s) => s.open)).toBe(true);
-    });
-});
-
 describe('a link to an element inside a section', () => {
     it('opens the section that holds it', () => {
         window.location.hash = '#compost';

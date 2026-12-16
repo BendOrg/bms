@@ -141,7 +141,7 @@ it('shows a summary that matches the overview totals, with hours per group', fun
         ->assertSee('Settings in force')
         ->assertSee('Dollars per hour not worked')
         ->assertSee('$25.00')
-        ->assertSee('Printed 20 January 2027')
+        ->assertSee('Bend Management System, printed 20 Jan 2027, 10:00 am')
         ->assertSee('data-print', false)
         ->assertDontSee('csv', false)->assertDontSee('onclick', false);
 });
