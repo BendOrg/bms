@@ -25,6 +25,7 @@ Once a migration is released, it is frozen: production has run it and will never
   ```
 
   On Linux, `sha256sum` writes the same line. Never change or remove a line.
+- CI's `upgrade` job builds a database with the previous release (the tip of `main`, or the pull request's base while `main` holds no release), seeds it with made-up data, then runs the pull request's `migrate` on it and checks that nothing is pending and the audit trail is intact. To try it in Sail on an empty database of your own: `git archive <previous ref> | tar -x -C <a folder Sail can see>`, then in `sail shell`: `DB_DATABASE=<empty db> bash scripts/test-upgrade.sh <that folder>`.
 
 ## Security
 

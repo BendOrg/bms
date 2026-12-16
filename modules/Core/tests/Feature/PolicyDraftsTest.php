@@ -9,6 +9,7 @@ use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
+use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Policies\PolicyDefinition;
 use Modules\Core\Policies\PolicyDrafts;
 use Modules\Core\Policies\PolicyRegistry;
@@ -246,10 +247,15 @@ it('lets a settings policy take an optional file', function () {
 });
 
 it('runs the policy draft check on the whole draft', function () {
-    app(PolicyRegistry::class)->declare(new PolicyDefinition(
-        'bms-application', 'core', 'BMS Application Policy',
-        draftCheck: fn (array $values, string $from, ?PolicyVersion $inForce, bool $isFirst) => $isFirst ? 'First must be checked.' : null,
-    ));
+    // A registry refuses a policy declared twice (#137), so the test swaps in one whose policy has a draft check.
+    $checked = new PolicyRegistry(app(ModuleRegistry::class));
+    foreach (app(PolicyRegistry::class)->all() as $key => $definition) {
+        $checked->declare($key !== 'bms-application' ? $definition : new PolicyDefinition(
+            'bms-application', 'core', 'BMS Application Policy',
+            draftCheck: fn (array $values, string $from, ?PolicyVersion $inForce, bool $isFirst) => $isFirst ? 'First must be checked.' : null,
+        ));
+    }
+    app()->instance(PolicyRegistry::class, $checked);
 
     expect(errorsOf(fn () => drafts()->draft(appPolicy(), fields(), goodValues(), null, treasurer())))->toHaveKey('draft');
 });

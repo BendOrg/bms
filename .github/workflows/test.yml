@@ -255,8 +255,11 @@ jobs:
           tools: composer:v2
 
       # The runner's own client is MySQL's, whose mysqldump fails against MariaDB. The host runs MariaDB's.
+      # The runner's preinstalled Microsoft package source sometimes answers 403, which fails apt-get
+      # update; nothing here needs it, so it goes first (#232).
       - name: Install the MariaDB client
         run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends mariadb-client
 
@@ -270,3 +273,85 @@ jobs:
 
       - name: Back up, restore and check a real database
         run: BACKUP_MYSQLDUMP="$(command -v mariadb-dump)" bash scripts/test-backup-restore.sh
+
+  upgrade:
+    # Upgrades a database made by the previous release to this pull request, as the deploy does on
+    # production (#242): the previous release migrates and seeds made-up data, then this code runs
+    # `migrate` on it and checks that nothing is pending and the audit trail is intact. The previous
+    # release is the tip of main once main holds one; until then it is the tip of the branch the pull
+    # request goes into. The code migrated to is the pull request merged into that branch, as it would
+    # be deployed.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mariadb:
+        # Docker's official image, from Amazon's mirror: Docker Hub refuses anonymous pulls at busy times.
+        image: public.ecr.aws/docker/library/mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: password
+          MARIADB_DATABASE: upgrade
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      DB_CONNECTION: mariadb
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: upgrade
+      DB_USERNAME: root
+      DB_PASSWORD: password
+
+    steps:
+      # The whole history, so that main and the base commit are there to check out.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, bcmath, intl
+          coverage: none
+          tools: composer:v2
+
+      - name: Find the Composer cache
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >>"$GITHUB_OUTPUT"
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare environment
+        run: |
+          bash scripts/dev-env.sh
+          php artisan key:generate
+
+      - name: Find the previous release
+        id: previous
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git cat-file -e origin/main:artisan 2>/dev/null; then
+            ref=$(git rev-parse origin/main)
+            echo "The previous release is the tip of main: $ref"
+          else
+            ref="$BASE_SHA"
+            echo "main holds no release yet; the previous release is the base of this pull request: $ref"
+          fi
+          echo "ref=$ref" >>"$GITHUB_OUTPUT"
+
+      - name: Upgrade the previous release's database
+        run: bash scripts/test-upgrade.sh "${{ steps.previous.outputs.ref }}"

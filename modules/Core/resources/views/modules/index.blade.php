@@ -8,20 +8,15 @@
     @endif
 
     <div class="mb-8 flex flex-col gap-4">
-        <x-card tone="leaf">
-            <div class="flex flex-wrap items-baseline justify-between gap-2">
-                <x-card-title>Core</x-card-title>
-                <x-badge kind="muted">always on</x-badge>
-            </div>
-            <x-help class="mt-1">Log-ins, access groups, settings, audit trail</x-help>
-        </x-card>
-        <x-card tone="leaf">
-            <div class="flex flex-wrap items-baseline justify-between gap-2">
-                <x-card-title>Register</x-card-title>
-                <x-badge kind="muted">always on</x-badge>
-            </div>
-            <x-help class="mt-1">Lots, households, contacts</x-help>
-        </x-card>
+        @foreach ($always as $module)
+            <x-card tone="leaf">
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <x-card-title>{{ $module->name }}</x-card-title>
+                    <x-badge kind="muted">always on</x-badge>
+                </div>
+                <x-help class="mt-1">{{ $module->description }}</x-help>
+            </x-card>
+        @endforeach
 
         @foreach ($modules as $key => $module)
             @php

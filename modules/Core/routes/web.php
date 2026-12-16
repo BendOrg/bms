@@ -13,6 +13,7 @@ use Modules\Core\Http\Controllers\PoliciesController;
 use Modules\Core\Http\Controllers\PolicyVersionsController;
 use Modules\Core\Http\Controllers\RemovalController;
 use Modules\Core\Http\Controllers\SetPasswordController;
+use Modules\Core\Http\Controllers\StyleguideController;
 use Modules\Core\Http\Controllers\TwoStepChallengeController;
 use Modules\Core\Http\Controllers\TwoStepSetupController;
 use Modules\Core\Http\Middleware\RefuseBlockedIp;
@@ -42,6 +43,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/policies/{key}/versions/{number}/file', [PolicyVersionsController::class, 'file'])->whereNumber('number')->name('core.policies.versions.file');
 
     Route::get('/modules', [ModulesController::class, 'index'])->name('core.modules.index');
+    // Every shared component on one page, for the people who build BMS (#145); never on production.
+    if (! app()->isProduction()) {
+        Route::get('/styleguide', StyleguideController::class)->name('core.styleguide');
+    }
     Route::post('/modules/{key}/switch', [ModulesController::class, 'switch'])->name('core.modules.switch');
 
     Route::get('/audit', [AuditTrailController::class, 'index'])->name('core.audit.index');

@@ -3,6 +3,8 @@
 namespace Modules\Core\Settings;
 
 use InvalidArgumentException;
+use LogicException;
+use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Policies\PolicyRegistry;
 
 /**
@@ -16,11 +18,16 @@ class SettingRegistry
     /** @var array<string, string> made-up values for seeded test sites, by setting key */
     private array $demoValues = [];
 
-    public function __construct(private readonly PolicyRegistry $policies) {}
+    public function __construct(private readonly PolicyRegistry $policies, private readonly ModuleRegistry $modules) {}
 
+    /** Throws on a key defined already, a policy nobody declared and a module nobody defined (#137). */
     public function define(SettingDefinition ...$definitions): void
     {
         foreach ($definitions as $definition) {
+            if (isset($this->definitions[$definition->key])) {
+                throw new LogicException("The setting '{$definition->key}' is already defined.");
+            }
+            $this->modules->mustHave($definition->module, "The setting '{$definition->key}'");
             if (! $this->policies->has($definition->policy)) {
                 throw new InvalidArgumentException("Setting '{$definition->key}' names policy '{$definition->policy}', which is not declared.");
             }

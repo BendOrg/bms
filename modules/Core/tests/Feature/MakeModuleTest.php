@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\Facades\Blade;
 use Modules\Core\Console\MakeModule;
 use Modules\Core\Modules\DemoSeeders;
 use Modules\Core\Modules\ModuleRegistry;
@@ -33,12 +34,12 @@ it('writes the folders, a provider, the routes and a seeder that refuses product
 
     $provider = (string) file_get_contents("{$module}/StreetLightsServiceProvider.php");
     expect($provider)->toContain('namespace Modules\StreetLights;')
-        ->toContain("key: 'streetlights'")
+        ->toContain('extends ModuleServiceProvider')
+        ->toContain("public const KEY = 'streetlights'")
         ->toContain("code: 'sl'")
         ->toContain("name: 'Street lights'");
-    expect((string) file_get_contents("{$module}/routes/web.php"))->toContain("'module:streetlights'")->toContain('/street-lights/');
+    expect((string) file_get_contents("{$module}/routes/web.php"))->toContain('/street-lights/');
     expect((string) file_get_contents("{$module}/Seeders/StreetLightsSeeder.php"))->toContain('SeedGuard::refuseProduction()');
-    expect($provider)->toContain("mergeConfigFrom(__DIR__.'/config/streetlights.php', 'streetlights')");
 
     foreach (["{$module}/StreetLightsServiceProvider.php", "{$module}/routes/web.php", "{$module}/Seeders/StreetLightsSeeder.php", "{$module}/config/streetlights.php"] as $file) {
         exec('php -l '.escapeshellarg($file).' 2>&1', $out, $status);
@@ -61,6 +62,18 @@ it('writes a provider that defines the module with its code and its demo seeder'
         ->and(app(DemoSeeders::class)->all())->toContain('Modules\Orchard\Seeders\OrchardSeeder')
         // Its own config file is merged under its key (#148).
         ->and(config('orchard'))->toBe([]);
+});
+
+it('gives the module a Blade component namespace under its key (#145)', function () {
+    $this->artisan('bms:make-module', ['name' => 'Grove', 'code' => 'grv', '--path' => $this->dir])->assertSuccessful();
+    mkdir("{$this->dir}/Grove/resources/views/components", recursive: true);
+    file_put_contents("{$this->dir}/Grove/resources/views/components/tree.blade.php", "@props(['kind'])\n<p>A {{ \$kind }} tree</p>\n");
+
+    require_once "{$this->dir}/Grove/Seeders/GroveSeeder.php";
+    require_once "{$this->dir}/Grove/GroveServiceProvider.php";
+    $this->app->register('Modules\Grove\GroveServiceProvider');
+
+    expect(Blade::render('<x-grove::tree kind="pear" />'))->toContain('A pear tree');
 });
 
 it('refuses a bad name, a bad code, a code or key in use, and a module that exists', function (array $arguments) {

@@ -8,7 +8,7 @@ BMS is the web application the residents of the Bend eco neighbourhood use to ru
 
 - PHP 8.3 (host runs 8.3.37), Laravel 13, MariaDB 11.4 (host runs 11.4.14).
 - Pest for tests. Tests run against the MariaDB `testing` database (see `phpunit.xml`).
-- Vite, Tailwind 4, TypeScript (strict) in `resources/ts/`, htmx 2.
+- Vite, Tailwind 4, TypeScript (strict) in `resources/ts/` and `modules/<Name>/resources/ts/`, htmx 2.
 - Base layout: `resources/views/layouts/app.blade.php`; pages use `@yield('content')`. `resources/ts/app.ts` adds the CSRF header to htmx requests.
 - Local environment is Laravel Sail (Docker). Composer and Node are not needed on the host.
 
@@ -52,7 +52,7 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 9. **Save audited models through model instances.** A bulk `query()->update()` skips the audit trail, so an audited model's query refuses bulk writes, and a save with the events off (`saveQuietly`, `withoutEvents`) throws (`RefusesBulkWrites`). Raw `DB::table()` writes are for the few files listed in `tests/Unit/Architecture/RulesTest.php`.
 10. **Every record a module adds uses `RecordsAudit` and is withdrawn**, never edited or deleted, unless a ruling says otherwise.
 11. **Seeders live in `modules/<Name>/Seeders/`** (namespace `Modules\<Name>\Seeders`), and every seeder refuses production.
-12. **Never call `env()` outside `config/` files.** The server caches config, and `env()` then returns nothing.
+12. **Never call `env()` outside `config/` files** (the app's, or a module's `config/<key>.php`). The server caches config, and `env()` then returns nothing.
 13. **Never run DDL in a test** (`Schema::create` and the like). MariaDB commits the test's transaction when it does. The one exception is `Schema::create(...)->temporary()`, which does not commit.
 14. **Keep audited transactions short.** Every audited save locks the trail's one head row until the outermost transaction commits, so every other audited write on the site (log-ins included) waits meanwhile. Lock the business rows you need before the first audited save, keep files, mail and outside calls out of the transaction, and cut a batch (an import, a billing run) into transactions of a few hundred rows. A transaction that writes several audited rows and does nothing outside the database may retry a deadlock: `DB::transaction($work, 3)` (#170).
 15. **Released migrations are frozen.** Once a migration is listed in `tests/Support/released-migrations.sha256`, never edit, move or remove it: production will not run it again. Change the schema with a new migration, and append its line to the list when it is released (`CONTRIBUTING.md`).
@@ -61,7 +61,7 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 
 ## Code layout
 
-Each module keeps its models, controllers, views, migrations and tests together, so people on different modules rarely touch the same files. Shared parts (log-ins, abilities and access groups, policies and their versions, audit trail) sit in their own area that every module uses. Each module lives in `modules/<Name>/` with these folders: `Models`, `Http/Controllers`, `Http/Middleware`, `Console`, `Mail`, `Policies`, `Settings`, `Seeders`, `database/migrations`, `database/factories`, `resources/views`, `routes/web.php`, `config/<key>.php` (its technical limits, merged under the module key) and `tests/{Unit,Feature}`. The namespace is `Modules\<Name>\` and views are used as `<name>::view`. Each module has one service provider, registered in `bootstrap/providers.php`. Start a new module with `sail artisan bms:make-module <Name> <code>` and follow `docs/adding-a-module.md`. Do not invent a second layout.
+Each module keeps its models, controllers, views, migrations and tests together, so people on different modules rarely touch the same files. Shared parts (log-ins, abilities and access groups, policies and their versions, audit trail) sit in their own area that every module uses. Each module lives in `modules/<Name>/` with these folders: `Models`, `Http/Controllers`, `Http/Middleware`, `Console`, `Mail`, `Policies`, `Settings`, `Seeders`, `database/migrations`, `database/factories`, `resources/views`, `routes/web.php`, `config/<key>.php` (its technical limits, merged under the module key) and `tests/{Unit,Feature}`. The namespace is `Modules\<Name>\` and views are used as `<name>::view`. Each module has one service provider, registered in `bootstrap/providers.php`; it extends `Modules\Core\Modules\ModuleServiceProvider`, which loads the module's config, migrations, views, components and routes (behind `module:<key>` when it can be switched off) and fills Core's registries from its methods. Never copy `CoreServiceProvider`. Start a new module with `sail artisan bms:make-module <Name> <code>` and follow `docs/adding-a-module.md`. Do not invent a second layout.
 
 ## Persistent names
 
@@ -77,7 +77,8 @@ Ability keys, setting keys and tables sit in production rows and the audit trail
 ## Front end
 
 - Blade plus htmx first. Add TypeScript only for what htmx cannot do (for example the meter reading form with its plausibility check).
-- TypeScript only, in `resources/ts/`. No plain JavaScript files.
+- TypeScript only. No plain JavaScript files. Shared scripts live in `resources/ts/` and load on every page through `app.ts`. A module's own scripts live in `modules/<Name>/resources/ts/`: each `.ts` file directly in that folder is a Vite entry of its own, which a page loads with `@push('scripts') @vite('modules/<Name>/resources/ts/<entry>.ts') @endpush` (the layout has `@stack('scripts')`); helpers an entry imports go in a subfolder. The typecheck, ESLint, Prettier and Vitest cover both places (#145).
+- Blade components: shared ones in `resources/views/components/` (`<x-name>`), a module's own in `modules/<Name>/resources/views/components/` (`<x-<key>::name>`, registered by `ModuleServiceProvider`). Prefer a component with props to an `@include` partial for UI a module repeats. `/styleguide` (not on production; system admins) shows every shared component in each variant: add a new component or variant there too (`StyleguideTest` checks).
 - Tailwind only for styling. No custom CSS files beyond the Tailwind entry point.
 - The server never runs Node: GitHub Actions builds the assets.
 
