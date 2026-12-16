@@ -205,10 +205,10 @@ final class ObligationCalculator
         [$hours, $days, $notes] = $this->owe($f, $personId);
 
         foreach ($f->lots as $lot) {
-            if (! $this->owesVacantLot($f, $personId, $lot->id)) {
+            $vacant = $this->vacantDaysOwed($f, $personId, $lot->id);
+            if ($vacant === 0) {
                 continue;
             }
-            $vacant = $this->vacantDays($f, $lot->id);
             $hours = $hours->plus($this->vacantHours($f, $vacant));
             $notes[] = Note::ownsLotWithoutResidents($lot->lotNo, $vacant, $f->period->days());
         }
@@ -230,6 +230,19 @@ final class ObligationCalculator
         $label = $o->period->label();
         $lines = [];
         foreach ($o->lots as $line) {
+            // An owner who sold during the period is billed apart for their vacant days (#209).
+            $people = [];
+            $formerAmount = Money::zero();
+            foreach ($line->people as $person) {
+                if (! $person->formerOwner) {
+                    $people[] = $person;
+                } elseif ($person->billed > 0) {
+                    $amount = self::h($person->billed)->atRate($this->rules->ratePerHour);
+                    $formerAmount = $formerAmount->plus($amount);
+                    $lines[] = new ShortfallLine($person->name, $line->lot->lotNo, $person->billed, $amount->toFloat(),
+                        new ShortfallReason(ShortfallKind::HoursShort, $label, [new BilledPart($person->name, $person->billed, true, false)]), $person->currency ?? '');
+                }
+            }
             if ($line->mode === BillMode::NotBilled) {
                 continue;
             }
@@ -237,12 +250,12 @@ final class ObligationCalculator
             $rate = $organisation ? $this->orgRate : $this->rules->ratePerHour;
 
             if ($line->mode === BillMode::EachHousehold) {
-                array_push($lines, ...$this->householdShortfall($line, $rate, $label));
+                array_push($lines, ...$this->householdShortfall($line, $people, $rate, $label));
 
                 continue;
             }
             if ($line->mode === BillMode::EachPerson) {
-                foreach ($line->people as $person) {
+                foreach ($people as $person) {
                     if ($person->billed > 0) {
                         $lines[] = new ShortfallLine($person->name, $line->lot->lotNo, $person->billed,
                             self::h($person->billed)->atRate($rate)->toFloat(), new ShortfallReason(ShortfallKind::HoursShort, $label));
@@ -251,17 +264,18 @@ final class ObligationCalculator
 
                 continue;
             }
-            if ($line->amount <= 0) {
+            $amount = self::m($line->amount)->minus($formerAmount);
+            if (! $amount->isPositive()) {
                 continue;
             }
             if ($organisation && $this->rules->orgBilling === OrgBilling::AllHours) {
                 $hours = $this->orgHours($line->lot)->toFloat();
                 $reason = new ShortfallReason(ShortfallKind::AllHoursOwed, $label, households: $line->lot->households);
             } else {
-                $hours = $line->short;
-                $reason = new ShortfallReason(ShortfallKind::HoursShort, $label, $this->billedParts($line, $line->people));
+                $hours = $this->billedHours($people)->toFloat();
+                $reason = new ShortfallReason(ShortfallKind::HoursShort, $label, $this->billedParts($people));
             }
-            $lines[] = new ShortfallLine($line->billTo, $line->lot->lotNo, $hours, $line->amount, $reason, $line->payerCurrency ?? '');
+            $lines[] = new ShortfallLine($line->billTo, $line->lot->lotNo, $hours, $amount->toFloat(), $reason, $line->payerCurrency ?? '');
         }
 
         return $lines;
@@ -286,12 +300,12 @@ final class ObligationCalculator
      * Whose hours a bill covers: each billed person of $people, a vacant-lot owner named only when
      * several owners of the lot owe its hours.
      *
-     * @param  list<PersonLine>  $people
+     * @param  list<PersonLine>  $people  the lot's people billed with the lot (not an owner who sold, #209)
      * @return list<BilledPart>
      */
-    private function billedParts(LotLine $line, array $people): array
+    private function billedParts(array $people): array
     {
-        $owners = count(array_filter($line->people, fn (PersonLine $p): bool => $p->vacantOwner));
+        $owners = count(array_filter($people, fn (PersonLine $p): bool => $p->vacantOwner));
         $parts = [];
         foreach ($people as $person) {
             if ($person->billed > 0) {
@@ -317,17 +331,19 @@ final class ObligationCalculator
         $people = $this->residentLines($f, $lot);
 
         $kind = $organisation ? LotKind::Organisation : LotKind::Residents;
-        if (! $organisation && $payer !== null) {
-            $vacant = $this->vacantDays($f, $lot->id);
-            if ($vacant > 0) {
-                foreach ($this->vacantOwners($f, $lot->id) as $owner) {
-                    $people[] = $this->vacantOwnerLine($f, $owner, $vacant, $spare);
-                }
-                if ($vacant === $f->period->days()) {
-                    $kind = LotKind::Vacant;
-                }
+        $vacant = $this->vacantDays($f, $lot->id);
+        if ($vacant > 0) {
+            $current = array_map(fn (OwnershipFact $o): int => $o->contactId, $this->currentOwners($f, $lot->id));
+            foreach ($this->vacantOwnerDays($f, $lot->id) as [$owner, $days]) {
+                $people[] = $this->vacantOwnerLine($f, $owner, $days, $spare, ! in_array($owner->contactId, $current, true));
+            }
+            if (! $organisation && $payer !== null && $vacant === $f->period->days()) {
+                $kind = LotKind::Vacant;
             }
         }
+        // An owner who sold during the period gets their own bill for their vacant days (#209); the
+        // lot's own billing covers the others.
+        $onLot = array_values(array_filter($people, fn (PersonLine $p): bool => ! $p->formerOwner));
 
         $owed = Hours::sum(array_map(fn (PersonLine $p): Hours => self::h($p->owed), $people));
         $done = Hours::sum(array_map(fn (PersonLine $p): Hours => self::h($p->done), $people));
@@ -337,14 +353,15 @@ final class ObligationCalculator
         // each priced on its own, so "To invoice" agrees with the shortfall list to the cent (#206).
         $rate = $organisation ? $this->orgRate : $this->rules->ratePerHour;
         $billedAmount = match (true) {
-            $perPerson => Money::sum(array_map(fn (PersonLine $p): Money => self::h($p->billed)->atRate($rate), $people)),
-            $perHousehold => Money::sum(array_map(fn (array $members): Money => $this->billedHours($members)->atRate($rate), $this->householdGroups($people))),
-            default => $short->atRate($rate),
+            $perPerson => Money::sum(array_map(fn (PersonLine $p): Money => self::h($p->billed)->atRate($rate), $onLot)),
+            $perHousehold => Money::sum(array_map(fn (array $members): Money => $this->billedHours($members)->atRate($rate), $this->householdGroups($onLot))),
+            default => $this->billedHours($onLot)->atRate($rate),
         };
 
         [$amount, $passOn, $notes] = $organisation
-            ? $this->organisationCharge($lot, $orgBilling, $owed, $done, $billedAmount)
+            ? $this->organisationCharge($lot, $orgBilling, $this->sumOwed($onLot), $this->sumDone($onLot), $billedAmount)
             : [$billedAmount, Money::zero(), []];
+        $amount = $amount->plus($this->formerOwnersAmount($people));
         if (! $this->rules->billingOn) {
             $amount = Money::zero();
             $passOn = Money::zero();
@@ -493,11 +510,12 @@ final class ObligationCalculator
      * The personal owner's line for the days the lot is without residents. Their done hours
      * count here only as far as they are not needed on their home lots: not for their own
      * hours there, nor, with the household offset, for a housemate's (#197). Each person has
-     * one pool of spare hours.
+     * one pool of spare hours. $vacant is the vacant days this owner owes for (#209); $former marks an
+     * owner who no longer owns the lot on the period's last day, billed apart.
      *
      * @param  array<int, Hours>  $spare
      */
-    private function vacantOwnerLine(PeriodFacts $f, OwnershipFact $owner, int $vacant, array &$spare): PersonLine
+    private function vacantOwnerLine(PeriodFacts $f, OwnershipFact $owner, int $vacant, array &$spare, bool $former): PersonLine
     {
         $ownerId = $owner->contactId;
         $owed = $this->vacantHours($f, $vacant);
@@ -506,9 +524,11 @@ final class ObligationCalculator
         $spare[$ownerId] = $spare[$ownerId]->minus($done);
         $short = $owed->minus($done)->atLeastZero();
 
+        $currency = $former && $short->isPositive() && $this->rules->billingOn ? $this->currencyName($owner->currency, $f->period->start->toDateString()) : null;
+
         return new PersonLine($ownerId, $f->people[$ownerId]->name ?? $owner->ownerName, $owed->toFloat(), $done->toFloat(), $short->toFloat(), [
             Note::vacantLotOwner($vacant, $f->period->days()),
-        ], $short->toFloat(), vacantOwner: true);
+        ], $short->toFloat(), vacantOwner: true, formerOwner: $former, currency: $currency);
     }
 
     /**
@@ -614,40 +634,126 @@ final class ObligationCalculator
     }
 
     /**
-     * The owners who owe the vacant-lot hours (#72): the owner who receives the invoice, or every
-     * current owner, as wh.vacant_lot_owners_owing says. None for a lot an organisation owns, which
-     * wh.org_billing decides instead.
+     * The owners who owe the lot's vacant-lot hours, each with the vacant days they owe for (#72, #209).
+     * Each day the lot is without residents falls on the owners of that day: the one who receives the
+     * invoice (else the longest-standing), or every personal owner, as wh.vacant_lot_owners_owing says.
+     * A day an organisation is that owner falls on nobody (wh.org_billing decides), and so does a day
+     * the lot has no owner. In the order the owners first owned the lot.
      *
-     * @return list<OwnershipFact>
+     * @return list<array{OwnershipFact, int}>
      */
-    private function vacantOwners(PeriodFacts $f, int $lotId): array
+    private function vacantOwnerDays(PeriodFacts $f, int $lotId): array
     {
-        $payer = $this->payer($f, $lotId);
-        if ($payer === null || $payer->isOrganisation) {
-            return [];
-        }
+        $period = $f->period;
+        $days = $period->days();
+        $index = fn (CarbonImmutable $day): int => $day < $period->start ? 0 : min($days - 1, Days::between($period->start, $day) - 1);
 
-        return match ($this->rules->vacantLotOwnersOwing) {
-            VacantLotOwners::One => [$payer],
-            VacantLotOwners::Each => array_values(array_filter($this->currentOwners($f, $lotId), fn (OwnershipFact $o): bool => ! $o->isOrganisation)),
-        };
-    }
-
-    /**
-     * Whether the person owes the lot's vacant-lot hours this period (#209). The debt follows the lot:
-     * it falls on the owners on the period's last day (as wh.vacant_lot_owners_owing picks them), for
-     * every day the lot was without residents, including days before they bought it. Someone who sold
-     * during the period owes none of it, and with no owner on the last day nobody does.
-     */
-    public function owesVacantLot(PeriodFacts $f, int $personId, int $lotId): bool
-    {
-        foreach ($this->vacantOwners($f, $lotId) as $owner) {
-            if ($owner->contactId === $personId) {
-                return $this->vacantDays($f, $lotId) > 0;
+        $vacant = array_fill(0, $days, true);
+        foreach ($f->stays as $stay) {
+            if ($stay->lotId !== $lotId || ! in_array($stay->role, $this->rules->rolesOwing, true)) {
+                continue;
+            }
+            foreach (Days::clip([[$stay->from, $stay->to ?? $period->end]], $period->start, $period->end) as [$from, $to]) {
+                for ($d = $index($from); $d <= $index($to); $d++) {
+                    $vacant[$d] = false;
+                }
             }
         }
 
-        return false;
+        $owners = [];
+        foreach ($f->ownerships as $o) {
+            if ($o->lotId === $lotId && Days::clip([[$o->from, $o->to ?? $period->end]], $period->start, $period->end) !== []) {
+                $owners[] = [$o, $index($o->from), $index($o->to ?? $period->end)];
+            }
+        }
+        usort($owners, fn (array $a, array $b): int => $a[0]->from <=> $b[0]->from);
+
+        $owed = [];
+        $facts = [];
+        foreach ($vacant as $d => $isVacant) {
+            if (! $isVacant) {
+                continue;
+            }
+            $present = array_values(array_filter($owners, fn (array $o): bool => $o[1] <= $d && $o[2] >= $d));
+            if ($present === []) {
+                continue;
+            }
+            $payer = $present[0][0];
+            foreach ($present as [$o]) {
+                if ($o->receivesInvoice) {
+                    $payer = $o;
+                    break;
+                }
+            }
+            if ($payer->isOrganisation) {
+                continue;
+            }
+            $owing = match ($this->rules->vacantLotOwnersOwing) {
+                VacantLotOwners::One => [$payer],
+                VacantLotOwners::Each => array_filter(array_column($present, 0), fn (OwnershipFact $o): bool => ! $o->isOrganisation),
+            };
+            $counted = [];
+            foreach ($owing as $o) {
+                if (isset($counted[$o->contactId])) {
+                    continue;
+                }
+                $counted[$o->contactId] = true;
+                $facts[$o->contactId] ??= $o;
+                $owed[$o->contactId] = ($owed[$o->contactId] ?? 0) + 1;
+            }
+        }
+
+        $order = [];
+        foreach ($owners as [$o]) {
+            if (isset($owed[$o->contactId]) && ! isset($order[$o->contactId])) {
+                $order[$o->contactId] = [$facts[$o->contactId], $owed[$o->contactId]];
+            }
+        }
+
+        return array_values($order);
+    }
+
+    /** The vacant days of the lot whose hours the person owes this period (#209). */
+    private function vacantDaysOwed(PeriodFacts $f, int $personId, int $lotId): int
+    {
+        foreach ($this->vacantOwnerDays($f, $lotId) as [$owner, $days]) {
+            if ($owner->contactId === $personId) {
+                return $days;
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * Whether the person owes any of the lot's vacant-lot hours this period (#209): they owned it on
+     * at least one day it was without residents, as wh.vacant_lot_owners_owing picks the owners of that day.
+     */
+    public function owesVacantLot(PeriodFacts $f, int $personId, int $lotId): bool
+    {
+        return $this->vacantDaysOwed($f, $personId, $lotId) > 0;
+    }
+
+    /**
+     * The price of the bills of the owners who sold during the period, each priced on its own.
+     *
+     * @param  list<PersonLine>  $people
+     */
+    private function formerOwnersAmount(array $people): Money
+    {
+        return Money::sum(array_map(fn (PersonLine $p): Money => $p->formerOwner ? self::h($p->billed)->atRate($this->rules->ratePerHour) : Money::zero(), $people));
+    }
+
+    /** @param  list<PersonLine>  $people */
+    private function sumOwed(array $people): Hours
+    {
+        return Hours::sum(array_map(fn (PersonLine $p): Hours => self::h($p->owed), $people));
+    }
+
+    /** @param  list<PersonLine>  $people */
+    private function sumDone(array $people): Hours
+    {
+        return Hours::sum(array_map(fn (PersonLine $p): Hours => self::h($p->done), $people));
     }
 
     private function vacantHours(PeriodFacts $f, int $vacantDays): Hours
@@ -670,6 +776,12 @@ final class ObligationCalculator
     private static function h(float $hours): Hours
     {
         return Hours::fromFloat($hours);
+    }
+
+    /** An amount of a line, which carries cents as a plain number, back as Money (exact). */
+    private static function m(float $amount): Money
+    {
+        return Money::fromFloat($amount);
     }
 
     private function name(PeriodFacts $f, int $personId): string
@@ -717,14 +829,17 @@ final class ObligationCalculator
     /**
      * One bill line per household that is short, to whoever receives its bills.
      *
+     * @param  list<PersonLine>  $people  the lot's people billed with the lot
      * @return list<ShortfallLine>
      */
-    private function householdShortfall(LotLine $line, Money $rate, string $label): array
+    private function householdShortfall(LotLine $line, array $people, Money $rate, string $label): array
     {
         $lines = [];
-        foreach ($this->householdGroups($line->people) as $household => $members) {
+        $owners = array_values(array_filter($people, fn (PersonLine $p): bool => $p->vacantOwner));
+        foreach ($this->householdGroups($people) as $household => $members) {
             $hours = $this->billedHours($members);
-            $reason = new ShortfallReason(ShortfallKind::HoursShort, $label, $this->billedParts($line, $members));
+            // Name the vacant-lot owners on their household's bill only when several of them owe the lot's hours.
+            $reason = new ShortfallReason(ShortfallKind::HoursShort, $label, $household === 0 ? $this->billedParts($owners) : $this->billedParts($members));
             $lines[] = new ShortfallLine($line->householdPayers[$household] ?? ObligationWords::noPayer(), $line->lot->lotNo, $hours->toFloat(),
                 $hours->atRate($rate)->toFloat(), $reason, $household === 0 ? ($line->payerCurrency ?? '') : '');
         }
