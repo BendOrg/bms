@@ -50,7 +50,7 @@
                                         <li>{{ $item }}</li>
                                     @endforeach
                                 </ul>
-                                <x-field name="note" personal-note required maxlength="200" label="Why? (shown in the history)" :value="$failed ? old('note') : ''" :error="$failed ? $errors->first('note') : null" :old="false" />
+                                <x-field name="note" personal-note required maxlength="200" label="Why? (shown in the history)" value="" :returned="$failed" />
                                 <div><x-button variant="danger" size="sm">Switch {{ $lower }} off</x-button></div>
                             </form>
                         </details>
@@ -59,7 +59,7 @@
                             @csrf
                             <input type="hidden" name="state" value="on">
                             <input type="hidden" name="module" value="{{ $key }}">
-                            <x-field name="note" personal-note required maxlength="200" label="Why? (shown in the history)" :value="$failed ? old('note') : ''" :error="$failed ? $errors->first('note') : null" :old="false" />
+                            <x-field name="note" personal-note required maxlength="200" label="Why? (shown in the history)" value="" :returned="$failed" />
                             <div><x-button size="sm">Switch {{ $lower }} on</x-button></div>
                         </form>
                     @endif

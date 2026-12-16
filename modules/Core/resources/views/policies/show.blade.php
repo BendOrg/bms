@@ -30,10 +30,10 @@
             <form method="POST" action="{{ route('core.policies.update', $policy->key, false) }}" @if ($editFailed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
                 @csrf @method('PATCH')
                 <input type="hidden" name="form" value="edit">
-                <x-field name="title" label="Title" required maxlength="80" full :value="$editFailed ? old('title') : $policy->title" :error="$editFailed ? $errors->first('title') : null" :old="false" />
-                <x-field name="description" type="textarea" label="Description" maxlength="1000" rows="3" full :error="$editFailed ? $errors->first('description') : null" :old="false">{{ $editFailed ? old('description') : $policy->description }}</x-field>
+                <x-field name="title" label="Title" required maxlength="80" full :value="$policy->title" :returned="$editFailed" />
+                <x-field name="description" type="textarea" label="Description" maxlength="1000" rows="3" full :value="$policy->description" :returned="$editFailed" />
                 @php($signedNow = $editFailed ? old('signed_by') : $policy->signed_by)
-                    <x-field name="signed_by" type="select" label="Who signs it" :error="$editFailed ? $errors->first('signed_by') : null">
+                    <x-field name="signed_by" type="select" label="Who signs it" :returned="$editFailed">
                         @foreach ($signedByChoices as $value => $label)
                             <option value="{{ $value }}" @selected($signedNow === $value)>{{ $label }}</option>
                         @endforeach
