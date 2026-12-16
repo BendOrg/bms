@@ -58,8 +58,14 @@ class RegisterSeeder extends Seeder
 
         $password = CoreSeeder::seedPassword();
         $neighbours = [];
-        for ($i = 0; $i < 20; $i++) {
-            $neighbours[] = $this->residentLogin(fake()->firstName(), fake()->lastName(), fake()->unique()->userName().'@example.test', $password);
+        // Fixed made-up names, not Faker: Faker is a dev package, and staging installs without those.
+        $first = ['Ada', 'Ben', 'Cleo', 'Dev', 'Esme', 'Finn', 'Gia', 'Hugo', 'Ines', 'Jai',
+            'Kira', 'Leo', 'Mina', 'Ned', 'Oona', 'Pip', 'Quin', 'Rosa', 'Sol', 'Tess'];
+        $last = ['Ashdown', 'Birchley', 'Coldwell', 'Dunmore', 'Eldridge', 'Fernhill', 'Greystone', 'Hollins', 'Ivybank', 'Juniper',
+            'Kestrel', 'Larkspur', 'Millbrook', 'Northcote', 'Oakhurst', 'Pinewood', 'Quarry', 'Redfern', 'Stillwater', 'Thornby'];
+        foreach ($first as $i => $firstName) {
+            $email = strtolower($firstName.'.'.$last[$i]).'@example.test';
+            $neighbours[] = $this->residentLogin($firstName, $last[$i], $email, $password);
         }
         $users = Contact::query()->orderBy('id')->get()->keyBy('email');
 
