@@ -19,7 +19,8 @@
         <x-tile label="Unit entitlement">{{ $lot->unit_entitlement }}</x-tile>
         <x-tile label="Registered households">{{ $lot->households_count }}</x-tile>
     </div>
-    @if ($lot->notes)
+    {{-- The lot notes are an officer's free text, as contact notes are (#192). --}}
+    @if ($lot->notes && $history)
         <p class="mt-3 text-sm text-bend-soft">{{ $lot->notes }}</p>
     @endif
     @can('edit-register')

@@ -171,7 +171,7 @@
     @forelse ($occupancies as $occupancy)
         @include('register::lots._resident', ['occupancy' => $occupancy])
     @empty
-        <p class="text-sm text-bend-soft">Nobody has lived here yet.</p>
+        <p class="text-sm text-bend-soft">{{ $history ? 'Nobody has lived here yet.' : 'Nobody lives here now.' }}</p>
     @endforelse
 </div>
 

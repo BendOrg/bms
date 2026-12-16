@@ -590,3 +590,25 @@ it('reads the work hours once for a viewer who sees them (#121)', function () {
     $reads = factsReads(fn () => $this->get("/register/lots/{$lot->id}")->assertOk()->assertSee('>Work hours</dt>', false));
     expect($reads)->toBe(1);
 });
+
+it('shows a resident only current and upcoming owners and stays, and no lot notes; an officer sees it all (#192)', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+    $lot = Lot::factory()->create(['notes' => 'Made-up officer note about the lot']);
+    $household = Household::factory()->create(['lot_id' => $lot->id]);
+    $named = fn (string $first) => Contact::factory()->create(['first_name' => $first, 'last_name' => 'Madeup']);
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $named('Formerowner')->id, 'owned_from' => '2010-01-01', 'owned_to' => '2020-01-01']);
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $named('Nowowner')->id, 'owned_from' => '2020-01-01']);
+    Occupancy::factory()->create(['household_id' => $household->id, 'contact_id' => $named('Formertenant')->id, 'role' => 'tenant', 'moved_in' => '2015-01-01', 'moved_out' => '2019-01-01']);
+    Occupancy::factory()->create(['household_id' => $household->id, 'contact_id' => $named('Comingtenant')->id, 'role' => 'tenant', 'moved_in' => '2027-03-01']);
+    $resident = Contact::factory()->inGroup('residents')->create(['first_name' => 'Nowtenant', 'last_name' => 'Madeup']);
+    Occupancy::factory()->create(['household_id' => $household->id, 'contact_id' => $resident->id, 'role' => 'tenant', 'moved_in' => '2024-01-01']);
+
+    $this->actingAs($resident)->get("/register/lots/{$lot->id}")->assertOk()
+        ->assertSee('Nowowner')->assertSee('Nowtenant')->assertSee('Comingtenant')
+        ->assertDontSee('Formerowner')->assertDontSee('Formertenant')
+        ->assertDontSee('Made-up officer note about the lot');
+
+    lotUser('admin-team');
+    $this->get("/register/lots/{$lot->id}")->assertOk()
+        ->assertSee('Formerowner')->assertSee('Formertenant')->assertSee('Made-up officer note about the lot');
+});
