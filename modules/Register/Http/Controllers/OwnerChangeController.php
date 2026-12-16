@@ -28,7 +28,10 @@ class OwnerChangeController extends Controller
     public function checked(int $change): RedirectResponse
     {
         Gate::authorize('edit-register');
-        OwnerChange::query()->findOrFail($change)->markChecked(auth()->user());
+        $change = OwnerChange::query()->findOrFail($change);
+        // Nobody checks their own work: an officer who owns a lot made this change themselves (#195).
+        abort_if((int) $change->owner_contact_id === (int) auth()->id(), 403, 'Another officer checks a change you made.');
+        $change->markChecked(auth()->user());
 
         return redirect('/owner-changes')->with('status', 'Marked as checked.');
     }

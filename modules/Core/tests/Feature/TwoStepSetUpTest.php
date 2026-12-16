@@ -38,7 +38,7 @@ it('shows a QR code and the secret as text', function () {
 it('refuses a wrong code and saves nothing', function () {
     Mail::fake();
     $this->actingAs(setUpResident())->withSession(['two_step.new_secret' => SETUP_TEST_SECRET])
-        ->post('/me/two-step', ['code' => '000000'])->assertSessionHasErrors('code');
+        ->post('/me/two-step', ['code' => '000000', 'current_password' => 'password'])->assertSessionHasErrors('code');
 
     expect(TwoStepLogin::count())->toBe(0);
     Mail::assertNothingSent();
@@ -50,7 +50,7 @@ it('sets up with a right code, shows ten codes once and mails the person', funct
     $otp = (new Google2FA)->getCurrentOtp(SETUP_TEST_SECRET);
 
     $this->actingAs($c)->withSession(['two_step.new_secret' => SETUP_TEST_SECRET])
-        ->post('/me/two-step', ['code' => $otp])->assertRedirect('/me/two-step/codes');
+        ->post('/me/two-step', ['code' => $otp, 'current_password' => 'password'])->assertRedirect('/me/two-step/codes');
 
     $page = $this->get('/me/two-step/codes')->assertOk()->assertSee('I have saved these codes')->assertSee('data-print', false);
     expect(preg_match_all('/\b[a-z0-9]{5}-[a-z0-9]{5}\b/', \Illuminate\Support\Str::after($page->getContent(), '<body')))->toBe(10);
@@ -130,7 +130,7 @@ it('still shows the codes when the set-up mail fails', function () {
     $c = setUpResident();
 
     $this->actingAs($c)->withSession(['two_step.new_secret' => SETUP_TEST_SECRET])
-        ->post('/me/two-step', ['code' => (new Google2FA)->getCurrentOtp(SETUP_TEST_SECRET)])->assertRedirect('/me/two-step/codes');
+        ->post('/me/two-step', ['code' => (new Google2FA)->getCurrentOtp(SETUP_TEST_SECRET), 'current_password' => 'password'])->assertRedirect('/me/two-step/codes');
 
     $page = $this->get('/me/two-step/codes')->assertOk();
     expect(preg_match_all('/\b[a-z0-9]{5}-[a-z0-9]{5}\b/', \Illuminate\Support\Str::after($page->getContent(), '<body')))->toBe(10)
@@ -162,7 +162,7 @@ it('tells the browser not to keep the set-up page or the recovery codes', functi
     $setUp = $this->actingAs($c)->get('/me/two-step')->assertOk();
     expect($setUp->headers->get('Cache-Control'))->toContain('no-store')->toContain('private');
 
-    $this->post('/me/two-step', ['code' => (new Google2FA)->getCurrentOtp(session('two_step.new_secret'))])->assertRedirect('/me/two-step/codes');
+    $this->post('/me/two-step', ['code' => (new Google2FA)->getCurrentOtp(session('two_step.new_secret')), 'current_password' => 'password'])->assertRedirect('/me/two-step/codes');
     $codes = $this->get('/me/two-step/codes')->assertOk();
     expect($codes->headers->get('Cache-Control'))->toContain('no-store')->toContain('private');
 });

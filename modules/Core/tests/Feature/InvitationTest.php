@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\Access;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
+use Modules\Core\Mail\ConfirmLoginEmail;
 use Modules\Core\Mail\Invitation;
 use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Mail\PasswordLink;
@@ -401,7 +402,12 @@ it('sends no invitation when a log-in with a password changes its email', functi
     Mail::fake();
     $user = Contact::factory()->create(['email' => 'old@example.org', 'password_set_at' => now()]);
 
-    $this->actingAs($user)->patch('/me', ['email' => 'new@example.org'])->assertSessionHasNoErrors();
+    $this->actingAs($user)->post('/me/email', ['email' => 'new@example.org', 'current_password' => 'password'])->assertSessionHasNoErrors();
+    Mail::assertSent(ConfirmLoginEmail::class, function ($m) {
+        $this->post(parse_url($m->url, PHP_URL_PATH))->assertRedirect('/me');
+
+        return $m->hasTo('new@example.org');
+    });
 
     Mail::assertNotSent(Invitation::class);
     Mail::assertSent(LoginEmailChanged::class, fn ($m) => $m->hasTo('old@example.org'));

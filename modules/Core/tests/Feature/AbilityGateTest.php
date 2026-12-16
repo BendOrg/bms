@@ -74,7 +74,7 @@ it('refuses even a system admin the abilities of a switched-off module', functio
 });
 
 it('takes every ability away from a withdrawn contact, at once', function () {
-    $person = Contact::factory()->inGroup('finance-team', 'auditors')->create();
+    $person = Contact::factory()->inGroup('finance-team', 'bookkeepers')->create();
     expect(app(Access::class)->abilitiesOf($person))->not->toBeEmpty();
 
     $person->withdraw('Made-up duplicate');
@@ -88,7 +88,7 @@ it('takes every ability away from a withdrawn contact, at once', function () {
 
 it('takes every ability away from someone the leavers job makes a leaving user', function () {
     $this->travelTo(CarbonImmutable::parse('2027-03-10 10:00', 'Australia/Sydney'));
-    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => ''], '2026-01-01');
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => '', 'core.leaving_grace_days' => '7'], '2026-01-01');
     $person = Contact::factory()->inGroup('residents', 'convenors')->create();
     Occupancy::factory()->create(['contact_id' => $person->id, 'role' => 'tenant', 'moved_in' => '2020-01-01', 'moved_out' => '2027-02-15']);
     expect(app(Access::class)->abilitiesOf($person))->toContain('record-own-hours');

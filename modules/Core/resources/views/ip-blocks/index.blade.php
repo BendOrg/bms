@@ -2,7 +2,7 @@
 @section('title', 'Blocked addresses')
 @section('content')
     <x-page-heading>Blocked addresses</x-page-heading>
-    <p class="mb-4 text-sm text-bend-soft">An internet address is kept off the log-in page for {{ config('bms.ip_block_hours') }} hours after {{ config('bms.ip_block_failures') }} failed log-ins within {{ config('bms.ip_block_window_minutes') }} minutes, across any accounts. Lift a block when you know who it is, for example a household that mistyped its password.</p>
+    <p class="mb-4 text-sm text-bend-soft">An internet address is kept off the log-in page for {{ \Modules\Core\Security\SecurityConfig::int('ip_block_hours') }} hours after {{ \Modules\Core\Security\SecurityConfig::int('ip_block_failures') }} failed log-ins within {{ \Modules\Core\Security\SecurityConfig::int('ip_block_window_minutes') }} minutes, across any accounts. Lift a block when you know who it is, for example a household that mistyped its password.</p>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
     @endif
