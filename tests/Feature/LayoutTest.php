@@ -191,3 +191,46 @@ it('offers a skip link to the page content', function () {
         ->assertSee('<main id="main"', false);
     $this->get('/login')->assertOk()->assertSee('<a href="#main"', false)->assertSee('<main id="main"', false);
 });
+
+it('shares one head with a site suffix on the title, a theme colour and an icon', function () {
+    $app = $this->actingAs(Contact::factory()->create())->get('/me')->assertOk()->getContent();
+    $guest = $this->get('/login')->assertOk()->getContent();
+
+    foreach ([$app, $guest] as $html) {
+        expect($html)->toContain('<meta name="theme-color"')
+            ->toContain('<link rel="icon" href="/images/bend-logo-small.jpg"')
+            ->toMatch('/<title>[^<]+ · Bend BMS<\/title>/');
+    }
+});
+
+it('puts the Turnstile script at the end of the body through the scripts stack', function () {
+    $html = $this->get('/login')->assertOk()->getContent();
+
+    expect(substr_count($html, 'turnstile/v0/api.js'))->toBe(1)
+        ->and(strpos($html, 'turnstile/v0/api.js'))->toBeGreaterThan(strpos($html, '</main>'));
+});
+
+it('folds the menu behind a toggle on a phone that works as a link without JavaScript', function () {
+    $html = $this->actingAs(Contact::factory()->inGroup('finance-team')->create())->get('/')->assertOk()->getContent();
+
+    expect($html)->toMatch('/<a href="#site-nav" data-nav-toggle aria-controls="site-nav"/')
+        ->toMatch('/<div id="site-nav" class="[^"]*max-md:hidden[^"]*max-md:target:flex[^"]*md:contents/')
+        ->toContain('data-menu-panel');
+});
+
+it('draws the optional breadcrumb, heading and actions slots', function () {
+    $html = Blade::render(<<<'BLADE'
+        @extends('layouts.app')
+        @section('breadcrumb')<a href="/register">Register</a> › Lot 4 @endsection
+        @section('heading', 'Lot 4')
+        @section('actions')<a href="/x" class="no-underline">Edit</a>@endsection
+        @section('content')<p>Body</p>@endsection
+    BLADE);
+
+    expect($html)->toMatch('/<nav aria-label="Breadcrumb"[^>]*><a href="\/register">Register<\/a>/')
+        ->toMatch('/<h1[^>]*>Lot 4<\/h1>\s*<div[^>]*>\s*<a href="\/x"/')
+        ->toContain('<p>Body</p>');
+
+    $plain = Blade::render("@extends('layouts.app')\n@section('content')<p>Body</p>@endsection");
+    expect($plain)->not->toContain('Breadcrumb')->not->toContain('<h1');
+});
