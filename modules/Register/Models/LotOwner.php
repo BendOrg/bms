@@ -2,6 +2,7 @@
 
 namespace Modules\Register\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -39,23 +40,26 @@ class LotOwner extends Model
                 throw new InvalidArgumentException('Ownership cannot end before it starts.');
             }
 
-            // The first current owner entered for a lot gets the invoices.
-            if (! $owner->exists && $owner->isCurrentOwnership() && ! $owner->receives_invoice
-                && ! self::currentOwnersOf($owner->lot_id)->where('receives_invoice', true)->exists()) {
+            // The first owner of the lot on the new ownership's first day gets the invoices: a buyer entered
+            // ahead of settlement takes them from that day, while the seller keeps them until then (#182).
+            if (! $owner->exists && $owner->withdrawn_at === null && $owner->owned_to === null && ! $owner->receives_invoice
+                && ! self::current()->where('lot_id', $owner->lot_id)->owningOn($owner->owned_from->toDateString())
+                    ->where('receives_invoice', true)->exists()) {
                 $owner->receives_invoice = true;
             }
         });
 
-        // When the ticked owner stops being a current owner and others remain, the tick passes on.
+        // When the ticked owner stops owning today and others own the lot today, the tick passes on.
         static::saved(function (self $owner) {
             if (! $owner->receives_invoice || $owner->isCurrentOwnership()
                 || ! ($owner->wasChanged('owned_to') || $owner->wasChanged('withdrawn_at'))) {
                 return;
             }
 
+            // Nothing passes when an owner of today holds the tick already: a buyer entered ahead is withdrawn while the seller still has it.
             $next = self::currentOwnersOf($owner->lot_id)->where('id', '!=', $owner->id)
                 ->orderBy('owned_from')->orderBy('id')->first();
-            if ($next === null) {
+            if ($next === null || self::currentOwnersOf($owner->lot_id)->where('id', '!=', $owner->id)->where('receives_invoice', true)->exists()) {
                 return;
             }
 
@@ -72,15 +76,46 @@ class LotOwner extends Model
         });
     }
 
-    /** Owners of the lot now: not withdrawn, not ended. @return \Illuminate\Database\Eloquent\Builder<self> */
-    public static function currentOwnersOf(int $lotId)
+    /**
+     * The one definition of owning a lot on a day: owned from that day or before, and not yet ended
+     * (owned_to is the first day no longer owner). Withdrawn rows are left to current().
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeOwningOn(Builder $query, string $day): void
     {
-        return self::current()->where('lot_id', $lotId)->whereNull('owned_to');
+        $query->where('owned_from', '<=', $day)
+            ->where(fn (Builder $q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $day));
     }
 
+    /** owningOn() for one row. */
+    public function isOwningOn(string $day): bool
+    {
+        return $this->owned_from->toDateString() <= $day
+            && ($this->owned_to === null || $this->owned_to->toDateString() > $day);
+    }
+
+    /** An ownership that has not ended by the day: owning then, or due to start later. */
+    public function hasNotEndedBy(string $day): bool
+    {
+        return $this->owned_to === null || $this->owned_to->toDateString() > $day;
+    }
+
+    /** Owners of the lot today: not withdrawn, owning on today's date. @return Builder<self> */
+    public static function currentOwnersOf(int $lotId)
+    {
+        return self::current()->where('lot_id', $lotId)->owningOn(self::today());
+    }
+
+    /** Not withdrawn and owning the lot today. */
     public function isCurrentOwnership(): bool
     {
-        return $this->withdrawn_at === null && $this->owned_to === null;
+        return $this->withdrawn_at === null && $this->isOwningOn(self::today());
+    }
+
+    public static function today(): string
+    {
+        return now()->timezone('Australia/Sydney')->toDateString();
     }
 
     /** Invoices for the lot go to this owner: the tick is cleared on the lot's other current owners, each change audited. */

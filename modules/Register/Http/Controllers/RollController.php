@@ -20,8 +20,7 @@ class RollController extends Controller
 
         $owners = LotOwner::current()
             ->whereIn('lot_id', $lots->pluck('id'))
-            ->where('owned_from', '<=', $today)
-            ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $today))
+            ->owningOn($today)
             ->with(['contact', 'agency'])->orderBy('owned_from')->orderBy('id')->get()
             ->groupBy('lot_id');
 

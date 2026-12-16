@@ -154,7 +154,7 @@ it('has no house-number column, since each household carries its own label', fun
     $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
     overviewLot('77');
 
-    $this->get('/register')->assertOk()->assertDontSee('<th>House</th>', false)->assertSee('<th>Lot</th><th>Unit ent.</th>', false);
+    $this->get('/register')->assertOk()->assertDontSee('>House</th>', false)->assertSee('<th scope="col">Lot</th><th scope="col">Unit ent.</th>', false);
 });
 
 it('counts a household as signed only when every policy for invoice recipients is signed, as the lot page does', function () {

@@ -4,11 +4,7 @@
     <p class="text-sm text-bend-soft"><a href="/register/lots/{{ $lot->id }}">Lot {{ $lot->lot_no }}</a> › Change the owner</p>
     <x-page-heading>Change the owner of lot {{ $lot->lot_no }}</x-page-heading>
 
-    @if ($errors->any())
-        <x-flash warn>
-            <ul class="list-disc pl-5">@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul>
-        </x-flash>
-    @endif
+    <x-flash-messages />
 
     <x-card tone="teal" class="max-w-2xl">
         <form method="POST" action="/register/lots/{{ $lot->id }}/owners" class="flex flex-col gap-4">
@@ -28,7 +24,7 @@
                 <label class="flex items-center gap-2 text-sm"><input type="radio" name="mode" value="add" @checked(old('mode') === 'add')> Also an owner (keeps the current owners)</label>
             </fieldset>
 
-            <x-input label="New owner starts on" type="date" name="owned_from" required :value="old('owned_from', $today)" />
+            <x-input label="New owner starts on" type="date" name="owned_from" required :value="old('owned_from', $today)" :max="$latest" />
             <p class="-mt-2 text-sm text-bend-soft">With the first choice, whoever owns the lot now stops owning it on this day and stays on the lot page as a past owner.</p>
 
             <fieldset class="flex flex-col gap-2 rounded-lg border border-bend-line p-3">

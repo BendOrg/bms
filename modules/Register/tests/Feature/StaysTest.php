@@ -26,7 +26,7 @@ beforeEach(function () {
 
 function stStayMonths(string $months = '6'): void
 {
-    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => '', 'core.roll_keep_years' => '', 'register.stay_max_months' => $months], '2026-01-01');
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => '', 'core.roll_keep_years' => '', 'core.leaving_grace_days' => '7', 'register.stay_max_months' => $months], '2026-01-01');
 }
 
 function stResident(): Contact

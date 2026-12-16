@@ -16,6 +16,7 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\OwnerChange;
 use Modules\Register\Register\Agencies;
 use Modules\Register\Register\Moves;
+use Modules\Register\Register\OwnerTenancies;
 
 /**
  * A household's managing agent, recorded from a date. Officers record it on any household; an owner
@@ -76,6 +77,9 @@ class HouseholdAgentController extends Controller
             $fresh = HouseholdAgent::current()->with('household')
                 ->whereIn('household_id', Household::current()->where('lot_id', $lot->id)->select('id'))
                 ->lockForUpdate()->findOrFail($agent);
+            // Only a record that began during the owner's ownership; earlier history is the officers' (#183).
+            $tenancies = app(OwnerTenancies::class);
+            abort_unless($tenancies->beganDuring($fresh->applies_from->toDateString(), $tenancies->ownershipsOn($owner, $lot)), 403);
             $fresh->withdraw($reason);
             OwnerChange::record($lot, $owner, 'withdrew', null, null, $fresh->household);
 

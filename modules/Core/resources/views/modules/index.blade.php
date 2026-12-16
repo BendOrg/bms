@@ -10,14 +10,14 @@
     <div class="mb-8 flex flex-col gap-4">
         <x-card tone="leaf">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 class="text-lg font-semibold text-bend-teal-dark">Core</h3>
+                <h2 class="text-lg font-semibold text-bend-teal-dark">Core</h2>
                 <x-badge kind="muted">always on</x-badge>
             </div>
             <p class="mt-1 text-sm text-bend-soft">Log-ins, access groups, settings, audit trail</p>
         </x-card>
         <x-card tone="leaf">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 class="text-lg font-semibold text-bend-teal-dark">Register</h3>
+                <h2 class="text-lg font-semibold text-bend-teal-dark">Register</h2>
                 <x-badge kind="muted">always on</x-badge>
             </div>
             <p class="mt-1 text-sm text-bend-soft">Lots, households, contacts</p>
@@ -31,7 +31,7 @@
             @endphp
             <x-card :tone="$on ? 'leaf' : 'amber'" id="module-{{ $key }}">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 class="text-lg font-semibold text-bend-teal-dark">{{ $module->name }}</h3>
+                    <h2 class="text-lg font-semibold text-bend-teal-dark">{{ $module->name }}</h2>
                     <x-badge :kind="$on ? 'signed' : 'warn'">{{ $on ? 'On' : 'Off' }}</x-badge>
                 </div>
                 <p class="mt-1 text-sm text-bend-soft">{{ $module->description }}</p>

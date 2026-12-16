@@ -3,11 +3,7 @@
 @section('content')
     <x-page-heading>Welcome to the new BMS!</x-page-heading>
 
-    @if ($errors->any())
-        <x-flash warn>
-            <ul class="list-disc pl-5">@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul>
-        </x-flash>
-    @endif
+    <x-flash-messages />
 
     <x-card tone="teal" class="max-w-xl">
         <form method="POST" action="/me/confirm" class="flex flex-col gap-4">
