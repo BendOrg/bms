@@ -7,7 +7,121 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels the run for the push before it. Runs called from the
+# deploy workflow get a group of their own and are never cancelled.
+concurrency:
+  group: test-${{ github.event_name == 'pull_request' && github.head_ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  lint:
+    # Static analysis and code style (#237).
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      # Two commits deep: on a pull request HEAD is the merge commit, and its first parent is the base.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, bcmath, intl
+          coverage: none
+          tools: composer:v2
+
+      - name: Find the Composer cache
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >>"$GITHUB_OUTPUT"
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Validate composer.json
+        run: composer validate --strict
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      # Only the PHP files the pull request adds or changes are checked, so that the branches
+      # open at the same time do not all have to be reformatted at once. Pushes are not checked.
+      - name: Code style (Pint) on the changed files
+        if: github.event_name == 'pull_request'
+        run: |
+          mapfile -t files < <(git diff --name-only --diff-filter=d HEAD^1 HEAD -- '*.php' | grep -v '^For Carsten/' || true)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No PHP files changed."
+            exit 0
+          fi
+          printf 'Checking %s\n' "${files[@]}"
+          vendor/bin/pint --test -- "${files[@]}"
+
+      # Findings in the code as it was when Larastan came in are listed in phpstan-baseline.neon.
+      - name: Static analysis (Larastan)
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+
+  release-build:
+    # Packs the release as the deploy workflow does and boots it without the dev packages (#240).
+    # The deploy workflow does the same with the archive it uploads, so only pull requests run it here.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: password
+          MARIADB_DATABASE: release
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, bcmath, intl
+          coverage: none
+          tools: composer:v2
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install PHP dependencies (no dev)
+        run: composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-progress
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Build front end
+        run: npm run build
+
+      - name: Pack the release
+        run: bash scripts/pack-release.sh "$RUNNER_TEMP" "${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}"
+
+      - name: Boot the release
+        env:
+          RELEASE_TEST_DB_HOST: 127.0.0.1
+          RELEASE_TEST_DB_PORT: 3306
+          RELEASE_TEST_DB_DATABASE: release
+          RELEASE_TEST_DB_USERNAME: root
+          RELEASE_TEST_DB_PASSWORD: password
+        run: bash scripts/test-release-build.sh "$RUNNER_TEMP/release.tar.gz" "${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}"
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -48,6 +162,16 @@ jobs:
         with:
           node-version: 22
           cache: npm
+
+      - name: Find the Composer cache
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >>"$GITHUB_OUTPUT"
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
 
       - name: Install PHP dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
@@ -110,9 +234,9 @@ jobs:
       DB_PASSWORD: password
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
           extensions: mbstring, pdo_mysql, bcmath, intl
