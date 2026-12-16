@@ -16,26 +16,13 @@ use Modules\Core\Audit\AuditTrail;
  * declares `protected string $auditModule` for the withdraw entry, and may
  * define `withdrawalSummary(string $reason): string` to word that entry itself.
  *
+ * This is the withdrawal half of RecordsAudit and is used through it: the
+ * refusal to delete, the module name and the $withdrawing flag are AuditsChanges'.
+ *
  * @mixin Model
  */
 trait NeverDeleted
 {
-    /**
-     * Set while withdraw() saves, so RecordsAudit does not also write an
-     * update entry for the same change.
-     */
-    protected bool $withdrawing = false;
-
-    public function delete(): ?bool
-    {
-        throw $this->neverDeletedException();
-    }
-
-    public function forceDelete(): ?bool
-    {
-        throw $this->neverDeletedException();
-    }
-
     public function withdraw(string $reason): void
     {
         if ($this->getAttribute('withdrawn_at') !== null) {
@@ -89,22 +76,5 @@ trait NeverDeleted
     public function scopeCurrent(Builder $query): void
     {
         $query->whereNull($this->qualifyColumn('withdrawn_at'));
-    }
-
-    /**
-     * The module named in the trail; a model that does not declare one stops.
-     */
-    protected function auditModuleName(): string
-    {
-        if (! property_exists($this, 'auditModule') || ! isset($this->auditModule) || $this->auditModule === '') {
-            throw new LogicException(static::class.' must declare protected string $auditModule for the audit trail.');
-        }
-
-        return $this->auditModule;
-    }
-
-    private function neverDeletedException(): LogicException
-    {
-        return new LogicException(Str::plural(class_basename($this)).' are withdrawn, never deleted.');
     }
 }

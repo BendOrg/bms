@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 use LogicException;
 use Modules\Core\Audit\AuditTrail;
-use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Models\Concerns\AuditsChanges;
 use Modules\Core\Settings\PolicySettings;
 
 /**
@@ -22,7 +22,7 @@ use Modules\Core\Settings\PolicySettings;
  */
 class PolicyVersionSetting extends Model
 {
-    use RecordsAudit;
+    use AuditsChanges;
 
     protected string $auditModule = 'core';
 

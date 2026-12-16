@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use InvalidArgumentException;
-use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
 use Modules\Register\Database\Factories\CarerLinkFactory;
@@ -21,7 +20,7 @@ use Modules\Register\Database\Factories\CarerLinkFactory;
 class CarerLink extends Model
 {
     /** @use HasFactory<CarerLinkFactory> */
-    use HasFactory, NeverDeleted, RecordsAudit;
+    use HasFactory, RecordsAudit;
 
     protected $table = 'carer_links';
 
