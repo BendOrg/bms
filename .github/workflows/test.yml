@@ -65,7 +65,63 @@ jobs:
       - name: Static analysis (Larastan)
         run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
 
-  test:
+  release-build:
+    # Packs the release as the deploy workflow does and boots it without the dev packages (#240).
+    # The deploy workflow does the same with the archive it uploads, so only pull requests run it here.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: password
+          MARIADB_DATABASE: release
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, bcmath, intl
+          coverage: none
+          tools: composer:v2
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install PHP dependencies (no dev)
+        run: composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-progress
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Build front end
+        run: npm run build
+
+      - name: Pack the release
+        run: bash scripts/pack-release.sh "$RUNNER_TEMP" "${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}"
+
+      - name: Boot the release
+        env:
+          RELEASE_TEST_DB_HOST: 127.0.0.1
+          RELEASE_TEST_DB_PORT: 3306
+          RELEASE_TEST_DB_DATABASE: release
+          RELEASE_TEST_DB_USERNAME: root
+          RELEASE_TEST_DB_PASSWORD: password
+        run: bash scripts/test-release-build.sh "$RUNNER_TEMP/release.tar.gz" "${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}"
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -7,12 +7,12 @@
     "require": {
         "php": "^8.3",
         "bacon/bacon-qr-code": "^3.1",
-        "fakerphp/faker": "^1.23",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
         "pragmarx/google2fa": "^9.1"
     },
     "require-dev": {
+        "fakerphp/faker": "^1.23",
         "larastan/larastan": "^3.16",
         "laravel/pail": "^1.2.5",
         "laravel/pao": "^1.0.6",
@@ -28,9 +28,6 @@
         "files": [
             "app/helpers.php"
         ],
-        "classmap": [
-            "modules/*/database/factories/"
-        ],
         "psr-4": {
             "App\\": "app/",
             "Modules\\": "modules/",
@@ -38,6 +35,9 @@
         }
     },
     "autoload-dev": {
+        "classmap": [
+            "modules/*/database/factories/"
+        ],
         "psr-4": {
             "Tests\\": "tests/"
         }
