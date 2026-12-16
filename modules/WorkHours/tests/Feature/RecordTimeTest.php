@@ -348,3 +348,15 @@ it('checks doubles and the day\'s maximum after locking the worker, inside the s
     expect(fn () => app(RecordEntry::class)->handle($user, rtInput($task, ['hours' => '10'])))->toThrow(ValidationException::class);
     expect(Entry::query()->count())->toBe(1);
 });
+
+it('refuses the second of two identical submits, and its form is sent only once (#203)', function () {
+    [$user] = rtResident();
+    $task = rtTask();
+
+    $this->actingAs($user)->get('/work-hours/record')->assertOk()->assertSee('action="/work-hours/record" data-submit-once', false);
+
+    $this->actingAs($user)->post('/work-hours/record', rtInput($task))->assertRedirect('/work-hours/record');
+    $this->actingAs($user)->post('/work-hours/record', rtInput($task))->assertSessionHasErrors('doubles');
+
+    expect(Entry::query()->count())->toBe(1);
+});

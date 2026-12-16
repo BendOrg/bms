@@ -35,7 +35,7 @@
                 @if ($job->check_note !== null)
                     <x-flash warn>Not finished yet: {{ $job->check_note }}</x-flash>
                 @endif
-                <form method="POST" action="/work-hours/board/{{ $job->id }}/claim" enctype="multipart/form-data" class="mt-3 flex flex-wrap items-end gap-3">
+                <form method="POST" action="/work-hours/board/{{ $job->id }}/claim" data-submit-once enctype="multipart/form-data" class="mt-3 flex flex-wrap items-end gap-3">
                     @csrf
                     <x-input type="date" name="work_date" label="Date finished" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="old('work_date', $today->toDateString())" />
                     <x-input type="number" name="hours" label="Total hours" required step="0.01" min="0.01" />
