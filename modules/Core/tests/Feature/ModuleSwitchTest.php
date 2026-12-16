@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -11,8 +10,6 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\ModuleSwitch;
 use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleRegistry;
-
-uses(RefreshDatabase::class);
 
 function testModule(): ModuleRegistry
 {

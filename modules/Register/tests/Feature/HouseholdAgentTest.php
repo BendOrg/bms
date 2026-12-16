@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
@@ -11,8 +10,6 @@ use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\OwnerChange;
 use Modules\Register\Register\Moves;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 const HA_DUPLICATE = 'This household already has a managing agent from that date. Withdraw it first.';
 

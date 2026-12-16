@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
@@ -9,8 +8,6 @@ use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AccessGroupAbility;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
-
-uses(RefreshDatabase::class);
 
 // The first log-in on an empty production database: nothing else can make one there.
 

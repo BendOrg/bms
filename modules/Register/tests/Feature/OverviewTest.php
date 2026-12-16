@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
@@ -11,8 +10,6 @@ use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\PolicySignature;
 use Modules\Register\Register\PolicySignatures;
-
-uses(RefreshDatabase::class);
 
 function overviewUser(string $level): Contact
 {

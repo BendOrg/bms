@@ -1,13 +1,10 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Models\Project;
-
-uses(RefreshDatabase::class);
 
 $matrix = [
     'manage-ip-blocks' => ['finance-team', 'admin-team'],

@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Modules\Core\Models\AuditEntry;
@@ -15,8 +14,6 @@ use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Tests\Support\WorkHoursRulesFixture;
-
-uses(RefreshDatabase::class);
 
 function qmConvenor(Group $group): Contact
 {

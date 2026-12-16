@@ -1,11 +1,8 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Pages\PageSlots;
-
-uses(RefreshDatabase::class);
 
 /* Host pages show other modules' facts through slots (#130). Any small view does; this one prints "(i) $text". */
 const SLOT_VIEW = 'workhours::register.role-help';

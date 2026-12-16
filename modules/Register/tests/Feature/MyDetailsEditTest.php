@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Mail\ConfirmLoginEmail;
@@ -11,8 +10,6 @@ use Modules\Register\Http\Middleware\WelcomeFirst;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
-
-uses(RefreshDatabase::class);
 
 /** $level is a starter group key, or 'leaving-user' for a former resident in no group. */
 function editSelf(string $level = 'residents', array $attributes = []): Contact

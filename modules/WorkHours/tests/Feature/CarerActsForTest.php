@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
@@ -19,8 +18,6 @@ use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Tests\Support\WorkHoursRulesFixture;
-
-uses(RefreshDatabase::class);
 
 beforeEach(function () {
     WorkHoursRulesFixture::save(['wh.hours_per_period' => '24']);

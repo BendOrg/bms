@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -16,8 +15,6 @@ use Modules\WorkHours\Models\PeriodBillLine;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Tasks\TaskStatus;
 use Tests\Support\WorkHoursRulesFixture;
-
-uses(RefreshDatabase::class);
 
 beforeEach(function () {
     Mail::fake();

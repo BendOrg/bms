@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
 use Modules\Core\Models\AuditEntry;
@@ -18,8 +17,6 @@ use Modules\WorkHours\Obligations\WorkHoursRules;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\PolicyFixture;
 use Tests\Support\WorkHoursRulesFixture;
-
-uses(RefreshDatabase::class);
 
 beforeEach(function () {
     Mail::fake();

@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\AccessGroup;
@@ -10,8 +9,6 @@ use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\TwoStep\ResetTwoStep;
 use PragmaRX\Google2FA\Google2FA;
-
-uses(RefreshDatabase::class);
 
 beforeEach(fn () => $this->enforceTwoStep());
 

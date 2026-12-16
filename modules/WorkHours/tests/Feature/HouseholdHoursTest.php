@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
@@ -19,8 +18,6 @@ use Modules\WorkHours\Reports\HouseholdFigures;
 use Modules\WorkHours\Reports\HouseholdHours;
 use Modules\WorkHours\Reports\PersonFigures;
 use Tests\Support\WorkHoursRulesFixture;
-
-uses(RefreshDatabase::class);
 
 beforeEach(function () {
     WorkHoursRulesFixture::save(['wh.hours_per_period' => '24', 'wh.roles_owing' => 'owner,tenant,family']);

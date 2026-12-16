@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Modules\Core\Models\Contact;
@@ -9,8 +8,6 @@ use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Settings\SettingRegistry;
 use Modules\WorkHours\Models\Entry;
 use Tests\Support\WorkHoursRulesFixture;
-
-uses(RefreshDatabase::class);
 
 beforeEach(function () {
     WorkHoursRulesFixture::save();

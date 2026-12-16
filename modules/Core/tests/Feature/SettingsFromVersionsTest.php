@@ -1,12 +1,9 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 it('returns the value from the version in force', function () {
     PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '6', 'core.groups_not_leaving' => ''], '2016-07-01');

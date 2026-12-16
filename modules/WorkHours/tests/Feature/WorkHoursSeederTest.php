@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Models\PolicyVersionSetting;
@@ -19,8 +18,6 @@ use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Reports\UnapprovedTasks;
 use Modules\WorkHours\Seeders\WorkHoursSeeder;
-
-uses(RefreshDatabase::class);
 
 beforeEach(function () {
     config(['bms.seed_password' => 'made-up-seed-pass']);

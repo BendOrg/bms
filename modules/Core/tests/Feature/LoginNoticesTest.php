@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Modules\Core\Mail\PasswordWasSet;
@@ -10,8 +9,6 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\TwoStep\RecoveryCodes;
 use PragmaRX\Google2FA\Google2FA;
-
-uses(RefreshDatabase::class);
 
 // What the log-in records and whom it tells (#161).
 

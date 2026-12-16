@@ -1,11 +1,8 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\Contact;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 /*
  * Input sent in a shape the form never sends (an array for a text field, a word for an id) is refused

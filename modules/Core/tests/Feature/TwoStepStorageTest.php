@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Contracts\Hashing\Hasher;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Modules\Core\Models\AuditEntry;
@@ -14,8 +13,6 @@ use Modules\Core\TwoStep\Authenticator;
 use Modules\Core\TwoStep\RecoveryCodes;
 use Modules\Core\TwoStep\TwoStepRule;
 use PragmaRX\Google2FA\Google2FA;
-
-uses(RefreshDatabase::class);
 
 function makeLogin(?Contact $c = null, string $secret = 'JBSWY3DPEHPK3PXP'): TwoStepLogin
 {

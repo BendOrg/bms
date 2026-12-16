@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\AuditEntry;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
@@ -8,8 +7,6 @@ use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
-
-uses(RefreshDatabase::class);
 
 dataset('models', [
     'project' => [Project::class],

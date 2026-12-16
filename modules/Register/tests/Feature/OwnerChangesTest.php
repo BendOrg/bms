@@ -1,15 +1,12 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\OwnerChange;
-
-uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));

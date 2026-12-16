@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
@@ -8,8 +7,6 @@ use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Logins\EndSessions;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
-
-uses(RefreshDatabase::class);
 
 /** Puts a made-up open session of the contact in the sessions table. */
 function openSession(Contact $c, string $id): void

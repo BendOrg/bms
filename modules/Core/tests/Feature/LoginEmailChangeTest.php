@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Http\Middleware\RequireTwoStep;
 use Modules\Core\Mail\ConfirmLoginEmail;
@@ -9,8 +8,6 @@ use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
 use PragmaRX\Google2FA\Google2FA;
-
-uses(RefreshDatabase::class);
 
 const EMAIL_CHANGE_SECRET = 'JBSWY3DPEHPK3PXP';
 

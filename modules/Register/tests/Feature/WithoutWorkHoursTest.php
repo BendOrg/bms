@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Modules\ModuleRegistry;
@@ -9,8 +8,6 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\CurrencyChoice;
-
-uses(RefreshDatabase::class);
 
 function offLot(): array
 {

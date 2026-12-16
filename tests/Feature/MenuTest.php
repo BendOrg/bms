@@ -1,11 +1,8 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\IpBlock;
 use Modules\Core\Models\ModuleSwitch;
-
-uses(RefreshDatabase::class);
 
 function menu_page(string $level)
 {

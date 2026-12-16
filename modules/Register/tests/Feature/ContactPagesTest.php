@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\LoginKind;
@@ -10,6 +9,7 @@ use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
+use Modules\Core\Models\TwoStepLogin;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
@@ -17,8 +17,6 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
-
-uses(RefreshDatabase::class);
 
 function contactStaff(string $level = 'admin-team'): Contact
 {
@@ -747,9 +745,9 @@ it('keeps organisations out of groups', function () {
 it('puts the lock after the name of each contact who uses two-step log-in, in the list and the search', function () {
     contactStaff();
     $on = Contact::factory()->create(['last_name' => 'Lockwood-Uses']);
-    \Modules\Core\Models\TwoStepLogin::create(['contact_id' => $on->id, 'secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', 'confirmed_at' => now()]);
+    TwoStepLogin::create(['contact_id' => $on->id, 'secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', 'confirmed_at' => now()]);
     $reset = Contact::factory()->create(['last_name' => 'Lockwood-Reset']);
-    \Modules\Core\Models\TwoStepLogin::create(['contact_id' => $reset->id, 'secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', 'confirmed_at' => now()])->withdrawWithCodes('Lost phone');
+    TwoStepLogin::create(['contact_id' => $reset->id, 'secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', 'confirmed_at' => now()])->withdrawWithCodes('Lost phone');
     $off = Contact::factory()->create(['last_name' => 'Lockwood-Without']);
 
     $row = function (string $html, Contact $c): string {

@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\AuditEntry;
@@ -17,8 +16,6 @@ use Modules\Register\Register\PolicySignatures;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
 use Tests\Support\WorkHoursRulesFixture;
-
-uses(RefreshDatabase::class);
 
 function lotUser(string $level): Contact
 {

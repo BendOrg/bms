@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Access\Access;
 use Modules\Core\Access\LoginKind;
@@ -10,9 +9,8 @@ use Modules\Core\Models\AccessGroupAbility;
 use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
+use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Modules\ModuleRegistry;
-
-uses(RefreshDatabase::class);
 
 beforeEach(fn () => StarterGroups::ensureAll());
 
@@ -270,7 +268,7 @@ it('puts the lock after the name of each group whose members must use two-step l
 it('puts the lock after the name of each member who uses two-step log-in', function () {
     $this->actingAs(Contact::factory()->inGroup('auditors')->create());
     $on = Contact::factory()->inGroup('bookkeepers')->create();
-    \Modules\Core\Models\TwoStepLogin::create(['contact_id' => $on->id, 'secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', 'confirmed_at' => now()]);
+    TwoStepLogin::create(['contact_id' => $on->id, 'secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', 'confirmed_at' => now()]);
     $off = Contact::factory()->inGroup('bookkeepers')->create();
 
     $html = $this->get('/access-groups/bookkeepers')->assertOk()->getContent();

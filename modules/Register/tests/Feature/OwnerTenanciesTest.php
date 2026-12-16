@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Modules\Core\Models\Contact;
@@ -15,8 +14,6 @@ use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\OwnerChange;
 use Modules\Register\Register\Moves;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 const OT_REFUSED = 'We can&#039;t add this person here. Ask the Admin Team.';
 const OT_TOO_MANY = 'Too many look-ups today. Try again tomorrow, or ask the Admin Team.';

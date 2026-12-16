@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\FinalAccount;
@@ -12,8 +11,6 @@ use Modules\Register\Models\PolicySignature;
 use Modules\Register\Register\Moves;
 use Modules\Register\Register\WhoLivesWhere;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 function movingUser(string $level): Contact
 {

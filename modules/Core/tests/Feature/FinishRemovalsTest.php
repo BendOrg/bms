@@ -3,7 +3,6 @@
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Modules\Core\Models\Contact;
@@ -17,8 +16,6 @@ use Modules\Core\Settings\SettingRegistry;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 beforeEach(fn () => $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney')));
 

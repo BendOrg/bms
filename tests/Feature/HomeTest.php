@@ -1,9 +1,6 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Core\Models\Contact;
-
-uses(RefreshDatabase::class);
 
 it('renders a plain landing page with the htmx and CSRF wiring in the layout', function () {
     $this->actingAs(Contact::factory()->create())->get('/')->assertOk()

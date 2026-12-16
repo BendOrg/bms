@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Http\Controllers\LoginController;
@@ -9,8 +8,6 @@ use Modules\Core\Mail\LoginPaused;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Security\LoginThrottle;
-
-uses(RefreshDatabase::class);
 
 function accountLimitUser(): Contact
 {

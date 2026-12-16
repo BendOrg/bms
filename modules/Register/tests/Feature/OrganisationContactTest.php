@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Logins\InviteUser;
@@ -16,8 +15,6 @@ use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodFactsReader;
 use Modules\WorkHours\tests\Unit\FactsBuilder;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 it('names an organisation contact by organisation and person', function () {
     $contact = Contact::factory()->organisation()->create(['first_name' => 'Jane', 'last_name' => 'Smith']);

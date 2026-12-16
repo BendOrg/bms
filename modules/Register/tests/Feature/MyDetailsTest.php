@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Logins\ChangeLoginEmail;
@@ -16,8 +15,6 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Register\WhoLivesWhere;
 use Tests\Support\PolicyFixture;
-
-uses(RefreshDatabase::class);
 
 function myResident(string $level = 'residents', array $person = [], array $login = []): array
 {
