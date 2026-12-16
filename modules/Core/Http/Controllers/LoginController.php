@@ -47,9 +47,19 @@ class LoginController extends Controller
         $provider = Auth::getProvider();
         $user = $provider->retrieveByCredentials($check);
 
+        // The log-in's own count, from every address and however the email was written (#156). A paused
+        // log-in is refused before its password is checked, and the try still counts against the address.
+        $account = $user instanceof Contact ? LoginThrottle::account($user) : null;
+        if ($account !== null && ($paused = $account->attempt()) !== null) {
+            $throttle->fail();
+
+            throw ValidationException::withMessages(['email' => $paused]);
+        }
+
         if (! $user instanceof Contact || ! $provider->validateCredentials($user, $check)) {
             $this->audit->record('core', 'login_failed', 'Failed log-in for {email}.', personal: AuditTrail::emailSlot($email));
             $throttle->fail();
+            $account?->fail();
 
             throw ValidationException::withMessages(['email' => self::FAILED]);
         }
@@ -62,6 +72,7 @@ class LoginController extends Controller
         if (TwoStepLogin::currentFor($user) !== null) {
             // Not logged in yet: the code comes first. Earlier wrong tries stay counted until it does.
             $throttle->release();
+            $account->release();
             $request->session()->regenerate();
             $request->session()->put('two_step.pending', [
                 'contact' => $user->getKey(), 'email' => $email, 'at' => now()->timestamp, 'ip' => (string) $request->ip(),
@@ -72,6 +83,7 @@ class LoginController extends Controller
         }
 
         $throttle->clear();
+        $account->clear();
         // An earlier password step that is still waiting for its code must not outlive this log-in.
         $request->session()->forget('two_step.pending');
         Auth::login($user);
