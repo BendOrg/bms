@@ -19,6 +19,11 @@
             <directory>app</directory>
             <directory>modules</directory>
         </include>
+        <exclude>
+            <directory>modules/*/tests</directory>
+            <directory>modules/*/database/factories</directory>
+            <directory>modules/*/resources/views</directory>
+        </exclude>
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>

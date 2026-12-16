@@ -7,7 +7,8 @@
         "strict": true,
         "noEmit": true,
         "skipLibCheck": true,
-        "isolatedModules": true
+        "isolatedModules": true,
+        "moduleDetection": "force"
     },
-    "include": ["resources/ts"]
+    "include": ["resources/ts", "vite.config.ts", "vitest.config.ts", "eslint.config.ts"]
 }

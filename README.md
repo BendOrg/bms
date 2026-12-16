@@ -86,6 +86,9 @@ That adds 20 more resident log-ins and a made-up register: 12 lots (one with two
 | Start / stop the stack only | `sail up -d` / `sail down` |
 | Run the tests | `sail pest` |
 | Type-check the TypeScript | `sail npm run typecheck` |
+| Lint the TypeScript (ESLint, and Prettier's check) | `sail npm run lint` |
+| Lay out the TypeScript with Prettier | `sail npm run format` |
+| Run the front-end tests (Vitest) | `sail npm test` |
 | Rebuild the database with only the log-in contacts | `sail artisan migrate:fresh --seed` |
 | Add the made-up contacts, register and work hours | `sail artisan db:seed --class=DemoSeeder` |
 

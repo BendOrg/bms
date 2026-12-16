@@ -1,7 +1,9 @@
 <?php
 
+use Illuminate\Contracts\Hashing\Hasher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
@@ -160,4 +162,46 @@ it('keeps the secret and the code hashes out of a model turned into an array', f
 
     expect($login->fresh()->toArray())->not->toHaveKey('secret')
         ->and(TwoStepRecoveryCode::first()->toArray())->not->toHaveKey('code_hash');
+});
+
+it('hashes recovery codes before a transaction opens, so bcrypt never runs under the audit head lock (#170)', function () {
+    $login = makeLogin();
+    $outside = DB::transactionLevel();
+    $levels = [];
+    $real = app('hash');
+    Hash::swap(new class($real, $levels) implements Hasher
+    {
+        public function __construct(private Hasher $real, private array &$levels) {}
+
+        public function info($hashedValue): array
+        {
+            return $this->real->info($hashedValue);
+        }
+
+        public function make($value, array $options = []): string
+        {
+            $this->levels[] = DB::transactionLevel();
+
+            return $this->real->make($value, $options);
+        }
+
+        public function check($value, $hashedValue, array $options = []): bool
+        {
+            return $this->real->check($value, $hashedValue, $options);
+        }
+
+        public function needsRehash($hashedValue, array $options = []): bool
+        {
+            return $this->real->needsRehash($hashedValue, $options);
+        }
+    });
+
+    $codes = app(RecoveryCodes::class);
+    $codes->store($login, $codes->generate());
+    $renewed = $codes->renew($login, 'New recovery codes made');
+
+    expect($levels)->not->toBeEmpty()
+        ->and(array_unique($levels))->toBe([$outside])
+        ->and($codes->use($login, $renewed[0]))->toBeTrue()
+        ->and(TwoStepRecoveryCode::query()->current()->where('two_step_login_id', $login->id)->count())->toBe(count($renewed));
 });

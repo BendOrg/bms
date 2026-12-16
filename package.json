@@ -5,14 +5,26 @@
     "scripts": {
         "build": "vite build",
         "dev": "vite",
-        "typecheck": "tsc"
+        "typecheck": "node node_modules/typescript-7/bin/tsc",
+        "lint": "eslint && prettier --check resources/ts \"*.config.ts\"",
+        "format": "prettier --write resources/ts \"*.config.ts\"",
+        "test": "vitest run"
     },
     "devDependencies": {
+        "@eslint/js": "^10.0.1",
         "@tailwindcss/vite": "^4.0.0",
+        "eslint": "^10.17.0",
+        "eslint-config-prettier": "^10.2.0",
+        "globals": "^17.15.0",
+        "jsdom": "^31.3.0",
         "laravel-vite-plugin": "^3.1",
+        "prettier": "^3.10.3",
         "tailwindcss": "^4.0.0",
-        "typescript": "^7.0.2",
-        "vite": "^8.4.2"
+        "typescript": "~6.0.3",
+        "typescript-7": "npm:typescript@^7.0.2",
+        "typescript-eslint": "^8.76.0",
+        "vite": "^8.4.2",
+        "vitest": "^5.1.2"
     },
     "optionalDependencies": {
         "@laravel/multiplex": "^0.4.1"
