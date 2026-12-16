@@ -8,6 +8,7 @@
 @theme {
     --color-bend-orange: #B4530A;
     --color-bend-orange-bright: #DE7428;
+    --color-bend-orange-dark: #8F4108;
     --color-bend-orange-light: #FFF1E6;
     --color-bend-teal: #1D6F78;
     --color-bend-teal-dark: #165A62;
@@ -29,7 +30,13 @@
     --color-bend-butter-ink: #6B4500;
     --color-bend-amber-light: #FFF6D6;
     --color-bend-zebra: #FFFBEC;
-    --color-bend-peach: #F9D2B8;
+    --color-bend-peach: #FCE3D3;
+    --color-bend-placeholder: #6B7280;
+
+    /* Contrast (WCAG 2.1, #221; checked by tests/Unit/ContrastTest.php). Text needs 4.5:1, icons and field borders 3:1.
+       white on orange 5.02, on orange-dark 7.17 (button and menu hover); orange-bright is for dots and edges only (3.17 with white).
+       ink on ground 15.69; soft on ground 8.77; teal link on white 5.84, on peach 4.74, on butter 4.68.
+       placeholder on white 4.83; amber-ink (the two-step lock) on white 5.93; field border on white 3.63. */
 
     --font-sans: "Inter Variable", "Segoe UI", Arial, sans-serif;
 }
@@ -46,8 +53,9 @@
         color: var(--color-bend-teal-dark);
     }
 
-    /* Laravel's pagination links are styled as buttons. */
-    nav[aria-label="Pagination Navigation"] a {
-        text-decoration-line: none;
+    ::placeholder {
+        color: var(--color-bend-placeholder);
+        opacity: 1;
     }
-}
+
+    /* Laravel's pagination links are styled as buttons. */}

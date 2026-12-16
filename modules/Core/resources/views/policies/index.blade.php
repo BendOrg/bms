@@ -7,7 +7,7 @@
         <x-flash>{{ session('status') }}</x-flash>
     @endif
     @if ($errors->any() && old('form') !== 'new-policy')
-        <x-flash warn>{{ $errors->first() }}</x-flash>
+        <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
     <div class="mb-8 flex flex-col gap-4">
@@ -18,7 +18,7 @@
             @endphp
             <x-card :tone="$policy->kind === 'document' ? 'amber' : 'teal'" id="policy-{{ $policy->key }}">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 class="text-lg font-semibold text-bend-teal-dark"><a href="/policies/{{ $policy->key }}" class="text-inherit">{{ $policy->title }}</a></h3>
+                    <h2 class="text-lg font-semibold text-bend-teal-dark"><a href="/policies/{{ $policy->key }}" class="text-inherit">{{ $policy->title }}</a></h2>
                     @if ($policy->kind === 'settings')
                         <x-badge kind="muted">{{ $modules[$policy->module]->name ?? ucfirst((string) $policy->module) }}</x-badge>
                     @else

@@ -10,12 +10,7 @@
     @unless ($hasAgreement)
         <x-flash warn>This household has no current Electricity Agreement on file. New residents get the information pack.</x-flash>
     @endunless
-    @php $otherErrors = collect($errors->getMessages())->except('lives_elsewhere')->flatten(); @endphp
-    @if ($otherErrors->isNotEmpty())
-        <x-flash warn>
-            <ul class="list-disc pl-5">@foreach ($otherErrors as $message)<li>{{ $message }}</li>@endforeach</ul>
-        </x-flash>
-    @endif
+    <x-flash-messages except="lives_elsewhere" />
 
     <x-card tone="teal" class="max-w-2xl">
         <form method="POST" action="/register/households/{{ $household->id }}/move-in" class="flex flex-col gap-4">

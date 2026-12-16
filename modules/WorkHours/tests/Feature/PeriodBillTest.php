@@ -1,0 +1,161 @@
+<?php
+
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
+use Modules\Register\Models\Household;
+use Modules\Register\Models\Lot;
+use Modules\Register\Models\LotOwner;
+use Modules\Register\Models\Occupancy;
+use Modules\WorkHours\Models\Entry;
+use Modules\WorkHours\Models\Exemption;
+use Modules\WorkHours\Models\PeriodBill;
+use Modules\WorkHours\Models\PeriodBillLine;
+use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\tests\Feature\RulesFixture;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    Mail::fake();
+    RulesFixture::save(['wh.billing_on' => 'yes']);
+    // The previous period (Jul – Dec 2026) is still open for recording: the cut-off is 30 days.
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
+});
+
+/** A tenant alone on lot 3, short of hours; the owner pays. Returns the tenant. */
+function pbRegister(): Contact
+{
+    $lot = Lot::factory()->create(['lot_no' => '3']);
+    $household = Household::factory()->create(['lot_id' => $lot->id]);
+    $tenant = Contact::factory()->inGroup('residents')->create(['first_name' => 'Tess', 'last_name' => 'Tenant']);
+    $owner = Contact::factory()->create(['first_name' => 'Olive', 'last_name' => 'Owner']);
+    Occupancy::factory()->create(['contact_id' => $tenant->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $owner->id, 'owned_from' => '2010-01-01', 'receives_invoice' => true]);
+
+    return $tenant;
+}
+
+function pbTreasurer(): Contact
+{
+    return Contact::factory()->inGroup('finance-team')->create();
+}
+
+function pbBill(?Contact $by = null): PeriodBill
+{
+    test()->actingAs($by ?? pbTreasurer())->post('/work-hours/periods/2026-07-01/bill')->assertRedirect('/work-hours/periods/2026-07-01/shortfall');
+
+    return PeriodBill::query()->current()->sole();
+}
+
+it('marks an ended period billed, storing the shortfall lines and totals, audited', function () {
+    pbRegister();
+    $treasurer = pbTreasurer();
+
+    $bill = pbBill($treasurer);
+
+    expect($bill->period_start->toDateString())->toBe('2026-07-01')
+        ->and($bill->period_end->toDateString())->toBe('2026-12-31')
+        ->and($bill->billed_by)->toBe($treasurer->id)
+        ->and($bill->hours)->toBe(20.0)
+        ->and($bill->amount)->toBe(500.0);
+    $line = PeriodBillLine::query()->sole();
+    expect($line->period_bill_id)->toBe($bill->id)
+        ->and($line->payer)->toBe('Olive Owner')
+        ->and($line->lot_no)->toBe('3')
+        ->and($line->hours)->toBe(20.0)
+        ->and($line->amount)->toBe(500.0);
+    expect(AuditEntry::query()->where('subject_type', PeriodBill::class)->where('action', 'create')->exists())->toBeTrue()
+        ->and(AuditEntry::query()->where('subject_type', PeriodBillLine::class)->where('action', 'create')->exists())->toBeTrue();
+
+    $this->actingAs($treasurer)->get('/work-hours/periods/2026-07-01/shortfall')->assertOk()->assertSee('Billed on 20 January 2027');
+});
+
+it('refuses to bill a period twice, a period not ended yet, and anyone without the ability', function () {
+    pbRegister();
+    pbBill();
+
+    $this->actingAs(pbTreasurer())->post('/work-hours/periods/2026-07-01/bill')->assertSessionHasErrors('bill');
+    $this->actingAs(pbTreasurer())->post('/work-hours/periods/2027-01-01/bill')->assertSessionHasErrors('bill');
+    foreach (['residents', 'auditors', 'convenors'] as $group) {
+        $this->actingAs(Contact::factory()->inGroup($group)->create())->post('/work-hours/periods/2026-07-01/bill')->assertForbidden();
+    }
+
+    expect(PeriodBill::query()->count())->toBe(1);
+});
+
+it('refuses new hours, a withdrawal and a carry into a billed period', function () {
+    $tenant = pbRegister();
+    $task = Task::factory()->approved()->create();
+    $entry = Entry::factory()->create(['worker_contact_id' => $tenant->id, 'credit_contact_id' => $tenant->id, 'task_id' => $task->id, 'work_date' => '2026-12-10', 'hours' => 2]);
+    pbBill();
+    $treasurer = pbTreasurer();
+
+    $this->actingAs($tenant)->post('/work-hours/record', ['task_id' => $task->id, 'work_date' => '2026-12-15', 'hours' => '2'])->assertSessionHasErrors('work_date');
+    $this->actingAs($treasurer)->post("/work-hours/entries/{$entry->id}/withdraw", ['reason' => 'Made-up'])->assertSessionHasErrors('entry');
+    expect($entry->fresh()->withdrawn_at)->toBeNull();
+
+    // Hours in the open period still go in.
+    $this->actingAs($tenant)->post('/work-hours/record', ['task_id' => $task->id, 'work_date' => '2027-01-15', 'hours' => '2'])->assertSessionHasNoErrors();
+
+    // Carried into the billed period: refused.
+    RulesFixture::save(['wh.billing_on' => 'yes', 'wh.carry_over' => 'everyone'], '2027-01-01');
+    $this->actingAs($tenant)->post('/work-hours/record', ['task_id' => $task->id, 'work_date' => '2027-01-16', 'hours' => '1', 'count_in_period' => '2026-07-01'])->assertSessionHasErrors('count_in_period');
+    expect(Entry::query()->count())->toBe(2);
+});
+
+it('refuses an exemption added or withdrawn over a billed period', function () {
+    $tenant = pbRegister();
+    $old = Exemption::factory()->create(['contact_id' => $tenant->id, 'from_date' => '2026-12-01', 'to_date' => '2026-12-05', 'share' => 1, 'decision_ref' => 'Made-up']);
+    pbBill();
+    $treasurer = pbTreasurer();
+
+    $this->actingAs($treasurer)->post('/work-hours/exemptions', ['contact_id' => $tenant->id, 'from' => '2026-11-01', 'to' => '', 'share' => '0.5', 'decision_ref' => 'Made-up'])->assertSessionHasErrors('from');
+    $this->actingAs($treasurer)->post("/work-hours/exemptions/{$old->id}/withdraw", ['reason' => 'Made-up'])->assertSessionHasErrors('exemption');
+    expect($old->fresh()->withdrawn_at)->toBeNull();
+
+    $this->actingAs($treasurer)->post('/work-hours/exemptions', ['contact_id' => $tenant->id, 'from' => '2027-01-01', 'to' => '', 'share' => '0.5', 'decision_ref' => 'Made-up'])->assertSessionHasNoErrors();
+});
+
+it('refuses to decline a task with hours in a billed period, even for someone who reviews tasks', function () {
+    $tenant = pbRegister();
+    $task = Task::factory()->approved()->create();
+    Entry::factory()->create(['worker_contact_id' => $tenant->id, 'credit_contact_id' => $tenant->id, 'task_id' => $task->id, 'work_date' => '2026-12-10', 'hours' => 2]);
+    pbBill();
+
+    $this->actingAs(pbTreasurer())->post("/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up'])->assertSessionHasErrors('task');
+    expect($task->fresh()->status)->toBe('listed');
+});
+
+it('withdraws the billing mark with a reason, and the period takes changes again', function () {
+    $tenant = pbRegister();
+    $task = Task::factory()->approved()->create();
+    $bill = pbBill();
+    $treasurer = pbTreasurer();
+
+    $this->actingAs($treasurer)->post("/work-hours/period-bills/{$bill->id}/withdraw", ['reason' => ''])->assertSessionHasErrors('reason');
+    $this->actingAs(Contact::factory()->inGroup('auditors')->create())->post("/work-hours/period-bills/{$bill->id}/withdraw", ['reason' => 'Made-up'])->assertForbidden();
+    $this->actingAs($treasurer)->post("/work-hours/period-bills/{$bill->id}/withdraw", ['reason' => 'Made-up: invoices voided'])->assertRedirect('/work-hours/periods/2026-07-01/shortfall');
+
+    expect($bill->fresh()->withdrawn_at)->not->toBeNull();
+    $this->actingAs($tenant)->post('/work-hours/record', ['task_id' => $task->id, 'work_date' => '2026-12-15', 'hours' => '2'])->assertSessionHasNoErrors();
+});
+
+it('shows what was billed beside the live figures when they no longer agree', function () {
+    pbRegister();
+    pbBill();
+    // A back-dated register change after billing: a second tenant on a new lot.
+    $lot = Lot::factory()->create(['lot_no' => '4']);
+    $household = Household::factory()->create(['lot_id' => $lot->id]);
+    $late = Contact::factory()->create(['first_name' => 'Lara', 'last_name' => 'Late']);
+    $owner = Contact::factory()->create(['first_name' => 'Ozzie', 'last_name' => 'Owner']);
+    Occupancy::factory()->create(['contact_id' => $late->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $owner->id, 'owned_from' => '2010-01-01', 'receives_invoice' => true]);
+
+    $this->actingAs(pbTreasurer())->get('/work-hours/periods/2026-07-01/shortfall')->assertOk()
+        ->assertSee('The figures have changed since the period was billed')
+        ->assertSee('$500.00')
+        ->assertSee('$1,000.00');
+});

@@ -5,7 +5,7 @@
         @if ($twoStep === null)
             <p>Two-step log-in asks for a code from an app on your phone as well as your password. It keeps your log-in safe if your password leaks.</p>
             <p>Setting it up takes a few minutes, and you get recovery codes in case you lose your phone.</p>
-            <div><a href="/me/two-step" class="inline-flex rounded-lg border border-transparent bg-bend-orange px-3 py-1.5 text-sm font-semibold text-white hover:bg-bend-orange-bright no-underline">Set up two-step log-in</a></div>
+            <div><a href="/me/two-step" class="inline-flex rounded-lg border border-transparent bg-bend-orange px-3 py-1.5 text-sm font-semibold text-white hover:bg-bend-orange-dark no-underline">Set up two-step log-in</a></div>
         @else
             <p>On since {{ $twoStep->confirmed_at->timezone('Australia/Sydney')->format('j F Y') }}</p>
             <p>{{ $twoStep->codesLeft() }} recovery codes left</p>

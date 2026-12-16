@@ -35,10 +35,10 @@
         <table class="mt-4 w-full border-collapse text-sm">
             <thead>
                 <tr class="text-left">
-                    <th class="w-28 border border-gray-500 px-2 py-1">Date</th>
-                    <th class="w-24 border border-gray-500 px-2 py-1">Task code</th>
-                    <th class="w-20 border border-gray-500 px-2 py-1">Hours</th>
-                    <th class="border border-gray-500 px-2 py-1">What you did</th>
+                    <th scope="col" class="w-28 border border-gray-500 px-2 py-1">Date</th>
+                    <th scope="col" class="w-24 border border-gray-500 px-2 py-1">Task code</th>
+                    <th scope="col" class="w-20 border border-gray-500 px-2 py-1">Hours</th>
+                    <th scope="col" class="border border-gray-500 px-2 py-1">What you did</th>
                 </tr>
             </thead>
             <tbody>

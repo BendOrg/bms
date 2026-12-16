@@ -53,6 +53,10 @@ class TaskListController extends Controller
             'managedIds' => $managed->pluck('id'),
             'unapproved' => $unapproved,
             'canAdd' => $user->withdrawn_at === null && Gate::forUser($user)->allows('add-task'),
+            // Declined tasks, for whoever may put one back (#199).
+            'declined' => Gate::forUser($user)->allows('review-tasks')
+                ? Task::query()->where('status', 'declined')->whereNull('withdrawn_at')->with('project.group.parent')->orderByDesc('declined_at')->orderByDesc('id')->get()
+                : collect(),
         ]);
     }
 
@@ -81,6 +85,13 @@ class TaskListController extends Controller
         $note = $request->input('note');
 
         return $this->step($request, $task, fn () => $review->decline($request->user(), $task, is_string($note) ? $note : ''), 'The task is declined.');
+    }
+
+    public function reinstate(Request $request, Task $task, ReviewTask $review)
+    {
+        $review->reinstate($request->user(), $task);
+
+        return redirect("/work-hours/tasks#project-{$task->project_id}")->with('status', 'The task is back on the list, and its hours count again.');
     }
 
     public function close(Request $request, Task $task, ReviewTask $review)

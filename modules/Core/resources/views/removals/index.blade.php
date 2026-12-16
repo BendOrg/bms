@@ -3,14 +3,7 @@
 @section('content')
     <x-page-heading>Removals</x-page-heading>
     <p class="mb-4 text-sm text-bend-soft">Requests to remove a person's data. Open the person's page to prepare or confirm a request. Once a person is removed, only the number is shown.</p>
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
-    @if ($errors->any())
-        <x-flash warn>
-            <ul class="list-disc pl-5">@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul>
-        </x-flash>
-    @endif
+    <x-flash-messages />
 
     @if ($requests->isEmpty())
         <p class="text-sm text-bend-soft">No one has asked yet.</p>

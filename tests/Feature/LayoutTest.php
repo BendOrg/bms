@@ -91,6 +91,31 @@ it('renders a warn flash distinct from the status flash', function () {
         ->and($warn)->toContain('bg-bend-peach')->toContain('border-bend-orange-bright')->not->toContain('bg-bend-butter');
 });
 
+it('renders the flash as a div that can hold a list, with a role that fits its kind', function () {
+    $status = Blade::render('<x-flash>Saved</x-flash>');
+    $warn = Blade::render('<x-flash warn>Careful</x-flash>');
+    $error = Blade::render('<x-flash kind="error"><ul><li>One</li></ul></x-flash>');
+    $chosen = Blade::render('<x-flash warn role="alert">Only one admin</x-flash>');
+
+    expect($status)->toStartWith('<div')->toContain('role="status"')
+        ->and($warn)->toStartWith('<div')->not->toContain('role=')
+        ->and($error)->toContain('role="alert"')->toContain('border-red-700')->toMatch('/<div[^>]*>\s*<ul><li>One<\/li><\/ul>\s*<\/div>/')
+        ->and($chosen)->toContain('role="alert"')->and(substr_count($chosen, 'role='))->toBe(1);
+});
+
+it('shows the session status, the warning and the form errors once through x-flash-messages', function () {
+    session()->flash('status', 'All saved');
+    session()->flash('warning', 'Mind the gap');
+    session()->flash('errors', (new \Illuminate\Support\ViewErrorBag)->put('default', new \Illuminate\Support\MessageBag(['name' => 'Name is missing', 'email' => 'Email is wrong'])));
+
+    $html = Blade::render('<x-flash-messages />');
+    expect($html)->toContain('All saved')->toContain('Mind the gap')
+        ->toMatch('/role="alert"[^>]*>\s*<ul[^>]*><li>Name is missing<\/li><li>Email is wrong<\/li><\/ul>/');
+
+    expect(Blade::render('<x-flash-messages except="email" />'))->toContain('Name is missing')->not->toContain('Email is wrong')->not->toContain('<ul');
+    expect(Blade::render('<x-flash-messages inline />'))->toContain('All saved')->not->toContain('Name is missing');
+});
+
 it('renders the input with label, field classes and error', function () {
     $html = Blade::render('<x-input label="Name" name="name" value="Ann" error="Too short" />');
 
@@ -132,5 +157,80 @@ it('leaves a valid field without aria-invalid, keeps a chosen id and an own desc
 it('puts the table caller classes on the wrapper', function () {
     $html = Blade::render('<x-table class="mt-3"><tbody></tbody></x-table>');
 
-    expect($html)->toMatch('/^\s*<div class="[^"]*mt-3[^"]*">\s*<table class="(?![^"]*mt-3)/s');
+    expect($html)->toMatch('/^\s*<div [^>]*class="[^"]*mt-3[^"]*"[^>]*>\s*<table class="(?![^"]*mt-3)/s');
+});
+
+it('gives the table header cells a scope, names an empty one, and lets the scrolling wrapper take focus', function () {
+    $html = Blade::render(<<<'BLADE'
+        <x-table label="Members"><thead><tr><th>Name</th><th class="w-8">Since</th><th scope="colgroup">Kept</th><th></th></tr></thead>
+        <tbody><tr><th>Ann</th><td>2020</td></tr></tbody></x-table>
+    BLADE);
+
+    expect($html)->toContain('<th scope="col">Name</th>')
+        ->toContain('<th scope="col" class="w-8">Since</th>')
+        ->toContain('<th scope="colgroup">Kept</th>')
+        ->toContain('<th scope="col"><span class="sr-only">Actions</span></th>')
+        ->toContain('<th scope="row">Ann</th>')
+        ->toMatch('/<div [^>]*role="region"[^>]*>/')
+        ->toContain('tabindex="0"')
+        ->toContain('aria-label="Members"')
+        ->not->toContain('<thead scope');
+});
+
+it('renders the collapsible section heading as a real heading', function () {
+    $h2 = Blade::render("<x-collapsible-section>\n<x-slot name=\"heading\">Members</x-slot>\nBody\n</x-collapsible-section>");
+    $h3 = Blade::render("<x-collapsible-section level=\"3\">\n<x-slot name=\"heading\">Rename</x-slot>\nBody\n</x-collapsible-section>");
+
+    expect($h2)->toMatch('/<summary[^>]*>.*<h2 class="[^"]*">Members<\/h2>.*<\/summary>/s')
+        ->and($h3)->toContain('>Rename</h3>');
+});
+
+it('offers a skip link to the page content', function () {
+    $this->actingAs(Contact::factory()->create())->get('/')->assertOk()
+        ->assertSee('<a href="#main"', false)
+        ->assertSee('<main id="main"', false);
+    $this->get('/login')->assertOk()->assertSee('<a href="#main"', false)->assertSee('<main id="main"', false);
+});
+
+it('shares one head with a site suffix on the title, a theme colour and an icon', function () {
+    $app = $this->actingAs(Contact::factory()->create())->get('/me')->assertOk()->getContent();
+    $guest = $this->get('/login')->assertOk()->getContent();
+
+    foreach ([$app, $guest] as $html) {
+        expect($html)->toContain('<meta name="theme-color"')
+            ->toContain('<link rel="icon" href="/images/bend-logo-small.jpg"')
+            ->toMatch('/<title>[^<]+ · Bend BMS<\/title>/');
+    }
+});
+
+it('puts the Turnstile script at the end of the body through the scripts stack', function () {
+    $html = $this->get('/login')->assertOk()->getContent();
+
+    expect(substr_count($html, 'turnstile/v0/api.js'))->toBe(1)
+        ->and(strpos($html, 'turnstile/v0/api.js'))->toBeGreaterThan(strpos($html, '</main>'));
+});
+
+it('folds the menu behind a toggle on a phone that works as a link without JavaScript', function () {
+    $html = $this->actingAs(Contact::factory()->inGroup('finance-team')->create())->get('/')->assertOk()->getContent();
+
+    expect($html)->toMatch('/<a href="#site-nav" data-nav-toggle aria-controls="site-nav"/')
+        ->toMatch('/<div id="site-nav" class="[^"]*max-md:hidden[^"]*max-md:target:flex[^"]*md:contents/')
+        ->toContain('data-menu-panel');
+});
+
+it('draws the optional breadcrumb, heading and actions slots', function () {
+    $html = Blade::render(<<<'BLADE'
+        @extends('layouts.app')
+        @section('breadcrumb')<a href="/register">Register</a> › Lot 4 @endsection
+        @section('heading', 'Lot 4')
+        @section('actions')<a href="/x" class="no-underline">Edit</a>@endsection
+        @section('content')<p>Body</p>@endsection
+    BLADE);
+
+    expect($html)->toMatch('/<nav aria-label="Breadcrumb"[^>]*><a href="\/register">Register<\/a>/')
+        ->toMatch('/<h1[^>]*>Lot 4<\/h1>\s*<div[^>]*>\s*<a href="\/x"/')
+        ->toContain('<p>Body</p>');
+
+    $plain = Blade::render("@extends('layouts.app')\n@section('content')<p>Body</p>@endsection");
+    expect($plain)->not->toContain('Breadcrumb')->not->toContain('<h1');
 });
