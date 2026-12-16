@@ -38,6 +38,8 @@ class RegisterServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // The register's technical settings, read as config('register.<key>') (#148).
+        $this->mergeConfigFrom(__DIR__.'/config/register.php', 'register');
         // Core asks who looks after whom; the register's carer links answer.
         $this->app->singleton(CarerLinks::class, RegisterCarerLinks::class);
         // What other modules need before someone moves in; they add their checks in their providers.

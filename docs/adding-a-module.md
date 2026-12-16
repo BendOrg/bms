@@ -12,7 +12,7 @@ Pick the module's name (StudlyCase, such as `Electricity`) and its code, the sho
 sail artisan bms:make-module Electricity el
 ```
 
-It writes `modules/Electricity/` with the folders `CLAUDE.md` lists, a service provider that defines the module with its key (`electricity`) and code, an empty routes file behind the `module:electricity` middleware, and a demo seeder that refuses production. It changes no existing file. It prints the three it cannot edit for you:
+It writes `modules/Electricity/` with the folders `CLAUDE.md` lists, a service provider that defines the module with its key (`electricity`) and code, an empty routes file behind the `module:electricity` middleware, an empty `config/electricity.php` that the provider merges under the module key, and a demo seeder that refuses production. It changes no existing file. It prints the three it cannot edit for you:
 
 1. Add `Modules\Electricity\ElectricityServiceProvider::class` to `bootstrap/providers.php`, after the providers of the modules it uses. The order matters: a provider defines its settings after the policy they belong to is declared, and its demo seeder runs after those of the modules it stands on.
 2. Add `'Electricity' => ['Core', 'Register']` (the modules it may use) to `MODULE_LAYERS` in `tests/Unit/Architecture/ModulesTest.php`. A module uses the ones below it and never one above.
@@ -35,6 +35,7 @@ Everything a module adds to BMS, it adds from its own service provider. `bootstr
 9. Its nightly jobs, with `NightlyJobs::add` inside `callAfterResolving(Schedule::class, ...)`, so they do not run while the module is off, and its commands (`$this->commands([...])` when running in the console).
 10. Its web middleware, if any, appended through the HTTP kernel (`appendMiddlewareToGroup('web', ...)`), as `CoreServiceProvider` does.
 11. Its demo seeder (`DemoSeeders::add`), which the skeleton registers. Every seeder starts with `SeedGuard::refuseProduction()`.
+12. Its technical limits (never business rules, which are policy settings) in `config/<key>.php`, merged by `mergeConfigFrom` in `register()` and read as `config('<key>.<name>')`, as Register's `owner_lookups_per_day` is. The skeleton writes the file and the call. `env()` is allowed there, since merged config is cached with the rest; keep an existing env variable's name when a key moves, because the servers' `.env` files use it.
 
 ## Name things the way they will stay
 
