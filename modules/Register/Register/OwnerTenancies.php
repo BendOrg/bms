@@ -107,9 +107,7 @@ class OwnerTenancies
     {
         $today = $this->today();
 
-        return LotOwner::current()->where('lot_id', $lot->id)
-            ->where('owned_from', '<=', $today)
-            ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $today));
+        return LotOwner::current()->where('lot_id', $lot->id)->owningOn($today);
     }
 
     private function today(): string

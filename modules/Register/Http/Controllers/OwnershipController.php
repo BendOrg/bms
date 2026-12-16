@@ -19,6 +19,7 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\OwnerChange;
 use Modules\Register\Register\Agencies;
+use Modules\Register\Register\Moves;
 
 class OwnershipController extends Controller
 {
@@ -31,7 +32,8 @@ class OwnershipController extends Controller
 
         return view('register::ownership.create', [
             'lot' => $lot,
-            'owners' => LotOwner::current()->where('lot_id', $lot->id)->whereNull('owned_to')->with('contact')->get(),
+            'owners' => LotOwner::currentOwnersOf($lot->id)->with('contact')->get(),
+            'latest' => app(Moves::class)->latestMoveIn(),
             'contacts' => Contact::offerable()->orderByRaw('coalesce(organisation_name, last_name)')->orderBy('last_name')->orderBy('first_name')->get(),
             'agencies' => $this->agencies->list(),
             'today' => now()->timezone('Australia/Sydney')->toDateString(),
@@ -46,6 +48,8 @@ class OwnershipController extends Controller
     {
         Gate::authorize('edit-register');
         $lot = Lot::current()->findOrFail($lot);
+        // Typed ahead for a settlement, but at most as far ahead as a move-in: further is a typo in the year (#182).
+        $latest = app(Moves::class)->latestMoveIn();
 
         $data = $request->validate([
             'mode' => ['required', Rule::in(['replace', 'add'])],
@@ -56,7 +60,7 @@ class OwnershipController extends Controller
             'last_name' => ['required_if:owner_kind,new_organisation', 'nullable', 'string', 'max:100'],
             // An organisation has no log-in, so it may share the email of its person's own contact.
             'email' => ['nullable', 'email', 'max:255'],
-            'owned_from' => ['required', 'date_format:Y-m-d'],
+            'owned_from' => ['required', 'date_format:Y-m-d', "before_or_equal:{$latest}"],
             ...$this->agencies->rules(),
         ], [
             ...$this->agencies->messages(),
@@ -69,6 +73,7 @@ class OwnershipController extends Controller
             'email.email' => 'Give a valid email for the organisation, or leave it empty.',
             'owned_from.required' => 'Give the date they became owner as year-month-day.',
             'owned_from.date_format' => 'Give the date they became owner as year-month-day.',
+            'owned_from.before_or_equal' => 'The new owner can be entered at most a year ahead, to '.date('j M Y', strtotime($latest)).'. Check the year.',
         ]);
 
         DB::transaction(function () use ($data, $lot) {
@@ -131,7 +136,7 @@ class OwnershipController extends Controller
         Gate::authorize('edit-register');
         $owner = LotOwner::current()->with('contact')->findOrFail($owner);
         // Only the owner who pays the invoices chooses how they pay the work-hour bill.
-        if (! $owner->receives_invoice || $owner->owned_to !== null) {
+        if (! $owner->receives_invoice || ! $owner->hasNotEndedBy(LotOwner::today())) {
             throw ValidationException::withMessages(['currency' => 'Only the owner who receives the invoices chooses the work hours currency.']);
         }
         $from = $owner->owned_from->toDateString();
@@ -222,14 +227,15 @@ class OwnershipController extends Controller
     /** An ownership that ended today or before. */
     private function hasEnded(LotOwner $owner): bool
     {
-        return $owner->owned_to !== null && $owner->owned_to->toDateString() <= now()->timezone('Australia/Sydney')->toDateString();
+        return ! $owner->hasNotEndedBy(LotOwner::today());
     }
 
     /** One ownership ends on a date; the other owners stay. */
     public function end(Request $request, int $owner): RedirectResponse
     {
         Gate::authorize('edit-register');
-        $owner = LotOwner::current()->whereNull('owned_to')->findOrFail($owner);
+        // An owner of today, a seller whose settlement is entered ahead included (#182).
+        $owner = LotOwner::currentOwnersOf(LotOwner::query()->findOrFail($owner)->lot_id)->findOrFail($owner);
         $from = $owner->owned_from->toDateString();
         $today = now()->timezone('Australia/Sydney')->toDateString();
 

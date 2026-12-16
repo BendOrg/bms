@@ -1,8 +1,9 @@
 {{-- One owner of the lot, as a folded card: the name and dates show; a click rolls down the fact sheet.
      Needs $owner and the lot page's variables. --}}
 @php
-    $past = $owner->owned_to !== null && $owner->owned_to->toDateString() <= $today;
-    $current = $owner->owned_to === null;
+    $past = ! $owner->hasNotEndedBy($today);
+    // One definition of owning on a day (#182): a buyer entered ahead is not an owner yet, the seller still is.
+    $current = $owner->isOwningOn($today);
     $seesOwnerAgent = Gate::allows('view-register') || $ownerControls;
 @endphp
 <x-fold-card id="owner-{{ $owner->id }}" :muted="$past" :data-past="$past ? 'true' : null">
