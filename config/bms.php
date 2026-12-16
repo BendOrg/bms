@@ -15,6 +15,8 @@ return [
     'turnstile_site_key' => env('TURNSTILE_SITE_KEY'),
     'turnstile_secret_key' => env('TURNSTILE_SECRET_KEY'),
     'password_link_hours' => 24,
+    // How long the link that confirms a new log-in email works (#155).
+    'email_change_link_hours' => 24,
     // One log-in gets a forgot-password link at most once in forgot_link_minutes; one address may ask for at most forgot_max_per_ip_hour of them an hour.
     'forgot_link_minutes' => 15,
     'forgot_max_per_ip_hour' => 5,

@@ -10,7 +10,7 @@ use Modules\Core\Models\Contact;
 
 /**
  * The pause after too many wrong tries (a password, a two-step code or a recovery code). One throttle
- * counts the tries of one subject; it is made with logIn(), secondStep() or newRecoveryCodes().
+ * counts the tries of one subject; it is made with logIn(), secondStep(), newRecoveryCodes() or reauthenticate().
  *
  * A try is counted before its secret is checked, so tries sent at the same moment cannot get past the
  * limit while none of them has failed yet. A wrong try keeps its count, a right password that still
@@ -57,6 +57,16 @@ final class LoginThrottle
     public static function newRecoveryCodes(Contact $contact, string $ip): self
     {
         return new self('two-step-renew|'.$contact->getKey(), (string) $contact->email, $ip, (int) $contact->getKey(), false);
+    }
+
+    /**
+     * The current password (and code) a logged-in person types again before changing their log-in email or
+     * setting up two-step log-in (#155): one count per contact from every address. A pause is audited, and
+     * each wrong try tells the IP guard, as a wrong log-in does.
+     */
+    public static function reauthenticate(Contact $contact, string $ip): self
+    {
+        return new self('reauth|'.$contact->getKey(), (string) $contact->email, $ip, (int) $contact->getKey(), true);
     }
 
     /**

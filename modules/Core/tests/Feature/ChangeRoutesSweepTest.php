@@ -107,6 +107,7 @@ function sweepParameters(Contact $actor): array
         'project' => $project->id,
         'task' => $task->id,
         'path' => 'made-up.txt',
+        'token' => str_repeat('a', 64),
     ];
 }
 

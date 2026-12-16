@@ -113,7 +113,7 @@ it('keeps a session that set up two-step log-in itself working', function () {
     $this->actingAs($auditor)->get('/me/two-step')->assertOk();
     $secret = session('two_step.new_secret');
 
-    $this->post('/me/two-step', ['code' => (new Google2FA)->getCurrentOtp($secret)])->assertRedirect('/me/two-step/codes');
+    $this->post('/me/two-step', ['code' => (new Google2FA)->getCurrentOtp($secret), 'current_password' => 'password'])->assertRedirect('/me/two-step/codes');
 
     $this->get('/')->assertOk();
     $this->get('/')->assertOk();
@@ -153,7 +153,7 @@ it('keeps the session that sets up again after a reset', function () {
     $this->get('/')->assertRedirect('/me/two-step');
     $this->get('/me/two-step')->assertOk();
     $secret = session('two_step.new_secret');
-    $this->post('/me/two-step', ['code' => (new Google2FA)->getCurrentOtp($secret)])->assertRedirect('/me/two-step/codes');
+    $this->post('/me/two-step', ['code' => (new Google2FA)->getCurrentOtp($secret), 'current_password' => 'password'])->assertRedirect('/me/two-step/codes');
 
     $this->get('/')->assertOk();
     $this->assertAuthenticatedAs($auditor);

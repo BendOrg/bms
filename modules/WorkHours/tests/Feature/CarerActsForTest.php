@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Mail\Invitation;
+use Modules\Core\Mail\ConfirmLoginEmail;
 use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\CarerLink;
@@ -160,7 +161,14 @@ it('sends log-in mails to the contact\'s own address, never to their carers', fu
     $teen->save();
     StarterGroups::ensure('residents')->addMember($teen, $secretary);
     // A carer cannot move a log-in's email, so the teen changes it themselves.
-    $this->actingAs($teen->fresh())->patch('/me', ['email' => 'made-up-teen-new@example.test'])->assertSessionHasNoErrors();
+    $teen->refresh()->password = 'password';
+    $teen->save();
+    $this->actingAs($teen->fresh())->post('/me/email', ['email' => 'made-up-teen-new@example.test', 'current_password' => 'password'])->assertSessionHasNoErrors();
+    Mail::assertSent(ConfirmLoginEmail::class, function ($m) {
+        $this->post(parse_url($m->url, PHP_URL_PATH))->assertRedirect('/me');
+
+        return $m->hasTo('made-up-teen-new@example.test');
+    });
 
     Mail::assertSent(Invitation::class, fn ($m) => $m->hasTo('made-up-teen@example.test') && ! $m->hasTo($carer->email));
     Mail::assertSent(LoginEmailChanged::class, fn ($m) => $m->hasTo('made-up-teen@example.test') && ! $m->hasTo($carer->email));
