@@ -58,8 +58,4 @@
         opacity: 1;
     }
 
-    /* Laravel's pagination links are styled as buttons. */
-    nav[aria-label="Pagination Navigation"] a {
-        text-decoration-line: none;
-    }
-}
+    /* Laravel's pagination links are styled as buttons. */}
