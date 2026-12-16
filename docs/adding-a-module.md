@@ -36,6 +36,7 @@ Everything a module adds to BMS, it adds from its own service provider. `bootstr
 10. Its web middleware, if any, appended through the HTTP kernel (`appendMiddlewareToGroup('web', ...)`), as `CoreServiceProvider` does.
 11. Its demo seeder (`DemoSeeders::add`), which the skeleton registers. Every seeder starts with `SeedGuard::refuseProduction()`.
 12. Its technical limits (never business rules, which are policy settings) in `config/<key>.php`, merged by `mergeConfigFrom` in `register()` and read as `config('<key>.<name>')`, as Register's `owner_lookups_per_day` is. The skeleton writes the file and the call. `env()` is allowed there, since merged config is cached with the rest; keep an existing env variable's name when a key moves, because the servers' `.env` files use it.
+13. Its listeners for the domain events of the modules below it (`Event::listen`, for example on `Modules\Register\Api\Events\PersonMovedOut`). A module never calls one above it; it announces its own changes as events (CLAUDE.md rule 17).
 
 ## Name things the way they will stay
 

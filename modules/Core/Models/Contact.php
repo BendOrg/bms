@@ -20,6 +20,7 @@ use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Contacts\CarerLinks;
 use Modules\Core\Database\Factories\ContactFactory;
+use Modules\Core\Events\ContactWithdrawn;
 use Modules\Core\Logins\EndSessions;
 use Modules\Core\Logins\LastSystemAdmin;
 use Modules\Core\Models\Concerns\RecordsAudit;
@@ -265,6 +266,7 @@ class Contact extends Authenticatable
             $by = Auth::user();
             $this->leaveAccessGroups('The contact is withdrawn', $by instanceof self ? $by : null);
             $this->withdrawRecord($reason);
+            ContactWithdrawn::dispatch($this, $reason);
         });
     }
 

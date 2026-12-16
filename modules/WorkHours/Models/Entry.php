@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
+use Modules\Core\Values\Hours;
 use Modules\WorkHours\Database\Factories\EntryFactory;
 
 class Entry extends Model
@@ -35,6 +36,12 @@ class Entry extends Model
             'double_kept_at' => 'datetime',
             'withdrawn_at' => 'datetime',
         ];
+    }
+
+    /** The hours as Hours, for adding up exactly (#206); the DECIMAL(5,2) column keeps two decimals. */
+    public function hoursValue(): Hours
+    {
+        return Hours::fromFloat((float) $this->hours);
     }
 
     public function task(): BelongsTo

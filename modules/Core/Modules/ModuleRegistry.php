@@ -5,6 +5,7 @@ namespace Modules\Core\Modules;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Facades\Auth;
 use InvalidArgumentException;
+use Modules\Core\Events\ModuleSwitched;
 use Modules\Core\Models\ModuleSwitch;
 
 /**
@@ -63,6 +64,7 @@ class ModuleRegistry
         $switch->save();
 
         $this->forget();
+        ModuleSwitched::dispatch($key, $on);
 
         return $switch;
     }

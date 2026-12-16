@@ -26,7 +26,10 @@ class PeriodCalendar
      */
     public function containing(CarbonImmutable|string $date): Period
     {
-        return $this->minter->periodFor($this->day($date));
+        $day = $this->day($date);
+
+        // Read once a request: recording one line asks for the same period several times (#208).
+        return app(RequestMemo::class)->period($day, fn (): Period => $this->minter->periodFor($day));
     }
 
     /** The period before, or null for the first period. */

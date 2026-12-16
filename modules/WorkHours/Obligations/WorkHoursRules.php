@@ -6,11 +6,14 @@ use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Settings\VersionValues;
+use Modules\Core\Values\Hours;
+use Modules\Core\Values\Money;
 
 /**
  * Every rule value of the Work Contributions Policy version a period runs under. Nothing is defaulted.
  * The choice settings are parsed into enums here, once, so an unknown value stops when the rules are
- * read, with the setting's name, and not deep in a calculation (#205).
+ * read, with the setting's name, and not deep in a calculation (#205). Hours and rates are read
+ * into Hours and Money, so the calculation adds them exactly and rounds once (#206).
  */
 final readonly class WorkHoursRules
 {
@@ -18,18 +21,18 @@ final readonly class WorkHoursRules
      * @param  list<string>  $rolesOwing
      */
     public function __construct(
-        public float $hoursPerPeriod,
-        public float $hoursPerVacantLotPeriod,
+        public Hours $hoursPerPeriod,
+        public Hours $hoursPerVacantLotPeriod,
         public VacantLotOwners $vacantLotOwnersOwing,
-        public float $ratePerHour,
+        public Money $ratePerHour,
         public array $rolesOwing,
         public ?int $cutoffDays,
-        public float $maxHoursPerDay,
+        public Hours $maxHoursPerDay,
         public CarryOverRule $carryOver,
         public bool $householdOffset,
         public BillTo $billTo,
         public OrgBilling $orgBilling,
-        public ?float $orgRate,
+        public ?Money $orgRate,
         public OrgPassOn $orgPassOn,
         public string $orgPassOnTo,
         public bool $billingOn,
@@ -66,6 +69,12 @@ final readonly class WorkHoursRules
      */
     public static function forPeriod(Period $p, PolicySettings $s): self
     {
+        // Read once a request: recording one line asks for the same rules several times (#208).
+        return app(RequestMemo::class)->rules($p, fn (): self => self::read($p, $s));
+    }
+
+    private static function read(Period $p, PolicySettings $s): self
+    {
         $version = $p->versionId !== null
             ? PolicyVersion::query()->with('policy')->findOrFail($p->versionId)
             : $s->versionInForce(PeriodMinter::POLICY, $p->start);
@@ -82,18 +91,18 @@ final readonly class WorkHoursRules
         ));
 
         return new self(
-            hoursPerPeriod: $v->number('wh.hours_per_period'),
-            hoursPerVacantLotPeriod: $v->number('wh.hours_per_vacant_lot_period'),
+            hoursPerPeriod: Hours::fromFloat($v->number('wh.hours_per_period')),
+            hoursPerVacantLotPeriod: Hours::fromFloat($v->number('wh.hours_per_vacant_lot_period')),
             vacantLotOwnersOwing: self::choice(VacantLotOwners::class, 'wh.vacant_lot_owners_owing', $v->get('wh.vacant_lot_owners_owing')),
-            ratePerHour: $v->number('wh.rate_per_hour'),
+            ratePerHour: Money::of($v->money('wh.rate_per_hour')),
             rolesOwing: $roles,
             cutoffDays: $optionalInt('wh.cutoff_days'),
-            maxHoursPerDay: $v->number('wh.max_hours_per_day'),
+            maxHoursPerDay: Hours::fromFloat($v->number('wh.max_hours_per_day')),
             carryOver: self::choice(CarryOverRule::class, 'wh.carry_over', $v->get('wh.carry_over')),
             householdOffset: $v->yes('wh.household_offset'),
             billTo: self::choice(BillTo::class, 'wh.bill_to', $v->get('wh.bill_to')),
             orgBilling: self::choice(OrgBilling::class, 'wh.org_billing', $v->get('wh.org_billing')),
-            orgRate: trim($v->get('wh.org_rate')) === '' ? null : $v->number('wh.org_rate'),
+            orgRate: trim($v->get('wh.org_rate')) === '' ? null : Money::of($v->money('wh.org_rate')),
             orgPassOn: self::choice(OrgPassOn::class, 'wh.org_passon', $v->get('wh.org_passon')),
             orgPassOnTo: trim($v->get('wh.org_passon_to')),
             billingOn: $v->yes('wh.billing_on'),
