@@ -37,13 +37,13 @@
     @endif
 
     <div class="grid max-w-xl gap-3 sm:grid-cols-2">
-        <x-field name="adopted_on" type="date" label="Adopted on" required :value="$failed ? old('adopted_on') : ''" :error="$failed ? $errors->first('adopted_on') : null" :old="false" />
-        <x-field name="in_effect_from" type="date" label="In effect from" :min="\Modules\Core\Policies\PolicyDrafts::mayStartInPast($policy) ? null : now()->toDateString()" required :value="$failed ? old('in_effect_from') : ''" :error="$failed ? $errors->first('in_effect_from') : null" :old="false" />
-        <x-field name="adopted_by" label="Adopted by" required maxlength="120" placeholder="For example NA at the GM of 3 March 2027" :value="$failed ? old('adopted_by') : ''" :error="$failed ? $errors->first('adopted_by') : null" :old="false" />
-        <x-field name="note" personal-note label="Decision" required maxlength="500" placeholder="For example CC 2026/12 item 4" :value="$failed ? old('note') : ''" :error="$failed ? $errors->first('note') : null" :old="false" />
+        <x-field name="adopted_on" type="date" label="Adopted on" required value="" :returned="$failed" />
+        <x-field name="in_effect_from" type="date" label="In effect from" :min="\Modules\Core\Policies\PolicyDrafts::mayStartInPast($policy) ? null : now()->toDateString()" required value="" :returned="$failed" />
+        <x-field name="adopted_by" label="Adopted by" required maxlength="120" placeholder="For example NA at the GM of 3 March 2027" value="" :returned="$failed" />
+        <x-field name="note" personal-note label="Decision" required maxlength="500" placeholder="For example CC 2026/12 item 4" value="" :returned="$failed" />
     </div>
     <div class="max-w-xl">
-        <x-field name="file" type="file" accept="application/pdf" :label="$policy->kind === 'document' ? 'The policy as a PDF (up to 20 MB)' : 'The policy as a PDF, if there is one (up to 20 MB)'" :required="$policy->kind === 'document'" :error="$failed ? $errors->first('file') : null" />
+        <x-field name="file" type="file" accept="application/pdf" :label="$policy->kind === 'document' ? 'The policy as a PDF (up to 20 MB)' : 'The policy as a PDF, if there is one (up to 20 MB)'" :required="$policy->kind === 'document'" :returned="$failed" />
         <x-help class="mt-1">The file is chosen now and cannot be changed afterwards.</x-help>
     </div>
     @if ($failed && $errors->has('draft'))

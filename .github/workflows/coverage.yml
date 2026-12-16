@@ -1,0 +1,110 @@
+name: coverage
+
+# How much of the PHP code the tests run (#244): weekly, on every push to main, and by hand.
+# The number goes to the job summary. No minimum fails the build yet.
+on:
+  schedule:
+    - cron: '17 18 * * 0' # Sunday 18:17 UTC, early Monday in Bend
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coverage-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      mariadb:
+        # Docker's official image, from Amazon's mirror: Docker Hub refuses anonymous pulls at busy times.
+        image: public.ecr.aws/docker/library/mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: password
+          MARIADB_DATABASE: testing
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      DB_CONNECTION: mariadb
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: testing
+      DB_USERNAME: root
+      DB_PASSWORD: password
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # PCOV is told to look at the whole project, because on its own it would only watch app/;
+      # phpunit.xml's <source> picks what is counted (tests, factories and views are left out).
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, bcmath, intl, sockets
+          coverage: pcov
+          ini-values: pcov.directory=.
+          tools: composer:v2
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      # Some feature tests render @vite and need the manifest.
+      - name: Build front end
+        run: |
+          npm ci
+          npm run build
+
+      - name: Prepare environment
+        run: |
+          bash scripts/dev-env.sh
+          php artisan key:generate
+
+      - name: Run tests with coverage
+        run: vendor/bin/pest --coverage --coverage-clover=build/coverage/clover.xml
+
+      - name: Publish the number
+        # The total, then one row per module (and app/), from the Clover report's line counts.
+        run: |
+          php <<'PHP' >>"$GITHUB_STEP_SUMMARY"
+          <?php
+          $xml = simplexml_load_file('build/coverage/clover.xml');
+          $root = getcwd().'/';
+          $parts = [];
+          foreach ($xml->xpath('//file') as $file) {
+              $path = substr((string) $file['name'], strlen($root));
+              $part = preg_match('#^modules/([^/]+)/#', $path, $m) ? $m[1] : strtok($path, '/');
+              $metrics = $file->metrics;
+              $parts[$part][0] = ($parts[$part][0] ?? 0) + (int) $metrics['coveredstatements'];
+              $parts[$part][1] = ($parts[$part][1] ?? 0) + (int) $metrics['statements'];
+          }
+          ksort($parts);
+          $percent = fn (int $covered, int $all) => $all === 0 ? 'n/a' : number_format(100 * $covered / $all, 1).' %';
+          $project = $xml->project->metrics;
+          echo '## PHP test coverage: ', $percent((int) $project['coveredstatements'], (int) $project['statements']), "\n\n";
+          echo "| Part | Lines run | Lines | Coverage |\n|---|---:|---:|---:|\n";
+          foreach ($parts as $part => [$covered, $all]) {
+              echo "| {$part} | {$covered} | {$all} | ", $percent($covered, $all), " |\n";
+          }
+          PHP
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage-clover
+          path: build/coverage/clover.xml

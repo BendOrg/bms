@@ -50,9 +50,9 @@
             <form method="POST" action="{{ route('core.policies.store', [], false) }}" @if ($failed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
                 @csrf
                 <input type="hidden" name="form" value="new-policy">
-                <x-field name="title" label="Title" required maxlength="80" full :value="$failed ? old('title') : ''" :error="$failed ? $errors->first('title') : null" :old="false" />
-                <x-field name="description" type="textarea" label="Description" maxlength="1000" rows="3" full :error="$failed ? $errors->first('description') : null" :old="false">{{ $failed ? old('description') : '' }}</x-field>
-                <x-field name="signed_by" type="select" label="Who signs it" :error="$failed ? $errors->first('signed_by') : null">
+                <x-field name="title" label="Title" required maxlength="80" full value="" :returned="$failed" />
+                <x-field name="description" type="textarea" label="Description" maxlength="1000" rows="3" full :returned="$failed" />
+                <x-field name="signed_by" type="select" label="Who signs it" :returned="$failed">
                     @foreach ($signedByChoices as $value => $label)
                         <option value="{{ $value }}" @selected($failed && old('signed_by') === $value)>{{ $label }}</option>
                     @endforeach

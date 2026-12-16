@@ -50,3 +50,6 @@ Thumbs.db
 
 # Database backups (real data on production; never commit)
 /storage/backups/
+
+# Screenshots the browser tests save when one fails (#244)
+/tests/Browser/Screenshots

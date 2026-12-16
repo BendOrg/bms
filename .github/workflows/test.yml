@@ -28,7 +28,7 @@ jobs:
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
-          extensions: mbstring, pdo_mysql, bcmath, intl
+          extensions: mbstring, pdo_mysql, bcmath, intl, sockets
           coverage: none
           tools: composer:v2
 
@@ -153,14 +153,12 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      # PCOV measures which lines the tests run (#244). It is told to look at the whole project,
-      # because on its own it would only watch app/; phpunit.xml's <source> picks what is counted.
+      # Coverage is measured by the coverage workflow, weekly and on main (#244), not on every pull request.
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
-          extensions: mbstring, pdo_mysql, bcmath, intl
-          coverage: pcov
-          ini-values: pcov.directory=.
+          extensions: mbstring, pdo_mysql, bcmath, intl, sockets
+          coverage: none
           tools: composer:v2
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -212,9 +210,92 @@ jobs:
       - name: Test the server-side deploy script
         run: bash scripts/test-cron-deploy.sh
 
-      # Coverage per file, and the total, is printed at the end of the log. No minimum fails the build yet (#244).
       - name: Run tests
-        run: vendor/bin/pest --coverage
+        run: vendor/bin/pest
+
+  browser:
+    # A few pages in a real browser (Playwright), each checked with axe for accessibility problems (#244).
+    # The Browser testsuite is left out of the plain `pest` run, so the test job above does not need a browser.
+    # Playwright 1.59 (pinned for the browser plugin) has no Chromium for Ubuntu 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    services:
+      mariadb:
+        # Docker's official image, from Amazon's mirror: Docker Hub refuses anonymous pulls at busy times.
+        image: public.ecr.aws/docker/library/mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: password
+          MARIADB_DATABASE: testing
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      DB_CONNECTION: mariadb
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: testing
+      DB_USERNAME: root
+      DB_PASSWORD: password
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, bcmath, intl, sockets
+          coverage: none
+          tools: composer:v2
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Find the Composer cache
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >>"$GITHUB_OUTPUT"
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      # The Playwright version is pinned in package.json to the one pest-plugin-browser expects.
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Build front end
+        run: npm run build
+
+      - name: Prepare environment
+        run: |
+          bash scripts/dev-env.sh
+          php artisan key:generate
+
+      - name: Run browser tests
+        run: vendor/bin/pest --testsuite=Browser
+
+      - name: Keep the screenshots of failed browser tests
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-screenshots
+          path: tests/Browser/Screenshots
+          if-no-files-found: ignore
 
   backup-restore:
     # A real dump with the MariaDB client, restored into a second database and checked there (#233).
@@ -250,7 +331,7 @@ jobs:
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
-          extensions: mbstring, pdo_mysql, bcmath, intl
+          extensions: mbstring, pdo_mysql, bcmath, intl, sockets
           coverage: none
           tools: composer:v2
 

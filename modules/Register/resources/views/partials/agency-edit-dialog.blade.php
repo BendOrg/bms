@@ -4,7 +4,6 @@
 @php
     $lot ??= null;
     $reopen = old('dialog') === $id && $errors->any();
-    $value = fn (string $field, ?string $saved) => $reopen ? old($field, $saved) : $saved;
 @endphp
 <x-dialog :id="$id" :title="$agency->organisation_name" trigger="Edit details">
     <form method="POST" action="{{ $action }}" class="flex flex-col gap-3">
@@ -13,15 +12,15 @@
         @if ($lot !== null)
             <input type="hidden" name="lot" value="{{ $lot }}">
         @endif
-        <x-field label="Agency name" name="agency_name" required maxlength="120" :value="$value('agency_name', $agency->organisation_name)" :error="$reopen ? $errors->first('agency_name') : null" full :old="false" />
+        <x-field label="Agency name" name="agency_name" required maxlength="120" :value="$agency->organisation_name" full :returned="$reopen" />
         <div class="flex flex-wrap gap-2">
-            <x-field label="Contact first name" name="agency_first_name" maxlength="100" :value="$value('agency_first_name', $agency->first_name)" :error="$reopen ? $errors->first('agency_first_name') : null" :old="false" />
-            <x-field label="Contact last name" name="agency_last_name" maxlength="100" :value="$value('agency_last_name', $agency->last_name)" :error="$reopen ? $errors->first('agency_last_name') : null" :old="false" />
+            <x-field label="Contact first name" name="agency_first_name" maxlength="100" :value="$agency->first_name" :returned="$reopen" />
+            <x-field label="Contact last name" name="agency_last_name" maxlength="100" :value="$agency->last_name" :returned="$reopen" />
         </div>
-        <x-field label="Service address" name="agency_service_address" required maxlength="500" :value="$value('agency_service_address', $agency->address_for_service)" :error="$reopen ? $errors->first('agency_service_address') : null" full :old="false" />
+        <x-field label="Service address" name="agency_service_address" required maxlength="500" :value="$agency->address_for_service" full :returned="$reopen" />
         <div class="flex flex-wrap gap-2">
-            <x-field label="Phone" name="agency_phone" maxlength="50" :value="$value('agency_phone', $agency->phone)" :error="$reopen ? $errors->first('agency_phone') : null" :old="false" />
-            <x-field label="Email" type="email" name="agency_email" maxlength="255" :value="$value('agency_email', $agency->email)" :error="$reopen ? $errors->first('agency_email') : null" :old="false" />
+            <x-field label="Phone" name="agency_phone" maxlength="50" :value="$agency->phone" :returned="$reopen" />
+            <x-field label="Email" type="email" name="agency_email" maxlength="255" :value="$agency->email" :returned="$reopen" />
         </div>
         <x-form-actions>
             <x-button size="sm">Save</x-button>
