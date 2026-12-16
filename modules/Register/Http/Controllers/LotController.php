@@ -22,6 +22,10 @@ use Modules\Register\Register\OwnerTenancies;
 use Modules\Register\Register\PolicySignatures;
 use Modules\Register\Register\Withdrawals;
 
+/**
+ * One lot's page, for whoever may see that lot (see-lot): officers and auditors see its history too, a
+ * resident or owner the current and upcoming records only. Adding and editing a lot need edit-register.
+ */
 class LotController extends Controller
 {
     public function show(Request $request, int $lot): View

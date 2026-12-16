@@ -10,6 +10,10 @@ use Illuminate\View\View;
 use Modules\Register\Register\LotOverview;
 use Modules\Register\Register\WhoLivesWhere;
 
+/**
+ * The register's front page: every lot, with an htmx search, for whoever may view the register. Anyone
+ * else is sent to their own lot, or to My details when they have none.
+ */
 class OverviewController extends Controller
 {
     public function __construct(private readonly LotOverview $overview, private readonly WhoLivesWhere $where) {}

@@ -9,6 +9,7 @@ use Illuminate\View\View;
 use Modules\Core\Pages\Format;
 use Modules\Register\Reports\ComingsAndGoings;
 
+/** Who moved in and out between two dates, for whoever may view the register (view-register); a month back by default. */
 class ComingsAndGoingsController extends Controller
 {
     /** The longest period one page shows, counting both ends. */
