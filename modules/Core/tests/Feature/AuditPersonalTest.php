@@ -11,6 +11,7 @@ use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\AuditPersonal;
 use Modules\Core\Models\Contact;
+use Modules\Core\Modules\ModuleRegistry;
 
 uses(RefreshDatabase::class);
 
@@ -200,4 +201,40 @@ it('takes braces in a typed group name as text', function () {
     AccessGroup::query()->forceCreate(['key' => 'made-up', 'name' => 'Made-up {ip}', 'description' => 'Made-up']);
 
     expect(AuditEntry::query()->latest('id')->firstOrFail()->text())->toContain('Made-up (ip)')->not->toContain('127.0.0.1');
+});
+
+it('takes as text every brace in a summary that is not a token the caller gave (#173)', function () {
+    personalActor();
+    $named = Contact::factory()->create(['first_name' => 'Hidden', 'last_name' => 'Namesake']);
+
+    $entry = AuditTrail::record('core', 'test', 'Odd {contact:999999}, {ip}, {actor_email}, {nothing} and {email}',
+        personal: ['email' => ['contact' => $named->id, 'value' => 'hidden@example.test']]);
+
+    expect($entry->summary)->toBe('Odd (contact:999999), (ip), (actor_email), (nothing) and {email}')
+        ->and($entry->text())->toContain('and hidden@example.test')
+        ->and($entry->text())->not->toContain('127.0.0.1')
+        ->and(ChainCheck::run()->intact)->toBeTrue();
+});
+
+it('takes a note on a module switch as text (#173)', function () {
+    personalActor();
+    $named = Contact::factory()->create(['first_name' => 'Hidden', 'last_name' => 'Namesake']);
+
+    app(ModuleRegistry::class)->switchTo('workhours', false, "Asked by {contact:{$named->id}} from {ip}");
+    $entry = AuditEntry::query()->where('module', 'core')->where('action', 'create')->latest('id')->firstOrFail();
+
+    expect($entry->text())->toContain("(contact:{$named->id}) from (ip)")
+        ->and($entry->text())->not->toContain('Hidden Namesake');
+});
+
+it('takes the module filter of the CSV download as text (#173)', function () {
+    $named = Contact::factory()->create(['first_name' => 'Hidden', 'last_name' => 'Namesake']);
+    $this->actingAs(Contact::factory()->inGroup('auditors')->create());
+
+    $this->get('/audit.csv?module='.urlencode("{contact:{$named->id}}"))->assertOk()->streamedContent();
+    $this->get('/audit.csv?module='.urlencode('{contact:999999}'))->assertOk()->streamedContent();
+    $entry = AuditEntry::query()->where('action', 'download')->latest('id')->firstOrFail();
+
+    expect($entry->summary)->toContain('module=(contact:999999)')
+        ->and(AuditEntry::query()->where('action', 'download')->get()->map->text()->implode(' '))->not->toContain('Hidden Namesake');
 });

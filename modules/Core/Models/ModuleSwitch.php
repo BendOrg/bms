@@ -4,6 +4,7 @@ namespace Modules\Core\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
+use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Models\Concerns\RecordsAudit;
 
 /**
@@ -35,6 +36,6 @@ class ModuleSwitch extends Model
 
     public function auditSummary(string $action): string
     {
-        return ($this->moduleName ?? $this->module).' switched '.$this->state.': '.$this->note;
+        return AuditTrail::freeText(($this->moduleName ?? $this->module).' switched '.$this->state.': '.$this->note);
     }
 }
