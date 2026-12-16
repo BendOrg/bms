@@ -50,10 +50,11 @@ If the subdomain gets PHP 8.3 without a handler block (because 8.3 is the accoun
 5. The cron job (every minute) finds the request. A request more than 15 minutes old means the cron job was not running while the workflow waited, and nobody is watching any more, so it answers `failed <token> request too old (cron was not running?)` and does nothing else; migrations never run unwatched hours later. Otherwise it checks the archive against its checksum. If either file is missing or they do not match, the upload may not be finished, so it leaves the request and tries again the next minute. After 10 minutes (counted from when the request arrived) it gives up and writes `failed <token>`.
 6. It lists the archive first and refuses it if any member is a symbolic or hard link, has an absolute name or a `..` in its name: such a member could write or point outside the release. Then it unpacks the archive (without the owners and permissions recorded in it) into `releases/.tmp-<token>`, replaces the release's `storage/` with the link to the shared one, links `.env`, makes sure `bootstrap/cache/` is writable, and deletes any cached config, events and routes (`config.php`, `events.php`, `routes-*.php`, never `packages.php` or `services.php`). Only then does it rename the folder to `releases/<token>`. If the archive is refused, does not unpack, or has no `artisan`, `public/` or `vendor/autoload.php`, it writes `failed` and nothing on the live site has changed.
 7. It puts the site into maintenance mode with the live release's `php artisan down --retry=60`. The flag is in the shared `storage/framework/`, so it stays across the switch. On the first deploy there is no live release yet, and this step is skipped. If `artisan down` fails but the site is already in maintenance mode (for example because the previous deploy left the app unable to boot), it goes on, so the deploy that fixes it can run. If `down` fails otherwise, it writes `failed`, deletes the new release, and the live site is unchanged.
+   Then it takes a fresh backup of the database with the live release's `php artisan bms:backup` (see "Backups"), so that a bad migration never leaves us with only last night's dump. If the live release could not go down because it cannot boot, the new release takes the backup instead; it has the same command and has not touched the database yet. If the backup fails, nothing is migrated: the new release is deleted, `artisan up` brings the live site back unchanged (or, if it was already in maintenance mode, leaves it so), and the deploy fails with `bms:backup failed` in its reason. The first deploy has no live release and takes no backup.
 8. It switches `current` to `releases/<token>` atomically: it makes a new link and renames it over the old one. If that fails, it writes `failed` and deletes the new release; the old release stays live, in maintenance mode.
 9. On the first deploy only, `public/` is still the real folder cPanel created. The cron job moves it aside to `public.pre-release-<timestamp>` and puts the link to `current/public` in its place, with the warning described above if the old folder had a cPanel PHP handler block or a `.user.ini`.
 10. It installs the release's `scripts/cron-deploy.sh` over the running one (by copy and rename, after `bash -n` checks that it parses), so the cron script always matches the live code.
-11. It runs `php artisan migrate --force && php artisan optimize && php artisan up` with the new release and writes `done <token>`. The cached config that `optimize` writes, `bootstrap/cache/config.php`, holds `APP_KEY` and the database password, so the cron job makes it chmod 600. On failure it writes `failed <token>` plus the last 40 log lines, and `current` points at the new release. On a later deploy the site stays in maintenance mode, so a half-migrated database is never served. On the first deploy nothing put the site into maintenance mode (there was no earlier release to do it with), so the site may now show errors; the failure message says which case it was.
+11. It runs `php artisan migrate --force && php artisan optimize && php artisan up` with the new release and writes `done <token>`. The cached config that `optimize` writes, `bootstrap/cache/config.php`, holds `APP_KEY` and the database password, so the cron job makes it chmod 600. On failure it writes `failed <token>` plus the last 40 log lines. If `migrate` failed before any migration was recorded (it counts the `Ran` lines of `migrate:status` before and after), and this deploy took the site down from a working release, the database still matches the old release: the cron job switches `current` back to it, puts back its cron script, runs its `optimize` and `up`, and the reason says `switched back to releases/<old token> and the site is up`. A migration that failed half way may still have left a new table or column behind on MariaDB, which commits each schema change at once; older code ignores those. Otherwise (a migration was recorded, the count could not be read, or `optimize` or `up` failed) `current` points at the new release and the site stays in maintenance mode, so a half-migrated database is never served. On the first deploy nothing put the site into maintenance mode (there was no earlier release to do it with), so the site may now show errors; the failure message says which case it was.
 12. It deletes all but the newest three releases, never the one `current` points to or the one that was live before this deploy, then the request, the archive and the checksum. The workflow sees the answer: `failed` prints the log lines and fails the run, `done` goes on to `scripts/smoke-test.sh`.
 
 For up to about two minutes after `up`, PHP may still run some requests from the previous release, because PHP keeps a cache of resolved paths (`realpath_cache_ttl`, 120 seconds by default) and `public` is a link. The previous release is still on disk, so this is harmless as long as its code works with the new database schema, which is the case for migrations that only add tables or columns.
@@ -125,15 +126,28 @@ Start with `storage/logs/deploy.log` and `deploy-queue/state` on the server; the
 
 If the workflow failed with "server cron did not answer", the cron job did not run in time. The request stays queued. If the cron job runs within 15 minutes of the request it still deploys the release, without a workflow waiting for it; after that it answers `request too old` and deploys nothing. Check the cron job in cPanel and `storage/logs/deploy.log`, then re-run the workflow from the Actions tab, which deploys again under a new token.
 
-If a migration failed on a later deploy, the site stays in maintenance mode on the new release. (On the first deploy there was no maintenance mode to stay in; the message says so.) Fix the migration and push; the next deploy goes ahead even if the broken release cannot boot, because the site is already in maintenance mode. To get the site back up before that, roll back as above, or, if the new release works apart from the migration, run `php current/artisan up`.
+If a migration failed on a later deploy before any migration ran, the cron job has already switched back to the old release and the site is up; fix the migration and push. If a migration had already run, the site stays in maintenance mode on the new release, and the backup taken just before the deploy is the newest in `storage/backups/`. (On the first deploy there was no maintenance mode to stay in; the message says so.) Fix the migration and push; the next deploy goes ahead even if the broken release cannot boot, because the site is already in maintenance mode. To get the site back up before that, roll back as above, or, if the new release works apart from the migration, run `php current/artisan up`.
 
 If `artisan down` failed and the site was not in maintenance mode, nothing changed; the live release is still serving. The log tail in the workflow output says why `down` failed.
+
+If the deploy failed with `bms:backup failed`, nothing was migrated and the live release is serving again. The log tail says why the backup failed; run `$PHP current/artisan bms:backup` over SSH to try it by hand, fix the cause (disk space, `BACKUP_MYSQLDUMP`), and re-run the workflow.
 
 If the cron job stopped part way (the host killed it, for example), the request is still there and the next minute's run starts that deploy again. A `releases/.tmp-<token>` folder left behind is deleted by the next deploy.
 
 ## Backups
 
-The app saves a gzipped dump of the whole database every night at 04:30 (`php artisan bms:backup`, run by Laravel's scheduler). Each backup is `<app root>/storage/backups/bms-YYYYMMDD-HHMMSS.sql.gz`, readable only by the cPanel user. Backups older than 30 days (`backup_keep_days`) are deleted by the same command. Each run, and each failure, writes an audit entry.
+The app saves a backup every night at 04:30 (`php artisan bms:backup`, run by Laravel's scheduler), and every deploy takes one just before it migrates (see "What a deploy does"). Each backup is two files in `<app root>/storage/backups/`, readable only by the cPanel user:
+
+- `bms-YYYYMMDD-HHMMSS.sql.gz`, a gzipped dump of the database. The transient tables (`sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `password_reset_tokens`; the list is `backup_structure_only_tables` in `config/bms.php`) are in it with their structure only, never their rows: sessions can hold a two-step secret for a few minutes, reset tokens are live links, and the rest is rebuilt by itself. A restored site therefore logs everyone out.
+- `bms-YYYYMMDD-HHMMSS-files.tar.gz`, a tar of `storage/app/private`: the adopted policy PDFs, the scanned paper sheets and the board photos. Restore it with the dump that has the same time, or rows will point at files that are not there.
+
+Backups older than 30 days (`backup_keep_days`) are deleted by the same command. Each run, and each failure, writes an audit entry. A failure's entry says only what went wrong in general terms (for example `mysqldump exited with code 2`); the program's own message, which can name the database user and host, goes to `storage/logs/laravel.log`.
+
+CI checks the backup on every pull request: `scripts/test-backup-restore.sh` backs up a seeded database with the real `mariadb-dump`, restores it into a second database, compares the two, and runs `bms:audit-check` on the copy. In Sail run it with `DB_HOST=mariadb DB_USERNAME=sail DB_PASSWORD=password DB_DATABASE=testing_<name> bash scripts/test-backup-restore.sh` inside the container.
+
+### What the backups do not hold: `.env` and `APP_KEY`
+
+`.env` is not in any backup, and it must not be: it holds the database and mail passwords and `APP_KEY`. Without `APP_KEY` a restored database is of little use, because every two-step log-in secret is encrypted with it (see the warning in "Setting up a new environment"). So keep a copy of each environment's whole `.env`, `APP_KEY` included, in the committee's password manager, as a secure note per environment, and update it whenever `.env` changes on the server. Never put `.env` or `APP_KEY` in the off-site copies below, in email or in the repository.
 
 ### The scheduler cron job
 
@@ -171,7 +185,31 @@ Backups keep removed data until they age out. A person removed today is still in
 
 ### Copy backups off the server
 
-A backup on the same server does not help if the server is lost. Copy `storage/backups/` somewhere else regularly: for example, download the folder over FTP or SFTP once a month, and keep the copies somewhere only the committee can reach. Backups hold real personal data on production, so treat them like the database itself.
+A backup on the same server does not help if the server or the hosting account is lost. Production's backups go off the server every day, encrypted, by a pull from a machine the committee controls (a small always-on computer or a NAS at Bend, say). A pull means the web server holds no credentials for anywhere else, so a break-in on the host cannot reach or delete the off-site copies.
+
+Set it up once:
+
+1. Pick the machine. It needs to run a daily scheduled job, `sftp` (or `lftp` or `curl` for FTPS) and [`age`](https://age-encryption.org) for encryption.
+2. Give it read access to `<app root>/storage/backups/` and nothing else. Either add its fixed public IP address to the host's SSH allow-list and give it its own SSH key, or create a separate FTP account in cPanel restricted to `bms-production.bend.org.au/storage/backups`. Keep the key or the FTP password on that machine and in the password manager, nowhere else.
+3. Make an encryption key pair with `age-keygen -o bms-backup.key`. Put the private key (`bms-backup.key`) in the password manager and delete it from the machine; keep only the public key (the `age1...` line) there. The machine can then encrypt but not read the copies, so losing the machine does not expose them.
+4. Schedule a daily job for after 04:30 (05:30, say) that downloads the newest `bms-*.sql.gz` and `bms-*-files.tar.gz`, encrypts each with `age -r <public key> -o <name>.age <name>`, deletes the unencrypted download, and deletes `.age` files older than 30 days, so that removed people age out of the copies as they do on the server (see "Removing a person's data"). Have the job report a failure to someone (an email from the machine, for example); a copy that silently stopped a month ago is the usual way backups fail.
+5. Once a month, check that the newest `.age` files are from last night and that one of them decrypts (`age -d -i bms-backup.key`, with the key from the password manager).
+
+Staging holds made-up data only and needs no off-site copy.
+
+### Restore drill on staging
+
+Do one restore on staging before go-live, and again after any change to the backup or the database layout, and write down how it went. On the staging server, over SSH (`APP_ROOT=~/bms-staging.bend.org.au`, `PHP=/usr/local/bin/ea-php83`):
+
+1. Note the time. Run `$PHP current/artisan bms:backup` and note the two file names it prints.
+2. Make a visible change, for example add a made-up contact, so you can tell the restore worked.
+3. `$PHP current/artisan down`.
+4. Restore the dump as in "Restoring a backup" below, into the staging database, and unpack the files over the old ones: `tar -xzf storage/backups/bms-<time>-files.tar.gz -C "$APP_ROOT/storage/app"`.
+5. `$PHP current/artisan bms:audit-check` must say the chain is intact. Then `$PHP current/artisan up`.
+6. Log in (everyone has to, the sessions were not in the backup), check that the made-up contact from step 2 is gone, and open a policy PDF and a paper-sheet scan.
+7. Record the date, who did it, the backup's name, how long it took and anything that went wrong, in the issue for the drill or in the committee's notes. Fix this document where it was wrong.
+
+Then do the same with an off-site copy: decrypt it on your own machine, upload it to staging, and restore that, so that the whole way back has been walked once.
 
 ### Restoring a backup
 
@@ -181,7 +219,7 @@ Put the database in a known state first (an empty database, or the one you mean 
 gunzip -c bms-YYYYMMDD-HHMMSS.sql.gz | mysql --defaults-extra-file=/path/to/my.cnf <database name>
 ```
 
-`my.cnf` is a private file (chmod 600) with a `[client]` section holding `user=`, `password=` and `host=`, so the password stays out of the shell history and the process list. Delete it afterwards. Check the audit trail with `php artisan bms:audit-check` after a restore.
+`my.cnf` is a private file (chmod 600) with a `[client]` section holding `user=`, `password=` and `host=`, so the password stays out of the shell history and the process list. Delete it afterwards. Then unpack the files tar with the same time into `storage/app` (`tar -xzf bms-YYYYMMDD-HHMMSS-files.tar.gz -C <app root>/storage/app`), which recreates `storage/app/private`. Check the audit trail with `php artisan bms:audit-check` after a restore. On a new server, `.env` comes from the password manager; its `APP_KEY` must be the one the backup was made under.
 
 ## Resetting staging data
 
@@ -265,6 +303,14 @@ php artisan bms:lift-ip-block <address> "<reason>"
 The address is the one on the block, as the audit trail shows it (for IPv6, the `/64` range or any address in it). The command writes an audit entry like the page does. Removing a person's data leaves blocks alone: the block keeps its address and stays in force, because once the person's sessions and the trail's links to them are wiped, nothing ties the address to them.
 
 The breached-password check asks Have I Been Pwned for the first five characters of the password's SHA-1 hash, never the password itself. If the service cannot be reached, Laravel lets the password through rather than stopping the resident; the length rule still applies.
+
+## HTTPS and security headers (#234)
+
+`public/.htaccess` sends every plain HTTP request to the same address over HTTPS (301), so it needs a working certificate on the subdomain (cPanel's AutoSSL). cPanel's own "Force HTTPS Redirect" switch under Domains does the same and may be left on as well.
+
+Every page in the `web` route group carries `X-Frame-Options: DENY` with `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin` (`modules/Core/Http/Middleware/SecurityHeaders.php`). On production and staging (`APP_ENV` in `bms.hsts_environments`) it also sends `Strict-Transport-Security` with `bms.hsts_max_age`, a day for now. Raise it to a year (31536000) once HTTPS has run without trouble for a few weeks; lowering it later only helps browsers that come back after the old value ran out.
+
+The full content security policy (scripts, styles and frames from the site itself and from Cloudflare Turnstile, script and style tags with the page's nonce) goes out as `Content-Security-Policy-Report-Only`. Browsers block nothing yet and list what they would block in the developer console. When a look through the pages finds no reports, rename the header in the middleware to `Content-Security-Policy`. `scripts/smoke-test.sh` checks the headers and the redirect after every deploy.
 
 ## Switching modules (#75)
 

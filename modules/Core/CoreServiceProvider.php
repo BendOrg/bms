@@ -4,6 +4,7 @@ namespace Modules\Core;
 
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\Blade;
@@ -23,6 +24,7 @@ use Modules\Core\Console\LiftIpBlock;
 use Modules\Core\Console\MakeSystemAdmin;
 use Modules\Core\Console\ResetTwoStepCommand;
 use Modules\Core\Http\Middleware\ModuleOn;
+use Modules\Core\Http\Middleware\SecurityHeaders;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Policies\PolicyDefinition;
@@ -95,6 +97,9 @@ class CoreServiceProvider extends ServiceProvider
         });
         Blade::if('module', fn (string $key) => app(ModuleRegistry::class)->isOn($key));
         Route::aliasMiddleware('module', ModuleOn::class);
+        // First in the web group, so every page the group answers carries the headers (#234). Through the
+        // HTTP kernel, not the router: the kernel copies its own groups over the router's when it is built.
+        $this->app->make(HttpKernel::class)->prependMiddlewareToGroup('web', SecurityHeaders::class);
 
         // Text people type (task names, notes) goes into markdown mails: escape it so it cannot add links or images.
         Markdown::withSecuredEncoding();
