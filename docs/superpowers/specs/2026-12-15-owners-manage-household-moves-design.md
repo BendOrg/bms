@@ -116,7 +116,7 @@ The figures come from the period overview the GM reports already use (`Obligatio
 
 "Left" is the hours not yet worked: owed less done, and never below zero, for each person and for the household. It is not the hours that will be billed. (My call.) The two differ on organisation lots, where `wh.org_billing` set to `all_hours` or `none` makes the overview's `short` and `billed` zero for every person; summing those would show "0 h left" for a household that has worked nothing. So the lines take owed and done from the overview and work out "left" themselves. Where a household shares its hours, "left" is the household's owed less its done, and each person's line shows their own owed and done.
 
-The household's `does_work_hours` flag is not used here. The calculator ignores it for each person's hours (it only counts households for an organisation lot's "all hours" bill), so people in such a household still owe hours, and the lot page shows what the calculator says. Whether the flag should exempt a household is a separate question about the calculation, outside this design.
+Hours belong to people, so no household is switched off: the household "does work hours" tick was removed on 16 Dec 2026 (#124), and the only way out is an exemption for a person. The lot page shows what the calculator says.
 
 ### Households on My hours
 
