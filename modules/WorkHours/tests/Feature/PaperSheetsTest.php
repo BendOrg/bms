@@ -6,12 +6,17 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
+use Modules\Core\Models\PolicyVersion;
+use Modules\Core\Models\PolicyVersionSetting;
+use Modules\Core\Policies\PolicyRegistry;
+use Modules\Core\Seeders\PolicySeeding;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Task;
+use Tests\Support\PolicyFixture;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
@@ -41,7 +46,7 @@ function psStaff(string $level = 'finance-team'): Contact
 /** @return array<string, mixed> */
 function psSheet(Contact $person, array $over = []): array
 {
-    return $over + ['contact_id' => $person->id, 'received_date' => '2027-01-10', 'hours_on_sheet' => '5'];
+    return $over + ['contact_id' => $person->id, 'received_date' => '2027-01-15', 'hours_on_sheet' => '5'];
 }
 
 function psLogged(Contact $by, Contact $person, array $over = []): PaperSheet
@@ -54,11 +59,13 @@ function psLogged(Contact $by, Contact $person, array $over = []): PaperSheet
 it('numbers sheets by the year they were handed in, starting again each year', function () {
     [, $person] = psNeighbour();
     $treasurer = psStaff();
-    $this->travelTo(CarbonImmutable::parse('2028-02-01 10:00'));
-
-    expect(psLogged($treasurer, $person, ['received_date' => '2027-03-01'])->ref)->toBe('P-2027-001')
-        ->and(psLogged($treasurer, $person, ['received_date' => '2027-04-01'])->ref)->toBe('P-2027-002')
-        ->and(psLogged($treasurer, $person, ['received_date' => '2028-01-05'])->ref)->toBe('P-2028-001')
+    // Each logged within the 7 days wh.paper_sheet_log_days allows.
+    $this->travelTo(CarbonImmutable::parse('2027-03-02 10:00'));
+    expect(psLogged($treasurer, $person, ['received_date' => '2027-03-01'])->ref)->toBe('P-2027-001');
+    $this->travelTo(CarbonImmutable::parse('2027-04-02 10:00'));
+    expect(psLogged($treasurer, $person, ['received_date' => '2027-04-01'])->ref)->toBe('P-2027-002');
+    $this->travelTo(CarbonImmutable::parse('2028-01-06 10:00'));
+    expect(psLogged($treasurer, $person, ['received_date' => '2028-01-05'])->ref)->toBe('P-2028-001')
         ->and(psLogged($treasurer, $person, ['received_date' => '2027-12-31'])->ref)->toBe('P-2027-003');
 
     $sheet = PaperSheet::query()->where('ref', 'P-2027-001')->sole();
@@ -99,6 +106,41 @@ it('refuses a sheet without a person, with a future date or without the total', 
     'negative total' => [['hours_on_sheet' => '-1'], 'hours_on_sheet'],
 ]);
 
+it('logs a sheet handed in as many days ago as wh.paper_sheet_log_days allows, and refuses one older (#202)', function () {
+    [, $person] = psNeighbour();
+    $treasurer = psStaff();
+
+    // Today is 20 January 2027 and the fixture allows 7 days.
+    expect(psLogged($treasurer, $person, ['received_date' => '2027-01-13'])->received_date->toDateString())->toBe('2027-01-13');
+
+    $this->actingAs($treasurer)->post('/work-hours/paper', psSheet($person, ['received_date' => '2027-01-12']))
+        ->assertSessionHasErrors(['received_date' => 'A sheet must be logged within 7 days of the day it was handed in, as the Work Contributions Policy sets. This one was handed in 8 days ago.']);
+    expect(PaperSheet::query()->count())->toBe(1);
+});
+
+it('reads the limit in force on the day of logging (#202)', function () {
+    [, $person] = psNeighbour();
+    WorkHoursRulesFixture::save(['wh.paper_sheet_log_days' => '14'], '2027-01-01');
+
+    psLogged(psStaff(), $person, ['received_date' => '2027-01-06']);
+    expect(PaperSheet::query()->count())->toBe(1);
+});
+
+it('stops with a message naming the setting when the limit is missing or blank (#202)', function (?string $value) {
+    [, $person] = psNeighbour();
+    if ($value === null) {
+        $values = PolicyVersion::inForce(app(PolicyRegistry::class)->row('work-contributions'), '2027-01-01')->values();
+        unset($values['wh.paper_sheet_log_days']);
+        PolicyFixture::accept('work-contributions', $values, '2027-01-01');
+    } else {
+        WorkHoursRulesFixture::save(['wh.paper_sheet_log_days' => $value], '2027-01-01');
+    }
+
+    $this->actingAs(psStaff())->post('/work-hours/paper', psSheet($person))
+        ->assertStatus(503)->assertSee('wh.paper_sheet_log_days')->assertSee('in force on 2027-01-20');
+    expect(PaperSheet::query()->count())->toBe(0);
+})->with(['missing' => [null], 'blank' => ['']]);
+
 it('lets the Treasurer, Bookkeeper and Secretary log sheets, and nobody else', function () {
     [$neighbour, $person] = psNeighbour();
 
@@ -120,7 +162,7 @@ it('enters a line as the sheet\'s person, dated within the window of the day it 
     [, $person] = psNeighbour();
     $treasurer = psStaff();
     $task = Task::factory()->approved()->create(['name' => 'Made-up fence mending']);
-    $sheet = psLogged($treasurer, $person, ['received_date' => '2027-01-10']);
+    $sheet = psLogged($treasurer, $person, ['received_date' => '2027-01-15']);
 
     // Past the cut-off for the period ending 31 December 2026, which online entries can no longer reach.
     $this->travelTo(CarbonImmutable::parse('2027-02-05 10:00'));
@@ -139,7 +181,7 @@ it('enters a line as the sheet\'s person, dated within the window of the day it 
 
     // Before the window of the day it was handed in, and after the day it was handed in.
     $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2026-06-30', 'hours' => '1'])->assertSessionHasErrors('work_date');
-    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-11', 'hours' => '1'])->assertSessionHasErrors('work_date');
+    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-16', 'hours' => '1'])->assertSessionHasErrors('work_date');
     // The sheet's person is the worker, whatever the form says.
     [, $other] = psNeighbour();
     $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-05', 'hours' => '1', 'worker_contact_id' => $other->id])->assertSessionHasNoErrors();
@@ -324,4 +366,21 @@ it('lists the sheets fifty to a page, newest first (#208)', function () {
 
     $this->actingAs(psStaff())->get('/work-hours/paper')->assertOk()->assertSee('P-2026-051')->assertSee('P-2026-002')->assertDontSee('P-2026-001')->assertSee('?page=2', false);
     $this->actingAs(psStaff())->get('/work-hours/paper?page=2')->assertOk()->assertSee('P-2026-001')->assertDontSee('P-2026-051');
+});
+
+it('brings wh.paper_sheet_log_days into the existing versions blank, and seeds 7 for a new BMS (#202)', function () {
+    $files = glob(base_path('modules/WorkHours/database/migrations/*_add_paper_sheet_log_days_setting.php'));
+    expect($files)->toHaveCount(1);
+    $held = PolicyVersion::query()->sole();
+    // A version written before the setting was defined.
+    $old = PolicyFixture::accept('work-contributions', ['wh.period_months' => '6', 'wh.period_starts' => '1,7'], '2027-01-01');
+    $migration = require $files[0];
+
+    $migration->up();
+
+    expect($old->values()['wh.paper_sheet_log_days'])->toBe('')
+        ->and($held->values()['wh.paper_sheet_log_days'])->toBe('7')
+        ->and(PolicySeeding::values('work-contributions')['wh.paper_sheet_log_days'])->toBe('7');
+    $migration->up();
+    expect(PolicyVersionSetting::query()->where('policy_version_id', $old->id)->where('setting_key', 'wh.paper_sheet_log_days')->count())->toBe(1);
 });

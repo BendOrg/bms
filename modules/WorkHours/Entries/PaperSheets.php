@@ -7,12 +7,36 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Modules\Core\Models\Contact;
+use Modules\Core\Settings\MissingPolicySetting;
+use Modules\Core\Settings\PolicySettings;
 use Modules\WorkHours\Models\PaperSheet;
 use Throwable;
+use UnexpectedValueException;
 
 /** Logs a handed-in paper sheet under the year's next number, P-<year>-<nnn> (#207). */
 class PaperSheets
 {
+    /** The policy setting: the most days between a sheet's hand-in date and the day it is logged (#202). */
+    public const LOG_DAYS_SETTING = 'wh.paper_sheet_log_days';
+
+    /**
+     * The most days a sheet handed in before the day may be logged, from the version in force on the day.
+     * A missing or blank setting stops with MissingPolicySetting; anything but a whole number of days, with
+     * UnexpectedValueException.
+     */
+    public static function logDaysOn(PolicySettings $settings, string $day): int
+    {
+        $value = trim($settings->get(self::LOG_DAYS_SETTING, $day));
+        if ($value === '') {
+            throw MissingPolicySetting::for(self::LOG_DAYS_SETTING, $day);
+        }
+        if (! ctype_digit($value)) {
+            throw new UnexpectedValueException("Policy setting '".self::LOG_DAYS_SETTING."' is not a whole number of days: '{$value}'.");
+        }
+
+        return (int) $value;
+    }
+
     /** @param  string  $receivedDate  the day it was handed in, as Y-m-d (checked by LogPaperSheetRequest) */
     public function log(Contact $by, int $contactId, string $receivedDate, float $hoursOnSheet, ?UploadedFile $scan): PaperSheet
     {

@@ -47,8 +47,14 @@ it('lists requests waiting for their bills first', function () {
 
     $html = $this->actingAs(Contact::factory()->inGroup('finance-team')->create())->get('/removals')->assertOk()->assertSee('All bills settled')->getContent();
 
-    expect(strpos($html, "#{$waiting->id}"))->toBeLessThan(strpos($html, "#{$last->id}"))
-        ->and(strpos($html, "#{$waiting->id}"))->toBeLessThan(strpos($html, "#{$first->id}"));
+    // "#12" must not match inside "#123", so look for the whole number (the flake seen on 17 Dec).
+    $at = function (int $id) use ($html): int {
+        expect(preg_match('/#'.$id.'(?!\d)/', $html, $m, PREG_OFFSET_CAPTURE))->toBe(1);
+
+        return $m[0][1];
+    };
+    expect($at($waiting->id))->toBeLessThan($at($last->id))
+        ->and($at($waiting->id))->toBeLessThan($at($first->id));
 });
 
 it('shows the hint under reason and note fields, but not on the contact\'s own notes', function () {
