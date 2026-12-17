@@ -46,7 +46,7 @@ it('renders the button, tile and table components', function () {
     $html = Blade::render(<<<'BLADE'
         <x-button variant="secondary">Save it</x-button>
         <x-tile tone="teal" href="/x" label="Residents">12</x-tile>
-        <x-table><thead><tr><th>A</th></tr></thead><tbody><tr><td>b</td></tr></tbody></x-table>
+        <x-table label="Letters"><thead><tr><th>A</th></tr></thead><tbody><tr><td>b</td></tr></tbody></x-table>
         <x-card tone="amber">Card body</x-card>
         <x-badge kind="signed">Signed</x-badge>
         <x-flash>Saved</x-flash>
@@ -191,7 +191,7 @@ it('leaves a valid field without aria-invalid, keeps a chosen id and an own desc
 });
 
 it('puts the table caller classes on the wrapper', function () {
-    $html = Blade::render('<x-table class="mt-3"><tbody></tbody></x-table>');
+    $html = Blade::render('<x-table class="mt-3" label="Rows"><tbody></tbody></x-table>');
 
     expect($html)->toMatch('/^\s*<div [^>]*class="[^"]*mt-3[^"]*"[^>]*>\s*<table class="(?![^"]*mt-3)/s');
 });
@@ -210,8 +210,24 @@ it('gives the table header cells a scope, names an empty one, and lets the scrol
         ->toMatch('/<div [^>]*role="region"[^>]*>/')
         ->toContain('tabindex="0"')
         ->toContain('aria-label="Members"')
+        ->toContain('data-table-scroll')
         ->not->toContain('<thead scope');
 });
+
+// #332: a region called "Table" on every table told a screen reader nothing, and on a page with several tables
+// it heard several of them. Every table is named after what it holds: its heading, its caption or a label.
+it('names the table region after its heading, its caption or its label', function () {
+    $byHeading = Blade::render('<x-table labelledby="blocked-heading"><tbody></tbody></x-table>');
+    $byCaption = Blade::render('<x-table caption="Hours by group"><tbody></tbody></x-table>');
+
+    expect($byHeading)->toContain('aria-labelledby="blocked-heading"')->not->toContain('aria-label=')
+        ->and($byCaption)->toContain('aria-label="Hours by group"')
+        ->and($byHeading.$byCaption)->not->toContain('"Table"');
+});
+
+it('refuses a table without a name', function () {
+    Blade::render('<x-table><tbody></tbody></x-table>');
+})->throws(Illuminate\View\ViewException::class, 'A table needs a name');
 
 it('renders the collapsible section heading as a real heading', function () {
     $h2 = Blade::render("<x-collapsible-section>\n<x-slot name=\"heading\">Members</x-slot>\nBody\n</x-collapsible-section>");

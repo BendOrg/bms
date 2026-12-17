@@ -12,9 +12,9 @@
     <x-help class="mb-4 max-w-3xl">Each group keeps its projects and tasks here. Anyone can add a task: it is listed at once, hours can be recorded on it, and the group's convenors are told so they can look at it. <a href="{{ route('wh.record', [], false) }}" class="font-semibold">Record time</a></x-help>
 
     @if ($unapproved->isNotEmpty())
-        <x-section-heading tone="amber">Not yet approved</x-section-heading>
+        <x-section-heading tone="amber" id="unapproved-heading">Not yet approved</x-section-heading>
         <x-help class="mb-2">Hours on these tasks count already. Approve a task to record that a convenor looked at it, decline it with a note if it is not the group's work, or close it when the work is done.</x-help>
-        <x-table>
+        <x-table labelledby="unapproved-heading">
             <thead>
                 <tr><th>Group and project</th><th>Task</th><th>Status</th><th>Review</th></tr>
             </thead>
@@ -58,7 +58,7 @@
         @foreach ($groupProjects as $project)
             <x-card class="mb-4" padding="sm" id="project-{{ $project->id }}">
                 <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <x-card-title level="3">{{ $project->name }}</x-card-title>
+                    <x-card-title level="3" id="project-{{ $project->id }}-heading">{{ $project->name }}</x-card-title>
                     @if ($managesGroup)
                         <form method="POST" action="{{ route('wh.projects.complete', $project->id, false) }}">
                             @csrf
@@ -69,7 +69,7 @@
                 @if ($project->tasks->isEmpty())
                     <x-empty>No open tasks.</x-empty>
                 @else
-                    <x-table>
+                    <x-table labelledby="project-{{ $project->id }}-heading">
                         <thead>
                             <tr><th>Task</th><th>Status</th>@if ($managesGroup)<th>Review</th>@endif</tr>
                         </thead>

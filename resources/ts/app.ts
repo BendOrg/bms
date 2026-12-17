@@ -4,6 +4,7 @@ import './forms';
 import './menu';
 import './print';
 import './sections';
+import './tables';
 
 declare global {
     interface Window {

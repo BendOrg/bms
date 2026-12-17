@@ -21,12 +21,12 @@
     <p class="mt-4 mb-3 text-sm print:hidden"><x-link data-sections-toggle>Open all</x-link></p>
 
     <x-collapsible-section tone="leaf" id="members" :summary="$members->count().' '.\Illuminate\Support\Str::plural('member', $members->count())">
-        <x-slot:heading>Members</x-slot:heading>
+        <x-slot:heading id="members-heading">Members</x-slot:heading>
         <x-card tone="leaf">
             @if ($members->isEmpty())
                 <x-help class="mb-4">Nobody is in this group.</x-help>
             @else
-                <x-table class="mb-4">
+                <x-table class="mb-4" labelledby="members-heading">
                     <thead><tr><th>Name</th><th>Since</th>@if ($canManage)<th></th>@endif</tr></thead>
                     <tbody>
                         @foreach ($members as $member)

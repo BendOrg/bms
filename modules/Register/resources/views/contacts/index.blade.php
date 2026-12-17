@@ -37,7 +37,7 @@
         @endcan
     </form>
 
-    <x-table>
+    <x-table label="Contacts">
         <thead>
             <tr><th>Name</th><th>Email</th><th>Log-in</th><th>Access groups</th></tr>
         </thead>

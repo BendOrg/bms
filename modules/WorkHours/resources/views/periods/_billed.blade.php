@@ -17,7 +17,7 @@
         <x-flash warn>The figures have changed since the period was billed. Billed: @hours($bill->hours) h, @money($bill->amount). Now: @hours($hours) h, @money($amount).</x-flash>
         <details class="mb-4 max-w-3xl text-sm">
             <summary class="cursor-pointer font-semibold">The lines as billed</summary>
-            <x-table>
+            <x-table label="The lines as billed">
                 <thead><tr><th>Bill to</th><th>Lot</th><th class="text-right">Hours</th><th class="text-right">Amount</th><th>Pays in</th><th>Description</th></tr></thead>
                 <tbody>
                     @foreach ($bill->lines as $line)

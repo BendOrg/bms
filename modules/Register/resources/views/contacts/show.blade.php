@@ -76,9 +76,9 @@
 
     @if ($isPerson || $occupancies->isNotEmpty())
     <x-collapsible-section tone="orange" id="homes">
-    <x-slot:heading>Where they live or lived</x-slot:heading>
+    <x-slot:heading id="homes-heading">Where they live or lived</x-slot:heading>
     <x-card tone="orange">
-    <x-table>
+    <x-table labelledby="homes-heading">
         <thead><tr><th>Household</th><th>As</th><th>Moved in</th><th>Moved out</th></tr></thead>
         <tbody>
             @forelse ($occupancies as $occupancy)
@@ -167,12 +167,12 @@
     @can('edit-register')
         @if ($isPerson || $carerLinks->isNotEmpty())
         <x-collapsible-section tone="teal" id="carers">
-        <x-slot:heading>Carers and parents</x-slot:heading>
+        <x-slot:heading id="carers-heading">Carers and parents</x-slot:heading>
         <x-card tone="teal">
         @if ($carerLinks->isEmpty())
             <x-help>Nobody looks after them.</x-help>
         @else
-            <x-table>
+            <x-table labelledby="carers-heading">
                 <thead><tr><th>Carer or parent</th><th>From</th><th>To</th><th></th></tr></thead>
                 <tbody>
                     @foreach ($carerLinks as $link)

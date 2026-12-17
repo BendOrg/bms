@@ -39,7 +39,7 @@
         @endcan
     </form>
 
-    <x-table>
+    <x-table label="Lots">
         <thead>
             <tr><th>Lot</th><th>Unit ent.</th><th>Households</th><th>Owner</th><th>Living there now</th><th>Agreement</th></tr>
         </thead>

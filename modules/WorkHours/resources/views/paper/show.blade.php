@@ -120,11 +120,11 @@
         </x-card>
     @endif
 
-    <x-section-heading>Lines on this sheet</x-section-heading>
+    <x-section-heading id="lines-heading">Lines on this sheet</x-section-heading>
     @if ($entries->isEmpty())
         <x-empty>No lines entered yet.</x-empty>
     @else
-        <x-table>
+        <x-table labelledby="lines-heading">
             <thead>
                 <tr><th>Date</th><th>Task</th><th>Hours</th><th>Note</th><th>Withdraw</th></tr>
             </thead>

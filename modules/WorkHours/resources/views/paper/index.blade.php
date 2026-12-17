@@ -31,11 +31,11 @@
         </form>
     </x-card>
 
-    <x-section-heading>Sheets</x-section-heading>
+    <x-section-heading id="sheets-heading">Sheets</x-section-heading>
     @if ($sheets->isEmpty())
         <x-empty>No sheets logged yet.</x-empty>
     @else
-        <x-table>
+        <x-table labelledby="sheets-heading">
             <thead>
                 <tr><th>Sheet</th><th>Whose</th><th>Handed in</th><th class="text-right">On the sheet</th><th class="text-right">Entered</th><th>Status</th></tr>
             </thead>

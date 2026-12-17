@@ -36,11 +36,11 @@
         </x-card>
     @endcan
 
-    <x-section-heading>Exemptions</x-section-heading>
+    <x-section-heading id="exemptions-heading">Exemptions</x-section-heading>
     @if ($exemptions->isEmpty())
         <x-empty>No exemptions recorded.</x-empty>
     @else
-        <x-table>
+        <x-table labelledby="exemptions-heading">
             <thead>
                 <tr><th>Person</th><th>From</th><th>Until (inclusive)</th><th>Share</th><th>Decision</th><th>Status</th></tr>
             </thead>

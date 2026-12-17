@@ -119,11 +119,11 @@ it('makes a table larger with size lg and keeps the page classes on the wrapper'
     expect($html)->toMatch('/<div [^>]*class="[^"]*max-w-2xl[^"]*"/')
         ->toContain('<table class="data-table data-table-lg"><caption')
         ->toContain('Hours by group</caption>')
-        ->and(Blade::render('<x-table><tbody></tbody></x-table>'))->toContain('<table class="data-table">');
+        ->and(Blade::render('<x-table label="Rows"><tbody></tbody></x-table>'))->toContain('<table class="data-table">');
 });
 
 it('rejects an unknown table size', function () {
-    Blade::render('<x-table size="huge"><tbody></tbody></x-table>');
+    Blade::render('<x-table size="huge" label="Rows"><tbody></tbody></x-table>');
 })->throws(ViewException::class, "Unknown table size 'huge'");
 
 it('styles the table, its large size and its total line in the Tailwind entry point', function () {
@@ -153,4 +153,26 @@ it('keeps raw palette colours and hand-made button links out of the views', func
     }
 
     expect($offending)->toBe([]);
+});
+
+// #332: a table is a named region, so a screen reader can tell several apart. The component refuses a table
+// without a name; this finds one on a page that no test renders.
+it('names every table in the views', function () {
+    $root = base_path();
+    $files = array_merge(
+        glob($root.'/resources/views/{,*/,*/*/}*.blade.php', GLOB_BRACE),
+        glob($root.'/modules/*/resources/views/{,*/,*/*/}*.blade.php', GLOB_BRACE),
+    );
+
+    $unnamed = [];
+    foreach ($files as $file) {
+        preg_match_all('/<x-table\b[^>]*>/', file_get_contents($file), $tags);
+        foreach ($tags[0] as $tag) {
+            if (! preg_match('/\s:?(?:label|labelledby|caption)=/', $tag)) {
+                $unnamed[] = str_replace($root.'/', '', $file).': '.$tag;
+            }
+        }
+    }
+
+    expect($unnamed)->toBe([]);
 });

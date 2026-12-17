@@ -26,7 +26,7 @@
     @foreach ($groups as $group)
         @php $first = $group['entries']->first(); @endphp
         <x-card tone="{{ $group['kind'] === 'day' ? 'orange' : 'amber' }}" class="mb-4 break-inside-avoid">
-            <h2 class="mb-2 font-semibold">
+            <h2 class="mb-2 font-semibold" id="double-{{ $loop->index }}-heading">
                 @if ($group['kind'] === 'same')
                     {{ $first->creditTo->name }}: {{ $first->task->name }}, @dateLong($group['date'])
                     <span class="block text-sm font-normal text-bend-soft">{{ $group['entries']->count() }} lines on the same task and day, @hours($group['total']) h in all.</span>
@@ -35,7 +35,7 @@
                     <span class="block text-sm font-normal text-bend-soft">@hours($group['total']) h on one day, more than the {{ $maxHours }} h allowed.</span>
                 @endif
             </h2>
-            <x-table>
+            <x-table labelledby="double-{{ $loop->index }}-heading">
                 <thead>
                     <tr><th>Task</th><th class="text-right">Hours</th><th>Who</th><th>From</th><th>Note</th><th>Looked at</th><th class="print:hidden">Withdraw</th></tr>
                 </thead>

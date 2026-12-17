@@ -55,11 +55,11 @@
     @endcan
 
     <x-collapsible-section tone="leaf" id="versions" :summary="$versions->count().' '.Str::plural('version', $versions->count())">
-        <x-slot:heading>Versions</x-slot:heading>
+        <x-slot:heading id="versions-heading">Versions</x-slot:heading>
         @if ($versions->isEmpty())
             <x-empty>No versions yet.</x-empty>
         @else
-            <x-table>
+            <x-table labelledby="versions-heading">
                 <thead><tr><th>Version</th><th>Status</th><th>Adopted</th><th>In effect from</th><th>Accepted</th><th>Entered by</th><th>Reviewed by</th><th>Decision</th><th></th></tr></thead>
                 <tbody>
                     @foreach ($versions as $version)

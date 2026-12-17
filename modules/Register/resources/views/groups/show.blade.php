@@ -15,11 +15,11 @@
     @endif
 
     <x-card class="mb-6 max-w-3xl">
-        <x-section-heading>Members and convenors</x-section-heading>
+        <x-section-heading id="members-heading">Members and convenors</x-section-heading>
         @if ($memberships->isEmpty())
             <x-help class="mb-3">Nobody belongs to this group yet. People tick their groups on their own details.</x-help>
         @else
-            <x-table class="mb-3">
+            <x-table class="mb-3" labelledby="members-heading">
                 <thead><tr><th>Name</th><th>Role</th><th></th></tr></thead>
                 <tbody>
                     @foreach ($memberships as $membership)

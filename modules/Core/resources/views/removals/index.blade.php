@@ -8,7 +8,7 @@
     @if ($requests->isEmpty())
         <x-empty>No one has asked yet.</x-empty>
     @else
-        <x-table>
+        <x-table label="Removal requests">
             <thead><tr><th>Request</th><th>Person</th><th>State</th><th>Asked</th><th>Bills settled</th></tr></thead>
             <tbody>
                 @foreach ($requests as $removal)

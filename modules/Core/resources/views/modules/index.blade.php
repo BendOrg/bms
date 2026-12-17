@@ -63,11 +63,11 @@
         @endforeach
     </div>
 
-    <x-section-heading>History</x-section-heading>
+    <x-section-heading id="history-heading">History</x-section-heading>
     @if ($history->isEmpty())
         <x-empty>No module has been switched yet.</x-empty>
     @else
-        <x-table>
+        <x-table labelledby="history-heading">
             <thead><tr><th>When</th><th>Module</th><th>Switched</th><th>By</th><th>Note</th></tr></thead>
             <tbody>
                 @foreach ($history as $switch)

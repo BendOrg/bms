@@ -18,7 +18,7 @@
         <x-print-button class="ml-auto" />
     </form></x-card>
 
-    <x-table>
+    <x-table label="Comings and goings">
         <thead><tr><th>Recorded</th><th>Lot</th><th>Household</th><th>Person</th><th>Role</th><th>Move</th><th>By</th></tr></thead>
         <tbody>
             @forelse ($movements as $movement)

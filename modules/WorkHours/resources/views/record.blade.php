@@ -109,12 +109,12 @@
         </form>
     </x-card>
 
-    <x-section-heading>Recent entries</x-section-heading>
+    <x-section-heading id="recent-heading">Recent entries</x-section-heading>
     <x-help class="mb-2">Entries from @dateLong($earliest) that you did, entered, or that count for you. A wrong entry is withdrawn with a reason and recorded again; it stays here, marked withdrawn.</x-help>
     @if ($entries->isEmpty())
         <x-empty>No entries yet.</x-empty>
     @else
-        <x-table>
+        <x-table labelledby="recent-heading">
             <thead>
                 <tr><th>Date</th><th>Task</th><th>Hours</th><th>Who</th><th>Note</th><th>Withdraw</th></tr>
             </thead>

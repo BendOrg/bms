@@ -10,8 +10,8 @@
 
     <x-help class="mb-4">When someone moves out, their final account is checked: levies, electricity to the moving-out date, and any unworked hours.</x-help>
 
-    <x-section-heading tone="orange">To do ({{ $open->count() }})</x-section-heading>
-    <x-table class="mb-6">
+    <x-section-heading tone="orange" id="to-do-heading">To do ({{ $open->count() }})</x-section-heading>
+    <x-table class="mb-6" labelledby="to-do-heading">
         <thead><tr><th>Who</th><th>Household</th><th>Bills to</th><th>Moved out</th><th>Raised on</th><th>Mark done</th></tr></thead>
         <tbody>
             @forelse ($open as $account)
@@ -45,8 +45,8 @@
         </tbody>
     </x-table>
 
-    <x-section-heading tone="leaf">Done ({{ $done->count() }})</x-section-heading>
-    <x-table>
+    <x-section-heading tone="leaf" id="done-heading">Done ({{ $done->count() }})</x-section-heading>
+    <x-table labelledby="done-heading">
         <thead><tr><th>Who</th><th>Household</th><th>Bills to</th><th>Moved out</th><th>Done</th><th>Note</th></tr></thead>
         <tbody>
             @forelse ($done as $account)

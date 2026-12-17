@@ -12,9 +12,9 @@
     <x-help class="mb-4 max-w-3xl">Jobs the groups would like done. Take one, do it, then claim it with the date you finished and the total hours: the hours count at once, and the group checks the job afterwards. <a href="{{ route('wh.board.mine', [], false) }}" class="font-semibold">My jobs</a></x-help>
 
     @if ($toCheck->isNotEmpty())
-        <x-section-heading tone="amber">To check</x-section-heading>
+        <x-section-heading tone="amber" id="to-check-heading">To check</x-section-heading>
         <x-help class="mb-2">These jobs are claimed and the hours count already. Mark a job done, or say it is not finished yet with a note: that takes the hours back off and gives the job back to the person who took it.</x-help>
-        <x-table>
+        <x-table labelledby="to-check-heading">
             <thead>
                 <tr><th>Group</th><th>Job</th><th>Claimed</th><th>Check</th></tr>
             </thead>
@@ -52,11 +52,11 @@
         </x-table>
     @endif
 
-    <x-section-heading>Open jobs</x-section-heading>
+    <x-section-heading id="open-jobs-heading">Open jobs</x-section-heading>
     @if ($open->isEmpty())
         <x-empty>No open jobs right now.</x-empty>
     @else
-        <x-table>
+        <x-table labelledby="open-jobs-heading">
             <thead>
                 <tr><th>Group</th><th>Job</th><th>Estimate</th><th>Needed by</th>@if ($canPost || $withdrawable->isNotEmpty())<th></th>@endif</tr>
             </thead>

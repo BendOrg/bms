@@ -11,7 +11,7 @@
     @if ($groups->isEmpty())
         <x-empty class="mb-6">No groups yet.</x-empty>
     @else
-        <x-table class="mb-6">
+        <x-table class="mb-6" label="Community groups">
             <thead><tr><th>Group</th><th>Kind</th><th>Members</th><th>Convenors</th></tr></thead>
             <tbody>
                 @foreach ($groups as $group)
