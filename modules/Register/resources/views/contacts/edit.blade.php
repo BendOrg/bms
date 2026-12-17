@@ -16,7 +16,7 @@
                 <x-help>The email is also their log-in. A system admin can change it here until they have set a password; the old address gets a notice. A system admin changes the log-in on their page.</x-help>
             @elseif ($emailMove === 'admin')
                 <x-help>The email is also their log-in, and they have set a password. If you change it, give a reason: the change counts at once, both the old and the new address get a notice, and they are logged out everywhere. Their password stays the same.</x-help>
-                <x-field label="Reason for changing their log-in email (only if you change it)" name="email_reason" maxlength="200" full autocomplete="off" />
+                <x-field label="Reason for changing their log-in email (only if you change it)" name="email_reason" maxlength="200" full autocomplete="off" help="The reason goes in the audit trail and is emailed to both the old and the new address." />
             @elseif ($emailRefusal !== null)
                 <x-help>{{ $emailRefusal }}</x-help>
             @endif
