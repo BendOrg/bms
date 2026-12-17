@@ -547,7 +547,8 @@ it('lets a system admin move a log-in email after the password is set, with a re
 
     // The page offers it, in place of the message for everyone else.
     $this->get("/contacts/{$person->id}/edit")->assertOk()
-        ->assertSee('Reason for changing their log-in email')->assertDontSee('they change their email on My details');
+        ->assertSee('Reason for changing their log-in email')->assertDontSee('they change their email on My details')
+        ->assertSee('emailed to both the old and the new address');
 
     // A reason is required.
     foreach (['', '   '] as $blank) {
