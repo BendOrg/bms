@@ -29,6 +29,8 @@ use Modules\Core\Modules\ModuleRegistry;
  */
 class Menu
 {
+    public function __construct(private readonly ModuleRegistry $modules) {}
+
     /** @var array<string, array{label: string, order: int}> */
     private array $folds = [];
 
@@ -116,13 +118,12 @@ class Menu
     /** @return list<array{0: MenuItem, 1: string}> the items of a fold-out the person may see, in order, with their address */
     private function visible(string $fold, Contact $user): array
     {
-        $modules = app(ModuleRegistry::class);
         $items = $this->items[$fold] ?? [];
         usort($items, fn (MenuItem $a, MenuItem $b) => $a->order <=> $b->order);
 
         $out = [];
         foreach ($items as $item) {
-            if (! $modules->isOn($item->module) || ($item->ability !== null && ! $user->can($item->ability))) {
+            if (! $this->modules->isOn($item->module) || ($item->ability !== null && ! $user->can($item->ability))) {
                 continue;
             }
             $href = $item->href($user);

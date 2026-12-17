@@ -43,6 +43,8 @@ class ContactController extends Controller
 
     public const OWN_EMAIL = 'You change your own log-in email on My details.';
 
+    public function __construct(private readonly Agencies $agencies) {}
+
     public function index(Request $request): View
     {
         [$search, $login, $group] = $this->filters($request);
@@ -115,7 +117,7 @@ class ContactController extends Controller
             'showStaff' => Gate::allows('view-contacts'),
             'removalPanel' => RemovalPanel::for($contact, $viewer),
             // Where an agency acts as an agent today or from a later date.
-            'agentFor' => $contact->isOrganisation() && Gate::allows('view-register') ? app(Agencies::class)->currentLinks($contact) : null,
+            'agentFor' => $contact->isOrganisation() && Gate::allows('view-register') ? $this->agencies->currentLinks($contact) : null,
         ]);
     }
 

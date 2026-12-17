@@ -10,12 +10,12 @@ use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\PolicySignature;
 use Modules\Register\Signatures\PolicySignatures;
 
-function signedPolicy(string $signedBy): Policy
+function psigSignedPolicy(string $signedBy): Policy
 {
     return Policy::create(['key' => 'doc-'.$signedBy, 'kind' => Policy::DOCUMENT, 'title' => 'Test '.$signedBy, 'description' => '', 'signed_by' => $signedBy]);
 }
 
-function signHousehold(string $label): array
+function psigSignHousehold(string $label): array
 {
     $household = Household::factory()->create(['lot_id' => Lot::factory()->create()->id, 'label' => $label]);
     $payer = Contact::factory()->create();
@@ -35,11 +35,11 @@ it('creates the Electricity Agreement policy for invoice recipients', function (
 });
 
 it('is owed by each household\'s bill recipient, once per household', function () {
-    [$a, $payerA] = signHousehold('1a');
-    [$b, $payerB] = signHousehold('1b');
+    [$a, $payerA] = psigSignHousehold('1a');
+    [$b, $payerB] = psigSignHousehold('1b');
     Occupancy::factory()->create(['household_id' => $a->id, 'role' => 'family', 'moved_in' => '2020-01-01']);
 
-    $owed = PolicySignatures::owed(signedPolicy('invoice_recipients'), '2026-12-12');
+    $owed = PolicySignatures::owed(psigSignedPolicy('invoice_recipients'), '2026-12-12');
 
     expect($owed->all())->toEqualCanonicalizing([
         ['contact_id' => $payerA->id, 'household_id' => $a->id],
@@ -48,34 +48,34 @@ it('is owed by each household\'s bill recipient, once per household', function (
 });
 
 it('is owed by someone who receives the bills of two households, for each', function () {
-    [$a, $payer] = signHousehold('2a');
+    [$a, $payer] = psigSignHousehold('2a');
     $b = Household::factory()->create(['lot_id' => $a->lot_id, 'label' => '2b']);
     Occupancy::factory()->create(['contact_id' => $payer->id, 'household_id' => $b->id, 'role' => 'owner', 'moved_in' => '2020-01-01']);
 
-    expect(PolicySignatures::owed(signedPolicy('invoice_recipients'), '2026-12-12'))->toHaveCount(2);
+    expect(PolicySignatures::owed(psigSignedPolicy('invoice_recipients'), '2026-12-12'))->toHaveCount(2);
 });
 
 it('is owed by every resident and every carer when it is for everyone', function () {
-    [, $resident] = signHousehold('3a');
+    [, $resident] = psigSignHousehold('3a');
     $carer = Contact::factory()->create();
     CarerLink::factory()->create(['contact_id' => $resident->id, 'carer_contact_id' => $carer->id, 'from' => '2020-01-01']);
     $gone = Contact::factory()->create();
     Occupancy::factory()->create(['contact_id' => $gone->id, 'moved_in' => '2019-01-01', 'moved_out' => '2020-01-01']);
 
-    $owed = PolicySignatures::owed(signedPolicy('everyone'), '2026-12-12');
+    $owed = PolicySignatures::owed(psigSignedPolicy('everyone'), '2026-12-12');
 
     expect($owed->pluck('contact_id')->all())->toEqualCanonicalizing([$resident->id, $carer->id])
         ->and($owed->pluck('household_id')->filter()->all())->toBe([]);
 });
 
 it('is owed by nobody when it is for nobody', function () {
-    signHousehold('4a');
+    psigSignHousehold('4a');
 
-    expect(PolicySignatures::owed(signedPolicy('nobody'), '2026-12-12'))->toHaveCount(0);
+    expect(PolicySignatures::owed(psigSignedPolicy('nobody'), '2026-12-12'))->toHaveCount(0);
 });
 
 it('counts a signature of the old version until the new one takes effect', function () {
-    [$household, $payer] = signHousehold('5a');
+    [$household, $payer] = psigSignHousehold('5a');
     $policy = PolicySignatures::electricityAgreement();
     $v1 = PolicySignatures::takenOverVersion($policy, 1, '2020-01-01', 'v1');
     PolicySignatures::takenOverVersion($policy, 2, '2030-01-01', 'v2');
@@ -87,7 +87,7 @@ it('counts a signature of the old version until the new one takes effect', funct
 });
 
 it('does not count a withdrawn signature, or one before any version is in force', function () {
-    [$household, $payer] = signHousehold('6a');
+    [$household, $payer] = psigSignHousehold('6a');
     $policy = PolicySignatures::electricityAgreement();
     $v1 = PolicySignatures::takenOverVersion($policy, 1, '2020-01-01', 'v1');
     $signature = PolicySignature::factory()->create(['policy_version_id' => $v1->id, 'contact_id' => $payer->id, 'household_id' => $household->id]);
@@ -100,7 +100,7 @@ it('does not count a withdrawn signature, or one before any version is in force'
 });
 
 it('makes the household unsigned when the bills go to someone else', function () {
-    [$household, $payer] = signHousehold('7a');
+    [$household, $payer] = psigSignHousehold('7a');
     $version = PolicySignatures::firstElectricityVersion('2020-01-01');
     PolicySignature::factory()->create(['policy_version_id' => $version->id, 'contact_id' => $payer->id, 'household_id' => $household->id]);
     expect($household->agreementInForce('2026-12-12'))->not->toBeNull();
@@ -115,7 +115,7 @@ it('makes the household unsigned when the bills go to someone else', function ()
 it('writes an audit entry when a signature is recorded and withdrawn, and needs a reason to withdraw', function () {
     $user = Contact::factory()->inGroup('admin-team')->create();
     $this->actingAs($user);
-    [$household, $payer] = signHousehold('8a');
+    [$household, $payer] = psigSignHousehold('8a');
     $version = PolicySignatures::firstElectricityVersion('2020-01-01');
 
     $this->post("/register/households/{$household->id}/signatures", ['policy_version_id' => $version->id, 'signed_on' => '2026-01-05'])
@@ -134,7 +134,7 @@ it('writes an audit entry when a signature is recorded and withdrawn, and needs 
 
 it('refuses a second signature of the same version for the same household, and a version not accepted', function () {
     $this->actingAs(Contact::factory()->inGroup('finance-team')->create());
-    [$household] = signHousehold('9a');
+    [$household] = psigSignHousehold('9a');
     $version = PolicySignatures::firstElectricityVersion('2020-01-01');
 
     $this->post("/register/households/{$household->id}/signatures", ['policy_version_id' => $version->id, 'signed_on' => '2026-01-05'])->assertSessionHasNoErrors();
@@ -153,7 +153,7 @@ it('never edits or deletes a signature', function () {
 });
 
 it('shows the record-a-signature form only to those who may record signatures', function () {
-    [$household] = signHousehold('10a');
+    [$household] = psigSignHousehold('10a');
     PolicySignatures::firstElectricityVersion('2020-01-01');
 
     $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
@@ -166,7 +166,7 @@ it('shows the record-a-signature form only to those who may record signatures', 
 it('refuses a signing date after today', function () {
     $this->travelTo('2026-12-12 10:00:00');
     $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
-    [$household] = signHousehold('10a');
+    [$household] = psigSignHousehold('10a');
     $version = PolicySignatures::firstElectricityVersion('2020-01-01');
 
     $this->post("/register/households/{$household->id}/signatures", ['policy_version_id' => $version->id, 'signed_on' => '2026-12-13'])

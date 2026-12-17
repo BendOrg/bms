@@ -90,11 +90,22 @@ final class SourceScan
      */
     public static function moduleNames(string $file): array
     {
+        return self::qualifiedNames($file, 'Modules');
+    }
+
+    /**
+     * The classes a file names under the given root namespace (Modules, Tests), as moduleNames() does.
+     *
+     * @return list<array{line: int, name: string}>
+     */
+    public static function qualifiedNames(string $file, string $root): array
+    {
         $source = self::read($file);
+        $prefix = $root.'\\';
         $out = [];
         if (self::isBlade($file)) {
             foreach (explode("\n", $source) as $i => $line) {
-                if (preg_match_all('/\\\\?Modules\\\\[A-Za-z0-9_\\\\]+/', $line, $m) > 0) {
+                if (preg_match_all('/\\\\?'.preg_quote($root, '/').'\\\\[A-Za-z0-9_\\\\]+/', $line, $m) > 0) {
                     foreach ($m[0] as $name) {
                         $out[] = ['line' => $i + 1, 'name' => ltrim($name, '\\')];
                     }
@@ -106,13 +117,94 @@ final class SourceScan
         foreach (token_get_all($source) as $token) {
             if (is_array($token) && in_array($token[0], [T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED], true)) {
                 $name = ltrim($token[1], '\\');
-                if (str_starts_with($name, 'Modules\\')) {
+                if (str_starts_with($name, $prefix)) {
                     $out[] = ['line' => $token[2], 'name' => $name];
                 }
             }
         }
 
         return $out;
+    }
+
+    /**
+     * The functions and constants a file declares at file level, outside any class or closure: in a test
+     * file these are global, so two files that declare the same name cannot be loaded together (#247).
+     *
+     * @return list<array{kind: 'function'|'const', name: string, line: int}>
+     */
+    public static function globals(string $file): array
+    {
+        $tokens = token_get_all(self::read($file));
+        $out = [];
+        $depth = 0;
+        $count = count($tokens);
+        for ($i = 0; $i < $count; $i++) {
+            $token = $tokens[$i];
+            if ($token === '{' || (is_array($token) && in_array($token[0], [T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], true))) {
+                $depth++;
+            } elseif ($token === '}') {
+                $depth--;
+            } elseif ($depth === 0 && is_array($token) && in_array($token[0], [T_FUNCTION, T_CONST], true)) {
+                $next = self::nextToken($tokens, $i);
+                if ($next !== null && $tokens[$next] === '&') {
+                    $next = self::nextToken($tokens, $next);
+                }
+                if ($next !== null && is_array($tokens[$next]) && $tokens[$next][0] === T_STRING) {
+                    $out[] = ['kind' => $token[0] === T_FUNCTION ? 'function' : 'const', 'name' => $tokens[$next][1], 'line' => $tokens[$next][2]];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The plain function calls in a file (name followed by "("), not methods, static calls, `new` or
+     * declarations.
+     *
+     * @return list<array{name: string, line: int}>
+     */
+    public static function functionCalls(string $file): array
+    {
+        $tokens = token_get_all(self::read($file));
+        $out = [];
+        foreach ($tokens as $i => $token) {
+            if (! is_array($token) || ! in_array($token[0], [T_STRING, T_NAME_FULLY_QUALIFIED], true)) {
+                continue;
+            }
+            $next = self::nextToken($tokens, $i);
+            $prev = self::previousToken($tokens, $i);
+            $before = $prev === null ? null : (is_array($tokens[$prev]) ? $tokens[$prev][0] : $tokens[$prev]);
+            if ($next !== null && $tokens[$next] === '(' && ! in_array($before, [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON, T_NEW, T_FUNCTION, T_CONST], true)) {
+                $out[] = ['name' => ltrim($token[1], '\\'), 'line' => $token[2]];
+            }
+        }
+
+        return $out;
+    }
+
+    /** @param  array<int, mixed>  $tokens */
+    private static function nextToken(array $tokens, int $i): ?int
+    {
+        for ($j = $i + 1; $j < count($tokens); $j++) {
+            if (! is_array($tokens[$j]) || ! in_array($tokens[$j][0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
+                return $j;
+            }
+        }
+
+        return null;
+    }
+
+    /** @param  array<int, mixed>  $tokens */
+    private static function previousToken(array $tokens, int $i): ?int
+    {
+        for ($j = $i - 1; $j >= 0; $j--) {
+            if (! is_array($tokens[$j]) || ! in_array($tokens[$j][0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
+                return $j;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -155,6 +247,23 @@ final class SourceScan
         foreach (explode("\n", self::code($file, $keepStrings)) as $i => $line) {
             if (preg_match($pattern, $line, $m) === 1) {
                 $out[] = $file.':'.($i + 1).': '.trim($m[0]);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Every match of $pattern in a file's code (comments and strings taken out), several on a line too.
+     *
+     * @return list<string> "path:line: matched text"
+     */
+    public static function grepAll(string $file, string $pattern): array
+    {
+        $out = [];
+        foreach (explode("\n", self::code($file)) as $i => $line) {
+            foreach (preg_match_all($pattern, $line, $m) > 0 ? $m[0] : [] as $match) {
+                $out[] = $file.':'.($i + 1).': '.trim($match);
             }
         }
 

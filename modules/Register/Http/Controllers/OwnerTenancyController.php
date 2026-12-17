@@ -53,7 +53,7 @@ class OwnerTenancyController extends Controller
     /** The roles an owner may give someone moving in: anything but owner. */
     public const OWNER_ROLES = ['tenant', 'family', 'visitor', 'house_sitter', 'other'];
 
-    public function __construct(private readonly Moves $moves, private readonly OwnerTenancies $owners, private readonly OwnerLookup $lookup) {}
+    public function __construct(private readonly Moves $moves, private readonly OwnerTenancies $owners, private readonly OwnerLookup $lookup, private readonly Agencies $agencies) {}
 
     /** Step 1: the email of the person moving in. */
     public function create(Lot $lot): View
@@ -369,7 +369,7 @@ class OwnerTenancyController extends Controller
             'input' => $input,
             'formErrors' => $errors,
             'roles' => Occupancy::roleChoices(self::OWNER_ROLES),
-            'agencies' => app(Agencies::class)->list(),
+            'agencies' => $this->agencies->list(),
             'settingError' => $settingError,
             'today' => $this->moves->today(),
             'latest' => $this->moves->latestMoveIn(),

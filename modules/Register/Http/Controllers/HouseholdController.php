@@ -25,6 +25,8 @@ use Modules\Register\Occupancy\Withdrawals;
  */
 class HouseholdController extends Controller
 {
+    public function __construct(private readonly Withdrawals $withdrawals) {}
+
     public function store(Request $request, int $lot): RedirectResponse
     {
         $lot = Lot::current()->findOrFail($lot);
@@ -50,7 +52,7 @@ class HouseholdController extends Controller
     {
         $household = Household::current()->with('lot')->findOrFail($household);
 
-        return view('register::households.edit', ['household' => $household, 'blockers' => app(Withdrawals::class)->householdBlockers($household)]);
+        return view('register::households.edit', ['household' => $household, 'blockers' => $this->withdrawals->householdBlockers($household)]);
     }
 
     public function update(Request $request, int $household): RedirectResponse

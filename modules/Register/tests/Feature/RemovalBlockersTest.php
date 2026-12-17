@@ -6,14 +6,12 @@ use Modules\Core\Privacy\Blocker;
 use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\FinalAccount;
-use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Occupancy\Moves;
-use Modules\WorkHours\Models\Entry;
 
 beforeEach(fn () => $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00')));
 
@@ -114,15 +112,6 @@ it('blocks the only system admin, and nobody once there are two', function () {
     Contact::factory()->systemAdmin()->create();
 
     expect(rbBlockersOf($admin))->not->toHaveKey('only-system-admin');
-});
-
-it('lists no blocker for someone who only signed, did hours and left', function () {
-    $person = Contact::factory()->withoutLogin()->create();
-    Occupancy::factory()->create(['contact_id' => $person->id, 'role' => 'tenant', 'moved_in' => '2020-01-01', 'moved_out' => '2026-06-30']);
-    Entry::factory()->create(['worker_contact_id' => $person->id]);
-    Group::factory()->create();
-
-    expect(rbBlockersOf($person))->toBe([]);
 });
 
 it('knows who is on the roll and when they left it', function () {

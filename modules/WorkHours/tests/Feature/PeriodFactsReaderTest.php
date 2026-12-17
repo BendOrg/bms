@@ -291,3 +291,25 @@ it('keeps a withdrawn contact\'s stays, ownerships, exemptions and hours in past
         ->and($after->people)->toHaveKey($former->id)
         ->and($after->hoursDone[$former->id])->toBe(3.0);
 });
+
+it('bills an organisation-owned lot to its contact', function () {
+    // The work-hours case "an organisation lot with two work-hour households and two tenants", from the register.
+    PolicyFixture::set('work-contributions', ['wh.period_months' => '6', 'wh.period_starts' => '1,7']);
+    $lot = Lot::factory()->create(['lot_no' => '10']);
+    foreach (['Tenantone', 'Tenanttwo'] as $first) {
+        $household = Household::factory()->create(['lot_id' => $lot->id]);
+        $tenant = Contact::factory()->create(['first_name' => $first, 'last_name' => 'Madeup']);
+        Occupancy::factory()->create(['contact_id' => $tenant->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    }
+    $org = Contact::factory()->organisation('Made-up Housing Co-op')->create(['first_name' => 'Jane', 'last_name' => 'Smith']);
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $org->id, 'owned_from' => '2010-01-01']);
+
+    $calendar = app(PeriodCalendar::class);
+    $facts = (new PeriodFactsReader)->read($calendar->containing('2026-08-15'), $calendar);
+    $calculator = new ObligationCalculator(FactsBuilder::rules(['ratePerHour' => 25.0, 'orgBilling' => 'shortfall']));
+    $lines = $calculator->shortfall($calculator->overview($facts));
+
+    expect($lines)->toHaveCount(1)
+        ->and($lines[0]->payer)->toBe('Made-up Housing Co-op (Jane Smith)')
+        ->and($lines[0]->hours)->toBe(48.0);
+});

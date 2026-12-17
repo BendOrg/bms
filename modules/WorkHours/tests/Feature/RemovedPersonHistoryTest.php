@@ -4,11 +4,13 @@ use Carbon\CarbonImmutable;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
+use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Core\Privacy\Removals;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Contacts\Connection;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\FinalAccount;
+use Modules\Register\Models\Group;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -168,4 +170,13 @@ it('asks Finance Team again when a final account is done after the statement', f
     rphSettle($request->fresh());
     $this->artisan('core:finish-removals')->assertExitCode(0);
     expect($request->fresh()->status)->toBe('done');
+});
+
+it('lists no blocker for someone who only signed, did hours and left', function () {
+    $person = Contact::factory()->withoutLogin()->create();
+    Occupancy::factory()->create(['contact_id' => $person->id, 'role' => 'tenant', 'moved_in' => '2020-01-01', 'moved_out' => '2026-06-30']);
+    Entry::factory()->create(['worker_contact_id' => $person->id]);
+    Group::factory()->create();
+
+    expect(app(PersonalDataRegistry::class)->blockers($person))->toBe([]);
 });

@@ -8,7 +8,7 @@ use Modules\Core\Pages\PageSlots;
 const SLOT_VIEW = 'workhours::register.role-help';
 
 it('renders what modules add to a slot, with the context and their data, in the order added', function () {
-    $slots = new PageSlots;
+    $slots = new PageSlots(app(ModuleRegistry::class));
     $slots->add('host.place', 'workhours', SLOT_VIEW, fn (array $c) => ['text' => "first for {$c['who']}"]);
     $slots->add('host.place', 'workhours', SLOT_VIEW, fn (array $c) => ['text' => 'second']);
     $slots->add('host.elsewhere', 'workhours', SLOT_VIEW, fn (array $c) => ['text' => 'not here']);
@@ -21,7 +21,7 @@ it('renders what modules add to a slot, with the context and their data, in the 
 });
 
 it('leaves out a contribution whose data is null, and every one of a module that is switched off', function () {
-    $slots = new PageSlots;
+    $slots = new PageSlots(app(ModuleRegistry::class));
     $slots->add('host.place', 'workhours', SLOT_VIEW, fn (array $c) => null);
     expect((string) $slots->render('host.place', ['missing' => false]))->toBe('')
         ->and($slots->has('host.place'))->toBeTrue();

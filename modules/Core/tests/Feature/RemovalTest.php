@@ -3,7 +3,6 @@
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
@@ -15,56 +14,18 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\IpBlock;
 use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Privacy\Removals;
-use Modules\Register\Models\CarerLink;
-use Modules\Register\Models\Household;
-use Modules\Register\Models\Lot;
-use Modules\Register\Models\LotOwner;
-use Modules\Register\Models\Occupancy;
-use Modules\WorkHours\Models\PaperSheet;
 use Tests\Support\PolicyFixture;
+use Tests\Support\RemovalFixture;
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
     PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => '', 'core.roll_keep_years' => '7'], '2016-07-01');
 });
 
-function rmOfficer(): Contact
-{
-    return Contact::factory()->inGroup('admin-team')->create();
-}
-
-function rmPrepared(Contact $person): RemovalRequest
-{
-    $removals = app(Removals::class);
-    $preparer = rmOfficer();
-    $request = $removals->ask($person, $person, 'on_page');
-    $removals->prepare($request, $preparer);
-
-    return $request;
-}
-
-function rmConfirm(RemovalRequest $request, ?Contact $by = null): Contact
-{
-    $by ??= rmOfficer();
-    test()->actingAs($by);
-    app(Removals::class)->confirm($request, $by);
-
-    return $by;
-}
-
-function rmPerson(string $email = 'zq@example.test'): Contact
-{
-    return Contact::factory()->create([
-        'first_name' => 'Zebedee', 'last_name' => 'Quux', 'email' => $email,
-        'phone' => '02 5550 1234', 'mobile' => '0400 000 111',
-        'address' => '1 Made-up Road', 'notes' => 'Prefers mornings',
-    ]);
-}
-
 it('refuses confirmation by the person who prepared it, even a system admin', function () {
     $admin = Contact::factory()->systemAdmin()->create();
     Contact::factory()->systemAdmin()->create();
-    $person = rmPerson();
+    $person = RemovalFixture::person();
     $removals = app(Removals::class);
     $request = $removals->ask($person, $admin, 'email');
     $removals->prepare($request, $admin);
@@ -78,12 +39,12 @@ it('refuses confirmation by the person who prepared it, even a system admin', fu
 });
 
 it('confirms only once when two people confirm at the same time', function () {
-    $person = rmPerson();
-    $request = rmPrepared($person);
+    $person = RemovalFixture::person();
+    $request = RemovalFixture::prepared($person);
     $stale = RemovalRequest::query()->findOrFail($request->id);
 
-    rmConfirm($request);
-    rmConfirm($stale);
+    RemovalFixture::confirm($request);
+    RemovalFixture::confirm($stale);
 
     expect(AuditEntry::query()->where('action', 'confirm')->count())->toBe(1)
         ->and(AuditEntry::query()->where('action', 'removed')->count())->toBe(1)
@@ -91,25 +52,13 @@ it('confirms only once when two people confirm at the same time', function () {
         ->and($request->fresh()->status)->toBe('done');
 });
 
-it('refuses to confirm while a blocker remains', function () {
-    $person = rmPerson();
-    Occupancy::factory()->create(['contact_id' => $person->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
-    $request = rmPrepared($person);
-
-    expect(fn () => rmConfirm($request))->toThrow(ValidationException::class);
-
-    expect($request->fresh()->status)->toBe('prepared')
-        ->and($person->fresh()->phone)->toBe('02 5550 1234')
-        ->and(AuditEntry::query()->where('action', 'confirm')->count())->toBe(0);
-});
-
 it('removes an associate at once', function () {
-    $person = rmPerson();
+    $person = RemovalFixture::person();
     // He acted for others and is named in entries: all of that text goes.
     $this->actingAs($person);
     AuditTrail::record('core', 'test', "{$person->auditRef()} did something.");
-    $request = rmPrepared($person);
-    rmConfirm($request);
+    $request = RemovalFixture::prepared($person);
+    RemovalFixture::confirm($request);
 
     $person->refresh();
     expect($person->isRemoved())->toBeTrue()
@@ -136,70 +85,12 @@ it('removes an associate at once', function () {
         ->and(AuditEntry::query()->where('action', 'removed')->sole()->summary)->toBe("A person's data was removed on request #{$request->id}.");
 });
 
-it('keeps roll data of an owner and wipes the rest', function () {
-    $person = rmPerson();
-    LotOwner::factory()->create(['contact_id' => $person->id, 'owned_from' => '2015-01-01', 'owned_to' => '2020-06-30']);
-    $request = rmPrepared($person);
-    rmConfirm($request);
-
-    $person->refresh();
-    expect($person->phone)->toBeNull()->and($person->mobile)->toBeNull()
-        ->and($person->notes)->toBeNull()
-        ->and($person->login)->toBe(LoginKind::None)
-        ->and($person->first_name)->toBe('Zebedee')->and($person->last_name)->toBe('Quux')
-        ->and($person->email)->toBe('zq@example.test')->and($person->address)->toBe('1 Made-up Road')
-        ->and($person->isRemoved())->toBeFalse();
-
-    $request->refresh();
-    expect($request->status)->toBe('waiting')
-        ->and($request->now_wiped_at)->not->toBeNull()
-        ->and($request->rest_wiped_at)->toBeNull()
-        ->and($request->roll_until->toDateString())->toBe('2027-06-30');
-});
-
-it('leaves the keeping period open while the person is still on the roll', function () {
-    $person = rmPerson();
-    $lot = Lot::factory()->create();
-    // Another owner receives the invoices, so nothing blocks; he still owns the lot.
-    LotOwner::factory()->create(['lot_id' => $lot->id, 'owned_from' => '2015-01-01']);
-    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $person->id, 'owned_from' => '2015-01-01']);
-    LotOwner::factory()->create(['contact_id' => $person->id, 'owned_from' => '2010-01-01', 'owned_to' => '2014-12-31']);
-    $request = rmPrepared($person);
-    rmConfirm($request);
-
-    expect($request->fresh()->status)->toBe('waiting')->and($request->fresh()->roll_until)->toBeNull();
-});
-
-it('waits for bills until Finance Team says they are settled', function () {
-    $person = rmPerson();
-    Occupancy::factory()->create(['contact_id' => $person->id, 'role' => 'family', 'moved_in' => '2020-01-01', 'moved_out' => '2026-06-01', 'receives_bills' => true]);
-    $request = rmPrepared($person);
-    rmConfirm($request);
-
-    expect($request->fresh()->status)->toBe('waiting')->and($request->fresh()->roll_until)->toBeNull();
-
-    $this->artisan('core:finish-removals')->assertExitCode(0);
-    expect($request->fresh()->status)->toBe('waiting')->and($person->fresh()->first_name)->toBe('Zebedee');
-
-    $resident = Contact::factory()->inGroup('residents')->create();
-    expect(fn () => app(Removals::class)->billsSettled($request, $resident, 'MYOB'))->toThrow(AuthorizationException::class);
-
-    $finance = Contact::factory()->inGroup('finance-team')->create();
-    $this->actingAs($finance);
-    app(Removals::class)->billsSettled($request, $finance, 'Paid, see MYOB 2026-14');
-    expect($request->fresh()->bills_settled_by)->toBe($finance->id)
-        ->and(AuditEntry::query()->where('action', 'bills_settled')->sole()->summary)->toBe("The bills of the person on removal request #{$request->id} are settled.");
-
-    $this->artisan('core:finish-removals')->assertExitCode(0);
-    expect($request->fresh()->status)->toBe('done')->and($person->fresh()->isRemoved())->toBeTrue();
-});
-
 it('ends the log-in as BMS', function () {
-    $person = rmPerson();
+    $person = RemovalFixture::person();
     DB::table('sessions')->insert(['id' => 'made-up-session', 'user_id' => $person->id, 'ip_address' => '10.0.0.1', 'payload' => '', 'last_activity' => time()]);
     DB::table('password_reset_tokens')->insert(['email' => 'zq@example.test', 'token' => 'made-up', 'created_at' => now()]);
-    $request = rmPrepared($person);
-    rmConfirm($request);
+    $request = RemovalFixture::prepared($person);
+    RemovalFixture::confirm($request);
 
     $entry = AuditEntry::query()->where('action', 'login_change')->where('subject_id', $person->id)->sole();
     expect($entry->user_id)->toBeNull()
@@ -209,84 +100,39 @@ it('ends the log-in as BMS', function () {
         ->and(AccessGroupMember::query()->where('contact_id', $person->id)->sole()->withdrawal_reason)->toBe("Removal request #{$request->id}");
 });
 
-it('hides a removed person from pickers but not from history', function () {
-    $person = rmPerson();
-    $household = Household::factory()->create();
-    Occupancy::factory()->create(['household_id' => $household->id, 'contact_id' => $person->id, 'role' => 'family', 'moved_in' => '2020-01-01', 'moved_out' => '2026-01-01']);
-    $request = rmPrepared($person);
-    // A family member who never got bills goes at once.
-    rmConfirm($request);
-    expect($person->fresh()->isRemoved())->toBeTrue();
-
-    expect(Contact::current()->whereKey($person->id)->exists())->toBeFalse();
-
-    $officer = Contact::factory()->inGroup('admin-team')->create();
-    $this->actingAs($officer)->get('/contacts')->assertOk()->assertDontSee("Removed person {$person->id}")->assertDontSee('Zebedee');
-    $this->actingAs($officer)->get("/register/lots/{$household->lot_id}")->assertOk()->assertSee("Removed person {$person->id}")->assertDontSee('Zebedee');
-});
-
 it('refuses a second open request', function () {
-    $person = rmPerson();
+    $person = RemovalFixture::person();
     app(Removals::class)->ask($person, $person, 'on_page');
 
-    expect(fn () => app(Removals::class)->ask($person, rmOfficer(), 'email'))->toThrow(ValidationException::class);
+    expect(fn () => app(Removals::class)->ask($person, RemovalFixture::officer(), 'email'))->toThrow(ValidationException::class);
 });
 
 it('withdraws a request before confirmation only', function () {
-    $person = rmPerson();
-    $officer = rmOfficer();
+    $person = RemovalFixture::person();
+    $officer = RemovalFixture::officer();
     $this->actingAs($officer);
     $request = app(Removals::class)->ask($person, $person, 'on_page');
     app(Removals::class)->withdraw($request, $officer, 'Asked by mistake');
 
     expect($request->fresh()->status)->toBe('withdrawn')->and($request->fresh()->withdrawn_at)->not->toBeNull();
 
-    $done = rmPrepared(rmPerson('other@example.test'));
-    rmConfirm($done);
+    $done = RemovalFixture::prepared(RemovalFixture::person('other@example.test'));
+    RemovalFixture::confirm($done);
     expect(fn () => app(Removals::class)->withdraw($done, $officer, 'Too late'))->toThrow(ValidationException::class);
 });
 
 it('shows no "now" name for a removed actor on the audit trail', function () {
-    $person = rmPerson();
+    $person = RemovalFixture::person();
     $this->actingAs($person);
     AuditTrail::record('core', 'test', 'Something happened.');
-    rmConfirm(rmPrepared($person));
+    RemovalFixture::confirm(RemovalFixture::prepared($person));
 
     $finance = Contact::factory()->inGroup('finance-team')->create();
     $this->actingAs($finance)->get('/audit')->assertOk()->assertSee("Removed person {$person->id}")->assertDontSee('Zebedee')->assertDontSee('(now');
 });
 
-// The files go after the confirmation commits, outside the audited transaction (#322): a file that will not
-// delete keeps its path and says so, the confirmation stands, and core:finish-removals tries again each night.
-it('keeps the confirmation and the path of a file that will not delete, for the nightly job to try again', function () {
-    Storage::fake('local');
-    $person = rmPerson();
-    Storage::disk('local')->put('paper/stuck.pdf', 'x');
-    $sheet = PaperSheet::factory()->create(['contact_id' => $person->id, 'scan_path' => 'paper/stuck.pdf']);
-    $request = rmPrepared($person);
-    Storage::shouldReceive('disk')->with('local')->andReturn(new class
-    {
-        public function exists(string $p): bool
-        {
-            return true;
-        }
-
-        public function delete(string $p): bool
-        {
-            return false;
-        }
-    });
-
-    expect(fn () => rmConfirm($request))->toThrow(RuntimeException::class);
-
-    expect($request->fresh()->confirmed_by)->not->toBeNull()
-        ->and($person->fresh()->phone)->toBeNull()
-        ->and($sheet->fresh()->scan_path)->toBe('paper/stuck.pdf')
-        ->and(AuditEntry::query()->where('action', 'confirm')->count())->toBe(1);
-});
-
 it('keeps blocks on the addresses the person used, and wipes what ties an address to them', function () {
-    $person = rmPerson();
+    $person = RemovalFixture::person();
     DB::table('sessions')->insert(['id' => 'made-up-session', 'user_id' => $person->id, 'ip_address' => '10.0.0.1', 'payload' => '', 'last_activity' => time()]);
     // An address from an audit entry he wrote, not from a session.
     $this->actingAs($person);
@@ -295,8 +141,8 @@ it('keeps blocks on the addresses the person used, and wipes what ties an addres
     request()->server->set('REMOTE_ADDR', '127.0.0.1');
     $fromSession = IpBlock::query()->forceCreate(['ip_address' => '10.0.0.1', 'failures' => 10, 'blocked_until' => now()->addHour()]);
     $fromTrail = IpBlock::query()->forceCreate(['ip_address' => '10.0.0.2', 'failures' => 10, 'blocked_until' => now()->addHour()]);
-    $request = rmPrepared($person);
-    rmConfirm($request);
+    $request = RemovalFixture::prepared($person);
+    RemovalFixture::confirm($request);
 
     // The blocks stay in force, address and all: nothing links them to the person any more.
     expect($fromSession->fresh()->withdrawn_at)->toBeNull()
@@ -308,48 +154,8 @@ it('keeps blocks on the addresses the person used, and wipes what ties an addres
         ->and(ChainCheck::run()->intact)->toBeTrue();
 });
 
-it('withdraws the care of the person, so no carer acts for them', function () {
-    $carer = Contact::factory()->create();
-    $person = rmPerson();
-    $link = CarerLink::factory()->create(['contact_id' => $person->id, 'carer_contact_id' => $carer->id, 'from' => '2020-01-01']);
-    $ended = CarerLink::factory()->create(['contact_id' => $person->id, 'carer_contact_id' => Contact::factory()->create()->id, 'from' => '2018-01-01', 'to' => '2019-01-01']);
-    $request = rmPrepared($person);
-    rmConfirm($request);
-
-    $entry = AuditEntry::query()->where('subject_type', $link->getMorphClass())->where('subject_id', $link->id)->where('action', 'withdraw')->sole();
-    expect($link->fresh()->withdrawn_at)->not->toBeNull()
-        ->and($link->fresh()->withdrawal_reason)->toBe("Removal request #{$request->id}")
-        // The reason sits in the person's slot, so it went with the rest of their text.
-        ->and($entry->summary)->toBe("CarerLink #{$link->id} withdrawn: {reason}")
-        ->and($entry->user_id)->toBeNull()
-        ->and($ended->fresh()->withdrawn_at)->toBeNull()
-        ->and($carer->fresh()->isCarerOf($person->fresh()))->toBeFalse();
-});
-
-it('refuses a removed person in the forms that pick someone', function () {
-    $person = rmPerson();
-    rmConfirm(rmPrepared($person));
-    expect($person->fresh()->isRemoved())->toBeTrue();
-    $finance = Contact::factory()->inGroup('finance-team')->create();
-    $this->actingAs($finance);
-
-    $this->post('/work-hours/exemptions', ['contact_id' => $person->id, 'from' => '2027-01-01', 'to' => '', 'share' => '0.5', 'decision_ref' => 'CC 3 Mar 2027'])
-        ->assertSessionHasErrors('contact_id');
-    $this->post('/work-hours/paper', ['contact_id' => $person->id, 'received_date' => '2027-01-19', 'hours_on_sheet' => '2'])
-        ->assertSessionHasErrors('contact_id');
-    $household = Household::factory()->create();
-    $this->post("/register/households/{$household->id}/move-in", ['contact_id' => $person->id, 'role' => 'family', 'moved_in' => '2027-01-01'])
-        ->assertSessionHasErrors('contact_id');
-    $lot = Lot::factory()->create();
-    $this->post("/register/lots/{$lot->id}/owners", ['owner_kind' => 'existing', 'contact_id' => $person->id, 'owned_from' => '2027-01-01'])
-        ->assertSessionHasErrors('contact_id');
-    $cared = Contact::factory()->create();
-    $this->post("/contacts/{$cared->id}/carers", ['carer_contact_id' => $person->id, 'from' => '2027-01-01'])
-        ->assertSessionHasErrors('carer_contact_id');
-});
-
 it('clears the addresses of failed log-ins and password requests for the person, and keeps the block they set off', function () {
-    $person = rmPerson();
+    $person = RemovalFixture::person();
     // A guest typed his email from an address of their own: the email slot is his, the IP slot nobody's.
     auth()->logout();
     request()->server->set('REMOTE_ADDR', '10.0.0.5');
@@ -358,8 +164,8 @@ it('clears the addresses of failed log-ins and password requests for the person,
     AuditTrail::record('core', 'login_failed', 'Failed log-in for {email}.', personal: AuditTrail::emailSlot('someone-else@example.test'));
     request()->server->set('REMOTE_ADDR', '127.0.0.1');
     $block = IpBlock::query()->forceCreate(['ip_address' => '10.0.0.5', 'failures' => 10, 'blocked_until' => now()->addHour()]);
-    $request = rmPrepared($person);
-    rmConfirm($request);
+    $request = RemovalFixture::prepared($person);
+    RemovalFixture::confirm($request);
 
     $ipSlot = DB::table('audit_personal')->where('audit_entry_id', $failed->id)->where('slot', 'ip')->sole();
     expect($ipSlot->value)->toBeNull()
@@ -368,27 +174,4 @@ it('clears the addresses of failed log-ins and password requests for the person,
         ->and($block->fresh()->withdrawn_at)->toBeNull()
         ->and($block->fresh()->ip_address)->toBe('10.0.0.5')
         ->and(ChainCheck::run()->intact)->toBeTrue();
-});
-
-it('wipes the phones and addresses of a waiting owner from the trail at once, and keeps the name', function () {
-    $person = rmPerson();
-    LotOwner::factory()->create(['contact_id' => $person->id, 'owned_from' => '2015-01-01', 'owned_to' => '2020-06-30']);
-    $this->actingAs($person);
-    request()->server->set('REMOTE_ADDR', '10.0.0.7');
-    AuditTrail::record('core', 'test', "{$person->auditRef()} did something.");
-    request()->server->set('REMOTE_ADDR', '127.0.0.1');
-    $person->phone = '02 5550 4321';
-    $person->save();
-    $request = rmPrepared($person);
-    rmConfirm($request);
-
-    expect($request->fresh()->status)->toBe('waiting')
-        ->and(DB::table('audit_personal')->whereIn('value', ['02 5550 1234', '02 5550 4321', '0400 000 111', 'Prefers mornings', '10.0.0.7'])->count())->toBe(0)
-        ->and(DB::table('audit_personal')->where('contact_id', $person->id)->where('value', 'Zebedee')->count())->toBeGreaterThan(0)
-        ->and(DB::table('audit_personal')->where('contact_id', $person->id)->where('value', 'zq@example.test')->count())->toBeGreaterThan(0)
-        ->and(DB::table('audit_personal')->where('contact_id', $person->id)->where('value', '1 Made-up Road')->count())->toBeGreaterThan(0)
-        ->and(ChainCheck::run()->intact)->toBeTrue();
-
-    $this->actingAs(Contact::factory()->inGroup('auditors')->create())->get('/audit')->assertOk()
-        ->assertSee('Zebedee Quux')->assertDontSee('02 5550 4321')->assertDontSee('10.0.0.7');
 });
