@@ -127,6 +127,7 @@
             <x-field name="styleguide_text" label="A text field" help="A short line of help." :old="false" />
             <x-field name="styleguide_required" label="A required field" required :old="false" />
             <x-field name="styleguide_optional" label="An optional field" optional :old="false" />
+            <x-field name="styleguide_needed" label="A field needed only in some cases" needed="for a new person" :old="false" />
             <x-field name="styleguide_error" label="A field with an error" :error="'Give a whole number.'" value="abc" :old="false" />
             <x-field name="styleguide_note" label="A personal note" personal-note :old="false" />
             <x-field name="styleguide_select" type="select" label="A select" :old="false">

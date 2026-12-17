@@ -13,8 +13,9 @@
      - help: a short line under the label.
      - required and optional (#215): a required field carries `required`, which puts a red * after the label (hidden
        from screen readers, which hear the control's own required); an optional one says so, either in its label text
-       or with `optional`, which adds "(optional)" to the label. A field needed only in some cases says when in its
-       label or in the help beside it, and carries neither.
+       or with `optional`, which adds "(optional)" to the label. A field needed only in some cases carries `needed`,
+       which says when: `needed="for a visitor or house-sitter"` puts the red * after the label and "(needed for a
+       visitor or house-sitter)" after it. The browser cannot check such a field, so it carries no `required` (#349).
      - personal-note: free text officers type that is kept after a person leaves (reasons and notes) says
        "Don't name people here" (#76). The caller decides; the field's name does not. --}}
 @php
@@ -22,7 +23,7 @@
     $errorGiven = $attributes->has('error');
 @endphp
 @props(['label' => null, 'name', 'type' => 'text', 'error' => null, 'bag' => 'default', 'value' => null, 'old' => true,
-    'full' => false, 'wrapper' => '', 'help' => null, 'personalNote' => false, 'optional' => false, 'returned' => true])
+    'full' => false, 'wrapper' => '', 'help' => null, 'personalNote' => false, 'optional' => false, 'needed' => null, 'returned' => true])
 @php
     $key = trim(str_replace(['[]', '[', ']'], ['', '.', ''], $name), '.');
     if (! $errorGiven) {
@@ -49,7 +50,7 @@
     $required = ! in_array($attributes->get('required', false), [false, null, 'false'], true);
 @endphp
 <div class="{{ \Illuminate\Support\Arr::toCssClasses(array_filter(['flex flex-col gap-1 text-sm', 'w-full' => $full, $wrapper])) }}">
-    @if ($label !== null)<label for="{{ $id }}">{{ $label }}@if ($required) <span class="text-danger" aria-hidden="true">*</span>@elseif ($optional) <span class="text-muted">(optional)</span>@endif</label>@endif
+    @if ($label !== null)<label for="{{ $id }}">{{ $label }}@if ($required) <span class="text-danger" aria-hidden="true">*</span>@elseif ($needed !== null) <span class="text-danger" aria-hidden="true">*</span> <span class="text-muted">(needed {{ $needed }})</span>@elseif ($optional) <span class="text-muted">(optional)</span>@endif</label>@endif
     @if ($personalNote)<span id="{{ $id }}-hint" class="text-xs text-muted">Don't name people here; it stays after they leave.</span>@endif
     @if ($help !== null)<span id="{{ $id }}-help" class="text-xs text-muted">{{ $help }}</span>@endif
     @if ($error)<span id="{{ $id }}-error" class="font-semibold text-danger">{{ $error }}</span>@endif

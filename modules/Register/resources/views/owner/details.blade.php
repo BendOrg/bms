@@ -58,7 +58,7 @@
 
             <div class="flex flex-wrap gap-2">
                 <x-field label="Moving-in date" type="date" name="moved_in" required :value="$input['moved_in'] ?? $today" :max="$latest" :error="null" :old="false" />
-                <x-field label="Expected end (needed for a visitor or house-sitter)" type="date" name="expected_until" :value="$input['expected_until'] ?? ''" :error="null" :old="false" />
+                <x-field label="Expected end" needed="for a visitor or house-sitter" type="date" name="expected_until" :value="$input['expected_until'] ?? ''" :error="null" :old="false" />
             </div>
 
             @if ($households->contains(fn ($h) => $h->agentOn($today)?->agent_contact_id === null))

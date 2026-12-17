@@ -24,8 +24,8 @@
 
             <x-fieldset legend="Or a new person">
                 <div class="flex flex-wrap gap-2">
-                    <x-field label="First name" name="first_name" maxlength="100" />
-                    <x-field label="Last name" name="last_name" maxlength="100" />
+                    <x-field label="First name" name="first_name" needed="for a new person" maxlength="100" />
+                    <x-field label="Last name" name="last_name" needed="for a new person" maxlength="100" />
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <x-field label="Email" optional type="email" name="email" maxlength="255" />
@@ -48,7 +48,7 @@
             <div class="flex flex-wrap gap-2">
                 <x-field label="Moving-in date" type="date" name="moved_in" required :value="$today" :max="$latest"
                     hx-get="{{ route('register.role-help', [], false) }}" hx-trigger="change" hx-include="[name='role']" hx-target="#role-help" hx-swap="outerHTML" />
-                <x-field label="Expected end (needed for a visitor or house-sitter)" type="date" name="expected_until" />
+                <x-field label="Expected end" needed="for a visitor or house-sitter" type="date" name="expected_until" />
             </div>
 
             @if ($household->agentOn(old('moved_in', $today))?->agent_contact_id === null)

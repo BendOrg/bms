@@ -27,7 +27,7 @@
 
             <x-fieldset legend="Someone on record">
                 <x-radio name="owner_kind" value="existing" :checked="old('owner_kind', 'existing') === 'existing'" class="text-sm">The new owner is a person or organisation on record</x-radio>
-                <x-field label="Who" type="select" name="contact_id" full>
+                <x-field label="Who" type="select" name="contact_id" needed="for someone on record" full>
                     <option value="">Choose a person or organisation</option>
                     @foreach ($contacts as $contact)
                         <option value="{{ $contact->id }}" @selected((string) old('contact_id') === (string) $contact->id)>{{ $contact->isOrganisation() ? $contact->name : $contact->last_name.', '.$contact->first_name }}</option>
@@ -37,10 +37,10 @@
 
             <x-fieldset legend="A new organisation">
                 <x-radio name="owner_kind" value="new_organisation" :checked="old('owner_kind') === 'new_organisation'" class="text-sm">The new owner is an organisation not yet on record</x-radio>
-                <x-field label="Name of the organisation" name="organisation_name" maxlength="120" full />
+                <x-field label="Name of the organisation" name="organisation_name" needed="for a new organisation" maxlength="120" full />
                 <x-help>The person we write to at the organisation. Invoices go to them.</x-help>
-                <x-field label="First name" name="first_name" maxlength="100" full />
-                <x-field label="Last name" name="last_name" maxlength="100" full />
+                <x-field label="First name" name="first_name" needed="for a new organisation" maxlength="100" full />
+                <x-field label="Last name" name="last_name" needed="for a new organisation" maxlength="100" full />
                 <x-field label="Email (if known)" type="email" name="email" maxlength="255" full />
             </x-fieldset>
 
