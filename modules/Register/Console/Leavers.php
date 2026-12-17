@@ -72,11 +72,11 @@ class Leavers extends Command
             }
             $endedOn = Connection::endedOn($contact, $today, $settings);
             if ($endedOn !== null && $endedOn->addDays($graceDays)->toDateString() < $today->toDateString()) {
-                $this->makeLeavingUser($contact, $endedOn);
+                $this->makeLeavingUser($contact, $endedOn, $graceDays);
                 $left++;
             } elseif ($endedOn === null && $contact->isLeavingUser() && Connection::never($contact, $today, $settings)) {
                 // Set by hand for someone never connected: there is no last day, so the clock starts today.
-                $this->makeLeavingUser($contact, $today, never: true);
+                $this->makeLeavingUser($contact, $today, $graceDays, never: true);
                 $left++;
             }
         }
@@ -97,11 +97,24 @@ class Leavers extends Command
         return self::SUCCESS;
     }
 
-    private function makeLeavingUser(Contact $contact, CarbonImmutable $endedOn, bool $never = false): void
+    /**
+     * The entry for the change also records why and what follows, for the leavers report (#325): the last
+     * connected day (none for someone never connected), the grace days applied, and the memberships the
+     * person leaves, by id, which the report turns into group names.
+     */
+    private function makeLeavingUser(Contact $contact, CarbonImmutable $endedOn, int $graceDays, bool $never = false): void
     {
-        DB::transaction(function () use ($contact, $endedOn, $never) {
+        DB::transaction(function () use ($contact, $endedOn, $graceDays, $never) {
             $old = $contact->login;
             $day = $endedOn->toDateString();
+            $memberships = GroupMemberships::relation($contact)->lockForUpdate()->get();
+            $accessMemberships = AccessGroupMember::query()->current()->where('contact_id', $contact->id)->lockForUpdate()->get();
+            $why = [
+                'last_connected' => $never ? null : $day,
+                'grace_days' => $graceDays,
+                'group_memberships_left' => $memberships->modelKeys(),
+                'access_memberships_left' => $accessMemberships->modelKeys(),
+            ];
             $contact->login = LoginKind::LeavingUser;
             $contact->left_on = $day;
             $contact->save();
@@ -109,14 +122,14 @@ class Leavers extends Command
                 AuditTrail::record('core', 'left_bend', $never
                     ? "{$contact->auditRef()}, a leaving user never connected to Bend, counts as leaving on {$day}."
                     : "{$contact->auditRef()}, already a leaving user, left Bend on {$day}.", $contact,
-                    ['left_on' => null], ['left_on' => $day]);
+                    ['left_on' => null], ['left_on' => $day] + $why);
             } else {
                 AuditTrail::record('core', 'login_change',
                     "{$contact->auditRef()} left Bend on {$day}: {$old->label()} became Leaving user.", $contact,
-                    ['login' => $old->value], ['login' => LoginKind::LeavingUser->value, 'left_on' => $day]);
+                    ['login' => $old->value], ['login' => LoginKind::LeavingUser->value, 'left_on' => $day] + $why);
             }
 
-            foreach (GroupMemberships::relation($contact)->get() as $membership) {
+            foreach ($memberships as $membership) {
                 $membership->withdraw('left Bend');
             }
             $contact->leaveAccessGroups('left Bend');
@@ -127,11 +140,13 @@ class Leavers extends Command
     private function switchOff(Contact $contact, int $months): void
     {
         DB::transaction(function () use ($contact, $months) {
+            $leftOn = $contact->left_on->toDateString();
             $contact->active = false;
             $contact->save();
             AuditTrail::record('core', 'switch_off',
-                "{$contact->auditRef()}'s log-in was switched off {$months} months after leaving Bend on {$contact->left_on->toDateString()}.", $contact,
-                ['active' => true], ['active' => false]);
+                "{$contact->auditRef()}'s log-in was switched off {$months} months after leaving Bend on {$leftOn}.", $contact,
+                // Months and the day left on, for the leavers report (#325).
+                ['active' => true], ['active' => false, 'months' => $months, 'left_on' => $leftOn]);
         });
         $this->line("{$contact->name} (#{$contact->id}) is switched off.");
     }

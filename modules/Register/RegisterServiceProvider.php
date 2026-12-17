@@ -206,11 +206,14 @@ class RegisterServiceProvider extends ModuleServiceProvider
     {
         $menu->fold('register', 'Register', 10);
         $menu->add('register',
-            // Overview lights on every register page but the roll and the report, which have their own items.
+            // Overview lights on every register page but the roll and the reports, which have their own items.
             new MenuItem(self::KEY, 'Overview', 'register.overview', 'view-register', order: 10,
                 pattern: ['register.overview', 'register.lots.*', 'register.households.*', 'register.occupancies.*', 'register.final-accounts.index']),
             new MenuItem(self::KEY, 'NA Roll', 'register.roll', 'view-roll', order: 20),
             new MenuItem(self::KEY, 'Comings and goings', 'register.comings-and-goings', 'view-register', order: 30),
+            // The page needs view-contacts too, so the item shows only to whoever may open it.
+            new MenuItem(self::KEY, 'Leavers', fn (Contact $user): ?string => $user->can('view-contacts') ? route('register.leavers', [], false) : null,
+                'view-register', pattern: 'register.leavers', order: 40),
         );
         $menu->add(null,
             new MenuItem(self::KEY, 'Contacts', 'register.contacts.index', 'view-contacts', pattern: 'register.contacts.*', order: 20),
