@@ -1,5 +1,5 @@
 {{-- A contact's log-in, its access groups, and its controls, which only a system admin has. The htmx controls swap this panel.
-     LoginPanelComposer adds $isAdmin, $isSelf, $canSeeGroups, $ordinaryLogin, $waitingEmail and $accessGroupChoices. --}}
+     LoginPanelComposer adds $isAdmin, $isSelf, $canSeeGroups, $ordinaryLogin, $waitingEmail, $confirmedElsewhere and $accessGroupChoices. --}}
 <div id="login-{{ $contact->id }}" class="flex flex-col gap-2 text-sm">
     @if ($contact->isOrganisation())
         <p class="text-muted">An organisation has no log-in: the person behind it logs in as themselves.</p>
@@ -86,6 +86,10 @@
                     @endforeach
                 </x-fieldset>
                 @error('groups')<p class="text-danger">{{ $message }}</p>@enderror
+                @if ($confirmedElsewhere !== null)
+                    <p>They last confirmed {{ $confirmedElsewhere }} as their log-in email, and their email is now {{ $contact->email }}. Giving the log-in at {{ $contact->email }} needs a reason: it goes in the audit trail, and {{ $confirmedElsewhere }} gets a notice with it. Only do this if they can no longer read {{ $confirmedElsewhere }}; otherwise put that address back first.</p>
+                    <x-field name="reinstate_reason" personal-note maxlength="200" label="Reason for giving the log-in at the new address" aria-label="Reason for giving {{ $contact->name }}'s log-in at {{ $contact->email }}" :error="null" :old="false" />
+                @endif
                 <div><x-button variant="secondary">Give a log-in and send the invitation</x-button></div>
             </form>
         @endif

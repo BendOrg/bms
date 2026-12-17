@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 use Modules\Core\Access\LoginKind;
+use Modules\Core\Logins\InviteUser;
 use Modules\Core\Logins\LoginEmailChange;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
@@ -34,6 +35,8 @@ class LoginPanelComposer
             'ordinaryLogin' => $contact->login === LoginKind::User,
             // A system admin's request to move the log-in email, waiting for the person to confirm it (#316).
             'waitingEmail' => $isAdmin && ! $isSelf && $contact->hasLogin() ? $this->emailChange->waitingAdminRequest($contact) : null,
+            // The address they last confirmed, when it is not their email now: a log-in there needs a reason (#344).
+            'confirmedElsewhere' => $offersLogin && InviteUser::notAtConfirmedEmail($contact) !== null ? (string) $contact->confirmed_email : null,
             'accessGroupChoices' => $offersLogin ? AccessGroup::current()->orderBy('name')->get() : new Collection,
         ]);
     }

@@ -11,8 +11,11 @@ use InvalidArgumentException;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Mail\Invitation;
+use Modules\Core\Mail\LoginReinstatedElsewhere;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
+use Modules\Core\Pages\Format;
+use Modules\Core\Support\BendDate;
 
 /**
  * Creates a log-in with a random password, writes the audit entry, and sends
@@ -53,18 +56,31 @@ class InviteUser
      *
      * @param  list<AccessGroup>  $groups
      */
-    public function giveLogin(Contact $user, Contact $inviter, LoginKind $kind = LoginKind::User, array $groups = []): Contact
+    /**
+     * Gives $user a log-in at their email. Where they last confirmed another address, only a system admin may,
+     * for someone else, with a typed $elsewhereReason (#344): it is audited, and the confirmed address is told
+     * after the commit. Without a reason it is refused (#319).
+     */
+    public function giveLogin(Contact $user, Contact $inviter, LoginKind $kind = LoginKind::User, array $groups = [], ?string $elsewhereReason = null): Contact
     {
         if ($user->isOrganisation()) {
             throw new InvalidArgumentException('An organisation contact cannot have a log-in.');
         }
+        $elsewhereReason = $elsewhereReason === null ? '' : trim($elsewhereReason);
+        $elsewhere = false;
         if (($refusal = self::notAtConfirmedEmail($user)) !== null) {
-            throw ValidationException::withMessages(['login' => $refusal]);
+            if ($elsewhereReason === '') {
+                throw ValidationException::withMessages(['login' => $refusal]);
+            }
+            if (! $inviter->exists || ! $inviter->isSystemAdmin() || $inviter->is($user)) {
+                throw new InvalidArgumentException('Only a system admin gives someone else\'s log-in at a new address, with a reason.');
+            }
+            $elsewhere = true;
         }
         $email = (string) $user->email;
 
         try {
-            return DB::transaction(function () use ($user, $kind, $inviter, $groups) {
+            return DB::transaction(function () use ($user, $kind, $inviter, $groups, $elsewhere, $elsewhereReason) {
                 $user->password = Str::random(64);
                 $user->login = $kind;
                 $user->active = true;
@@ -81,6 +97,9 @@ class InviteUser
                 foreach ($groups as $group) {
                     $group->addMember($user, $inviter->exists ? $inviter : null);
                 }
+                if ($elsewhere) {
+                    $this->reinstatedElsewhere($user, $inviter, $elsewhereReason);
+                }
 
                 return $user;
             });
@@ -95,6 +114,30 @@ class InviteUser
      * could end the log-in, change the email to an address of their own and give the log-in back to it.
      * Once in, the person moves it themselves, or confirms a system admin's move with their password.
      */
+    /** Audits a log-in given at an address other than the confirmed one, and tells that one after the commit (#344). */
+    private function reinstatedElsewhere(Contact $user, Contact $admin, string $reason): void
+    {
+        $old = (string) $user->getAttribute('confirmed_email');
+        $new = Str::lower(trim((string) $user->email));
+        AuditTrail::record('core', 'login_reinstated_elsewhere',
+            "{$admin->auditRef()} gave {$user->auditRef()}'s log-in back at {new}, not at {old}, which they last confirmed: {reason}",
+            $user, ['confirmed_email' => '{old}'], ['email' => '{new}', 'reason' => '{reason}'],
+            AuditTrail::contactEmailSlot($user, 'old', $old) + AuditTrail::contactEmailSlot($user, 'new', $new)
+            // Typed text, kept in a slot of the person's so it is wiped with them.
+            + AuditTrail::typedSlot($reason, (int) $user->id));
+
+        // Mail goes out once the log-in has committed (rule 14); a notice that fails is audited, never thrown.
+        DB::afterCommit(function () use ($user, $admin, $old, $new, $reason) {
+            try {
+                Mail::to($old)->send(new LoginReinstatedElsewhere((string) $user->getAttribute('name'), $new,
+                    (string) $admin->getAttribute('name'), Format::dateLong(BendDate::now()), $reason));
+            } catch (\Throwable $e) {
+                AuditTrail::record('core', 'email_notice_failed', 'Notice to {old} of the log-in given at a new address failed ('.$e::class.').', $user,
+                    personal: AuditTrail::contactEmailSlot($user, 'old', $old));
+            }
+        });
+    }
+
     public static function notAtConfirmedEmail(Contact $user): ?string
     {
         $confirmed = $user->getAttribute('confirmed_email');

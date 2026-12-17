@@ -58,9 +58,11 @@ class ContactLoginController extends Controller
                     $fail('Pick access groups from the list.');
                 }
             }],
-        ], ['login.required' => 'Pick a kind of log-in.', 'login.enum' => 'Pick one of the kinds of log-in shown.']);
+            'reinstate_reason' => ['nullable', 'string', 'max:200'],
+        ], ['login.required' => 'Pick a kind of log-in.', 'login.enum' => 'Pick one of the kinds of log-in shown.',
+            'reinstate_reason.max' => 'Keep the reason to 200 characters.']);
         if ($validator->fails()) {
-            $first = $validator->errors()->first('login') ?: $validator->errors()->first('groups');
+            $first = $validator->errors()->first('login') ?: $validator->errors()->first('groups') ?: $validator->errors()->first('reinstate_reason');
 
             return $this->panelOr($request, $contact, $first, fn () => throw new ValidationException($validator));
         }
@@ -70,13 +72,16 @@ class ContactLoginController extends Controller
             if ($new === LoginKind::None) {
                 return $this->panelOr($request, $contact, null, fn () => redirect()->route('register.contacts.show', $contact->id));
             }
-            if (($refusal = InviteUser::notAtConfirmedEmail($contact)) !== null) {
+            // Elsewhere than the address they last confirmed only with a typed reason (#319, #344).
+            $refusal = InviteUser::notAtConfirmedEmail($contact);
+            $reason = $refusal === null ? null : trim((string) ($validator->validated()['reinstate_reason'] ?? ''));
+            if ($refusal !== null && $reason === '') {
                 return $this->panelOr($request, $contact, $refusal, fn () => throw ValidationException::withMessages(['login' => $refusal]));
             }
             $keys = (array) ($validator->validated()['groups'] ?? []);
             $groups = AccessGroup::current()->whereIn('key', $keys)->orderBy('name')->get()->all();
 
-            return $this->giveLogin($request, $contact, $new, $groups, $invite);
+            return $this->giveLogin($request, $contact, $new, $groups, $invite, $reason);
         }
         // Groups go with a new log-in only; once it exists they are changed on the access group pages.
         if (($validator->validated()['groups'] ?? []) !== []) {
@@ -214,11 +219,11 @@ class ContactLoginController extends Controller
      *
      * @param  list<AccessGroup>  $groups
      */
-    private function giveLogin(Request $request, Contact $contact, LoginKind $kind, array $groups, InviteUser $invite): View|RedirectResponse
+    private function giveLogin(Request $request, Contact $contact, LoginKind $kind, array $groups, InviteUser $invite, ?string $reason): View|RedirectResponse
     {
         $inviter = $request->user();
         try {
-            $user = $this->newLogin($contact, $kind, $groups, $invite, $inviter);
+            $user = $this->newLogin($contact, $kind, $groups, $invite, $inviter, $reason);
         } catch (\DomainException $e) {
             // An access group refused the person, for example a system admin in a group that only reads (#158).
             return $this->panelOr($request, $contact, $e->getMessage(), fn () => throw ValidationException::withMessages(['login' => $e->getMessage()]));
@@ -237,9 +242,9 @@ class ContactLoginController extends Controller
      *
      * @param  list<AccessGroup>  $groups
      */
-    private function newLogin(Contact $contact, LoginKind $kind, array $groups, InviteUser $invite, Contact $inviter): Contact
+    private function newLogin(Contact $contact, LoginKind $kind, array $groups, InviteUser $invite, Contact $inviter, ?string $reason): Contact
     {
-        return DB::transaction(function () use ($contact, $kind, $groups, $invite, $inviter) {
+        return DB::transaction(function () use ($contact, $kind, $groups, $invite, $inviter, $reason) {
             $fresh = Contact::current()->lockForUpdate()->findOrFail($contact->id);
             if ($fresh->hasLogin()) {
                 throw ValidationException::withMessages(['login' => "{$fresh->name} already has a log-in."]);
@@ -248,7 +253,7 @@ class ContactLoginController extends Controller
             abort_if($fresh->isRemovalWaiting(), 422, Contact::REMOVAL_WAITING);
             $fresh->email = Str::lower(trim((string) $fresh->email));
 
-            return $invite->giveLogin($fresh, $inviter, $kind, $groups);
+            return $invite->giveLogin($fresh, $inviter, $kind, $groups, $reason);
         }, 3);
     }
 
