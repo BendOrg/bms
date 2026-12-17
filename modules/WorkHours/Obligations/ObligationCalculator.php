@@ -55,8 +55,8 @@ final class ObligationCalculator
      * The figures of owed(), the hours as Hours.
      *
      * A mover's hours on each lot are rounded on their own, so the lots could differ from their
-     * total by a hundredth; the lot of their latest stay takes the difference, and the lots add
-     * up to the total exactly (#288, ruled 17 Dec 2026).
+     * total by a hundredth; one lot takes the difference (settle(): the lot of their latest stay,
+     * unless that would show nothing or less), and the lots add up to the total exactly (#288, #329).
      *
      * @return array{Hours, int, list<Note>}
      */
@@ -67,21 +67,58 @@ final class ObligationCalculator
 
         if ($lotId !== null && $days > 0) {
             $lots = $this->owingLots($f, $personId);
-            if (count($lots) > 1 && array_key_last($lots) === $lotId) {
+            if (count($lots) > 1 && array_key_exists($lotId, $lots)) {
                 $all = 0;
-                $others = Hours::zero();
-                foreach (array_keys($lots) as $other) {
-                    $otherUnits = $this->owing($f, $personId, $other)[0];
-                    $all += $otherUnits;
-                    if ($other !== $lotId) {
-                        $others = $others->plus($this->unitsToHours($f, $otherUnits));
-                    }
+                $parts = [];
+                foreach (array_keys($lots) as $lot) {
+                    $lotUnits = $lot === $lotId ? $units : $this->owing($f, $personId, $lot)[0];
+                    $all += $lotUnits;
+                    $parts[$lot] = $this->unitsToHours($f, $lotUnits);
                 }
-                $hours = $this->unitsToHours($f, $all)->minus($others);
+                $hours = $this->settle($parts, $this->unitsToHours($f, $all))[$lotId];
             }
         }
 
         return [$hours, $days, $notes];
+    }
+
+    /**
+     * Parts of a mover's figure, one per lot in the order of owingLots(), each rounded on its own,
+     * with the difference from the total (a hundredth or so) put on one of them, so they add up
+     * to the total exactly (#288).
+     *
+     * The lot of the latest stay takes it (#288, ruled 17 Dec 2026), unless its part is nothing
+     * (a full exemption there) or would go below zero; then the next-latest lot whose part is above
+     * nothing and stays at zero or above takes it, and failing that the largest part (#329). No lot
+     * shows a negative figure.
+     *
+     * @param  array<int, Hours>  $parts  lot id => part, the lot of the latest stay last
+     * @return array<int, Hours>
+     */
+    private function settle(array $parts, Hours $total): array
+    {
+        $difference = $total->minus(Hours::sum($parts));
+        if ($difference->isZero()) {
+            return $parts;
+        }
+        $taker = null;
+        foreach (array_reverse(array_keys($parts), true) as $lot) {
+            $settled = $parts[$lot]->plus($difference);
+            if ($parts[$lot]->isPositive() && ($settled->isPositive() || $settled->isZero())) {
+                $taker = $lot;
+                break;
+            }
+        }
+        if ($taker === null) {
+            foreach (array_reverse(array_keys($parts)) as $lot) {
+                if ($taker === null || $parts[$lot]->greaterThan($parts[$taker])) {
+                    $taker = $lot;
+                }
+            }
+        }
+        $parts[$taker] = $parts[$taker]->plus($difference);
+
+        return $parts;
     }
 
     /** Owing days less exempt days, in hundredths of a day, as hours of the period (rounded once). */
@@ -548,8 +585,8 @@ final class ObligationCalculator
 
     /**
      * A mover's done hours on one lot, in proportion to the hours they owe there. Each lot's share is
-     * rounded on its own, and the lot of their latest stay in an owing role takes the leftover
-     * hundredth, as for the hours owed, so the lots add up to the done total exactly (#288).
+     * rounded on its own, and one lot takes the leftover hundredth as for the hours owed (settle()),
+     * so the lots add up to the done total exactly (#288, #329).
      */
     private function doneOnLot(PeriodFacts $f, int $personId, int $lotId, Hours $onLot, Hours $overall): Hours
     {
@@ -558,25 +595,23 @@ final class ObligationCalculator
             return $done;
         }
         $lots = $this->owingLots($f, $personId);
-        if (array_key_last($lots) !== $lotId) {
+        if (! array_key_exists($lotId, $lots)) {
             return $done->share($onLot->hundredths, $overall->hundredths);
         }
-        $left = $done;
-        $owedElsewhere = Hours::zero();
-        foreach (array_keys($lots) as $other) {
-            if ($other !== $lotId) {
-                $owedThere = $this->owe($f, $personId, $other)[0];
-                $owedElsewhere = $owedElsewhere->plus($owedThere);
-                $left = $left->minus($done->share($owedThere->hundredths, $overall->hundredths));
-            }
+        $parts = [];
+        $owedOnLots = Hours::zero();
+        foreach (array_keys($lots) as $lot) {
+            $owedThere = $lot === $lotId ? $onLot : $this->owe($f, $personId, $lot)[0];
+            $owedOnLots = $owedOnLots->plus($owedThere);
+            $parts[$lot] = $done->share($owedThere->hundredths, $overall->hundredths);
         }
         // Only when the lots' owed hours make up the total; stays overlapping on two lots, which the
         // register should not hold, keep the plain share.
-        if ($owedElsewhere->plus($onLot)->hundredths !== $overall->hundredths) {
-            return $done->share($onLot->hundredths, $overall->hundredths);
+        if ($owedOnLots->hundredths !== $overall->hundredths) {
+            return $parts[$lotId];
         }
 
-        return $left;
+        return $this->settle($parts, $done)[$lotId];
     }
 
     /**

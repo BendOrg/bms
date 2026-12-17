@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Modules\Core\Settings\PolicySettings;
+use Modules\WorkHours\Obligations\BilledPeriods;
 use Modules\WorkHours\Obligations\ObligationCalculator;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodFactsReader;
@@ -50,18 +51,20 @@ class ReportController extends Controller
         ]);
     }
 
-    public function summary(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings): View
+    public function summary(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, BilledPeriods $billed): View
     {
         Gate::authorize('view-wh-reports');
         $period = $calendar->fromKey($start);
         $rules = WorkHoursRules::forPeriod($period, $settings);
-        $overview = (new ObligationCalculator($rules))->overview($reader->read($period, $calendar));
+        $calculator = new ObligationCalculator($rules);
+        $overview = $calculator->overview($reader->read($period, $calendar));
 
         return view('workhours::reports.summary', [
             'period' => $period,
             'settingsInForce' => SettingsInForce::for($rules),
             'billingOn' => $rules->billingOn,
             'totals' => $overview->totals(),
+            'billed' => $billed->figures($period, fn (): array => $calculator->shortfall($overview)),
             'lotsShort' => count(array_filter($overview->lots, fn ($line) => $line->short > 0)),
             'groups' => HoursByGroup::for($period),
         ]);

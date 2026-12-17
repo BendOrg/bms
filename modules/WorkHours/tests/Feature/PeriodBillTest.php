@@ -1,7 +1,10 @@
 <?php
 
 use Carbon\CarbonImmutable;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
@@ -13,6 +16,8 @@ use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Models\PeriodBill;
 use Modules\WorkHours\Models\PeriodBillLine;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Obligations\BilledPeriods;
+use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Tasks\TaskStatus;
 use Tests\Support\WorkHoursRulesFixture;
 
@@ -184,4 +189,100 @@ it('refuses to change the recipient stamped on a billed line (#191)', function (
 
     $line->payer_contact_id = Contact::factory()->create()->id;
     expect(fn () => $line->save())->toThrow(LogicException::class);
+});
+
+it('keeps one current mark per period in the database, and lets a withdrawn period be marked again (#330)', function () {
+    pbRegister();
+    $first = pbBill();
+
+    $second = new PeriodBill;
+    $second->period_start = '2026-07-01';
+    $second->period_end = '2026-12-31';
+    $second->hours = 0;
+    $second->amount = 0;
+    $second->billed_by = $first->billed_by;
+    expect(fn () => DB::transaction(fn () => $second->save()))->toThrow(UniqueConstraintViolationException::class);
+
+    $first->withdraw('Invoices entered again');
+    $again = pbBill();
+
+    expect($again->id)->not->toBe($first->id)
+        ->and(PeriodBill::query()->where('period_start', '2026-07-01')->count())->toBe(2);
+});
+
+it('answers a second mark that slips past the check with a clear message, not an error page (#330)', function () {
+    pbRegister();
+    $treasurer = pbTreasurer();
+    // Another click marks the period between this one's check and its insert.
+    $raced = false;
+    PeriodBill::creating(function (PeriodBill $bill) use (&$raced) {
+        if (! $raced) {
+            $raced = true;
+            $other = new PeriodBill;
+            $other->period_start = $bill->period_start;
+            $other->period_end = $bill->period_end;
+            $other->hours = 0;
+            $other->amount = 0;
+            $other->billed_by = $bill->billed_by;
+            $other->save();
+        }
+    });
+
+    $this->actingAs($treasurer)->post('/work-hours/periods/2026-07-01/bill')
+        ->assertSessionHasErrors(['bill' => 'This period is already marked billed.']);
+    // The raced mark is undone with this one here, as both run in the test's transaction; on the
+    // site it is the other click's own, committed mark.
+    expect(PeriodBillLine::query()->count())->toBe(0);
+});
+
+it('does not flag a billed period as changed when only the payer\'s name changed (#331)', function () {
+    pbRegister();
+    pbBill();
+    $olive = Contact::query()->where('first_name', 'Olive')->sole();
+    $olive->last_name = 'Newname';
+    $olive->save();
+
+    $this->actingAs(pbTreasurer())->get('/work-hours/periods/2026-07-01/shortfall')->assertOk()
+        ->assertSee('Olive Newname')
+        ->assertDontSee('The figures have changed since the period was billed');
+});
+
+it('shows the changed-since-billing notice on the overview, the GM summary and My hours of the lots that changed (#202)', function () {
+    $tess = pbRegister();
+    pbBill();
+    $notice = 'The figures have changed since the period was billed';
+    $treasurer = pbTreasurer();
+    $this->actingAs($treasurer)->get('/work-hours/periods/2026-07-01')->assertOk()->assertDontSee($notice);
+    $this->actingAs($treasurer)->get('/work-hours/periods/2026-07-01/summary')->assertOk()->assertDontSee($notice);
+
+    // A back-dated register change after billing: a second tenant on a new lot.
+    $lot = Lot::factory()->create(['lot_no' => '4']);
+    $household = Household::factory()->create(['lot_id' => $lot->id]);
+    $late = Contact::factory()->inGroup('residents')->create(['first_name' => 'Lara', 'last_name' => 'Late']);
+    $owner = Contact::factory()->create(['first_name' => 'Ozzie', 'last_name' => 'Owner']);
+    Occupancy::factory()->create(['contact_id' => $late->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $owner->id, 'owned_from' => '2010-01-01', 'receives_invoice' => true]);
+
+    $this->actingAs($treasurer)->get('/work-hours/periods/2026-07-01')->assertOk()->assertSee($notice)->assertSee('$1,000.00');
+    $this->actingAs($treasurer)->get('/work-hours/periods/2026-07-01/summary')->assertOk()->assertSee($notice);
+    $this->actingAs($late)->get('/work-hours?period=2026-07-01')->assertOk()
+        ->assertSee('its figures here have changed since, so they may differ from the invoice');
+    // Lot 3's lines are as billed.
+    $this->actingAs($tess)->get('/work-hours?period=2026-07-01')->assertOk()
+        ->assertDontSee('its figures here have changed since');
+});
+
+it('works out the lines only once the period is locked and found unbilled (#202)', function () {
+    pbRegister();
+    $treasurer = pbTreasurer();
+    pbBill($treasurer);
+    $period = app(PeriodCalendar::class)->fromKey('2026-07-01');
+    $workedOut = false;
+
+    expect(fn () => app(BilledPeriods::class)->mark($treasurer, $period, function () use (&$workedOut): array {
+        $workedOut = true;
+
+        return [];
+    }, true))->toThrow(ValidationException::class, 'This period is already marked billed.');
+    expect($workedOut)->toBeFalse();
 });
