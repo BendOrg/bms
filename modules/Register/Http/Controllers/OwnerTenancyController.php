@@ -139,7 +139,9 @@ class OwnerTenancyController extends Controller
 
         try {
             $occupancy = DB::transaction(function () use ($email, $lot, $owner, $household, $moveIn, $data) {
-                // Two owners posting the same new email at once: the second waits here, then finds the first's contact.
+                // The lot is locked first, so a double click waits here and then finds the contact the first
+                // request added: a lock on contacts with the email locks nothing while there are none (#193).
+                Lot::query()->lockForUpdate()->findOrFail($lot->id);
                 Contact::query()->where('email', $email)->lockForUpdate()->get();
                 $person = $this->lookup->findByEmail($email);
                 if ($person === false || ($person !== null && $this->lookup->refused($person, $lot, $household))) {

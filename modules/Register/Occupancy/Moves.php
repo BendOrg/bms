@@ -42,12 +42,15 @@ class Moves
         $today = $this->today();
 
         return DB::transaction(function () use ($data, $household, $moveOutElsewhere, $today) {
-            // One move-in per household at a time, so two at once cannot both take the bill tick.
-            Household::query()->lockForUpdate()->find($household->id);
+            // One move-in per household at a time, so two at once cannot both take the bill tick. Read again
+            // under the lock, so a household withdrawn a moment ago takes nobody in (#193).
+            Household::current()->lockForUpdate()->findOrFail($household->id);
             $leftFrom = collect();
             $raised = false;
             if (! empty($data['contact_id'])) {
-                $person = Contact::current()->people()->findOrFail($data['contact_id']);
+                // The person is locked too: their stays in other households are checked below, and a
+                // second move-in of them elsewhere waits here (#193).
+                $person = Contact::current()->people()->lockForUpdate()->findOrFail($data['contact_id']);
                 $alreadyHere = Occupancy::current()
                     ->where('contact_id', $person->id)
                     ->where('household_id', $household->id)

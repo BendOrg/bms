@@ -32,6 +32,9 @@ class Ownerships
     public function record(Lot $lot, array $data): LotOwner
     {
         return DB::transaction(function () use ($data, $lot) {
+            // The lot is locked first: for its first owner the set read below is empty and locks nothing,
+            // so without it a double click would add the same owner twice (#193).
+            Lot::query()->lockForUpdate()->findOrFail($lot->id);
             $open = LotOwner::current()->where('lot_id', $lot->id)
                 ->notEndedBy($data['owned_from'])
                 ->lockForUpdate()->get();

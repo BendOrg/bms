@@ -72,6 +72,9 @@ class Group extends Model
     public function makeConvenor(Contact $person): void
     {
         DB::transaction(function () use ($person) {
+            // The group is locked first: the person's memberships may be none, and a lock on none would
+            // let two requests both add a convenor's membership (#193).
+            self::current()->lockForUpdate()->findOrFail($this->id);
             $held = GroupMembership::current()->where('group_id', $this->id)->where('contact_id', $person->id)->lockForUpdate()->get();
             if ($held->contains(fn (GroupMembership $m) => $m->group_role === 'convenor')) {
                 return;
@@ -87,6 +90,7 @@ class Group extends Model
     public function standDownConvenor(Contact $person): void
     {
         DB::transaction(function () use ($person) {
+            self::current()->lockForUpdate()->findOrFail($this->id);
             $held = GroupMembership::current()->where('group_id', $this->id)->where('contact_id', $person->id)
                 ->where('group_role', 'convenor')->lockForUpdate()->get();
             if ($held->isEmpty()) {
