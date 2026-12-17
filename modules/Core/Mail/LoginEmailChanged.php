@@ -12,6 +12,8 @@ class LoginEmailChanged extends Mailable
     public function __construct(
         public string $name,
         public string $newEmail,
+        /** A system admin moved it (#313), rather than the person or an unused invitation being corrected. */
+        public bool $byAdmin = false,
     ) {}
 
     public function envelope(): Envelope

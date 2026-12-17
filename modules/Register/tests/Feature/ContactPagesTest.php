@@ -6,6 +6,7 @@ use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Mail\Invitation;
 use Modules\Core\Mail\LoginEmailChanged;
+use Modules\Core\Mail\LoginEmailNowHere;
 use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -535,6 +536,80 @@ it('refuses to move a log-in email once its password is set, whatever the level 
     expect($person->fresh()->first_name)->toBe('A');
     Mail::assertNothingSent();
 })->with(['finance-team', 'admin-team', 'auditors', 'residents', 'house-sitters']);
+
+it('lets a system admin move a log-in email after the password is set, with a reason (#313)', function () {
+    Mail::fake();
+    $admin = Contact::factory()->systemAdmin()->create();
+    $this->actingAs($admin);
+    $person = Contact::factory()->inGroup('residents')->create(['email' => 'theirs@example.test', 'password_set_at' => now()]);
+    DB::table('sessions')->insert(['id' => 'made-up-session', 'user_id' => $person->id, 'ip_address' => '10.0.0.1', 'payload' => '', 'last_activity' => time()]);
+    $form = ['first_name' => $person->first_name, 'last_name' => $person->last_name, 'email' => 'New@Example.test'];
+
+    // The page offers it, in place of the message for everyone else.
+    $this->get("/contacts/{$person->id}/edit")->assertOk()
+        ->assertSee('Reason for changing their log-in email')->assertDontSee('they change their email on My details');
+
+    // A reason is required.
+    foreach (['', '   '] as $blank) {
+        $this->patch("/contacts/{$person->id}/edit", $form + ['email_reason' => $blank])
+            ->assertSessionHasErrors(['email_reason' => 'Give a reason for changing their log-in email.']);
+    }
+    $this->patch("/contacts/{$person->id}/edit", $form)->assertSessionHasErrors('email_reason');
+    expect($person->fresh()->email)->toBe('theirs@example.test');
+    Mail::assertNothingSent();
+
+    // The same checks as everywhere: another log-in's address is refused.
+    Contact::factory()->create(['email' => 'used@example.test']);
+    $this->patch("/contacts/{$person->id}/edit", ['email' => 'used@example.test', 'email_reason' => 'Asked by phone'] + $form)
+        ->assertSessionHasErrors('email');
+    expect($person->fresh()->email)->toBe('theirs@example.test');
+
+    $this->patch("/contacts/{$person->id}/edit", $form + ['email_reason' => 'Asked at the {ip} office'])
+        ->assertSessionHasNoErrors()->assertRedirect("/contacts/{$person->id}");
+
+    // At once, nothing to click; audited with the reason; both addresses told; their sessions ended.
+    expect($person->fresh()->email)->toBe('new@example.test')->and($person->fresh()->login_email)->toBe('new@example.test');
+    $entry = AuditEntry::where('action', 'email_change')->where('subject_id', $person->id)->sole();
+    expect($entry->user_id)->toBe($admin->id)
+        ->and($entry->after_values['reason'])->toBe('{reason}')
+        ->and(DB::table('audit_personal')->where('audit_entry_id', $entry->id)->where('slot', 'reason')->value('value'))->toBe('Asked at the (ip) office');
+    Mail::assertSent(LoginEmailChanged::class, fn ($m) => $m->hasTo('theirs@example.test') && $m->newEmail === 'new@example.test' && $m->byAdmin);
+    Mail::assertSent(LoginEmailNowHere::class, fn ($m) => $m->hasTo('new@example.test'));
+    Mail::assertSent(LoginEmailChanged::class, 1);
+    Mail::assertSent(LoginEmailNowHere::class, 1);
+    Mail::assertNotSent(Invitation::class);
+    expect(DB::table('sessions')->where('user_id', $person->id)->count())->toBe(0);
+});
+
+it('never lets a system admin move their own log-in email on the contact page (#313)', function () {
+    Mail::fake();
+    $admin = Contact::factory()->systemAdmin()->create(['email' => 'mine@example.test', 'password_set_at' => now()]);
+    $this->actingAs($admin);
+
+    $this->get("/contacts/{$admin->id}/edit")->assertOk()
+        ->assertSee('You change your own log-in email on My details.')->assertDontSee('Reason for changing their log-in email');
+    $this->patch("/contacts/{$admin->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => 'other@example.test', 'email_reason' => 'Mine'])
+        ->assertSessionHasErrors(['email' => 'You change your own log-in email on My details.']);
+
+    expect($admin->fresh()->email)->toBe('mine@example.test')
+        ->and(AuditEntry::where('action', 'email_change')->count())->toBe(0);
+    Mail::assertNothingSent();
+});
+
+it('shows everyone but a system admin the My details message, and ignores a reason they send (#313)', function () {
+    Mail::fake();
+    contactStaff();
+    $person = Contact::factory()->inGroup('residents')->create(['email' => 'theirs@example.test', 'password_set_at' => now()]);
+
+    $this->get("/contacts/{$person->id}/edit")->assertOk()
+        ->assertSee('They have already set a password; they change their email on My details.')
+        ->assertDontSee('Reason for changing their log-in email');
+    $this->patch("/contacts/{$person->id}/edit", ['first_name' => 'A', 'last_name' => 'B', 'email' => 'taken-over@example.test', 'email_reason' => 'Because'])
+        ->assertSessionHasErrors(['email' => 'They have already set a password; they change their email on My details.']);
+
+    expect($person->fresh()->email)->toBe('theirs@example.test');
+    Mail::assertNothingSent();
+});
 
 it('moves an unused invitation with the contact email, at any level, and tells the old address', function (string $level) {
     Mail::fake();
