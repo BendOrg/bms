@@ -519,6 +519,82 @@ it('spends the spare hours of an exempt owner of a vacant lot once (#197)', func
         ->and([$t['owed'], $t['done'], $t['short']])->toBe([48.0, 44.0, 4.0]);
 });
 
+it('covers a housemate first from spare hours that cannot go to a vacant lot, then from the owner\'s (#328)', function () {
+    // A (1) done 40 owns vacant lot 10, B (2) done 8, C (3) done 30; 24 owed each. B's 16 short
+    // take C's 6 first, then 10 of A's 16; A's other 6 go to lot 10.
+    $f = FactsBuilder::halfYear()->person(1)->person(2)->person(3)
+        ->stay(1, 20, 'owner', '2020-01-01')
+        ->stay(2, 20, 'owner', '2020-01-01')
+        ->stay(3, 20, 'owner', '2020-01-01')
+        ->owner(20, 1, '2020-01-01')
+        ->lot(10)->owner(10, 1, '2020-01-01')
+        ->done(1, 40)->done(2, 8)->done(3, 30)->build();
+
+    $o = ovCalculator(['householdOffset' => true])->overview($f);
+
+    expect(ovLot($o, 20)->short)->toBe(0.0)
+        ->and([ovLot($o, 10)->owed, ovLot($o, 10)->done, ovLot($o, 10)->short])->toBe([24.0, 6.0, 18.0]);
+});
+
+it('lends between housemates as before when nobody owns a vacant lot (#328)', function () {
+    $f = FactsBuilder::halfYear()->person(1)->person(2)->person(3)
+        ->stay(1, 20, 'owner', '2020-01-01')
+        ->stay(2, 20, 'owner', '2020-01-01')
+        ->stay(3, 20, 'owner', '2020-01-01')
+        ->owner(20, 1, '2020-01-01')
+        ->done(1, 40)->done(2, 8)->done(3, 30)->build();
+
+    $o = ovCalculator(['householdOffset' => true])->overview($f);
+    $t = $o->totals();
+
+    expect([ovLot($o, 20)->owed, ovLot($o, 20)->done, ovLot($o, 20)->short])->toBe([72.0, 78.0, 0.0])
+        ->and([$t['owed'], $t['done'], $t['short']])->toBe([72.0, 78.0, 0.0]);
+});
+
+it('lends from two owners of vacant lots in one household so the most goes to their lots (#328)', function (float $doneD, array $lot10, array $lot11) {
+    // A (1) owns vacant lot 10 and D (4) vacant lot 11; B (2) is 16 short, C (3) has 6 spare.
+    $f = FactsBuilder::halfYear()->person(1)->person(2)->person(3)->person(4)
+        ->stay(1, 20, 'owner', '2020-01-01')
+        ->stay(2, 20, 'owner', '2020-01-01')
+        ->stay(3, 20, 'owner', '2020-01-01')
+        ->stay(4, 20, 'owner', '2020-01-01')
+        ->owner(20, 1, '2020-01-01')
+        ->lot(10)->owner(10, 1, '2020-01-01')
+        ->lot(11)->owner(11, 4, '2020-01-01')
+        ->done(1, 40)->done(2, 8)->done(3, 30)->done(4, $doneD)->build();
+
+    $o = ovCalculator(['householdOffset' => true])->overview($f);
+
+    expect(ovLot($o, 20)->short)->toBe(0.0)
+        ->and([ovLot($o, 10)->done, ovLot($o, 10)->short])->toBe($lot10)
+        ->and([ovLot($o, 11)->done, ovLot($o, 11)->short])->toBe($lot11);
+})->with([
+    // D's 36 spare cover lot 11's 24, so D's other 12 lend with C's 6: C 5.33, D 10.67; A lends nothing.
+    'one owner\'s lot already covered' => [60.0, [16.0, 8.0], [24.0, 0.0]],
+    // D's 6 spare can all go to lot 11: C's 6 first, then 10 from A (7.27) and D (2.73) by their spare.
+    'both owners short on their lots' => [30.0, [8.73, 15.27], [3.27, 20.73]],
+]);
+
+it('lends exactly what covered a housemate, the leftover hundredth to the last lender (#328)', function () {
+    // Person 2 is 1.00 short; persons 1, 3 and 4 each have 2 spare and own a vacant lot.
+    $f = FactsBuilder::halfYear()->person(1)->person(2)->person(3)->person(4)
+        ->stay(1, 20, 'owner', '2020-01-01')
+        ->stay(2, 20, 'owner', '2020-01-01')
+        ->stay(3, 20, 'owner', '2020-01-01')
+        ->stay(4, 20, 'owner', '2020-01-01')
+        ->owner(20, 1, '2020-01-01')
+        ->lot(11)->owner(11, 1, '2020-01-01')
+        ->lot(13)->owner(13, 3, '2020-01-01')
+        ->lot(14)->owner(14, 4, '2020-01-01')
+        ->done(1, 26)->done(2, 23)->done(3, 26)->done(4, 26)->build();
+
+    $o = ovCalculator(['householdOffset' => true])->overview($f);
+    $vacantDone = array_map(fn (int $lot): float => ovLot($o, $lot)->done, [11, 13, 14]);
+
+    expect($vacantDone)->toBe([1.67, 1.67, 1.66])
+        ->and(round(array_sum($vacantDone), 2))->toBe(5.0);
+});
+
 it('counts the hours of someone who owes nothing on one lot only when they moved (#197)', function () {
     $f = FactsBuilder::halfYear()->person(1)->person(2)->person(3)
         ->stay(1, 20, 'house_sitter', '2020-01-01', '2026-09-30')
