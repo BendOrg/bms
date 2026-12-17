@@ -32,7 +32,11 @@ class SetPasswordController extends Controller
     {
         TurnstileNotConfigured::check();
 
-        return view('core::auth.set-password', ['token' => $token, 'email' => is_string($request->query('email')) ? $request->query('email') : '']);
+        return view('core::auth.set-password', [
+            'token' => $token,
+            'email' => is_string($request->query('email')) ? $request->query('email') : '',
+            'minLength' => SecurityConfig::int('password_min_length'),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse

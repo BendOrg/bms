@@ -21,36 +21,33 @@ final class Format
      *
      * @return ($value is null ? null : string)
      */
-    public static function date(?CarbonInterface $value): ?string
+    /** A day; $none stands in for no date (an open end: "now"). */
+    public static function date(?CarbonInterface $value, ?string $none = null): ?string
     {
-        return $value?->format('j M Y');
+        return $value?->format('j M Y') ?? $none;
     }
 
-    /**
-     * A date in a sentence: 3 March 2027.
-     *
-     * @return ($value is null ? null : string)
-     */
-    public static function dateLong(?CarbonInterface $value): ?string
+    public static function dateLong(?CarbonInterface $value, ?string $none = null): ?string
     {
-        return $value?->format('j F Y');
+        return $value?->format('j F Y') ?? $none;
     }
 
-    /**
-     * A moment, in the site's time zone: 3 Mar 2027, 2:15 pm.
-     *
-     * @return ($value is null ? null : string)
-     */
+    /** The day of a moment (a timestamp), as it is in Bend. */
+    public static function localDate(?\DateTimeInterface $value): ?string
+    {
+        return $value === null ? null : self::date(BendDate::local($value));
+    }
+
+    public static function localDateLong(?\DateTimeInterface $value): ?string
+    {
+        return $value === null ? null : self::dateLong(BendDate::local($value));
+    }
+
     public static function dateTime(?CarbonInterface $value): ?string
     {
         return $value?->timezone(BendDate::TIMEZONE)->format('j M Y, g:i a');
     }
 
-    /**
-     * A number with up to two decimals and no trailing zeros or separators: 2, 2.5, 2.25, 1234.5.
-     *
-     * @return ($value is null ? null : string)
-     */
     public static function number(Hours|Money|float|null $value): ?string
     {
         return $value === null ? null : rtrim(rtrim(number_format(self::float($value), 2, '.', ''), '0'), '.');

@@ -156,6 +156,26 @@ class Occupancy extends Model
         return $this->withdrawn_at === null && $this->moved_out === null && ! $this->isStay();
     }
 
+    /** Moved out by the given day (Y-m-d): the move-out day is the first day not lived here. */
+    public function hasMovedOutBy(string $day): bool
+    {
+        $out = $this->getAttribute('moved_out');
+
+        return $out !== null && $out->toDateString() <= $day;
+    }
+
+    /** Moves in after the given day (Y-m-d): entered ahead of the move. */
+    public function movesInAfter(string $day): bool
+    {
+        return $this->getAttribute('moved_in')->toDateString() > $day;
+    }
+
+    /** Lives here on the given day (Y-m-d), as livingOn() asks the database. */
+    public function isLivingOn(string $day): bool
+    {
+        return ! $this->movesInAfter($day) && ! $this->hasMovedOutBy($day);
+    }
+
     /** The household's bills go to this resident: the tick is cleared on the others, each change audited. */
     public static function moveBillsTickTo(self $occupancy): void
     {

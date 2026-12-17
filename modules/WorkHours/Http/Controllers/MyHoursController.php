@@ -7,6 +7,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
+use Modules\Core\Pages\Format;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Values\Hours;
 use Modules\WorkHours\Board\JobState;
@@ -58,16 +59,22 @@ class MyHoursController extends Controller
         if ($left > 0 && ! $viewer->isLeavingUser()) {
             $open = BoardJob::query()->live()->where('state', JobState::Open)->get();
             if ($open->isNotEmpty()) {
-                $jobs = ['count' => $open->count(), 'hours' => Hours::sum($open->map(fn (BoardJob $job): Hours => Hours::fromFloat((float) $job->est_hours)))->toFloat()];
+                $hours = Hours::sum($open->map(fn (BoardJob $job): Hours => Hours::fromFloat((float) $job->est_hours)))->toFloat();
+                $jobs = ['count' => $open->count(), 'hours' => $hours, 'about' => $hours > 0 ? ', about '.Format::count($hours, 'hour') : ''];
             }
         }
 
         $next = $calendar->next($period);
 
+        $own = $person->id === $viewer->id;
+
         return view('workhours::my-hours', [
             'person' => $person,
             'viewer' => $viewer,
-            'heading' => $person->id === $viewer->id ? 'My hours' : $person->name.'’s hours',
+            'own' => $own,
+            // Looking at someone one cares for keeps them in the period links.
+            'whose' => $own ? '' : 'person='.$person->id.'&',
+            'heading' => $own ? 'My hours' : $person->name.'’s hours',
             // A leaving user sees only their own hours, so they get no switch.
             'caredFor' => $viewer->isLeavingUser() ? collect() : $viewer->caredFor(),
             'period' => $period,
@@ -76,6 +83,7 @@ class MyHoursController extends Controller
             'owed' => $owed,
             'done' => $done,
             'left' => $left,
+            'percent' => $owed->hours > 0 ? min(100, (int) round($done / $owed->hours * 100)) : 100,
             'entries' => $entries,
             'enteredBy' => $enteredBy,
             'jobs' => $jobs,
@@ -83,7 +91,7 @@ class MyHoursController extends Controller
             'billed' => $billed->figures($period, fn (): array => $calculator->shortfall($calculator->overview($facts))),
             'billedLots' => $this->lotsOf($facts, $person->id),
             // The viewer's own households only; not shown when looking at someone one cares for.
-            'households' => $person->id === $viewer->id ? $householdHours->fromFacts($rules, $facts, $viewer, ownOnly: true) : [],
+            'households' => $own ? $householdHours->fromFacts($rules, $facts, $viewer, ownOnly: true) : [],
         ]);
     }
 

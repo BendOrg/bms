@@ -1,10 +1,5 @@
 {{-- One task. $row is 'task' (in its project's list) or 'review' (in "Not yet approved"); htmx swaps the row in place.
-     The list passes $canManage, worked out once per group; the htmx single-row response asks the gate. --}}
-@php
-    $group = $task->project->group;
-    $manage = ($canManage ?? auth()->user()->can('manage-group-tasks', $group)) && $task->status === \Modules\WorkHours\Tasks\TaskStatus::Listed && $task->withdrawn_at === null;
-    $own = $task->added_by === auth()->id();
-@endphp
+     The list passes $canManage, worked out once per group; TaskRowComposer works out $manage, $own and $state. --}}
 <tr id="{{ $row }}-{{ $task->id }}">
     @if ($row === 'review')
         <td>{{ $group->label() }} › {{ $task->project->name }}</td>
@@ -14,14 +9,14 @@
         @if ($task->scope)<span class="block text-muted">{{ $task->scope }}</span>@endif
     </td>
     <td>
-        @if ($task->withdrawn_at !== null)
+        @if ($state === 'withdrawn')
             <x-badge kind="muted">Withdrawn</x-badge>
-        @elseif ($task->status === \Modules\WorkHours\Tasks\TaskStatus::Declined)
+        @elseif ($state === 'declined')
             <x-badge kind="muted">Declined</x-badge>
             @if ($task->note)<span class="block text-muted">{{ $task->note }}</span>@endif
-        @elseif ($task->status === \Modules\WorkHours\Tasks\TaskStatus::Closed)
+        @elseif ($state === 'closed')
             <x-badge kind="muted">Closed</x-badge>
-        @elseif ($task->approved_at === null)
+        @elseif ($state === 'new')
             <x-badge kind="warn">New</x-badge>
         @else
             <x-badge kind="signed">Approved</x-badge>

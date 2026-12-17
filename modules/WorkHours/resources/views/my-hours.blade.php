@@ -3,12 +3,6 @@
 @section('content')
     <x-page-heading>{{ $heading }}</x-page-heading>
 
-        @php
-            $own = $person->id === $viewer->id;
-            $whose = $own ? '' : 'person='.$person->id.'&';
-            $percent = $owed->hours > 0 ? min(100, (int) round($done / $owed->hours * 100)) : 100;
-        @endphp
-
         @if ($caredFor->isNotEmpty())
             {{-- A carer switches between their own hours and those of each person they look after. --}}
             <nav aria-label="Whose hours" class="mb-4 flex flex-wrap gap-2 text-sm">
@@ -41,7 +35,7 @@
             {{-- A native progress bar, drawn with Tailwind only: no style attribute, for the coming CSP (#213). --}}
             <progress value="{{ $percent }}" max="100" aria-label="Hours done" class="my-3 block h-3 w-full appearance-none overflow-hidden rounded-full bg-surface-muted text-progress [&::-moz-progress-bar]:bg-progress [&::-webkit-progress-bar]:bg-surface-muted [&::-webkit-progress-value]:bg-progress">{{ $percent }}%</progress>
             @if ($left > 0)
-                <p class="font-semibold">{{ \Modules\Core\Pages\Format::count($left, 'hour') }} to go</p>
+                <p class="font-semibold">@count($left, 'hour') to go</p>
             @elseif ($owed->hours > 0)
                 <p class="font-semibold">Done for this period.</p>
             @else
@@ -50,14 +44,14 @@
             @if ($owed->notes !== [])
                 <x-help as="ul" class="mt-3 list-disc pl-5">
                     @foreach ($owed->notes as $note)
-                        <li>{{ ucfirst(\Modules\WorkHours\Obligations\ObligationWords::note($note)) }}</li>
+                        <li>{{ ucfirst($note->words()) }}</li>
                     @endforeach
                 </x-help>
             @endif
         </x-card>
 
         @if ($jobs !== null)
-            <x-flash>{{ \Modules\Core\Pages\Format::count($jobs['count'], 'job') }} on the job board{{ $jobs['hours'] > 0 ? ', about '.\Modules\Core\Pages\Format::count($jobs['hours'], 'hour') : '' }}. Have a look if any suit you. <a href="{{ route('wh.board.index', [], false) }}">Open the job board</a></x-flash>
+            <x-flash>@count($jobs['count'], 'job') on the job board{{ $jobs['about'] }}. Have a look if any suit you. <a href="{{ route('wh.board.index', [], false) }}">Open the job board</a></x-flash>
         @endif
 
         @if ($households !== [])
@@ -97,8 +91,7 @@
                 </thead>
                 <tbody>
                     @foreach ($entries as $entry)
-                        @php($declined = $entry->task->status === \Modules\WorkHours\Tasks\TaskStatus::Declined)
-                        <tr @class(['text-muted' => $entry->withdrawn_at !== null || $declined])>
+                        <tr @class(['text-muted' => $entry->withdrawn_at !== null || $entry->task->isDeclined()])>
                             <td class="whitespace-nowrap">@date($entry->work_date)</td>
                             <x-struck :when="$entry->withdrawn_at !== null">{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</x-struck>
                             <x-struck :when="$entry->withdrawn_at !== null" class="whitespace-nowrap">@hours($entry->hours)</x-struck>
@@ -106,7 +99,7 @@
                             <td>
                                 @if ($entry->withdrawn_at !== null)
                                     <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}
-                                @elseif ($declined)
+                                @elseif ($entry->task->isDeclined())
                                     <x-badge kind="warn">Task declined</x-badge> {{ $entry->task->note }}
                                 @endif
                                 @if ($entry->credit_contact_id !== $person->id)

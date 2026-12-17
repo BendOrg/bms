@@ -4,6 +4,9 @@ namespace Modules\Register\Pages;
 
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
+use Modules\Core\Pages\Format;
+use Modules\Register\Api\HouseholdRecord;
+use Modules\Register\Api\RegisterReader;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\HouseholdAgent;
@@ -31,6 +34,12 @@ final class HouseholdCard
     /** @var Collection<int, HouseholdAgent> agent records that apply from a later date, soonest first */
     public readonly Collection $agentFuture;
 
+    /** How many live here today. */
+    public readonly int $livingNow;
+
+    /** The household as other modules' page slots get it. */
+    public readonly HouseholdRecord $record;
+
     /**
      * @param  list<array<string, mixed>>  $owed  each policy the bill recipient owes a signature of, with whether the version in force is signed
      * @param  Collection<int, PolicySignature>  $recorded  the signatures recorded for the household, newest first
@@ -52,6 +61,8 @@ final class HouseholdCard
             ->sortBy(fn (Occupancy $o) => [$o->moved_out !== null && self::ymd($o->moved_out) <= $today ? 1 : 0, self::ymd($o->moved_in), $o->id])
             ->values();
         $this->agentNow = $household->agentOn($today);
+        $this->livingNow = $household->occupancies->filter(fn (Occupancy $o) => $o->isLivingOn($today))->count();
+        $this->record = RegisterReader::householdOf($household);
         $this->agentFuture = $household->agents->filter(fn (HouseholdAgent $a) => self::ymd($a->applies_from) > $today)->sortBy('applies_from');
     }
 
@@ -65,6 +76,12 @@ final class HouseholdCard
     public function mayWithdrawAgent(HouseholdAgent $record): bool
     {
         return $this->officer || in_array($record->id, $this->ownerWithdrawableAgents, true);
+    }
+
+    /** Names the managing agent record for a screen reader, in its withdraw control. */
+    public function agentRecordName(HouseholdAgent $record): string
+    {
+        return 'the managing agent record from '.Format::date($record->getAttribute('applies_from'));
     }
 
     public function withdrawAgentUrl(HouseholdAgent $record): string

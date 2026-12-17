@@ -44,13 +44,13 @@
                     <tr @class(['text-muted' => $withdrawn])>
                         <x-struck :when="$withdrawn">{{ $exemption->contact->name }}</x-struck>
                         <x-struck :when="$withdrawn" class="whitespace-nowrap">@date($exemption->from_date)</x-struck>
-                        <x-struck :when="$withdrawn" class="whitespace-nowrap">{{ \Modules\Core\Pages\Format::date($exemption->to_date) ?? 'Open-ended' }}</x-struck>
+                        <x-struck :when="$withdrawn" class="whitespace-nowrap">@date($exemption->to_date, 'Open-ended')</x-struck>
                         <x-struck :when="$withdrawn" class="tabular-nums">@number($exemption->share)</x-struck>
                         <x-struck :when="$withdrawn">{{ $exemption->decision_ref }}</x-struck>
                         <td>
                             @if ($withdrawn)
                                 <x-badge>Withdrawn</x-badge> {{ $exemption->withdrawal_reason }}
-                            @elseif (Gate::allows('manage-exemptions'))
+                            @elsecan('manage-exemptions')
                                 <form method="POST" action="{{ route('wh.exemptions.withdraw', $exemption->id, false) }}" class="flex items-end gap-1">
                                     @csrf
                                     {{-- :error="null": Several forms on this page send this field, one for each row: a refused one's error shows at the top of the page, not in every row (#215). --}}

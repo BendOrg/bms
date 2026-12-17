@@ -44,7 +44,7 @@
                                     <span class="text-muted">(counts for {{ $entry->creditTo->name }})</span>
                                 @endif
                             </td>
-                            <td>{{ \Modules\WorkHours\Entries\DoubleCheck::source($entry) }}</td>
+                            <td>{{ $entry->source() }}</td>
                             <td>{{ $entry->note }}</td>
                             <td>
                                 @if ($entry->double_kept_by !== null)

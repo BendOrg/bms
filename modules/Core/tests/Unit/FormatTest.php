@@ -43,3 +43,14 @@ it('offers the formats as Blade directives', function () {
     expect(Blade::render('@date($d)|@dateLong($d)|@datetime($d)|@date(null)|@hours(2.5)|@number(0.25)|@money(12)', ['d' => $day]))
         ->toBe('3 Mar 2027|3 March 2027|3 Mar 2027, 2:05 pm||2.5|0.25|$12.00');
 });
+
+it('writes an open end and the day of a moment in Bend', function () {
+    $utc = CarbonImmutable::parse('2027-03-03 20:00:00', 'UTC');
+
+    expect(Format::date(null, 'now'))->toBe('now')
+        ->and(Format::localDate($utc))->toBe('4 Mar 2027')
+        ->and(Format::localDateLong($utc))->toBe('4 March 2027')
+        ->and(Format::localDate(null))->toBeNull()
+        ->and(Blade::render("@date(null, 'now')|@localDate(\$m)|@localDateLong(\$m)|@count(2, 'hour')", ['m' => $utc]))
+        ->toBe('now|4 Mar 2027|4 March 2027|2 hours');
+});

@@ -1,9 +1,6 @@
 @extends('layouts.app')
 @section('title', 'Work hours '.$period->label())
 @section('content')
-    @php
-    @endphp
-
     <x-page-heading>Work hours: {{ $period->label() }}</x-page-heading>
     <x-print-header>Period {{ $period->label() }} (@date($period->start) to @date($period->end)).</x-print-header>
 
@@ -58,19 +55,19 @@
                     <td class="whitespace-nowrap font-semibold">Lot {{ $line->lot->lotNo }}</td>
                     <td>
                         @if ($line->people === [])
-                            <span class="text-muted">{{ $line->kind === \Modules\WorkHours\Obligations\LotKind::Organisation ? 'Owned by an organisation' : 'Nobody' }}</span>
+                            <span class="text-muted">{{ $line->nobodyLabel() }}</span>
                         @endif
                         @foreach ($line->people as $person)
                             <p>
                                 {{ $person->name }}
                                 <span class="text-muted tabular-nums">(@hours($person->done) of @hours($person->owed))</span>
                                 @foreach ($person->notes as $note)
-                                    <span class="block text-xs text-muted">{{ ucfirst(\Modules\WorkHours\Obligations\ObligationWords::note($note)) }}</span>
+                                    <span class="block text-xs text-muted">{{ ucfirst($note->words()) }}</span>
                                 @endforeach
                             </p>
                         @endforeach
                         @foreach ($line->notes as $note)
-                            <p class="text-xs text-muted">{{ ucfirst(\Modules\WorkHours\Obligations\ObligationWords::note($note)) }}</p>
+                            <p class="text-xs text-muted">{{ ucfirst($note->words()) }}</p>
                         @endforeach
                     </td>
                     <td class="text-right tabular-nums">@hours($line->owed)</td>
@@ -80,7 +77,7 @@
                         <td class="text-right tabular-nums">@if ($line->amount > 0)@money($line->amount)@endif</td>
                         <td>
                             {{ $line->billTo }}
-                            @if ($line->payerCurrency !== null && $line->amount > 0 && $line->mode !== \Modules\WorkHours\Obligations\BillMode::EachHousehold)
+                            @if ($line->showsPayerCurrency())
                                 <p class="text-xs text-muted">pays in {{ $line->payerCurrency }}</p>
                             @endif
                         </td>

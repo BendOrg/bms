@@ -78,11 +78,15 @@ class PaperSheetController extends Controller
             ->orderBy('id')
             ->get();
 
+        $entered = self::enteredTotal($sheet);
+
         return view('workhours::paper.show', [
             'sheet' => $sheet->load('contact'),
             'entries' => $entries,
             'mayWithdraw' => $sheet->withdrawn_at === null && $entries->every(fn (Entry $entry) => $entry->withdrawn_at !== null),
-            'enteredTotal' => self::enteredTotal($sheet)->toFloat(),
+            'enteredTotal' => $entered->toFloat(),
+            // As markEntered() asks it: a total that differs from the sheet's needs a reason.
+            'totalsDiffer' => ! $entered->equals(Hours::fromFloat((float) $sheet->hours_on_sheet)),
             'earliest' => $window->earliest($received),
             'received' => $received,
             'maxHours' => Format::hours($rules->maxHoursPerDay),

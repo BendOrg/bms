@@ -5,13 +5,12 @@
     // One definition of owning on a day (#182): a buyer entered ahead is not an owner yet, the seller still is.
     $current = $owner->isOwningOn($today);
     $seesOwnerAgent = $history || $ownerControls;
-    // An owner sets the agent on their own ownership only, not a co-owner's (#184).
-    $changesThisAgent = $changesAgents && (! $ownerControls || (int) $owner->contact_id === (int) auth()->id());
+    $changesThisAgent = in_array($owner->id, $agentChangeable, true);
 @endphp
 <x-fold-card id="owner-{{ $owner->id }}" :muted="$past" :data-past="$past ? 'true' : null">
     <x-slot:summary>
         <span class="font-semibold text-body">{{ $owner->contact->name }}</span>
-        <x-help as="span">@date($owner->owned_from) – {{ \Modules\Core\Pages\Format::date($owner->owned_to) ?? 'now' }}</x-help>
+        <x-help as="span">@date($owner->owned_from) – @date($owner->owned_to, 'now')</x-help>
         @if ($current && $owner->receives_invoice)
             <x-badge kind="signed">receives invoices</x-badge>
         @endif
@@ -27,7 +26,7 @@
         </x-fact>
 
         <x-fact label="Owned">
-            @date($owner->owned_from) – {{ \Modules\Core\Pages\Format::date($owner->owned_to) ?? 'now' }}
+            @date($owner->owned_from) – @date($owner->owned_to, 'now')
             @if ($current)
                 @can('edit-register')
                     <x-slot:actions>
@@ -93,7 +92,7 @@
         @endif
 
         {{-- Other modules' facts about the ownership (Work hours: the currency the bill is paid in). --}}
-        @pageSlot('register.lot.owner', ['lot' => \Modules\Register\Api\RegisterReader::lotOf($lot), 'owner' => \Modules\Register\Api\RegisterReader::ownershipOf($owner), 'today' => $today])
+        @pageSlot('register.lot.owner', ['lot' => $lotRecord, 'owner' => $ownerRecords[$owner->id], 'today' => $today])
     </dl>
 
     @can('edit-register')

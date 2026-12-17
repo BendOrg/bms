@@ -1,16 +1,12 @@
 @extends('layouts.app')
 @section('title', $group->name)
 @section('content')
-    @php
-        $current = $group->withdrawn_at === null;
-        $mayChange = $isAdmin && $current;
-    @endphp
     <x-breadcrumb :trail="[['Access groups', route('core.access-groups.index', [], false)]]">{{ $group->name }}</x-breadcrumb>
     <x-page-heading>{{ $group->name }}</x-page-heading>
     <x-help class="mb-2">Key <code>{{ $group->key }}</code>@if ($group->description !== '') · {{ $group->description }}@endif</x-help>
-    @unless ($current)
-        <x-flash warn>Withdrawn on @date(\Modules\Core\Support\BendDate::local($group->withdrawn_at)): {{ $group->withdrawal_reason }}. It gives its members nothing.</x-flash>
-    @endunless
+    @if ($group->withdrawn_at !== null)
+        <x-flash warn>Withdrawn on @localDate($group->withdrawn_at): {{ $group->withdrawal_reason }}. It gives its members nothing.</x-flash>
+    @endif
 
     <p class="mt-4 mb-3 text-sm print:hidden"><x-link data-sections-toggle>Open all</x-link></p>
 
@@ -25,11 +21,11 @@
                     <tbody>
                         @foreach ($members as $member)
                             <tr>
-                                <td>@php($href = app(\Modules\Core\Pages\PersonPages::class)->contact($member->contact_id))@if ($href)<a href="{{ $href }}">{{ $member->contact->list_name }}</a>@else{{ $member->contact->list_name }}@endif @if (in_array($member->contact_id, $twoStepIds, true)) <x-two-step-lock label="Uses two-step log-in" class="align-baseline" />@endif</td>
-                                <td>@date(\Modules\Core\Support\BendDate::local($member->created_at))</td>
+                                <td>@if ($memberPages[$member->contact_id])<a href="{{ $memberPages[$member->contact_id] }}">{{ $member->contact->list_name }}</a>@else{{ $member->contact->list_name }}@endif @if (in_array($member->contact_id, $twoStepIds, true)) <x-two-step-lock label="Uses two-step log-in" class="align-baseline" />@endif</td>
+                                <td>@localDate($member->created_at)</td>
                                 @if ($canManage)
                                     <td>
-                                        @unless ($member->contact_id === auth()->id())
+                                        @if (in_array($member->contact_id, $removable, true))
                                             <details data-print-closed class="print:hidden">
                                                 <summary class="cursor-pointer font-semibold text-link focus-visible:outline-2 focus-visible:outline-focus">Remove…</summary>
                                                 <form method="POST" action="{{ route('core.access-groups.members.remove', $group->key, false) }}" class="mt-1 flex items-end gap-1">
@@ -40,7 +36,7 @@
                                                     <x-button variant="secondary" size="sm">Remove</x-button>
                                                 </form>
                                             </details>
-                                        @endunless
+                                        @endif
                                     </td>
                                 @endif
                             </tr>

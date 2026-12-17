@@ -78,9 +78,9 @@
                     <li>
                         <b>Lot {{ $home['occupancy']->household->lot->lot_no }}, {{ $home['occupancy']->household->label }}</b>:
                         {{ $home['occupancy']->roleLabel() }}
-                        @pageSlot('register.me.home', ['occupancy' => \Modules\Register\Api\RegisterReader::stayOf($home['occupancy'])])
+                        @pageSlot('register.me.home', ['occupancy' => $home['record']])
                         @if ($home['occupancy']->expected_until)<x-help as="span" class="block">Staying until about @date($home['occupancy']->expected_until)</x-help>@endif
-                        @if ($isSelf && ! $readOnly && ! auth()->user()->isLeavingUser() && $stays->contains('id', $home['occupancy']->id))
+                        @if ($recordsStays && $stays->contains('id', $home['occupancy']->id))
                             <form method="POST" action="{{ route('register.me.stays.leave', $home['occupancy']->id, false) }}" class="mt-1">
                                 @csrf
                                 <x-button variant="secondary" size="sm">I've left</x-button>
@@ -97,8 +97,7 @@
                 <x-help class="mb-3">If this is not right, ask whoever keeps the register, in person or by email. They change where {{ $person->first_name }} lives.</x-help>
             @endif
 
-            {{-- A leaving user records no stays, and nobody without edit-my-details changes anything. --}}
-            @if ($isSelf && ! $readOnly && ! auth()->user()->isLeavingUser())
+            @if ($recordsStays)
                 <details data-print-closed class="mt-4 print:hidden" @if ($errors->has('household_id') || $errors->has('role') || $errors->has('expected_until')) open @endif>
                     <summary class="w-fit cursor-pointer rounded-lg border border-link px-2 py-1 text-sm text-link">Staying at another house for a while?</summary>
                     <form method="POST" action="{{ route('register.me.stays.store', [], false) }}" class="mt-2 flex flex-col gap-2">

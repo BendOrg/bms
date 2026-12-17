@@ -28,7 +28,7 @@
             @endforelse
         </p>
         @if ($waitingEmail !== null)
-            <p>Waiting for them to confirm: a change of their log-in email to {{ $waitingEmail['new'] }}, asked {{ \Modules\Core\Pages\Format::dateTime($waitingEmail['asked_at']) }}. It counts once they confirm it there with their password.</p>
+            <p>Waiting for them to confirm: a change of their log-in email to {{ $waitingEmail['new'] }}, asked @datetime($waitingEmail['asked_at']). It counts once they confirm it there with their password.</p>
         @endif
         @include('core::two-step._status', ['resetAction' => route('register.contacts.two-step.reset', $contact, false)])
         @if ($isAdmin)

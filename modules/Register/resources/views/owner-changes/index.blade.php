@@ -16,11 +16,11 @@
                         <td>@datetime($change->created_at)</td>
                         <td><a href="{{ route('register.lots.show', $change->lot_id, false) }}">Lot {{ $change->lot->lot_no }}</a></td>
                         <td>{{ $change->owner->name }}</td>
-                        <td>{{ \Modules\Register\Models\OwnerChange::KINDS[$change->kind] ?? $change->kind }}</td>
+                        <td>{{ $change->kindLabel() }}</td>
                         <td>{{ $change->person?->name }}@if ($change->household) Household {{ $change->household->label }}@endif</td>
                         <td>{{ $change->occupancy?->roleLabel() ?? '' }}</td>
                         <td>
-                            @if ((int) $change->owner_contact_id === (int) auth()->id())
+                            @if (in_array($change->id, $selfRecorded, true))
                                 <x-help as="span">Another officer checks this</x-help>
                             @else
                                 <form method="POST" action="{{ route('register.owner-changes.checked', $change->id, false) }}">
@@ -47,7 +47,7 @@
                         <td>@datetime($change->created_at)</td>
                         <td><a href="{{ route('register.lots.show', $change->lot_id, false) }}">Lot {{ $change->lot->lot_no }}</a></td>
                         <td>{{ $change->owner->name }}</td>
-                        <td>{{ \Modules\Register\Models\OwnerChange::KINDS[$change->kind] ?? $change->kind }}</td>
+                        <td>{{ $change->kindLabel() }}</td>
                         <td>{{ $change->person?->name }}@if ($change->household) Household {{ $change->household->label }}@endif</td>
                         <td>{{ $change->occupancy?->roleLabel() ?? '' }}</td>
                         <td>Checked by {{ $change->checker?->name }} on @datetime($change->checked_at)</td>

@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
+use Modules\Core\Pages\PersonPages;
 use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Core\Privacy\Removals;
 
@@ -19,7 +20,7 @@ use Modules\Core\Privacy\Removals;
  */
 class RemovalController extends Controller
 {
-    public function index(PersonalDataRegistry $registry): View
+    public function index(PersonalDataRegistry $registry, PersonPages $pages): View
     {
         Gate::authorize('view-removals');
 
@@ -31,8 +32,12 @@ class RemovalController extends Controller
             ->filter(fn (RemovalRequest $r) => $registry->needsBillsStatement($r->contact, $r->bills_settled_at))->values();
         $others = RemovalRequest::query()->with('contact')->whereNotIn('id', $needing->pluck('id'))->orderByDesc('id')->paginate(50);
 
+        $requests = $needing->concat($others->getCollection());
+
         return view('core::removals.index', [
-            'requests' => $needing->concat($others->getCollection()),
+            'requests' => $requests,
+            // Each person's page, where the register draws one.
+            'personPages' => $requests->mapWithKeys(fn (RemovalRequest $r) => [$r->contact_id => $pages->contact($r->contact_id)])->all(),
             'pages' => $others,
             'needsStatement' => array_fill_keys($needing->pluck('id')->all(), true),
             'canSettle' => Gate::allows('confirm-bills-settled'),

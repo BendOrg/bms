@@ -38,7 +38,7 @@
 
     <div class="grid max-w-xl gap-3 sm:grid-cols-2">
         <x-field name="adopted_on" type="date" label="Adopted on" required value="" :returned="$failed" />
-        <x-field name="in_effect_from" type="date" label="In effect from" :min="\Modules\Core\Policies\PolicyDrafts::mayStartInPast($policy) ? null : now()->toDateString()" required value="" :returned="$failed" />
+        <x-field name="in_effect_from" type="date" label="In effect from" :min="$earliestInEffect" required value="" :returned="$failed" />
         <x-field name="adopted_by" label="Adopted by" required maxlength="120" placeholder="For example NA at the GM of 3 March 2027" value="" :returned="$failed" />
         <x-field name="note" personal-note label="Decision" required maxlength="500" placeholder="For example CC 2026/12 item 4" value="" :returned="$failed" />
     </div>

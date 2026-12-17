@@ -2,17 +2,12 @@
      like a signed policy, as one line of the owner's fact sheet. Other owners only show the history they kept from
      when they received the invoices, so a mistake can be withdrawn. Every owner, past ones too: an earlier period's
      bill may still go to them. --}}
-@php
-    $chooses = $owner->receivesInvoice && $owner->hasNotEndedBy($today);
-    $todayChoice = $choices->first(fn ($c) => $c->effective_from->toDateString() <= $today);
-    $label = fn (string $currency) => \Modules\WorkHours\Models\CurrencyChoice::label($currency, $altCurrencyName);
-    $dialog = "currency-{$owner->id}";
-@endphp
+@php($dialog = "currency-{$owner->id}")
 @if ($chooses || $choices->isNotEmpty())
 <x-fact label="Work hours paid in">
     @if ($chooses)
         @if ($todayChoice)
-            {{ $label($todayChoice->currency) }} <x-help as="span">since @date($todayChoice->effective_from)</x-help>
+            {{ $labels[$todayChoice->id] }} <x-help as="span">since @date($todayChoice->effective_from)</x-help>
         @else
             <span class="text-muted">Work hours currency not recorded</span>
         @endif
@@ -28,9 +23,9 @@
             <ul class="mt-1 flex flex-col gap-1">
                 @foreach ($choices as $choice)
                     <li class="flex flex-wrap items-center gap-2">
-                        <span>{{ $label($choice->currency) }} from @date($choice->effective_from)@if ($choice->notes) ({{ $choice->notes }})@endif</span>
+                        <span>{{ $labels[$choice->id] }} from @date($choice->effective_from)@if ($choice->notes) ({{ $choice->notes }})@endif</span>
                         @can('edit-register')
-                            @include('register::partials.withdraw', ['action' => route('wh.currency-choices.withdraw', $choice->id, false), 'what' => 'the currency choice from '.\Modules\Core\Pages\Format::date($choice->effective_from)])
+                            @include('register::partials.withdraw', ['action' => route('wh.currency-choices.withdraw', $choice->id, false), 'what' => $withdrawWhat[$choice->id]])
                         @endcan
                     </li>
                 @endforeach

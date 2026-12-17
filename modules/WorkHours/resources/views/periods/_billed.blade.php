@@ -1,15 +1,9 @@
 {{-- The period's billing mark (#202): what was billed, how the live figures differ, and the mark and withdraw forms.
      The lines as billed keep their recipient (#191); the live lines read who receives the bills today.
-     $billed is a BilledFigures, or null when the period is not billed. --}}
-@php
-    // Figures only, payer by id: a name or a description reworded is no change (#331).
-    $bill = $billed?->bill;
-    $changed = $billed?->changed() ?? false;
-@endphp
-
+     $bill is the PeriodBill, or null when the period is not billed; $billChanged says whether its figures have changed since. --}}
 @if ($bill !== null)
     <x-flash>Billed on @dateLong($bill->created_at) by {{ $bill->billedBy?->name }}: @hours($bill->hours) h, @money($bill->amount). The period's hours, entries and exemptions cannot change while it is marked billed.</x-flash>
-    @if ($changed)
+    @if ($billChanged)
         <x-flash warn>The figures have changed since the period was billed. Billed: @hours($bill->hours) h, @money($bill->amount). Now: @hours($hours) h, @money($amount).</x-flash>
         <details class="mb-4 max-w-3xl text-sm">
             <summary class="cursor-pointer font-semibold">The lines as billed</summary>

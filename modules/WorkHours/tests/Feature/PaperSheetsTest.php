@@ -9,7 +9,6 @@ use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
-use Modules\WorkHours\Entries\DoubleCheck;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Task;
@@ -136,7 +135,7 @@ it('enters a line as the sheet\'s person, dated within the window of the day it 
         ->and($entry->credit_contact_id)->toBe($person->id)
         ->and($entry->entered_by)->toBe($treasurer->id)
         ->and($entry->work_date->toDateString())->toBe('2026-12-20')
-        ->and(DoubleCheck::source($entry))->toBe('paper sheet P-2027-001');
+        ->and($entry->source())->toBe('paper sheet P-2027-001');
 
     // Before the window of the day it was handed in, and after the day it was handed in.
     $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2026-06-30', 'hours' => '1'])->assertSessionHasErrors('work_date');

@@ -2,7 +2,7 @@
 @section('title', 'Set your password')
 @section('content')
     <x-card-title class="mb-4">Set your password</x-card-title>
-    <x-help class="mb-4">At least {{ \Modules\Core\Security\SecurityConfig::int('password_min_length') }} characters, and not a password known from data breaches. A few ordinary words strung together work well. This link works once.</x-help>
+    <x-help class="mb-4">At least {{ $minLength }} characters, and not a password known from data breaches. A few ordinary words strung together work well. This link works once.</x-help>
     <form method="POST" action="{{ route('core.password.store', [], false) }}" class="space-y-4">
         @csrf
         <input type="hidden" name="token" value="{{ $token }}">

@@ -59,11 +59,7 @@
     </x-card>
     </x-collapsible-section>
 
-    @php
-        // An organisation is not a person: it lives nowhere, joins no group, has no carers and no log-in.
-        // A card still shows when it already holds something, so nothing is left without a way to change it.
-        $isPerson = ! $contact->isOrganisation();
-    @endphp
+    {{-- $isPerson: a card still shows when it already holds something, so nothing is left without a way to change it. --}}
     @if ($showStaff && ($isPerson || $contact->hasLogin()))
         <x-collapsible-section tone="orange" id="login">
         <x-slot:heading>Log-in</x-slot:heading>
@@ -81,10 +77,7 @@
         <thead><tr><th>Household</th><th>As</th><th>Moved in</th><th>Moved out</th></tr></thead>
         <tbody>
             @forelse ($occupancies as $occupancy)
-                @php
-                    $lot = $occupancy->household->lot;
-                    $past = $occupancy->moved_out !== null && $occupancy->moved_out->toDateString() <= $today;
-                @endphp
+                @php([$lot, $past] = [$occupancy->household->lot, $occupancy->hasMovedOutBy($today)])
                 <tr @class(['text-muted' => $past]) @if ($past) data-past="true" @endif>
                     <td>
                         @can('see-lot', $lot)
@@ -95,7 +88,7 @@
                     </td>
                     <td>{{ $occupancy->roleLabel() }}</td>
                     <td>@date($occupancy->moved_in)</td>
-                    <td>{{ $past ? \Modules\Core\Pages\Format::date($occupancy->moved_out) : 'living here' }}</td>
+                    <td>@if ($past)@date($occupancy->moved_out)@else living here @endif</td>
                 </tr>
             @empty
                 <x-empty colspan="4">Not living at Bend (owner or contact only).</x-empty>
@@ -115,7 +108,7 @@
                 <li>
                     @can('see-lot', $owner->lot)
                         <a href="{{ route('register.lots.show', $owner->lot_id, false) }}">Lot {{ $owner->lot->lot_no }}</a>@else Lot {{ $owner->lot->lot_no }}@endcan,
-                    @date($owner->owned_from) to {{ \Modules\Core\Pages\Format::date($owner->owned_to) ?? 'now' }}
+                    @date($owner->owned_from) to @date($owner->owned_to, 'now')
                 </li>
             @endforeach
         </ul>
@@ -175,11 +168,11 @@
                 <thead><tr><th>Carer or parent</th><th>From</th><th>To</th><th></th></tr></thead>
                 <tbody>
                     @foreach ($carerLinks as $link)
-                        @php $past = $link->to !== null && $link->to->toDateString() <= $today; @endphp
+                        @php($past = $link->hasEndedBy($today))
                         <tr @class(['text-muted' => $past]) @if ($past) data-past="true" @endif>
                             <td><a href="{{ route('register.contacts.show', $link->carer_contact_id, false) }}">{{ $link->carer->name }}</a></td>
                             <td>@date($link->from)</td>
-                            <td>{{ \Modules\Core\Pages\Format::date($link->to) ?? 'now' }}</td>
+                            <td>@date($link->to, 'now')</td>
                             <td>
                                 <x-form-row tight>
                                     @if ($link->to === null)
@@ -223,12 +216,12 @@
         </x-collapsible-section>
         @endif
 
-        @unless ($contact->is(auth()->user()))
+        @if ($offersWithdraw)
             <x-collapsible-section tone="amber" id="withdraw">
             <x-slot:heading>Withdraw</x-slot:heading>
             <x-card tone="amber" class="max-w-2xl">
                 <x-help class="mb-2">For a contact entered by mistake. Someone who lives or owns here now, or is due to move in or take over a lot, cannot be withdrawn: move them out or end the ownership first.</x-help>
-                @if ($contact->hasLogin() && ! auth()->user()->isSystemAdmin())
+                @if ($withdrawNeedsAdmin)
                 <p class="text-sm">{{ $contact->name }} has a log-in, which withdrawing ends, so a system admin withdraws them.</p>
                 @else
                 <x-form-row as="form" method="POST" action="{{ route('register.contacts.withdraw', $contact->id, false) }}">
@@ -240,7 +233,7 @@
                 @endif
             </x-card>
             </x-collapsible-section>
-        @endunless
+        @endif
     @endcan
     @if ($removalPanel !== null && $isPerson)
         @include('core::removals._panel', ['person' => $contact, 'panel' => $removalPanel])

@@ -1,8 +1,5 @@
 {{-- The removal section of a contact's page, for whoever may act on removals (#76). --}}
-@php
-    $request = $panel['request'];
-    $labels = ['asked' => 'Asked, waiting to be prepared', 'prepared' => 'Prepared, waiting for a different officer to confirm', 'waiting' => 'Confirmed, waiting for the bills or the roll keeping period'];
-@endphp
+@php($request = $panel['request'])
 <x-collapsible-section tone="orange" id="removal" :summary="$request ? 'Request #'.$request->id.': '.$request->status : null" :open="$errors->has('removal') || $errors->has('reason')">
 <x-slot:heading>Remove this person's data</x-slot:heading>
 <x-card tone="orange">
@@ -24,7 +21,7 @@
         @endif
 
         @if ($request)
-            <p><b>Request #{{ $request->id }}:</b> {{ $labels[$request->status] ?? $request->status }}. How asked: {{ \Modules\Core\Models\RemovalRequest::HOW[$request->asked_how] ?? $request->asked_how }}, @date(\Modules\Core\Support\BendDate::local($request->asked_at)).</p>
+            <p><b>Request #{{ $request->id }}:</b> {{ $request->statusLabel() }}. How asked: {{ $request->howLabel() }}, @localDate($request->asked_at).</p>
             <x-form-row>
                 @if ($request->status === 'asked')
                     <form method="POST" action="{{ route('core.removals.prepare', $request->id, false) }}">@csrf<x-button>Prepare</x-button></form>

@@ -97,6 +97,14 @@ class OwnerChange extends Model
     }
 
     /** Whether checking this change confirms a stay the resident recorded for themselves. */
+    /** What the owner or resident did, in words. */
+    public function kindLabel(): string
+    {
+        $kind = (string) $this->getAttribute('kind');
+
+        return self::KINDS[$kind] ?? $kind;
+    }
+
     public function confirmsStay(): bool
     {
         return $this->kind === 'declared_stay' && $this->occupancy_id !== null;

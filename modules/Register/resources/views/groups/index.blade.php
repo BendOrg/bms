@@ -14,7 +14,7 @@
                 @foreach ($groups as $group)
                     <tr>
                         <td><a href="{{ route('register.groups.show', $group->id, false) }}">{{ $group->label() }}</a></td>
-                        <td>{{ \Modules\Register\Models\Group::KINDS[$group->kind] ?? $group->kind }}</td>
+                        <td>{{ $group->kindLabel() }}</td>
                         <td class="tabular-nums">{{ $group->memberships_count }}</td>
                         <td>
                             @forelse ($convenors[$group->id] ?? [] as $membership)
@@ -35,7 +35,7 @@
             @csrf
             <x-field label="Name" name="name" required maxlength="150" full />
             <x-field type="select" label="Kind" name="kind" required full>
-                @foreach (\Modules\Register\Models\Group::KINDS as $key => $label)
+                @foreach ($kinds as $key => $label)
                     <option value="{{ $key }}" @selected(old('kind') === $key)>{{ $label }}</option>
                 @endforeach
             </x-field>

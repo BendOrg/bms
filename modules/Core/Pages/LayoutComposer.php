@@ -23,7 +23,7 @@ class LayoutComposer
     {
         $user = $this->request->user();
         if (! $user instanceof Contact) {
-            $view->with(['menuEntries' => [], 'loginKindLabel' => null, 'onlyOneSystemAdmin' => false, 'backupOverdueHours' => null, 'nightlyWaiting' => []]);
+            $view->with(['menuEntries' => [], 'userName' => null, 'loginKindLabel' => null, 'onlyOneSystemAdmin' => false, 'backupOverdueHours' => null, 'nightlyWaiting' => []]);
 
             return;
         }
@@ -33,6 +33,7 @@ class LayoutComposer
 
         $view->with([
             'menuEntries' => $this->menu->entries($user, $route instanceof Route ? $route->getName() : null),
+            'userName' => $user->getAttribute('name'),
             // "User" is the ordinary log-in and goes unsaid; the others show after the name.
             'loginKindLabel' => $kind instanceof LoginKind && $kind !== LoginKind::User ? $kind->label() : null,
             // Every Admin page warns the system admins while they are only one, so that nobody is locked out.

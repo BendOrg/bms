@@ -1357,12 +1357,6 @@ parameters:
 			path: modules/WorkHours/Board/BoardJobs.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$ref\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Entries/DoubleCheck.php
-
-		-
 			message: '#^Cannot call method toDateString\(\) on string\.$#'
 			identifier: method.nonObject
 			count: 2

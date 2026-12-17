@@ -20,6 +20,7 @@ use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Modules\ModuleRegistry;
+use Modules\Core\Pages\PersonPages;
 use Modules\Core\TwoStep\TwoStepRule;
 
 /**
@@ -33,9 +34,10 @@ class AccessGroupController extends Controller
         private readonly AbilityRegistry $abilities,
         private readonly ModuleRegistry $modules,
         private readonly TwoStepRule $twoStep,
+        private readonly PersonPages $pages,
     ) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
         Gate::authorize('view-access-groups');
 
@@ -49,6 +51,7 @@ class AccessGroupController extends Controller
             // Keys of groups whose members must use two-step log-in because of what the group may do.
             'locked' => $current->filter(fn (AccessGroup $g) => $rule->forGroup($g) !== [])->pluck('key')->all(),
             'withdrawn' => $groups->whereNotNull('withdrawn_at')->values(),
+            'isAdmin' => $request->user()->isSystemAdmin(),
         ]);
     }
 
@@ -69,8 +72,12 @@ class AccessGroupController extends Controller
             'locked' => $this->twoStep->forGroup($group),
             'members' => $members,
             'twoStepIds' => TwoStepLogin::contactIdsWithCurrent($members->pluck('contact_id')),
-            'isAdmin' => $request->user()->isSystemAdmin(),
+            // Only a system admin ticks abilities or renames, and only on a current group.
+            'mayChange' => $group->getAttribute('withdrawn_at') === null && $request->user()->isSystemAdmin(),
             'canManage' => $canManage,
+            // Each member's page, where the register draws one; nobody removes themselves.
+            'memberPages' => $members->mapWithKeys(fn (AccessGroupMember $m) => [$m->contact_id => $this->pages->contact($m->contact_id)])->all(),
+            'removable' => $canManage ? $members->pluck('contact_id')->reject(fn (int $id) => $id === $request->user()->id)->values()->all() : [],
             // Anyone with a log-in that is switched on who is not already in the group, and never the viewer themselves.
             'candidates' => $canManage ? WorkingLogin::constrain(Contact::offerable())
                 ->whereIn('login', [LoginKind::User->value, LoginKind::SystemAdmin->value])

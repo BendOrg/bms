@@ -490,3 +490,23 @@ it('shows a refused htmx step as an alert in the row, and a refused plain step a
     $this->actingAs($convenor)->post("/work-hours/tasks/{$task->id}/decline", ['note' => ' '])
         ->assertSessionHasErrors();
 });
+
+it('offers a convenor no approve or decline on a task they added, in the list and in the htmx row (#220)', function () {
+    $project = Project::factory()->create();
+    $convenor = tlConvenor($project->group);
+    $other = tlConvenor($project->group);
+    $own = tlUnapproved($project, $convenor);
+    $theirs = tlUnapproved($project, $other);
+
+    $page = $this->actingAs($convenor)->get('/work-hours/tasks')->assertOk()
+        ->assertSee('You added this task, so another convenor approves it.')
+        ->assertSee("/work-hours/tasks/{$theirs->id}/approve", false)
+        ->assertDontSee("/work-hours/tasks/{$own->id}/approve", false)
+        ->assertDontSee("/work-hours/tasks/{$own->id}/decline", false);
+    expect($page->getContent())->toContain("/work-hours/tasks/{$own->id}/close");
+
+    // The single row an htmx step sends back asks the gate itself: the approved task still offers decline and close.
+    $this->actingAs($convenor)->withHeader('HX-Request', 'true')->post("/work-hours/tasks/{$theirs->id}/approve", ['row' => 'task'])
+        ->assertOk()->assertSee('Approved')->assertDontSee("/work-hours/tasks/{$theirs->id}/approve", false)
+        ->assertSee("/work-hours/tasks/{$theirs->id}/decline", false)->assertSee("/work-hours/tasks/{$theirs->id}/close", false);
+});

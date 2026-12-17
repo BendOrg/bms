@@ -6,12 +6,12 @@
     <x-help class="mb-4 max-w-3xl">The jobs you took from the <a href="{{ route('wh.board.index', [], false) }}" class="font-semibold">job board</a>. When a job is done, claim it with the date you finished and the total hours.</x-help>
 
     @forelse ($jobs as $job)
-        <x-card class="mb-4 max-w-3xl" padding="sm" :tone="$job->state === \Modules\WorkHours\Board\JobState::Done ? 'leaf' : 'teal'" id="job-{{ $job->id }}">
+        <x-card class="mb-4 max-w-3xl" padding="sm" :tone="$job->isDone() ? 'leaf' : 'teal'" id="job-{{ $job->id }}">
             <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <x-card-title>{{ $job->task->name }}</x-card-title>
-                @if ($job->state === \Modules\WorkHours\Board\JobState::Taken)
+                @if ($job->isTaken())
                     <x-badge>Taken</x-badge>
-                @elseif ($job->state === \Modules\WorkHours\Board\JobState::Claimed)
+                @elseif ($job->isClaimed())
                     <x-badge kind="warn">Claimed, waiting to be checked</x-badge>
                 @else
                     <x-badge kind="signed">Done</x-badge>
@@ -24,7 +24,7 @@
             </x-help>
             @if ($job->details !== null)<p class="mt-1 text-sm">{{ $job->details }}</p>@endif
 
-            @if ($job->state === \Modules\WorkHours\Board\JobState::Taken)
+            @if ($job->isTaken())
                 @if ($job->check_note !== null)
                     <x-flash warn>Not finished yet: {{ $job->check_note }}</x-flash>
                 @endif

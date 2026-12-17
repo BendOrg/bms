@@ -473,3 +473,17 @@ it('shows a resident only current and upcoming owners and stays, and no lot note
     $this->get("/register/lots/{$lot->id}")->assertOk()
         ->assertSee('Formerowner')->assertSee('Formertenant')->assertSee('Made-up officer note about the lot');
 });
+
+it('counts in a household\'s summary only those living there today (#220)', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-03-01 10:00', 'Australia/Sydney'));
+    lotUser('finance-team');
+    $lot = Lot::factory()->create();
+    $household = Household::factory()->create(['lot_id' => $lot->id, 'label' => '11']);
+    Occupancy::factory()->create(['household_id' => $household->id, 'moved_in' => '2021-06-10']);
+    Occupancy::factory()->create(['household_id' => $household->id, 'moved_in' => '2015-01-01', 'moved_out' => '2027-03-01']);
+    Occupancy::factory()->create(['household_id' => $household->id, 'moved_in' => '2027-03-02']);
+    $empty = Household::factory()->create(['lot_id' => $lot->id, 'label' => '12']);
+
+    $this->get("/register/lots/{$lot->id}")->assertOk()
+        ->assertSee('1 living here')->assertSee('nobody living here');
+});

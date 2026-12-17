@@ -27,7 +27,7 @@
         </ul>
     @endif
 
-    @if (auth()->user()->isSystemAdmin())
+    @if ($isAdmin)
         @php($failed = $errors->any())
         <x-collapsible-section tone="amber" id="new-group" :open="$failed">
             <x-slot:heading>New access group</x-slot:heading>

@@ -16,8 +16,12 @@ class OwnerChangeController extends Controller
     {
         $with = ['lot', 'owner', 'person', 'household', 'occupancy', 'checker'];
 
+        $unchecked = OwnerChange::query()->unchecked()->with($with)->orderBy('id')->get();
+
         return view('register::owner-changes.index', [
-            'unchecked' => OwnerChange::query()->unchecked()->with($with)->orderBy('id')->get(),
+            'unchecked' => $unchecked,
+            // Nobody checks their own work (#195): another officer checks these.
+            'selfRecorded' => $unchecked->filter(fn (OwnerChange $c) => (int) $c->owner_contact_id === (int) auth()->id())->pluck('id')->all(),
             'checked' => OwnerChange::query()->whereNotNull('checked_at')->with($with)
                 ->orderByDesc('checked_at')->orderByDesc('id')->limit(self::CHECKED_SHOWN)->get(),
         ]);

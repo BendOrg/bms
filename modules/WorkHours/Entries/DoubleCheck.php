@@ -44,7 +44,7 @@ class DoubleCheck
 
         foreach ($sameTaskAndDay as $entry) {
             $recorded = Format::hours($entry->hours);
-            $source = self::source($entry);
+            $source = $entry->source();
             if ($entry->worker_contact_id !== $workerId) {
                 $reasons[] = "Someone else already recorded {$recorded} h on the same task and day for this person ({$source}).";
             } elseif ($entry->hoursValue()->equals(Hours::fromFloat($hours))) {
@@ -143,12 +143,6 @@ class DoubleCheck
         usort($groups, fn (array $a, array $b) => [$a['date']->toDateString(), $a['kind']] <=> [$b['date']->toDateString(), $b['kind']]);
 
         return $groups;
-    }
-
-    /** Where a line came from: "online", or the paper sheet it was entered from. */
-    public static function source(Entry $entry): string
-    {
-        return $entry->paper_sheet_id === null ? 'online' : 'paper sheet '.$entry->paperSheet->ref;
     }
 
     /** @param  Collection<int, Entry>  $lines */

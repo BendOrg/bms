@@ -23,7 +23,7 @@
                         <x-struck :when="$struck">{{ $entry->worker->name }}</x-struck>
                         <x-struck :when="$struck">{{ $entry->creditTo->name }}</x-struck>
                         <x-struck :when="$struck" class="text-right tabular-nums">@hours($entry->hours)</x-struck>
-                        <x-struck :when="$struck">{{ \Modules\WorkHours\Entries\DoubleCheck::source($entry) }}</x-struck>
+                        <x-struck :when="$struck">{{ $entry->source() }}</x-struck>
                         <td>
                             @if ($struck)
                                 <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}

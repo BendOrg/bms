@@ -22,7 +22,7 @@
                         </td>
                         <td class="text-sm">
                             {{ $job->taker?->name }}:
-                            @hours($job->claimEntry?->hours) hours{{ $job->est_hours !== null ? ' (estimated '.\Modules\Core\Pages\Format::hours($job->est_hours).')' : '' }}@if ($job->overEstimate()) <x-badge kind="warn">Over estimate</x-badge> <span class="text-muted">(more hours claimed than estimated)</span>@endif,
+                            @hours($job->claimEntry?->hours) hours @if ($job->est_hours !== null)(estimated @hours($job->est_hours))@endif @if ($job->overEstimate()) <x-badge kind="warn">Over estimate</x-badge> <span class="text-muted">(more hours claimed than estimated)</span>@endif,
                             finished @date($job->claimEntry?->work_date)
                             @if ($job->claimEntry?->note !== null)<span class="block">{{ $job->claimEntry->note }}</span>@endif
                             @if ($job->claim_photo_path !== null)<a class="block" href="{{ route('wh.files.show', ['kind' => 'board-photo', 'id' => $job->id], false) }}">Photo</a>@endif
@@ -63,7 +63,7 @@
                             <b>{{ $job->task->name }}</b>
                             @if ($job->details !== null)<x-help as="span" class="block">{{ $job->details }}</x-help>@endif
                         </td>
-                        <td class="whitespace-nowrap">{{ $job->est_hours !== null ? \Modules\Core\Pages\Format::hours($job->est_hours).' hours' : '' }}</td>
+                        <td class="whitespace-nowrap">@if ($job->est_hours !== null)@hours($job->est_hours) hours @endif</td>
                         <td class="whitespace-nowrap">@date($job->needed_by)</td>
                         @if ($canPost || $withdrawable->isNotEmpty())
                             <td>
@@ -99,7 +99,7 @@
                     @foreach ($groups as $group)
                         <optgroup label="{{ $group->label() }}">
                             <option value="group:{{ $group->id }}" @selected(old('where') === 'group:'.$group->id)>{{ $group->label() }}: General jobs</option>
-                            @foreach ($projects->get($group->id, collect())->where('name', '!=', \Modules\WorkHours\Board\BoardJobs::GENERAL) as $project)
+                            @foreach ($projects->get($group->id, collect())->where('name', '!=', $generalProject) as $project)
                                 <option value="project:{{ $project->id }}" @selected(old('where') === 'project:'.$project->id)>{{ $group->label() }}: {{ $project->name }}</option>
                             @endforeach
                         </optgroup>

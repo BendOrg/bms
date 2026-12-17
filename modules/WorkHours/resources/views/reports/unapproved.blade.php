@@ -1,9 +1,6 @@
 @extends('layouts.app')
 @section('title', 'Hours on unapproved tasks '.$period->label())
 @section('content')
-    @php
-    @endphp
-
     @include('workhours::reports.print-header', ['heading' => 'hours on unapproved tasks', 'period' => $period, 'settingsInForce' => $settingsInForce])
 
     <div class="print:hidden">

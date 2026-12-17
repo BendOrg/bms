@@ -6,6 +6,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\Contact;
+use Modules\Core\Pages\Format;
 use Modules\Core\Pages\PageSlots;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Support\BendDate;
@@ -63,11 +64,19 @@ final class RegisterPages
                 return null;
             }
 
+            // The owner's choices for the work-hour bill, newest first, and the alternative's name.
+            $choices = CurrencyChoice::current()->where('lot_owner_id', $c['owner']->id)
+                ->orderByDesc('effective_from')->orderByDesc('id')->get();
+            $altName = CurrencyChoice::alternativeName();
+
             return [
-                // The owner's choices for the work-hour bill, newest first, and the alternative's name.
-                'choices' => CurrencyChoice::current()->where('lot_owner_id', $c['owner']->id)
-                    ->orderByDesc('effective_from')->orderByDesc('id')->get(),
-                'altCurrencyName' => CurrencyChoice::alternativeName(),
+                'choices' => $choices,
+                'altCurrencyName' => $altName,
+                // The owner who receives the invoices, while the ownership lasts, chooses; the others keep their history.
+                'chooses' => $c['owner']->receivesInvoice && $c['owner']->hasNotEndedBy($c['today']),
+                'todayChoice' => $choices->first(fn (CurrencyChoice $choice) => $choice->getAttribute('effective_from')->toDateString() <= $c['today']),
+                'labels' => $choices->mapWithKeys(fn (CurrencyChoice $choice) => [$choice->id => CurrencyChoice::label($choice->currency, $altName)])->all(),
+                'withdrawWhat' => $choices->mapWithKeys(fn (CurrencyChoice $choice) => [$choice->id => 'the currency choice from '.Format::date($choice->getAttribute('effective_from'))])->all(),
             ];
         });
         // The (i) help and the "no work hours" note follow the policy setting; without one they are left out.

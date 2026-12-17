@@ -23,6 +23,12 @@ final readonly class Note
         public ?Money $money = null,
     ) {}
 
+    /** The note in words, for a page. */
+    public function words(): string
+    {
+        return ObligationWords::note($this);
+    }
+
     public static function notOwingRole(): self
     {
         return new self(NoteKind::NotOwingRole);

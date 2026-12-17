@@ -52,6 +52,14 @@ class Group extends Model
         return $this->belongsTo(self::class, 'parent_id');
     }
 
+    /** The kind of group, in words. */
+    public function kindLabel(): string
+    {
+        $kind = (string) $this->getAttribute('kind');
+
+        return self::KINDS[$kind] ?? $kind;
+    }
+
     public function label(): string
     {
         return $this->parent_id === null ? $this->name : $this->parent->name.' › '.$this->name;

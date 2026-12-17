@@ -54,6 +54,8 @@ class BoardController extends Controller
             'toCheck' => $toCheck,
             'groups' => $groups,
             'projects' => $projects,
+            // The group's own "General jobs" project is offered as the group itself.
+            'generalProject' => BoardJobs::GENERAL,
             'canPost' => $this->onRegister($request),
             'today' => BendDate::today(),
         ]);
