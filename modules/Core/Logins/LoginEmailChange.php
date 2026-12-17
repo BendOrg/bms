@@ -124,12 +124,7 @@ class LoginEmailChange
         $hours = SecurityConfig::int('email_change_link_hours');
         $token = Str::random(64);
         $hash = hash('sha256', $token);
-        $ttl = now()->addHours($hours);
-        Cache::put(self::key($hash), [
-            'kind' => self::ADMIN, 'contact' => $person->id, 'old' => $old, 'new' => $new,
-            'admin' => $admin->id, 'reason' => $reason, 'asked_at' => now()->getTimestamp(),
-        ], $ttl);
-        Cache::put(self::latestKey($person->id), $hash, $ttl);
+        $askedAt = now()->getTimestamp();
 
         AuditTrail::record('core', 'email_change_asked',
             "{$admin->auditRef()} asked, as system admin, to move {$person->auditRef()}'s log-in email to {new}; it moves once they confirm it there: {reason}",
@@ -138,7 +133,15 @@ class LoginEmailChange
             // Typed text, kept in a slot of the person's so it is wiped with them.
             + ['reason' => ['contact' => (int) $person->id, 'value' => AuditTrail::freeText($reason)]]);
 
-        DB::afterCommit(function () use ($person, $old, $new, $reason, $hours, $token, $hash) {
+        // The request waits only once its audit entry has committed: a change that rolls back leaves no link
+        // working and replaces no older one (#321).
+        DB::afterCommit(function () use ($person, $admin, $old, $new, $reason, $hours, $token, $hash, $askedAt) {
+            $ttl = now()->addHours($hours);
+            Cache::put(self::key($hash), [
+                'kind' => self::ADMIN, 'contact' => $person->id, 'old' => $old, 'new' => $new,
+                'admin' => $admin->id, 'reason' => $reason, 'asked_at' => $askedAt,
+            ], $ttl);
+            Cache::put(self::latestKey($person->id), $hash, $ttl);
             $name = (string) $person->getAttribute('name');
             try {
                 Mail::to($new)->send(new ConfirmAdminLoginEmail($name, route('core.login-email.confirm-form', $token), $hours, $reason));
@@ -161,7 +164,8 @@ class LoginEmailChange
 
     /**
      * The person a valid link of a system admin's request belongs to, with the new address; null when the link
-     * is unknown, replaced, past its hours, or the log-in no longer works or has moved since.
+     * is unknown, replaced, past its hours, the log-in no longer works or has moved since, or the one who
+     * asked is no longer a working system admin.
      *
      * @return array{person: Contact, new: string, reason: string, admin: int}|null
      */
@@ -173,6 +177,11 @@ class LoginEmailChange
         }
         $person = WorkingLogin::query()->find($pending['contact']);
         if (! $person instanceof Contact || $pending['old'] !== Str::lower((string) $person->email)) {
+            return null;
+        }
+        // The one who asked must still be a working system admin when the person confirms (#321).
+        $admin = WorkingLogin::query()->find($pending['admin'] ?? null);
+        if (! $admin instanceof Contact || ! $admin->isSystemAdmin()) {
             return null;
         }
 
