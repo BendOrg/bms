@@ -65,13 +65,13 @@
         <x-collapsible-section tone="amber" id="add-household">
         <x-slot:heading>Add a household</x-slot:heading>
         <x-card tone="amber" class="max-w-2xl">
-            <form method="POST" action="{{ route('register.lots.households.store', $lot->id, false) }}" class="flex flex-wrap items-end gap-3">
+            <x-form-row as="form" method="POST" action="{{ route('register.lots.households.store', $lot->id, false) }}">
                 @csrf
                 <x-field label="Label (such as 4a)" name="label" required maxlength="60" :old="false" />
                 <input type="hidden" name="pays_electricity" value="0">
                 <x-checkbox name="pays_electricity" value="1" checked class="text-sm">Pays electricity</x-checkbox>
                 <x-button>Add</x-button>
-            </form>
+            </x-form-row>
         </x-card>
         </x-collapsible-section>
     @endcan

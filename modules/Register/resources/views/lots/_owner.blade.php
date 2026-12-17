@@ -10,14 +10,14 @@
 @endphp
 <x-fold-card id="owner-{{ $owner->id }}" :muted="$past" :data-past="$past ? 'true' : null">
     <x-slot:summary>
-        <span class="font-semibold text-bend-ink">{{ $owner->contact->name }}</span>
-        <span class="text-sm text-bend-soft">@date($owner->owned_from) – {{ \Modules\Core\Pages\Format::date($owner->owned_to) ?? 'now' }}</span>
+        <span class="font-semibold text-body">{{ $owner->contact->name }}</span>
+        <x-help as="span">@date($owner->owned_from) – {{ \Modules\Core\Pages\Format::date($owner->owned_to) ?? 'now' }}</x-help>
         @if ($current && $owner->receives_invoice)
             <x-badge kind="signed">receives invoices</x-badge>
         @endif
     </x-slot:summary>
 
-    <dl class="divide-y divide-bend-line">
+    <dl class="divide-y divide-divider">
         <x-fact label="Owner">
             @can('see-person', $owner->contact)
                 <a href="{{ route('register.contacts.show', $owner->contact_id, false) }}">{{ $owner->contact->name }}</a>
@@ -53,7 +53,7 @@
                 @if ($owner->receives_invoice)
                     Receives the lot's invoices
                 @else
-                    <span class="text-bend-soft">Another owner receives them</span>
+                    <span class="text-muted">Another owner receives them</span>
                     @can('edit-register')
                         <x-slot:actions>
                             <form method="POST" action="{{ route('register.lots.owners.receives-invoice', ['lot' => $lot->id, 'owner' => $owner->id], false) }}">
@@ -71,7 +71,7 @@
                 @if ($owner->agency)
                     @include('register::partials.agency-link', ['agency' => $owner->agency])
                 @else
-                    <span class="text-bend-soft">None</span>
+                    <span class="text-muted">None</span>
                 @endif
                 @if (! $past && ($changesThisAgent || $owner->agency))
                     <x-slot:actions>
@@ -97,8 +97,8 @@
     </dl>
 
     @can('edit-register')
-        <div class="mt-2 border-t border-bend-line pt-2 text-sm text-bend-soft print:hidden">
+        <x-help as="div" class="mt-2 border-t border-divider pt-2 print:hidden">
             More: @include('register::partials.withdraw', ['action' => route('register.lot-owners.withdraw', $owner->id, false), 'what' => 'this ownership'])
-        </div>
+        </x-help>
     @endcan
 </x-fold-card>

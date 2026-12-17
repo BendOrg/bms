@@ -23,7 +23,7 @@
         <x-section-heading>Withdraw this household</x-section-heading>
         @if ($blockers !== [])
             <x-help class="mb-1">Only a household added by mistake is withdrawn, and only once nothing hangs off it:</x-help>
-            <ul class="list-disc pl-5 text-sm text-bend-soft">@foreach ($blockers as $blocker)<li>{{ $blocker }}</li>@endforeach</ul>
+            <x-help as="ul" class="list-disc pl-5">@foreach ($blockers as $blocker)<li>{{ $blocker }}</li>@endforeach</x-help>
         @else
             <x-help class="mb-2">For a household added by mistake. Nothing is deleted: it is kept, marked withdrawn, with your reason.</x-help>
             @include('register::partials.withdraw', ['action' => route('register.households.withdraw', $household->id, false), 'what' => 'household '.$household->label])

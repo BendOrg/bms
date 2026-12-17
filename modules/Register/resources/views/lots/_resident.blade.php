@@ -9,10 +9,10 @@
 @endphp
 <x-fold-card id="stay-{{ $occupancy->id }}" :muted="$past" :data-past="$past ? 'true' : null">
     <x-slot:summary>
-        <span class="font-semibold text-bend-ink">{{ $occupancy->contact->name }}</span>
-        <span class="text-sm text-bend-soft">{{ $role }}</span>
+        <span class="font-semibold text-body">{{ $occupancy->contact->name }}</span>
+        <x-help as="span">{{ $role }}</x-help>
         @if ($past)
-            <span class="text-sm text-bend-soft">moved out @date($occupancy->moved_out)</span>
+            <x-help as="span">moved out @date($occupancy->moved_out)</x-help>
         @elseif ($upcoming)
             <x-badge kind="warn">moves in @date($occupancy->moved_in)</x-badge>
         @elseif ($occupancy->expected_until)
@@ -26,7 +26,7 @@
         @if (in_array($occupancy->contact_id, $lookedAfter, true))<x-badge>looked after</x-badge>@endif
     </x-slot:summary>
 
-    <dl class="divide-y divide-bend-line">
+    <dl class="divide-y divide-divider">
         <x-fact label="Person">
             @can('see-person', $occupancy->contact)
                 <a href="{{ route('register.contacts.show', $occupancy->contact_id, false) }}">{{ $occupancy->contact->name }}</a>
@@ -43,9 +43,9 @@
             @if ($past)
                 @date($occupancy->moved_out)
             @elseif ($occupancy->expected_until)
-                <span class="text-bend-soft">Expected about @date($occupancy->expected_until)</span>
+                <span class="text-muted">Expected about @date($occupancy->expected_until)</span>
             @else
-                <span class="text-bend-soft">Still living here</span>
+                <span class="text-muted">Still living here</span>
             @endif
             @if (! $past && $occupancy->moved_out === null)
                 @if ($officerMore)
@@ -69,7 +69,7 @@
                 @if ($occupancy->expected_until)
                     @date($occupancy->expected_until)
                 @else
-                    <span class="text-bend-soft">None given</span>
+                    <span class="text-muted">None given</span>
                 @endif
                 <x-slot:actions>
                     <details data-print-closed class="inline-block text-left text-sm print:hidden">
@@ -92,7 +92,7 @@
                 @if ($occupancy->receives_bills)
                     Receives the household bills
                 @else
-                    <span class="text-bend-soft">Someone else receives them</span>
+                    <span class="text-muted">Someone else receives them</span>
                     @can('edit-register')
                         <x-slot:actions>
                             <form method="POST" action="{{ route('register.occupancies.receives-bills', $occupancy->id, false) }}">
@@ -107,13 +107,13 @@
     </dl>
 
     @if ($officerMore || ($ownerMore && in_array($occupancy->id, $ownerWithdrawable, true)))
-        <div class="mt-2 border-t border-bend-line pt-2 text-sm text-bend-soft print:hidden">
+        <x-help as="div" class="mt-2 border-t border-divider pt-2 print:hidden">
             More:
             @if ($officerMore)
                 @include('register::partials.withdraw', ['action' => route('register.occupancies.withdraw', $occupancy->id, false), 'what' => 'this entry for '.$occupancy->contact->name])
             @else
                 @include('register::partials.withdraw', ['action' => route('register.my-lots.stays.withdraw', ['lot' => $lot->id, 'occupancy' => $occupancy->id], false), 'what' => 'this entry for '.$occupancy->contact->name])
             @endif
-        </div>
+        </x-help>
     @endif
 </x-fold-card>

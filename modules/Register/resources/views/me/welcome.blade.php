@@ -8,7 +8,7 @@
         <form method="POST" action="{{ route('register.me.confirm', [], false) }}" class="flex flex-col gap-4">
             @csrf
             @if ($showGroups)<input type="hidden" name="groups_sent" value="1">@endif
-            <p class="text-bend-soft">We've brought your details over from the old system. Please check them: you only need to do this once. Change anything below that is not right. Later you can change your details any time under <b>My details</b>.</p>
+            <p class="text-muted">We've brought your details over from the old system. Please check them: you only need to do this once. Change anything below that is not right. Later you can change your details any time under <b>My details</b>.</p>
 
             <x-section-heading tone="orange">About you</x-section-heading>
             <div class="flex flex-wrap gap-2">
@@ -17,7 +17,7 @@
             </div>
 
             <x-section-heading tone="orange">Where you live</x-section-heading>
-            <div class="rounded-lg bg-bend-teal-light px-3 py-2">{{ $homeText }}</div>
+            <div class="rounded-lg bg-info-surface px-3 py-2">{{ $homeText }}</div>
             <x-help>Whoever keeps the register records where you live. If it is wrong, ask them in person or by email.</x-help>
 
             <x-section-heading tone="orange">How to reach you</x-section-heading>
@@ -27,7 +27,7 @@
             </div>
             <x-field label="Postal address (if not living at Bend)" autocomplete="street-address" name="address" maxlength="500" full :value="$person->address" />
             <dl class="grid grid-cols-label gap-x-3 gap-y-1">
-                <dt class="text-bend-soft">Email</dt><dd>{{ $person->email }}</dd>
+                <dt class="text-muted">Email</dt><dd>{{ $person->email }}</dd>
             </dl>
             <x-help>Only you, the people who look after you and those who keep the contacts see your phone and email. Your email is also what you log in with; to change it, use <a href="{{ route('core.me.email', [], false) }}">Change your log-in email</a>.</x-help>
 

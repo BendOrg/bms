@@ -54,13 +54,13 @@ function showProblem(text: string): void {
     }
     const box = document.createElement('div');
     box.className =
-        'flex items-start gap-3 rounded-lg border border-red-700 bg-white px-4 py-3 text-sm text-red-800 shadow-lg';
+        'flex items-start gap-3 rounded-lg border border-danger bg-surface px-4 py-3 text-sm text-error-ink shadow-lg';
     const message = document.createElement('p');
     message.className = 'flex-1';
     message.textContent = text;
     const close = document.createElement('button');
     close.type = 'button';
-    close.className = 'cursor-pointer font-semibold text-bend-teal underline';
+    close.className = 'cursor-pointer font-semibold text-link underline';
     close.textContent = 'Close';
     close.addEventListener('click', () => region.replaceChildren());
     box.append(message, close);

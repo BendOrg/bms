@@ -3,7 +3,7 @@
 @section('flash-except', 'doubles')
 @section('content')
     <x-page-heading>Paper sheet {{ $sheet->ref }}</x-page-heading>
-    <p class="mb-4 text-sm"><a href="{{ route('wh.paper.index', [], false) }}">&larr; All paper sheets</a></p>
+    <p class="mb-4 text-sm"><x-back-link href="{{ route('wh.paper.index', [], false) }}">All paper sheets</x-back-link></p>
     @if ($errors->has('doubles'))
         <x-flash kind="error">
             <p class="font-semibold">This line may already be recorded:</p>
@@ -44,11 +44,11 @@
             </dd>
         </dl>
         @if ($mayWithdraw)
-            <form method="POST" action="{{ route('wh.paper.withdraw', $sheet->id, false) }}" class="mt-3 flex flex-wrap items-end gap-2 border-t border-bend-line pt-3">
+            <x-form-row as="form" tight method="POST" action="{{ route('wh.paper.withdraw', $sheet->id, false) }}" class="mt-3 border-t border-divider pt-3">
                 @csrf
                 <x-field name="reason" personal-note label="Logged by mistake? Withdraw the sheet, saying why" required maxlength="255" wrapper="min-w-0 flex-1" full :old="false" />
                 <x-button variant="secondary" size="sm">Withdraw the sheet</x-button>
-            </form>
+            </x-form-row>
         @endif
     </x-card>
 
@@ -126,16 +126,16 @@
             </thead>
             <tbody>
                 @foreach ($entries as $entry)
-                    <tr @class(['text-bend-soft' => $entry->withdrawn_at !== null])>
+                    <tr @class(['text-muted' => $entry->withdrawn_at !== null])>
                         <td class="whitespace-nowrap">@date($entry->work_date)</td>
-                        <td @class(['line-through' => $entry->withdrawn_at !== null])>
+                        <x-struck :when="$entry->withdrawn_at !== null">
                             {{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}
                             @if ($entry->credit_contact_id !== $entry->worker_contact_id)
-                                <span class="text-bend-soft">(counts for {{ $entry->creditTo->name }})</span>
+                                <span class="text-muted">(counts for {{ $entry->creditTo->name }})</span>
                             @endif
-                        </td>
-                        <td @class(['tabular-nums', 'line-through' => $entry->withdrawn_at !== null])>@hours($entry->hours)</td>
-                        <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->note }}</td>
+                        </x-struck>
+                        <x-struck :when="$entry->withdrawn_at !== null" class="tabular-nums">@hours($entry->hours)</x-struck>
+                        <x-struck :when="$entry->withdrawn_at !== null">{{ $entry->note }}</x-struck>
                         <td>
                             @if ($entry->withdrawn_at !== null)
                                 <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}
@@ -167,13 +167,13 @@
                     They match.
                 @endif
             </p>
-            <form method="POST" action="{{ route('wh.paper.check', $sheet->id, false) }}" class="flex flex-wrap items-end gap-3">
+            <x-form-row as="form" method="POST" action="{{ route('wh.paper.check', $sheet->id, false) }}">
                 @csrf
                 @if ($differs)
                     <x-field name="difference_reason" personal-note label="Why the total differs" required maxlength="255" wrapper="flex-1" full />
                 @endif
                 <x-button>Mark the sheet entered</x-button>
-            </form>
+            </x-form-row>
         </x-card>
     @endif
 @endsection

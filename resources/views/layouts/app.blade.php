@@ -3,12 +3,12 @@
 <head>
     @include('partials.head')
 </head>
-<body class="flex min-h-screen flex-col bg-bend-ground font-sans text-base leading-normal text-bend-ink antialiased">
-    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:font-semibold focus:text-bend-teal-dark focus:shadow-lg">Skip to the page</a>
+<body class="flex min-h-screen flex-col bg-page font-sans text-base leading-normal text-body antialiased">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:font-semibold focus:text-link-hover focus:shadow-lg">Skip to the page</a>
     {{-- Shared by every htmx request (resources/ts/app.ts, #213): a bar while one is on its way, and a message when one fails. --}}
-    <div id="htmx-busy" hidden class="fixed inset-x-0 top-0 z-50 h-1 animate-pulse bg-bend-teal print:hidden" aria-hidden="true"></div>
+    <div id="htmx-busy" hidden class="fixed inset-x-0 top-0 z-50 h-1 animate-pulse bg-busy print:hidden" aria-hidden="true"></div>
     <div id="htmx-problem" role="alert" class="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-xl print:hidden"></div>
-    <header class="relative bg-bend-orange pb-4.25 text-white print:hidden">
+    <header class="relative bg-header pb-4.25 text-white print:hidden">
         <div class="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 pt-3 sm:px-6">
             <a href="{{ route('home', [], false) }}" class="flex items-center gap-2.5 text-lg font-bold text-white no-underline">
                 <img src="/images/bend-logo-small.jpg" alt="" width="40" height="40" class="size-10 rounded-md bg-white p-0.5">
@@ -17,7 +17,7 @@
             @auth
                 {{-- Below md the menu folds away behind this toggle (#216). Without JavaScript it is a link to
                      the menu, which then shows by :target; resources/ts/menu.ts makes it a real toggle button. --}}
-                <a href="#site-nav" data-nav-toggle aria-controls="site-nav" class="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-white/70 px-3 py-1.5 text-sm font-semibold text-white no-underline hover:bg-bend-orange-dark hover:text-white pointer-coarse:min-h-11 md:hidden">
+                <a href="#site-nav" data-nav-toggle aria-controls="site-nav" class="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-white/70 px-3 py-1.5 text-sm font-semibold text-white no-underline hover:bg-header-hover hover:text-white pointer-coarse:min-h-11 md:hidden">
                     <x-icon name="menu" class="size-5" />
                     Menu
                 </a>
@@ -36,7 +36,7 @@
                     <span>{{ auth()->user()->name }}@if ($loginKindLabel !== null) <span>({{ $loginKindLabel }})</span>@endif</span>
                     <form method="POST" action="{{ route('core.logout', [], false) }}">
                         @csrf
-                        <button type="submit" class="cursor-pointer rounded-lg border border-white/70 px-2.5 py-1 text-white hover:bg-bend-orange-dark pointer-coarse:min-h-11">Log out</button>
+                        <button type="submit" class="cursor-pointer rounded-lg border border-white/70 px-2.5 py-1 text-white hover:bg-header-hover pointer-coarse:min-h-11">Log out</button>
                     </form>
                 </div>
                 </div>
@@ -61,7 +61,7 @@
         {{-- Optional page slots (#216): a breadcrumb above the heading; `heading` with `actions` draws the
              page heading with the page's buttons beside it. Pages that draw their own heading leave them out. --}}
         @hasSection('breadcrumb')
-            <nav aria-label="Breadcrumb" class="text-sm text-muted print:hidden">@yield('breadcrumb')</nav>
+            <x-breadcrumb class="print:hidden">@yield('breadcrumb')</x-breadcrumb>
         @endif
         @hasSection('heading')
             <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
@@ -77,11 +77,11 @@
         @yield('content')
     </main>
 
-    <footer class="mt-8 print:hidden border-t-6 border-bend-amber bg-bend-teal text-white">
+    <footer class="mt-8 print:hidden border-t-6 border-footer-edge bg-footer text-white">
         <div class="mx-auto max-w-page px-4 py-4 text-sm sm:px-6">
             <p>Every change is kept in the audit trail</p>
             @if (app()->environment('staging'))
-                <p class="mt-1 font-semibold text-bend-butter">Test site with made-up data</p>
+                <p class="mt-1 font-semibold text-footer-notice">Test site with made-up data</p>
             @endif
         </div>
     </footer>

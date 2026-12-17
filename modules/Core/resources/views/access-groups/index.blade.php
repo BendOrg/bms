@@ -22,7 +22,7 @@
         <x-section-heading tone="amber">Withdrawn</x-section-heading>
         <ul class="mb-8 list-disc pl-6 text-sm">
             @foreach ($withdrawn as $group)
-                <li><a href="{{ route('core.access-groups.show', $group->key, false) }}">{{ $group->name }}</a> <span class="text-bend-soft">({{ $group->key }}): {{ $group->withdrawal_reason }}</span></li>
+                <li><a href="{{ route('core.access-groups.show', $group->key, false) }}">{{ $group->name }}</a> <span class="text-muted">({{ $group->key }}): {{ $group->withdrawal_reason }}</span></li>
             @endforeach
         </ul>
     @endif

@@ -11,7 +11,7 @@
                 <a href="{{ route('register.contacts.show', $owner->contact_id, false) }}">{{ $owner->contact->name }}</a>
                 {!! $loop->last ? '' : '<br>' !!}
             @empty
-                <span class="text-bend-soft">no owner on record</span>
+                <span class="text-muted">no owner on record</span>
             @endforelse
         </td>
         <td>
@@ -25,7 +25,7 @@
                     @endforelse
                 </div>
             @empty
-                <span class="text-bend-soft">no household</span>
+                <span class="text-muted">no household</span>
             @endforelse
         </td>
         <td>

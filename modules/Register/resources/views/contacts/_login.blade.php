@@ -2,7 +2,7 @@
      LoginPanelComposer adds $isAdmin, $isSelf, $canSeeGroups, $ordinaryLogin, $waitingEmail and $accessGroupChoices. --}}
 <div id="login-{{ $contact->id }}" class="flex flex-col gap-2 text-sm">
     @if ($contact->isOrganisation())
-        <p class="text-bend-soft">An organisation has no log-in: the person behind it logs in as themselves.</p>
+        <p class="text-muted">An organisation has no log-in: the person behind it logs in as themselves.</p>
     @elseif ($contact->hasLogin())
         <div class="flex flex-wrap items-center gap-2">
             <span>Log-in: {{ $contact->login->label() }}</span>
@@ -24,7 +24,7 @@
                     {{ $accessGroup->name }}{{ $loop->last ? '' : ',' }}
                 @endif
             @empty
-                <span class="text-bend-soft">none</span>
+                <span class="text-muted">none</span>
             @endforelse
         </p>
         @if ($waitingEmail !== null)
@@ -80,12 +80,11 @@
             <form method="POST" action="{{ route('register.contacts.login.flag', $contact, false) }}" class="flex flex-col gap-2">
                 @csrf
                 <input type="hidden" name="login" value="user">
-                <fieldset class="flex flex-wrap gap-x-4 gap-y-1">
-                    <legend class="mb-1">Access groups for the new log-in</legend>
+                <x-fieldset legend="Access groups for the new log-in" :box="false" :stack="false" legend-class="mb-1" class="flex flex-wrap gap-x-4 gap-y-1">
                     @foreach ($accessGroupChoices as $accessGroup)
                         <x-checkbox name="groups[]" value="{{ $accessGroup->key }}" :checked="in_array($accessGroup->key, (array) old('groups', []), true)">{{ $accessGroup->name }}</x-checkbox>
                     @endforeach
-                </fieldset>
+                </x-fieldset>
                 @error('groups')<p class="text-danger">{{ $message }}</p>@enderror
                 <div><x-button variant="secondary">Give a log-in and send the invitation</x-button></div>
             </form>

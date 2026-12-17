@@ -21,7 +21,7 @@
                         <td>{{ $change->occupancy?->roleLabel() ?? '' }}</td>
                         <td>
                             @if ((int) $change->owner_contact_id === (int) auth()->id())
-                                <span class="text-sm text-bend-soft">Another officer checks this</span>
+                                <x-help as="span">Another officer checks this</x-help>
                             @else
                                 <form method="POST" action="{{ route('register.owner-changes.checked', $change->id, false) }}">
                                     @csrf

@@ -20,7 +20,7 @@
         <p class="mb-4 rounded bg-error-surface px-3 py-2 text-sm font-medium text-error-ink" data-wipes-without-removal>{{ $wipes }}</p>
     @endif
 
-    <x-card tone="amber" padding="sm" class="mb-4"><form method="GET" action="{{ route('core.audit.index', [], false) }}" class="flex flex-wrap items-end gap-3 text-sm">
+    <x-card tone="amber" padding="sm" class="mb-4"><x-form-row as="form" method="GET" action="{{ route('core.audit.index', [], false) }}" class="text-sm">
         {{-- :error="null": A filter: nothing in it is refused, and another form's errors are not its own (#215). --}}
         <x-field label="From" type="date" name="from" :value="$filters['from']" :error="null" :old="false" />
         <x-field label="To" type="date" name="to" :value="$filters['to']" :error="null" :old="false" />
@@ -40,7 +40,7 @@
         <x-button>Filter</x-button>
         <a href="{{ route('core.audit.index', [], false) }}" class="px-2 py-1">Clear</a>
         <x-button :href="route('core.audit.csv', [], false).'?'.http_build_query(array_filter($filters, fn ($v) => $v !== ''))" variant="secondary" class="ml-auto">Download CSV</x-button>
-    </form></x-card>
+    </x-form-row></x-card>
 
     <x-table label="Audit trail entries">
         <thead><tr><th>No.</th><th>When</th><th>Who</th><th>Module</th><th>Action</th><th>What</th></tr></thead>
@@ -50,7 +50,7 @@
                     <td>{{ $entry->seq }}</td>
                     <td class="whitespace-nowrap">{{ $entry->happened_at->format('Y-m-d H:i:s') }}</td>
                     @php($actor = $entry->actorShown() ?? $entry->current_name)
-                    <td>{{ $actor ?? 'System' }}@if ($actor !== null && $entry->current_name !== null && $entry->current_name !== $actor) <span class="text-bend-soft">(now {{ $entry->current_name }})</span>@endif</td>
+                    <td>{{ $actor ?? 'System' }}@if ($actor !== null && $entry->current_name !== null && $entry->current_name !== $actor) <span class="text-muted">(now {{ $entry->current_name }})</span>@endif</td>
                     <td>{{ $entry->module }}</td>
                     <td>{{ $entry->action }}</td>
                     <td>
@@ -58,7 +58,7 @@
                         @php($before = $entry->beforeShown())
                         @php($after = $entry->afterShown())
                         @if ($before !== null || $after !== null)
-                            <details class="mt-1 text-xs text-bend-soft">
+                            <details class="mt-1 text-xs text-muted">
                                 <summary class="cursor-pointer">Before and after</summary>
                                 @if ($before !== null)<div>Before: <code class="break-all">{{ json_encode($before, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</code></div>@endif
                                 @if ($after !== null)<div>After: <code class="break-all">{{ json_encode($after, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</code></div>@endif

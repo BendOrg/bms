@@ -10,13 +10,13 @@
             @if ($version->accepted_on) on @date($version->accepted_on)@endif</p>
         @if ($version->status_reason)<p class="mt-1 text-sm">Reason: {{ $version->status_reason }}</p>@endif
         <dl class="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
-            <dt class="text-bend-soft">Adopted</dt><dd>@date($version->adopted_on) by {{ $version->adopted_by }}</dd>
-            <dt class="text-bend-soft">In effect from</dt><dd>@date($version->in_effect_from)</dd>
-            <dt class="text-bend-soft">Decision</dt><dd>{{ $version->note }}</dd>
-            <dt class="text-bend-soft">Entered by</dt><dd>{{ $enteredBy ?? 'Not recorded' }}</dd>
-            <dt class="text-bend-soft">Reviewed by</dt><dd>{{ $reviewedBy ?? 'Not reviewed' }}</dd>
+            <dt class="text-muted">Adopted</dt><dd>@date($version->adopted_on) by {{ $version->adopted_by }}</dd>
+            <dt class="text-muted">In effect from</dt><dd>@date($version->in_effect_from)</dd>
+            <dt class="text-muted">Decision</dt><dd>{{ $version->note }}</dd>
+            <dt class="text-muted">Entered by</dt><dd>{{ $enteredBy ?? 'Not recorded' }}</dd>
+            <dt class="text-muted">Reviewed by</dt><dd>{{ $reviewedBy ?? 'Not reviewed' }}</dd>
             @if ($version->file_path)
-                <dt class="text-bend-soft">File</dt><dd><a href="{{ route('core.policies.versions.file', ['key' => $policy->key, 'number' => $version->number], false) }}">Download the PDF</a></dd>
+                <dt class="text-muted">File</dt><dd><a href="{{ route('core.policies.versions.file', ['key' => $policy->key, 'number' => $version->number], false) }}">Download the PDF</a></dd>
             @endif
         </dl>
     </x-card>
@@ -64,14 +64,14 @@
         <x-collapsible-section tone="teal" id="values" :summary="count($values).' '.Str::plural('setting', count($values))">
             <x-slot:heading>Values</x-slot:heading>
             @foreach ($groups as $module => $definitions)
-                <h3 class="mb-2 text-sm font-semibold tracking-wide text-bend-teal-dark uppercase">{{ $modules[$module]->name ?? ucfirst($module) }}</h3>
+                <x-heading level="3" size="caps" class="mb-2">{{ $modules[$module]->name ?? ucfirst($module) }}</x-heading>
                 @foreach ($definitions as $def)
                     <x-card tone="teal" class="mb-3" id="setting-{{ $def->key }}">
                         <div class="flex flex-wrap items-baseline justify-between gap-2">
-                            <h4 class="text-base font-semibold text-bend-teal-dark">{{ $def->label }} <code class="text-xs font-normal text-bend-soft">{{ $def->key }}</code></h4>
+                            <x-heading level="4" size="base">{{ $def->label }} <code class="text-xs font-normal text-muted">{{ $def->key }}</code></x-heading>
                             <span class="text-sm">
                                 @if (! array_key_exists($def->key, $values))<x-badge kind="warn">not in this version</x-badge>
-                                @elseif ($values[$def->key] === '')<span class="text-bend-soft">empty{{ $def->blank !== '' ? ' ('.$def->blank.')' : '' }}</span>
+                                @elseif ($values[$def->key] === '')<span class="text-muted">empty{{ $def->blank !== '' ? ' ('.$def->blank.')' : '' }}</span>
                                 @else<strong>{{ $values[$def->key] }}</strong>@endif
                             </span>
                         </div>

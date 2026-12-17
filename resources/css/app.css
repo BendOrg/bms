@@ -41,7 +41,7 @@
 
     --font-sans: "Inter Variable", "Segoe UI", Arial, sans-serif;
 
-    /* Roles (#222): what a colour is for, mapped to the palette above. Components use the roles, so "the danger
+    /* Roles (#222): what a colour is for, mapped to the palette above. Components and pages use the roles, so "the danger
        colour" or "the primary button" is changed here once. The palette names stay for the decorative uses
        (tones, tints, the header stripe). danger, danger-hover and surface-muted keep Tailwind's red-700, red-800
        and gray-100; border is its gray-200, error-surface its red-50. */
@@ -61,6 +61,21 @@
     --color-link-hover: var(--color-bend-teal-dark);
     --color-focus: var(--color-bend-teal);
     --color-heading: var(--color-bend-teal-dark);
+    --color-page: var(--color-bend-ground);
+    --color-body: var(--color-bend-ink);
+    /* A quiet explanation box (a role's help, the welcome note) and a notice box that asks for attention. */
+    --color-info-surface: var(--color-bend-teal-light);
+    --color-info-ink: var(--color-bend-teal-dark);
+    --color-notice: var(--color-bend-butter);
+    --color-notice-edge: var(--color-bend-amber);
+    --color-progress: var(--color-bend-leaf);
+    /* The page's frame: the header, the bar that shows an htmx request is under way, and the footer. */
+    --color-header: var(--color-bend-orange);
+    --color-header-hover: var(--color-bend-orange-dark);
+    --color-busy: var(--color-bend-teal);
+    --color-footer: var(--color-bend-teal);
+    --color-footer-edge: var(--color-bend-amber);
+    --color-footer-notice: var(--color-bend-butter);
 
     /* The width of the page's content column (header, main and footer). */
     --container-page: 1180px;

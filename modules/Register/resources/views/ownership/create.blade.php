@@ -13,7 +13,7 @@
                 @forelse ($owners as $owner)
                     <b>{{ $owner->contact->name }}</b>{{ $loop->last ? '' : ',' }}
                 @empty
-                    <span class="text-bend-soft">nobody on record</span>
+                    <span class="text-muted">nobody on record</span>
                 @endforelse
             </p>
 
