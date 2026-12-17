@@ -119,7 +119,8 @@ class ContactLoginController extends Controller
                     $fresh->leaveAccessGroups('The log-in was ended', $actor);
                 }
             }, 3);
-        } catch (LastSystemAdmin $e) {
+        } catch (LastSystemAdmin|\DomainException $e) {
+            // DomainException: a member of a read-only group is not made a system admin (#158).
             return $this->panelOr($request, $contact, $e->getMessage(),
                 fn () => throw ValidationException::withMessages(['login' => $e->getMessage()]));
         }
@@ -215,7 +216,29 @@ class ContactLoginController extends Controller
     private function giveLogin(Request $request, Contact $contact, LoginKind $kind, array $groups, InviteUser $invite): View|RedirectResponse
     {
         $inviter = $request->user();
-        $user = DB::transaction(function () use ($contact, $kind, $groups, $invite, $inviter) {
+        try {
+            $user = $this->newLogin($contact, $kind, $groups, $invite, $inviter);
+        } catch (\DomainException $e) {
+            // An access group refused the person, for example a system admin in a group that only reads (#158).
+            return $this->panelOr($request, $contact, $e->getMessage(), fn () => throw ValidationException::withMessages(['login' => $e->getMessage()]));
+        }
+        $sent = $invite->send($user, $inviter);
+
+        $message = $sent
+            ? "{$user->name} has a log-in as {$kind->label()}, and an invitation was sent to {$user->email}."
+            : "{$user->name} has a log-in as {$kind->label()}, but the invitation could not be sent to {$user->email}. Tell them to use Forgot your password? on the log-in page.";
+
+        return $this->panelOr($request, $user, $sent ? null : $message, fn () => redirect()->route('register.contacts.show', $user->id)->with($sent ? 'status' : 'warning', $message));
+    }
+
+    /**
+     * The log-in, given in one transaction; nothing is sent yet.
+     *
+     * @param  list<AccessGroup>  $groups
+     */
+    private function newLogin(Contact $contact, LoginKind $kind, array $groups, InviteUser $invite, Contact $inviter): Contact
+    {
+        return DB::transaction(function () use ($contact, $kind, $groups, $invite, $inviter) {
             $fresh = Contact::current()->lockForUpdate()->findOrFail($contact->id);
             if ($fresh->hasLogin()) {
                 throw ValidationException::withMessages(['login' => "{$fresh->name} already has a log-in."]);
@@ -226,13 +249,6 @@ class ContactLoginController extends Controller
 
             return $invite->giveLogin($fresh, $inviter, $kind, $groups);
         }, 3);
-        $sent = $invite->send($user, $inviter);
-
-        $message = $sent
-            ? "{$user->name} has a log-in as {$kind->label()}, and an invitation was sent to {$user->email}."
-            : "{$user->name} has a log-in as {$kind->label()}, but the invitation could not be sent to {$user->email}. Tell them to use Forgot your password? on the log-in page.";
-
-        return $this->panelOr($request, $user, $sent ? null : $message, fn () => redirect()->route('register.contacts.show', $user->id)->with($sent ? 'status' : 'warning', $message));
     }
 
     /** The log-in panel for an htmx request, with any problem shown in it; otherwise the page's own answer. */

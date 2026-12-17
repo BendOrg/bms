@@ -3,6 +3,7 @@
 namespace Modules\Core\Models;
 
 use Carbon\CarbonImmutable;
+use DomainException;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
@@ -68,6 +69,11 @@ class Contact extends Authenticatable
             if ($contact->isOrganisation() && $contact->login !== LoginKind::None) {
                 throw new InvalidArgumentException('An organisation contact cannot have a log-in.');
             }
+            // A system admin passes every ability check, so nobody in a group that only reads becomes one (#158).
+            if ($contact->exists && $contact->isDirty('login') && $contact->login === LoginKind::SystemAdmin
+                && ($reader = AccessGroup::readOnlyGroupOf($contact)) !== null) {
+                throw new DomainException(self::readOnlyAdminRefusal($contact, $reader));
+            }
         });
         // A new password, log-in kind, switch or email ends the sessions opened before it (#154).
         static::updated(function (self $contact) {
@@ -75,6 +81,12 @@ class Contact extends Authenticatable
                 EndSessions::forChangeTo($contact);
             }
         });
+    }
+
+    /** Why the person cannot be a system admin while in the read-only group (#158). */
+    public static function readOnlyAdminRefusal(self $person, AccessGroup $group): string
+    {
+        return "{$person->name} is in {$group->name}, which only reads, so they cannot be a system admin.";
     }
 
     /**
