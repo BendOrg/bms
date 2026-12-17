@@ -2,7 +2,7 @@
 @section('title', 'Audit trail')
 @section('content')
     <x-page-heading>Audit trail</x-page-heading>
-    <x-help class="mb-4">Every change in BMS is written here. BMS never changes or removes an entry; only a confirmed data removal blanks the removed person's details in it. Each entry carries a fingerprint made from its content and the fingerprint of the entry before it. Each time this page opens, BMS checks the entries written since the last check: that none is missing and that each still matches its fingerprint. This shows the trail hangs together, not who wrote it: someone with access to the database could rewrite an entry and every fingerprint after it.
+    <x-help class="mb-4">Every change in BMS is written here. BMS never changes or removes an entry; only a confirmed data removal blanks the removed person's details in it. Each entry carries a fingerprint made from its content and the fingerprint of the entry before it. Each time this page opens, BMS checks the entries written since the last check: that none is missing and that each still matches its fingerprint. Every night it checks the whole chain. This shows the trail hangs together, not who wrote it: someone with access to the database could rewrite an entry and every fingerprint after it.
         @if ($wholeCheck === null)
             No check of the whole chain has run yet.
         @elseif ($wholeCheck['intact'])
