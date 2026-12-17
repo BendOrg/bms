@@ -4,6 +4,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
@@ -15,6 +16,8 @@ use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Models\PeriodBill;
 use Modules\WorkHours\Models\PeriodBillLine;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Obligations\BilledPeriods;
+use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Tasks\TaskStatus;
 use Tests\Support\WorkHoursRulesFixture;
 
@@ -267,4 +270,19 @@ it('shows the changed-since-billing notice on the overview, the GM summary and M
     // Lot 3's lines are as billed.
     $this->actingAs($tess)->get('/work-hours?period=2026-07-01')->assertOk()
         ->assertDontSee('its figures here have changed since');
+});
+
+it('works out the lines only once the period is locked and found unbilled (#202)', function () {
+    pbRegister();
+    $treasurer = pbTreasurer();
+    pbBill($treasurer);
+    $period = app(PeriodCalendar::class)->fromKey('2026-07-01');
+    $workedOut = false;
+
+    expect(fn () => app(BilledPeriods::class)->mark($treasurer, $period, function () use (&$workedOut): array {
+        $workedOut = true;
+
+        return [];
+    }, true))->toThrow(ValidationException::class, 'This period is already marked billed.');
+    expect($workedOut)->toBeFalse();
 });

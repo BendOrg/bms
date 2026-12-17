@@ -43,11 +43,13 @@ class BilledPeriods
     }
 
     /**
-     * Marks an ended period billed, storing its shortfall lines as they are now.
+     * Marks an ended period billed, storing its shortfall lines as they are now. The lines are worked
+     * out inside the transaction, once the period is locked and found unbilled, so what is stored is
+     * what the figures were when the mark was made (#202).
      *
-     * @param  list<ShortfallLine>  $lines
+     * @param  callable(): list<ShortfallLine>  $lines
      */
-    public function mark(Contact $by, Period $period, array $lines, bool $billingOn): PeriodBill
+    public function mark(Contact $by, Period $period, callable $lines, bool $billingOn): PeriodBill
     {
         if (! $billingOn) {
             throw ValidationException::withMessages(['bill' => 'Billing is switched off for this period, so there is nothing to mark billed.']);
@@ -65,8 +67,8 @@ class BilledPeriods
         }
     }
 
-    /** @param  list<ShortfallLine>  $lines */
-    private function store(Contact $by, Period $period, array $lines): PeriodBill
+    /** @param  callable(): list<ShortfallLine>  $workOut */
+    private function store(Contact $by, Period $period, callable $workOut): PeriodBill
     {
         // Lock the minted period's row, so two clicks wait for each other here; the unique key on
         // the current mark catches what this cannot (a period with no row) (#330).
@@ -74,6 +76,8 @@ class BilledPeriods
         if (PeriodBill::query()->current()->where('period_start', $period->key())->lockForUpdate()->exists()) {
             throw $this->alreadyBilled();
         }
+        // Read only, and before the first audited save, so the trail's head row is not held meanwhile.
+        $lines = $workOut();
 
         $bill = new PeriodBill;
         $bill->period_start = $period->start->toDateString();
