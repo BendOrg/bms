@@ -83,8 +83,9 @@ final class SourceScan
     }
 
     /**
-     * The classes a file names under Modules\, with the line: imports, fully qualified names and
-     * (in Blade views, which are not tokenised) any Modules\... text. Comments and strings do not count.
+     * The classes a file names under Modules\, with the line: imports (grouped ones too, `use Modules\{A\B, C\D}`),
+     * fully qualified names, class names written in strings (`app('Modules\WorkHours\X')`) and (in Blade views,
+     * which are not tokenised) any Modules\... text. Comments do not count.
      *
      * @return list<array{line: int, name: string}>
      */
@@ -94,9 +95,80 @@ final class SourceScan
         $out = [];
         if (self::isBlade($file)) {
             foreach (explode("\n", $source) as $i => $line) {
-                if (preg_match_all('/\\\\?Modules\\\\[A-Za-z0-9_\\\\]+/', $line, $m) > 0) {
+                if (preg_match_all('/\\\\?Modules\\\\+[A-Za-z0-9_\\\\]+/', $line, $m) > 0) {
                     foreach ($m[0] as $name) {
-                        $out[] = ['line' => $i + 1, 'name' => ltrim($name, '\\')];
+                        $out[] = ['line' => $i + 1, 'name' => self::className($name)];
+                    }
+                }
+            }
+
+            return $out;
+        }
+        $tokens = array_values(array_filter(token_get_all($source), fn ($t) => ! is_array($t) || ! in_array($t[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)));
+        $prefix = null;   // inside the braces of a grouped import: the part before them
+        foreach ($tokens as $i => $token) {
+            if ($token === '}') {
+                $prefix = null;
+            }
+            if (! is_array($token)) {
+                continue;
+            }
+            [$id, $text, $line] = $token;
+            // use Modules\{...} or use Modules\WorkHours\{...}: the name before "\{" starts every name inside.
+            if (in_array($id, [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED], true) && $prefix === null
+                && ($tokens[$i + 1] ?? null) !== null && is_array($tokens[$i + 1]) && $tokens[$i + 1][0] === T_NS_SEPARATOR && ($tokens[$i + 2] ?? null) === '{') {
+                $prefix = ltrim($text, '\\').'\\';
+
+                continue;
+            }
+            if ($prefix !== null && in_array($id, [T_STRING, T_NAME_QUALIFIED], true) && ! (is_array($tokens[$i - 1]) && $tokens[$i - 1][0] === T_AS)) {
+                $text = $prefix.$text;
+            } elseif (in_array($id, [T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE], true)) {
+                if (preg_match_all('/\\\\?Modules\\\\+[A-Za-z0-9_\\\\]+/', $text, $m) > 0) {
+                    foreach ($m[0] as $name) {
+                        $out[] = ['line' => $line, 'name' => self::className($name)];
+                    }
+                }
+
+                continue;
+            } elseif (! in_array($id, [T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED], true)) {
+                continue;
+            }
+            $name = ltrim($text, '\\');
+            if (str_starts_with($name, 'Modules\\')) {
+                $out[] = ['line' => $line, 'name' => $name];
+            }
+        }
+
+        return $out;
+    }
+
+    /** A class name as written in code or in a string (doubled backslashes, a leading one), made plain. */
+    private static function className(string $written): string
+    {
+        return rtrim(ltrim((string) preg_replace('/\\\\+/', '\\', $written), '\\'), '\\');
+    }
+
+    /**
+     * The string literals of a file, with the line each starts on: in PHP every quoted string and each text
+     * piece of an interpolated one; in a Blade view every quoted text on one line, and each component tag
+     * `<x-key::name` as the text `key::name`. Comments do not count. The architecture tests read route names,
+     * view names, setting keys and table names from them (#339).
+     *
+     * @return list<array{line: int, text: string}>
+     */
+    public static function strings(string $file): array
+    {
+        $source = self::read($file);
+        $out = [];
+        if (self::isBlade($file)) {
+            $source = (string) preg_replace_callback('/\{\{--.*?--\}\}/s', fn (array $m) => str_repeat("\n", substr_count($m[0], "\n")), $source);
+            // Single and double quotes are read apart, as PHP inside an attribute ("{{ route('x') }}") nests them.
+            foreach (explode("\n", $source) as $i => $line) {
+                foreach (['/\'([^\'\\\\\n]*)\'/', '/"([^"\\\\\n]*)"/', '/<x-([a-z0-9-]+::[a-z0-9.-]+)/'] as $pattern) {
+                    preg_match_all($pattern, $line, $m);
+                    foreach ($m[1] as $text) {
+                        $out[] = ['line' => $i + 1, 'text' => $text];
                     }
                 }
             }
@@ -104,11 +176,13 @@ final class SourceScan
             return $out;
         }
         foreach (token_get_all($source) as $token) {
-            if (is_array($token) && in_array($token[0], [T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED], true)) {
-                $name = ltrim($token[1], '\\');
-                if (str_starts_with($name, 'Modules\\')) {
-                    $out[] = ['line' => $token[2], 'name' => $name];
-                }
+            if (! is_array($token)) {
+                continue;
+            }
+            if ($token[0] === T_CONSTANT_ENCAPSED_STRING) {
+                $out[] = ['line' => $token[2], 'text' => stripcslashes(substr($token[1], 1, -1))];
+            } elseif ($token[0] === T_ENCAPSED_AND_WHITESPACE) {
+                $out[] = ['line' => $token[2], 'text' => $token[1]];
             }
         }
 
