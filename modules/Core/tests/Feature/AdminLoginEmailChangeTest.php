@@ -1,7 +1,10 @@
 <?php
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Modules\Core\Access\LoginKind;
+use Modules\Core\Logins\LoginEmailChange;
 use Modules\Core\Mail\ConfirmAdminLoginEmail;
 use Modules\Core\Mail\ConfirmLoginEmail;
 use Modules\Core\Mail\LoginEmailChangeAsked;
@@ -83,8 +86,9 @@ it('opens the link without a log-in, and moves the email once the password is ri
     $token = aecAsk($this, $person);
 
     $this->assertGuest();
+    // The code field shows whether or not they use two-step log-in, so the page does not tell (#321).
     $this->get("/login-email/{$token}")->assertOk()->assertSee('new@example.test')->assertSee('name="current_password"', false)
-        ->assertDontSee('name="current_code"', false);
+        ->assertSee('name="current_code"', false)->assertSee('cf-turnstile', false);
     expect($person->fresh()->email)->toBe('theirs@example.test');
 
     $this->post("/login-email/{$token}", ['current_password' => 'password'])->assertSessionHasNoErrors()->assertRedirect('/login');
@@ -153,8 +157,10 @@ it('asks for the two-step code as well when the person has one, and refuses a mi
     $token = aecAsk($this, $person);
 
     $this->get("/login-email/{$token}")->assertOk()->assertSee('name="current_code"', false);
-    $this->post("/login-email/{$token}", ['current_password' => 'password'])->assertSessionHasErrors('current_code');
-    $this->post("/login-email/{$token}", ['current_password' => 'password', 'current_code' => '000000'])->assertSessionHasErrors('current_password');
+    // A missing code is asked for only after the right password (#321).
+    $this->post("/login-email/{$token}", ['current_password' => 'password'])->assertSessionHasErrors(['current_code' => 'Type the code from your app.']);
+    $this->post("/login-email/{$token}", ['current_password' => 'password', 'current_code' => '000000'])
+        ->assertSessionHasErrors(['current_password' => 'The password or the code is not right.']);
     expect($person->fresh()->email)->toBe('theirs@example.test');
 
     $otp = (new Google2FA)->getCurrentOtp(ADMIN_EMAIL_CHANGE_SECRET);
@@ -257,4 +263,87 @@ it('refuses the link once the log-in is switched off', function () {
     $this->get("/login-email/{$token}")->assertSee('This link does not work any more');
     $this->post("/login-email/{$token}", ['current_password' => 'password'])->assertSessionHasErrors('current_password');
     expect($person->fresh()->email)->toBe('theirs@example.test');
+});
+
+it('looks and answers the same whether or not the person uses two-step log-in (#321)', function () {
+    Mail::fake();
+    $plain = aecPerson();
+    $twoStep = aecPerson(['email' => 'other@example.test']);
+    TwoStepLogin::forceCreate(['contact_id' => $twoStep->id, 'secret' => ADMIN_EMAIL_CHANGE_SECRET, 'confirmed_at' => now()]);
+    $admin = Contact::factory()->systemAdmin()->create();
+    $plainToken = aecAsk($this, $plain, 'new@example.test', 'Asked at the office', $admin);
+    $twoStepToken = aecAsk($this, $twoStep, 'new2@example.test', 'Asked at the office', $admin);
+
+    // Compared without what differs on every page anyway: the link, the address, the form token, field ids and nonces.
+    $page = fn (string $token, string $new) => str_replace([$token, $new], '', preg_replace(
+        ['/name="_token" value="[^"]*"/', '/field-[a-z0-9]{8}/', '/nonce="[^"]*"/'], '', $this->get("/login-email/{$token}")->getContent()));
+    expect($page($plainToken, 'new@example.test'))->toBe($page($twoStepToken, 'new2@example.test'));
+
+    // A wrong password, with or without a code, gets one answer, and so does a wrong password with no code.
+    foreach ([[$plainToken, []], [$twoStepToken, []], [$plainToken, ['current_code' => '123456']], [$twoStepToken, ['current_code' => '123456']]] as [$token, $code]) {
+        $this->post("/login-email/{$token}", ['current_password' => 'not-the-password'] + $code)
+            ->assertSessionHasErrors(['current_password' => 'The password or the code is not right.'])->assertSessionDoesntHaveErrors('current_code');
+    }
+});
+
+it('counts wrong passwords on the link towards the log-in\'s own pause, both ways (#321)', function () {
+    Mail::fake();
+    config(['bms.login_account_max_attempts' => 3]);
+    $person = aecPerson();
+    $token = aecAsk($this, $person);
+
+    foreach (range(1, 3) as $i) {
+        $this->withServerVariables(['REMOTE_ADDR' => "10.0.{$i}.1"])->post("/login-email/{$token}", ['current_password' => "wrong-{$i}"]);
+    }
+    // The log-in is paused now, from a fresh address too, and so is the link.
+    $paused = 'Too many wrong tries. Please wait '.config('bms.login_lockout_minutes').' minutes and try again.';
+    $this->withServerVariables(['REMOTE_ADDR' => '10.0.9.1'])->post('/login', ['email' => 'theirs@example.test', 'password' => 'password'])
+        ->assertSessionHasErrors(['email' => $paused]);
+    $this->withServerVariables(['REMOTE_ADDR' => '10.0.9.2'])->post("/login-email/{$token}", ['current_password' => 'password'])
+        ->assertSessionHasErrors(['current_password' => $paused]);
+    expect($person->fresh()->email)->toBe('theirs@example.test');
+});
+
+it('needs the robot check on the link (#321)', function () {
+    Mail::fake();
+    $person = aecPerson();
+    $token = aecAsk($this, $person);
+    $this->turnstileAnswer = ['success' => false];
+
+    $this->post("/login-email/{$token}", ['current_password' => 'password'])->assertSessionHasErrors('cf-turnstile-response');
+    expect($person->fresh()->email)->toBe('theirs@example.test')
+        ->and(AuditEntry::where('action', 'reauth_failed')->count())->toBe(0);
+});
+
+it('refuses the link once the system admin who asked is no longer one (#321)', function () {
+    Mail::fake();
+    $person = aecPerson();
+    $admin = Contact::factory()->systemAdmin()->create();
+    Contact::factory()->systemAdmin()->create();
+    $token = aecAsk($this, $person, 'new@example.test', 'Asked at the office', $admin);
+    $admin->login = LoginKind::User;
+    $admin->save();
+
+    $this->get("/login-email/{$token}")->assertSee('This link does not work any more');
+    $this->post("/login-email/{$token}", ['current_password' => 'password'])->assertSessionHasErrors('current_password');
+    expect($person->fresh()->email)->toBe('theirs@example.test');
+});
+
+it('keeps no waiting request when the change it was part of rolls back (#321)', function () {
+    Mail::fake();
+    $person = aecPerson();
+    $admin = Contact::factory()->systemAdmin()->create();
+    $change = app(LoginEmailChange::class);
+
+    try {
+        DB::transaction(function () use ($change, $person, $admin) {
+            $change->requestByAdmin($person, 'new@example.test', $admin, 'Asked at the office');
+            throw new RuntimeException('Rolled back');
+        });
+    } catch (RuntimeException) {
+    }
+
+    expect($change->waitingAdminRequest($person->fresh()))->toBeNull()
+        ->and(Cache::get('login-email-change-latest|'.$person->id))->toBeNull();
+    Mail::assertNothingSent();
 });

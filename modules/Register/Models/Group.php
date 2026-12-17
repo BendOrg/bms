@@ -29,8 +29,11 @@ class Group extends Model
 
     protected string $auditModule = 'register';
 
-    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
-    protected array $auditSafe = ['name', 'withdrawal_reason', 'current_name_key'];
+    /** Typed text, kept in slots of nobody (auditPersonOwner() is null), never hashed in clear (#165, #166). */
+    protected array $auditPersonal = ['withdrawal_reason'];
+
+    /** Text columns that go into the trail as they are: codes and names of things, each reviewed in AuditColumnsDeclaredTest (#166). */
+    protected array $auditSafe = ['name', 'current_name_key'];
 
     protected static function newFactory(): GroupFactory
     {
@@ -133,5 +136,11 @@ class Group extends Model
         $membership->group_id = $this->id;
         $membership->group_role = $role;
         $membership->save();
+    }
+
+    /** The record belongs to no person: its typed text goes into slots with no owner (#165). */
+    public function auditPersonOwner(): ?int
+    {
+        return null;
     }
 }

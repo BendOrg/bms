@@ -26,10 +26,10 @@ class Task extends Model
     protected string $auditModule = 'workhours';
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
-    protected array $auditPersonal = ['note', 'withdrawal_reason'];
+    protected array $auditPersonal = ['name', 'note', 'withdrawal_reason'];
 
-    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
-    protected array $auditSafe = ['name', 'scope'];
+    /** Text columns that go into the trail as they are: codes and names of things, each reviewed in AuditColumnsDeclaredTest (#166). */
+    protected array $auditSafe = ['scope'];
 
     protected static function newFactory(): TaskFactory
     {

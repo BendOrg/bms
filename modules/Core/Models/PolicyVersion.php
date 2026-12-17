@@ -55,8 +55,11 @@ class PolicyVersion extends Model
 
     protected string $auditModule = 'core';
 
-    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
-    protected array $auditSafe = ['status', 'adopted_by', 'note', 'file_path', 'status_reason'];
+    /** Typed text, kept in slots of nobody (auditPersonOwner() is null), never hashed in clear (#165, #166). */
+    protected array $auditPersonal = ['adopted_by', 'note', 'status_reason'];
+
+    /** Text columns that go into the trail as they are: codes and names of things, each reviewed in AuditColumnsDeclaredTest (#166). */
+    protected array $auditSafe = ['status', 'file_path'];
 
     protected static function booted(): void
     {
@@ -127,5 +130,11 @@ class PolicyVersion extends Model
         $key = $this->policy?->key ?? "#{$this->policy_id}";
 
         return "Policy {$key} version {$this->number} ({$this->status}), {$action}d";
+    }
+
+    /** The record belongs to no person: its typed text goes into slots with no owner (#165). */
+    public function auditPersonOwner(): ?int
+    {
+        return null;
     }
 }

@@ -36,10 +36,11 @@ class ResetTwoStep
             $login->withdrawWithCodes($reason);
             // A session opened before the reset must not set up the new two-step (#154): only a fresh log-in may.
             EndSessions::for($person);
-            $text = AuditTrail::freeText($reason);
+            // The typed reason is about the person: it goes in a slot of theirs, never in clear (#165).
             AuditTrail::record('core', 'two_step_reset', $by === null
-                ? "{$person->auditRef()}'s two-step log-in was reset from the server (bms:reset-two-step): {$text}."
-                : "{$by->auditRef()} reset {$person->auditRef()}'s two-step log-in: {$text}.", $person);
+                ? "{$person->auditRef()}'s two-step log-in was reset from the server (bms:reset-two-step): {reason}."
+                : "{$by->auditRef()} reset {$person->auditRef()}'s two-step log-in: {reason}.", $person,
+                null, null, AuditTrail::typedSlot($reason, (int) $person->id));
         });
 
         try {

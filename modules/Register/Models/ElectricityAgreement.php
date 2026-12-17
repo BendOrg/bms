@@ -25,7 +25,7 @@ class ElectricityAgreement extends Model
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
     protected array $auditPersonal = ['withdrawal_reason'];
 
-    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    /** Text columns that go into the trail as they are: codes and names of things, each reviewed in AuditColumnsDeclaredTest (#166). */
     protected array $auditSafe = ['version'];
 
     protected static function newFactory(): ElectricityAgreementFactory

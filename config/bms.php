@@ -7,8 +7,14 @@ return [
     // Log-in and password posts one address (an IPv6 /64 counts as one) may send a minute, whatever the email.
     'login_posts_per_minute' => 30,
     'login_lockout_minutes' => 15,
+    // A log-in's session ends this long after it began, however busy (#154); config/session.php's lifetime is the idle limit.
+    'session_absolute_hours' => 12,
     // Wrong passwords for one log-in from all addresses together before it pauses for login_lockout_minutes and its owner is mailed (#156).
     'login_account_max_attempts' => 20,
+    // A browser that finished a log-in is known to it for this long: during that pause its right password still gets in (#320).
+    'login_known_browser_days' => 90,
+    // Wrong passwords from such known browsers, all together, before they too wait out the pause.
+    'login_known_browser_max_attempts' => 5,
     // Failed log-ins from one address, across any accounts, within the window block that address (#78).
     'ip_block_failures' => 10,
     'ip_block_window_minutes' => 15,
@@ -29,6 +35,8 @@ return [
     // Failed queue jobs (a forgot mail that could not be sent, with its address) are pruned after this many hours.
     'failed_jobs_keep_hours' => 168,
     'backup_keep_days' => 30,
+    // When the nightly check of the whole audit chain runs (Australia/Sydney; never 02:00 to 03:59), #168.
+    'audit_check_at' => '01:50',
     // The Admin pages warn when no backup has succeeded for this many hours: a night missed, with time to spare (#236).
     'backup_warn_after_hours' => 36,
     // BACKUP_DIR only for the backup-and-restore check (scripts/test-backup-restore.sh); leave it unset on the servers.

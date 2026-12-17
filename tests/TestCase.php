@@ -7,6 +7,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Http;
+use Modules\Core\Http\Middleware\EndOldSessions;
 use Modules\Core\Http\Middleware\RequireTwoStep;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
@@ -49,6 +50,9 @@ abstract class TestCase extends BaseTestCase
         if ($user instanceof Model && $user->exists && $user->wasRecentlyCreated) {
             $user->refresh();
         }
+
+        // Acting as someone is a fresh log-in: the session's absolute age (#154) counts from now, as after a real one.
+        $this->withSession([EndOldSessions::STARTED => now()->getTimestamp()]);
 
         return parent::be($user, $guard);
     }

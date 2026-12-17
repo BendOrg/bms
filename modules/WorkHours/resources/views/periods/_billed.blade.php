@@ -1,11 +1,10 @@
 {{-- The period's billing mark (#202): what was billed, how the live figures differ, and the mark and withdraw forms.
-     The lines as billed keep their recipient (#191); the live lines read who receives the bills today. --}}
+     The lines as billed keep their recipient (#191); the live lines read who receives the bills today.
+     $billed is a BilledFigures, or null when the period is not billed. --}}
 @php
-    $liveRows = array_map(fn ($l) => [$l->payer, $l->lotNo, round($l->hours, 2), round($l->amount, 2), $l->description, $l->currency], $lines);
-    $billedRows = $bill?->lines->map(fn ($l) => [$l->payer, $l->lot_no, round($l->hours, 2), round($l->amount, 2), $l->description, $l->currency])->all() ?? [];
-    // A line billed before recipients were stamped (#191) has none, and only its name is compared.
-    $recipientMoved = $bill !== null && $bill->lines->contains(fn ($l, $i) => $l->payer_contact_id !== null && ($lines[$i] ?? null)?->payerContactId !== $l->payer_contact_id);
-    $changed = $bill !== null && ($liveRows !== $billedRows || $recipientMoved);
+    // Figures only, payer by id: a name or a description reworded is no change (#331).
+    $bill = $billed?->bill;
+    $changed = $billed?->changed() ?? false;
 @endphp
 
 @if ($errors->has('bill') || $errors->has('reason'))

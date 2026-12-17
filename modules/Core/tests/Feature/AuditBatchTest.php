@@ -85,6 +85,46 @@ it('keeps the chain when part of a batch is rolled back', function () {
         ->and(ChainCheck::run()->intact)->toBeTrue();
 });
 
+// The test above runs inside the test's own transaction, so the batch there is itself a savepoint. In
+// production the batch is the outermost transaction and the caught failure a savepoint inside it (#324).
+// This runs on a second connection that RefreshDatabase does not wrap, so the batch really commits, and
+// puts the trail back as it was afterwards. Without the afterRollBack callback in AuditTrail::append()
+// the entry after the caught failure chains to the rolled-back one, and the check finds a break.
+it('keeps the chain whole when a batch that really commits has a caught inner failure', function () {
+    $default = config('database.default');
+    config(['database.connections.audit_batch_real' => config("database.connections.{$default}")]);
+    DB::setDefaultConnection('audit_batch_real');
+    $real = DB::connection('audit_batch_real');
+
+    try {
+        expect($real->transactionLevel())->toBe(0);
+
+        AuditTrail::batch(function () use ($real) {
+            AuditTrail::record('core', 'test', 'Kept');
+            try {
+                $real->transaction(function () {
+                    AuditTrail::record('core', 'test', 'Rolled back');
+                    throw new RuntimeException('stop');
+                });
+            } catch (RuntimeException) {
+            }
+            AuditTrail::record('core', 'test', 'Kept too');
+        });
+
+        expect($real->transactionLevel())->toBe(0)
+            ->and($real->table('audit_entries')->orderBy('seq')->pluck('summary', 'seq')->all())->toBe([1 => 'Kept', 2 => 'Kept too'])
+            ->and((int) $real->table('audit_head')->value('last_seq'))->toBe(2)
+            ->and(ChainCheck::run()->intact)->toBeTrue();
+    } finally {
+        // Put the committed trail back as it was, so the rest of this process's tests start from an empty one.
+        $real->table('audit_personal')->delete();
+        $real->table('audit_entries')->delete();
+        $real->table('audit_head')->where('id', 1)->update(['last_seq' => 0, 'last_hash' => AuditTrail::GENESIS_HASH]);
+        DB::setDefaultConnection($default);
+        DB::purge('audit_batch_real');
+    }
+});
+
 it('writes nothing when a batch fails, and leaves the trail as it was', function () {
     AuditTrail::record('core', 'test', 'Before');
 

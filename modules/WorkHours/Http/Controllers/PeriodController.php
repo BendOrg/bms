@@ -36,7 +36,7 @@ class PeriodController extends Controller
         return redirect()->route('wh.periods.show', $calendar->containing(CarbonImmutable::now()->startOfDay())->key());
     }
 
-    public function overview(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, DoubleCheck $doubles): View
+    public function overview(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, DoubleCheck $doubles, BilledPeriods $billed): View
     {
         Gate::authorize('view-wh-periods');
         // The period's entries, read once for the facts, the doubles and the unapproved hours (#208).
@@ -54,6 +54,7 @@ class PeriodController extends Controller
             'billingOn' => $rules->billingOn,
             'overview' => $overview,
             'totals' => $overview->totals(),
+            'billed' => $billed->figures($period, fn (): array => $calculator->shortfall($overview)),
             'doublesWaiting' => count($doubles->waiting($period, $entries)),
             'unapprovedTotal' => Gate::allows('view-wh-reports') ? UnapprovedTasks::for($period, $entries)['total'] : 0.0,
         ]);
@@ -72,7 +73,7 @@ class PeriodController extends Controller
             'lines' => $lines,
             'hours' => Hours::sum(array_map(fn ($line) => Hours::fromFloat($line->hours), $lines))->toFloat(),
             'amount' => Money::sum(array_map(fn ($line) => Money::fromFloat($line->amount), $lines))->toFloat(),
-            'bill' => $billed->current($period)?->load('lines', 'billedBy'),
+            'billed' => $billed->figures($period, fn (): array => $lines),
             'mayBill' => Gate::allows('bill-wh-periods'),
             'ended' => CarbonImmutable::now()->startOfDay() > $period->end,
         ]);
