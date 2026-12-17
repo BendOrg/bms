@@ -23,4 +23,3 @@ it('gives every migration a timestamp of its own', function () {
 
     expect(array_values(array_unique(array_diff_assoc($prefixes, array_unique($prefixes)))))->toBe([]);
 });
-
