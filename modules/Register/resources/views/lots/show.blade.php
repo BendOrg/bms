@@ -28,9 +28,6 @@
     @endif
 
     <p class="mt-7 mb-3 text-sm print:hidden"><x-link data-sections-toggle>Open all</x-link></p>
-    @php
-        $ownersNow = $owners->filter(fn ($o) => $o->isOwningOn($today))->count();
-    @endphp
     <x-collapsible-section tone="orange" id="owners"
         :summary="$ownersNow === 0 ? 'no owner now' : $ownersNow.' '.Str::plural('owner', $ownersNow).' now'">
     <x-slot:heading>Owners</x-slot:heading>
@@ -44,16 +41,12 @@
     </x-collapsible-section>
 
     {{-- Other modules' facts about the whole lot (Work hours: the vacant lot share). --}}
-    @pageSlot('register.lot', ['lot' => \Modules\Register\Api\RegisterReader::lotOf($lot)])
+    @pageSlot('register.lot', ['lot' => $lotRecord])
 
     @foreach ($households as $household)
-        @php
-            $livingNow = $household->occupancies->filter(fn ($o) => $o->moved_in->toDateString() <= $today
-                && ($o->moved_out === null || $o->moved_out->toDateString() > $today))->count();
-            $tone = ['teal', 'leaf'][$loop->index % 2];
-        @endphp
+        @php($tone = ['teal', 'leaf'][$loop->index % 2])
         <x-collapsible-section :tone="$tone" id="household-{{ $household->id }}"
-            :summary="$livingNow === 0 ? 'nobody living here' : $livingNow.' living here'">
+            :summary="$cards[$household->id]->livingNow === 0 ? 'nobody living here' : $cards[$household->id]->livingNow.' living here'">
         <x-slot:heading>Household {{ $household->label }}</x-slot:heading>
         <x-card :tone="$tone">
             @include('register::lots._household', ['household' => $household, 'card' => $cards[$household->id]])

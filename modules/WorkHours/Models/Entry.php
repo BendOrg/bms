@@ -39,6 +39,12 @@ class Entry extends Model
         ];
     }
 
+    /** Where the line came from: "online", or the paper sheet it was entered from. */
+    public function source(): string
+    {
+        return $this->paper_sheet_id === null ? 'online' : 'paper sheet '.$this->paperSheet?->getAttribute('ref');
+    }
+
     /** The hours as Hours, for adding up exactly (#206); the DECIMAL(5,2) column keeps two decimals. */
     public function hoursValue(): Hours
     {

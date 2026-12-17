@@ -7,6 +7,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Support\BendDate;
+use Modules\Register\Api\RegisterReader;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -94,8 +95,19 @@ class LotPage
                 $recordedByHousehold->get($household->id, collect()), $officer, $ownerWithdrawableAgents);
         }
 
+        // An owner sets the agent on their own ownership only, not a co-owner's (#184).
+        $agentChangeable = $owners->filter(fn (LotOwner $o) => $changesAgents && (! $ownerControls || (int) $o->contact_id === (int) $user->id))
+            ->pluck('id')->all();
+
         return [
             'lot' => $lot,
+            // What the page slots of other modules get: Register's records, not its models.
+            'lotRecord' => RegisterReader::lotOf($lot),
+            'ownerRecords' => $owners->mapWithKeys(fn (LotOwner $o) => [$o->id => RegisterReader::ownershipOf($o)])->all(),
+            'stayRecords' => $households->flatMap->occupancies->mapWithKeys(fn (Occupancy $o) => [$o->id => RegisterReader::stayOf($o)])->all(),
+            // One definition of owning on a day (#182): a buyer entered ahead is not an owner yet, the seller still is.
+            'ownersNow' => $owners->filter(fn (LotOwner $o) => $o->isOwningOn($today))->count(),
+            'agentChangeable' => $agentChangeable,
             'officer' => $officer,
             'changesAgents' => $changesAgents,
             'agencies' => $agencies,

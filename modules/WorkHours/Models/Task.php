@@ -86,6 +86,11 @@ class Task extends Model
     }
 
     /** Hours on this task count when it is listed or closed and not withdrawn. */
+    public function isDeclined(): bool
+    {
+        return $this->status === TaskStatus::Declined;
+    }
+
     public function counts(): bool
     {
         return in_array($this->status, [TaskStatus::Listed, TaskStatus::Closed], true) && $this->withdrawn_at === null;

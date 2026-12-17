@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Modules\Core\Models\IpBlock;
+use Modules\Core\Security\SecurityConfig;
 
 /** Whoever has manage-ip-blocks sees the blocked addresses and can lift a block early (#78). */
 class IpBlockController extends Controller
@@ -22,6 +23,9 @@ class IpBlockController extends Controller
             'recent' => IpBlock::query()->where('created_at', '>=', now()->subDays(30))
                 ->where(fn ($q) => $q->whereNotNull('withdrawn_at')->orWhere('blocked_until', '<=', now()))
                 ->orderByDesc('created_at')->get(),
+            'blockHours' => SecurityConfig::int('ip_block_hours'),
+            'blockFailures' => SecurityConfig::int('ip_block_failures'),
+            'blockWindowMinutes' => SecurityConfig::int('ip_block_window_minutes'),
         ]);
     }
 

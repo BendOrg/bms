@@ -98,6 +98,14 @@ class CarerLink extends Model
             ->whereIn($this->qualifyColumn('contact_id'), Contact::query()->whereNull('withdrawn_at')->select('id'));
     }
 
+    /** Ended by the given day (Y-m-d): the end day is the first day not looked after. */
+    public function hasEndedBy(string $day): bool
+    {
+        $to = $this->getAttribute('to');
+
+        return $to !== null && $to->toDateString() <= $day;
+    }
+
     public function isCurrent(?CarbonImmutable $on = null): bool
     {
         $day = ($on ?? BendDate::now())->toDateString();

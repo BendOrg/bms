@@ -66,6 +66,7 @@ class PeriodController extends Controller
         [$period, $rules, $overview, $calculator] = $this->load($start, $calendar, $reader, $settings);
 
         $lines = $calculator->shortfall($overview);
+        $figures = $billed->figures($period, fn (): array => $lines);
 
         return view('workhours::periods.shortfall', [
             'period' => $period,
@@ -73,7 +74,9 @@ class PeriodController extends Controller
             'lines' => $lines,
             'hours' => Hours::sum(array_map(fn ($line) => Hours::fromFloat($line->hours), $lines))->toFloat(),
             'amount' => Money::sum(array_map(fn ($line) => Money::fromFloat($line->amount), $lines))->toFloat(),
-            'billed' => $billed->figures($period, fn (): array => $lines),
+            'bill' => $figures?->bill,
+            // Figures only, payer by id: a name or a description reworded is no change (#331).
+            'billChanged' => $figures?->changed() ?? false,
             'mayBill' => Gate::allows('bill-wh-periods'),
             'ended' => CarbonImmutable::now()->startOfDay() > $period->end,
         ]);

@@ -77,6 +77,24 @@ class RemovalRequest extends Model
         ];
     }
 
+    /** Where an open request stands, in words. */
+    public function statusLabel(): string
+    {
+        return [
+            self::ASKED => 'Asked, waiting to be prepared',
+            self::PREPARED => 'Prepared, waiting for a different officer to confirm',
+            self::WAITING => 'Confirmed, waiting for the bills or the roll keeping period',
+        ][$this->status] ?? $this->status;
+    }
+
+    /** How the request was made, in words. */
+    public function howLabel(): string
+    {
+        $how = (string) $this->getAttribute('asked_how');
+
+        return self::HOW[$how] ?? $how;
+    }
+
     /** @return BelongsTo<Contact, $this> */
     public function contact(): BelongsTo
     {

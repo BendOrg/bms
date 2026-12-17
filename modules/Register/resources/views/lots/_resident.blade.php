@@ -1,8 +1,8 @@
 {{-- One person's stay in a household, as a folded card: name, role and where things stand show; a click rolls
      down the details and what can be done. Needs $occupancy and the lot page's variables. --}}
 @php
-    $past = $occupancy->moved_out !== null && $occupancy->moved_out->toDateString() <= $today;
-    $upcoming = ! $past && $occupancy->moved_in->toDateString() > $today;
+    $past = $occupancy->hasMovedOutBy($today);
+    $upcoming = ! $past && $occupancy->movesInAfter($today);
     $role = $occupancy->roleLabel();
     $officerMore = $officer;
     $ownerMore = $ownerControls && in_array($occupancy->id, $ownerActsOn, true);
@@ -36,7 +36,7 @@
         </x-fact>
         <x-fact label="Lives here as">
             {{ $role }}
-            @pageSlot('register.lot.resident.role', ['occupancy' => \Modules\Register\Api\RegisterReader::stayOf($occupancy), 'past' => $past])
+            @pageSlot('register.lot.resident.role', ['occupancy' => $stayRecords[$occupancy->id], 'past' => $past])
         </x-fact>
         <x-fact label="Moved in">@date($occupancy->moved_in)</x-fact>
         <x-fact label="Moved out">
@@ -56,10 +56,12 @@
                     <x-slot:actions>
                         <a href="{{ route('register.my-lots.stays.move-out', ['lot' => $lot->id, 'occupancy' => $occupancy->id], false) }}" class="text-sm">Move out</a>
                     </x-slot:actions>
-                @elseif (! $upcoming && Gate::allows('move-out-self', $occupancy))
-                    <x-slot:actions>
-                        <a href="{{ route('register.me.move-out', $occupancy->id, false) }}" class="text-sm">Move out</a>
-                    </x-slot:actions>
+                @elseif (! $upcoming)
+                    @can('move-out-self', $occupancy)
+                        <x-slot:actions>
+                            <a href="{{ route('register.me.move-out', $occupancy->id, false) }}" class="text-sm">Move out</a>
+                        </x-slot:actions>
+                    @endcan
                 @endif
             @endif
         </x-fact>

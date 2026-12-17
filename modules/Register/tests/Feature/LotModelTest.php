@@ -70,3 +70,19 @@ it('lets a neighbour see their own lots and the people they look after, and no o
     $secretary = Contact::factory()->inGroup('admin-team')->create();
     expect(Gate::forUser($secretary)->allows('see-lot', $other))->toBeTrue();
 });
+
+it('tells whether a stay has ended, is still to come or is lived in on a day (#220)', function () {
+    $stay = Occupancy::factory()->make(['moved_in' => '2026-05-01', 'moved_out' => '2026-06-01']);
+    $open = Occupancy::factory()->make(['moved_in' => '2026-05-01', 'moved_out' => null]);
+
+    expect($stay->hasMovedOutBy('2026-05-31'))->toBeFalse()
+        ->and($stay->hasMovedOutBy('2026-06-01'))->toBeTrue()
+        ->and($open->hasMovedOutBy('2099-01-01'))->toBeFalse()
+        ->and($stay->movesInAfter('2026-04-30'))->toBeTrue()
+        ->and($stay->movesInAfter('2026-05-01'))->toBeFalse()
+        ->and($stay->isLivingOn('2026-04-30'))->toBeFalse()
+        ->and($stay->isLivingOn('2026-05-01'))->toBeTrue()
+        ->and($stay->isLivingOn('2026-05-31'))->toBeTrue()
+        ->and($stay->isLivingOn('2026-06-01'))->toBeFalse()
+        ->and($open->isLivingOn('2099-01-01'))->toBeTrue();
+});

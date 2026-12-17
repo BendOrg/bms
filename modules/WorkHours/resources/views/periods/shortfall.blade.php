@@ -1,9 +1,6 @@
 @extends('layouts.app')
 @section('title', 'Shortfall list '.$period->label())
 @section('content')
-    @php
-    @endphp
-
     <x-page-heading>Shortfall list: {{ $period->label() }}</x-page-heading>
     <x-print-header>Period {{ $period->label() }} (@date($period->start) to @date($period->end)).</x-print-header>
 

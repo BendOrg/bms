@@ -139,7 +139,7 @@
                         <td>
                             @if ($entry->withdrawn_at !== null)
                                 <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}
-                            @elseif (Gate::allows('withdraw-entry', $entry))
+                            @elsecan('withdraw-entry', $entry)
                                 <form method="POST" action="{{ route('wh.entries.withdraw', $entry->id, false) }}" class="flex items-end gap-1">
                                     @csrf
                                     <input type="hidden" name="back" value="{{ route('wh.paper.show', $sheet->id, false) }}">
@@ -158,10 +158,9 @@
     @if ($sheet->status === 'to_enter' && $sheet->withdrawn_at === null)
         <x-section-heading>Check the sheet</x-section-heading>
         <x-card tone="amber" class="max-w-3xl">
-            @php($differs = round($enteredTotal, 2) !== round((float) $sheet->hours_on_sheet, 2))
             <p class="mb-2 text-sm">
                 The lines add up to <b>@hours($enteredTotal)</b> hours; the sheet says <b>@hours((float) $sheet->hours_on_sheet)</b>.
-                @if ($differs)
+                @if ($totalsDiffer)
                     They differ, so say why before marking the sheet entered.
                 @else
                     They match.
@@ -169,7 +168,7 @@
             </p>
             <x-form-row as="form" method="POST" action="{{ route('wh.paper.check', $sheet->id, false) }}">
                 @csrf
-                @if ($differs)
+                @if ($totalsDiffer)
                     <x-field name="difference_reason" personal-note label="Why the total differs" required maxlength="255" wrapper="flex-1" full />
                 @endif
                 <x-button>Mark the sheet entered</x-button>

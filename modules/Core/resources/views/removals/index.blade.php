@@ -11,18 +11,17 @@
             <thead><tr><th>Request</th><th>Person</th><th>State</th><th>Asked</th><th>Bills settled</th></tr></thead>
             <tbody>
                 @foreach ($requests as $removal)
-                    @php $person = $removal->contact; @endphp
                     <tr>
                         <td>#{{ $removal->id }}</td>
-                        <td>@php($href = app(\Modules\Core\Pages\PersonPages::class)->contact($person->id))@if ($href)<a href="{{ $href }}">{{ $person->name }}</a>@else{{ $person->name }}@endif</td>
+                        <td>@if ($personPages[$removal->contact_id])<a href="{{ $personPages[$removal->contact_id] }}">{{ $removal->contact->name }}</a>@else{{ $removal->contact->name }}@endif</td>
                         <td>{{ ucfirst($removal->status) }}@if ($removal->status === 'waiting' && $removal->roll_until) <span class="text-muted">(roll kept until @date($removal->roll_until))</span>@endif</td>
-                        <td>{{ \Modules\Core\Models\RemovalRequest::HOW[$removal->asked_how] ?? $removal->asked_how }}, @date(\Modules\Core\Support\BendDate::local($removal->asked_at))</td>
+                        <td>{{ $removal->howLabel() }}, @localDate($removal->asked_at)</td>
                         <td>
                             @if ($removal->bills_settled_at && ! isset($needsStatement[$removal->id]))
-                                @date(\Modules\Core\Support\BendDate::local($removal->bills_settled_at))
+                                @localDate($removal->bills_settled_at)
                             @elseif (isset($needsStatement[$removal->id]) && $canSettle)
                                 @if ($removal->bills_settled_at)
-                                    <p class="mb-1 text-muted">Said on @date(\Modules\Core\Support\BendDate::local($removal->bills_settled_at)), before the last bill was closed: say it again.</p>
+                                    <p class="mb-1 text-muted">Said on @localDate($removal->bills_settled_at), before the last bill was closed: say it again.</p>
                                 @endif
                                 <x-form-row as="form" tight method="POST" action="{{ route('core.removals.bills-settled', $removal->id, false) }}">
                                     @csrf

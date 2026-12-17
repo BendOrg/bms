@@ -16,6 +16,7 @@ use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Policies\PolicyDefinition;
+use Modules\Core\Policies\PolicyDrafts;
 use Modules\Core\Policies\PolicyLookup;
 use Modules\Core\Settings\SettingRegistry;
 use Modules\Core\Support\BendDate;
@@ -107,6 +108,8 @@ class PoliciesController extends Controller
             'inForce' => $inForce,
             'hasDraft' => $versions->contains('status', PolicyVersion::DRAFT),
             'signedByChoices' => PolicyDefinition::SIGNED_BY_CHOICES,
+            // Only a policy's first version may start in the past: the earliest day a draft may take effect.
+            'earliestInEffect' => PolicyDrafts::mayStartInPast($policy) ? null : $today,
             'people' => Contact::query()->whereIn('id', $versions->pluck('created_by')->merge($versions->pluck('reviewed_by'))->filter()->unique())->get()->keyBy('id'),
         ]);
     }

@@ -31,6 +31,7 @@ class GroupController extends Controller
             'groups' => Group::current()->with('parent')->withCount('memberships')->get()->sortBy(fn (Group $g) => $g->label())->values(),
             'parents' => Group::current()->whereNull('parent_id')->orderBy('name')->get(),
             'convenors' => GroupMembership::current()->where('group_role', 'convenor')->with('contact')->get()->groupBy('group_id'),
+            'kinds' => Group::KINDS,
         ]);
     }
 

@@ -12,7 +12,7 @@
     </x-fact>
 
     {{-- Other modules' facts about the household (Work hours: this period's hours). --}}
-    @pageSlot('register.lot.household', ['lot' => \Modules\Register\Api\RegisterReader::lotOf($lot), 'household' => \Modules\Register\Api\RegisterReader::householdOf($household)])
+    @pageSlot('register.lot.household', ['lot' => $lotRecord, 'household' => $card->record])
 
     @foreach ($card->owed as $entry)
         <x-fact :label="$entry['policy']->title">
@@ -77,12 +77,12 @@
                 <span class="text-muted">No managing agent</span>
             @endif
             @if ($changesAgents && $card->agentNow !== null && $card->mayWithdrawAgent($card->agentNow))
-                <span class="block">@include('register::partials.withdraw', ['action' => $card->withdrawAgentUrl($card->agentNow), 'what' => 'the managing agent record from '.\Modules\Core\Pages\Format::date($card->agentNow->applies_from)])</span>
+                <span class="block">@include('register::partials.withdraw', ['action' => $card->withdrawAgentUrl($card->agentNow), 'what' => $card->agentRecordName($card->agentNow)])</span>
             @endif
             @foreach ($card->agentFuture as $future)
                 <x-help as="span" class="mt-1 block">From @date($future->applies_from): @if ($future->agency)@include('register::partials.agency-link', ['agency' => $future->agency])@else no managing agent @endif</x-help>
                 @if ($changesAgents && $card->mayWithdrawAgent($future))
-                    @include('register::partials.withdraw', ['action' => $card->withdrawAgentUrl($future), 'what' => 'the managing agent record from '.\Modules\Core\Pages\Format::date($future->applies_from)])
+                    @include('register::partials.withdraw', ['action' => $card->withdrawAgentUrl($future), 'what' => $card->agentRecordName($future)])
                 @endif
             @endforeach
             @if ($changesAgents || $card->agentNow?->agency)

@@ -384,3 +384,43 @@ it('keeps queries, controllers\' constants and label tables out of the modules\'
 
     expect($found)->toBe([], 'Read in the controller, a presenter (LotPage, VersionPage) or a view composer, and use label() methods (#220).');
 });
+
+/*
+ * What is left of code in the views, counted (#220). A view gets ready values from its controller, a page
+ * builder (LotPage), a view composer (TaskRowComposer) or a label() method: no rule, no service and no
+ * module class is looked up in it, and the viewer comes in as a value, never from auth() or Gate::. An
+ * @php that only names a value for the layout may stay, which is what the shared components mostly do.
+ * Each count may fall, never rise: when one falls, lower it here.
+ */
+const VIEW_CODE_LIMITS = [
+    '@php' => 65,
+    'Modules\\' => 0,
+    'Gate::' => 0,
+    'auth()' => 0,
+];
+
+it('keeps code in the views from growing (#220)', function () {
+    $found = array_fill_keys(array_keys(VIEW_CODE_LIMITS), []);
+    foreach (SourceScan::files(['modules/*/resources/views', 'resources/views']) as $file) {
+        // Blade comments name classes to explain a view; they run nothing.
+        $view = preg_replace('/\{\{--.*?--\}\}/s', '', SourceScan::read($file));
+        foreach (array_keys(VIEW_CODE_LIMITS) as $code) {
+            $pattern = match ($code) {
+                '@php' => '/(?<![\w@])@php\b/',
+                'Modules\\' => '/\bModules\\\\/',
+                'Gate::' => '/\bGate::/',
+                'auth()' => '/\bauth\(\)/',
+            };
+            for ($n = preg_match_all($pattern, (string) $view); $n > 0; $n--) {
+                $found[$code][] = $file;
+            }
+        }
+    }
+
+    foreach (VIEW_CODE_LIMITS as $code => $limit) {
+        $count = count($found[$code]);
+        expect($count)->toBeLessThanOrEqual($limit, "{$code} in the views: {$count}, more than {$limit}. Work the value out in the controller, "
+            .'a page builder or a view composer and pass it in (#220). In: '.implode(', ', array_unique($found[$code])));
+        expect($count)->toBe($limit, "{$code} in the views fell to {$count}: lower its limit in VIEW_CODE_LIMITS to match.");
+    }
+});

@@ -43,4 +43,16 @@ final readonly class LotLine
     ) {
         $this->billTo = ObligationWords::billTo($mode, $payerName);
     }
+
+    /** What the people column says when nobody on the lot owes hours. */
+    public function nobodyLabel(): string
+    {
+        return $this->kind === LotKind::Organisation ? 'Owned by an organisation' : 'Nobody';
+    }
+
+    /** Whether the line names the currency its one payer pays in: each household's own shows on the shortfall list. */
+    public function showsPayerCurrency(): bool
+    {
+        return $this->payerCurrency !== null && $this->amount > 0 && $this->mode !== BillMode::EachHousehold;
+    }
 }

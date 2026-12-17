@@ -2,7 +2,7 @@
 @section('title', 'Your recovery codes')
 @section('content')
     <x-page-heading>Your recovery codes</x-page-heading>
-    <x-print-header>Two-step log-in recovery codes for {{ auth()->user()->name }}. Each works once.</x-print-header>
+    <x-print-header>Two-step log-in recovery codes for {{ $userName }}. Each works once.</x-print-header>
 
     <x-card tone="amber">
         <div class="flex flex-col gap-4">
@@ -13,7 +13,7 @@
                 @endforeach
             </ul>
             <div><x-print-button>Print these codes</x-print-button></div>
-            <form method="GET" action="{{ app(\Modules\Core\Pages\PersonPages::class)->own() }}" class="flex flex-wrap items-center gap-3">
+            <form method="GET" action="{{ $ownPage }}" class="flex flex-wrap items-center gap-3">
                 <x-checkbox required class="text-sm">I have saved these codes</x-checkbox>
                 <x-button>Done</x-button>
             </form>

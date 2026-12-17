@@ -16,7 +16,7 @@
             @elseif ($emailMove === 'admin')
                 <x-help>The email is also their log-in, and they have set a password. If you change it, give a reason. Nothing changes yet: we mail a link to the new address, and their log-in moves there once they open it and type their password (and their two-step code, if they use one). The old address gets a notice. Until then they log in as before. Their password stays the same.</x-help>
                 @if ($waitingEmail !== null)
-                    <x-help>Waiting for them to confirm: a change to {{ $waitingEmail['new'] }}, asked {{ \Modules\Core\Pages\Format::dateTime($waitingEmail['asked_at']) }}. A new change replaces it.</x-help>
+                    <x-help>Waiting for them to confirm: a change to {{ $waitingEmail['new'] }}, asked @datetime($waitingEmail['asked_at']). A new change replaces it.</x-help>
                 @endif
                 <x-field label="Reason for changing their log-in email (only if you change it)" name="email_reason" maxlength="200" full autocomplete="off" help="The reason goes in the audit trail and in the mails to the old and the new address." />
             @elseif ($emailRefusal !== null)

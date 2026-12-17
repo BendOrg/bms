@@ -118,6 +118,11 @@ class ContactController extends Controller
             'removalPanel' => RemovalPanel::for($contact, $viewer),
             // Where an agency acts as an agent today or from a later date.
             'agentFor' => $contact->isOrganisation() && Gate::allows('view-register') ? $this->agencies->currentLinks($contact) : null,
+            // An organisation is not a person: it lives nowhere, joins no group, has no carers and no log-in.
+            'isPerson' => ! $contact->isOrganisation(),
+            // The withdraw card, as withdraw() rules: never your own contact; one with a log-in only by a system admin.
+            'offersWithdraw' => ! $isSelf,
+            'withdrawNeedsAdmin' => $contact->hasLogin() && ! $viewer->isSystemAdmin(),
         ]);
     }
 

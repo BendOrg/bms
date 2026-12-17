@@ -80,6 +80,21 @@ class BoardJob extends Model
     }
 
     /** Whether the claimed hours are more than the estimate. A job with no estimate or no claim is never over. */
+    public function isTaken(): bool
+    {
+        return $this->state === JobState::Taken;
+    }
+
+    public function isClaimed(): bool
+    {
+        return $this->state === JobState::Claimed;
+    }
+
+    public function isDone(): bool
+    {
+        return $this->state === JobState::Done;
+    }
+
     public function overEstimate(): bool
     {
         $hours = $this->claimEntry?->hours;

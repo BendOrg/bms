@@ -16,6 +16,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Privacy\Removals;
 use Modules\Core\Support\BendDate;
+use Modules\Register\Api\RegisterReader;
 use Modules\Register\Contacts\GroupMemberships;
 use Modules\Register\Contacts\OwnDetails;
 use Modules\Register\Models\Group;
@@ -46,12 +47,14 @@ class MyDetailsController extends Controller
         $homes = Occupancy::current()->where('contact_id', $person->id)
             ->livingOn($today->toDateString())
             ->with('household.lot')->orderBy('moved_in')->orderBy('id')->get()
-            ->map(fn (Occupancy $o) => ['occupancy' => $o]);
+            ->map(fn (Occupancy $o) => ['occupancy' => $o, 'record' => RegisterReader::stayOf($o)]);
 
         return view($welcome ? 'register::me.welcome' : 'register::me.show', [
             'person' => $person,
             'isSelf' => $isSelf,
             'readOnly' => $readOnly,
+            // A leaving user records no stays, and nobody without edit-my-details changes anything.
+            'recordsStays' => $isSelf && ! $readOnly && ! $viewer->isLeavingUser(),
             'emailEditable' => $this->emailEditable($person),
             'email' => $person->email,
             'stays' => $isSelf ? $homes->filter(fn ($h) => in_array($h['occupancy']->role, OwnStays::ROLES, true) && $h['occupancy']->expected_until !== null)->pluck('occupancy') : collect(),

@@ -3,7 +3,7 @@
 @section('content')
     <x-breadcrumb :trail="[['Community groups', route('register.groups.index', [], false)]]">{{ $group->label() }}</x-breadcrumb>
     <x-page-heading>{{ $group->label() }}</x-page-heading>
-    <x-help class="mb-4">{{ \Modules\Register\Models\Group::KINDS[$group->kind] ?? $group->kind }}</x-help>
+    <x-help class="mb-4">{{ $group->kindLabel() }}</x-help>
 
     <x-card class="mb-6 max-w-3xl">
         <x-section-heading id="members-heading">Members and convenors</x-section-heading>

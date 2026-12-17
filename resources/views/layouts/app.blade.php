@@ -33,7 +33,7 @@
                     @endforeach
                 </nav>
                 <div class="flex items-center gap-3 text-sm">
-                    <span>{{ auth()->user()->name }}@if ($loginKindLabel !== null) <span>({{ $loginKindLabel }})</span>@endif</span>
+                    <span>{{ $userName }}@if ($loginKindLabel !== null) <span>({{ $loginKindLabel }})</span>@endif</span>
                     <form method="POST" action="{{ route('core.logout', [], false) }}">
                         @csrf
                         <button type="submit" class="cursor-pointer rounded-lg border border-white/70 px-2.5 py-1 text-white hover:bg-header-hover pointer-coarse:min-h-11">Log out</button>

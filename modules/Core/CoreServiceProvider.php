@@ -55,6 +55,7 @@ use Modules\Core\Pages\Format;
 use Modules\Core\Pages\LayoutComposer;
 use Modules\Core\Pages\Menu;
 use Modules\Core\Pages\MenuItem;
+use Modules\Core\Pages\OwnPageComposer;
 use Modules\Core\Pages\PageSlots;
 use Modules\Core\Pages\PersonPages;
 use Modules\Core\Pages\StopPages;
@@ -66,6 +67,7 @@ use Modules\Core\Privacy\PersonalData;
 use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Core\Security\IpGuard;
 use Modules\Core\Security\SecurityConfig;
+use Modules\Core\Security\Turnstile;
 use Modules\Core\Security\TurnstileNotConfigured;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
@@ -216,11 +218,14 @@ class CoreServiceProvider extends ModuleServiceProvider
         View::composer('layouts.app', LayoutComposer::class);
         View::composer('core::two-step._status', TwoStepComposer::class.'@status');
         View::composer('core::two-step._my-details', TwoStepComposer::class.'@mine');
+        View::composer(['core::two-step.codes', 'core::two-step.setup', 'core::me.email', 'core::me.email-confirm'], OwnPageComposer::class);
+        View::composer('core::auth.turnstile', fn ($view) => $view->with('turnstileField', Turnstile::FIELD));
         Blade::if('module', fn (string $key) => app(ModuleRegistry::class)->isOn($key));
         // @pageSlot('slot.name', [context]): what the switched-on modules add to the page here (PageSlots).
         Blade::directive('pageSlot', fn (string $expression) => '<?php echo app(\\'.PageSlots::class.'::class)->render('.$expression.'); ?>');
-        // @date, @dateLong, @datetime, @hours, @number, @money: the house formats (#226), see Format.
-        foreach (['date' => 'date', 'dateLong' => 'dateLong', 'datetime' => 'dateTime', 'hours' => 'hours', 'number' => 'number', 'money' => 'money'] as $directive => $method) {
+        // @date, @dateLong, @localDate, @localDateLong, @datetime, @hours, @number, @count, @money: the house formats
+        // (#226), see Format. @date($to, 'now') writes "now" for no date; @localDate($moment) the day of a timestamp in Bend.
+        foreach (['date' => 'date', 'dateLong' => 'dateLong', 'localDate' => 'localDate', 'localDateLong' => 'localDateLong', 'datetime' => 'dateTime', 'hours' => 'hours', 'number' => 'number', 'count' => 'count', 'money' => 'money'] as $directive => $method) {
             Blade::directive($directive, fn (string $expression) => '<?php echo e(\\'.Format::class.'::'.$method.'('.$expression.')); ?>');
         }
         Route::aliasMiddleware('module', ModuleOn::class);
