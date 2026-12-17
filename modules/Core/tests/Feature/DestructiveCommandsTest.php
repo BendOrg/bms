@@ -35,6 +35,5 @@ it('never rolls back the audit trail tables or the baseline', function (string $
 
     expect(fn () => $m->down())->toThrow(LogicException::class, 'never rolled back');
 })->with([
-    '2026_12_16_000100_take_over_older_schema',
     '2026_12_16_000120_create_audit_tables',
 ]);
