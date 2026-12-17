@@ -4,7 +4,7 @@
  * Released migrations are frozen (#242). Production has run every migration in
  * tests/Support/released-migrations.sha256 and never runs it again, so a change to one would reach
  * the tests but never the live database. Change the schema with a new migration instead, and append
- * its line to the list when it is released (CONTRIBUTING.md).
+ * its line to the list in the pull request that adds it (CONTRIBUTING.md, #338).
  */
 
 /** @return array<string, string> path => SHA-256 */
@@ -32,6 +32,17 @@ it('never changes, moves or removes a released migration', function () {
         expect(is_file(dirname(__DIR__, 3).'/'.$path))->toBeTrue("Released migration {$path} is gone. Released migrations are never moved or removed.");
         expect(hash_file('sha256', dirname(__DIR__, 3).'/'.$path))->toBe($hash, "Released migration {$path} was changed. Put the change in a new migration instead.");
     }
+});
+
+it('lists every migration, so none can reach develop and staging without being frozen (#338)', function () {
+    $root = dirname(__DIR__, 3);
+    $files = [...glob($root.'/database/migrations/*.php') ?: [], ...glob($root.'/modules/*/database/migrations/*.php') ?: []];
+    $unlisted = array_values(array_diff(
+        array_map(fn (string $file) => substr($file, strlen($root) + 1), $files),
+        array_keys(releasedMigrations()),
+    ));
+
+    expect($unlisted)->toBe([], "Append these to tests/Support/released-migrations.sha256 (CONTRIBUTING.md): \n".implode("\n", $unlisted));
 });
 
 it('lists only migrations that sort after every earlier entry, so an older one is never slipped in', function () {

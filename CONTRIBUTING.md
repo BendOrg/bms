@@ -13,18 +13,17 @@ BMS is built by a small team for the Bend neighbourhood. `CLAUDE.md` is the rule
 
 ## Migrations
 
-Once a migration is released, it is frozen: production has run it and will never run it again, so a change to it would reach the tests but never the live database. `tests/Unit/Architecture/MigrationsTest.php` checks every migration listed in `tests/Support/released-migrations.sha256` against its SHA-256 and fails when one has changed, moved or gone.
+Once a migration is released, it is frozen: production has run it and will never run it again, so a change to it would reach the tests but never the live database. A migration counts as released when it is merged into `develop`, because staging runs it at once. `tests/Unit/Architecture/MigrationsTest.php` requires every migration to be listed in `tests/Support/released-migrations.sha256`, and checks each against its SHA-256, failing when one has changed, moved or gone. On a pull request CI also refuses any change to the list but lines added at its end (`scripts/check-migration-list.sh`).
 
 - To change the schema, add a new migration (`sail artisan make:migration`, in the module's `database/migrations/`), even to fix a released one.
 - Keep the timestamp `make:migration` gives it. Every module's migrations run in one list sorted by name, so the timestamp is the order: it must be later than every existing migration, and a foreign key to another module's table must come after the migration that creates that table. Use `Schema::` and `DB::table()`, never a model or a module class (CLAUDE.md rule 16).
-- A migration that is not yet in the list may still be edited.
-- When a migration is released, append its line to the list, in the pull request that releases it or the first one after:
+- Append the new migration's line to the list in the same pull request:
 
   ```bash
   shasum -a 256 modules/<Name>/database/migrations/<file>.php >> tests/Support/released-migrations.sha256
   ```
 
-  On Linux, `sha256sum` writes the same line. Never change or remove a line.
+  On Linux, `sha256sum` writes the same line. While the pull request is open you may still edit the migration; then replace its own line with the new hash. Never change or remove a line that is already on `develop`.
 - CI's `upgrade` job builds a database with the previous release (the tip of `main`, or the pull request's base while `main` holds no release), seeds it with made-up data, then runs the pull request's `migrate` on it and checks that nothing is pending and the audit trail is intact. To try it in Sail on an empty database of your own: `git archive <previous ref> | tar -x -C <a folder Sail can see>`, then in `sail shell`: `DB_DATABASE=<empty db> bash scripts/test-upgrade.sh <that folder>`.
 
 ## Security
