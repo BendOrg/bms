@@ -28,9 +28,9 @@ function alignPanel(menu: HTMLDetailsElement): void {
     if (!panel) {
         return;
     }
-    delete panel.dataset.alignEnd;
+    delete panel.dataset['alignEnd'];
     if (panel.getBoundingClientRect().right > document.documentElement.clientWidth - 8) {
-        panel.dataset.alignEnd = '';
+        panel.dataset['alignEnd'] = '';
     }
 }
 
@@ -45,9 +45,9 @@ function setNavOpen(open: boolean): void {
     }
     toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     if (open) {
-        siteNav.dataset.open = '';
+        siteNav.dataset['open'] = '';
     } else {
-        delete siteNav.dataset.open;
+        delete siteNav.dataset['open'];
     }
 }
 

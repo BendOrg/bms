@@ -51,7 +51,7 @@ describe('the Open all toggle', () => {
     });
 
     it('opens the rest when only some are open', () => {
-        sections()[0].open = true;
+        sections()[0]!.open = true;
         toggleButton().click();
         expect(sections().every((s) => s.open)).toBe(true);
     });
@@ -61,8 +61,8 @@ describe('a link to an element inside a section', () => {
     it('opens the section that holds it', () => {
         window.location.hash = '#compost';
         window.dispatchEvent(new HashChangeEvent('hashchange'));
-        expect(sections()[0].open).toBe(true);
-        expect(sections()[1].open).toBe(false);
+        expect(sections()[0]!.open).toBe(true);
+        expect(sections()[1]!.open).toBe(false);
         window.location.hash = '';
     });
 });
@@ -80,7 +80,7 @@ describe('sending a form inside a section', () => {
 
         const spot = JSON.parse(sessionStorage.getItem('bms.return-to-form') ?? 'null') as Record<string, unknown>;
         expect(spot).toMatchObject({ path: '/', section: '#garden', action: '/hours', form: 0 });
-        expect(typeof spot.at).toBe('number');
+        expect(typeof spot['at']).toBe('number');
     });
 
     it('remembers nothing for an htmx form, which does not reload the page', () => {
