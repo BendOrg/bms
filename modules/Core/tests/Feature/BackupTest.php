@@ -235,3 +235,96 @@ it('removes stale .part files and tightens the folder mode', function () {
     expect(file_exists($backups.'/bms-old.sql.gz.part'))->toBeFalse()
         ->and(decoct(fileperms($backups) & 0777))->toBe('700');
 });
+
+/*
+ * Pre-deploy backups (#336). A deploy takes its backup after `artisan down`, and nightly jobs never run in
+ * maintenance mode, so a backup taken while the site is down is a pre-deploy one. Those are kept by count,
+ * apart from the nightly ones, and do not count as the nightly backup.
+ */
+function inMaintenanceMode(): void
+{
+    app()->instance(\Illuminate\Contracts\Foundation\MaintenanceMode::class, new class implements \Illuminate\Contracts\Foundation\MaintenanceMode
+    {
+        public function activate(array $payload): void {}
+
+        public function deactivate(): void {}
+
+        public function active(): bool
+        {
+            return true;
+        }
+
+        public function data(): array
+        {
+            return [];
+        }
+    });
+}
+
+it('names a backup taken in maintenance mode as a pre-deploy one, with its own audit action', function () {
+    [$dir, $backups] = backupSandbox(OK_DUMP);
+    mkdir($dir.'/private', 0755, true);
+    file_put_contents($dir.'/private/a.pdf', '%PDF made-up');
+    inMaintenanceMode();
+
+    $this->artisan('bms:backup')->assertExitCode(0);
+
+    expect(array_map('basename', glob($backups.'/*')))->toHaveCount(2)
+        ->and(glob($backups.'/bms-predeploy-*.sql.gz'))->toHaveCount(1)
+        ->and(basename(glob($backups.'/bms-predeploy-*.sql.gz')[0]))->toMatch('/^bms-predeploy-\d{8}-\d{6}\.sql\.gz$/')
+        ->and(glob($backups.'/bms-predeploy-*-files.tar.gz'))->toHaveCount(1);
+    expect(AuditEntry::query()->where('action', 'backup')->exists())->toBeFalse();
+    expect(AuditEntry::query()->where('action', 'backup_pre_deploy')->firstOrFail()->summary)
+        ->toMatch('/^Pre-deploy database backup bms-predeploy-\d{8}-\d{6}\.sql\.gz written/');
+});
+
+it('keeps only the newest backup_keep_pre_deploy pre-deploy backups, whatever their age, and leaves the nightly ones', function () {
+    [, $backups] = backupSandbox(OK_DUMP);
+    config(['bms.backup_keep_pre_deploy' => 2]);
+    mkdir($backups, 0700);
+    $old = ['bms-predeploy-20261201-100000', 'bms-predeploy-20261202-100000', 'bms-predeploy-20261203-100000'];
+    foreach ($old as $stamp) {
+        foreach (['.sql.gz', '-files.tar.gz'] as $suffix) {
+            file_put_contents($backups.'/'.$stamp.$suffix, 'x');
+            touch($backups.'/'.$stamp.$suffix, time() - 3600);
+        }
+    }
+    foreach (['bms-20261201-043000.sql.gz', 'bms-20261202-043000.sql.gz', 'bms-20261203-043000.sql.gz'] as $nightly) {
+        file_put_contents($backups.'/'.$nightly, 'x');
+    }
+    inMaintenanceMode();
+
+    $this->artisan('bms:backup')->assertExitCode(0);
+
+    $left = array_map('basename', glob($backups.'/bms-predeploy-*.sql.gz'));
+    expect($left)->toHaveCount(2)
+        ->and($left)->toContain('bms-predeploy-20261203-100000.sql.gz')
+        ->and(file_exists($backups.'/bms-predeploy-20261202-100000-files.tar.gz'))->toBeFalse()
+        ->and(file_exists($backups.'/bms-predeploy-20261203-100000-files.tar.gz'))->toBeTrue()
+        ->and(glob($backups.'/bms-2*.sql.gz'))->toHaveCount(3);
+});
+
+it('removes pre-deploy backups past backup_keep_days too, so removed people age out of them (#336)', function () {
+    [, $backups] = backupSandbox(OK_DUMP);
+    config(['bms.backup_keep_pre_deploy' => 5]);
+    mkdir($backups, 0700);
+    foreach (['bms-predeploy-20260101-000000.sql.gz' => 31, 'bms-predeploy-20260102-000000.sql.gz' => 29] as $name => $days) {
+        file_put_contents($backups.'/'.$name, 'x');
+        touch($backups.'/'.$name, time() - $days * 86400);
+    }
+
+    $this->artisan('bms:backup')->assertExitCode(0);
+
+    expect(file_exists($backups.'/bms-predeploy-20260101-000000.sql.gz'))->toBeFalse()
+        ->and(file_exists($backups.'/bms-predeploy-20260102-000000.sql.gz'))->toBeTrue();
+});
+
+it('refuses backup_keep_pre_deploy below 1 before dumping', function () {
+    [, $backups] = backupSandbox(OK_DUMP);
+    config(['bms.backup_keep_pre_deploy' => 0]);
+
+    $this->artisan('bms:backup')->assertExitCode(1);
+
+    expect(glob($backups.'/*') ?: [])->toBe([]);
+    expect(AuditEntry::query()->where('action', 'backup_failed')->firstOrFail()->summary)->toContain('backup_keep_pre_deploy');
+});

@@ -28,8 +28,12 @@ return [
     'ops_email' => array_values(array_filter(array_map('trim', explode(',', (string) env('BMS_OPS_EMAIL', ''))))),
     // Failed queue jobs (a forgot mail that could not be sent, with its address) are pruned after this many hours.
     'failed_jobs_keep_hours' => 168,
+    // Backups are kept this many days. A deploy's own backups (bms-predeploy-*) are also kept by count: only the
+    // newest backup_keep_pre_deploy of them, however many deploys a day brings (#336).
     'backup_keep_days' => 30,
-    // The Admin pages warn when no backup has succeeded for this many hours: a night missed, with time to spare (#236).
+    'backup_keep_pre_deploy' => 5,
+    // The Admin pages warn when no nightly backup has succeeded for this many hours: a night missed, with time to
+    // spare (#236). A deploy's backup does not count (#336).
     'backup_warn_after_hours' => 36,
     // BACKUP_DIR only for the backup-and-restore check (scripts/test-backup-restore.sh); leave it unset on the servers.
     'backup_dir' => env('BACKUP_DIR', storage_path('backups')),
