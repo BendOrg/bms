@@ -60,7 +60,6 @@ use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Privacy\CorePersonalData;
 use Modules\Core\Privacy\PersonalData;
 use Modules\Core\Privacy\PersonalDataRegistry;
-use Modules\Core\Schema\BlueprintMacros;
 use Modules\Core\Security\IpGuard;
 use Modules\Core\Security\SecurityConfig;
 use Modules\Core\Security\TurnstileNotConfigured;
@@ -94,8 +93,6 @@ class CoreServiceProvider extends ModuleServiceProvider
 
     protected function registerModule(): void
     {
-        // $table->actor() and $table->withdrawable() for every module's migrations (#176).
-        BlueprintMacros::register();
         $this->app->singleton(AbilityRegistry::class);
         // One per request or job: it remembers each contact's abilities (#147).
         $this->app->scoped(Access::class);
