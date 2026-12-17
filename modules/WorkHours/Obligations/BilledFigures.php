@@ -2,6 +2,7 @@
 
 namespace Modules\WorkHours\Obligations;
 
+use Illuminate\Database\Eloquent\Collection;
 use Modules\Core\Values\Hours;
 use Modules\Core\Values\Money;
 use Modules\WorkHours\Models\PeriodBill;
@@ -33,9 +34,11 @@ final readonly class BilledFigures
     /** @param  list<ShortfallLine>  $lines  the period's live shortfall lines */
     public static function compare(PeriodBill $bill, array $lines): self
     {
-        $byName = $bill->lines->contains(fn (PeriodBillLine $l): bool => $l->payer_contact_id === null);
+        /** @var Collection<int, PeriodBillLine> $billedLines */
+        $billedLines = $bill->lines;
+        $byName = $billedLines->contains(fn (PeriodBillLine $l): bool => $l->payer_contact_id === null);
 
-        $billed = $bill->lines->map(fn (PeriodBillLine $l): array => [
+        $billed = $billedLines->map(fn (PeriodBillLine $l): array => [
             $byName ? 'name:'.$l->payer : 'id:'.$l->payer_contact_id,
             $l->lot_no,
             Hours::fromFloat($l->hours)->hundredths,
@@ -46,7 +49,7 @@ final readonly class BilledFigures
             $l->lotNo,
             Hours::fromFloat($l->hours)->hundredths,
             Money::fromFloat($l->amount)->cents,
-        ], array_values($lines));
+        ], $lines);
 
         return new self(
             $bill,
