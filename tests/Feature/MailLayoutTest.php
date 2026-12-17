@@ -2,10 +2,11 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\Mailable;
+use Modules\Core\Mail\ConfirmAdminLoginEmail;
 use Modules\Core\Mail\ConfirmLoginEmail;
 use Modules\Core\Mail\Invitation;
+use Modules\Core\Mail\LoginEmailChangeAsked;
 use Modules\Core\Mail\LoginEmailChanged;
-use Modules\Core\Mail\LoginEmailNowHere;
 use Modules\Core\Mail\LoginPaused;
 use Modules\Core\Mail\NightlyJobFailed;
 use Modules\Core\Mail\PasswordLink;
@@ -29,7 +30,8 @@ function mlCoreMails(): array
         'invitation' => new Invitation('Ann Made-up', 'Sam Secretary', 'https://bms.example.test/login'),
         'changed' => new LoginEmailChanged('Ann Made-up', 'new@example.test'),
         'changed-by-admin' => new LoginEmailChanged('Ann Made-up', 'new@example.test', reason: 'She asked at the office'),
-        'now-here' => new LoginEmailNowHere('Ann Made-up', 'She asked at the office'),
+        'confirm-admin' => new ConfirmAdminLoginEmail('Ann Made-up', 'https://bms.example.test/x', 24, 'She asked at the office'),
+        'change-asked' => new LoginEmailChangeAsked('Ann Made-up', 'new@example.test', 'She asked at the office', 24),
         'paused' => new LoginPaused(15),
         'nightly' => new NightlyJobFailed('bms:backup', 'testing', '2027-01-20 02:00'),
         'link' => new PasswordLink('Ann Made-up', 'https://bms.example.test/p', 24),

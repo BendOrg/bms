@@ -8,11 +8,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use InvalidArgumentException;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Contacts\LoginEmailRule;
 use Modules\Core\Mail\LoginEmailChanged;
-use Modules\Core\Mail\LoginEmailNowHere;
 use Modules\Core\Models\Contact;
 
 /**
@@ -28,25 +26,22 @@ class ChangeLoginEmail
 
     public function __invoke(Contact $user, string $newEmail, Contact $actor): void
     {
-        $this->change($user, $newEmail, $actor, null);
+        $this->change($user, $newEmail, $actor, null, null);
     }
 
     /**
-     * A system admin moves someone else's log-in, also after they have set a password (#313). It takes effect at
-     * once; the reason goes into the audit entry, and both the old and the new address are told.
+     * The person confirmed, with their password, the move a system admin asked for (#316): the log-in moves,
+     * the entry keeps the admin's reason as the person's own text, every session of theirs ends, and the old
+     * address is told. LoginEmailChange checks the link and the password first.
      */
-    public function byAdmin(Contact $user, string $newEmail, Contact $admin, string $reason): void
+    public function confirmedAdminRequest(Contact $user, string $newEmail, int $adminId, string $reason): void
     {
-        if (! $admin->isSystemAdmin() || $admin->is($user)) {
-            throw new InvalidArgumentException('Only a system admin moves a log-in email this way, and never their own.');
-        }
-        if (trim($reason) === '') {
-            throw new InvalidArgumentException('A system admin moving a log-in email gives a reason.');
-        }
-        $this->change($user, $newEmail, $admin, trim($reason));
+        $this->change($user, $newEmail, $user, trim($reason),
+            "{$user->auditRef()} confirmed the change of their log-in email that {contact:{$adminId}} asked for as system admin: {reason}");
+        EndSessions::for($user);
     }
 
-    private function change(Contact $user, string $newEmail, Contact $actor, ?string $reason): void
+    private function change(Contact $user, string $newEmail, Contact $actor, ?string $reason, ?string $reasonSummary): void
     {
         $this->resendFailed = false;
         $new = Str::lower(trim($newEmail));
@@ -60,7 +55,7 @@ class ChangeLoginEmail
         }
 
         try {
-            DB::transaction(function () use ($user, $new, $old, $actor, $reason) {
+            DB::transaction(function () use ($user, $new, $old, $actor, $reason, $reasonSummary) {
                 $user->email = $new;
                 $user->save();
                 $personal = AuditTrail::contactEmailSlot($user, 'old', (string) $old) + AuditTrail::contactEmailSlot($user, 'new', $new);
@@ -70,7 +65,7 @@ class ChangeLoginEmail
                     // Typed text, kept in a slot of the person's so it is wiped with them.
                     $personal['reason'] = ['contact' => (int) $user->id, 'value' => AuditTrail::freeText($reason)];
                     $after['reason'] = '{reason}';
-                    $summary = "{$actor->auditRef()} changed {$user->auditRef()}'s log-in email as system admin: {reason}";
+                    $summary = (string) $reasonSummary;
                 }
                 AuditTrail::record('core', 'email_change', $summary, $user, ['email' => '{old}'], $after, $personal);
             });
@@ -82,11 +77,7 @@ class ChangeLoginEmail
 
         // After commit, so a change that rolls back tells nobody.
         DB::afterCommit(function () use ($user, $old, $new, $actor, $reason) {
-            $name = $user->name;
-            $this->notify($user, 'old', (string) $old, new LoginEmailChanged($name, $new, reason: $reason));
-            if ($reason !== null) {
-                $this->notify($user, 'new', $new, new LoginEmailNowHere($name, $reason));
-            }
+            $this->notify($user, 'old', (string) $old, new LoginEmailChanged((string) $user->getAttribute('name'), $new, reason: $reason));
 
             // An invitation that went to a mistyped address is sent again to the corrected one.
             if ($user->hasLogin() && $user->active && $user->withdrawn_at === null && $user->password_set_at === null) {

@@ -1,5 +1,5 @@
 {{-- A contact's log-in, its access groups, and its controls, which only a system admin has. The htmx controls swap this panel.
-     LoginPanelComposer adds $isAdmin, $isSelf, $canSeeGroups, $ordinaryLogin and $accessGroupChoices. --}}
+     LoginPanelComposer adds $isAdmin, $isSelf, $canSeeGroups, $ordinaryLogin, $waitingEmail and $accessGroupChoices. --}}
 <div id="login-{{ $contact->id }}" class="flex flex-col gap-2 text-sm">
     @if ($contact->isOrganisation())
         <p class="text-bend-soft">An organisation has no log-in: the person behind it logs in as themselves.</p>
@@ -27,6 +27,9 @@
                 <span class="text-bend-soft">none</span>
             @endforelse
         </p>
+        @if ($waitingEmail !== null)
+            <p>Waiting for them to confirm: a change of their log-in email to {{ $waitingEmail['new'] }}, asked {{ \Modules\Core\Pages\Format::dateTime($waitingEmail['asked_at']) }}. It counts once they confirm it there with their password.</p>
+        @endif
         @include('core::two-step._status')
         @if ($isAdmin)
             <div class="flex flex-wrap items-center gap-2">

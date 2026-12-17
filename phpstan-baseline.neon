@@ -117,12 +117,6 @@ parameters:
 		-
 			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
 			identifier: property.notFound
-			count: 1
-			path: modules/Core/Logins/ChangeLoginEmail.php
-
-		-
-			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
-			identifier: property.notFound
 			count: 2
 			path: modules/Core/Logins/InviteUser.php
 
