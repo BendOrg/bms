@@ -1,5 +1,7 @@
 <?php
 
+use Illuminate\Support\Facades\Log;
+
 beforeEach(function () {
     config(['bms.turnstile_site_key' => '1x00000000000000000000AA', 'bms.turnstile_secret_key' => '1x0000000000000000000000000000000AA']);
 });
@@ -72,7 +74,7 @@ it('asks browsers to report violations to the site itself, by both reporting mec
 });
 
 it('logs a report-uri report, without the query or a token in the page address', function () {
-    Illuminate\Support\Facades\Log::spy();
+    Log::spy();
 
     $this->call('POST', '/csp-report', [], [], [], ['CONTENT_TYPE' => 'application/csp-report'], json_encode(['csp-report' => [
         'document-uri' => 'https://phoenix.example.test/password/set/'.str_repeat('a1', 20).'?email=x@example.test',
@@ -83,7 +85,7 @@ it('logs a report-uri report, without the query or a token in the page address',
         'line-number' => 12,
     ]]))->assertNoContent();
 
-    Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->withArgs(function (string $message, array $context) {
+    Log::shouldHaveReceived('warning')->withArgs(function (string $message, array $context) {
         return $message === 'Content security policy report'
             && $context['page'] === '/password/set/{token}'
             && $context['directive'] === 'script-src-elem'
@@ -94,26 +96,26 @@ it('logs a report-uri report, without the query or a token in the page address',
 });
 
 it('logs a report-to report', function () {
-    Illuminate\Support\Facades\Log::spy();
+    Log::spy();
 
     $this->call('POST', '/csp-report', [], [], [], ['CONTENT_TYPE' => 'application/reports+json'], json_encode([[
         'type' => 'csp-violation',
         'body' => ['documentURL' => 'https://phoenix.example.test/me', 'effectiveDirective' => 'style-src-attr', 'blockedURL' => 'inline'],
     ]]))->assertNoContent();
 
-    Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->withArgs(
+    Log::shouldHaveReceived('warning')->withArgs(
         fn (string $message, array $context) => $context['page'] === '/me' && $context['directive'] === 'style-src-attr' && $context['blocked'] === 'inline',
     )->once();
 });
 
 it('needs no session or CSRF token, sets no cookie, and ignores what is not a report', function () {
-    Illuminate\Support\Facades\Log::spy();
+    Log::spy();
 
     $response = $this->call('POST', '/csp-report', [], [], [], ['CONTENT_TYPE' => 'application/json'], 'not json');
 
     $response->assertNoContent();
     expect($response->headers->getCookies())->toBe([]);
-    Illuminate\Support\Facades\Log::shouldNotHaveReceived('warning');
+    Log::shouldNotHaveReceived('warning');
 });
 
 it('limits the reports one address may send a minute', function () {

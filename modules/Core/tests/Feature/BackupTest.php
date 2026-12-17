@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Foundation\MaintenanceMode;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Modules\Core\Models\AuditEntry;
@@ -243,7 +244,7 @@ it('removes stale .part files and tightens the folder mode', function () {
  */
 function inMaintenanceMode(): void
 {
-    app()->instance(\Illuminate\Contracts\Foundation\MaintenanceMode::class, new class implements \Illuminate\Contracts\Foundation\MaintenanceMode
+    app()->instance(MaintenanceMode::class, new class implements MaintenanceMode
     {
         public function activate(array $payload): void {}
 
