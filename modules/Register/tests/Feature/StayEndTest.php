@@ -3,6 +3,7 @@
 use Carbon\CarbonImmutable;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
+use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Contacts\Connection;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -42,7 +43,7 @@ it("lets an officer move a stay's expected end, audited, so it keeps counting", 
 
     $this->travelTo(CarbonImmutable::parse('2027-02-10 10:00', 'Australia/Sydney'));
     expect(app(WhoLivesWhere::class)->visibleLotIds($this->sitter))->toBe([$this->lot->id])
-        ->and(Connection::endedOn($this->sitter, CarbonImmutable::parse('2027-02-10')))->toBeNull();
+        ->and(Connection::endedOn($this->sitter, CarbonImmutable::parse('2027-02-10'), app(PolicySettings::class)))->toBeNull();
 });
 
 it('lets an officer correct an expected end that has already passed, but not to before the move-in', function () {

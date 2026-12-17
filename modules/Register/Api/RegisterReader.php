@@ -4,10 +4,12 @@ namespace Modules\Register\Api;
 
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Modules\Core\Settings\PolicySettings;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Occupancy\OwnStays;
 
 /**
  * What other modules read from the register: lots, households, who lived where and who owned what between
@@ -21,6 +23,9 @@ class RegisterReader
 {
     /** The roles someone lives in a household as: key => name for people. */
     public const ROLES = Occupancy::ROLES;
+
+    /** The policy in force, for what a declared stay counts for (housemateIds, #180). */
+    public function __construct(private readonly PolicySettings $settings) {}
 
     /** @return list<LotRecord> the current lots, in natural lot-number order */
     public function lots(): array
@@ -119,6 +124,9 @@ class RegisterReader
 
     /**
      * Everyone who lives in a household with the person on the day (stays included), the person too.
+     * A stay someone declared themselves and no officer has confirmed counts, on either side, only while
+     * the BMS Application Policy in force on the day says declared stays count at once (#180); the policy
+     * is read only when such a stay is among the rows.
      *
      * @return list<int>
      */
@@ -126,9 +134,16 @@ class RegisterReader
     {
         $day = $on->toDateString();
         $households = Occupancy::current()->where('contact_id', $contactId)->livingBetween($day, $day)->select('household_id');
+        $rows = Occupancy::current()->whereIn('household_id', $households)->livingBetween($day, $day)
+            ->get(['contact_id', 'household_id', 'self_declared']);
 
-        return Occupancy::current()->whereIn('household_id', $households)->livingBetween($day, $day)
-            ->distinct()->pluck('contact_id')->map(fn ($id) => (int) $id)->all();
+        if ($rows->contains('self_declared', true) && ! OwnStays::declaredCountOn($this->settings, $day)) {
+            $rows = $rows->where('self_declared', false);
+            $mine = $rows->where('contact_id', $contactId)->pluck('household_id')->all();
+            $rows = $rows->whereIn('household_id', $mine);
+        }
+
+        return $rows->pluck('contact_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
     }
 
     /** @internal The record of a lot, for Register's own page slots; other modules read through the methods above. */

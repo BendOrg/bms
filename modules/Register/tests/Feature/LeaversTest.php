@@ -11,6 +11,7 @@ use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\MissingPolicySetting;
+use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Settings\SettingRegistry;
 use Modules\Register\Console\Leavers;
 use Modules\Register\Contacts\Connection;
@@ -354,14 +355,14 @@ it('is scheduled every night', function () {
 it('takes the latest last day of an ownership or stay as the day connection ended', function () {
     $today = CarbonImmutable::parse('2027-03-10');
     $contact = Contact::factory()->create();
-    expect(Connection::endedOn($contact, $today))->toBeNull();
+    expect(Connection::endedOn($contact, $today, app(PolicySettings::class)))->toBeNull();
 
     LotOwner::factory()->create(['contact_id' => $contact->id, 'owned_to' => '2026-09-01']);
     lvLeaverStay($contact, '2026-04-01');
-    expect(Connection::endedOn($contact, $today)?->toDateString())->toBe('2026-08-31');
+    expect(Connection::endedOn($contact, $today, app(PolicySettings::class))?->toDateString())->toBe('2026-08-31');
 
     lvLeaverStay($contact);
-    expect(Connection::endedOn($contact, $today))->toBeNull();
+    expect(Connection::endedOn($contact, $today, app(PolicySettings::class)))->toBeNull();
 });
 
 it('refuses leaving settings it cannot use', function () {

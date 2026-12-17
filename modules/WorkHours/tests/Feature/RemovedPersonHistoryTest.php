@@ -81,14 +81,14 @@ it('keeps an ended care of a removed person in the carer\'s connection', functio
     $carer = Contact::factory()->create();
     CarerLink::factory()->create(['contact_id' => $child->id, 'carer_contact_id' => $carer->id, 'from' => '2015-01-01', 'to' => '2026-06-01']);
     $today = CarbonImmutable::today('Australia/Sydney');
-    $before = Connection::endedOn($carer, $today);
+    $before = Connection::endedOn($carer, $today, app(PolicySettings::class));
     expect($before?->toDateString())->toBe('2026-05-31');
 
     rphRemove($child);
 
     expect($child->fresh()->isRemoved())->toBeTrue()
-        ->and(Connection::endedOn($carer, $today)?->toDateString())->toBe('2026-05-31')
-        ->and(Connection::never($carer))->toBeFalse();
+        ->and(Connection::endedOn($carer, $today, app(PolicySettings::class))?->toDateString())->toBe('2026-05-31')
+        ->and(Connection::never($carer, CarbonImmutable::now(), app(PolicySettings::class)))->toBeFalse();
 });
 
 it('keeps a removed organisation an organisation in past periods', function () {

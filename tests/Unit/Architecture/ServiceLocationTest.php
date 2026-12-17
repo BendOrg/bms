@@ -13,8 +13,12 @@
 
 use Tests\Support\SourceScan;
 
-/** The app(...) calls in the production code on 17 December 2026, after the constructors took over. */
-const APP_CALLS = 66;
+/**
+ * The app(...) calls in the production code on 17 December 2026, after the constructors took over, plus one
+ * for each migration that brings a setting into the existing versions with AddSettingToVersions: a migration
+ * has no constructor to take it in (#180).
+ */
+const APP_CALLS = 67;
 
 it('does not add app() calls to the production code', function () {
     $files = array_values(array_filter(

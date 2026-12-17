@@ -86,6 +86,15 @@ For someone who is not an owner, the same "Move out" link appears on their own s
 
 If the person leaving is the last one in the household, the household is left empty as it is today when an officer does it; the Admin Team sees it on the overview's empty-households tile.
 
+### What a stay a resident records themselves counts for
+
+Added 17 December 2026 (#180). A stay a resident records under My details is marked self-declared until an officer confirms it with "Confirm the stay" on the list of changes by owners and residents. It never opens a lot page before then. What else it counts for before then is a setting of the BMS Application Policy, `register.declared_stays_count`, because Bend is a trusting community and wants as little officer work as possible, but may one day want more care:
+
+- `at_once`: the stay counts from the moment it is recorded. It keeps the resident's log-in connected (the leavers job does not make them a leaving user while it runs), it makes them a housemate of the people in that household, who can then record work hours for each other, and the resident may record another stay whenever they like. Officers check it afterwards; nothing waits for them. This is how BMS has worked so far, and the value the starter policy holds.
+- `once_confirmed`: the stay counts for none of these until an officer confirms it, and the resident cannot record another stay of their own while one is unconfirmed and not yet ended.
+
+A confirmed stay, or one an officer or the lot's owner entered, always counts, whatever the setting. The existing versions of the policy got the setting blank (as every setting added later does, #171), so where a self-declared stay would change an answer, BMS stops with a message naming the setting until a new, reviewed version gives a value.
+
 ### Withdrawing a stay
 
 An owner can withdraw any stay on their lot that overlaps their ownership, whatever its role, except a stay of another current owner. A resident who is not an owner cannot withdraw anything; a mistake in their own stay goes to the Admin Team. (My call: withdrawing is a correction tool, and a resident who could withdraw their own stay could undo a move an owner recorded.)

@@ -32,7 +32,7 @@ function policy_draft_post(array $over = []): array
         'adopted_by' => 'Community Council',
         'in_effect_from' => '2027-01-01',
         'note' => 'Decision 12',
-        'values' => ['core.leaving_user_months' => '6', 'core.groups_not_leaving' => 'auditors', 'core.roll_keep_years' => '', 'core.leaving_grace_days' => '7', 'register.stay_max_months' => '6'],
+        'values' => ['core.leaving_user_months' => '6', 'core.groups_not_leaving' => 'auditors', 'core.roll_keep_years' => '', 'core.leaving_grace_days' => '7', 'register.stay_max_months' => '6', 'register.declared_stays_count' => 'at_once'],
     ], $over);
 }
 
@@ -142,7 +142,7 @@ it('shows a settings policy list with the version in force, a waiting version an
     PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '4', 'core.groups_not_leaving' => ''], '2027-03-01');
     app(PolicyDrafts::class)->draft(app(PolicyRegistry::class)->row('bms-application'),
         ['adopted_on' => '2026-12-01', 'adopted_by' => 'CC', 'in_effect_from' => '2027-06-01', 'note' => 'D'],
-        ['core.leaving_user_months' => '5', 'core.groups_not_leaving' => '', 'core.roll_keep_years' => '', 'core.leaving_grace_days' => '7', 'register.stay_max_months' => '6'], null, policy_user('finance-team'));
+        ['core.leaving_user_months' => '5', 'core.groups_not_leaving' => '', 'core.roll_keep_years' => '', 'core.leaving_grace_days' => '7', 'register.stay_max_months' => '6', 'register.declared_stays_count' => 'at_once'], null, policy_user('finance-team'));
 
     $this->actingAs(policy_user('auditors'))->get('/policies')->assertOk()
         ->assertSee('Version 1')->assertSee('1 Jul 2016')
@@ -155,7 +155,7 @@ it('lets the Treasurer draft and the Secretary accept, and the page shows Accept
         ->assertRedirect('/policies/bms-application/versions/1');
 
     $version = PolicyVersion::query()->firstOrFail();
-    expect($version->status)->toBe(PolicyVersion::DRAFT)->and($version->values())->toBe(['core.groups_not_leaving' => 'auditors', 'core.leaving_grace_days' => '7', 'core.leaving_user_months' => '6', 'core.roll_keep_years' => '', 'register.stay_max_months' => '6']);
+    expect($version->status)->toBe(PolicyVersion::DRAFT)->and($version->values())->toBe(['core.groups_not_leaving' => 'auditors', 'core.leaving_grace_days' => '7', 'core.leaving_user_months' => '6', 'core.roll_keep_years' => '', 'register.declared_stays_count' => 'at_once', 'register.stay_max_months' => '6']);
 
     $this->get('/policies/bms-application/versions/1')->assertOk()->assertDontSee('>Accept<', false)->assertSee('Withdraw draft');
 
@@ -237,7 +237,7 @@ it('pins the gate on every policy route', function (string $level, string $metho
     $treasurer = policy_user('finance-team');
     app(PolicyDrafts::class)->draft(app(PolicyRegistry::class)->row('bms-application'),
         ['adopted_on' => '2026-12-01', 'adopted_by' => 'CC', 'in_effect_from' => '2027-01-01', 'note' => 'D'],
-        ['core.leaving_user_months' => '5', 'core.groups_not_leaving' => '', 'core.roll_keep_years' => '', 'core.leaving_grace_days' => '7', 'register.stay_max_months' => '6'], null, $treasurer);
+        ['core.leaving_user_months' => '5', 'core.groups_not_leaving' => '', 'core.roll_keep_years' => '', 'core.leaving_grace_days' => '7', 'register.stay_max_months' => '6', 'register.declared_stays_count' => 'at_once'], null, $treasurer);
 
     $this->actingAs(policy_user($level))->call($method, $path, $data)->assertForbidden();
 })->with([
@@ -255,7 +255,7 @@ it('pins the gate on every policy route', function (string $level, string $metho
 ]);
 
 it('says what a blank value means for each setting, and nothing it does not (#172)', function () {
-    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '6', 'core.groups_not_leaving' => '', 'core.roll_keep_years' => '', 'core.leaving_grace_days' => '7', 'register.stay_max_months' => '6']);
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '6', 'core.groups_not_leaving' => '', 'core.roll_keep_years' => '', 'core.leaving_grace_days' => '7', 'register.stay_max_months' => '6', 'register.declared_stays_count' => 'at_once']);
 
     $html = $this->actingAs(policy_user('finance-team'))->get('/policies/bms-application/versions/1')->assertOk()->getContent();
 

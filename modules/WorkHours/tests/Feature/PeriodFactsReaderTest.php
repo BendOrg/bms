@@ -153,7 +153,7 @@ function pfrRead(): PeriodFacts
 {
     $calendar = pfrCalendar();
 
-    return (new PeriodFactsReader)->read($calendar->containing('2026-08-15'), $calendar);
+    return app(PeriodFactsReader::class)->read($calendar->containing('2026-08-15'), $calendar);
 }
 
 it('reads the lots with every current household, in lot-number order', function () {
@@ -252,7 +252,7 @@ it('reads one query per table', function () {
     $period = $calendar->containing('2026-08-15');
 
     DB::enableQueryLog();
-    (new PeriodFactsReader)->read($period, $calendar);
+    app(PeriodFactsReader::class)->read($period, $calendar);
     $queries = array_column(DB::getQueryLog(), 'query');
     DB::disableQueryLog();
 
@@ -267,7 +267,7 @@ it('refuses a period that is not one of the calendar\'s', function () {
     $calendar = pfrCalendar();
     $odd = new Period(pfrDay('2026-08-01'), pfrDay('2026-12-31'));
 
-    expect(fn () => (new PeriodFactsReader)->read($odd, $calendar))->toThrow(InvalidArgumentException::class);
+    expect(fn () => app(PeriodFactsReader::class)->read($odd, $calendar))->toThrow(InvalidArgumentException::class);
 });
 
 it('keeps a withdrawn contact\'s stays, ownerships, exemptions and hours in past periods (#201)', function () {
@@ -305,7 +305,7 @@ it('bills an organisation-owned lot to its contact', function () {
     LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $org->id, 'owned_from' => '2010-01-01']);
 
     $calendar = app(PeriodCalendar::class);
-    $facts = (new PeriodFactsReader)->read($calendar->containing('2026-08-15'), $calendar);
+    $facts = app(PeriodFactsReader::class)->read($calendar->containing('2026-08-15'), $calendar);
     $calculator = new ObligationCalculator(FactsBuilder::rules(['ratePerHour' => 25.0, 'orgBilling' => 'shortfall']));
     $lines = $calculator->shortfall($calculator->overview($facts));
 

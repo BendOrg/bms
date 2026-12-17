@@ -57,7 +57,7 @@ it('locks the lot before checking a household label, adding or renaming, and ref
 });
 
 it('locks the household before checking a stay of your own, and refuses the second', function () {
-    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => '', 'core.roll_keep_years' => '', 'core.leaving_grace_days' => '7', 'register.stay_max_months' => '6'], '2026-01-01');
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => '', 'core.roll_keep_years' => '', 'core.leaving_grace_days' => '7', 'register.stay_max_months' => '6', 'register.declared_stays_count' => 'at_once'], '2026-01-01');
     $household = Household::factory()->create(['lot_id' => Lot::factory()->create()->id, 'label' => '7a']);
     $this->actingAs(Contact::factory()->inGroup('residents')->create(['details_confirmed_at' => now()]));
     $post = fn () => $this->post('/me/stays', ['household_id' => $household->id, 'role' => 'visitor', 'expected_until' => '2027-03-01']);

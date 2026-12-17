@@ -15,6 +15,8 @@ use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Support\BendDate;
 use Modules\Register\Contacts\Connection;
 use Modules\Register\Contacts\GroupMemberships;
+use Modules\Register\Models\Occupancy;
+use Modules\Register\Occupancy\OwnStays;
 use UnexpectedValueException;
 
 /**
@@ -46,6 +48,11 @@ class Leavers extends Command
         $months = self::months($settings->get('core.leaving_user_months', $today));
         $exemptGroups = self::groups($settings->get('core.groups_not_leaving', $today));
         $graceDays = self::graceDays($settings->get(self::GRACE, $today));
+        // What a declared stay counts for matters only while one awaits an officer; read it now, so a missing
+        // or blank value stops the run before anything changes (#180).
+        if (Occupancy::current()->where('self_declared', true)->exists()) {
+            OwnStays::countsAtOnce($settings->get(OwnStays::COUNTS_SETTING, $today));
+        }
 
         $exempt = AccessGroupMember::query()->current()
             ->whereIn('access_group_id', AccessGroup::query()->current()->whereIn('key', $exemptGroups)->select('id'))
@@ -63,11 +70,11 @@ class Leavers extends Command
             if ($contact->isOrganisation()) {
                 continue;
             }
-            $endedOn = Connection::endedOn($contact, $today);
+            $endedOn = Connection::endedOn($contact, $today, $settings);
             if ($endedOn !== null && $endedOn->addDays($graceDays)->toDateString() < $today->toDateString()) {
                 $this->makeLeavingUser($contact, $endedOn);
                 $left++;
-            } elseif ($endedOn === null && $contact->isLeavingUser() && Connection::never($contact)) {
+            } elseif ($endedOn === null && $contact->isLeavingUser() && Connection::never($contact, $today, $settings)) {
                 // Set by hand for someone never connected: there is no last day, so the clock starts today.
                 $this->makeLeavingUser($contact, $today, never: true);
                 $left++;

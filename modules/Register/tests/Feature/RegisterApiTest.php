@@ -28,7 +28,7 @@ it('gives the current lots in natural order and their current households', funct
     $home = Household::factory()->create(['lot_id' => $two->id, 'label' => 'Front']);
     Household::factory()->create(['lot_id' => $two->id])->withdraw('Entered by mistake');
 
-    $reader = new RegisterReader;
+    $reader = app(RegisterReader::class);
 
     expect(array_map(fn ($l) => $l->lotNo, $reader->lots()))->toBe(['2', '10'])
         ->and(array_keys($reader->households([$two->id, $ten->id])))->toBe([$home->id])
@@ -43,7 +43,7 @@ it('reads stays between two dates with their last day, leaving out withdrawn one
     $left = Occupancy::factory()->create(['household_id' => $household->id, 'contact_id' => $person->id, 'moved_in' => '2026-01-01', 'moved_out' => '2026-07-01']);
     Occupancy::factory()->create(['household_id' => $household->id, 'moved_in' => '2026-01-01'])->withdraw('Entered by mistake');
 
-    $reader = new RegisterReader;
+    $reader = app(RegisterReader::class);
 
     expect($reader->staysBetween(apiDay('2026-07-01'), apiDay('2026-12-31')))->toBe([])
         ->and($stays = $reader->staysBetween(apiDay('2026-06-30'), apiDay('2026-12-31')))->toHaveCount(1)
@@ -59,7 +59,7 @@ it('tells homes from stays', function () {
     $person = Contact::factory()->create();
     Occupancy::factory()->create(['household_id' => $household->id, 'contact_id' => $person->id, 'role' => 'visitor', 'moved_in' => '2026-01-01']);
 
-    $reader = new RegisterReader;
+    $reader = app(RegisterReader::class);
 
     expect($reader->staysBetween(apiDay('2026-03-01'), apiDay('2026-03-31'), contactId: $person->id)[0]->home)->toBeFalse()
         ->and($reader->homesBetween($person->id, apiDay('2026-03-01'), apiDay('2026-03-31')))->toBe([]);
@@ -69,7 +69,7 @@ it('reads ownerships between two dates with their last day', function () {
     $lot = Lot::factory()->create();
     $owner = LotOwner::factory()->create(['lot_id' => $lot->id, 'owned_from' => '2026-01-01', 'owned_to' => '2026-07-01']);
 
-    $reader = new RegisterReader;
+    $reader = app(RegisterReader::class);
     $found = $reader->ownershipsBetween(apiDay('2026-06-30'), apiDay('2026-06-30'), [$lot->id], (int) $owner->contact_id);
 
     expect($found)->toHaveCount(1)
@@ -87,7 +87,7 @@ it('names the housemates of a person on a day, the person among them', function 
     Occupancy::factory()->create(['household_id' => $household->id, 'contact_id' => $mate->id, 'moved_in' => '2026-01-01']);
     Occupancy::factory()->create(['household_id' => $household->id, 'contact_id' => $gone->id, 'moved_in' => '2026-01-01', 'moved_out' => '2026-03-01']);
 
-    $ids = (new RegisterReader)->housemateIds($me->id, apiDay('2026-03-01'));
+    $ids = app(RegisterReader::class)->housemateIds($me->id, apiDay('2026-03-01'));
     sort($ids);
 
     expect($ids)->toBe([$me->id, $mate->id]);

@@ -127,6 +127,16 @@ class RegisterServiceProvider extends ModuleServiceProvider
                 help: 'On My details a resident can record that they are visiting or house-sitting at another house, until about a date. That date may be at most this many whole months ahead. A longer stay goes to whoever keeps the register.',
                 check: self::checked(OwnStays::maxMonths(...)),
             ),
+            new SettingDefinition(
+                key: OwnStays::COUNTS_SETTING,
+                module: self::KEY,
+                policy: 'bms-application',
+                label: 'What a stay a resident records themselves counts for',
+                kind: 'choice',
+                choices: OwnStays::COUNTS_CHOICES,
+                help: 'A resident can record on My details that they are staying at another house. Such a stay can keep their log-in from becoming a leaving user, and makes them a housemate of the people there, who can then record work hours for each other. at_once: the stay counts from the moment the resident records it; officers check it afterwards on the list of changes by owners and residents, and need do nothing for it to count. once_confirmed: the stay counts only after an officer confirms it on that list ("Confirm the stay"), and the resident cannot record another stay until then. A stay an officer entered, or confirmed, always counts.',
+                check: self::checked(OwnStays::countsAtOnce(...)),
+            ),
         ];
     }
 
@@ -138,6 +148,7 @@ class RegisterServiceProvider extends ModuleServiceProvider
             'core.groups_not_leaving' => StarterGroups::AUDITORS.','.StarterGroups::BOOKKEEPERS,
             Leavers::GRACE => '14',
             OwnStays::SETTING => '6',
+            OwnStays::COUNTS_SETTING => OwnStays::AT_ONCE,
         ];
     }
 

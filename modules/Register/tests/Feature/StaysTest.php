@@ -4,6 +4,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
+use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Settings\SettingRegistry;
 use Modules\Register\Contacts\Connection;
 use Modules\Register\Models\Household;
@@ -24,7 +25,7 @@ beforeEach(function () {
 
 function stStayMonths(string $months = '6'): void
 {
-    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => '', 'core.roll_keep_years' => '', 'core.leaving_grace_days' => '7', 'register.stay_max_months' => $months], '2026-01-01');
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => '', 'core.roll_keep_years' => '', 'core.leaving_grace_days' => '7', 'register.stay_max_months' => $months, 'register.declared_stays_count' => 'at_once'], '2026-01-01');
 }
 
 function stResident(): Contact
@@ -115,22 +116,22 @@ it('keeps an owner or a tenant with an expected end on the lot after that date',
     Occupancy::factory()->create(['contact_id' => $tenant->id, 'household_id' => $this->household->id, 'role' => 'tenant', 'moved_in' => '2026-01-01', 'expected_until' => '2027-01-01']);
 
     expect(app(WhoLivesWhere::class)->visibleLotIds($tenant))->toBe([$this->lot->id])
-        ->and(Connection::endedOn($tenant, CarbonImmutable::parse('2027-06-01')))->toBeNull();
+        ->and(Connection::endedOn($tenant, CarbonImmutable::parse('2027-06-01'), app(PolicySettings::class)))->toBeNull();
 });
 
 it('ends a stay at its expected end for the leavers job, whoever recorded it and whatever its role', function (string $role) {
     $person = Contact::factory()->create();
     Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $this->household->id, 'role' => $role, 'moved_in' => '2026-11-01', 'expected_until' => '2026-12-15']);
 
-    expect(Connection::endedOn($person, CarbonImmutable::parse('2026-12-15')))->toBeNull()
-        ->and(Connection::endedOn($person, CarbonImmutable::parse('2026-12-16'))?->toDateString())->toBe('2026-12-15');
+    expect(Connection::endedOn($person, CarbonImmutable::parse('2026-12-15'), app(PolicySettings::class)))->toBeNull()
+        ->and(Connection::endedOn($person, CarbonImmutable::parse('2026-12-16'), app(PolicySettings::class))?->toDateString())->toBe('2026-12-15');
 })->with(['visitor', 'house_sitter', 'other']);
 
 it('ends a stay at its move-out when that comes before the expected end', function () {
     $person = Contact::factory()->create();
     Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $this->household->id, 'role' => 'other', 'moved_in' => '2026-11-01', 'moved_out' => '2026-11-20', 'expected_until' => '2099-01-01']);
 
-    expect(Connection::endedOn($person, CarbonImmutable::parse('2026-12-16'))?->toDateString())->toBe('2026-11-19');
+    expect(Connection::endedOn($person, CarbonImmutable::parse('2026-12-16'), app(PolicySettings::class))?->toDateString())->toBe('2026-11-19');
 });
 
 it('refuses a stay of your own that runs past the months the policy allows', function () {
