@@ -3,15 +3,12 @@
 @section('content')
     <x-page-heading>Blocked addresses</x-page-heading>
     <x-help class="mb-4">An internet address is kept off the log-in page for {{ \Modules\Core\Security\SecurityConfig::int('ip_block_hours') }} hours after {{ \Modules\Core\Security\SecurityConfig::int('ip_block_failures') }} failed log-ins within {{ \Modules\Core\Security\SecurityConfig::int('ip_block_window_minutes') }} minutes, across any accounts. Lift a block when you know who it is, for example a household that mistyped its password.</x-help>
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
 
-    <x-section-heading>Blocked now</x-section-heading>
+    <x-section-heading id="blocked-heading">Blocked now</x-section-heading>
     @if ($blocks->isEmpty())
         <x-empty class="mb-6">No address is blocked.</x-empty>
     @else
-        <x-table class="mb-6">
+        <x-table class="mb-6" labelledby="blocked-heading">
             <thead><tr><th>Address</th><th>Blocked since</th><th>Until</th><th>Failed log-ins</th><th>Lift</th></tr></thead>
             <tbody>
                 @foreach ($blocks as $block)
@@ -33,11 +30,11 @@
         </x-table>
     @endif
 
-    <x-section-heading>Ended in the last 30 days</x-section-heading>
+    <x-section-heading id="ended-heading">Ended in the last 30 days</x-section-heading>
     @if ($recent->isEmpty())
         <x-empty>None.</x-empty>
     @else
-        <x-table>
+        <x-table labelledby="ended-heading">
             <thead><tr><th>Address</th><th>Blocked since</th><th>Ended</th></tr></thead>
             <tbody>
                 @foreach ($recent as $block)

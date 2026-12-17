@@ -33,13 +33,13 @@
             <x-help>Only for "New agency…" above.</x-help>
             <x-field label="Agency name" name="agency_name" maxlength="120" full :bag="$errorBag ?? 'default'" :returned="$reopen" />
             <div class="flex flex-wrap gap-2">
-                <x-field label="Contact first name" name="agency_first_name" maxlength="100" :bag="$errorBag ?? 'default'" :returned="$reopen" />
-                <x-field label="Contact last name" name="agency_last_name" maxlength="100" :bag="$errorBag ?? 'default'" :returned="$reopen" />
+                <x-field label="Contact first name" optional name="agency_first_name" maxlength="100" :bag="$errorBag ?? 'default'" :returned="$reopen" />
+                <x-field label="Contact last name" optional name="agency_last_name" maxlength="100" :bag="$errorBag ?? 'default'" :returned="$reopen" />
             </div>
             <x-field label="Service address" name="agency_service_address" maxlength="500" full :bag="$errorBag ?? 'default'" :returned="$reopen" />
             <div class="flex flex-wrap gap-2">
-                <x-field label="Phone" name="agency_phone" maxlength="50" :bag="$errorBag ?? 'default'" :returned="$reopen" />
-                <x-field label="Email" type="email" name="agency_email" maxlength="255" :bag="$errorBag ?? 'default'" :returned="$reopen" />
+                <x-field label="Phone" optional name="agency_phone" maxlength="50" :bag="$errorBag ?? 'default'" :returned="$reopen" />
+                <x-field label="Email" optional type="email" name="agency_email" maxlength="255" :bag="$errorBag ?? 'default'" :returned="$reopen" />
             </div>
         </x-fieldset>
         @if ($date !== null)

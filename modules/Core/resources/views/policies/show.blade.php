@@ -3,12 +3,6 @@
 @section('content')
     <x-breadcrumb :trail="[['Policies', route('core.policies.index', [], false)]]">{{ $policy->title }}</x-breadcrumb>
     <x-page-heading>{{ $policy->title }}</x-page-heading>
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
-    @if ($errors->any() && old('form') === null)
-        <x-flash kind="error">{{ $errors->first() }}</x-flash>
-    @endif
     @if ($policy->description !== '')<x-help class="mb-3">{{ $policy->description }}</x-help>@endif
     <p class="mb-4 text-sm">
         @if ($inForce)
@@ -31,9 +25,9 @@
                 @csrf @method('PATCH')
                 <input type="hidden" name="form" value="edit">
                 <x-field name="title" label="Title" required maxlength="80" full :value="$policy->title" :returned="$editFailed" />
-                <x-field name="description" type="textarea" label="Description" maxlength="1000" rows="3" full :value="$policy->description" :returned="$editFailed" />
+                <x-field name="description" type="textarea" label="Description" optional maxlength="1000" rows="3" full :value="$policy->description" :returned="$editFailed" />
                 @php($signedNow = $editFailed ? old('signed_by') : $policy->signed_by)
-                    <x-field name="signed_by" type="select" label="Who signs it" :returned="$editFailed">
+                    <x-field name="signed_by" type="select" label="Who signs it" required :returned="$editFailed">
                         @foreach ($signedByChoices as $value => $label)
                             <option value="{{ $value }}" @selected($signedNow === $value)>{{ $label }}</option>
                         @endforeach
@@ -55,11 +49,11 @@
     @endcan
 
     <x-collapsible-section tone="leaf" id="versions" :summary="$versions->count().' '.Str::plural('version', $versions->count())">
-        <x-slot:heading>Versions</x-slot:heading>
+        <x-slot:heading id="versions-heading">Versions</x-slot:heading>
         @if ($versions->isEmpty())
             <x-empty>No versions yet.</x-empty>
         @else
-            <x-table>
+            <x-table labelledby="versions-heading">
                 <thead><tr><th>Version</th><th>Status</th><th>Adopted</th><th>In effect from</th><th>Accepted</th><th>Entered by</th><th>Reviewed by</th><th>Decision</th><th></th></tr></thead>
                 <tbody>
                     @foreach ($versions as $version)

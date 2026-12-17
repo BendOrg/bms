@@ -7,17 +7,13 @@
     $changed = $billed?->changed() ?? false;
 @endphp
 
-@if ($errors->has('bill') || $errors->has('reason'))
-    <x-flash warn>{{ $errors->first('bill') ?: $errors->first('reason') }}</x-flash>
-@endif
-
 @if ($bill !== null)
     <x-flash>Billed on @dateLong($bill->created_at) by {{ $bill->billedBy?->name }}: @hours($bill->hours) h, @money($bill->amount). The period's hours, entries and exemptions cannot change while it is marked billed.</x-flash>
     @if ($changed)
         <x-flash warn>The figures have changed since the period was billed. Billed: @hours($bill->hours) h, @money($bill->amount). Now: @hours($hours) h, @money($amount).</x-flash>
         <details class="mb-4 max-w-3xl text-sm">
             <summary class="cursor-pointer font-semibold">The lines as billed</summary>
-            <x-table>
+            <x-table label="The lines as billed">
                 <thead><tr><th>Bill to</th><th>Lot</th><th class="text-right">Hours</th><th class="text-right">Amount</th><th>Pays in</th><th>Description</th></tr></thead>
                 <tbody>
                     @foreach ($bill->lines as $line)
@@ -30,7 +26,7 @@
     @if ($mayBill)
         <form method="POST" action="{{ route('wh.period-bills.withdraw', $bill->id, false) }}" class="mb-4 flex flex-wrap items-end gap-3 print:hidden">
             @csrf
-            <x-field name="reason" personal-note label="Reason for withdrawing the billing mark" maxlength="255" required :error="null" :old="false" />
+            <x-field name="reason" personal-note label="Reason for withdrawing the billing mark" maxlength="255" required :old="false" />
             <x-button variant="secondary">Withdraw the billing mark</x-button>
         </form>
     @endif

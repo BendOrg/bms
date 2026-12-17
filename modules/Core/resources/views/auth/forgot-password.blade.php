@@ -2,9 +2,6 @@
 @section('title', 'Forgot your password?')
 @section('content')
     <x-card-title class="mb-4">Forgot your password?</x-card-title>
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
     <x-help class="mb-4">Type the email you log in with. We will send it a link to choose a new password.</x-help>
     <form method="POST" action="{{ route('core.password.forgot.send', [], false) }}" class="space-y-4">
         @csrf

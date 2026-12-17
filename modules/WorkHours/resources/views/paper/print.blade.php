@@ -7,6 +7,7 @@
         <div class="mb-6 flex flex-wrap items-end gap-3 text-sm">
             @if ($people->isNotEmpty())
                 <form method="GET" action="{{ route('wh.paper.print', [], false) }}" class="flex flex-wrap items-end gap-2">
+                    {{-- :error="null": A filter: nothing in it is refused, and another form's errors are not its own (#215). --}}
                     <x-field type="select" name="person" label="Whose sheet" :error="null">
                         <option value="">Blank, name filled in by hand</option>
                         @foreach ($people as $someone)

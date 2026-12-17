@@ -45,7 +45,7 @@
         @else
             <form method="POST" action="{{ route('core.removals.ask-for', $person->id, false) }}" class="flex flex-wrap items-end gap-2">
                 @csrf
-                <x-field type="select" label="How was it asked?" name="asked_how" :error="null">
+                <x-field type="select" label="How was it asked?" name="asked_how" required>
                     <option value="email">By email</option>
                     <option value="paper">On paper</option>
                 </x-field>

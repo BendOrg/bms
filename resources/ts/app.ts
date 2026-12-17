@@ -4,6 +4,7 @@ import './forms';
 import './menu';
 import './print';
 import './sections';
+import './tables';
 
 declare global {
     interface Window {
@@ -15,6 +16,9 @@ declare global {
 // drawn by the layout's #htmx-busy bar and by hx-disabled-elt, not by htmx's own indicator styles.
 htmx.config.includeIndicatorStyles = false;
 htmx.config.allowEval = false;
+// A request with no answer after 20 seconds is given up (#333): htmx's default of 0 waits for ever, the busy bar
+// never stops and the htmx:timeout message below never shows.
+htmx.config.timeout = 20000;
 
 window.htmx = htmx;
 

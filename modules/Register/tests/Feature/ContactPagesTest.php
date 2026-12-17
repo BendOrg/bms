@@ -50,6 +50,28 @@ it('finds contacts by name, organisation and email', function () {
     $this->get('/contacts?q=%25')->assertOk()->assertDontSee('Madeup, Annabel');
 });
 
+// #333: the answer to an earlier keystroke must not replace a later one, so each search drops the one on its way.
+it('lets a new search on the contacts and residents lists replace the one on its way', function () {
+    contactStaff('admin-team');
+
+    $contacts = $this->get('/contacts')->assertOk()->getContent();
+    $residents = $this->get('/register')->assertOk()->getContent();
+
+    expect(substr_count($contacts, 'hx-sync="closest form:replace"'))->toBe(3)
+        ->and($residents)->toContain('hx-sync="this:replace"');
+});
+
+// #215: the contact form's fields showed no error of their own, so a refused field was not marked.
+it('marks a refused contact field invalid and says why beside it', function () {
+    contactStaff('admin-team');
+
+    $html = $this->from('/contacts/create')->followingRedirects()
+        ->post('/contacts', ['first_name' => '', 'last_name' => 'Madeup', 'email' => 'not an email'])->assertOk()->getContent();
+
+    expect($html)->toMatch('/<span id="(field-[a-z0-9]+)-error" class="font-semibold text-danger">[^<]+<\/span>\s*<input type="email" name="email"[^>]*aria-describedby="\1-error"[^>]*aria-invalid="true"/')
+        ->toMatch('/<input type="text" name="first_name"[^>]*aria-invalid="true"/');
+});
+
 it('keeps the contacts list from those who may not see it, and shows the menu link to those who may', function (string $level, bool $sees) {
     $this->actingAs($level === '' ? Contact::factory()->inNoGroup()->create() : Contact::factory()->inGroup($level)->create());
 

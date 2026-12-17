@@ -3,15 +3,12 @@
 @section('content')
     <x-page-heading>Changes by owners and residents</x-page-heading>
     <x-help class="mb-4">What owners and residents have recorded themselves. Look each one over and press Checked. A stay someone recorded for themselves opens no lot page until it is confirmed; if it is wrong, withdraw it on the lot page instead.</x-help>
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
 
-    <x-section-heading>To check</x-section-heading>
+    <x-section-heading id="to-check-heading">To check</x-section-heading>
     @if ($unchecked->isEmpty())
         <x-empty class="mb-6">Nothing to check.</x-empty>
     @else
-        <x-table class="mb-6">
+        <x-table class="mb-6" labelledby="to-check-heading">
             <thead><tr><th>When</th><th>Lot</th><th>Who</th><th>What</th><th>Person</th><th>Role</th><th></th></tr></thead>
             <tbody>
                 @foreach ($unchecked as $change)
@@ -38,11 +35,11 @@
         </x-table>
     @endif
 
-    <x-section-heading>Checked, most recent 100</x-section-heading>
+    <x-section-heading id="checked-heading">Checked, most recent 100</x-section-heading>
     @if ($checked->isEmpty())
         <x-empty>None yet.</x-empty>
     @else
-        <x-table>
+        <x-table labelledby="checked-heading">
             <thead><tr><th>When</th><th>Lot</th><th>Who</th><th>What</th><th>Person</th><th>Role</th><th>Checked</th></tr></thead>
             <tbody>
                 @foreach ($checked as $change)

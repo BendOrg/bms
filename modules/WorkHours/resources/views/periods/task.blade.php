@@ -11,7 +11,7 @@
     @if ($entries->isEmpty())
         <x-empty>No hours on this task count in this period.</x-empty>
     @else
-        <x-table>
+        <x-table label="Entries on this task">
             <thead>
                 <tr><th>Date</th><th>Who did the work</th><th>Counts for</th><th class="text-right">Hours</th><th>Source</th><th>Withdrawn</th></tr>
             </thead>

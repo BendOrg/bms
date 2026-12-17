@@ -1,8 +1,8 @@
 {{-- Declined tasks, for whoever may put one back on the list (#199). --}}
 @if ($declined->isNotEmpty())
-    <x-section-heading>Declined tasks</x-section-heading>
+    <x-section-heading id="declined-heading">Declined tasks</x-section-heading>
     <x-help class="mb-2 max-w-3xl">Hours on a declined task do not count, in any period. Putting a task back makes them count again.</x-help>
-    <x-table>
+    <x-table labelledby="declined-heading">
         <thead><tr><th>Task</th><th>Declined</th><th></th></tr></thead>
         <tbody>
             @foreach ($declined as $task)

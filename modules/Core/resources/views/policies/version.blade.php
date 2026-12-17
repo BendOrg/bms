@@ -4,12 +4,6 @@
     @php($failed = $errors->any())
     <x-breadcrumb :trail="[['Policies', route('core.policies.index', [], false)], [$policy->title, route('core.policies.show', $policy->key, false)]]">Version {{ $version->number }}</x-breadcrumb>
     <x-page-heading>{{ $policy->title }}, version {{ $version->number }}</x-page-heading>
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
-    @if ($errors->has('draft'))
-        <x-flash kind="error">{{ $errors->first('draft') }}</x-flash>
-    @endif
 
     <x-card :tone="$version->status === 'accepted' ? 'leaf' : 'amber'" class="mb-4">
         <p><x-badge :kind="$statusBadge">{{ ucfirst($version->status) }}</x-badge>

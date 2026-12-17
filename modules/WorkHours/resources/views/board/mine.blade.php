@@ -2,12 +2,6 @@
 @section('title', 'My jobs')
 @section('content')
     <x-page-heading>My jobs</x-page-heading>
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
-    @if ($errors->any())
-        <x-flash kind="error">{{ $errors->first() }}</x-flash>
-    @endif
 
     <x-help class="mb-4 max-w-3xl">The jobs you took from the <a href="{{ route('wh.board.index', [], false) }}" class="font-semibold">job board</a>. When a job is done, claim it with the date you finished and the total hours.</x-help>
 
@@ -36,6 +30,7 @@
                 @endif
                 <form method="POST" action="{{ route('wh.board.claim', $job->id, false) }}" data-submit-once enctype="multipart/form-data" class="mt-3 flex flex-wrap items-end gap-3">
                     @csrf
+                    {{-- :error="null": Every job taken has its own claim form with these fields: a refused claim's error shows at the top of the page, not on every job (#215). --}}
                     <x-field type="date" name="work_date" label="Date finished" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="$today->toDateString()" :error="null" />
                     <x-field type="number" name="hours" label="Total hours" required step="0.01" min="0.01" :error="null" :old="false" />
                     <x-field name="note" personal-note label="Note (optional)" maxlength="255" :error="null" :old="false" />

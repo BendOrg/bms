@@ -2,12 +2,6 @@
 @section('title', 'Paper sheets')
 @section('content')
     <x-page-heading>Paper sheets</x-page-heading>
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
-    @if ($errors->any())
-        <x-flash kind="error">{{ $errors->first() }}</x-flash>
-    @endif
 
     <x-help class="mb-4 max-w-3xl">For neighbours who do not use the web. Print a sheet for them, log it when it is handed in, enter its lines, then check that they add up to the total written on it. The lines can be dated as far back as was open on the day the sheet was handed in.</x-help>
     <p class="mb-4 text-sm"><a href="{{ route('wh.paper.print', [], false) }}">Print a sheet</a></p>
@@ -31,11 +25,11 @@
         </form>
     </x-card>
 
-    <x-section-heading>Sheets</x-section-heading>
+    <x-section-heading id="sheets-heading">Sheets</x-section-heading>
     @if ($sheets->isEmpty())
         <x-empty>No sheets logged yet.</x-empty>
     @else
-        <x-table>
+        <x-table labelledby="sheets-heading">
             <thead>
                 <tr><th>Sheet</th><th>Whose</th><th>Handed in</th><th class="text-right">On the sheet</th><th class="text-right">Entered</th><th>Status</th></tr>
             </thead>

@@ -8,7 +8,7 @@
         <input type="hidden" name="token" value="{{ $token }}">
         <x-field label="Email" name="email" type="email" :value="$email" required full />
         <x-field label="New password" name="password" type="password" required autocomplete="new-password" full />
-        <x-field label="Repeat the password" name="password_confirmation" type="password" required autocomplete="new-password" full :error="null" />
+        <x-field label="Repeat the password" name="password_confirmation" type="password" required autocomplete="new-password" full />
         @include('core::auth.turnstile')
         <x-button class="w-full">Set password</x-button>
     </form>

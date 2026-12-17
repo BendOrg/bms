@@ -1,10 +1,8 @@
 @extends('layouts.app')
 @section('title', 'Record time')
+@section('flash-except', 'doubles')
 @section('content')
     <x-page-heading>Record time</x-page-heading>
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
     @if ($errors->has('doubles'))
         <x-flash kind="error">
             <p class="font-semibold">This line may already be recorded:</p>
@@ -19,8 +17,6 @@
                 <p class="mt-1">If these are not doubles, tick "These are not doubles" below and record the hours again.</p>
             @endif
         </x-flash>
-    @elseif ($errors->any())
-        <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
     <x-help class="mb-4 max-w-3xl">Record the hours you worked, one line per day and task. Dates from @dateLong($earliest) to today can be recorded, and at most {{ $maxHours }} hours for one day.</x-help>
@@ -109,12 +105,12 @@
         </form>
     </x-card>
 
-    <x-section-heading>Recent entries</x-section-heading>
+    <x-section-heading id="recent-heading">Recent entries</x-section-heading>
     <x-help class="mb-2">Entries from @dateLong($earliest) that you did, entered, or that count for you. A wrong entry is withdrawn with a reason and recorded again; it stays here, marked withdrawn.</x-help>
     @if ($entries->isEmpty())
         <x-empty>No entries yet.</x-empty>
     @else
-        <x-table>
+        <x-table labelledby="recent-heading">
             <thead>
                 <tr><th>Date</th><th>Task</th><th>Hours</th><th>Who</th><th>Note</th><th>Withdraw</th></tr>
             </thead>
@@ -137,6 +133,7 @@
                             @elseif (Gate::allows('withdraw-entry', $entry))
                                 <form method="POST" action="{{ route('wh.entries.withdraw', $entry->id, false) }}" class="flex items-end gap-1">
                                     @csrf
+                                    {{-- :error="null": Several forms on this page send this field, one for each row: a refused one's error shows at the top of the page, not in every row (#215). --}}
                                     <x-field name="reason" personal-note required maxlength="255" label="Why" aria-label="Why withdraw this entry" :error="null" :old="false" />
                                     <x-button variant="secondary" size="sm">Withdraw</x-button>
                                 </form>

@@ -3,9 +3,6 @@
 @section('content')
     <x-page-heading>Residents</x-page-heading>
 
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
 
     <div class="mb-5 flex flex-wrap gap-3">
         <x-tile label="lots">{{ $tiles['lots'] }}</x-tile>
@@ -21,9 +18,8 @@
     </div>
 
     <form method="GET" action="{{ route('register.overview', [], false) }}" class="mb-4 flex flex-wrap items-center gap-2" role="search">
-        <input type="search" name="q" value="{{ $search }}" placeholder="Search a name, lot or household" aria-label="Search a name, lot or household"
-            class="min-w-60 flex-1 rounded-lg border border-field-border bg-surface px-3 py-1.5 text-base"
-            hx-get="{{ route('register.search', [], false) }}" hx-trigger="input changed delay:400ms, search" hx-target="#lot-rows" hx-swap="innerHTML">
+        <x-input type="search" name="q" :value="$search" placeholder="Search a name, lot or household" aria-label="Search a name, lot or household" class="min-w-60 flex-1"
+            hx-get="{{ route('register.search', [], false) }}" hx-trigger="input changed delay:400ms, search" hx-sync="this:replace" hx-target="#lot-rows" hx-swap="innerHTML" />
         <x-button>Search</x-button>
         @can('view-contacts')
             <x-button :href="route('register.residents-csv', [], false)" variant="secondary">Download (CSV)</x-button>
@@ -39,7 +35,7 @@
         @endcan
     </form>
 
-    <x-table>
+    <x-table label="Lots">
         <thead>
             <tr><th>Lot</th><th>Unit ent.</th><th>Households</th><th>Owner</th><th>Living there now</th><th>Agreement</th></tr>
         </thead>

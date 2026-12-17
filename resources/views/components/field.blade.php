@@ -11,8 +11,10 @@
        forms, or a dialog that reopens, passes its own test (`:returned="$failed"`): when false the field shows
        no error and keeps `value`, so the errors and old input of another form stay out of it.
      - help: a short line under the label.
-     - required and optional (#215): a required field carries `required`; an optional one says so, either in its
-       label text or with `optional`, which adds "(optional)" to the label. Unmarked fields are not flagged either way.
+     - required and optional (#215): a required field carries `required`, which puts a red * after the label (hidden
+       from screen readers, which hear the control's own required); an optional one says so, either in its label text
+       or with `optional`, which adds "(optional)" to the label. A field needed only in some cases says when in its
+       label or in the help beside it, and carries neither.
      - personal-note: free text officers type that is kept after a person leaves (reasons and notes) says
        "Don't name people here" (#76). The caller decides; the field's name does not. --}}
 @php
@@ -44,9 +46,10 @@
         'value' => in_array($type, ['select', 'textarea'], true) ? null : $value,
     ], fn ($v) => $v !== null));
     $text = $type === 'textarea' && $slot->isEmpty() ? (string) $value : $slot;
+    $required = ! in_array($attributes->get('required', false), [false, null, 'false'], true);
 @endphp
 <div class="{{ \Illuminate\Support\Arr::toCssClasses(array_filter(['flex flex-col gap-1 text-sm', 'w-full' => $full, $wrapper])) }}">
-    @if ($label !== null)<label for="{{ $id }}">{{ $label }}@if ($optional) <span class="text-muted">(optional)</span>@endif</label>@endif
+    @if ($label !== null)<label for="{{ $id }}">{{ $label }}@if ($required) <span class="text-danger" aria-hidden="true">*</span>@elseif ($optional) <span class="text-muted">(optional)</span>@endif</label>@endif
     @if ($personalNote)<span id="{{ $id }}-hint" class="text-xs text-muted">Don't name people here; it stays after they leave.</span>@endif
     @if ($help !== null)<span id="{{ $id }}-help" class="text-xs text-muted">{{ $help }}</span>@endif
     @if ($error)<span id="{{ $id }}-error" class="font-semibold text-danger">{{ $error }}</span>@endif

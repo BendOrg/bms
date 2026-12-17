@@ -21,6 +21,7 @@
     @endif
 
     <x-card tone="amber" padding="sm" class="mb-4"><form method="GET" action="{{ route('core.audit.index', [], false) }}" class="flex flex-wrap items-end gap-3 text-sm">
+        {{-- :error="null": A filter: nothing in it is refused, and another form's errors are not its own (#215). --}}
         <x-field label="From" type="date" name="from" :value="$filters['from']" :error="null" :old="false" />
         <x-field label="To" type="date" name="to" :value="$filters['to']" :error="null" :old="false" />
         <x-field label="Module" type="select" name="module" :error="null">
@@ -41,7 +42,7 @@
         <x-button :href="route('core.audit.csv', [], false).'?'.http_build_query(array_filter($filters, fn ($v) => $v !== ''))" variant="secondary" class="ml-auto">Download CSV</x-button>
     </form></x-card>
 
-    <x-table>
+    <x-table label="Audit trail entries">
         <thead><tr><th>No.</th><th>When</th><th>Who</th><th>Module</th><th>Action</th><th>What</th></tr></thead>
         <tbody>
             @forelse ($entries as $entry)

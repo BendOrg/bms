@@ -29,6 +29,7 @@
             @else
                 <x-fieldset legend="The person">
                     <div class="flex flex-wrap gap-2">
+                        {{-- :error="null": This step is shown again with $formErrors, a list without field names, above the form; the session holds no errors for these fields (#215). --}}
                         <x-field label="First name" name="first_name" required maxlength="100" :value="$input['first_name'] ?? ''" :error="null" :old="false" />
                         <x-field label="Last name" name="last_name" required maxlength="100" :value="$input['last_name'] ?? ''" :error="null" :old="false" />
                     </div>

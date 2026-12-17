@@ -9,7 +9,6 @@
         <p class="mb-3"><x-badge>Organisation</x-badge> <span class="text-sm text-bend-soft">{{ $contact->first_name }} {{ $contact->last_name }} is the person we write to.</span></p>
     @endif
 
-    <x-flash-messages />
 
     @if ($carers->isNotEmpty())
         <p class="mb-2 text-sm">Looked after by
@@ -76,9 +75,9 @@
 
     @if ($isPerson || $occupancies->isNotEmpty())
     <x-collapsible-section tone="orange" id="homes">
-    <x-slot:heading>Where they live or lived</x-slot:heading>
+    <x-slot:heading id="homes-heading">Where they live or lived</x-slot:heading>
     <x-card tone="orange">
-    <x-table>
+    <x-table labelledby="homes-heading">
         <thead><tr><th>Household</th><th>As</th><th>Moved in</th><th>Moved out</th></tr></thead>
         <tbody>
             @forelse ($occupancies as $occupancy)
@@ -167,12 +166,12 @@
     @can('edit-register')
         @if ($isPerson || $carerLinks->isNotEmpty())
         <x-collapsible-section tone="teal" id="carers">
-        <x-slot:heading>Carers and parents</x-slot:heading>
+        <x-slot:heading id="carers-heading">Carers and parents</x-slot:heading>
         <x-card tone="teal">
         @if ($carerLinks->isEmpty())
             <x-help>Nobody looks after them.</x-help>
         @else
-            <x-table>
+            <x-table labelledby="carers-heading">
                 <thead><tr><th>Carer or parent</th><th>From</th><th>To</th><th></th></tr></thead>
                 <tbody>
                     @foreach ($carerLinks as $link)
@@ -186,12 +185,13 @@
                                     @if ($link->to === null)
                                         <form method="POST" action="{{ route('register.carer-links.end', $link->id, false) }}" class="flex items-center gap-1">
                                             @csrf
-                                            <input type="date" name="to" value="{{ $today }}" min="{{ $link->from->toDateString() }}" required aria-label="First day no longer looking after them" class="rounded-lg border border-bend-field bg-white px-2 py-1 text-base">
+                                            <x-input type="date" name="to" :value="$today" min="{{ $link->from->toDateString() }}" required aria-label="First day no longer looking after them" />
                                             <x-button variant="secondary">End</x-button>
                                         </form>
                                     @endif
                                     <form method="POST" action="{{ route('register.carer-links.withdraw', $link->id, false) }}" class="flex items-end gap-1">
                                         @csrf
+                                        {{-- :error="null": Several forms on this page send `reason`, one for each row: a refused one's error shows at the top of the page (#215). --}}
                                         <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for withdrawing the link" :error="null" :old="false" />
                                         <x-button variant="danger">Withdraw</x-button>
                                     </form>
@@ -208,13 +208,13 @@
             <div class="mt-4 max-w-2xl border-t border-bend-line pt-4">
                 <form method="POST" action="{{ route('register.contacts.carers.store', $contact->id, false) }}" class="flex flex-wrap items-end gap-3">
                     @csrf
-                    <x-field label="Carer or parent" type="select" name="carer_contact_id" required :error="null">
+                    <x-field label="Carer or parent" type="select" name="carer_contact_id" required>
                         <option value="">Pick someone</option>
                         @foreach ($carerChoices as $choice)
                             <option value="{{ $choice->id }}" @selected((string) old('carer_contact_id') === (string) $choice->id)>{{ $choice->last_name }}, {{ $choice->first_name }}</option>
                         @endforeach
                     </x-field>
-                    <x-field label="From" type="date" name="from" required :value="$today" :error="null" />
+                    <x-field label="From" type="date" name="from" required :value="$today" />
                     <x-button>Add a carer or parent</x-button>
                 </form>
             </div>

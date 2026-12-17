@@ -2,12 +2,6 @@
 @section('title', 'Exemptions')
 @section('content')
     <x-page-heading>Exemptions from work hours</x-page-heading>
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
-    @if ($errors->any())
-        <x-flash kind="error">{{ $errors->first() }}</x-flash>
-    @endif
 
     <x-help class="mb-4 max-w-3xl">A person is fully or partly exempt from work hours by a decision. The share is the part of their hours they do not owe: 1 is fully exempt, 0.5 is half. The exemption runs from the first day to the last day, both included. A wrong entry is withdrawn with a reason and entered again; it stays on the list, struck through.</x-help>
 
@@ -36,11 +30,11 @@
         </x-card>
     @endcan
 
-    <x-section-heading>Exemptions</x-section-heading>
+    <x-section-heading id="exemptions-heading">Exemptions</x-section-heading>
     @if ($exemptions->isEmpty())
         <x-empty>No exemptions recorded.</x-empty>
     @else
-        <x-table>
+        <x-table labelledby="exemptions-heading">
             <thead>
                 <tr><th>Person</th><th>From</th><th>Until (inclusive)</th><th>Share</th><th>Decision</th><th>Status</th></tr>
             </thead>
@@ -59,6 +53,7 @@
                             @elseif (Gate::allows('manage-exemptions'))
                                 <form method="POST" action="{{ route('wh.exemptions.withdraw', $exemption->id, false) }}" class="flex items-end gap-1">
                                     @csrf
+                                    {{-- :error="null": Several forms on this page send this field, one for each row: a refused one's error shows at the top of the page, not in every row (#215). --}}
                                     <x-field name="reason" personal-note required maxlength="255" label="What was wrong with the entry (no personal reasons)" :error="null" :old="false" />
                                     <x-button variant="secondary" size="sm">Withdraw</x-button>
                                 </form>

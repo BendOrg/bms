@@ -4,7 +4,6 @@
     <x-breadcrumb :trail="[['Contacts', route('register.contacts.index', [], false)]]">Add a contact</x-breadcrumb>
     <x-page-heading>Add a contact</x-page-heading>
 
-    <x-flash-messages />
     @if (session('namesakes'))
         <x-flash warn>
             Someone with this name is already a contact:

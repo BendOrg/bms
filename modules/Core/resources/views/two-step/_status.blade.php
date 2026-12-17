@@ -16,6 +16,7 @@
         <form method="POST" action="{{ $resetAction }}" class="flex items-end gap-1" hx-post="{{ $resetAction }}" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML"
             hx-confirm="Reset {{ $contact->name }}'s two-step log-in? They must set it up again." hx-disabled-elt="find button">
             @csrf
+            {{-- :error="null": Several forms on the contact page send `reason`: a refused one's error shows at the top of the page (#215). --}}
             <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for resetting {{ $contact->name }}'s two-step log-in" :error="null" :old="false" />
             <x-button variant="secondary" size="sm">Reset two-step log-in</x-button>
         </form>

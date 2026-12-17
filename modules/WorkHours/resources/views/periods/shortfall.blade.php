@@ -20,7 +20,7 @@
         <x-help class="max-w-3xl">Nobody is short this period, so there is nothing to invoice.</x-help>
     @else
         <x-help class="mb-4 max-w-3xl">Work from this list when entering invoices. Each line is one invoice.</x-help>
-        <x-table>
+        <x-table label="Shortfall lines">
             <thead>
                 <tr><th>Bill to</th><th>Lot</th><th class="text-right">Hours</th><th class="text-right">Amount</th><th>Pays in</th><th>Description</th></tr>
             </thead>

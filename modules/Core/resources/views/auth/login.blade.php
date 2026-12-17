@@ -2,13 +2,10 @@
 @section('title', 'Log in')
 @section('content')
     <x-card-title class="mb-4">Log in</x-card-title>
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
     <form method="POST" action="{{ route('core.login.attempt', [], false) }}" class="space-y-4">
         @csrf
         <x-field label="Email" name="email" type="email" required autofocus autocomplete="username" full />
-        <x-field label="Password" name="password" type="password" required autocomplete="current-password" full :error="null" />
+        <x-field label="Password" name="password" type="password" required autocomplete="current-password" full />
         @include('core::auth.turnstile')
         <x-button class="w-full">Log in</x-button>
     </form>

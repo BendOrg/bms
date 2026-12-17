@@ -4,7 +4,6 @@
     <x-breadcrumb :trail="[['Contacts', route('register.contacts.index', [], false)], [$contact->name, route('register.contacts.show', $contact->id, false)]]">Edit</x-breadcrumb>
     <x-page-heading>Edit {{ $contact->name }}</x-page-heading>
 
-    <x-flash-messages />
 
     <x-card tone="teal" class="max-w-2xl">
         <form method="POST" action="{{ route('register.contacts.update', $contact->id, false) }}" class="flex flex-col gap-4">
