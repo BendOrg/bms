@@ -15,6 +15,7 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Tests\Support\PolicyFixture;
 use Tests\Support\RemovalFixture;
 
 // Removing a person whose data Register keeps (#142: moved from Core's RemovalTest).
@@ -137,6 +138,8 @@ it('refuses a removed person in the forms that pick someone', function () {
 
     $this->post('/work-hours/exemptions', ['contact_id' => $person->id, 'from' => '2027-01-01', 'to' => '', 'share' => '0.5', 'decision_ref' => 'CC 3 Mar 2027'])
         ->assertSessionHasErrors('contact_id');
+    // Logging a sheet reads wh.paper_sheet_log_days (#202).
+    PolicyFixture::accept('work-contributions', ['wh.paper_sheet_log_days' => '7']);
     $this->post('/work-hours/paper', ['contact_id' => $person->id, 'received_date' => '2027-01-19', 'hours_on_sheet' => '2'])
         ->assertSessionHasErrors('contact_id');
     $household = Household::factory()->create();

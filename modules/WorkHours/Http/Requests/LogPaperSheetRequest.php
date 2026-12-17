@@ -7,6 +7,9 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Modules\Core\Models\Contact;
+use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Support\BendDate;
+use Modules\WorkHours\Entries\PaperSheets;
 
 /** A paper sheet handed in: whose it is, the day, the total written on it and an optional scan. */
 class LogPaperSheetRequest extends FormRequest
@@ -17,7 +20,7 @@ class LogPaperSheetRequest extends FormRequest
     }
 
     /** @return array<string, mixed> */
-    public function rules(): array
+    public function rules(PolicySettings $settings): array
     {
         return [
             'contact_id' => ['required', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')->whereNull('removed_at')->whereNotIn('id', Contact::waitingRemovalIds()), function (string $attribute, mixed $value, Closure $fail) {
@@ -25,7 +28,15 @@ class LogPaperSheetRequest extends FormRequest
                     $fail('A paper sheet belongs to a person, not an organisation.');
                 }
             }],
-            'received_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'received_date' => ['bail', 'required', 'date_format:Y-m-d', 'before_or_equal:today', function (string $attribute, mixed $value, Closure $fail) use ($settings) {
+                // The limit in force on the day of logging; a missing one stops the page with its name (#202).
+                $today = BendDate::todayString();
+                $logDays = PaperSheets::logDaysOn($settings, $today);
+                $daysAgo = (int) BendDate::startOf((string) $value)->diffInDays(BendDate::startOf($today));
+                if ($daysAgo > $logDays) {
+                    $fail("A sheet must be logged within {$logDays} days of the day it was handed in, as the Work Contributions Policy sets. This one was handed in {$daysAgo} days ago.");
+                }
+            }],
             'hours_on_sheet' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:9999.99'],
             'scan' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,heic', 'max:5120'],
         ];
