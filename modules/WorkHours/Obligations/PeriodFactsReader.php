@@ -76,9 +76,12 @@ final class PeriodFactsReader
         $people = $contacts->reject(fn (Contact $c): bool => $c->isOrganisation());
 
         $lotFacts = [];
+        // Hours belong to people (ruling of 16 Dec 2026), so every current household's stays are read and
+        // none is left out for itself. Households have no dates of their own: an organisation billed all
+        // hours pays for each by the days someone lived in it, which the calculator counts from the stays
+        // (ruling of 17 Dec 2026, #202).
         foreach ($lots as $lot) {
-            // Hours belong to people, so no household is left out of the count (ruling of 16 Dec 2026).
-            $lotFacts[$lot->id] = new LotFact($lot->id, $lot->lotNo, count(array_filter($households, fn ($h) => $h->lotId === $lot->id)));
+            $lotFacts[$lot->id] = new LotFact($lot->id, $lot->lotNo);
         }
 
         $personFacts = [];

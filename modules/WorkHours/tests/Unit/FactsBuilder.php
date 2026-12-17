@@ -107,9 +107,9 @@ final class FactsBuilder
         return new WorkHoursRules(...$values);
     }
 
-    public function lot(int $id, int $households = 1): self
+    public function lot(int $id): self
     {
-        $this->lots[$id] = new LotFact($id, (string) $id, $households);
+        $this->lots[$id] = new LotFact($id, (string) $id);
 
         return $this;
     }
