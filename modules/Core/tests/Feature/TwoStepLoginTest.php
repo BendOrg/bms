@@ -6,6 +6,7 @@ use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\IpBlock;
 use Modules\Core\Models\TwoStepLogin;
+use Modules\Core\Security\KnownBrowser;
 use Modules\Core\Security\LoginThrottle;
 use Modules\Core\TwoStep\RecoveryCodes;
 use PragmaRX\Google2FA\Google2FA;
@@ -76,8 +77,9 @@ it('logs in with the right code and writes the login text', function () {
     $c = twoStepResident();
     $secret = withTwoStep($c);
 
-    passwordStep($this, $c);
-    $this->post('/login/two-step', ['code' => otp($secret)])->assertRedirect('/');
+    // The password step does not make the browser known; the finished log-in does (#320).
+    passwordStep($this, $c)->assertCookieMissing(KnownBrowser::COOKIE);
+    $this->post('/login/two-step', ['code' => otp($secret)])->assertRedirect('/')->assertCookie(KnownBrowser::COOKIE, (string) $c->id);
 
     $this->assertAuthenticatedAs($c);
     expect(lastLoginText())->toContain('with two-step log-in');

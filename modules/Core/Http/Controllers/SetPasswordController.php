@@ -18,6 +18,7 @@ use Modules\Core\Mail\PasswordWasSet;
 use Modules\Core\Models\Contact;
 use Modules\Core\Pages\Format;
 use Modules\Core\Security\IpGuard;
+use Modules\Core\Security\LoginThrottle;
 use Modules\Core\Security\SecurityConfig;
 use Modules\Core\Security\Turnstile;
 use Modules\Core\Security\TurnstileNotConfigured;
@@ -75,6 +76,8 @@ class SetPasswordController extends Controller
 
         // Told at the log-in's own address only, once the password is saved; a mail that fails does not undo it (#161).
         if ($owner instanceof Contact) {
+            // Whoever read the link may log in at once: a pause someone else kept alive by guessing ends here (#320).
+            LoginThrottle::account($owner)->clear();
             DB::afterCommit(function () use ($owner) {
                 try {
                     Mail::to($owner->email)->send(new PasswordWasSet((string) $owner->getAttribute('name'), Format::dateLong(BendDate::now())));

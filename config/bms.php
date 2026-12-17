@@ -9,6 +9,8 @@ return [
     'login_lockout_minutes' => 15,
     // Wrong passwords for one log-in from all addresses together before it pauses for login_lockout_minutes and its owner is mailed (#156).
     'login_account_max_attempts' => 20,
+    // A browser that finished a log-in is known to it for this long: during that pause its right password still gets in (#320).
+    'login_known_browser_days' => 90,
     // Failed log-ins from one address, across any accounts, within the window block that address (#78).
     'ip_block_failures' => 10,
     'ip_block_window_minutes' => 15,

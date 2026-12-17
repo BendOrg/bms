@@ -58,6 +58,18 @@ final class LoginThrottle
     }
 
     /**
+     * The same count for an email that has no working log-in (#320), keyed by the email as the database
+     * would match it, near enough, so an unknown email pauses after as many tries as a known one and the
+     * answer tells nobody which emails have a log-in. Nobody owns it, so nobody is mailed.
+     */
+    public static function unknownAccount(string $email): self
+    {
+        $email = Str::lower(Str::ascii(trim($email)));
+
+        return new self('account-email|'.$email, $email, '', null, true, false, 'login_account_max_attempts');
+    }
+
+    /**
      * Codes typed at the second step of a log-in, counted per contact from every address. A password gives
      * a pending step to whoever typed it, so without this count each address would get its own five
      * guesses. The same try is also counted by logIn() for the email and address, which tells the IP
