@@ -24,7 +24,7 @@ use Tests\Support\WorkHoursRulesFixture;
 beforeEach(function () {
     Mail::fake();
     WorkHoursRulesFixture::save(['wh.billing_on' => 'yes']);
-    // The previous period (Jul – Dec 2026) is still open for recording: the cut-off is 30 days.
+    // The previous period (Jul 2026 – Dec 2026) is still open for recording: the cut-off is 30 days.
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
 });
 
@@ -293,4 +293,59 @@ it('works out the lines only once the period is locked and found unbilled (#202)
         return [];
     }, true))->toThrow(ValidationException::class, 'This period is already marked billed.');
     expect($workedOut)->toBeFalse();
+});
+
+/** Lot 12, owned by an organisation, with two households; a tenant lives in one all period, nobody in the other. */
+function pbOrganisationLot(): void
+{
+    WorkHoursRulesFixture::save(['wh.billing_on' => 'yes', 'wh.org_billing' => 'all_hours']);
+    $lot = Lot::factory()->create(['lot_no' => '12']);
+    $lived = Household::factory()->create(['lot_id' => $lot->id]);
+    Household::factory()->create(['lot_id' => $lot->id]);
+    $tenant = Contact::factory()->create(['first_name' => 'Tom', 'last_name' => 'Tenant']);
+    Occupancy::factory()->create(['contact_id' => $tenant->id, 'household_id' => $lived->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    $org = Contact::factory()->organisation('Made-up Housing Co-op')->create();
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $org->id, 'owned_from' => '2010-01-01', 'receives_invoice' => true]);
+}
+
+it('bills an organisation all hours for the households lived in, by the days (#202)', function () {
+    pbOrganisationLot();
+
+    pbBill();
+
+    $line = PeriodBillLine::query()->sole();
+    expect([$line->lot_no, $line->hours, $line->amount])->toBe(['12', 20.0, 500.0])
+        ->and($line->description)->toBe('all hours owed for 1 household, lived in for all 184 days of the period, Jul 2026 – Dec 2026');
+});
+
+it('leaves a bill made before households were counted by days as it was billed (#202)', function () {
+    pbOrganisationLot();
+    $treasurer = pbTreasurer();
+    // Billed when every current household counted: 2 × 20 h at $25.
+    $bill = new PeriodBill;
+    $bill->period_start = '2026-07-01';
+    $bill->period_end = '2026-12-31';
+    $bill->hours = 40;
+    $bill->amount = 1000;
+    $bill->billed_by = $treasurer->id;
+    $bill->save();
+    $old = new PeriodBillLine;
+    $old->period_bill_id = $bill->id;
+    $old->line_no = 1;
+    $old->payer = 'Made-up Housing Co-op';
+    $old->lot_no = '12';
+    $old->hours = 40;
+    $old->amount = 1000;
+    $old->description = 'all hours owed by 2 households, Jul 2026 – Dec 2026';
+    $old->currency = 'Dollars';
+    $old->save();
+
+    $this->actingAs($treasurer)->get('/work-hours/periods/2026-07-01/shortfall')->assertOk()
+        ->assertSee('The figures have changed since the period was billed')
+        ->assertSee('$1,000.00')
+        ->assertSee('$500.00');
+
+    $kept = PeriodBillLine::query()->sole();
+    expect([$kept->hours, $kept->amount, $kept->description])->toBe([40.0, 1000.0, 'all hours owed by 2 households, Jul 2026 – Dec 2026'])
+        ->and([$bill->fresh()->hours, $bill->fresh()->amount])->toBe([40.0, 1000.0]);
 });

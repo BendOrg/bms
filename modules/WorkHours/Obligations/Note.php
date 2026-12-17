@@ -11,13 +11,15 @@ use Modules\Core\Values\Money;
  */
 final readonly class Note
 {
+    /** @param  list<int>  $householdDays */
     private function __construct(
         public NoteKind $kind,
         public ?int $days = null,
         /** The decision behind an exemption, a lot number, or where money is passed on to. */
         public ?string $ref = null,
         public ?OrgBilling $orgBilling = null,
-        public ?int $households = null,
+        /** Days lived in, one per household someone lived in, most first (#202). */
+        public array $householdDays = [],
         public ?Hours $hours = null,
         public ?Hours $totalHours = null,
         public ?Money $money = null,
@@ -70,9 +72,15 @@ final readonly class Note
         return new self(NoteKind::OrganisationBilling, orgBilling: $orgBilling);
     }
 
-    public static function organisationAllHours(int $households, Hours $perHousehold, Hours $total, Money $rate): self
+    /**
+     * An organisation paying all hours: $perHousehold for each household for the days someone lived in it,
+     * of the period's $periodDays (#202).
+     *
+     * @param  list<int>  $householdDays  days lived in, one per household someone lived in, most first
+     */
+    public static function organisationAllHours(array $householdDays, int $periodDays, Hours $perHousehold, Hours $total, Money $rate): self
     {
-        return new self(NoteKind::OrganisationAllHours, households: $households, hours: $perHousehold, totalHours: $total, money: $rate);
+        return new self(NoteKind::OrganisationAllHours, days: $periodDays, householdDays: $householdDays, hours: $perHousehold, totalHours: $total, money: $rate);
     }
 
     public static function passOn(Money $amount, string $to): self
