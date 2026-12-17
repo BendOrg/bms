@@ -12,9 +12,11 @@ use Modules\WorkHours\Models\Project;
 
 class ProjectController extends Controller
 {
+    public function __construct(private readonly Groups $groups) {}
+
     public function store(Request $request): RedirectResponse
     {
-        $group = app(Groups::class)->find($request->integer('group_id'));
+        $group = $this->groups->find($request->integer('group_id'));
         if ($group === null) {
             throw ValidationException::withMessages(['group_id' => 'Pick one of the groups.']);
         }

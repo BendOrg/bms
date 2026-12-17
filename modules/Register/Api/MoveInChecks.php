@@ -24,7 +24,7 @@ class MoveInChecks
      */
     public function add(string $module, Closure $check): void
     {
-        app(ModuleRegistry::class)->mustHave($module, 'A move-in check');
+        $this->modules->mustHave($module, 'A move-in check');
         $this->checks[] = ['module' => $module, 'check' => $check];
     }
 

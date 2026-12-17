@@ -46,7 +46,7 @@ const REGISTER_OPEN = ['Modules\Register\Models\Group'];
 const REGISTER_EXCEPTIONS = [];
 
 /** @return list<array{file: string, module: string, line: int, name: string, target: string}> */
-function crossModuleNames(): array
+function layersCrossModuleNames(): array
 {
     $out = [];
     foreach (SourceScan::moduleCode() as $file) {
@@ -77,7 +77,7 @@ it('knows the layer of every module', function () {
  *
  * @return array<string, array{key: string, code: string}>
  */
-function moduleKeys(): array
+function layersModuleKeys(): array
 {
     $out = [];
     foreach (array_keys(MODULE_LAYERS) as $folder) {
@@ -90,7 +90,7 @@ function moduleKeys(): array
 }
 
 /** @return array<string, string> each table a module's model keeps its rows in, and that module's folder */
-function tableOwners(): array
+function layersTableOwners(): array
 {
     $out = [];
     foreach (SourceScan::files(['modules/*/Models']) as $file) {
@@ -111,16 +111,16 @@ function tableOwners(): array
  * or a table another module's model keeps (#339). A one-word table (lots, groups) counts only in a validation
  * rule or as the first argument of a table call (tableArguments), as the word alone is too common.
  */
-function moduleNamedBy(string $text, bool $isTableArgument = false): ?string
+function layersModuleNamedBy(string $text, bool $isTableArgument = false): ?string
 {
     static $byKey = null, $byCode = null, $tables = null;
     if ($byKey === null) {
         $byKey = $byCode = [];
-        foreach (moduleKeys() as $folder => $names) {
+        foreach (layersModuleKeys() as $folder => $names) {
             $byKey[$names['key']] = $folder;
             $byCode[$names['code']] = $folder;
         }
-        $tables = tableOwners();
+        $tables = layersTableOwners();
     }
 
     return match (true) {
@@ -139,7 +139,7 @@ function moduleNamedBy(string $text, bool $isTableArgument = false): ?string
  *
  * @return list<string>
  */
-function tableArguments(string $file): array
+function layersTableArguments(string $file): array
 {
     preg_match_all("/\b(?:table|from|join|leftJoin|rightJoin|exists|unique|ContactReference)\(\s*'([a-z0-9_]+)'/", SourceScan::code($file, keepStrings: true), $m);
 
@@ -161,10 +161,10 @@ it('names no route, view, setting or table of a module above it in a string', fu
         $module = (string) SourceScan::module($file);
         $named = [
             ...array_map(fn (array $s) => [$s['text'], false], SourceScan::strings($file)),
-            ...array_map(fn (string $t) => [$t, true], tableArguments($file)),
+            ...array_map(fn (string $t) => [$t, true], layersTableArguments($file)),
         ];
         foreach ($named as [$text, $isTable]) {
-            $target = moduleNamedBy($text, $isTable);
+            $target = layersModuleNamedBy($text, $isTable);
             if ($target !== null && $target !== $module && ! in_array($target, MODULE_LAYERS[$module] ?? [], true)) {
                 $found[] = "{$file} -> {$text}";
             }
@@ -189,14 +189,14 @@ it('reads class names in strings and grouped imports as uses (#339)', function (
             'Modules\WorkHours\Models\Entry', 'Modules\Core\Models\Contact',
             'Modules\Register\Api\Groups', 'Modules\Register\Models\Group',
             'Modules\WorkHours\Tasks\TaskNotifier', 'Modules\WorkHours\Board\BoardJobs',
-        ])->and(moduleNamedBy('wh.periods.show'))->toBe('WorkHours')
-            ->and(moduleNamedBy('workhours::register.role-help'))->toBe('WorkHours')
-            ->and(moduleNamedBy('register.me'))->toBe('Register')
-            ->and(moduleNamedBy('wh_entries'))->toBe('WorkHours')
-            ->and(moduleNamedBy('lots'))->toBeNull()
-            ->and(moduleNamedBy('lots', isTableArgument: true))->toBe('Register')
-            ->and(moduleNamedBy('exists:lots,id'))->toBe('Register')
-            ->and(moduleNamedBy('app.timezone'))->toBeNull();
+        ])->and(layersModuleNamedBy('wh.periods.show'))->toBe('WorkHours')
+            ->and(layersModuleNamedBy('workhours::register.role-help'))->toBe('WorkHours')
+            ->and(layersModuleNamedBy('register.me'))->toBe('Register')
+            ->and(layersModuleNamedBy('wh_entries'))->toBe('WorkHours')
+            ->and(layersModuleNamedBy('lots'))->toBeNull()
+            ->and(layersModuleNamedBy('lots', isTableArgument: true))->toBe('Register')
+            ->and(layersModuleNamedBy('exists:lots,id'))->toBe('Register')
+            ->and(layersModuleNamedBy('app.timezone'))->toBeNull();
     } finally {
         @unlink(SourceScan::root().'/'.$file);
     }
@@ -204,7 +204,7 @@ it('reads class names in strings and grouped imports as uses (#339)', function (
 
 it('keeps every module to the modules below it', function () {
     $found = [];
-    foreach (crossModuleNames() as $use) {
+    foreach (layersCrossModuleNames() as $use) {
         if (! in_array($use['target'], MODULE_LAYERS[$use['module']] ?? [], true) && ! str_contains($use['name'], '\\tests\\')) {
             $found[] = "{$use['file']} -> {$use['name']}";
         }
@@ -215,7 +215,7 @@ it('keeps every module to the modules below it', function () {
 
 it('keeps each module\'s controllers and middleware to itself', function () {
     $found = [];
-    foreach (crossModuleNames() as $use) {
+    foreach (layersCrossModuleNames() as $use) {
         if (str_starts_with($use['name'], "Modules\\{$use['target']}\\Http\\")) {
             $found[] = "{$use['file']} -> {$use['name']}";
         }
@@ -226,7 +226,7 @@ it('keeps each module\'s controllers and middleware to itself', function () {
 
 it('reads Register through its Api, not its models or services', function () {
     $found = [];
-    foreach (crossModuleNames() as $use) {
+    foreach (layersCrossModuleNames() as $use) {
         if (str_starts_with($use['name'], 'Modules\\Register\\') && ! str_starts_with($use['name'], 'Modules\\Register\\Api\\')
             && ! in_array($use['name'], REGISTER_OPEN, true)
             && ! str_contains($use['file'], '/Seeders/') && ! str_contains($use['file'], '/database/factories/')) {
@@ -301,7 +301,9 @@ it('keeps each module\'s tests to its own module and the modules below it', func
         }
         $allowed = [$module, ...(MODULE_LAYERS[$module] ?? [])];
         foreach (SourceScan::moduleNames($file) as $use) {
-            if (! in_array(explode('\\', $use['name'])[1] ?? '', $allowed, true)) {
+            // Only a real module counts: a test may name a made-up one (MakeModuleTest) or the root namespace.
+            $target = explode('\\', $use['name'])[1] ?? '';
+            if (array_key_exists($target, MODULE_LAYERS) && ! in_array($target, $allowed, true)) {
                 $found[] = "{$file}:{$use['line']} -> {$use['name']}";
             }
         }

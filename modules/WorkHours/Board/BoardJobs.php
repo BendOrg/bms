@@ -40,6 +40,7 @@ class BoardJobs
         private readonly RecordEntry $record,
         private readonly PolicySettings $settings,
         private readonly BilledPeriods $billed,
+        private readonly Groups $groups,
     ) {}
 
     public function post(Contact $by, Group $g, ?Project $p, string $what, ?string $details, ?float $estHours, ?string $neededBy): BoardJob
@@ -303,7 +304,7 @@ class BoardJobs
      */
     private function generalJobs(Group $g): Project
     {
-        app(Groups::class)->lock($g);
+        $this->groups->lock($g);
 
         $project = Project::query()
             ->where('group_id', $g->id)

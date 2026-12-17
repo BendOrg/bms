@@ -107,8 +107,8 @@ it('My details shows no work-hours notice or wording while off', function () {
 });
 
 it('asks the modules again for the role help on the move-in form, and answers while work hours is off (#130)', function () {
-    [, , $household] = offLot();
-    workHoursOff();
+    [, , $household] = rwwhoOffLot();
+    rwwhoWorkHoursOff();
     app(ModuleRegistry::class)->define(new ModuleDefinition('madeup', 'Made-up module', 'For tests.', []));
     app(PageSlots::class)->add('register.move-in.role', 'madeup', 'workhours::register.role-help',
         fn (array $c) => ['text' => "made-up help for {$c['role']} on {$c['movedIn']->toDateString()}"]);

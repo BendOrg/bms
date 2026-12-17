@@ -23,13 +23,15 @@ use Modules\Core\TwoStep\SetUpTwoStep;
  */
 class TwoStepSetupController extends Controller
 {
+    public function __construct(private readonly PersonPages $pages) {}
+
     private const NO_STORE = 'no-store, private';
 
     public function show(Request $request, Authenticator $authenticator): RedirectResponse|Response
     {
         $user = $request->user();
         if (TwoStepLogin::currentFor($user) !== null) {
-            return redirect()->to(app(PersonPages::class)->own());
+            return redirect()->to($this->pages->own());
         }
         $secret = $request->session()->get('two_step.new_secret');
         if (! is_string($secret)) {
@@ -59,7 +61,7 @@ class TwoStepSetupController extends Controller
         try {
             $codes = $setUp->confirm($request->user(), $secret, $data['code']);
         } catch (DomainException) {
-            return redirect()->to(app(PersonPages::class)->own())->withErrors(['two_step' => 'Two-step log-in is already set up.']);
+            return redirect()->to($this->pages->own())->withErrors(['two_step' => 'Two-step log-in is already set up.']);
         }
         if ($codes === null) {
             return back()->withErrors(['code' => 'That code is not right. Check the code in your app and try again.']);
@@ -78,7 +80,7 @@ class TwoStepSetupController extends Controller
     {
         $codes = $request->session()->get('two_step.codes');
         if (! is_array($codes) || $codes === []) {
-            return redirect()->to(app(PersonPages::class)->own());
+            return redirect()->to($this->pages->own());
         }
 
         return response()->view('core::two-step.codes', ['codes' => $codes])->header('Cache-Control', self::NO_STORE);
@@ -89,18 +91,18 @@ class TwoStepSetupController extends Controller
         $data = $request->validate(['code' => ['required', 'string', 'max:20']]);
         $login = TwoStepLogin::currentFor($request->user());
         if ($login === null) {
-            return redirect()->to(app(PersonPages::class)->own())->withErrors(['two_step' => 'Two-step log-in is not set up.']);
+            return redirect()->to($this->pages->own())->withErrors(['two_step' => 'Two-step log-in is not set up.']);
         }
         $user = $request->user();
         $throttle = LoginThrottle::newRecoveryCodes($user, (string) $request->ip());
         if (($paused = $throttle->attempt()) !== null) {
-            return redirect()->to(app(PersonPages::class)->own())->withErrors(['code' => $paused]);
+            return redirect()->to($this->pages->own())->withErrors(['code' => $paused]);
         }
         if (! $login->acceptCode($data['code'])) {
             AuditTrail::record('core', 'two_step_failed', "Wrong two-step code from {contact:{$user->id}} when making new recovery codes.", $user);
             $throttle->fail();
 
-            return redirect()->to(app(PersonPages::class)->own())->withErrors(['code' => 'That code is not right. Use the current code from your app.']);
+            return redirect()->to($this->pages->own())->withErrors(['code' => 'That code is not right. Use the current code from your app.']);
         }
         $throttle->clear();
 

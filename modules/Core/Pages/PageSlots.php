@@ -34,7 +34,7 @@ class PageSlots
      */
     public function add(string $slot, string $module, string $view, ?Closure $data = null): void
     {
-        app(ModuleRegistry::class)->mustHave($module, "A contribution to the page slot '{$slot}'");
+        $this->modules->mustHave($module, "A contribution to the page slot '{$slot}'");
         $this->slots[$slot][] = ['module' => $module, 'view' => $view, 'data' => $data];
     }
 
