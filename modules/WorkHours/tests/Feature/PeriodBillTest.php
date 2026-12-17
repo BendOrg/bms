@@ -243,3 +243,28 @@ it('does not flag a billed period as changed when only the payer\'s name changed
         ->assertSee('Olive Newname')
         ->assertDontSee('The figures have changed since the period was billed');
 });
+
+it('shows the changed-since-billing notice on the overview, the GM summary and My hours of the lots that changed (#202)', function () {
+    $tess = pbRegister();
+    pbBill();
+    $notice = 'The figures have changed since the period was billed';
+    $treasurer = pbTreasurer();
+    $this->actingAs($treasurer)->get('/work-hours/periods/2026-07-01')->assertOk()->assertDontSee($notice);
+    $this->actingAs($treasurer)->get('/work-hours/periods/2026-07-01/summary')->assertOk()->assertDontSee($notice);
+
+    // A back-dated register change after billing: a second tenant on a new lot.
+    $lot = Lot::factory()->create(['lot_no' => '4']);
+    $household = Household::factory()->create(['lot_id' => $lot->id]);
+    $late = Contact::factory()->inGroup('residents')->create(['first_name' => 'Lara', 'last_name' => 'Late']);
+    $owner = Contact::factory()->create(['first_name' => 'Ozzie', 'last_name' => 'Owner']);
+    Occupancy::factory()->create(['contact_id' => $late->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $owner->id, 'owned_from' => '2010-01-01', 'receives_invoice' => true]);
+
+    $this->actingAs($treasurer)->get('/work-hours/periods/2026-07-01')->assertOk()->assertSee($notice)->assertSee('$1,000.00');
+    $this->actingAs($treasurer)->get('/work-hours/periods/2026-07-01/summary')->assertOk()->assertSee($notice);
+    $this->actingAs($late)->get('/work-hours?period=2026-07-01')->assertOk()
+        ->assertSee('its figures here have changed since, so they may differ from the invoice');
+    // Lot 3's lines are as billed.
+    $this->actingAs($tess)->get('/work-hours?period=2026-07-01')->assertOk()
+        ->assertDontSee('its figures here have changed since');
+});
