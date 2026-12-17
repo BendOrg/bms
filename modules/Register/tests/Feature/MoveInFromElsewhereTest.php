@@ -108,7 +108,7 @@ it("leaves the expected end date optional for anyone else on the officer's form,
     [$person, $home, $new] = mifeLivesElsewhere();
 
     $this->get("/register/households/{$new->id}/move-in")->assertOk()
-        ->assertSeeText('Expected end (needed for a visitor or house-sitter)');
+        ->assertSeeText('Expected end')->assertSeeText('(needed for a visitor or house-sitter)');
     $this->post("/register/households/{$new->id}/move-in", mifeMoveInForm($person, ['role' => 'tenant', 'move_out_elsewhere' => '1']))
         ->assertSessionHasNoErrors();
 });

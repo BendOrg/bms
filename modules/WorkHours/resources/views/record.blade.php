@@ -47,7 +47,7 @@
             <x-fieldset legend="Something not on the list" :stack="false">
                 <x-help class="mb-2">Only when you picked "Something not on the list": choose the group's project and name the task. It is listed at once and the group's convenors are told.</x-help>
                 <x-form-row>
-                    <x-field type="select" name="project_id" label="Project" wrapper="min-w-0" class="min-w-0 max-w-full">
+                    <x-field type="select" name="project_id" label="Project" needed="for a new task" wrapper="min-w-0" class="min-w-0 max-w-full">
                         <option value="">Pick a project</option>
                         @foreach ($groups as $group)
                             <optgroup label="{{ $group->label() }}">
@@ -57,7 +57,7 @@
                             </optgroup>
                         @endforeach
                     </x-field>
-                    <x-field name="new_task_name" label="New task" maxlength="160" />
+                    <x-field name="new_task_name" label="New task" needed="for a new task" maxlength="160" />
                     <x-field name="new_task_scope" label="Scope (optional)" maxlength="400" wrapper="flex-1" full />
                 </x-form-row>
             </x-fieldset>

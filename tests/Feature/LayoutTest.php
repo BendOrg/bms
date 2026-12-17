@@ -212,6 +212,15 @@ it('marks a required field in its label, and not an optional one', function () {
         ->and(Blade::render('<x-field label="Phone" name="phone" optional />'))->not->toContain('*</span>');
 });
 
+// #349: a field needed only in some cases has a mark of its own, the * with when it is needed. The browser cannot
+// check it, so it carries no required attribute; a screen reader hears the words, not the *.
+it('marks a field needed only in some cases with the * and when it is needed', function () {
+    $html = Blade::render('<x-field label="Expected end" name="expected_until" needed="for a visitor or house-sitter" />');
+
+    expect($html)->toMatch('/<label for="field-[a-z0-9]+">Expected end <span class="text-danger" aria-hidden="true">\\*<\\/span> <span class="text-muted">\\(needed for a visitor or house-sitter\\)<\\/span><\\/label>/')
+        ->not->toContain(' required');
+});
+
 it('makes a button tall enough to tap on a touch screen', function () {
     expect(Blade::render('<x-button>Save</x-button>'))->toContain('pointer-coarse:min-h-11')
         ->and(Blade::render('<x-button size="sm" :href="\'/x\'">Open</x-button>'))->toContain('pointer-coarse:min-h-11');

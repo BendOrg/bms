@@ -18,7 +18,7 @@
                 @if ($waitingEmail !== null)
                     <x-help>Waiting for them to confirm: a change to {{ $waitingEmail['new'] }}, asked @datetime($waitingEmail['asked_at']). A new change replaces it.</x-help>
                 @endif
-                <x-field label="Reason for changing their log-in email (only if you change it)" name="email_reason" maxlength="200" full autocomplete="off" help="The reason goes in the audit trail and in the mails to the old and the new address." />
+                <x-field label="Reason for changing their log-in email" needed="if you change it" name="email_reason" maxlength="200" full autocomplete="off" help="The reason goes in the audit trail and in the mails to the old and the new address." />
             @elseif ($emailRefusal !== null)
                 <x-help>{{ $emailRefusal }}</x-help>
             @endif

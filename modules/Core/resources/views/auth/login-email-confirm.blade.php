@@ -10,7 +10,7 @@
         <form method="POST" action="{{ route('core.login-email.confirm', $token, false) }}" class="space-y-4">
             @csrf
             <x-field label="Your password" type="password" name="current_password" required autofocus autocomplete="current-password" full />
-            <x-field label="The 6-digit code from your app, if you use two-step log-in" name="current_code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" full :old="false" />
+            <x-field label="The 6-digit code from your app" needed="if you use two-step log-in" name="current_code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" full :old="false" />
             @include('core::auth.turnstile')
             <x-button class="w-full">Yes, use this email</x-button>
         </form>
