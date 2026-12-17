@@ -33,6 +33,8 @@ class StayController extends Controller
 
     public const SETTING = 'register.stay_max_months';
 
+    public function __construct(private readonly PolicySettings $settings) {}
+
     /** The policy value as whole months, 1 to 60; anything else, a blank included, throws. */
     public static function maxMonths(string $value): int
     {
@@ -64,7 +66,7 @@ class StayController extends Controller
 
         // The cap is policy, read for today; with none set, or a blank, no stay is recorded and the page says why.
         try {
-            $months = self::maxMonths(app(PolicySettings::class)->get(self::SETTING, $today));
+            $months = self::maxMonths($this->settings->get(self::SETTING, $today));
         } catch (MissingPolicySetting|UnexpectedValueException) {
             throw ValidationException::withMessages(['expected_until' => 'Recording your own stay is not set up yet: the BMS Application Policy does not say how far ahead a stay may run. Ask whoever keeps the register to record it.']);
         }

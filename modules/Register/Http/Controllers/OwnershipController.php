@@ -24,7 +24,7 @@ use Modules\Register\Occupancy\Ownerships;
 /** A lot's owners: adding and ending an ownership, the owner who receives the invoices, and the owner's agency. */
 class OwnershipController extends Controller
 {
-    public function __construct(private readonly Agencies $agencies) {}
+    public function __construct(private readonly Agencies $agencies, private readonly Moves $moves, private readonly Ownerships $ownerships) {}
 
     public function create(int $lot): View
     {
@@ -33,7 +33,7 @@ class OwnershipController extends Controller
         return view('register::ownership.create', [
             'lot' => $lot,
             'owners' => LotOwner::currentOwnersOf($lot->id)->with('contact')->get(),
-            'latest' => app(Moves::class)->latestMoveIn(),
+            'latest' => $this->moves->latestMoveIn(),
             'contacts' => Contact::offerable()->orderByRaw('coalesce(organisation_name, last_name)')->orderBy('last_name')->orderBy('first_name')->get(),
             'agencies' => $this->agencies->list(),
             'today' => BendDate::todayString(),
@@ -48,7 +48,7 @@ class OwnershipController extends Controller
     {
         $lot = Lot::current()->findOrFail($lot);
         // Typed ahead for a settlement, but at most as far ahead as a move-in: further is a typo in the year (#182).
-        $latest = app(Moves::class)->latestMoveIn();
+        $latest = $this->moves->latestMoveIn();
 
         $data = $request->validate([
             'mode' => ['required', Rule::in(['replace', 'add'])],
@@ -75,7 +75,7 @@ class OwnershipController extends Controller
             'owned_from.before_or_equal' => 'The new owner can be entered at most a year ahead, to '.date('j M Y', strtotime($latest)).'. Check the year.',
         ]);
 
-        app(Ownerships::class)->record($lot, $data);
+        $this->ownerships->record($lot, $data);
 
         return redirect()->route('register.lots.show', $lot->id)->with('status', $data['mode'] === 'replace'
             ? 'The new owner is recorded. The earlier ownership ended on the same day.'

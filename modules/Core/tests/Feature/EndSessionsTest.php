@@ -91,7 +91,7 @@ it('ends the sessions when the log-in email changes', function () {
     $person = Contact::factory()->create();
     esOpenSession($person, 'phone');
 
-    (new ChangeLoginEmail)($person, 'new.address@example.test', $admin);
+    app(ChangeLoginEmail::class)($person, 'new.address@example.test', $admin);
 
     expect(esSessionsOf($person))->toBe([]);
 });

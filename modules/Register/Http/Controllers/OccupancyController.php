@@ -22,7 +22,7 @@ use Modules\Register\Occupancy\Moves;
 /** Moving a resident into a household and out again, and which resident receives its bills (edit-register). */
 class OccupancyController extends Controller
 {
-    public function __construct(private readonly Moves $moves) {}
+    public function __construct(private readonly Moves $moves, private readonly Agencies $agencies) {}
 
     public function moveInForm(Request $request, int $household): View
     {
@@ -40,7 +40,7 @@ class OccupancyController extends Controller
             'hasAgreement' => $household->agreementInForce() !== null,
             'settingError' => $settingError,
             'selectedRole' => $role,
-            'agencies' => app(Agencies::class)->list(),
+            'agencies' => $this->agencies->list(),
             'today' => $today,
             'latest' => $this->latestMoveIn(),
         ]);

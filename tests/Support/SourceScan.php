@@ -254,6 +254,23 @@ final class SourceScan
     }
 
     /**
+     * Every match of $pattern in a file's code (comments and strings taken out), several on a line too.
+     *
+     * @return list<string> "path:line: matched text"
+     */
+    public static function grepAll(string $file, string $pattern): array
+    {
+        $out = [];
+        foreach (explode("\n", self::code($file)) as $i => $line) {
+            foreach (preg_match_all($pattern, $line, $m) > 0 ? $m[0] : [] as $match) {
+                $out[] = $file.':'.($i + 1).': '.trim($match);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * The file's code cut into statements at each ";", each with the line it starts on. Rough, but
      * enough to see a chained call (Model::query()->where(...)->update(...)) as one piece.
      *

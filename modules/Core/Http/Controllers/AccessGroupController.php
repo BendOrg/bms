@@ -32,6 +32,7 @@ class AccessGroupController extends Controller
     public function __construct(
         private readonly AbilityRegistry $abilities,
         private readonly ModuleRegistry $modules,
+        private readonly TwoStepRule $twoStep,
     ) {}
 
     public function index(): View
@@ -41,7 +42,7 @@ class AccessGroupController extends Controller
         $groups = AccessGroup::query()->withCount('members')->orderBy('name')->get();
 
         $current = $groups->whereNull('withdrawn_at')->values();
-        $rule = app(TwoStepRule::class);
+        $rule = $this->twoStep;
 
         return view('core::access-groups.index', [
             'groups' => $current,
@@ -65,7 +66,7 @@ class AccessGroupController extends Controller
             'group' => $group,
             'byModule' => $this->byModule(),
             'ticked' => $ticked,
-            'locked' => app(TwoStepRule::class)->forGroup($group),
+            'locked' => $this->twoStep->forGroup($group),
             'members' => $members,
             'twoStepIds' => TwoStepLogin::contactIdsWithCurrent($members->pluck('contact_id')),
             'isAdmin' => $request->user()->isSystemAdmin(),
