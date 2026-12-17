@@ -20,8 +20,8 @@ class PeriodBill extends Model
 
     protected string $auditModule = 'workhours';
 
-    /** A bill mark belongs to a period, not a person; its withdrawal reason is about the billing run. */
-    protected array $auditSafe = ['withdrawal_reason'];
+    /** Typed text, kept in slots of nobody (auditPersonOwner() is null), never hashed in clear (#165, #166). */
+    protected array $auditPersonal = ['withdrawal_reason'];
 
     protected static function booted(): void
     {
@@ -61,5 +61,11 @@ class PeriodBill extends Model
     public function withdrawalSummary(string $reason): string
     {
         return "Billing mark of work-hours period {$this->period_start?->toDateString()} withdrawn: {$reason}";
+    }
+
+    /** The record belongs to no person: its typed text goes into slots with no owner (#165). */
+    public function auditPersonOwner(): ?int
+    {
+        return null;
     }
 }

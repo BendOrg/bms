@@ -26,7 +26,9 @@ use Modules\Core\Audit\AuditTrail;
  * auditPersonOwner(), so it can be wiped when that person is removed.
  * `protected array $auditSafe` lists the text columns that may go into the trail
  * as they are (codes, names of things). Every text column must be in one of the
- * four lists: AuditColumnsDeclaredTest fails otherwise (#166).
+ * four lists, and every safe one in AuditColumnsDeclaredTest's reviewed list:
+ * the test fails otherwise (#166). Typed text on a record that belongs to nobody
+ * is still personal: auditPersonOwner() returns null and the slots have no owner.
  *
  * Writes that would skip the trail throw: bulk writes on a query and saves with the events switched
  * off (RefusesBulkWrites, #169).

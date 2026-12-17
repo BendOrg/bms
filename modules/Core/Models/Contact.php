@@ -48,7 +48,7 @@ class Contact extends Authenticatable
 
     protected string $auditModule = 'core';
 
-    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    /** Text columns that go into the trail as they are: codes and names of things, each reviewed in AuditColumnsDeclaredTest (#166). */
     protected array $auditSafe = ['login'];
 
     protected array $auditHidden = ['password', 'remember_token'];

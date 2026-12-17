@@ -19,8 +19,11 @@ class ModuleSwitch extends Model
 
     protected string $auditModule = 'core';
 
-    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
-    protected array $auditSafe = ['module', 'state', 'note'];
+    /** Typed text, kept in slots of nobody (auditPersonOwner() is null), never hashed in clear (#165, #166). */
+    protected array $auditPersonal = ['note'];
+
+    /** Text columns that go into the trail as they are: codes and names of things, each reviewed in AuditColumnsDeclaredTest (#166). */
+    protected array $auditSafe = ['module', 'state'];
 
     /** The module's name for the audit summary; set by the registry when it makes the row. */
     public ?string $moduleName = null;
@@ -34,6 +37,15 @@ class ModuleSwitch extends Model
 
     public function auditSummary(string $action): string
     {
-        return AuditTrail::freeText(($this->moduleName ?? $this->module).' switched '.$this->state.': '.$this->note);
+        // The note is typed text: the summary shows the slot the created hook fills, never the note itself (#166).
+        $note = $action === 'create' && (string) $this->note !== '' ? ': {after.note}' : '';
+
+        return AuditTrail::freeText(($this->moduleName ?? $this->module).' switched '.$this->state).$note;
+    }
+
+    /** The record belongs to no person: its typed text goes into slots with no owner (#165). */
+    public function auditPersonOwner(): ?int
+    {
+        return null;
     }
 }

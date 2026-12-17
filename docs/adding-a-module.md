@@ -69,8 +69,8 @@ Every record the module adds uses `RecordsAudit` and is withdrawn, never edited 
 
 - `protected string $auditModule`, the module's key, which every audit entry records;
 - `protected array $auditHidden` for values never written to the trail (tokens, hashes), and `$auditMasked` for those whose presence is written as `set` but whose value is not;
-- `protected array $auditPersonal` for personal text (names, notes, reasons), which goes to a side table so it can be wiped when the person is removed, with `auditPersonOwner()` returning whose it is;
-- `protected array $auditSafe` for the other text columns that may go into the trail as they are. `AuditColumnsDeclaredTest` fails if a text column is in none of the four lists.
+- `protected array $auditPersonal` for personal text (names, notes, reasons), which goes to a side table so it can be wiped when the person is removed, with `auditPersonOwner()` returning whose it is (null for a record that belongs to nobody, such as a lot or a project: its slots then have no owner, but the text is still kept out of the hashed entry). Every `withdrawal_reason` is personal;
+- `protected array $auditSafe` for the other text columns that may go into the trail as they are: codes and names of things, never typed reasons, notes or labels. `AuditColumnsDeclaredTest` fails if a text column is in none of the four lists, and a safe text column must be added, with why it is safe, to its `REVIEWED_SAFE_TEXT` list.
 
 Text someone typed that goes into an audit summary passes through `AuditTrail::freeText()` first. Save through model instances; bulk writes and saves with the events off throw.
 

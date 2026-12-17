@@ -23,7 +23,7 @@ class Policy extends Model
 
     protected string $auditModule = 'core';
 
-    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    /** Text columns that go into the trail as they are: codes and names of things, each reviewed in AuditColumnsDeclaredTest (#166). */
     protected array $auditSafe = ['key', 'kind', 'title', 'description', 'signed_by', 'module'];
 
     /** What PolicyRegistry and the Electricity Agreement create a policy with. */

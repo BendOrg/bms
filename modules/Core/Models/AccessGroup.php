@@ -37,8 +37,11 @@ class AccessGroup extends Model
 
     protected string $auditModule = 'core';
 
-    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
-    protected array $auditSafe = ['key', 'name', 'description', 'withdrawal_reason'];
+    /** Typed text, kept in slots of nobody (auditPersonOwner() is null), never hashed in clear (#165, #166). */
+    protected array $auditPersonal = ['withdrawal_reason'];
+
+    /** Text columns that go into the trail as they are: codes and names of things, each reviewed in AuditColumnsDeclaredTest (#166). */
+    protected array $auditSafe = ['key', 'name', 'description'];
 
     /** The form's fields. read_only is set on its own, by the starter groups only. */
     protected $fillable = ['key', 'name', 'description'];
@@ -247,5 +250,11 @@ class AccessGroup extends Model
     public function withdrawalSummary(string $reason): string
     {
         return 'Access group '.AuditTrail::freeText((string) $this->name)." was withdrawn: {$reason}";
+    }
+
+    /** The record belongs to no person: its typed text goes into slots with no owner (#165). */
+    public function auditPersonOwner(): ?int
+    {
+        return null;
     }
 }
