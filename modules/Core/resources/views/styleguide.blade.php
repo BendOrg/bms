@@ -8,17 +8,26 @@
     <x-help class="mb-6">The shared components, each in every variant. A module's own components are written as &lt;x-&lt;key&gt;::name&gt; and live in its resources/views/components folder. This page is never on the live site.</x-help>
 
     <section id="component-page-heading">
-        <x-section-heading>page-heading, section-heading, help</x-section-heading>
+        <x-section-heading>page-heading, section-heading, heading, help</x-section-heading>
         <x-page-heading>A page heading</x-page-heading>
         @foreach (['orange', 'teal', 'amber', 'leaf'] as $tone)
             <x-section-heading :tone="$tone">Section heading, tone {{ $tone }}</x-section-heading>
         @endforeach
+        <x-heading>A heading (h2, size lg)</x-heading>
+        <x-heading level="3" size="base">A heading (h3, size base)</x-heading>
+        <x-heading level="3" size="caps">A heading (h3, size caps)</x-heading>
+        <x-heading level="4" size="caps" colour="muted">A heading (h4, caps, muted)</x-heading>
+        <x-heading size="base" colour="body">A heading (size base, body colour)</x-heading>
+        <x-heading size="2xl">A heading (size 2xl)</x-heading>
         <x-help>A quiet line of help under a heading.</x-help>
+        <p>A line of text <x-help as="span">with a note in it (as span)</x-help></p>
+        <x-help as="ul" class="list-disc pl-5"><li>Help as a list</li><li>Its second point</li></x-help>
     </section>
 
     <section id="component-breadcrumb">
-        <x-section-heading>breadcrumb</x-section-heading>
+        <x-section-heading>breadcrumb, back-link, next-link</x-section-heading>
         <x-breadcrumb :trail="[['Register', '#'], ['Lot 12', '#']]">Household 12a</x-breadcrumb>
+        <p class="mt-2 flex flex-wrap gap-3 text-sm"><x-back-link href="#">The page above, or the period before</x-back-link> <x-next-link href="#">The period after</x-next-link></p>
     </section>
 
     <section id="component-badge">
@@ -94,7 +103,7 @@
     </section>
 
     <section id="component-empty">
-        <x-section-heading>empty, table</x-section-heading>
+        <x-section-heading>empty, table, struck</x-section-heading>
         <x-empty>Nothing to show yet (size sm, the default).</x-empty>
         <x-empty size="base">Nothing to show yet (size base).</x-empty>
         @foreach (['sm', 'lg'] as $size)
@@ -103,6 +112,8 @@
                 <tbody>
                     <tr><td>Lot 1</td><td>@hours(12.5)</td><td><x-link class="text-sm">Show</x-link></td></tr>
                     <tr><td>Lot 2</td><td>@hours(4)</td><td><x-link class="text-sm">Show</x-link></td></tr>
+                    <tr><x-struck :when="true">Lot 3 (struck cell)</x-struck><x-struck :when="true">@hours(2)</x-struck><td>Withdrawn</td></tr>
+                    <x-struck as="tr" :when="true"><td>Lot 4 (struck row)</td><td>@hours(1)</td><td></td></x-struck>
                     <x-empty colspan="3">A table's empty row.</x-empty>
                 </tbody>
                 <tfoot><tr><th>Total</th><td>@hours(16.5)</td><td></td></tr></tfoot>
@@ -147,6 +158,13 @@
                 <x-checkbox name="styleguide_check_3">One</x-checkbox>
                 <x-checkbox name="styleguide_check_4">Two</x-checkbox>
             </x-fieldset>
+            <x-fieldset legend="A fieldset with no box" :box="false" :gap="1" legend-class="font-semibold text-heading">
+                <x-checkbox name="styleguide_check_5">One</x-checkbox>
+            </x-fieldset>
+            <x-form-row as="form" tight action="#">
+                <x-input name="styleguide_row_form" placeholder="A form that is its own row" />
+                <x-button type="button" size="sm">Go</x-button>
+            </x-form-row>
             <x-form-actions>
                 <x-button type="button">Save</x-button>
                 <x-button type="button" variant="secondary">Cancel</x-button>

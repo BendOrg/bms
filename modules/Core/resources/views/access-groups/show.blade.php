@@ -50,7 +50,7 @@
             @endif
 
             @if ($canManage)
-                <form method="POST" action="{{ route('core.access-groups.members.add', $group->key, false) }}" class="flex flex-wrap items-end gap-2">
+                <x-form-row as="form" tight method="POST" action="{{ route('core.access-groups.members.add', $group->key, false) }}">
                     @csrf
                     <x-field name="contact_id" type="select" label="Add a member" required :error="null">
                         <option value="">Pick someone with a log-in</option>
@@ -59,7 +59,7 @@
                         @endforeach
                     </x-field>
                     <x-button size="sm">Add</x-button>
-                </form>
+                </x-form-row>
             @endif
         </x-card>
     </x-collapsible-section>

@@ -79,7 +79,7 @@
                         <b>Lot {{ $home['occupancy']->household->lot->lot_no }}, {{ $home['occupancy']->household->label }}</b>:
                         {{ $home['occupancy']->roleLabel() }}
                         @pageSlot('register.me.home', ['occupancy' => \Modules\Register\Api\RegisterReader::stayOf($home['occupancy'])])
-                        @if ($home['occupancy']->expected_until)<span class="block text-sm text-muted">Staying until about @date($home['occupancy']->expected_until)</span>@endif
+                        @if ($home['occupancy']->expected_until)<x-help as="span" class="block">Staying until about @date($home['occupancy']->expected_until)</x-help>@endif
                         @if ($isSelf && ! $readOnly && ! auth()->user()->isLeavingUser() && $stays->contains('id', $home['occupancy']->id))
                             <form method="POST" action="{{ route('register.me.stays.leave', $home['occupancy']->id, false) }}" class="mt-1">
                                 @csrf
@@ -136,19 +136,19 @@
                 @if ($removalRequest)
                     <p>{{ $isSelf ? 'Your' : 'The' }} request is number {{ $removalRequest->id }}. @if ($removalRequest->status === 'waiting') It is confirmed; the rest is wiped when the bills are settled and the roll keeping period has passed. @else An officer will deal with it. @endif</p>
                     @if ($mayWithdrawRemoval && in_array($removalRequest->status, ['asked', 'prepared'], true))
-                        <form method="POST" action="{{ route('core.removals.withdraw', $removalRequest->id, false) }}" class="flex flex-wrap items-end gap-2">
+                        <x-form-row as="form" tight method="POST" action="{{ route('core.removals.withdraw', $removalRequest->id, false) }}">
                             @csrf
                             <x-field name="reason" personal-note label="Changed your mind? Say why" required maxlength="200" :old="false" />
                             <x-button variant="secondary">Withdraw the request</x-button>
-                        </form>
+                        </x-form-row>
                     @endif
                 @else
                     <p>If you ask, two officers of Bend check that nothing stops it and carry it out. Your log-in, phones and notes go at once. Your name, email, address and address for service go when every bill is settled, and once Bend has no duty to keep your roll data. Bend must keep the roll data (who lived and owned here, and when) for some years after you leave the NA Roll. Bills come first: anything you owe is settled before your data goes. It cannot be undone.</p>
-                    <form method="POST" action="{{ $isSelf ? route('core.removals.ask-self', [], false) : route('core.removals.ask-for', $person->id, false) }}" class="flex flex-wrap items-end gap-3">
+                    <x-form-row as="form" method="POST" action="{{ $isSelf ? route('core.removals.ask-self', [], false) : route('core.removals.ask-for', $person->id, false) }}">
                         @csrf
                         <x-checkbox required>I understand, and I want {{ $isSelf ? 'my' : $person->first_name."'s" }} data removed.</x-checkbox>
                         <x-button variant="danger">Ask Bend to remove {{ $isSelf ? 'my' : $person->first_name."'s" }} data</x-button>
-                    </form>
+                    </x-form-row>
                 @endif
             </div>
         </x-card>

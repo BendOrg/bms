@@ -7,7 +7,7 @@
     <p class="mb-4 text-sm"><a href="{{ route('wh.paper.print', [], false) }}">Print a sheet</a></p>
 
     <x-card tone="leaf">
-        <h2 class="mb-2 text-base font-semibold">Log a handed-in sheet</h2>
+        <x-heading size="base" colour="body" class="mb-2">Log a handed-in sheet</x-heading>
         <form method="POST" action="{{ route('wh.paper.store', [], false) }}" enctype="multipart/form-data" class="flex flex-col gap-3">
             @csrf
             <x-form-row>
@@ -37,11 +37,11 @@
                 @foreach ($sheets as $sheet)
                     @php($struck = $sheet->withdrawn_at !== null)
                     <tr @class(['text-muted' => $struck])>
-                        <td @class(['whitespace-nowrap', 'line-through' => $struck])><a href="{{ route('wh.paper.show', $sheet->id, false) }}">{{ $sheet->ref }}</a></td>
-                        <td @class(['line-through' => $struck])>{{ $sheet->contact?->name }}</td>
-                        <td @class(['whitespace-nowrap', 'line-through' => $struck])>@date($sheet->received_date)</td>
-                        <td @class(['text-right tabular-nums', 'line-through' => $struck])>@hours((float) $sheet->hours_on_sheet)</td>
-                        <td @class(['text-right tabular-nums', 'line-through' => $struck])>@hours((float) $sheet->entered_hours)</td>
+                        <x-struck :when="$struck" class="whitespace-nowrap"><a href="{{ route('wh.paper.show', $sheet->id, false) }}">{{ $sheet->ref }}</a></x-struck>
+                        <x-struck :when="$struck">{{ $sheet->contact?->name }}</x-struck>
+                        <x-struck :when="$struck" class="whitespace-nowrap">@date($sheet->received_date)</x-struck>
+                        <x-struck :when="$struck" class="text-right tabular-nums">@hours((float) $sheet->hours_on_sheet)</x-struck>
+                        <x-struck :when="$struck" class="text-right tabular-nums">@hours((float) $sheet->entered_hours)</x-struck>
                         <td>
                             @if ($struck)
                                 <x-badge>Withdrawn</x-badge> {{ $sheet->withdrawal_reason }}

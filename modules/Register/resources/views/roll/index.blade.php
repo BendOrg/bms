@@ -7,7 +7,7 @@
 
     <p class="mb-4 flex flex-wrap items-center gap-3 print:hidden">
         <x-print-button />
-        <span class="text-sm text-muted">Owners and tenants today, with the address for service of each.</span>
+        <x-help as="span">Owners and tenants today, with the address for service of each.</x-help>
     </p>
 
     @forelse ($lots as $lot)

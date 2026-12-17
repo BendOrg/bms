@@ -10,9 +10,9 @@
 <x-fold-card id="stay-{{ $occupancy->id }}" :muted="$past" :data-past="$past ? 'true' : null">
     <x-slot:summary>
         <span class="font-semibold text-body">{{ $occupancy->contact->name }}</span>
-        <span class="text-sm text-muted">{{ $role }}</span>
+        <x-help as="span">{{ $role }}</x-help>
         @if ($past)
-            <span class="text-sm text-muted">moved out @date($occupancy->moved_out)</span>
+            <x-help as="span">moved out @date($occupancy->moved_out)</x-help>
         @elseif ($upcoming)
             <x-badge kind="warn">moves in @date($occupancy->moved_in)</x-badge>
         @elseif ($occupancy->expected_until)
@@ -107,13 +107,13 @@
     </dl>
 
     @if ($officerMore || ($ownerMore && in_array($occupancy->id, $ownerWithdrawable, true)))
-        <div class="mt-2 border-t border-divider pt-2 text-sm text-muted print:hidden">
+        <x-help as="div" class="mt-2 border-t border-divider pt-2 print:hidden">
             More:
             @if ($officerMore)
                 @include('register::partials.withdraw', ['action' => route('register.occupancies.withdraw', $occupancy->id, false), 'what' => 'this entry for '.$occupancy->contact->name])
             @else
                 @include('register::partials.withdraw', ['action' => route('register.my-lots.stays.withdraw', ['lot' => $lot->id, 'occupancy' => $occupancy->id], false), 'what' => 'this entry for '.$occupancy->contact->name])
             @endif
-        </div>
+        </x-help>
     @endif
 </x-fold-card>

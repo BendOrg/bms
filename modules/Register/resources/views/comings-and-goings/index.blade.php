@@ -11,20 +11,20 @@
         <x-flash warn>{{ $note }}</x-flash>
     @endforeach
 
-    <x-card tone="amber" padding="sm" class="mb-4 print:hidden"><form method="GET" action="{{ route('register.comings-and-goings', [], false) }}" class="flex flex-wrap items-end gap-3 text-sm">
+    <x-card tone="amber" padding="sm" class="mb-4 print:hidden"><x-form-row as="form" method="GET" action="{{ route('register.comings-and-goings', [], false) }}" class="text-sm">
         {{-- :error="null": A filter: nothing in it is refused, and another form's errors are not its own (#215). --}}
         <x-field label="Recorded from" type="date" name="from" :value="$from->toDateString()" :error="null" :old="false" />
         <x-field label="To" type="date" name="to" :value="$to->toDateString()" :error="null" :old="false" />
         <x-button>Show</x-button>
         <x-print-button class="ml-auto" />
-    </form></x-card>
+    </x-form-row></x-card>
 
     <x-table label="Comings and goings">
         <thead><tr><th>Recorded</th><th>Lot</th><th>Household</th><th>Person</th><th>Role</th><th>Move</th><th>By</th></tr></thead>
         <tbody>
             @forelse ($movements as $movement)
                 @php($stay = $movement->stay)
-                <tr data-movement @class(['line-through text-muted' => $stay->withdrawn_at !== null])>
+                <x-struck as="tr" :when="$stay->withdrawn_at !== null" data-movement="1">
                     <td class="whitespace-nowrap">@datetime($movement->recordedAt)</td>
                     <td>Lot {{ $stay->household->lot->lot_no }}</td>
                     <td>{{ $stay->household->label }}</td>
@@ -42,7 +42,7 @@
                         @if ($stay->withdrawn_at !== null)<br><span class="inline-block whitespace-normal">Withdrawn: {{ $stay->withdrawal_reason }}</span>@endif
                     </td>
                     <td>{{ $movement->by }}@if ($movement->as !== 'system') <span class="text-muted">as {{ $movement->as }}</span>@endif</td>
-                </tr>
+                </x-struck>
             @empty
                 <x-empty colspan="7">No move was recorded in this period.</x-empty>
             @endforelse

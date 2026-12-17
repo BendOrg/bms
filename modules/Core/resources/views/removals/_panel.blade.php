@@ -35,22 +35,22 @@
                     <span class="text-muted">You prepared this request, so a different officer confirms it.</span>
                 @endif
                 @if (in_array($request->status, ['asked', 'prepared'], true))
-                    <form method="POST" action="{{ route('core.removals.withdraw', $request->id, false) }}" class="flex flex-wrap items-end gap-2">
+                    <x-form-row as="form" tight method="POST" action="{{ route('core.removals.withdraw', $request->id, false) }}">
                         @csrf
                         <x-field name="reason" personal-note label="Withdraw the request, saying why" required maxlength="200" :old="false" />
                         <x-button variant="secondary">Withdraw</x-button>
-                    </form>
+                    </x-form-row>
                 @endif
             </x-form-row>
         @else
-            <form method="POST" action="{{ route('core.removals.ask-for', $person->id, false) }}" class="flex flex-wrap items-end gap-2">
+            <x-form-row as="form" tight method="POST" action="{{ route('core.removals.ask-for', $person->id, false) }}">
                 @csrf
                 <x-field type="select" label="How was it asked?" name="asked_how" required>
                     <option value="email">By email</option>
                     <option value="paper">On paper</option>
                 </x-field>
                 <x-button>Record a request</x-button>
-            </form>
+            </x-form-row>
         @endif
     </div>
 </x-card>

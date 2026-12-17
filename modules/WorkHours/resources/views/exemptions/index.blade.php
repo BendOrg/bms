@@ -7,7 +7,7 @@
 
     @can('manage-exemptions')
         <x-card tone="leaf">
-            <h2 class="mb-2 text-base font-semibold">Add an exemption</h2>
+            <x-heading size="base" colour="body" class="mb-2">Add an exemption</x-heading>
             <form method="POST" action="{{ route('wh.exemptions.store', [], false) }}" class="flex flex-col gap-3">
                 @csrf
                 <x-form-row>
@@ -42,11 +42,11 @@
                 @foreach ($exemptions as $exemption)
                     @php $withdrawn = $exemption->withdrawn_at !== null; @endphp
                     <tr @class(['text-muted' => $withdrawn])>
-                        <td @class(['line-through' => $withdrawn])>{{ $exemption->contact->name }}</td>
-                        <td @class(['whitespace-nowrap', 'line-through' => $withdrawn])>@date($exemption->from_date)</td>
-                        <td @class(['whitespace-nowrap', 'line-through' => $withdrawn])>{{ \Modules\Core\Pages\Format::date($exemption->to_date) ?? 'Open-ended' }}</td>
-                        <td @class(['tabular-nums', 'line-through' => $withdrawn])>@number($exemption->share)</td>
-                        <td @class(['line-through' => $withdrawn])>{{ $exemption->decision_ref }}</td>
+                        <x-struck :when="$withdrawn">{{ $exemption->contact->name }}</x-struck>
+                        <x-struck :when="$withdrawn" class="whitespace-nowrap">@date($exemption->from_date)</x-struck>
+                        <x-struck :when="$withdrawn" class="whitespace-nowrap">{{ \Modules\Core\Pages\Format::date($exemption->to_date) ?? 'Open-ended' }}</x-struck>
+                        <x-struck :when="$withdrawn" class="tabular-nums">@number($exemption->share)</x-struck>
+                        <x-struck :when="$withdrawn">{{ $exemption->decision_ref }}</x-struck>
                         <td>
                             @if ($withdrawn)
                                 <x-badge>Withdrawn</x-badge> {{ $exemption->withdrawal_reason }}

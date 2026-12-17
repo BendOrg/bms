@@ -11,7 +11,7 @@
 <x-fold-card id="owner-{{ $owner->id }}" :muted="$past" :data-past="$past ? 'true' : null">
     <x-slot:summary>
         <span class="font-semibold text-body">{{ $owner->contact->name }}</span>
-        <span class="text-sm text-muted">@date($owner->owned_from) – {{ \Modules\Core\Pages\Format::date($owner->owned_to) ?? 'now' }}</span>
+        <x-help as="span">@date($owner->owned_from) – {{ \Modules\Core\Pages\Format::date($owner->owned_to) ?? 'now' }}</x-help>
         @if ($current && $owner->receives_invoice)
             <x-badge kind="signed">receives invoices</x-badge>
         @endif
@@ -97,8 +97,8 @@
     </dl>
 
     @can('edit-register')
-        <div class="mt-2 border-t border-divider pt-2 text-sm text-muted print:hidden">
+        <x-help as="div" class="mt-2 border-t border-divider pt-2 print:hidden">
             More: @include('register::partials.withdraw', ['action' => route('register.lot-owners.withdraw', $owner->id, false), 'what' => 'this ownership'])
-        </div>
+        </x-help>
     @endcan
 </x-fold-card>

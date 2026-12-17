@@ -28,7 +28,7 @@
                 @if ($job->check_note !== null)
                     <x-flash warn>Not finished yet: {{ $job->check_note }}</x-flash>
                 @endif
-                <form method="POST" action="{{ route('wh.board.claim', $job->id, false) }}" data-submit-once enctype="multipart/form-data" class="mt-3 flex flex-wrap items-end gap-3">
+                <x-form-row as="form" method="POST" action="{{ route('wh.board.claim', $job->id, false) }}" data-submit-once enctype="multipart/form-data" class="mt-3">
                     @csrf
                     {{-- :error="null": Every job taken has its own claim form with these fields: a refused claim's error shows at the top of the page, not on every job (#215). --}}
                     <x-field type="date" name="work_date" label="Date finished" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="$today->toDateString()" :error="null" />
@@ -36,7 +36,7 @@
                     <x-field name="note" personal-note label="Note (optional)" maxlength="255" :error="null" :old="false" />
                     <x-field type="file" name="photo" label="Photo (optional, up to 5 MB)" accept="image/jpeg,image/png,image/webp,image/heic" :error="null" />
                     <x-button>Claim the job</x-button>
-                </form>
+                </x-form-row>
                 <x-help class="mt-1">{{ $claimLimit }}</x-help>
                 <form method="POST" action="{{ route('wh.board.give-back', $job->id, false) }}" class="mt-2">
                     @csrf

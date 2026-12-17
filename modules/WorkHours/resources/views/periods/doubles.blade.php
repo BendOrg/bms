@@ -8,7 +8,7 @@
     <x-page-heading>Possible doubles: {{ $period->label() }}</x-page-heading>
 
     <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
-        <a href="{{ route('wh.periods.show', $period->key(), false) }}">&larr; Overview</a>
+        <x-back-link href="{{ route('wh.periods.show', $period->key(), false) }}">Overview</x-back-link>
     </p>
 
     <x-help class="mb-4 max-w-3xl">Look at these before billing. Each group is either one person's lines for the same task and day, or one person's day with more hours than allowed. Withdraw the wrong line, or keep all of them if they are right. A group leaves this list once it has one line, or all its lines are kept.</x-help>
@@ -20,7 +20,7 @@
     @foreach ($groups as $group)
         @php $first = $group['entries']->first(); @endphp
         <x-card tone="{{ $group['kind'] === 'day' ? 'orange' : 'amber' }}" class="mb-4 break-inside-avoid">
-            <h2 class="mb-2 font-semibold" id="double-{{ $loop->index }}-heading">
+            <x-heading size="base" colour="body" class="mb-2" id="double-{{ $loop->index }}-heading">
                 @if ($group['kind'] === 'same')
                     {{ $first->creditTo->name }}: {{ $first->task->name }}, @dateLong($group['date'])
                     <span class="block text-sm font-normal text-muted">{{ $group['entries']->count() }} lines on the same task and day, @hours($group['total']) h in all.</span>
@@ -28,7 +28,7 @@
                     {{ $first->worker->name }}: @dateLong($group['date'])
                     <span class="block text-sm font-normal text-muted">@hours($group['total']) h on one day, more than the {{ $maxHours }} h allowed.</span>
                 @endif
-            </h2>
+            </x-heading>
             <x-table labelledby="double-{{ $loop->index }}-heading">
                 <thead>
                     <tr><th>Task</th><th class="text-right">Hours</th><th>Who</th><th>From</th><th>Note</th><th>Looked at</th><th class="print:hidden">Withdraw</th></tr>

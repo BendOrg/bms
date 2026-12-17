@@ -64,11 +64,11 @@
         <x-collapsible-section tone="teal" id="values" :summary="count($values).' '.Str::plural('setting', count($values))">
             <x-slot:heading>Values</x-slot:heading>
             @foreach ($groups as $module => $definitions)
-                <h3 class="mb-2 text-sm font-semibold tracking-wide text-heading uppercase">{{ $modules[$module]->name ?? ucfirst($module) }}</h3>
+                <x-heading level="3" size="caps" class="mb-2">{{ $modules[$module]->name ?? ucfirst($module) }}</x-heading>
                 @foreach ($definitions as $def)
                     <x-card tone="teal" class="mb-3" id="setting-{{ $def->key }}">
                         <div class="flex flex-wrap items-baseline justify-between gap-2">
-                            <h4 class="text-base font-semibold text-heading">{{ $def->label }} <code class="text-xs font-normal text-muted">{{ $def->key }}</code></h4>
+                            <x-heading level="4" size="base">{{ $def->label }} <code class="text-xs font-normal text-muted">{{ $def->key }}</code></x-heading>
                             <span class="text-sm">
                                 @if (! array_key_exists($def->key, $values))<x-badge kind="warn">not in this version</x-badge>
                                 @elseif ($values[$def->key] === '')<span class="text-muted">empty{{ $def->blank !== '' ? ' ('.$def->blank.')' : '' }}</span>

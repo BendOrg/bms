@@ -61,7 +61,7 @@
         {{-- Optional page slots (#216): a breadcrumb above the heading; `heading` with `actions` draws the
              page heading with the page's buttons beside it. Pages that draw their own heading leave them out. --}}
         @hasSection('breadcrumb')
-            <nav aria-label="Breadcrumb" class="text-sm text-muted print:hidden">@yield('breadcrumb')</nav>
+            <x-breadcrumb class="print:hidden">@yield('breadcrumb')</x-breadcrumb>
         @endif
         @hasSection('heading')
             <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">

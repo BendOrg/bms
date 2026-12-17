@@ -4,7 +4,7 @@
     <x-page-heading>Entries on {{ $task->name }}: {{ $period->label() }}</x-page-heading>
 
     <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
-        <a href="{{ route('wh.periods.unapproved', $period->key(), false) }}">&larr; Hours on unapproved tasks</a>
+        <x-back-link href="{{ route('wh.periods.unapproved', $period->key(), false) }}">Hours on unapproved tasks</x-back-link>
     </p>
     <x-help class="mb-4 max-w-3xl">{{ $task->project->group->label() }}: {{ $task->project->name }}. The entries that count in this period, and the withdrawn ones struck through. This page is for staff only; the GM reports name nobody.</x-help>
 
@@ -19,11 +19,11 @@
                 @foreach ($entries as $entry)
                     @php($struck = $entry->withdrawn_at !== null)
                     <tr @class(['text-muted' => $struck])>
-                        <td @class(['whitespace-nowrap', 'line-through' => $struck])>@date($entry->work_date)</td>
-                        <td @class(['line-through' => $struck])>{{ $entry->worker->name }}</td>
-                        <td @class(['line-through' => $struck])>{{ $entry->creditTo->name }}</td>
-                        <td @class(['text-right tabular-nums', 'line-through' => $struck])>@hours($entry->hours)</td>
-                        <td @class(['line-through' => $struck])>{{ \Modules\WorkHours\Entries\DoubleCheck::source($entry) }}</td>
+                        <x-struck :when="$struck" class="whitespace-nowrap">@date($entry->work_date)</x-struck>
+                        <x-struck :when="$struck">{{ $entry->worker->name }}</x-struck>
+                        <x-struck :when="$struck">{{ $entry->creditTo->name }}</x-struck>
+                        <x-struck :when="$struck" class="text-right tabular-nums">@hours($entry->hours)</x-struck>
+                        <x-struck :when="$struck">{{ \Modules\WorkHours\Entries\DoubleCheck::source($entry) }}</x-struck>
                         <td>
                             @if ($struck)
                                 <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}

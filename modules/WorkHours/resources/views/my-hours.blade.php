@@ -20,9 +20,9 @@
         @endif
 
         <p class="mb-4 flex flex-wrap items-center gap-3 text-sm">
-            @if ($previous !== null)<a href="{{ route('wh.my-hours', [], false) }}?{{ $whose }}period={{ $previous->key() }}">&larr; {{ $previous->label() }}</a>@endif
+            @if ($previous !== null)<x-back-link :href="route('wh.my-hours', [], false).'?'.$whose.'period='.$previous->key()">{{ $previous->label() }}</x-back-link>@endif
             <b>{{ $period->label() }}</b>
-            @if ($next !== null)<a href="{{ route('wh.my-hours', [], false) }}?{{ $whose }}period={{ $next->key() }}">{{ $next->label() }} &rarr;</a>@endif
+            @if ($next !== null)<x-next-link :href="route('wh.my-hours', [], false).'?'.$whose.'period='.$next->key()">{{ $next->label() }}</x-next-link>@endif
             {{-- A leaving user reads their own hours and records none. --}}
             @unless ($viewer->isLeavingUser())
                 <span class="flex gap-3">
@@ -48,11 +48,11 @@
                 <p class="font-semibold">No hours owed this period.</p>
             @endif
             @if ($owed->notes !== [])
-                <ul class="mt-3 list-disc pl-5 text-sm text-muted">
+                <x-help as="ul" class="mt-3 list-disc pl-5">
                     @foreach ($owed->notes as $note)
                         <li>{{ ucfirst(\Modules\WorkHours\Obligations\ObligationWords::note($note)) }}</li>
                     @endforeach
-                </ul>
+                </x-help>
             @endif
         </x-card>
 
@@ -100,9 +100,9 @@
                         @php($declined = $entry->task->status === \Modules\WorkHours\Tasks\TaskStatus::Declined)
                         <tr @class(['text-muted' => $entry->withdrawn_at !== null || $declined])>
                             <td class="whitespace-nowrap">@date($entry->work_date)</td>
-                            <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</td>
-                            <td @class(['whitespace-nowrap', 'line-through' => $entry->withdrawn_at !== null])>@hours($entry->hours)</td>
-                            <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->note }}</td>
+                            <x-struck :when="$entry->withdrawn_at !== null">{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</x-struck>
+                            <x-struck :when="$entry->withdrawn_at !== null" class="whitespace-nowrap">@hours($entry->hours)</x-struck>
+                            <x-struck :when="$entry->withdrawn_at !== null">{{ $entry->note }}</x-struck>
                             <td>
                                 @if ($entry->withdrawn_at !== null)
                                     <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}

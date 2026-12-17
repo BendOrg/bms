@@ -6,7 +6,7 @@
     @endcan
     <x-page-heading>{{ $contact->name }}</x-page-heading>
     @if ($contact->isOrganisation())
-        <p class="mb-3"><x-badge>Organisation</x-badge> <span class="text-sm text-muted">{{ $contact->first_name }} {{ $contact->last_name }} is the person we write to.</span></p>
+        <p class="mb-3"><x-badge>Organisation</x-badge> <x-help as="span">{{ $contact->first_name }} {{ $contact->last_name }} is the person we write to.</x-help></p>
     @endif
 
 
@@ -206,7 +206,7 @@
             <x-help class="mt-2">An organisation has no carers and looks after nobody.</x-help>
         @else
             <div class="mt-4 max-w-2xl border-t border-divider pt-4">
-                <form method="POST" action="{{ route('register.contacts.carers.store', $contact->id, false) }}" class="flex flex-wrap items-end gap-3">
+                <x-form-row as="form" method="POST" action="{{ route('register.contacts.carers.store', $contact->id, false) }}">
                     @csrf
                     <x-field label="Carer or parent" type="select" name="carer_contact_id" required>
                         <option value="">Pick someone</option>
@@ -216,7 +216,7 @@
                     </x-field>
                     <x-field label="From" type="date" name="from" required :value="$today" />
                     <x-button>Add a carer or parent</x-button>
-                </form>
+                </x-form-row>
             </div>
         @endif
         </x-card>
@@ -231,12 +231,12 @@
                 @if ($contact->hasLogin() && ! auth()->user()->isSystemAdmin())
                 <p class="text-sm">{{ $contact->name }} has a log-in, which withdrawing ends, so a system admin withdraws them.</p>
                 @else
-                <form method="POST" action="{{ route('register.contacts.withdraw', $contact->id, false) }}" class="flex flex-wrap items-end gap-3">
+                <x-form-row as="form" method="POST" action="{{ route('register.contacts.withdraw', $contact->id, false) }}">
                     @csrf
                     @method('PATCH')
                     <x-field label="Reason (the contact stays in the audit trail)" name="reason" personal-note required maxlength="200" :error="null" :old="false" />
                     <x-button variant="danger">Withdraw this contact</x-button>
-                </form>
+                </x-form-row>
                 @endif
             </x-card>
             </x-collapsible-section>

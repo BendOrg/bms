@@ -21,10 +21,10 @@
                 <span class="text-sm">by {{ $entry['payer']->contact->name }}, @date($entry['signature']->signed_on)</span>
             @elseif ($entry['payer'])
                 <x-badge kind="warn">not signed</x-badge>
-                <span class="text-sm text-muted">{{ $entry['payer']->contact->name }} receives the bills and has not signed v{{ $entry['version']->number }}</span>
+                <x-help as="span">{{ $entry['payer']->contact->name }} receives the bills and has not signed v{{ $entry['version']->number }}</x-help>
             @else
                 <x-badge kind="warn">not signed</x-badge>
-                <span class="text-sm text-muted">Nobody receives the bills</span>
+                <x-help as="span">Nobody receives the bills</x-help>
             @endif
         </x-fact>
     @endforeach
@@ -72,7 +72,7 @@
         <x-fact label="Managing agent">
             @if ($card->agentNow?->agency)
                 @include('register::partials.agency-link', ['agency' => $card->agentNow->agency])
-                <span class="text-sm text-muted">since @date($card->agentNow->applies_from)</span>
+                <x-help as="span">since @date($card->agentNow->applies_from)</x-help>
             @else
                 <span class="text-muted">No managing agent</span>
             @endif
@@ -80,7 +80,7 @@
                 <span class="block">@include('register::partials.withdraw', ['action' => $card->withdrawAgentUrl($card->agentNow), 'what' => 'the managing agent record from '.\Modules\Core\Pages\Format::date($card->agentNow->applies_from)])</span>
             @endif
             @foreach ($card->agentFuture as $future)
-                <span class="mt-1 block text-sm text-muted">From @date($future->applies_from): @if ($future->agency)@include('register::partials.agency-link', ['agency' => $future->agency])@else no managing agent @endif</span>
+                <x-help as="span" class="mt-1 block">From @date($future->applies_from): @if ($future->agency)@include('register::partials.agency-link', ['agency' => $future->agency])@else no managing agent @endif</x-help>
                 @if ($changesAgents && $card->mayWithdrawAgent($future))
                     @include('register::partials.withdraw', ['action' => $card->withdrawAgentUrl($future), 'what' => 'the managing agent record from '.\Modules\Core\Pages\Format::date($future->applies_from)])
                 @endif
@@ -131,7 +131,7 @@
     @endcan
 </dl>
 
-<h3 class="mt-4 mb-2 text-sm font-semibold uppercase tracking-wide text-muted">People</h3>
+<x-heading level="3" size="caps" colour="muted" class="mt-4 mb-2">People</x-heading>
 <div class="flex flex-col gap-2">
     @forelse ($card->occupancies as $occupancy)
         @include('register::lots._resident', ['occupancy' => $occupancy])
