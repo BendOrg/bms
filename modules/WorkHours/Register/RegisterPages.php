@@ -9,20 +9,32 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Pages\PageSlots;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Support\BendDate;
+use Modules\Register\Api\GroupWithdrawalChecks;
 use Modules\Register\Api\RegisterReader;
+use Modules\Register\Models\Group;
 use Modules\Register\Occupancy\MoveInChecks;
 use Modules\Register\Occupancy\Moves;
 use Modules\WorkHours\Http\Controllers\CurrencyChoiceController;
 use Modules\WorkHours\Models\CurrencyChoice;
+use Modules\WorkHours\Models\Project;
 
 /**
- * What work hours shows on the register's pages (through PageSlots), and what it needs before a move-in
- * (MoveInChecks). Each slot's context is what the register's page hands over; see the views in register/.
+ * What work hours shows on the register's pages (through PageSlots), what it needs before a move-in
+ * (MoveInChecks), and what stops a group being withdrawn (GroupWithdrawalChecks). Each slot's context is what the register's page hands over; see the views in register/.
  */
 final class RegisterPages
 {
-    public static function register(PageSlots $slots, MoveInChecks $checks): void
+    public static function register(PageSlots $slots, MoveInChecks $checks, GroupWithdrawalChecks $groupChecks): void
     {
+        // A group is not withdrawn while a project under it is open: its tasks would have no convenor (#326).
+        $groupChecks->add(function (Group $group): ?string {
+            $open = Project::query()->where('group_id', $group->id)->whereNull('completed_at')->whereNull('withdrawn_at')
+                ->orderBy('name')->pluck('name');
+
+            return $open->isEmpty() ? null
+                : 'Work hours projects under this group are still open: '.$open->join(', ').'. Complete or withdraw them first.';
+        });
+
         // Moving in is stopped, never defaulted, when the setting behind the role help is missing.
         $checks->add('workhours', function (CarbonInterface $movedIn): ?string {
             try {
