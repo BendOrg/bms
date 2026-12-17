@@ -519,8 +519,9 @@ final class ObligationCalculator
      * Each resident's owed, done, short and billed hours on the lot. With the household offset,
      * each household's short is shared among its members who are short themselves, in
      * proportion to their own short, the rounding remainder going to the last. The hours that
-     * covered a housemate ('lent') come from the members with hours to spare, in proportion to
-     * their spare hours, so the same hours are not spent again on a vacant lot (#197). A member
+     * covered a housemate ('lent') come from the members with hours to spare, first from spare
+     * hours that could not go to a vacant lot of the member's own, then from vacant-lot owners'
+     * (lend()), so the same hours are not spent again on a vacant lot (#197, #328). A member
      * who owes nothing counts all their done hours there, as spare (#197, ruled 17 Dec 2026).
      *
      * @return list<array{id: int, household: int, owed: Hours, done: Hours, short: Hours, notes: list<Note>, billed: Hours, lent: Hours}>
@@ -568,19 +569,82 @@ final class ObligationCalculator
                     $left = $left->minus($part);
                 }
 
-                // Hours that covered a housemate's short, taken from those with hours to spare.
+                // Hours that covered a housemate's short, taken from those with hours to spare (#328,
+                // ruled 17 Dec 2026): first the spare that could not go to a vacant lot of the member's
+                // own (all of it for a member who owes no vacant-lot hours, the part beyond those hours
+                // for one who does), then the spare an owner would put on their vacant lot.
                 $covered = $ownShort->minus($householdShort);
-                $spare = array_map(fn (int $i): Hours => $rows[$i]['done']->minus($rows[$i]['owed'])->atLeastZero(), $members);
-                $totalSpare = Hours::sum($spare);
-                if ($covered->isPositive() && $totalSpare->isPositive()) {
-                    foreach ($members as $n => $i) {
-                        $rows[$i]['lent'] = $covered->share($spare[$n]->hundredths, $totalSpare->hundredths);
+                if ($covered->isPositive()) {
+                    $free = [];
+                    $held = [];
+                    foreach ($members as $i) {
+                        $spare = $rows[$i]['done']->minus($rows[$i]['owed'])->atLeastZero();
+                        $free[$i] = $spare->isPositive() ? $spare->minus($this->vacantHoursOwed($f, $rows[$i]['id']))->atLeastZero() : Hours::zero();
+                        $held[$i] = $spare->minus($free[$i]);
+                    }
+                    foreach ([$free, $held] as $pool) {
+                        foreach ($this->lend($covered, $pool, $rows) as $i => $part) {
+                            $rows[$i]['lent'] = $rows[$i]['lent']->plus($part);
+                            $covered = $covered->minus($part);
+                        }
                     }
                 }
             }
         }
 
         return $rows;
+    }
+
+    /**
+     * What each member of $pool lends towards $needed: all their hours when the pool has no more
+     * than that, else a share in proportion to their hours. The members go in order of contact id,
+     * and the last of them with hours takes the leftover hundredth, so the shares add up to exactly
+     * what is lent (#328).
+     *
+     * @param  array<int, Hours>  $pool  row index => hours the member can lend
+     * @param  list<array{id: int}>  $rows
+     * @return array<int, Hours> row index => hours lent
+     */
+    private function lend(Hours $needed, array $pool, array $rows): array
+    {
+        $pool = array_filter($pool, fn (Hours $h): bool => $h->isPositive());
+        $total = Hours::sum($pool);
+        if (! $needed->isPositive() || $total->isZero()) {
+            return [];
+        }
+        if (! $total->greaterThan($needed)) {
+            return $pool;
+        }
+        uksort($pool, fn (int $a, int $b): int => $rows[$a]['id'] <=> $rows[$b]['id']);
+        $last = array_key_last($pool);
+        $left = $needed;
+        $parts = [];
+        foreach ($pool as $i => $hours) {
+            $parts[$i] = $i === $last ? $left : $needed->share($hours->hundredths, $total->hundredths);
+            $left = $left->minus($parts[$i]);
+        }
+
+        return $parts;
+    }
+
+    /** The vacant-lot hours a person owes this period, on every lot they own while it is without residents. */
+    private function vacantHoursOwed(PeriodFacts $f, int $personId): Hours
+    {
+        $lots = [];
+        foreach ($f->ownerships as $o) {
+            if ($o->contactId === $personId) {
+                $lots[$o->lotId] = true;
+            }
+        }
+        $hours = Hours::zero();
+        foreach (array_keys($lots) as $lotId) {
+            $vacant = $this->vacantDaysOwed($f, $personId, $lotId);
+            if ($vacant > 0) {
+                $hours = $hours->plus($this->vacantHours($f, $vacant));
+            }
+        }
+
+        return $hours;
     }
 
     /**
