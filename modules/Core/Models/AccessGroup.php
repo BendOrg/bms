@@ -178,7 +178,7 @@ class AccessGroup extends Model
         $others = self::query()->whereNull('withdrawn_at')->whereKeyNot($this->id)
             ->whereHas('members', fn ($q) => $q->where('contact_id', $person->id))->get();
         if ($this->read_only && $person->isSystemAdmin()) {
-            throw new DomainException("{$person->name} is a system admin, so they cannot join {$this->name}, which only reads.");
+            throw new DomainException("{$person->getAttribute('name')} is a system admin, so they cannot join {$this->name}, which only reads.");
         }
         if ($this->read_only) {
             $changing = $others->first(fn (self $g) => $g->changesThings());
@@ -218,12 +218,12 @@ class AccessGroup extends Model
             foreach ($this->members()->with('contact')->get() as $member) {
                 $person = $member->contact;
                 if ($person->isSystemAdmin()) {
-                    throw new DomainException("{$person->name} in {$this->name} is a system admin, so the group cannot be made read-only.");
+                    throw new DomainException("{$person->getAttribute('name')} in {$this->name} is a system admin, so the group cannot be made read-only.");
                 }
                 $changing = self::query()->whereNull('withdrawn_at')->whereKeyNot($this->id)
                     ->whereHas('members', fn ($q) => $q->where('contact_id', $person->id))->get()->first(fn (self $g) => $g->changesThings());
                 if ($changing !== null) {
-                    throw new DomainException("{$person->name} in {$this->name} is also in {$changing->name}, which changes things, so the group cannot be made read-only.");
+                    throw new DomainException("{$person->getAttribute('name')} in {$this->name} is also in {$changing->name}, which changes things, so the group cannot be made read-only.");
                 }
             }
             $this->read_only = true;

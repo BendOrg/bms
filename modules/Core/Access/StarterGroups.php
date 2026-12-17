@@ -90,7 +90,7 @@ final class StarterGroups
     {
         $existing = AccessGroup::query()->where('key', $key)->first();
         if ($existing !== null) {
-            if (in_array($key, self::READ_ONLY, true) && ! $existing->read_only && $existing->withdrawn_at === null) {
+            if (in_array($key, self::READ_ONLY, true) && ! $existing->read_only && $existing->getAttribute('withdrawn_at') === null) {
                 $existing->markReadOnly($by);
             }
 

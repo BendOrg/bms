@@ -65,9 +65,7 @@ final class KnownBrowser
 
     private static function mac(Contact $contact, string $epoch): string
     {
-        $password = $contact->getAuthPassword();
-
-        return hash_hmac('sha256', $contact->getKey().'|'.$epoch.'|'.(is_string($password) ? $password : ''), (string) config('app.key'));
+        return hash_hmac('sha256', $contact->getKey().'|'.$epoch.'|'.$contact->getAuthPassword(), (string) config('app.key'));
     }
 
     /** @return array<int, string> contact id => HMAC */

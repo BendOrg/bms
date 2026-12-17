@@ -384,8 +384,9 @@ it('stops the eleventh look-up of the day', function () {
     $this->followingRedirects()->post("/my-lots/{$this->lot->id}/tenants/lookup", ['email' => 'n11@example.test'])
         ->assertOk()->assertSee(OT_TOO_MANY)->assertDontSee('name="first_name"', false);
 
-    // The next day starts afresh.
+    // The next day starts afresh, with a new log-in: a session ends after session_absolute_hours (#154).
     $this->travel(1)->days();
+    $this->actingAs($this->owner);
     $this->post("/my-lots/{$this->lot->id}/tenants/lookup", ['email' => 'n12@example.test'])->assertOk()->assertSee('name="first_name"', false);
 });
 

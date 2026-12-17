@@ -44,7 +44,10 @@ class Reauthenticate
             throw ValidationException::withMessages([self::CODE => 'Type the code from your app.']);
         }
 
-        $throttles = array_values(array_filter([LoginThrottle::reauthenticate($person, $ip), $alsoCounts]));
+        $throttles = [LoginThrottle::reauthenticate($person, $ip)];
+        if ($alsoCounts !== null) {
+            $throttles[] = $alsoCounts;
+        }
         foreach ($throttles as $i => $throttle) {
             if (($paused = $throttle->attempt()) !== null) {
                 // A try one count let through is given back when another refuses it.
