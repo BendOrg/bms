@@ -210,6 +210,10 @@ jobs:
       - name: Test the server-side deploy script
         run: bash scripts/test-cron-deploy.sh
 
+      # The smoke test against PHP's own server, which answers 403 for a moment (#334).
+      - name: Test the smoke test
+        run: bash scripts/test-smoke-test.sh
+
       # In parallel: each process gets its own database (testing_test_1, ...). The job's own
       # MariaDB container lets root create them; staging and production are never involved (#294).
       - name: Run tests
