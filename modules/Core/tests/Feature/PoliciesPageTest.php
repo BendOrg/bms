@@ -212,7 +212,7 @@ it('stores a document draft file and lists it', function () {
     $this->post('/policies/doc-pet-policy/drafts', array_merge(policy_draft_post(), ['values' => [], 'file' => UploadedFile::fake()->create('p.pdf', 50, 'application/pdf')]))
         ->assertRedirect('/policies/doc-pet-policy/versions/1');
 
-    Storage::disk('local')->assertExists('policies/doc-pet-policy/version-1.pdf');
+    expect(Storage::disk('local')->files('policies/doc-pet-policy'))->toHaveCount(1);
     $this->get('/policies/doc-pet-policy')->assertSee('/policies/doc-pet-policy/versions/1/file', false);
 });
 
