@@ -23,12 +23,38 @@ function mtReleasedMigrations(): array
     return $list;
 }
 
+/**
+ * Released migrations a ruling removed: still listed above, as the list only grows, but their files are gone.
+ *
+ * @return array<string, string> path => issue
+ */
+function mtRetiredMigrations(): array
+{
+    $retired = [];
+    foreach (file(dirname(__DIR__, 3).'/tests/Support/retired-migrations.txt', FILE_IGNORE_NEW_LINES) as $line) {
+        if ($line === '' || str_starts_with($line, '#')) {
+            continue;
+        }
+        expect(preg_match('/^(\S+\.php)  (#\d+)$/', $line, $m))->toBe(1, "retired-migrations.txt: \"{$line}\" is not \"<path>  #<issue>\"");
+        $retired[$m[1]] = $m[2];
+    }
+
+    return $retired;
+}
+
 it('lists the released migrations', function () {
-    expect(mtReleasedMigrations())->toHaveKey('modules/Core/database/migrations/2026_12_16_000100_take_over_older_schema.php');
+    expect(mtReleasedMigrations())->toHaveKey('modules/Core/database/migrations/2026_12_16_000120_create_audit_tables.php');
+});
+
+it('retires only listed migrations whose files are gone (#323)', function () {
+    foreach (mtRetiredMigrations() as $path => $issue) {
+        expect(array_key_exists($path, mtReleasedMigrations()))->toBeTrue("Retired {$path} ({$issue}) is not in released-migrations.sha256.")
+            ->and(is_file(dirname(__DIR__, 3).'/'.$path))->toBeFalse("Retired {$path} ({$issue}) still exists.");
+    }
 });
 
 it('never changes, moves or removes a released migration', function () {
-    foreach (mtReleasedMigrations() as $path => $hash) {
+    foreach (array_diff_key(mtReleasedMigrations(), mtRetiredMigrations()) as $path => $hash) {
         expect(is_file(dirname(__DIR__, 3).'/'.$path))->toBeTrue("Released migration {$path} is gone. Released migrations are never moved or removed.");
         expect(hash_file('sha256', dirname(__DIR__, 3).'/'.$path))->toBe($hash, "Released migration {$path} was changed. Put the change in a new migration instead.");
     }

@@ -73,6 +73,8 @@ Staging (and a developer's local database) was built by the old migrations, whic
 
 The take-over changes nothing and fails, and the deploy then switches back to the old release (nothing was migrated), when only part of the old migrations ran or when an audit entry still holds a name, email or IP in the dropped columns (an entry from before personal slots). Then run "reset staging data" (see "Resetting staging data") and run the deploy again; on a local database run `sail artisan migrate:fresh --seed`.
 
+The take-over migration was removed on 17 Dec 2026 (#323): staging had been reset, and production starts from a new database. A database still built by the old migrations can no longer be brought up to date: rebuild it with `migrate:fresh --seed` (on staging, "reset staging data").
+
 ## Deploying the log-in hardening (#78)
 
 Before the deploy that carries #78, add `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` to the environment's `.env`, or every log-in is refused with an error naming the missing key. On staging, Cloudflare's test keys from `.env.example` will do until real ones exist. Add `BMS_IP_WHITELIST` if some addresses must never be blocked. It also lifts the limit of 5 "Forgot your password?" requests an hour from one address.
