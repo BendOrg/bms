@@ -5,6 +5,7 @@ use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AccessGroupAbility;
 use Modules\Core\Models\Contact;
+use Modules\Register\Models\Group;
 use Modules\Register\Models\Lot;
 
 $matrix = [
@@ -91,4 +92,19 @@ it('keeps the contact details out of the editing pages for a group that edits th
     $this->patch("/contacts/{$person->id}/edit", ['first_name' => 'Changed'])->assertForbidden();
     $this->get("/register/lots/{$lot->id}/owners")->assertForbidden();
     $this->get('/owner-changes')->assertForbidden();
+});
+
+// The community group pages list people by name, so manage-groups requires view-contacts (#327), and a group
+// that holds manage-groups from before without it does not open them.
+it('keeps the group pages from a group that manages groups but may not see contacts', function () {
+    expect(app(AbilityRegistry::class)->get('manage-groups')->requires)->toBe(['view-contacts']);
+
+    $group = AccessGroup::factory()->create(['key' => 'groups-only', 'name' => 'Groups only']);
+    (new AccessGroupAbility)->forceFill(['access_group_id' => $group->id, 'ability' => 'manage-groups'])->save();
+    $keeper = Contact::factory()->create();
+    $group->addMember($keeper, null);
+    $this->actingAs($keeper);
+
+    $this->get('/register/groups')->assertForbidden();
+    $this->get('/register/groups/'.Group::factory()->create()->id)->assertForbidden();
 });

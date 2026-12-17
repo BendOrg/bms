@@ -146,7 +146,8 @@ Route::middleware('auth')->group(function () {
     });
 
     // Community groups: focus groups, teams and committees, and their convenors (#186).
-    Route::middleware('can:manage-groups')->group(function () {
+    // The group pages list people by name, so they also check view-contacts (#327).
+    Route::middleware(['can:manage-groups', 'can:view-contacts'])->group(function () {
         Route::get('/register/groups', [GroupController::class, 'index'])->name('register.groups.index');
         Route::post('/register/groups', [GroupController::class, 'store'])->name('register.groups.store');
         Route::get('/register/groups/{communityGroup}', [GroupController::class, 'show'])->whereNumber('communityGroup')->name('register.groups.show');
