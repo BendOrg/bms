@@ -7,6 +7,8 @@ return [
     // Log-in and password posts one address (an IPv6 /64 counts as one) may send a minute, whatever the email.
     'login_posts_per_minute' => 30,
     'login_lockout_minutes' => 15,
+    // A log-in's session ends this long after it began, however busy (#154); config/session.php's lifetime is the idle limit.
+    'session_absolute_hours' => 12,
     // Wrong passwords for one log-in from all addresses together before it pauses for login_lockout_minutes and its owner is mailed (#156).
     'login_account_max_attempts' => 20,
     // A browser that finished a log-in is known to it for this long: during that pause its right password still gets in (#320).
