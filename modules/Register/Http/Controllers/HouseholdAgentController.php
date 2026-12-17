@@ -82,14 +82,19 @@ class HouseholdAgentController extends Controller
     private function save(Request $request, Household $household, ?Lot $ownersLot = null, ?Contact $owner = null): RedirectResponse
     {
         $latest = $this->moves->latestMoveIn();
+        // An owner records an agent from the day they became owner on: earlier ones are the officers' (#183).
+        $since = $owner === null ? null : (app(OwnerTenancies::class)->ownershipOf($owner, $ownersLot)?->owned_from ?? abort(403));
         $data = $request->validate([
             ...$this->agencies->rules(),
-            'applies_from' => ['required', 'date_format:Y-m-d', "before_or_equal:{$latest}"],
+            'applies_from' => ['required', 'date_format:Y-m-d', ...($since === null ? [] : ["after_or_equal:{$since->toDateString()}"]), "before_or_equal:{$latest}"],
         ], [
             ...$this->agencies->messages(),
             'applies_from.required' => 'Give the date it applies from, as year-month-day.',
             'applies_from.date_format' => 'Give the date it applies from, as year-month-day.',
             'applies_from.before_or_equal' => 'The date can be at most a year from today ('.$latest.').',
+            ...($since === null ? [] : [
+                'applies_from.after_or_equal' => 'The date cannot be before you became owner of this lot ('.$since->format('j M Y').'). Ask whoever keeps the register to record an earlier one.',
+            ]),
         ]);
 
         $record = DB::transaction(function () use ($household, $data, $ownersLot, $owner) {

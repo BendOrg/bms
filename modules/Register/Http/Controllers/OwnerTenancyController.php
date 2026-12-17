@@ -189,17 +189,21 @@ class OwnerTenancyController extends Controller
     public function moveOutForm(Lot $lot, int $occupancy): View
     {
         $stay = $this->leavingStay($lot, $occupancy);
+        $since = $this->owners->ownershipOf($this->owner(), $lot)?->owned_from ?? abort(403);
 
-        return view('register::owner.move-out', ['lot' => $lot, 'occupancy' => $stay, 'today' => $this->moves->today()]);
+        return view('register::owner.move-out', ['lot' => $lot, 'occupancy' => $stay, 'today' => $this->moves->today(),
+            'earliest' => max($stay->moved_in->toDateString(), $since->toDateString())]);
     }
 
     public function moveOut(Request $request, Lot $lot, int $occupancy): RedirectResponse
     {
         $stay = $this->leavingStay($lot, $occupancy);
 
-        $data = MoveOutRules::validate($request, $stay, $this->moves->today());
-
         $owner = $this->owner();
+        // An owner ends a stay no earlier than the day they became owner (#183).
+        $since = $this->owners->ownershipOf($owner, $lot)?->owned_from ?? abort(403);
+        $data = MoveOutRules::validate($request, $stay, $this->moves->today(), false, $since);
+
         DB::transaction(function () use ($stay, $data, $lot, $owner) {
             [$fresh] = $this->moves->moveOut($stay->id, $data['moved_out'], $data['notes'] ?? null);
             OwnerChange::record($lot, $owner, 'moved_out', $fresh, $stay->contact);
