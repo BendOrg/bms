@@ -10,8 +10,13 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Security headers on every web page (#234). Framing is refused outright. The content security policy
- * is sent report-only for now: the browser reports what it would block, in its console, and blocks
- * nothing. Once the pages are clean, send it as Content-Security-Policy instead.
+ * is sent report-only for now: the browser blocks nothing, and posts what it would block to /csp-report,
+ * which logs it (CspReportController). Enforce it once the log has shown no report from our own pages for
+ * a few weeks of normal use (docs/operations.md, "HTTPS and security headers").
+ *
+ * public/.htaccess sets the frame, sniffing, referrer and HSTS headers too, for what never reaches the web
+ * group (static files, Apache's error pages, the 503 page, /up). Keep the two in step; SecurityHeadersTest
+ * compares them.
  */
 class SecurityHeaders
 {
@@ -30,6 +35,7 @@ class SecurityHeaders
         $headers->set('Content-Security-Policy-Report-Only', $this->policy($nonce));
         $headers->set('X-Content-Type-Options', 'nosniff');
         $headers->set('Referrer-Policy', 'same-origin');
+        $headers->set('Reporting-Endpoints', 'csp="'.route('core.csp-report').'"');
 
         if (app()->environment((array) config('bms.hsts_environments'))) {
             $headers->set('Strict-Transport-Security', 'max-age='.SecurityConfig::int('hsts_max_age'));
@@ -52,6 +58,8 @@ class SecurityHeaders
             "base-uri 'self'",
             "form-action 'self'",
             "frame-ancestors 'none'",
+            'report-uri '.route('core.csp-report', [], false),
+            'report-to csp',
         ]);
     }
 }

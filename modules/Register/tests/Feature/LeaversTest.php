@@ -5,6 +5,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
+use Modules\Core\Console\NightlyWaiting;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\AuditEntry;
@@ -224,6 +225,19 @@ it('stops with the setting\'s name when a leaving setting is missing', function 
     expect(fn () => $this->artisan('register:leavers'))->toThrow(MissingPolicySetting::class, "'{$missing}'");
     expect($leaver->fresh()->login)->toBe(LoginKind::User);
 })->with(['core.leaving_user_months', 'core.groups_not_leaving', 'core.leaving_grace_days']);
+
+it('waits, without failing, while no BMS Application version is in effect (#337)', function () {
+    StarterGroups::ensureAll();
+    $leaver = Contact::factory()->create();
+    leaverStay($leaver, '2026-06-01');
+
+    $this->artisan('register:leavers')
+        ->expectsOutputToContain('Waiting for the first BMS Application Policy')
+        ->assertSuccessful();
+
+    expect($leaver->fresh()->login)->toBe(LoginKind::User)
+        ->and(NightlyWaiting::all())->toHaveKey('register:leavers');
+});
 
 it('waits the grace days after the last connected day before making a leaving user (#181)', function () {
     leavingSettings();

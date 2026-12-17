@@ -6,8 +6,10 @@ use Modules\Core\Models\AuditEntry;
 use RuntimeException;
 
 /**
- * Whether the nightly backup is overdue: no `backup` audit entry (a good backup; a failed one writes
- * `backup_failed`) within bms.backup_warn_after_hours. The Admin pages warn while it is (#236).
+ * Whether the nightly backup is overdue: no `backup` audit entry (a good nightly backup; a failed one writes
+ * `backup_failed`, a deploy's own `backup_pre_deploy`) within bms.backup_warn_after_hours. The Admin pages warn
+ * while it is (#236). A deploy's backup does not count, so a nightly job that never runs shows however often
+ * someone deploys (#336).
  */
 class BackupOverdue
 {

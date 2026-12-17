@@ -16,10 +16,19 @@ class Backup extends Command
 
     protected $description = 'Save a gzipped dump of the database and a tar of the uploaded files to storage/backups, and remove old backups';
 
+    /*
+     * Two kinds of backup (#336). The nightly one is kept for bms.backup_keep_days and is the one the overdue
+     * warning counts. A deploy takes its backup after `artisan down`, and scheduled jobs never run in maintenance
+     * mode, so a backup taken while the site is down is a pre-deploy one: named bms-predeploy-*, recorded as
+     * backup_pre_deploy, and kept by count (bms.backup_keep_pre_deploy), however many deploys a day brings, and
+     * never past bms.backup_keep_days either.
+     */
+
     public function handle(): int
     {
         $dir = (string) config('bms.backup_dir');
-        $stamp = 'bms-'.now()->format('Ymd-His');
+        $preDeploy = app()->isDownForMaintenance();
+        $stamp = ($preDeploy ? 'bms-predeploy-' : 'bms-').now()->format('Ymd-His');
         $name = $stamp.'.sql.gz';
         $final = $dir.'/'.$name;
         $part = $final.'.part';
@@ -32,6 +41,9 @@ class Backup extends Command
         try {
             if (SecurityConfig::int('backup_keep_days') < 1) {
                 throw new BackupFailure('bms.backup_keep_days must be at least 1; backups were not run');
+            }
+            if (SecurityConfig::int('backup_keep_pre_deploy') < 1) {
+                throw new BackupFailure('bms.backup_keep_pre_deploy must be at least 1; backups were not run');
             }
             if (! is_dir($dir) && ! @mkdir($dir, 0700, true) && ! is_dir($dir)) {
                 throw new BackupFailure('Cannot create the backup folder', $dir);
@@ -99,7 +111,11 @@ class Backup extends Command
         }
 
         $size = filesize($final);
-        AuditTrail::record('core', 'backup', "Database backup {$name} written ({$size} bytes){$filesNote}");
+        if ($preDeploy) {
+            AuditTrail::record('core', 'backup_pre_deploy', "Pre-deploy database backup {$name} written ({$size} bytes){$filesNote}");
+        } else {
+            AuditTrail::record('core', 'backup', "Database backup {$name} written ({$size} bytes){$filesNote}");
+        }
         $this->removeOld($dir, [$final, $filesFinal]);
         $this->info("Backup written: {$final} ({$size} bytes){$filesNote}");
 
@@ -212,13 +228,27 @@ class Backup extends Command
         return $path;
     }
 
-    /** Delete backup copies older than the keep period, and stale .part files older than a day; never the files just written. */
+    /**
+     * Delete every copy older than the keep period (removed people age out of all of them), all but the newest
+     * pre-deploy copies, and stale .part files older than a day; never the files just written.
+     */
     private function removeOld(string $dir, array $keep): void
     {
         $limit = time() - SecurityConfig::int('backup_keep_days') * 86400;
         foreach (array_merge(glob($dir.'/bms-*.sql.gz') ?: [], glob($dir.'/bms-*-files.tar.gz') ?: []) as $file) {
             if (! in_array($file, $keep, true) && is_file($file) && filemtime($file) < $limit) {
                 @unlink($file);
+            }
+        }
+
+        // Pre-deploy copies are also kept by count. The stamp in the name sorts by time; a dump and its tar share it.
+        $stamps = array_map(fn (string $f) => basename($f, '.sql.gz'), glob($dir.'/bms-predeploy-*.sql.gz') ?: []);
+        rsort($stamps, SORT_STRING);
+        foreach (array_slice($stamps, SecurityConfig::int('backup_keep_pre_deploy')) as $stamp) {
+            foreach ([$dir.'/'.$stamp.'.sql.gz', $dir.'/'.$stamp.'-files.tar.gz'] as $file) {
+                if (! in_array($file, $keep, true) && is_file($file)) {
+                    @unlink($file);
+                }
             }
         }
         foreach (glob($dir.'/bms-*.part') ?: [] as $file) {

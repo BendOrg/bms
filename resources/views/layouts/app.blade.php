@@ -54,6 +54,10 @@
         @if ($backupOverdueHours !== null)
             <x-flash warn role="alert">No backup has succeeded in the last {{ $backupOverdueHours }} hours. Check the operations mail and <code>storage/logs/laravel.log</code> on the server (docs/operations.md, Backups).</x-flash>
         @endif
+        {{-- Nightly jobs that wait for the first version of their policy: not a failure, so not mailed (#337). --}}
+        @foreach ($nightlyWaiting as $job => $waiting)
+            <x-flash>Nightly job <code>{{ $job }}</code> did not run ({{ $waiting['at'] }}). {{ $waiting['message'] }}</x-flash>
+        @endforeach
         {{-- Optional page slots (#216): a breadcrumb above the heading; `heading` with `actions` draws the
              page heading with the page's buttons beside it. Pages that draw their own heading leave them out. --}}
         @hasSection('breadcrumb')

@@ -48,18 +48,15 @@ jobs:
       - name: Install PHP dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 
-      # Only the PHP files the pull request adds or changes are checked, so that the branches
-      # open at the same time do not all have to be reformatted at once. Pushes are not checked.
-      - name: Code style (Pint) on the changed files
+      # Every PHP file, on pull requests and pushes alike (#338).
+      - name: Code style (Pint)
+        run: vendor/bin/pint --test
+
+      # The list of frozen migrations only grows at its end; MigrationsTest requires every
+      # migration to be in it, so a pull request that adds one appends its line (#338).
+      - name: Released migrations are only appended
         if: github.event_name == 'pull_request'
-        run: |
-          mapfile -t files < <(git diff --name-only --diff-filter=d HEAD^1 HEAD -- '*.php' | grep -v '^For Carsten/' || true)
-          if [ "${#files[@]}" -eq 0 ]; then
-            echo "No PHP files changed."
-            exit 0
-          fi
-          printf 'Checking %s\n' "${files[@]}"
-          vendor/bin/pint --test -- "${files[@]}"
+        run: bash scripts/check-migration-list.sh HEAD^1
 
       # Findings in the code as it was when Larastan came in are listed in phpstan-baseline.neon.
       - name: Static analysis (Larastan)
@@ -209,6 +206,10 @@ jobs:
 
       - name: Test the server-side deploy script
         run: bash scripts/test-cron-deploy.sh
+
+      # The smoke test against PHP's own server, which answers 403 for a moment (#334).
+      - name: Test the smoke test
+        run: bash scripts/test-smoke-test.sh
 
       # In parallel: each process gets its own database (testing_test_1, ...). The job's own
       # MariaDB container lets root create them; staging and production are never involved (#294).

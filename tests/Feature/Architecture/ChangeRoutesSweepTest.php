@@ -29,6 +29,7 @@ const SWEEP_ALLOWED = [
     'POST password/set' => 'the one-time password link; it changes nothing without a valid token',
     'POST login-email/{token}' => 'the link of a system admin\'s request to move a log-in email; it changes nothing without a valid token and the person\'s password',
     'POST password/forgot' => 'guest only; a logged-in person is sent away and nothing changes',
+    'POST csp-report' => 'browsers post content security policy reports here, which are only logged (#234)',
 ];
 
 /** Fills each route parameter with a real record, so the walk reaches the controller's own checks, not a 404. */

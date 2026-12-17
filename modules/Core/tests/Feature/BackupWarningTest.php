@@ -53,3 +53,12 @@ it('does not show the warning outside the Admin pages', function () {
 
     $this->get('/me')->assertOk()->assertDontSee(BACKUP_WARNING);
 });
+
+it('counts only nightly backups: a pre-deploy backup does not silence the warning (#336)', function () {
+    config(['bms.backup_warn_after_hours' => 36]);
+    $this->actingAs(Contact::factory()->inGroup('finance-team')->create());
+
+    AuditTrail::record('core', 'backup_pre_deploy', 'Pre-deploy database backup bms-predeploy-new.sql.gz written (10 bytes)');
+
+    $this->get('/audit')->assertOk()->assertSee(BACKUP_WARNING);
+});

@@ -4,7 +4,10 @@ use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Modules\Core\Access\StarterGroups;
+use Modules\Core\Console\NightlyWaiting;
 use Modules\Core\Mail\NightlyJobFailed;
+use Modules\Core\Models\Contact;
 
 /** The scheduled jobs that run once a night, keyed by command name. */
 function nightlyEvents()
@@ -119,4 +122,17 @@ it('logs and carries on when the failure mail cannot be sent', function () {
     finishNightly(nightlyEvents()->get('bms:backup'), 1);
 
     Log::shouldHaveReceived('error')->withArgs(fn ($message) => str_contains($message, 'bms:backup'));
+});
+
+it('shows a nightly job that waits for its first policy on the Admin pages, and mails nobody (#337)', function () {
+    Mail::fake();
+    config(['bms.ops_email' => ['ops@example.test']]);
+    StarterGroups::ensureAll();
+    $this->actingAs(Contact::factory()->inGroup('finance-team')->create());
+
+    NightlyWaiting::record('wh:mint-periods', 'Waiting for the first Work Contributions Policy to come into effect.');
+
+    $this->get('/audit')->assertOk()->assertSee('wh:mint-periods')->assertSee('Waiting for the first Work Contributions Policy to come into effect.');
+    $this->get('/me')->assertOk()->assertDontSee('Waiting for the first Work Contributions Policy');
+    Mail::assertNothingSent();
 });
