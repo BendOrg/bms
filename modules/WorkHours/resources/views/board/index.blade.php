@@ -18,7 +18,7 @@
                         <td>{{ $job->task->project->group->label() }}</td>
                         <td>
                             <b>{{ $job->task->name }}</b>
-                            @if ($job->details !== null)<span class="block text-sm text-bend-soft">{{ $job->details }}</span>@endif
+                            @if ($job->details !== null)<x-help as="span" class="block">{{ $job->details }}</x-help>@endif
                         </td>
                         <td class="text-sm">
                             {{ $job->taker?->name }}:
@@ -33,12 +33,12 @@
                                     @csrf
                                     <x-button size="sm">Done</x-button>
                                 </form>
-                                <form method="POST" action="{{ route('wh.board.not-finished', $job->id, false) }}" class="flex flex-wrap items-end gap-2">
+                                <x-form-row as="form" tight method="POST" action="{{ route('wh.board.not-finished', $job->id, false) }}">
                                     @csrf
                                     {{-- :error="null": Several forms on this page send this field, one for each row: a refused one's error shows at the top of the page, not in every row (#215). --}}
                                     <x-field name="note" personal-note label="What is still to do" required maxlength="255" :error="null" :old="false" />
                                     <x-button variant="secondary" size="sm">Not finished yet</x-button>
-                                </form>
+                                </x-form-row>
                             </div>
                         </td>
                     </tr>
@@ -58,10 +58,10 @@
             <tbody>
                 @foreach ($open as $job)
                     <tr id="job-{{ $job->id }}">
-                        <td>{{ $job->task->project->group->label() }}<span class="block text-sm text-bend-soft">{{ $job->task->project->name }}</span></td>
+                        <td>{{ $job->task->project->group->label() }}<x-help as="span" class="block">{{ $job->task->project->name }}</x-help></td>
                         <td>
                             <b>{{ $job->task->name }}</b>
-                            @if ($job->details !== null)<span class="block text-sm text-bend-soft">{{ $job->details }}</span>@endif
+                            @if ($job->details !== null)<x-help as="span" class="block">{{ $job->details }}</x-help>@endif
                         </td>
                         <td class="whitespace-nowrap">{{ $job->est_hours !== null ? \Modules\Core\Pages\Format::hours($job->est_hours).' hours' : '' }}</td>
                         <td class="whitespace-nowrap">@date($job->needed_by)</td>

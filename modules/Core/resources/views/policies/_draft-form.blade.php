@@ -13,14 +13,14 @@
 
     @if ($policy->kind === 'settings')
         @foreach ($groups as $module => $entries)
-            <h3 class="text-sm font-semibold tracking-wide text-bend-teal-dark uppercase">{{ $modules[$module]->name ?? ucfirst($module) }}</h3>
+            <x-heading level="3" size="caps">{{ $modules[$module]->name ?? ucfirst($module) }}</x-heading>
             @foreach ($entries as $def)
                 @php
                     $current = $typed[$def->key] ?? ($prefill[$def->key] ?? '');
                     $error = $failed ? $errors->first('values.'.$def->key) : null;
                 @endphp
                 <div class="max-w-xl" id="value-{{ $def->key }}">
-                    <p class="text-sm font-semibold">{{ $def->label }} <code class="text-xs font-normal text-bend-soft">{{ $def->key }}</code></p>
+                    <p class="text-sm font-semibold">{{ $def->label }} <code class="text-xs font-normal text-muted">{{ $def->key }}</code></p>
                     @if ($def->help !== '')<x-help>{{ $def->help }}</x-help>@endif
                     @if (in_array($def->kind, ['yesno', 'choice'], true))
                         <x-field :name="'values['.$def->key.']'" type="select" :aria-label="$def->label" :error="$error">

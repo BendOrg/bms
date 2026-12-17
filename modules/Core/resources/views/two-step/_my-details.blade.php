@@ -10,11 +10,11 @@
             <p>On since @dateLong(\Modules\Core\Support\BendDate::local($twoStep->confirmed_at))</p>
             <p>{{ $twoStep->codesLeft() }} recovery codes left</p>
             <p>If you lose your phone, ask a system admin to reset it.</p>
-            <form method="POST" action="{{ route('core.me.two-step.renew', [], false) }}" class="flex flex-wrap items-end gap-2">
+            <x-form-row as="form" tight method="POST" action="{{ route('core.me.two-step.renew', [], false) }}">
                 @csrf
                 <x-field label="Code from your app, to make new recovery codes" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="20" :old="false" />
                 <x-button variant="secondary" size="sm">Make new recovery codes</x-button>
-            </form>
+            </x-form-row>
         @endif
     </div>
 </x-card>

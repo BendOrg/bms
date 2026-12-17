@@ -36,7 +36,7 @@
                 </tbody>
             </x-table>
         @endif
-        <form method="POST" action="{{ route('register.groups.convenors.store', $group->id, false) }}" class="flex flex-wrap items-end gap-2">
+        <x-form-row as="form" tight method="POST" action="{{ route('register.groups.convenors.store', $group->id, false) }}">
             @csrf
             {{-- :error="null": The member rows send `contact_id` too: a refused one's error shows at the top of the page (#215). --}}
             <x-field type="select" label="Name someone else as convenor" name="contact_id" required :error="null">
@@ -46,17 +46,17 @@
                 @endforeach
             </x-field>
             <x-button size="sm">Name as convenor</x-button>
-        </form>
+        </x-form-row>
     </x-card>
 
     <x-card tone="teal" class="mb-6 max-w-2xl">
         <x-section-heading>Rename</x-section-heading>
-        <form method="POST" action="{{ route('register.groups.rename', $group->id, false) }}" class="flex flex-wrap items-end gap-2">
+        <x-form-row as="form" tight method="POST" action="{{ route('register.groups.rename', $group->id, false) }}">
             @csrf
             @method('PATCH')
             <x-field label="Name" name="name" required maxlength="150" :value="$group->name" />
             <x-button size="sm">Save the name</x-button>
-        </form>
+        </x-form-row>
     </x-card>
 
     <x-card class="max-w-2xl">

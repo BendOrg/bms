@@ -21,7 +21,7 @@
             <p class="text-sm">Email: <strong>{{ $email }}</strong>. <a href="{{ route('register.my-lots.tenants.create', $lot->id, false) }}">Use another email</a></p>
 
             @if ($person !== null)
-                <div class="flex flex-col gap-1 rounded-lg border border-bend-line p-3 text-sm">
+                <div class="flex flex-col gap-1 rounded-lg border border-divider p-3 text-sm">
                     <p><x-badge>Already in BMS</x-badge></p>
                     <p><strong>{{ $person['name'] }}</strong></p>
                     <p>Address for service: {{ $person['address'] ?: 'No address for service given' }}</p>

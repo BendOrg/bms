@@ -140,7 +140,7 @@ it('strikes through a withdrawn move with its reason', function () {
     $html = $this->get('/register/comings-and-goings')->assertOk()
         ->assertSee('Wes Wrong')->assertSee('Withdrawn: Wrong household')->getContent();
     expect(cgRows($html))->toBe(1)
-        ->and(preg_match('/<tr[^>]*data-movement[^>]*line-through/', $html))->toBe(1);
+        ->and(preg_match('/<tr\b(?=[^>]*data-movement)[^>]*line-through/', $html))->toBe(1);
 });
 
 it('shows seeded moves as recorded by BMS', function () {

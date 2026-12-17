@@ -22,7 +22,7 @@
 
     @if ($managed->isNotEmpty())
         <x-card class="mt-6" tone="leaf">
-            <form method="POST" action="{{ route('wh.projects.store', [], false) }}" class="flex flex-wrap items-end gap-3">
+            <x-form-row as="form" method="POST" action="{{ route('wh.projects.store', [], false) }}">
                 @csrf
                 <x-field type="select" name="group_id" label="Group" required>
                     @foreach ($managed as $group)
@@ -32,7 +32,7 @@
                 {{-- :error="null": The new-project form and every add-a-task form send `name`: a refused one's error shows at the top of the page (#215). --}}
                 <x-field name="name" label="New project" required maxlength="120" :error="null" />
                 <x-button>Add the project</x-button>
-            </form>
+            </x-form-row>
         </x-card>
     @endif
 
@@ -76,12 +76,12 @@
                     </x-table>
                 @endif
                 @if ($canAdd)
-                    <form method="POST" action="{{ route('wh.projects.tasks.store', $project->id, false) }}" class="mt-3 flex flex-wrap items-end gap-3">
+                    <x-form-row as="form" method="POST" action="{{ route('wh.projects.tasks.store', $project->id, false) }}" class="mt-3">
                         @csrf
                         <x-field name="name" label="Add a task" required maxlength="160" :error="null" :old="false" />
                         <x-field name="scope" label="Scope (optional)" maxlength="400" placeholder="For example: not the planted windbreak strip" wrapper="flex-1" full :error="null" :old="false" />
                         <x-button variant="secondary">Add the task</x-button>
-                    </form>
+                    </x-form-row>
                 @endif
             </x-card>
         @endforeach

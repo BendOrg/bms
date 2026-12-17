@@ -132,27 +132,119 @@ it('styles the table, its large size and its total line in the Tailwind entry po
     expect($css)->toContain('@utility data-table {')->toContain('@utility data-table-lg {')->toContain('& tfoot td {');
 });
 
-it('keeps raw palette colours and hand-made button links out of the views', function () {
+/**
+ * Every Blade view outside the components, and every front-end script, relative to the project root (#222).
+ *
+ * @return list<string>
+ */
+function componentsPageFiles(): array
+{
     $root = base_path();
-    $files = array_merge(
-        glob($root.'/resources/views/{,*/,*/*/}*.blade.php', GLOB_BRACE),
-        glob($root.'/modules/*/resources/views/{,*/,*/*/}*.blade.php', GLOB_BRACE),
-    );
+    $files = [];
+    foreach (array_merge([$root.'/resources/views', $root.'/resources/ts'], glob($root.'/modules/*/resources/{views,ts}', GLOB_BRACE | GLOB_ONLYDIR)) as $dir) {
+        if (! is_dir($dir)) {
+            continue;
+        }
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS)) as $file) {
+            $name = str_replace($root.'/', '', $file->getPathname());
+            if (preg_match('/\.(blade\.php|ts)$/', $name) && ! str_contains($name, '/components/')) {
+                $files[] = $name;
+            }
+        }
+    }
+    sort($files);
+
+    return $files;
+}
+
+// #222: pages and scripts colour by role (text-muted, bg-header, border-danger ...), never by palette name, so a
+// role is changed in app.css once. The components and app.css map roles to the palette; the paper sheet is
+// printed in black and grey, and mail has its own look. bg-bend-stripe is a utility, not a colour.
+it('keeps palette colours, hand-made button links and the page width out of the pages and scripts', function () {
+    $palette = 'bend-(?!stripe\b)[a-z-]+|(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-\d+';
+    $utility = '(?:text|bg|border(?:-[trblxy])?|outline|ring|divide|from|via|to|fill|stroke|decoration|shadow|accent|caret|placeholder)';
 
     $offending = [];
-    foreach ($files as $file) {
-        $name = str_replace($root.'/', '', $file);
-        // The paper sheet is printed in black and grey, and mail has its own look.
+    foreach (componentsPageFiles() as $name) {
         if (str_contains($name, 'paper/print.blade.php') || str_contains($name, '/mail/')) {
             continue;
         }
-        $text = file_get_contents($file);
-        if (preg_match('/\b(?:[a-z-]+:)*(?:text|bg|border|outline|ring)-(?:red|gray|slate|zinc|neutral|stone)-\d+|max-w-\[1180px\]|<a\b[^>]*>\s*<x-button/', $text)) {
-            $offending[] = $name;
+        $text = file_get_contents(base_path($name));
+        if (preg_match_all("/(?<![\\w-])(?:[a-z0-9\\/-]+:)*{$utility}-(?:{$palette})(?:\\/\\d+)?|max-w-\\[1180px\\]|<a\\b[^>]*>\\s*<x-button/", $text, $m)) {
+            $offending[] = $name.': '.implode(' ', array_unique($m[0]));
+        }
+    }
+
+    expect(componentsPageFiles())->toContain('resources/ts/app.ts')->toContain('resources/views/layouts/app.blade.php')
+        ->and($offending)->toBe([]);
+});
+
+// #218: what a component draws is not written out by hand on a page, so a new module copies the component.
+it('keeps hand-made form rows, help lines, headings, struck cells, arrow links and fieldsets out of the pages', function () {
+    $patterns = [
+        'form row' => '/\bflex flex-wrap items-end gap-[23]\b/',
+        'help line' => '/class="[^"]*(?<![\w-])text-sm text-muted(?![\w-])/',
+        'heading' => '/<h[2-4]\b/',
+        'struck' => '/\bline-through\b/',
+        'arrow link' => '/&larr;|&rarr;|\x{2190}|\x{2192}/u',
+        'fieldset' => '/<fieldset\b/',
+    ];
+
+    $offending = [];
+    foreach (componentsPageFiles() as $name) {
+        if (! str_ends_with($name, '.blade.php') || str_contains($name, 'paper/print.blade.php') || str_contains($name, '/mail/')) {
+            continue;
+        }
+        $text = file_get_contents(base_path($name));
+        foreach ($patterns as $what => $pattern) {
+            if (preg_match($pattern, $text)) {
+                $offending[] = "{$name}: {$what}";
+            }
         }
     }
 
     expect($offending)->toBe([]);
+});
+
+it('renders help as a list or inside a line, and a form row as the form itself', function () {
+    expect(componentsRender('<x-help as="span" class="block">Why</x-help>'))->toBe('<span class="text-sm text-muted block">Why</span>')
+        ->and(componentsRender('<x-help as="ul">L</x-help>'))->toBe('<ul class="text-sm text-muted">L</ul>')
+        ->and(componentsRender('<x-form-row as="form" tight method="POST" action="/x">F</x-form-row>'))
+        ->toBe('<form class="flex flex-wrap items-end gap-2" method="POST" action="/x">F</form>');
+
+    expect(fn () => Blade::render('<x-help as="h2">No</x-help>'))->toThrow(ViewException::class, "Unknown help element 'h2'")
+        ->and(fn () => Blade::render('<x-form-row as="section">No</x-form-row>'))->toThrow(ViewException::class, "Unknown form row element 'section'");
+});
+
+it('draws a heading at its level, size and colour', function () {
+    expect(componentsRender('<x-heading>A</x-heading>'))->toBe('<h2 class="text-lg font-semibold text-heading">A</h2>')
+        ->and(componentsRender('<x-heading level="3" size="caps" colour="muted" class="mb-2">A</x-heading>'))
+        ->toBe('<h3 class="text-sm font-semibold uppercase tracking-wide text-muted mb-2">A</h3>')
+        ->and(componentsRender('<x-heading level="4" size="base" colour="body">A</x-heading>'))->toBe('<h4 class="text-base font-semibold">A</h4>')
+        ->and(componentsRender('<x-heading size="2xl" id="h">A</x-heading>'))->toBe('<h2 class="text-2xl font-bold text-heading" id="h">A</h2>');
+
+    expect(fn () => Blade::render('<x-heading level="5">A</x-heading>'))->toThrow(ViewException::class, "Unknown heading level '5'")
+        ->and(fn () => Blade::render('<x-heading size="huge">A</x-heading>'))->toThrow(ViewException::class, "Unknown heading size 'huge'")
+        ->and(fn () => Blade::render('<x-heading colour="red">A</x-heading>'))->toThrow(ViewException::class, "Unknown heading colour 'red'");
+});
+
+it('strikes a withdrawn cell or row through, and leaves a current one alone', function () {
+    expect(componentsRender('<x-struck :when="true" class="tabular-nums">3</x-struck>'))->toBe('<td class="line-through tabular-nums">3</td>')
+        ->and(componentsRender('<x-struck :when="false">3</x-struck>'))->not->toContain('line-through')->toStartWith('<td')
+        ->and(componentsRender('<x-struck as="tr" :when="true" data-movement><td>3</td></x-struck>'))
+        ->toBe('<tr class="line-through text-muted" data-movement="data-movement"><td>3</td></tr>');
+});
+
+it('draws a link back and a link on with their arrows', function () {
+    expect(componentsRender('<x-back-link href="/up">Overview</x-back-link>'))->toBe('<a href="/up">&larr; Overview</a>')
+        ->and(componentsRender('<x-next-link href="/on">July</x-next-link>'))->toBe('<a href="/on">July &rarr;</a>');
+});
+
+it('draws a fieldset with no box, its legend styled by the page', function () {
+    $html = Blade::render('<x-fieldset legend="Groups" :box="false" :gap="1" legend-class="font-semibold" class="text-sm">F</x-fieldset>');
+
+    expect($html)->toContain('<fieldset class="flex flex-col gap-1 text-sm">')->toContain('<legend class="font-semibold">Groups</legend>')
+        ->not->toContain('border');
 });
 
 // #332: a table is a named region, so a screen reader can tell several apart. The component refuses a table

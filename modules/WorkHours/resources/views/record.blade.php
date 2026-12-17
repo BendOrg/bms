@@ -116,17 +116,17 @@
             </thead>
             <tbody>
                 @foreach ($entries as $entry)
-                    <tr @class(['text-bend-soft' => $entry->withdrawn_at !== null])>
+                    <tr @class(['text-muted' => $entry->withdrawn_at !== null])>
                         <td class="whitespace-nowrap">@date($entry->work_date)</td>
-                        <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</td>
-                        <td @class(['tabular-nums', 'line-through' => $entry->withdrawn_at !== null])>@hours($entry->hours)</td>
+                        <x-struck :when="$entry->withdrawn_at !== null">{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</x-struck>
+                        <x-struck :when="$entry->withdrawn_at !== null" class="tabular-nums">@hours($entry->hours)</x-struck>
                         <td>
                             {{ $entry->worker->name }}
                             @if ($entry->credit_contact_id !== $entry->worker_contact_id)
-                                <span class="text-bend-soft">(counts for {{ $entry->creditTo->name }})</span>
+                                <span class="text-muted">(counts for {{ $entry->creditTo->name }})</span>
                             @endif
                         </td>
-                        <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->note }}</td>
+                        <x-struck :when="$entry->withdrawn_at !== null">{{ $entry->note }}</x-struck>
                         <td>
                             @if ($entry->withdrawn_at !== null)
                                 <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}

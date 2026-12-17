@@ -5,9 +5,9 @@
 <head>
     @include('partials.head', ['csrf' => false])
 </head>
-<body class="flex min-h-screen flex-col bg-bend-ground font-sans text-base leading-normal text-bend-ink antialiased">
-    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:font-semibold focus:text-bend-teal-dark focus:shadow-lg">Skip to the page</a>
-    <header class="relative bg-bend-orange pb-4.25 text-white">
+<body class="flex min-h-screen flex-col bg-page font-sans text-base leading-normal text-body antialiased">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:font-semibold focus:text-link-hover focus:shadow-lg">Skip to the page</a>
+    <header class="relative bg-header pb-4.25 text-white">
         <div class="flex items-center px-4 pt-3 sm:px-6">
             <a href="/" class="flex items-center gap-2.5 text-lg font-bold text-white no-underline">
                 <img src="/images/bend-logo-small.jpg" alt="" width="40" height="40" class="size-10 rounded-md bg-white p-0.5">
@@ -19,7 +19,7 @@
     <main id="main" tabindex="-1" class="mx-auto w-full max-w-page flex-1 px-4 py-10 focus:outline-none sm:px-6">
         <x-card tone="amber" class="max-w-xl">
             <x-help class="font-semibold">@yield('code')</x-help>
-            <h1 class="mt-1 mb-3 text-2xl font-bold text-bend-teal-dark">@yield('heading')</h1>
+            <h1 class="mt-1 mb-3 text-2xl font-bold text-heading">@yield('heading')</h1>
             <div class="space-y-2">@yield('message')</div>
             <p class="mt-5"><x-button :href="'/'">Go to the start page</x-button></p>
         </x-card>

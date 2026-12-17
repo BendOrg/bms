@@ -61,7 +61,7 @@
                             <td><a href="{{ route('core.policies.versions.show', ['key' => $policy->key, 'number' => $version->number], false) }}">Version {{ $version->number }}</a></td>
                             <td>
                                 <x-badge :kind="$version->status === 'accepted' ? 'signed' : ($version->status === 'draft' ? 'warn' : 'muted')">{{ ucfirst($version->status) }}</x-badge>
-                                @if ($version->status_reason)<br><span class="text-bend-soft">{{ $version->status_reason }}</span>@endif
+                                @if ($version->status_reason)<br><span class="text-muted">{{ $version->status_reason }}</span>@endif
                             </td>
                             <td>@date($version->adopted_on), {{ $version->adopted_by }}</td>
                             <td>@date($version->in_effect_from)</td>

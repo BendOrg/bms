@@ -19,8 +19,8 @@
     @endif
 
     <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
-        @if ($previous !== null)<a href="{{ route('wh.periods.show', $previous->key(), false) }}">&larr; {{ $previous->label() }}</a>@endif
-        <a href="{{ route('wh.periods.show', $next->key(), false) }}">{{ $next->label() }} &rarr;</a>
+        @if ($previous !== null)<x-back-link href="{{ route('wh.periods.show', $previous->key(), false) }}">{{ $previous->label() }}</x-back-link>@endif
+        <x-next-link href="{{ route('wh.periods.show', $next->key(), false) }}">{{ $next->label() }}</x-next-link>
         @if ($billingOn)<a href="{{ route('wh.periods.shortfall', $period->key(), false) }}" class="font-semibold">Shortfall list</a>@endif
         @can('view-wh-reports')
             <a href="{{ route('wh.periods.unapproved', $period->key(), false) }}">Hours on unapproved tasks: <span class="font-semibold tabular-nums">@hours($unapprovedTotal)</span></a>
@@ -58,19 +58,19 @@
                     <td class="whitespace-nowrap font-semibold">Lot {{ $line->lot->lotNo }}</td>
                     <td>
                         @if ($line->people === [])
-                            <span class="text-bend-soft">{{ $line->kind === \Modules\WorkHours\Obligations\LotKind::Organisation ? 'Owned by an organisation' : 'Nobody' }}</span>
+                            <span class="text-muted">{{ $line->kind === \Modules\WorkHours\Obligations\LotKind::Organisation ? 'Owned by an organisation' : 'Nobody' }}</span>
                         @endif
                         @foreach ($line->people as $person)
                             <p>
                                 {{ $person->name }}
-                                <span class="text-bend-soft tabular-nums">(@hours($person->done) of @hours($person->owed))</span>
+                                <span class="text-muted tabular-nums">(@hours($person->done) of @hours($person->owed))</span>
                                 @foreach ($person->notes as $note)
-                                    <span class="block text-xs text-bend-soft">{{ ucfirst(\Modules\WorkHours\Obligations\ObligationWords::note($note)) }}</span>
+                                    <span class="block text-xs text-muted">{{ ucfirst(\Modules\WorkHours\Obligations\ObligationWords::note($note)) }}</span>
                                 @endforeach
                             </p>
                         @endforeach
                         @foreach ($line->notes as $note)
-                            <p class="text-xs text-bend-soft">{{ ucfirst(\Modules\WorkHours\Obligations\ObligationWords::note($note)) }}</p>
+                            <p class="text-xs text-muted">{{ ucfirst(\Modules\WorkHours\Obligations\ObligationWords::note($note)) }}</p>
                         @endforeach
                     </td>
                     <td class="text-right tabular-nums">@hours($line->owed)</td>
@@ -81,7 +81,7 @@
                         <td>
                             {{ $line->billTo }}
                             @if ($line->payerCurrency !== null && $line->amount > 0 && $line->mode !== \Modules\WorkHours\Obligations\BillMode::EachHousehold)
-                                <p class="text-xs text-bend-soft">pays in {{ $line->payerCurrency }}</p>
+                                <p class="text-xs text-muted">pays in {{ $line->payerCurrency }}</p>
                             @endif
                         </td>
                     @endif

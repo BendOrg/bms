@@ -8,9 +8,9 @@
         <p>Two-step log-in: on since @dateLong(\Modules\Core\Support\BendDate::local($twoStep->confirmed_at)), {{ $twoStep->codesLeft() }} recovery codes left</p>
     @endif
     @if ($reasons !== [])
-        <p class="text-bend-soft">Required because of: {{ collect($reasons)->map(fn ($r) => $r->label)->implode(', ') }}</p>
+        <p class="text-muted">Required because of: {{ collect($reasons)->map(fn ($r) => $r->label)->implode(', ') }}</p>
     @elseif ($required)
-        <p class="text-bend-soft">Required: system admin</p>
+        <p class="text-muted">Required: system admin</p>
     @endif
     @if ($mayReset)
         <form method="POST" action="{{ $resetAction }}" class="flex items-end gap-1" hx-post="{{ $resetAction }}" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML"

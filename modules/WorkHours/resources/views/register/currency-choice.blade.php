@@ -12,19 +12,19 @@
 <x-fact label="Work hours paid in">
     @if ($chooses)
         @if ($todayChoice)
-            {{ $label($todayChoice->currency) }} <span class="text-sm text-bend-soft">since @date($todayChoice->effective_from)</span>
+            {{ $label($todayChoice->currency) }} <x-help as="span">since @date($todayChoice->effective_from)</x-help>
         @else
-            <span class="text-bend-soft">Work hours currency not recorded</span>
+            <span class="text-muted">Work hours currency not recorded</span>
         @endif
         @if ($altCurrencyName === null)
-            <span class="block text-sm text-bend-soft">The alternative currency has no name yet: set the policy setting wh.alt_currency_name.</span>
+            <x-help as="span" class="block">The alternative currency has no name yet: set the policy setting wh.alt_currency_name.</x-help>
         @endif
     @else
-        <span class="text-bend-soft">Only the history from when they received the invoices</span>
+        <span class="text-muted">Only the history from when they received the invoices</span>
     @endif
     @if ($choices->isNotEmpty())
         <details class="mt-1 text-sm">
-            <summary class="cursor-pointer text-bend-teal">Currency history</summary>
+            <summary class="cursor-pointer text-link">Currency history</summary>
             <ul class="mt-1 flex flex-col gap-1">
                 @foreach ($choices as $choice)
                     <li class="flex flex-wrap items-center gap-2">
