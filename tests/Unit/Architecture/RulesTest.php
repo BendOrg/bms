@@ -251,3 +251,16 @@ it('keeps Core controllers to answering requests: nothing else calls them', func
 
     expect($found)->toBe([], 'Move what is shared off the controller into a class of its own.');
 });
+
+it('works out the Bend date and time through BendDate alone', function () {
+    // "Today at Bend" and a moment shown at Bend are BendDate's (#150): no time zone written out, no other today.
+    $found = [];
+    foreach (SourceScan::files(['app', 'modules', 'resources/views']) as $file) {
+        if (SourceScan::isTest($file) || $file === 'modules/Core/Support/BendDate.php') {
+            continue;
+        }
+        $found = [...$found, ...SourceScan::grep($file, "#'Australia/Sydney'|\\btimezone\\(\\s*config\\(\\s*'app\\.timezone'|\\bCarbon(?:Immutable)?::today\\(|\\bnow\\(\\)->timezone\\(#", keepStrings: true)];
+    }
+
+    expect($found)->toBe([], 'Use BendDate::today(), BendDate::todayString() or BendDate::local($moment).');
+});

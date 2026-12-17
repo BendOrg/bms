@@ -131,7 +131,7 @@ class PolicySettings
     {
         $tz = BendDate::TIMEZONE;
         if ($on === null) {
-            return Carbon::today($tz)->toDateString();
+            return BendDate::todayString();
         }
         if ($on instanceof CarbonInterface) {
             return Carbon::instance($on)->setTimezone($tz)->toDateString();

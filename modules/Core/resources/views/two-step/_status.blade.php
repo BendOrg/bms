@@ -5,7 +5,7 @@
     @if ($twoStep === null)
         <p>Two-step log-in: not set up</p>
     @else
-        <p>Two-step log-in: on since @dateLong($twoStep->confirmed_at->timezone('Australia/Sydney')), {{ $twoStep->codesLeft() }} recovery codes left</p>
+        <p>Two-step log-in: on since @dateLong(\Modules\Core\Support\BendDate::local($twoStep->confirmed_at)), {{ $twoStep->codesLeft() }} recovery codes left</p>
     @endif
     @if ($reasons !== [])
         <p class="text-bend-soft">Required because of: {{ collect($reasons)->map(fn ($r) => $r->label)->implode(', ') }}</p>
