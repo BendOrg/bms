@@ -26,7 +26,7 @@
     @if ($mayBill)
         <form method="POST" action="{{ route('wh.period-bills.withdraw', $bill->id, false) }}" class="mb-4 flex flex-wrap items-end gap-3 print:hidden">
             @csrf
-            <x-field name="reason" personal-note label="Reason for withdrawing the billing mark" maxlength="255" required :error="null" :old="false" />
+            <x-field name="reason" personal-note label="Reason for withdrawing the billing mark" maxlength="255" required :old="false" />
             <x-button variant="secondary">Withdraw the billing mark</x-button>
         </form>
     @endif

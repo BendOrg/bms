@@ -49,11 +49,11 @@
                     @if ($emailEditable)
                         <x-field label="Email" :autocomplete="$isSelf ? 'email' : 'off'" type="email" name="email" maxlength="255" :value="$email" />
                     @endif
-                    <x-field label="Phone" optional :autocomplete="$isSelf ? 'tel' : 'off'" type="tel" name="phone" maxlength="50" :value="$person->phone" :error="null" />
-                    <x-field label="Mobile" optional :autocomplete="$isSelf ? 'tel' : 'off'" type="tel" name="mobile" maxlength="50" :value="$person->mobile" :error="null" />
+                    <x-field label="Phone" optional :autocomplete="$isSelf ? 'tel' : 'off'" type="tel" name="phone" maxlength="50" :value="$person->phone" />
+                    <x-field label="Mobile" optional :autocomplete="$isSelf ? 'tel' : 'off'" type="tel" name="mobile" maxlength="50" :value="$person->mobile" />
                 </div>
-                <x-field label="Postal address (if not living at Bend)" :autocomplete="$isSelf ? 'street-address' : 'off'" name="address" maxlength="500" full :value="$person->address" :error="null" />
-                <x-field label="Address for service (optional)" autocomplete="off" name="address_for_service" maxlength="500" full :value="$person->address_for_service" :error="null" />
+                <x-field label="Postal address (if not living at Bend)" :autocomplete="$isSelf ? 'street-address' : 'off'" name="address" maxlength="500" full :value="$person->address" />
+                <x-field label="Address for service (optional)" autocomplete="off" name="address_for_service" maxlength="500" full :value="$person->address_for_service" />
                 <x-help>Where Bend sends formal notices, if not your postal address.</x-help>
                 @if ($isSelf)
                     <x-help>Only you, the people who look after you and those who keep the contacts see your phone and email. Your email is also what you log in with.</x-help>

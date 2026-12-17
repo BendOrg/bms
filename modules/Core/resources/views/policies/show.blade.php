@@ -25,9 +25,9 @@
                 @csrf @method('PATCH')
                 <input type="hidden" name="form" value="edit">
                 <x-field name="title" label="Title" required maxlength="80" full :value="$policy->title" :returned="$editFailed" />
-                <x-field name="description" type="textarea" label="Description" maxlength="1000" rows="3" full :value="$policy->description" :returned="$editFailed" />
+                <x-field name="description" type="textarea" label="Description" optional maxlength="1000" rows="3" full :value="$policy->description" :returned="$editFailed" />
                 @php($signedNow = $editFailed ? old('signed_by') : $policy->signed_by)
-                    <x-field name="signed_by" type="select" label="Who signs it" :returned="$editFailed">
+                    <x-field name="signed_by" type="select" label="Who signs it" required :returned="$editFailed">
                         @foreach ($signedByChoices as $value => $label)
                             <option value="{{ $value }}" @selected($signedNow === $value)>{{ $label }}</option>
                         @endforeach

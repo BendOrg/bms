@@ -12,6 +12,7 @@
     @endforeach
 
     <x-card tone="amber" padding="sm" class="mb-4 print:hidden"><form method="GET" action="{{ route('register.comings-and-goings', [], false) }}" class="flex flex-wrap items-end gap-3 text-sm">
+        {{-- :error="null": A filter: nothing in it is refused, and another form's errors are not its own (#215). --}}
         <x-field label="Recorded from" type="date" name="from" :value="$from->toDateString()" :error="null" :old="false" />
         <x-field label="To" type="date" name="to" :value="$to->toDateString()" :error="null" :old="false" />
         <x-button>Show</x-button>

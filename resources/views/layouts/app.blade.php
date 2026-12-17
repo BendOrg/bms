@@ -36,7 +36,7 @@
                     <span>{{ auth()->user()->name }}@if ($loginKindLabel !== null) <span>({{ $loginKindLabel }})</span>@endif</span>
                     <form method="POST" action="{{ route('core.logout', [], false) }}">
                         @csrf
-                        <button type="submit" class="cursor-pointer rounded-lg border border-white/70 px-2.5 py-1 text-white hover:bg-bend-orange-dark">Log out</button>
+                        <button type="submit" class="cursor-pointer rounded-lg border border-white/70 px-2.5 py-1 text-white hover:bg-bend-orange-dark pointer-coarse:min-h-11">Log out</button>
                     </form>
                 </div>
                 </div>

@@ -35,6 +35,7 @@
                                                 <form method="POST" action="{{ route('core.access-groups.members.remove', $group->key, false) }}" class="mt-1 flex items-end gap-1">
                                                     @csrf
                                                     <input type="hidden" name="contact_id" value="{{ $member->contact_id }}">
+                                                    {{-- :error="null": Several forms on this page send `reason` and `contact_id`: a refused one's error shows at the top of the page (#215). --}}
                                                     <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for removing {{ $member->contact->name }}" :error="null" :old="false" />
                                                     <x-button variant="secondary" size="sm">Remove</x-button>
                                                 </form>
@@ -120,8 +121,8 @@
             <form method="POST" action="{{ route('core.access-groups.update', $group->key, false) }}" class="flex flex-col gap-3">
                     @csrf
                     @method('PATCH')
-                    <x-field name="name" label="Name" required maxlength="120" full :value="$group->name" :error="null" />
-                    <x-field name="description" type="textarea" label="What the group is for" maxlength="1000" rows="2" full :error="null" :value="$group->description"></x-field>
+                    <x-field name="name" label="Name" required maxlength="120" full :value="$group->name" />
+                    <x-field name="description" type="textarea" label="What the group is for" optional maxlength="1000" rows="2" full :value="$group->description"></x-field>
                     <div><x-button size="sm">Save</x-button></div>
                 </form>
             </x-card>

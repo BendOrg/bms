@@ -5,7 +5,7 @@
     <form method="POST" action="{{ route('core.login.attempt', [], false) }}" class="space-y-4">
         @csrf
         <x-field label="Email" name="email" type="email" required autofocus autocomplete="username" full />
-        <x-field label="Password" name="password" type="password" required autocomplete="current-password" full :error="null" />
+        <x-field label="Password" name="password" type="password" required autocomplete="current-password" full />
         @include('core::auth.turnstile')
         <x-button class="w-full">Log in</x-button>
     </form>

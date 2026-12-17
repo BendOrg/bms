@@ -24,11 +24,12 @@
         <x-card class="mt-6" tone="leaf">
             <form method="POST" action="{{ route('wh.projects.store', [], false) }}" class="flex flex-wrap items-end gap-3">
                 @csrf
-                <x-field type="select" name="group_id" label="Group" required :error="null">
+                <x-field type="select" name="group_id" label="Group" required>
                     @foreach ($managed as $group)
                         <option value="{{ $group->id }}" @selected((string) old('group_id') === (string) $group->id)>{{ $group->label() }}</option>
                     @endforeach
                 </x-field>
+                {{-- :error="null": The new-project form and every add-a-task form send `name`: a refused one's error shows at the top of the page (#215). --}}
                 <x-field name="name" label="New project" required maxlength="120" :error="null" />
                 <x-button>Add the project</x-button>
             </form>

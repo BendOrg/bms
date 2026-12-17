@@ -45,8 +45,8 @@
                 @csrf
                 <input type="hidden" name="form" value="new-policy">
                 <x-field name="title" label="Title" required maxlength="80" full value="" :returned="$failed" />
-                <x-field name="description" type="textarea" label="Description" maxlength="1000" rows="3" full :returned="$failed" />
-                <x-field name="signed_by" type="select" label="Who signs it" :returned="$failed">
+                <x-field name="description" type="textarea" label="Description" optional maxlength="1000" rows="3" full :returned="$failed" />
+                <x-field name="signed_by" type="select" label="Who signs it" required :returned="$failed">
                     @foreach ($signedByChoices as $value => $label)
                         <option value="{{ $value }}" @selected($failed && old('signed_by') === $value)>{{ $label }}</option>
                     @endforeach

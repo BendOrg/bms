@@ -5,23 +5,22 @@
 
 
     <form method="GET" action="{{ route('register.contacts.index', [], false) }}" class="mb-4 flex flex-wrap items-center gap-2" role="search">
-        <input type="search" name="q" value="{{ $search }}" placeholder="Search a name, organisation or email" aria-label="Search a name, organisation or email"
-            class="min-w-60 flex-1 rounded-lg border border-field-border bg-surface px-3 py-1.5 text-base"
-            hx-get="{{ route('register.contacts.search', [], false) }}" hx-trigger="input changed delay:250ms, search" hx-include="closest form" hx-sync="closest form:replace" hx-target="#contact-rows" hx-swap="innerHTML">
-        <select name="login" aria-label="Log-in" class="rounded-lg border border-field-border bg-surface px-2 py-1.5 text-base"
+        <x-input type="search" name="q" :value="$search" placeholder="Search a name, organisation or email" aria-label="Search a name, organisation or email" class="min-w-60 flex-1"
+            hx-get="{{ route('register.contacts.search', [], false) }}" hx-trigger="input changed delay:250ms, search" hx-include="closest form" hx-sync="closest form:replace" hx-target="#contact-rows" hx-swap="innerHTML" />
+        <x-input type="select" name="login" aria-label="Log-in"
             hx-get="{{ route('register.contacts.search', [], false) }}" hx-trigger="change" hx-include="closest form" hx-sync="closest form:replace" hx-target="#contact-rows" hx-swap="innerHTML">
             <option value="">Any log-in</option>
             @foreach ($logins as $option)
                 <option value="{{ $option->value }}" @selected($login === $option)>{{ $option->label() }}</option>
             @endforeach
-        </select>
-        <select name="group" aria-label="Access group" class="rounded-lg border border-field-border bg-surface px-2 py-1.5 text-base"
+        </x-input>
+        <x-input type="select" name="group" aria-label="Access group"
             hx-get="{{ route('register.contacts.search', [], false) }}" hx-trigger="change" hx-include="closest form" hx-sync="closest form:replace" hx-target="#contact-rows" hx-swap="innerHTML">
             <option value="">Any access group</option>
             @foreach ($groups as $option)
                 <option value="{{ $option->key }}" @selected($group?->is($option))>{{ $option->name }}</option>
             @endforeach
-        </select>
+        </x-input>
         <x-button>Search</x-button>
         @can('edit-register')
             <x-button :href="route('register.contacts.create', [], false)" variant="secondary">Add a contact</x-button>

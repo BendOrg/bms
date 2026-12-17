@@ -21,6 +21,7 @@
     @endif
 
     <x-card tone="amber" padding="sm" class="mb-4"><form method="GET" action="{{ route('core.audit.index', [], false) }}" class="flex flex-wrap items-end gap-3 text-sm">
+        {{-- :error="null": A filter: nothing in it is refused, and another form's errors are not its own (#215). --}}
         <x-field label="From" type="date" name="from" :value="$filters['from']" :error="null" :old="false" />
         <x-field label="To" type="date" name="to" :value="$filters['to']" :error="null" :old="false" />
         <x-field label="Module" type="select" name="module" :error="null">

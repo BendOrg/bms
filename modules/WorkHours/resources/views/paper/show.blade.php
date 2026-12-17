@@ -143,6 +143,7 @@
                                 <form method="POST" action="{{ route('wh.entries.withdraw', $entry->id, false) }}" class="flex items-end gap-1">
                                     @csrf
                                     <input type="hidden" name="back" value="{{ route('wh.paper.show', $sheet->id, false) }}">
+                                    {{-- :error="null": Several forms on this page send this field, one for each row: a refused one's error shows at the top of the page, not in every row (#215). --}}
                                     <x-field name="reason" personal-note required maxlength="255" label="Why" aria-label="Why withdraw this line" :error="null" :old="false" />
                                     <x-button variant="secondary" size="sm">Withdraw</x-button>
                                 </form>

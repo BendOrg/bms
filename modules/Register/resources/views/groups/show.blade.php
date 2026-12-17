@@ -38,6 +38,7 @@
         @endif
         <form method="POST" action="{{ route('register.groups.convenors.store', $group->id, false) }}" class="flex flex-wrap items-end gap-2">
             @csrf
+            {{-- :error="null": The member rows send `contact_id` too: a refused one's error shows at the top of the page (#215). --}}
             <x-field type="select" label="Name someone else as convenor" name="contact_id" required :error="null">
                 <option value="">Choose a person</option>
                 @foreach ($people as $person)
@@ -53,7 +54,7 @@
         <form method="POST" action="{{ route('register.groups.rename', $group->id, false) }}" class="flex flex-wrap items-end gap-2">
             @csrf
             @method('PATCH')
-            <x-field label="Name" name="name" required maxlength="150" :value="$group->name" :error="null" />
+            <x-field label="Name" name="name" required maxlength="150" :value="$group->name" />
             <x-button size="sm">Save the name</x-button>
         </form>
     </x-card>

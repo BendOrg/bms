@@ -26,6 +26,7 @@
                                 @endif
                                 <form method="POST" action="{{ route('core.removals.bills-settled', $removal->id, false) }}" class="flex flex-wrap items-end gap-2">
                                     @csrf
+                                    {{-- :error="null": Several forms on this page send this field, one for each row: a refused one's error shows at the top of the page, not in every row (#215). --}}
                                     <x-field name="bills_note" personal-note required maxlength="500" label="Where were the bills settled?" aria-label="Where were the bills settled? Request {{ $removal->id }}" :error="null" :old="false" />
                                     <x-button size="sm">All bills settled</x-button>
                                 </form>

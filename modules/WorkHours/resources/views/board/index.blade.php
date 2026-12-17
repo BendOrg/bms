@@ -35,6 +35,7 @@
                                 </form>
                                 <form method="POST" action="{{ route('wh.board.not-finished', $job->id, false) }}" class="flex flex-wrap items-end gap-2">
                                     @csrf
+                                    {{-- :error="null": Several forms on this page send this field, one for each row: a refused one's error shows at the top of the page, not in every row (#215). --}}
                                     <x-field name="note" personal-note label="What is still to do" required maxlength="255" :error="null" :old="false" />
                                     <x-button variant="secondary" size="sm">Not finished yet</x-button>
                                 </form>

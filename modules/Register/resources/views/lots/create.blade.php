@@ -9,7 +9,7 @@
         <form method="POST" action="{{ route('register.lots.store', [], false) }}" class="flex flex-col gap-4">
             @csrf
             @include('register::partials.lot-fields', ['lot' => null])
-            <x-field label="First household" name="household_label" required maxlength="60" :error="null" />
+            <x-field label="First household" name="household_label" required maxlength="60" />
             <x-help class="-mt-2">Every lot has at least one household, such as "House 9" or "4a". Add more on the lot's page.</x-help>
             <x-form-actions>
                 <x-button>Save</x-button>

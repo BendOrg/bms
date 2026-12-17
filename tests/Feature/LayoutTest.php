@@ -199,6 +199,49 @@ it('ties the label, note, help and error to the field and marks an invalid field
         ->not->toMatch('/<label[^>]*>[^<]*<span/');
 });
 
+// #215: a required field is marked in its label; the control's required attribute tells a screen reader.
+it('marks a required field in its label, and not an optional one', function () {
+    $required = Blade::render('<x-field label="Name" name="name" required />');
+    $chosen = Blade::render('<x-field label="Name" name="name" :required="true" />');
+    $notRequired = Blade::render('<x-field label="Name" name="name" :required="false" />');
+
+    expect($required)->toMatch('/<label for="field-[a-z0-9]+">Name <span class="text-danger" aria-hidden="true">\*<\/span><\/label>/')
+        ->toContain(' required')
+        ->and($chosen)->toContain('aria-hidden="true">*</span>')
+        ->and($notRequired)->not->toContain('aria-hidden="true">*</span>')
+        ->and(Blade::render('<x-field label="Phone" name="phone" optional />'))->not->toContain('*</span>');
+});
+
+it('makes a button tall enough to tap on a touch screen', function () {
+    expect(Blade::render('<x-button>Save</x-button>'))->toContain('pointer-coarse:min-h-11')
+        ->and(Blade::render('<x-button size="sm" :href="\'/x\'">Open</x-button>'))->toContain('pointer-coarse:min-h-11');
+});
+
+// #219: every form control goes through <x-field> or <x-input>, so it gets the border, the size and the error.
+it('keeps raw form controls out of the views', function () {
+    $root = base_path();
+    $files = array_merge(
+        glob($root.'/resources/views/{,*/}*.blade.php', GLOB_BRACE),
+        glob($root.'/modules/*/resources/views/{,*/,*/*/}*.blade.php', GLOB_BRACE),
+    );
+    // A display-only tick that shows whether a group holds an ability; it is never sent.
+    $allowed = ['modules/Core/resources/views/access-groups/show.blade.php' => 1];
+
+    $raw = [];
+    foreach ($files as $file) {
+        $name = str_replace($root.'/', '', $file);
+        if (str_starts_with($name, 'resources/views/components/')) {
+            continue;
+        }
+        preg_match_all('/<(?:input|select|textarea)\b(?![^>]*type="hidden")/', file_get_contents($file), $found);
+        if (count($found[0]) > ($allowed[$name] ?? 0)) {
+            $raw[] = $name;
+        }
+    }
+
+    expect($raw)->toBe([]);
+});
+
 it('shows the personal-data note only when asked, whatever the field is called', function () {
     $note = "Don't name people here";
 

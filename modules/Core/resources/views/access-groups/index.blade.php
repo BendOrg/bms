@@ -36,7 +36,7 @@
                 @csrf
                 <x-field name="key" label="Key, such as garden-team" required maxlength="60" />
                 <x-field name="name" label="Name" required maxlength="120" full />
-                <x-field name="description" type="textarea" label="What the group is for" maxlength="1000" rows="2" full></x-field>
+                <x-field name="description" type="textarea" label="What the group is for" optional maxlength="1000" rows="2" full></x-field>
                 <div><x-button>Make the group</x-button></div>
             </form>
         </x-collapsible-section>

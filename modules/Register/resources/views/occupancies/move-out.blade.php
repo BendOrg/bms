@@ -9,9 +9,9 @@
         <form method="POST" action="{{ route('register.occupancies.move-out.store', $occupancy->id, false) }}" class="flex flex-col gap-4">
             @csrf
             <p class="text-sm">{{ $occupancy->contact->name }} has lived in {{ $occupancy->household->label }} since @date($occupancy->moved_in).</p>
-            <x-field label="Moving-out date" type="date" name="moved_out" required :value="$today" min="{{ $occupancy->moved_in->toDateString() }}" max="{{ $today }}" :error="null" />
+            <x-field label="Moving-out date" type="date" name="moved_out" required :value="$today" min="{{ $occupancy->moved_in->toDateString() }}" max="{{ $today }}" />
             @if ($needsFinalAccount)
-                <x-field label="Note for the final account (optional)" type="textarea" name="notes" personal-note rows="2" maxlength="1000" full :error="null"></x-field>
+                <x-field label="Note for the final account (optional)" type="textarea" name="notes" personal-note rows="2" maxlength="1000" full></x-field>
                 <x-help>They stay on the records as a former resident. A final account goes on the list of final accounts to do.</x-help>
             @else
                 <x-help>They stay on the records as a former resident. A short stay needs no final account.</x-help>
