@@ -159,6 +159,38 @@ it('gives the leftover hundredth of a mover\'s done hours to the lot of their la
     'rounding down' => [1.17, [10 => 0.04, 20 => 0.05, 30 => 1.08]],
 ]);
 
+it('never gives a mover a negative figure on a lot; the leftover goes to the next-latest lot that owes (#329)', function () {
+    // 12 days on lot 10 (1.565 h, rounds to 1.57), 58 on lot 20 (7.565 h, rounds to 7.57) and the rest
+    // on lot 30 fully exempt: 70 days are 9.13 h, so the latest lot would take -0.01. Lot 20 takes it.
+    $f = halfYear()->person(1)
+        ->stay(1, 10, 'tenant', '2026-01-01', '2026-07-12')
+        ->stay(1, 20, 'tenant', '2026-07-13', '2026-09-08')
+        ->stay(1, 30, 'tenant', '2026-09-09')
+        ->exemption(1, '2026-09-09', null, 1.0, 'Medical')
+        ->done(1, 1.0)
+        ->build();
+    $calc = calculator();
+
+    expect($calc->owed($f, 1)->hours)->toBe(9.13)
+        ->and($calc->owed($f, 1, 10)->hours)->toBe(1.57)
+        ->and($calc->owed($f, 1, 20)->hours)->toBe(7.56)
+        ->and($calc->owed($f, 1, 30)->hours)->toBe(0.0);
+
+    $owed = [];
+    $done = [];
+    foreach ($calc->overview($f)->lots as $line) {
+        foreach ($line->people as $person) {
+            $owed[$line->lot->id] = $person->owed;
+            $done[$line->lot->id] = $person->done;
+        }
+    }
+    expect(round(array_sum($owed), 2))->toBe(9.13)
+        ->and(round(array_sum($done), 2))->toBe(1.0)
+        ->and(min($owed))->toBeGreaterThanOrEqual(0.0)
+        ->and(min($done))->toBeGreaterThanOrEqual(0.0)
+        ->and($done[30])->toBe(0.0);
+});
+
 it('owes nothing for a house-sitter unless the rules say so', function () {
     $f = halfYear()->person(1)->stay(1, 10, 'house_sitter', '2026-07-01')->build();
 
