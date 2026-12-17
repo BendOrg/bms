@@ -118,7 +118,7 @@ it('removes an associate at once', function () {
         ->and($person->removal_request_id)->toBe($request->id)
         ->and($person->login)->toBe(LoginKind::None)
         ->and(AccessGroupMember::query()->current()->where('contact_id', $person->id)->count())->toBe(0);
-    foreach (['first_name', 'last_name', 'organisation_name', 'email', 'login_email', 'address', 'phone', 'mobile', 'notes', 'password', 'remember_token'] as $column) {
+    foreach (['first_name', 'last_name', 'organisation_name', 'email', 'login_email', 'confirmed_email', 'address', 'phone', 'mobile', 'notes', 'password', 'remember_token'] as $column) {
         expect($person->getRawOriginal($column))->toBeNull();
     }
 

@@ -30,6 +30,15 @@ class ChangeLoginEmail
     }
 
     /**
+     * The person opened the link mailed to the new address (#155): the log-in moves, and the new address is
+     * the one they are known to read (#319). LoginEmailChange checks the link first.
+     */
+    public function confirmedByPerson(Contact $user, string $newEmail): void
+    {
+        $this->change($user, $newEmail, $user, null, null, confirmed: true);
+    }
+
+    /**
      * The person confirmed, with their password, the move a system admin asked for (#316): the log-in moves,
      * the entry keeps the admin's reason as the person's own text, every session of theirs ends, and the old
      * address is told. LoginEmailChange checks the link and the password first.
@@ -37,11 +46,11 @@ class ChangeLoginEmail
     public function confirmedAdminRequest(Contact $user, string $newEmail, int $adminId, string $reason): void
     {
         $this->change($user, $newEmail, $user, trim($reason),
-            "{$user->auditRef()} confirmed the change of their log-in email that {contact:{$adminId}} asked for as system admin: {reason}");
+            "{$user->auditRef()} confirmed the change of their log-in email that {contact:{$adminId}} asked for as system admin: {reason}", confirmed: true);
         EndSessions::for($user);
     }
 
-    private function change(Contact $user, string $newEmail, Contact $actor, ?string $reason, ?string $reasonSummary): void
+    private function change(Contact $user, string $newEmail, Contact $actor, ?string $reason, ?string $reasonSummary, bool $confirmed = false): void
     {
         $this->resendFailed = false;
         $new = Str::lower(trim($newEmail));
@@ -55,8 +64,11 @@ class ChangeLoginEmail
         }
 
         try {
-            DB::transaction(function () use ($user, $new, $old, $actor, $reason, $reasonSummary) {
+            DB::transaction(function () use ($user, $new, $old, $actor, $reason, $reasonSummary, $confirmed) {
                 $user->email = $new;
+                if ($confirmed) {
+                    $user->confirmed_email = $new;
+                }
                 $user->save();
                 $personal = AuditTrail::contactEmailSlot($user, 'old', (string) $old) + AuditTrail::contactEmailSlot($user, 'new', $new);
                 $after = ['email' => '{new}'];

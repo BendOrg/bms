@@ -55,6 +55,8 @@ class SetPasswordController extends Controller
             function (Contact $user, string $password) use (&$owner): void {
                 $user->password = $password;
                 $user->password_set_at = now();
+                // The link went to this address, so its owner reads it: a log-in is given back only here (#319).
+                $user->confirmed_email = Str::lower((string) $user->email);
                 $user->setRememberToken(Str::random(60));
                 $user->save();
                 $this->audit->record('core', 'password_set', "{$user->auditRef()} set a password from a one-time link.", $user);

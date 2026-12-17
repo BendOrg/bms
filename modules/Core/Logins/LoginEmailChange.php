@@ -95,7 +95,7 @@ class LoginEmailChange
         }
         Cache::forget(self::key(hash('sha256', $token)));
         Cache::forget(self::latestKey($person->id));
-        ($this->changeEmail)($person, $new, $person);
+        $this->changeEmail->confirmedByPerson($person, $new);
 
         return true;
     }

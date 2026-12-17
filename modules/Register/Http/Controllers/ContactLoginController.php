@@ -70,6 +70,9 @@ class ContactLoginController extends Controller
             if ($new === LoginKind::None) {
                 return $this->panelOr($request, $contact, null, fn () => redirect()->route('register.contacts.show', $contact->id));
             }
+            if (($refusal = InviteUser::notAtConfirmedEmail($contact)) !== null) {
+                return $this->panelOr($request, $contact, $refusal, fn () => throw ValidationException::withMessages(['login' => $refusal]));
+            }
             $keys = (array) ($validator->validated()['groups'] ?? []);
             $groups = AccessGroup::current()->whereIn('key', $keys)->orderBy('name')->get()->all();
 
