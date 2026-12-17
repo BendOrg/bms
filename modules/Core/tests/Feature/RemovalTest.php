@@ -118,7 +118,7 @@ it('removes an associate at once', function () {
         ->and($person->removal_request_id)->toBe($request->id)
         ->and($person->login)->toBe(LoginKind::None)
         ->and(AccessGroupMember::query()->current()->where('contact_id', $person->id)->count())->toBe(0);
-    foreach (['first_name', 'last_name', 'organisation_name', 'email', 'login_email', 'address', 'phone', 'mobile', 'notes', 'password', 'remember_token'] as $column) {
+    foreach (['first_name', 'last_name', 'organisation_name', 'email', 'login_email', 'confirmed_email', 'address', 'phone', 'mobile', 'notes', 'password', 'remember_token'] as $column) {
         expect($person->getRawOriginal($column))->toBeNull();
     }
 
@@ -256,7 +256,9 @@ it('shows no "now" name for a removed actor on the audit trail', function () {
     $this->actingAs($finance)->get('/audit')->assertOk()->assertSee("Removed person {$person->id}")->assertDontSee('Zebedee')->assertDontSee('(now');
 });
 
-it('undoes the whole confirmation when a file will not delete', function () {
+// The files go after the confirmation commits, outside the audited transaction (#322): a file that will not
+// delete keeps its path and says so, the confirmation stands, and core:finish-removals tries again each night.
+it('keeps the confirmation and the path of a file that will not delete, for the nightly job to try again', function () {
     Storage::fake('local');
     $person = rmPerson();
     Storage::disk('local')->put('paper/stuck.pdf', 'x');
@@ -277,12 +279,10 @@ it('undoes the whole confirmation when a file will not delete', function () {
 
     expect(fn () => rmConfirm($request))->toThrow(RuntimeException::class);
 
-    expect($request->fresh()->status)->toBe('prepared')
-        ->and($request->fresh()->confirmed_by)->toBeNull()
-        ->and($person->fresh()->phone)->toBe('02 5550 1234')
-        ->and($person->fresh()->login)->toBe(LoginKind::User)
+    expect($request->fresh()->confirmed_by)->not->toBeNull()
+        ->and($person->fresh()->phone)->toBeNull()
         ->and($sheet->fresh()->scan_path)->toBe('paper/stuck.pdf')
-        ->and(AuditEntry::query()->where('action', 'confirm')->count())->toBe(0);
+        ->and(AuditEntry::query()->where('action', 'confirm')->count())->toBe(1);
 });
 
 it('keeps blocks on the addresses the person used, and wipes what ties an address to them', function () {

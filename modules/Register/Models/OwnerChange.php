@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use LogicException;
 use Modules\Core\Models\Concerns\AuditsChanges;
 use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
 
 /**
  * One thing an owner did to the tenancies on their lot, or a resident recorded for themselves (a move-out,
@@ -28,6 +29,7 @@ class OwnerChange extends Model
         'withdrew' => 'Withdrew a stay or a managing agent record',
         'moved_self_out' => 'Recorded their own move-out',
         'declared_stay' => 'Recorded their own stay',
+        'stay_end' => 'Changed when a stay ends',
         'managing_agent' => 'Changed a managing agent',
         'owner_agent' => "Changed an owner's agent",
         'added_agency' => 'Added an agency',
@@ -40,7 +42,7 @@ class OwnerChange extends Model
 
     protected string $auditModule = 'register';
 
-    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    /** Text columns that go into the trail as they are: codes and names of things, each reviewed in AuditColumnsDeclaredTest (#166). */
     protected array $auditSafe = ['kind'];
 
     protected function casts(): array
@@ -62,7 +64,13 @@ class OwnerChange extends Model
         return $change;
     }
 
-    /** The first check stands; a second does nothing, even from a stale copy of the row. Nobody checks their own change (#195). */
+    /**
+     * The first check stands; a second does nothing, even from a stale copy of the row. Nobody checks their own change (#195).
+     *
+     * Checking a stay a resident recorded for themselves confirms it: an officer now vouches for it, so it is
+     * no longer self-declared and counts as a stay the household recorded (#180). A stay withdrawn or ended
+     * before the check is left as it is. A wrong stay is withdrawn on the lot page instead.
+     */
     public function markChecked(Contact $by): void
     {
         if ((int) $this->owner_contact_id === (int) $by->id) {
@@ -71,12 +79,26 @@ class OwnerChange extends Model
         DB::transaction(function () use ($by) {
             $row = self::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
             if ($row->checked_at === null) {
+                if ($row->confirmsStay()) {
+                    $stay = Occupancy::current()->whereKey($row->occupancy_id)->where('self_declared', true)
+                        ->notEndedBy(BendDate::todayString())->lockForUpdate()->first();
+                    if ($stay !== null) {
+                        $stay->self_declared = false;
+                        $stay->save();
+                    }
+                }
                 $row->checked_by = $by->id;
                 $row->checked_at = now();
                 $row->save();
             }
             $this->setRawAttributes($row->getAttributes(), true);
-        });
+        }, 3);
+    }
+
+    /** Whether checking this change confirms a stay the resident recorded for themselves. */
+    public function confirmsStay(): bool
+    {
+        return $this->kind === 'declared_stay' && $this->occupancy_id !== null;
     }
 
     /** @param Builder<self> $query */

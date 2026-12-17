@@ -78,7 +78,7 @@ class StayController extends Controller
             // cannot record the stay twice (#193).
             $household = Household::current()->lockForUpdate()->findOrFail($data['household_id']);
             $already = Occupancy::current()->where('contact_id', $person->id)->where('household_id', $household->id)
-                ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today))
+                ->notEndedBy($today)
                 ->lockForUpdate()->exists();
             if ($already) {
                 throw ValidationException::withMessages(['household_id' => 'You already live or stay at that house.']);

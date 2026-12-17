@@ -119,7 +119,6 @@ class Removals
             AuditTrail::asSystem(function () use ($fresh, $person, $admins) {
                 $this->wipeNow($fresh, $person, $admins);
                 $this->registry->endOnRemoval($person, "Removal request #{$fresh->id}");
-                $this->registry->wipeFiles($person);
             });
             $fresh->now_wiped_at = now();
 
@@ -133,6 +132,26 @@ class Removals
             }
             $r->setRawAttributes($fresh->fresh()->getAttributes(), true);
         });
+
+        // The files go once the confirmation has committed, so no disk work holds the audit trail's head
+        // (CLAUDE.md rule 14, #322). A file that will not go keeps its path and stops here with a message;
+        // core:finish-removals tries again every night.
+        $this->wipeFiles($r);
+    }
+
+    /**
+     * Deletes the files (scans, photos) of a confirmed removal's person, each path cleared through its model
+     * and audited. Run it outside any transaction; it may run again, and wipes only what is still there.
+     * Returns how many files went.
+     */
+    public function wipeFiles(RemovalRequest $r): int
+    {
+        if ($r->confirmed_at === null || ! in_array($r->status, [RemovalRequest::WAITING, RemovalRequest::DONE], true)) {
+            return 0;
+        }
+        $person = Contact::query()->find($r->contact_id);
+
+        return $person === null ? 0 : AuditTrail::asSystem(fn () => $this->registry->wipeFiles($person));
     }
 
     /** Finance Team's statement that every bill of the person is paid or written off in the accounts. */
@@ -181,6 +200,7 @@ class Removals
                 // An organisation stays one, so past periods still treat it as an organisation.
                 $person->organisation_name = $person->isOrganisation() ? 'Removed organisation' : null;
                 $person->email = null;
+                $person->confirmed_email = null;
                 $person->address = null;
                 $person->address_for_service = null;
                 // A typed reason such as "Deceased" or "Duplicate of ..." goes with the names (#165).

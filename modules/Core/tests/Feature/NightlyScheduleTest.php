@@ -43,6 +43,7 @@ it('runs the nightly jobs at their times', function () {
         'core:finish-removals' => '30 1 * * *',
         'queue:prune-failed --hours='.config('bms.failed_jobs_keep_hours') => '45 0 * * *',
         'bms:backup' => '30 4 * * *',
+        'bms:audit-check --record-only' => '50 1 * * *',
     ]);
 });
 

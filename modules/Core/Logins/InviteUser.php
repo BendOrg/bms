@@ -16,7 +16,8 @@ use Modules\Core\Models\Contact;
 
 /**
  * Creates a log-in with a random password, writes the audit entry, and sends
- * the invitation. A failed mail is audited and reported, never thrown.
+ * the invitation. A failed mail is audited and reported, never thrown. A log-in is
+ * given back only at the address its owner last confirmed (#319).
  */
 class InviteUser
 {
@@ -57,6 +58,9 @@ class InviteUser
         if ($user->isOrganisation()) {
             throw new InvalidArgumentException('An organisation contact cannot have a log-in.');
         }
+        if (($refusal = self::notAtConfirmedEmail($user)) !== null) {
+            throw ValidationException::withMessages(['login' => $refusal]);
+        }
         $email = (string) $user->email;
 
         try {
@@ -83,6 +87,22 @@ class InviteUser
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['email' => 'Another log-in already uses '.Str::lower($email).'.']);
         }
+    }
+
+    /**
+     * Why the contact cannot be given a log-in at their email, or null when they can (#319). Someone who once
+     * proved they read an address (confirmed_email) gets a log-in back only there: otherwise a system admin
+     * could end the log-in, change the email to an address of their own and give the log-in back to it.
+     * Once in, the person moves it themselves, or confirms a system admin's move with their password.
+     */
+    public static function notAtConfirmedEmail(Contact $user): ?string
+    {
+        $confirmed = $user->getAttribute('confirmed_email');
+        if (! is_string($confirmed) || $confirmed === Str::lower(trim((string) $user->email))) {
+            return null;
+        }
+
+        return "They last used their log-in at {$confirmed}. Give the log-in back at that address; once they are in, they can move it to a new one.";
     }
 
     /** Sends the invitation now. A failure is audited, never thrown. */

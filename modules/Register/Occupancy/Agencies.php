@@ -176,7 +176,7 @@ class Agencies
         $today = $this->today();
 
         $owners = LotOwner::current()->where('agent_contact_id', $agency->id)
-            ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $today))
+            ->notEndedBy($today)
             ->with(['lot', 'contact'])->orderBy('lot_id')->orderBy('id')->get();
 
         $households = HouseholdAgent::current()->where('agent_contact_id', $agency->id)

@@ -16,6 +16,7 @@ use Modules\Core\Logins\Landing;
 use Modules\Core\Logins\WorkingLogin;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
+use Modules\Core\Security\KnownBrowser;
 use Modules\Core\Security\LoginThrottle;
 use Modules\Core\Security\Turnstile;
 use Modules\Core\Security\TurnstileNotConfigured;
@@ -54,11 +55,20 @@ class LoginController extends Controller
 
         // The log-in's own count, from every address and however the email was written (#156). A paused
         // log-in is refused before its password is checked, and the try still counts against the address.
-        $account = $user instanceof Contact ? LoginThrottle::account($user) : null;
-        if ($account !== null && ($paused = $account->attempt()) !== null) {
-            $throttle->fail();
+        // An email with no log-in is counted alike, so both answer the same (#320). During a pause, a browser
+        // the log-in finished logging in from before still gets its password checked, so nobody else can keep
+        // the owner out by guessing; its tries count against a smaller limit of their own.
+        $account = $user instanceof Contact ? LoginThrottle::account($user) : LoginThrottle::unknownAccount($email);
+        if (($paused = $account->attempt()) !== null) {
+            if ($user instanceof Contact && KnownBrowser::has($request, $user)) {
+                $account = LoginThrottle::knownBrowsers($user);
+                $paused = $account->attempt();
+            }
+            if ($paused !== null) {
+                $throttle->fail();
 
-            throw ValidationException::withMessages(['email' => $paused]);
+                throw ValidationException::withMessages(['email' => $paused]);
+            }
         }
 
         if (! $user instanceof Contact) {
@@ -68,7 +78,7 @@ class LoginController extends Controller
         if (! $user instanceof Contact || ! $provider->validateCredentials($user, $check)) {
             $this->audit->record('core', 'login_failed', 'Failed log-in for {email}.', personal: AuditTrail::emailSlot($email));
             $throttle->fail();
-            $account?->fail();
+            $account->fail();
 
             throw ValidationException::withMessages(['email' => WorkingLogin::FAILED]);
         }
@@ -99,6 +109,7 @@ class LoginController extends Controller
         $request->session()->forget('two_step.pending');
         Auth::login($user);
         $request->session()->regenerate();
+        KnownBrowser::remember($request, $user);
         $this->audit->record('core', 'login', "{$user->auditRef()} logged in.", $user);
 
         return Landing::after($intended);

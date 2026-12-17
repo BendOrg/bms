@@ -34,6 +34,8 @@
             @endunless
         </p>
 
+        <x-workhours::billed-changed :billed="$billed" :lots="$billedLots" :totals="false" />
+
         <x-card tone="leaf" class="max-w-3xl">
             <p class="text-2xl font-bold tabular-nums">@hours($done) of @hours($owed->hours) <span class="text-base font-normal text-bend-soft">hours done</span></p>
             {{-- A native progress bar, drawn with Tailwind only: no style attribute, for the coming CSP (#213). --}}

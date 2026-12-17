@@ -26,8 +26,7 @@ class WhoLivesWhere
 
         $ids = Occupancy::current()
             ->where('contact_id', $person->id)
-            ->where('moved_in', '<=', $day)
-            ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $day))
+            ->livingOn($day)
             ->pluck('household_id');
 
         return Household::current()->whereIn('id', $ids)->orderBy('id')->get();
@@ -41,8 +40,7 @@ class WhoLivesWhere
         return Occupancy::current()
             ->with('contact')
             ->where('household_id', $household->id)
-            ->where('moved_in', '<=', $day)
-            ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $day))
+            ->livingOn($day)
             ->orderBy('id')
             ->get();
     }
@@ -71,8 +69,7 @@ class WhoLivesWhere
 
         return Occupancy::current()
             ->with('contact')
-            ->where('moved_in', '<=', $day)
-            ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $day))
+            ->livingOn($day)
             ->orderBy('id')
             ->get()
             ->groupBy('household_id');

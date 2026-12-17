@@ -37,9 +37,13 @@ class ChainCheck
      * The state of the chain for the audit page (#168): the entries written since the last intact
      * check, on top of that check, or the whole chain when $whole is asked for, when there is no
      * checkpoint, when the checkpoint's entry no longer carries its fingerprint, or while the last
-     * check of the whole chain found a break (so a break found by the nightly check stays on the page
-     * until a check of the whole chain finds the chain intact). An intact result moves the checkpoint
-     * on. `checked` counts the whole chain either way.
+     * check of the whole chain found a break (so a break found by the nightly check, bms:audit-check
+     * --record-only, stays on the page until a check of the whole chain finds the chain intact). An
+     * intact result moves the checkpoint on. `checked` counts the whole chain either way, and `from`
+     * says where the check started, so the result never reads "Chain intact" for entries it did not read.
+     *
+     * A check of the whole chain also lists the wipes without a removal and notes them with its
+     * result, as that list reads every owned slot; the page shows what the last one found.
      */
     public static function current(bool $whole = false): ChainResult
     {
@@ -52,11 +56,11 @@ class ChainCheck
             }
             $since = self::walk($seq + 1);
 
-            return new ChainResult($since->intact, $since->brokenAtSeq, $since->reason, $seq + $since->checked, $since->latestHash);
+            return new ChainResult($since->intact, $since->brokenAtSeq, $since->reason, $seq + $since->checked, $since->latestHash, $seq + 1);
         });
         $isWhole = $result === null;
         $result ??= self::run();
-        ChainCheckpoint::remember($result, $isWhole);
+        ChainCheckpoint::remember($result, $isWhole, $isWhole ? self::wipesLine(self::wipesWithoutRemoval()) : null);
 
         return $result;
     }

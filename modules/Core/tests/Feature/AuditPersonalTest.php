@@ -196,8 +196,10 @@ it('takes a note on a module switch as text (#173)', function () {
     app(ModuleRegistry::class)->switchTo('workhours', false, "Asked by {contact:{$named->id}} from {ip}");
     $entry = AuditEntry::query()->where('module', 'core')->where('action', 'create')->latest('id')->firstOrFail();
 
-    expect($entry->text())->toContain("(contact:{$named->id}) from (ip)")
-        ->and($entry->text())->not->toContain('Hidden Namesake');
+    // The note is now a slot with no owner (#166): it is shown as typed, and its braces are never filled in.
+    expect($entry->text())->toContain("Asked by {contact:{$named->id}} from {ip}")
+        ->and($entry->text())->not->toContain('Hidden Namesake')
+        ->and($entry->text())->not->toContain('127.0.0.1');
 });
 
 it('takes the module filter of the CSV download as text (#173)', function () {

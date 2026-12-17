@@ -110,7 +110,7 @@ it('does not report the wipes of a confirmed removal, and keeps the chain intact
 
     $this->artisan('bms:audit-check')->assertExitCode(0);
     $this->actingAs(Contact::factory()->inGroup('auditors')->create())->get('/audit')->assertOk()
-        ->assertSee('Chain intact')->assertDontSee('wiped without a confirmed removal');
+        ->assertSee('(written since the last check) intact')->assertDontSee('wiped without a confirmed removal');
 });
 
 it('does not report wiped addresses that belong to nobody', function () {

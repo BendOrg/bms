@@ -25,22 +25,20 @@ final class ContactRules
         $today = BendDate::todayString();
 
         return LotOwner::current()->where('contact_id', $contact->id)
-            ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $today))->exists();
+            ->notEndedBy($today)->exists();
     }
 
     /** Why the person cannot become an organisation: a carer link that has not ended, or a stay that has not. */
     private static function organisationProblem(Contact $contact): ?string
     {
         $today = BendDate::todayString();
-        $notEnded = fn (string $column) => fn ($q) => $q->whereNull($column)->orWhere($column, '>', $today);
-
-        $linked = CarerLink::query()->whereNull('withdrawn_at')->where($notEnded('to'))
+        $linked = CarerLink::query()->whereNull('withdrawn_at')->notEndedBy($today)
             ->where(fn ($q) => $q->where('contact_id', $contact->id)->orWhere('carer_contact_id', $contact->id))
             ->exists();
         if ($linked) {
             return 'This contact has a carer or looks after someone, so it cannot be an organisation: end those links first, or add the organisation as a contact of its own.';
         }
-        if (Occupancy::current()->where('contact_id', $contact->id)->where($notEnded('moved_out'))->exists()) {
+        if (Occupancy::current()->where('contact_id', $contact->id)->notEndedBy($today)->exists()) {
             return 'This contact lives on a lot, so it cannot be an organisation: move them out first, or add the organisation as a contact of its own.';
         }
 

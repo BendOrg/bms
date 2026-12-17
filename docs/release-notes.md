@@ -18,8 +18,9 @@ From this release an ability that changes something needs the abilities that sho
 | `remove-personal-data`, `confirm-bills-settled` (Removals) | `view-removals` |
 | `bill-wh-periods`, `keep-doubles` (Mark periods billed, Keep possible doubles) | `view-wh-periods` |
 | `manage-exemptions` (Manage exemptions) | `view-exemptions` |
+| `manage-groups` (Manage community groups) | `view-contacts` (#327) |
 
-The starter groups already hold these together, so a new site and a reset staging site need nothing. A group set up by hand before this release may hold a change ability without what it needs. The check applies only when a tick changes, so such a group keeps its ticks as they are, and its members still cannot open the pages behind the view ability they lack. The contact edit form, the new-owner form and the owner changes page also check `view-contacts`, so a group with `edit-register` but not `view-contacts` loses those pages. Before the release into `main`, a system admin opens each group on the *Access groups* page and, for every pair above, ticks the view ability or unticks the change ability. Over SSH, this query lists the groups that hold a change ability without one of its view abilities (add a pair to the list if a later release declares one):
+The starter groups already hold these together, so a new site and a reset staging site need nothing. A group set up by hand before this release may hold a change ability without what it needs. The check applies only when a tick changes, so such a group keeps its ticks as they are, and its members still cannot open the pages behind the view ability they lack. The contact edit form, the new-owner form and the owner changes page also check `view-contacts`, so a group with `edit-register` but not `view-contacts` loses those pages; so do the community group pages, for a group with `manage-groups` but not `view-contacts` (#327). Before the release into `main`, a system admin opens each group on the *Access groups* page and, for every pair above, ticks the view ability or unticks the change ability. Over SSH, this query lists the groups that hold a change ability without one of its view abilities (add a pair to the list if a later release declares one):
 
 ```sql
 SELECT g.name, a.ability, n.needs
@@ -31,7 +32,8 @@ JOIN (SELECT 'edit-register' ability, 'view-register' needs UNION ALL SELECT 'ed
       UNION ALL SELECT 'draft-policies', 'see-policies' UNION ALL SELECT 'review-policies', 'see-policies'
       UNION ALL SELECT 'manage-group-members', 'view-access-groups' UNION ALL SELECT 'remove-personal-data', 'view-removals'
       UNION ALL SELECT 'confirm-bills-settled', 'view-removals' UNION ALL SELECT 'bill-wh-periods', 'view-wh-periods'
-      UNION ALL SELECT 'keep-doubles', 'view-wh-periods' UNION ALL SELECT 'manage-exemptions', 'view-exemptions') n
+      UNION ALL SELECT 'keep-doubles', 'view-wh-periods' UNION ALL SELECT 'manage-exemptions', 'view-exemptions'
+      UNION ALL SELECT 'manage-groups', 'view-contacts') n
   ON n.ability = a.ability
 WHERE a.withdrawn_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM access_group_abilities b

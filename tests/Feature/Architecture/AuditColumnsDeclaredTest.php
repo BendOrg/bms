@@ -85,3 +85,84 @@ it('gives every withdrawable model the withdrawal columns, and one that is never
     }
     expect($missing)->toBe([], 'These can be withdrawn but their tables have no withdrawal columns');
 });
+
+/**
+ * Every text column declared $auditSafe, and why it holds no typed text about anybody (#166). A safe column
+ * is hashed into the trail as it is and can never be taken out again, so each one is reviewed here: a new
+ * safe text column fails until it is added with its reason. Typed text (a reason, a note, a label, details,
+ * a name someone typed about a person) is personal instead: a slot of auditPersonOwner(), or a slot with
+ * no owner when the record belongs to nobody (docs/decisions.md, 2026-12-17).
+ */
+const REVIEWED_SAFE_TEXT = [
+    'AccessGroup.key' => 'a code',
+    'AccessGroup.name' => 'the name of an access group',
+    'AccessGroup.description' => 'what an access group is for',
+    'AccessGroupAbility.ability' => 'an ability code',
+    'Contact.login' => 'the kind of log-in, a code',
+    'ElectricityAgreement.version' => 'a version code',
+    'Exemption.decision_ref' => 'a reference to a minuted decision',
+    'Group.name' => 'the name of a register group',
+    'Group.current_name_key' => 'the name of a top-level group, folded for the unique key (#193)',
+    'Lot.lot_no' => 'a lot number',
+    'ModuleSwitch.module' => 'a module key',
+    'ModuleSwitch.state' => 'on or off',
+    'OwnerChange.kind' => 'a code',
+    'PaperSheet.ref' => 'the reference written on a paper sheet',
+    'PeriodBillLine.currency' => 'a code',
+    'PeriodBillLine.lot_no' => 'a lot number',
+    'Policy.description' => 'what a policy is about',
+    'Policy.key' => 'a code',
+    'Policy.kind' => 'a code',
+    'Policy.module' => 'a module key',
+    'Policy.signed_by' => 'a code for who signs',
+    'Policy.title' => 'the title of a policy',
+    'PolicyVersion.file_path' => 'a stored file name BMS made',
+    'PolicyVersion.status' => 'a code',
+    'PolicyVersionSetting.setting_key' => 'a setting key',
+    'PolicyVersionSetting.value' => 'a rule value of the organisation',
+    'Project.budget_line_ref' => 'a budget line code',
+    'Project.name' => 'the name of a project',
+    'RemovalRequest.asked_how' => 'a code',
+    'RemovalRequest.status' => 'a code',
+    'Task.scope' => 'a code',
+    'CurrencyChoice.currency' => 'a code',
+];
+
+/** Columns that hold typed text by their name, and are never safe. */
+const NEVER_SAFE_TEXT = '/(^|_)(reason|reasons|note|notes|details|label|comment|comments)$/';
+
+it('declares a text column safe only when it is a reviewed exception, and typed text never', function () {
+    $unreviewed = [];
+    $typed = [];
+    $stale = REVIEWED_SAFE_TEXT;
+    foreach (auditedModels() as $model) {
+        $text = DB::table('information_schema.columns')
+            ->where('table_schema', DB::raw('database()'))->where('table_name', $model->getTable())
+            ->whereIn('data_type', ['char', 'varchar', 'tinytext', 'text', 'mediumtext', 'longtext', 'json'])
+            ->pluck('column_name')->all();
+        foreach (array_intersect(auditList($model, 'auditSafe'), $text) as $column) {
+            $name = class_basename($model).'.'.$column;
+            unset($stale[$name]);
+            if (preg_match(NEVER_SAFE_TEXT, $column) === 1) {
+                $typed[] = $name;
+            } elseif (! array_key_exists($name, REVIEWED_SAFE_TEXT)) {
+                $unreviewed[] = $name;
+            }
+        }
+    }
+
+    expect($typed)->toBe([], 'Typed text is personal: a slot of auditPersonOwner(), or of nobody')
+        ->and($unreviewed)->toBe([], 'A safe text column is hashed in clear for ever: review it and add it to REVIEWED_SAFE_TEXT, or declare it personal')
+        ->and(array_keys($stale))->toBe([], 'These are no longer safe text columns: take them off REVIEWED_SAFE_TEXT');
+});
+
+it('keeps every withdrawal reason out of the trail in clear', function () {
+    $clear = [];
+    foreach (auditedModels() as $model) {
+        if (Schema::hasColumn($model->getTable(), 'withdrawal_reason') && ! in_array('withdrawal_reason', auditList($model, 'auditPersonal'), true)) {
+            $clear[] = class_basename($model);
+        }
+    }
+
+    expect($clear)->toBe([], 'withdraw() keeps the reason in a slot; declare withdrawal_reason personal so updates agree (#165)');
+});

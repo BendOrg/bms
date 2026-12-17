@@ -13,7 +13,7 @@ use Modules\Core\Models\Contact;
  * Only seed data, seeders, bms:first-login, the starter ticks and test factories know these keys;
  * application code never names a group.
  * Once made, a group belongs to the people who run it: its name, ticks and members may change, but a
- * read-only group (the auditors') never takes an ability that changes things (#158).
+ * read-only group (the auditors') never takes an ability that changes things, nor a system admin (#158).
  */
 final class StarterGroups
 {
@@ -81,11 +81,19 @@ final class StarterGroups
         return $groups;
     }
 
-    /** Makes the group and its ticks if it is not there yet; one already there is left as it is. */
+    /**
+     * Makes the group and its ticks if it is not there yet; one already there is left as it is, except that a
+     * group meant to only read and made before the read-only flag is marked read-only (#158), or the call stops
+     * with the reason it cannot be.
+     */
     public static function ensure(string $key, ?Contact $by = null): AccessGroup
     {
         $existing = AccessGroup::query()->where('key', $key)->first();
         if ($existing !== null) {
+            if (in_array($key, self::READ_ONLY, true) && ! $existing->read_only && $existing->getAttribute('withdrawn_at') === null) {
+                $existing->markReadOnly($by);
+            }
+
             return $existing;
         }
 

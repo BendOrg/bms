@@ -1,6 +1,7 @@
 <?php
 
 use Modules\Core\Access\AbilityRegistry;
+use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
@@ -70,4 +71,42 @@ it('keeps a member of a read-only group out of every group that changes things, 
 
     // Nor may that shared group later be given a changing ability.
     expect(fn () => $reader->tick('edit-register', $this->admin))->toThrow(DomainException::class);
+});
+
+it('never puts a system admin into a read-only group, on the page or in the model (#158)', function () {
+    $other = Contact::factory()->systemAdmin()->inNoGroup()->create();
+
+    expect(fn () => readOnlyGroup()->addMember($other, $this->admin))->toThrow(DomainException::class, 'system admin');
+    // Not even themselves: a system admin passes every ability check, so the group would no longer only read.
+    $this->actingAs($this->admin)->post('/access-groups/'.readOnlyGroup()->key.'/members', ['contact_id' => $other->id])
+        ->assertSessionHasErrors('contact_id');
+    expect(readOnlyGroup()->members()->where('contact_id', $other->id)->exists())->toBeFalse();
+});
+
+it('never makes a member of a read-only group a system admin (#158)', function () {
+    $auditor = Contact::factory()->inNoGroup()->create(['email' => 'reader@example.test']);
+    readOnlyGroup()->addMember($auditor, $this->admin);
+    $message = "{$auditor->name} is in ".readOnlyGroup()->name.', which only reads, so they cannot be a system admin.';
+
+    $this->actingAs($this->admin)->post("/contacts/{$auditor->id}/login", ['login' => 'system_admin'])
+        ->assertSessionHasErrors(['login' => $message]);
+    $this->post("/contacts/{$auditor->id}/login", ['login' => 'system_admin'], ['HX-Request' => 'true'])->assertOk()->assertSee($message);
+    expect($auditor->fresh()->isSystemAdmin())->toBeFalse();
+
+    // Nor from the server, nor by saving the model.
+    $this->artisan('bms:make-system-admin', ['email' => 'reader@example.test'])->expectsOutputToContain('only reads')->assertFailed();
+    $fresh = $auditor->fresh();
+    $fresh->login = LoginKind::SystemAdmin;
+    expect(fn () => $fresh->save())->toThrow(DomainException::class);
+    expect($auditor->fresh()->isSystemAdmin())->toBeFalse();
+});
+
+it('never gives a new log-in as system admin in a read-only group (#158)', function () {
+    $person = Contact::factory()->withoutLogin()->create(['email' => 'new-reader@example.test']);
+
+    $this->actingAs($this->admin)->post("/contacts/{$person->id}/login", ['login' => 'system_admin', 'groups' => [readOnlyGroup()->key]])
+        ->assertSessionHasErrors('login');
+
+    expect($person->fresh()->hasLogin())->toBeFalse()
+        ->and(readOnlyGroup()->members()->where('contact_id', $person->id)->exists())->toBeFalse();
 });

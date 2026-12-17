@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\DB;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Audit\ChainCheck;
 use Modules\Core\Audit\ChainCheckpoint;
+use Modules\Core\Audit\PersonalText;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 
@@ -57,14 +58,50 @@ it('finds a change to an entry written since the checkpoint', function () {
     expect(ChainCheckpoint::get()['seq'])->toBe($entry->seq - 1);
 });
 
-it('leaves an older change to the check of the whole chain, on the page and nightly', function () {
+// The page checks only the entries since the checkpoint, and says so: it never reads "Chain intact" for
+// entries it did not check (#168). An older change is found by the check of the whole chain.
+it('says the page checked only the entries since the last check, and leaves an older change to the whole check', function () {
+    $old = AuditTrail::record('core', 'test', 'One');
+    AuditTrail::record('core', 'test', 'Two');
+    ChainCheck::current();
+    DB::table('audit_entries')->where('seq', $old->seq)->update(['summary' => 'Changed']);
+    $count = AuditEntry::query()->count();
+
+    $this->get('/audit')->assertOk()->assertDontSee('Chain intact', false)
+        ->assertSee("No entries written since the last check ({$count} entries in all, latest fingerprint", false);
+    AuditTrail::record('core', 'test', 'Three');
+    $this->get('/audit')->assertOk()->assertDontSee('Chain intact', false)
+        ->assertSee('Entries '.($count + 1).' to '.($count + 1).' (written since the last check) intact', false);
+    $this->artisan('bms:audit-check')->expectsOutputToContain("Chain broken at entry {$old->seq}")->assertExitCode(1);
+});
+
+it('checks the whole chain every night, notes what it found for the page, and fails only when it cannot run', function () {
     $old = AuditTrail::record('core', 'test', 'One');
     AuditTrail::record('core', 'test', 'Two');
     ChainCheck::current();
     DB::table('audit_entries')->where('seq', $old->seq)->update(['summary' => 'Changed']);
 
-    $this->get('/audit')->assertOk()->assertSee('Chain intact', false);
-    $this->artisan('bms:audit-check')->expectsOutputToContain("Chain broken at entry {$old->seq}")->assertExitCode(1);
+    // No mail for a break (docs/decisions.md, #55): the page shows it, and checks the whole chain while it stands.
+    $this->artisan('bms:audit-check --record-only')->expectsOutputToContain("Chain broken at entry {$old->seq}")->assertExitCode(0);
+
+    expect(ChainCheckpoint::whole())->toMatchArray(['intact' => false]);
+    $this->get('/audit')->assertOk()->assertSee("Chain broken at entry {$old->seq}: ", false);
+});
+
+it('lists wipes without a removal from the check of the whole chain only, not on every view', function () {
+    $person = Contact::factory()->create();
+    AuditTrail::record('core', 'test', "{$person->auditRef()} did something.");
+    ChainCheck::current(whole: true);
+    PersonalText::wipe($person->id);
+
+    DB::enableQueryLog();
+    $this->get('/audit')->assertOk()->assertDontSee('wiped without a confirmed removal', false);
+    $joins = collect(DB::getQueryLog())->filter(fn ($q) => str_contains($q['query'], 'from `audit_personal` inner join'));
+    DB::disableQueryLog();
+    expect($joins)->toBeEmpty();
+
+    $this->artisan('bms:audit-check --record-only')->expectsOutputToContain('wiped without a confirmed removal')->assertExitCode(0);
+    $this->get('/audit')->assertOk()->assertSee('wiped without a confirmed removal', false);
 });
 
 it('keeps showing a break the check of the whole chain found, and checks the whole chain while it stands', function () {

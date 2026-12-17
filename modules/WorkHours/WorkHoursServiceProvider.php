@@ -16,6 +16,7 @@ use Modules\Core\Pages\StopPages;
 use Modules\Core\Policies\PolicyDefinition;
 use Modules\Core\Privacy\PersonalData;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Register\Api\GroupWithdrawalChecks;
 use Modules\Register\Occupancy\MoveInChecks;
 use Modules\WorkHours\Access\WorkHoursAbilities;
 use Modules\WorkHours\Console\MintPeriods;
@@ -134,8 +135,8 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
 
     protected function bootModule(): void
     {
-        // Work hours' parts of the register's pages, and its check before a move-in.
-        RegisterPages::register($this->app->make(PageSlots::class), $this->app->make(MoveInChecks::class));
+        // Work hours' parts of the register's pages, its check before a move-in, and before a group is withdrawn.
+        RegisterPages::register($this->app->make(PageSlots::class), $this->app->make(MoveInChecks::class), $this->app->make(GroupWithdrawalChecks::class));
 
         $menu = $this->app->make(Menu::class);
         $menu->fold(self::KEY, 'Work hours', 50);

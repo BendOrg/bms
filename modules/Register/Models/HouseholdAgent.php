@@ -22,8 +22,8 @@ class HouseholdAgent extends Model
 
     protected string $auditModule = 'register';
 
-    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
-    protected array $auditSafe = ['withdrawal_reason'];
+    /** Typed text about the managing agent, kept in slots of theirs and wiped with them (#166). */
+    protected array $auditPersonal = ['withdrawal_reason'];
 
     protected function casts(): array
     {
@@ -53,5 +53,13 @@ class HouseholdAgent extends Model
     public function agency(): BelongsTo
     {
         return $this->belongsTo(Contact::class, 'agent_contact_id');
+    }
+
+    /** A reason typed about the agency belongs to it, so it is wiped if the agent is ever removed (#166). */
+    public function auditPersonOwner(): ?int
+    {
+        $id = $this->getAttributes()['agent_contact_id'] ?? null;
+
+        return $id === null ? null : (int) $id;
     }
 }

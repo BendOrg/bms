@@ -25,10 +25,7 @@ class BoardJob extends Model
     protected string $auditModule = 'workhours';
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
-    protected array $auditPersonal = ['claim_photo_path', 'check_note', 'withdrawal_reason'];
-
-    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
-    protected array $auditSafe = ['details'];
+    protected array $auditPersonal = ['claim_photo_path', 'check_note', 'details', 'withdrawal_reason'];
 
     /** Set while the files are wiped on a removal, so the entry says why the path went. */
     public bool $removedWithPersonalData = false;

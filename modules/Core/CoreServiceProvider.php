@@ -2,6 +2,7 @@
 
 namespace Modules\Core;
 
+use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -37,6 +38,7 @@ use Modules\Core\Console\UnheldAbilities;
 use Modules\Core\Contacts\CarerLinks;
 use Modules\Core\Contacts\NoCarerLinks;
 use Modules\Core\Http\Controllers\CspReportController;
+use Modules\Core\Http\Middleware\EndOldSessions;
 use Modules\Core\Http\Middleware\EnsureActive;
 use Modules\Core\Http\Middleware\LeavingUserLimits;
 use Modules\Core\Http\Middleware\ModuleOn;
@@ -61,7 +63,6 @@ use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Privacy\CorePersonalData;
 use Modules\Core\Privacy\PersonalData;
 use Modules\Core\Privacy\PersonalDataRegistry;
-use Modules\Core\Schema\BlueprintMacros;
 use Modules\Core\Security\IpGuard;
 use Modules\Core\Security\SecurityConfig;
 use Modules\Core\Security\TurnstileNotConfigured;
@@ -95,8 +96,6 @@ class CoreServiceProvider extends ModuleServiceProvider
 
     protected function registerModule(): void
     {
-        // $table->actor() and $table->withdrawable() for every module's migrations (#176).
-        BlueprintMacros::register();
         $this->app->singleton(AbilityRegistry::class);
         // One per request or job: it remembers each contact's abilities (#147).
         $this->app->scoped(Access::class);
@@ -166,6 +165,9 @@ class CoreServiceProvider extends ModuleServiceProvider
     {
         NightlyJobs::add($schedule, self::KEY, 'queue:prune-failed --hours='.config('bms.failed_jobs_keep_hours'), '00:45');
         NightlyJobs::add($schedule, self::KEY, 'core:finish-removals', '01:30');
+        // Checks the whole chain, so the audit page, which checks only the entries since, rests on a recent
+        // check of every entry (#168). How often is not a rule of the organisation, so it is in config.
+        NightlyJobs::add($schedule, self::KEY, 'bms:audit-check --record-only', (string) config('bms.audit_check_at'));
         NightlyJobs::add($schedule, self::KEY, 'bms:backup', '04:30');
         // Sends the queued mails (the forgot mail, the work-hours mails) every minute. It mails nobody on
         // failure: a mail it cannot send stays in failed_jobs.
@@ -181,6 +183,12 @@ class CoreServiceProvider extends ModuleServiceProvider
 
         // A version read inside a transaction that then rolled back may never have been saved.
         Event::listen(TransactionRolledBack::class, fn () => PolicySettings::forget());
+        // Each log-in starts its session's absolute count (#154).
+        Event::listen(Login::class, function () {
+            if (request()->hasSession()) {
+                request()->session()->put(EndOldSessions::STARTED, now()->getTimestamp());
+            }
+        });
 
         // The one central check. A switched-off module refuses its abilities and object rules to everyone;
         // an object rule then runs its own Gate::define, for system admins too; a tickable ability is
@@ -220,6 +228,7 @@ class CoreServiceProvider extends ModuleServiceProvider
         $kernel = $this->app->make(HttpKernel::class);
         $kernel->prependMiddlewareToGroup('web', SecurityHeaders::class);
         $kernel->appendMiddlewareToGroup('web', EnsureActive::class);
+        $kernel->appendMiddlewareToGroup('web', EndOldSessions::class);
         $kernel->appendMiddlewareToGroup('web', RequireTwoStep::class);
         $kernel->appendMiddlewareToGroup('web', LeavingUserLimits::class);
 

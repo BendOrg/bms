@@ -67,7 +67,8 @@ it('moves the log-in only once the new address opens its link, and tells the old
     expect($me->fresh()->email)->toBe('mine@example.test');
 
     $this->post("/me/email/{$token}")->assertRedirect('/me');
-    expect($me->fresh()->email)->toBe('moved@example.test');
+    // The new address opened its link, so a log-in may be given back there (#319).
+    expect($me->fresh()->email)->toBe('moved@example.test')->and($me->fresh()->confirmed_email)->toBe('moved@example.test');
     Mail::assertSent(LoginEmailChanged::class, fn ($m) => $m->hasTo('mine@example.test') && $m->newEmail === 'moved@example.test');
 
     // The link works once.

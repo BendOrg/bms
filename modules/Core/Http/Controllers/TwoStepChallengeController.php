@@ -17,6 +17,7 @@ use Modules\Core\Mail\RecoveryCodeUsed;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Pages\Format;
+use Modules\Core\Security\KnownBrowser;
 use Modules\Core\Security\LoginThrottle;
 use Modules\Core\Security\SecurityConfig;
 use Modules\Core\Support\BendDate;
@@ -97,6 +98,7 @@ class TwoStepChallengeController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
         $request->session()->put(RequireTwoStep::VERIFIED, $login->getKey());
+        KnownBrowser::remember($request, $user);
         $how = $useRecovery ? 'with a recovery code' : 'with two-step log-in';
         AuditTrail::record('core', 'login', "{$user->auditRef()} logged in {$how}.", $user);
         if ($useRecovery) {

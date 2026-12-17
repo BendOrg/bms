@@ -21,7 +21,6 @@ uses(TestCase::class);
 const CHANGE_ABILITIES_WITHOUT_A_VIEW = [
     'manage-ip-blocks' => 'its own page, the blocked addresses, which nothing else shows',
     'edit-my-details' => 'one\'s own My details page, which needs no ability',
-    'manage-groups' => 'its own pages, the community groups, which nothing else shows',
     'manage-own-tenancies' => 'one\'s own lot, which see-lot opens to its owner',
     'record-own-move-out' => 'one\'s own home on My details',
     'record-own-hours' => 'one\'s own hours on the record page',

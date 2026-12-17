@@ -2,6 +2,7 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
+use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\SettingRegistry;
 use Modules\Register\Contacts\Connection;
@@ -176,4 +177,33 @@ it('lets an owner of the lot still see it beside a stay of their own', function 
     $this->actingAs($owner)->post('/me/stays', ['household_id' => $this->household->id, 'role' => 'visitor', 'expected_until' => '2027-02-01'])->assertSessionHasNoErrors();
 
     expect(app(WhoLivesWhere::class)->visibleLotIds($owner))->toBe([$this->lot->id]);
+});
+
+it('confirms a stay you recorded yourself when another officer marks it checked, and it then opens the lot page', function () {
+    stStayMonths();
+    $me = stResident();
+    $this->actingAs($me)->post('/me/stays', ['household_id' => $this->household->id, 'role' => 'house_sitter', 'expected_until' => '2027-03-01'])->assertSessionHasNoErrors();
+    $change = OwnerChange::sole();
+
+    $officer = Contact::factory()->inGroup('admin-team')->create(['details_confirmed_at' => now()]);
+    $this->actingAs($officer)->get('/owner-changes')->assertOk()->assertSee('Confirm the stay');
+    $this->post("/owner-changes/{$change->id}/checked")->assertRedirect('/owner-changes');
+
+    expect(Occupancy::sole()->self_declared)->toBeFalse()
+        ->and($change->fresh()->checked_at)->not->toBeNull()
+        ->and(app(WhoLivesWhere::class)->visibleLotIds($me))->toBe([$this->lot->id]);
+    expect(AuditEntry::query()->where('subject_type', Occupancy::sole()->getMorphClass())->where('subject_id', Occupancy::sole()->id)->where('action', 'update')->exists())->toBeTrue();
+});
+
+it('confirms nothing when the declared stay was withdrawn before it was checked', function () {
+    stStayMonths();
+    $me = stResident();
+    $this->actingAs($me)->post('/me/stays', ['household_id' => $this->household->id, 'role' => 'visitor', 'expected_until' => '2027-03-01'])->assertSessionHasNoErrors();
+    Occupancy::sole()->withdraw('Not staying there');
+
+    $officer = Contact::factory()->inGroup('admin-team')->create(['details_confirmed_at' => now()]);
+    $this->actingAs($officer)->post('/owner-changes/'.OwnerChange::sole()->id.'/checked')->assertRedirect('/owner-changes');
+
+    expect(Occupancy::sole()->self_declared)->toBeTrue()
+        ->and(OwnerChange::sole()->checked_at)->not->toBeNull();
 });

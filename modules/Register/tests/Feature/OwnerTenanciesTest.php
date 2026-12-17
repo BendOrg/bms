@@ -151,7 +151,7 @@ it('refuses a posted owner role', function () {
     $this->actingAs($this->owner);
 
     otStore(['email' => 'boss@example.test', 'first_name' => 'Bo', 'last_name' => 'Ss', 'role' => 'owner'])
-        ->assertOk()->assertSee('Choose how they will live here.');
+        ->assertOk()->assertSee('Choose how they live here.');
 
     expect(Occupancy::query()->exists())->toBeFalse();
 });
@@ -384,8 +384,9 @@ it('stops the eleventh look-up of the day', function () {
     $this->followingRedirects()->post("/my-lots/{$this->lot->id}/tenants/lookup", ['email' => 'n11@example.test'])
         ->assertOk()->assertSee(OT_TOO_MANY)->assertDontSee('name="first_name"', false);
 
-    // The next day starts afresh.
+    // The next day starts afresh, with a new log-in: a session ends after session_absolute_hours (#154).
     $this->travel(1)->days();
+    $this->actingAs($this->owner);
     $this->post("/my-lots/{$this->lot->id}/tenants/lookup", ['email' => 'n12@example.test'])->assertOk()->assertSee('name="first_name"', false);
 });
 
@@ -714,4 +715,32 @@ it('shows the field when the latest record is a "none", and refuses a same-date 
     otStore(['email' => 'sam@example.test', 'first_name' => 'Sam', 'last_name' => 'Tenant', 'household_agency' => (string) otAgency('New Realty')->id])
         ->assertOk()->assertSee('This household already has a managing agent. Change it on the lot page.');
     expect(otKinds())->not->toContain('refused')->and(Contact::query()->where('email', 'sam@example.test')->exists())->toBeFalse();
+});
+
+it('refuses an owner a move-out dated before they became owner, and leaves earlier ones to the officers (#183)', function () {
+    $newOwner = Contact::factory()->inGroup('residents')->create();
+    otOwns($newOwner, $this->lot, ['owned_from' => '2026-06-01']);
+    $tenant = otStay(['contact_id' => Contact::factory()->create()->id, 'moved_in' => '2020-03-01']);
+    $this->actingAs($newOwner);
+
+    $this->post("/my-lots/{$this->lot->id}/stays/{$tenant->id}/move-out", ['moved_out' => '2021-01-01'])
+        ->assertSessionHasErrors(['moved_out' => 'The moving-out date cannot be before you became owner of this lot (1 Jun 2026). Ask whoever keeps the register to record an earlier move.']);
+    expect($tenant->fresh()->moved_out)->toBeNull()->and(FinalAccount::count())->toBe(0);
+
+    $this->post("/my-lots/{$this->lot->id}/stays/{$tenant->id}/move-out", ['moved_out' => '2026-06-01'])->assertSessionHasNoErrors();
+    expect($tenant->fresh()->moved_out->toDateString())->toBe('2026-06-01');
+});
+
+it('refuses an owner a managing agent record from before they became owner (#183)', function () {
+    $newOwner = Contact::factory()->inGroup('residents')->create();
+    otOwns($newOwner, $this->lot, ['owned_from' => '2026-06-01']);
+    $this->actingAs($newOwner);
+    $url = "/my-lots/{$this->lot->id}/households/{$this->household->id}/managing-agent";
+
+    $this->post($url, ['agency' => (string) otAgency('Bellingen Realty')->id, 'applies_from' => '2025-01-01'])
+        ->assertSessionHasErrors(['applies_from' => 'The date cannot be before you became owner of this lot (1 Jun 2026). Ask whoever keeps the register to record an earlier one.']);
+    expect($this->household->agents()->count())->toBe(0);
+
+    $this->post($url, ['agency' => (string) otAgency('Bellingen Realty')->id, 'applies_from' => '2026-06-01'])->assertSessionHasNoErrors();
+    expect($this->household->agents()->count())->toBe(1);
 });

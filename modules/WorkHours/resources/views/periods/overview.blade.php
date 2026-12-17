@@ -30,6 +30,8 @@
         <x-print-button />
     </p>
 
+    <x-workhours::billed-changed :billed="$billed" />
+
     @unless ($billingOn)
         <x-help class="mb-4 max-w-3xl">Billing is switched off, so no amounts are shown and there is no shortfall list.</x-help>
     @endunless
