@@ -5,6 +5,7 @@ use Illuminate\Mail\Mailable;
 use Modules\Core\Mail\ConfirmLoginEmail;
 use Modules\Core\Mail\Invitation;
 use Modules\Core\Mail\LoginEmailChanged;
+use Modules\Core\Mail\LoginEmailNowHere;
 use Modules\Core\Mail\LoginPaused;
 use Modules\Core\Mail\NightlyJobFailed;
 use Modules\Core\Mail\PasswordLink;
@@ -27,6 +28,8 @@ function mlCoreMails(): array
         'confirm' => new ConfirmLoginEmail('Ann Made-up', 'https://bms.example.test/x', 2),
         'invitation' => new Invitation('Ann Made-up', 'Sam Secretary', 'https://bms.example.test/login'),
         'changed' => new LoginEmailChanged('Ann Made-up', 'new@example.test'),
+        'changed-by-admin' => new LoginEmailChanged('Ann Made-up', 'new@example.test', byAdmin: true),
+        'now-here' => new LoginEmailNowHere('Ann Made-up'),
         'paused' => new LoginPaused(15),
         'nightly' => new NightlyJobFailed('bms:backup', 'testing', '2027-01-20 02:00'),
         'link' => new PasswordLink('Ann Made-up', 'https://bms.example.test/p', 24),

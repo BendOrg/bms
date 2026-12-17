@@ -11,8 +11,14 @@
             @csrf
             @method('PATCH')
             @include('register::contacts._fields', ['contact' => $contact])
-            @if ($contact->hasLogin())
-                <x-help>The email is also their log-in. A system admin can change it here only until they have set a password; the old address gets a notice. A system admin changes the log-in on their page.</x-help>
+            {{-- Ruling G3 and #313: who may move the log-in email here. --}}
+            @if ($emailMove === 'invitation')
+                <x-help>The email is also their log-in. A system admin can change it here until they have set a password; the old address gets a notice. A system admin changes the log-in on their page.</x-help>
+            @elseif ($emailMove === 'admin')
+                <x-help>The email is also their log-in, and they have set a password. If you change it, give a reason: the change counts at once, both the old and the new address get a notice, and they are logged out everywhere. Their password stays the same.</x-help>
+                <x-field label="Reason for changing their log-in email (only if you change it)" name="email_reason" maxlength="200" full autocomplete="off" />
+            @elseif ($emailRefusal !== null)
+                <x-help>{{ $emailRefusal }}</x-help>
             @endif
             {{-- An organisation joins no group; one it is still in shows, so it can be unticked. --}}
             @if (! $contact->isOrganisation() || $memberOf !== [])
