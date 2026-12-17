@@ -78,14 +78,6 @@ it('refuses an item in a fold-out nobody declared', function () {
         ->toThrow(InvalidArgumentException::class, 'no-such-fold');
 });
 
-/**
- * Routes of a switchable module that answer while it is off, on purpose, as "METHOD uri" => why.
- */
-const SEAMS_ROUTES_OPEN_WHEN_OFF = [
-    // The register's move-in form asks it on every change of role or date; while work hours is off it answers an empty help.
-    'GET|HEAD register/role-help' => 'Register\'s move-in form asks it whatever is switched on',
-];
-
 it('keeps every route of a switchable module behind its switch', function () {
     $modules = app(ModuleRegistry::class)->switchable();
     expect($modules)->not->toBeEmpty();
@@ -106,7 +98,7 @@ it('keeps every route of a switchable module behind its switch', function () {
             }
             $checked++;
             $name = implode('|', $route->methods()).' '.$route->uri();
-            if (! in_array("module:{$key}", $route->gatherMiddleware(), true) && ! isset(SEAMS_ROUTES_OPEN_WHEN_OFF[$name])) {
+            if (! in_array("module:{$key}", $route->gatherMiddleware(), true)) {
                 $missing[] = $name;
             }
         }

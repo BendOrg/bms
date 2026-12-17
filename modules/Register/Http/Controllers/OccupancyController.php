@@ -31,7 +31,8 @@ class OccupancyController extends Controller
 
         // After a refused save the form comes back with what was sent: show the help for that role and date.
         $role = array_key_exists((string) old('role'), Occupancy::ROLES) ? old('role') : 'tenant';
-        $settingError = $this->moves->settingErrorFor($this->day(old('moved_in'))->toDateString());
+        $movedIn = $this->day(old('moved_in'));
+        $settingError = $this->moves->settingErrorFor($movedIn->toDateString());
 
         return view('register::occupancies.move-in', [
             'household' => $household,
@@ -40,9 +41,31 @@ class OccupancyController extends Controller
             'hasAgreement' => $household->agreementInForce() !== null,
             'settingError' => $settingError,
             'selectedRole' => $role,
+            'movedInDay' => $movedIn,
             'agencies' => app(Agencies::class)->list(),
             'today' => $today,
             'latest' => $this->latestMoveIn(),
+        ]);
+    }
+
+    /**
+     * The help beside the role on the move-in form, again for the role and date being typed (htmx, #130): what
+     * the modules add to the page slot register.move-in.role, or why a move-in on that day cannot go ahead.
+     * Anyone logged in may ask; it tells nothing about a person.
+     */
+    public function roleHelp(Request $request): View
+    {
+        $role = (string) $request->query('role');
+        abort_unless(array_key_exists($role, Occupancy::ROLES), 422, 'Unknown role.');
+        // The help follows the move-in date being typed; with no date yet it is today's.
+        $movedIn = trim((string) $request->query('moved_in'));
+        abort_unless($movedIn === '' || $this->moves->isDate($movedIn), 422, 'Give the moving-in date as year-month-day.');
+        $day = $this->day($movedIn);
+
+        return view('register::occupancies._role-help', [
+            'role' => $role,
+            'movedInDay' => $day,
+            'problem' => $this->moves->settingErrorFor($day->toDateString()),
         ]);
     }
 

@@ -43,9 +43,7 @@ const REGISTER_OPEN = ['Modules\Register\Models\Group'];
 /** Other modules' uses of Register outside its Api today, as "file -> class". */
 const REGISTER_EXCEPTIONS = [
     // #132: the move-in checks move into Register's Api, and the move-in slot hands over the day.
-    'modules/WorkHours/Http/Controllers/RoleHelpController.php -> Modules\\Register\\Occupancy\\Moves',
     'modules/WorkHours/Register/RegisterPages.php -> Modules\\Register\\Occupancy\\MoveInChecks',
-    'modules/WorkHours/Register/RegisterPages.php -> Modules\\Register\\Occupancy\\Moves',
     'modules/WorkHours/WorkHoursServiceProvider.php -> Modules\\Register\\Occupancy\\MoveInChecks',
 ];
 
@@ -154,11 +152,7 @@ function tableArguments(string $file): array
  * Names in strings that break the layers today, as "file -> text". Migrations are left out: they are frozen once
  * released, and Core's take-over migration builds every older table.
  */
-const STRING_NAME_EXCEPTIONS = [
-    // #130: Work hours' table and route named by Register.
-    'modules/Register/Privacy/RegisterPersonalData.php -> currency_choices',
-    'modules/Register/resources/views/occupancies/move-in.blade.php -> wh.role-help',
-];
+const STRING_NAME_EXCEPTIONS = [];
 
 it('names no route, view, setting or table of a module above it in a string', function () {
     $found = [];

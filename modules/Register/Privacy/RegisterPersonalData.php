@@ -21,7 +21,7 @@ class RegisterPersonalData extends BasePersonalData
     /** Tables that record who withdrew a row. */
     private const WITHDRAWABLE = [
         'groups', 'group_memberships', 'lots', 'lot_owners', 'households', 'occupancies',
-        'electricity_agreements', 'final_accounts', 'carer_links', 'household_agents', 'currency_choices', 'policy_signatures',
+        'electricity_agreements', 'final_accounts', 'carer_links', 'household_agents', 'policy_signatures',
     ];
 
     public function module(): string

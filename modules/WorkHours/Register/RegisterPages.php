@@ -13,7 +13,6 @@ use Modules\Register\Api\GroupWithdrawalChecks;
 use Modules\Register\Api\RegisterReader;
 use Modules\Register\Models\Group;
 use Modules\Register\Occupancy\MoveInChecks;
-use Modules\Register\Occupancy\Moves;
 use Modules\WorkHours\Http\Controllers\CurrencyChoiceController;
 use Modules\WorkHours\Models\CurrencyChoice;
 use Modules\WorkHours\Models\Project;
@@ -92,18 +91,18 @@ final class RegisterPages
             }
         });
 
-        // The move-in forms. Context: role (or roles) and movedIn as typed. The help follows the date; the
-        // form's own setting message covers a missing setting.
+        // The move-in forms. Context: role (or roles) and movedIn, the Bend local moving-in day. The help follows
+        // the date; the form's own setting message (from MoveInChecks) covers a missing setting.
         $slots->add('register.move-in.role', 'workhours', 'workhours::register.role-help', function (array $c): ?array {
             try {
-                return ['text' => RoleHelp::for($c['role'], self::moveInDay($c['movedIn'])), 'missing' => false];
+                return ['text' => RoleHelp::for($c['role'], RoleHelp::dayFor($c['movedIn']))];
             } catch (MissingPolicySetting) {
                 return null;
             }
         });
         $slots->add('register.owner-move-in.roles', 'workhours', 'workhours::register.owner-move-in-roles', function (array $c): ?array {
             try {
-                $day = self::moveInDay($c['movedIn']);
+                $day = RoleHelp::dayFor($c['movedIn']);
                 $help = [];
                 foreach ($c['roles'] as $role) {
                     $help[$role] = RoleHelp::for($role, $day);
@@ -122,10 +121,5 @@ final class RegisterPages
         assert($user instanceof Contact);
 
         return $user;
-    }
-
-    private static function moveInDay(?string $movedIn): CarbonInterface
-    {
-        return RoleHelp::dayFor(app(Moves::class)->day($movedIn));
     }
 }
