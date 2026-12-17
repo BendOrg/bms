@@ -60,7 +60,6 @@ use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Privacy\CorePersonalData;
 use Modules\Core\Privacy\PersonalData;
 use Modules\Core\Privacy\PersonalDataRegistry;
-use Modules\Core\Schema\BlueprintMacros;
 use Modules\Core\Security\IpGuard;
 use Modules\Core\Security\SecurityConfig;
 use Modules\Core\Security\TurnstileNotConfigured;
@@ -94,8 +93,6 @@ class CoreServiceProvider extends ModuleServiceProvider
 
     protected function registerModule(): void
     {
-        // $table->actor() and $table->withdrawable() for every module's migrations (#176).
-        BlueprintMacros::register();
         $this->app->singleton(AbilityRegistry::class);
         // One per request or job: it remembers each contact's abilities (#147).
         $this->app->scoped(Access::class);
@@ -165,6 +162,9 @@ class CoreServiceProvider extends ModuleServiceProvider
     {
         NightlyJobs::add($schedule, self::KEY, 'queue:prune-failed --hours='.config('bms.failed_jobs_keep_hours'), '00:45');
         NightlyJobs::add($schedule, self::KEY, 'core:finish-removals', '01:30');
+        // Checks the whole chain, so the audit page, which checks only the entries since, rests on a recent
+        // check of every entry (#168). How often is not a rule of the organisation, so it is in config.
+        NightlyJobs::add($schedule, self::KEY, 'bms:audit-check --record-only', (string) config('bms.audit_check_at'));
         NightlyJobs::add($schedule, self::KEY, 'bms:backup', '04:30');
         // Sends the queued mails (the forgot mail, the work-hours mails) every minute. It mails nobody on
         // failure: a mail it cannot send stays in failed_jobs.

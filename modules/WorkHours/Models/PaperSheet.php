@@ -22,7 +22,7 @@ class PaperSheet extends Model
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
     protected array $auditPersonal = ['difference_reason', 'scan_path', 'withdrawal_reason'];
 
-    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
+    /** Text columns that go into the trail as they are: codes and names of things, each reviewed in AuditColumnsDeclaredTest (#166). */
     protected array $auditSafe = ['ref'];
 
     /** Set while the files are wiped on a removal, so the entry says why the path went. */

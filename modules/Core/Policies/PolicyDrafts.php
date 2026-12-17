@@ -5,7 +5,9 @@ namespace Modules\Core\Policies;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
@@ -15,6 +17,7 @@ use Modules\Core\Settings\SettingRegistry;
 use Modules\Core\Settings\SettingValueRules;
 use Modules\Core\Support\BendDate;
 use RuntimeException;
+use Throwable;
 
 /**
  * Creates drafts of a policy, checks them, and lets a second person accept or reject them.
@@ -35,7 +38,34 @@ class PolicyDrafts
         $today = BendDate::todayString();
         $errors = $this->checkFields($fields, $file, $policy, $today);
 
-        return DB::transaction(function () use ($policy, $fields, $values, $file, $author, $errors, $today) {
+        // The file is stored before the transaction, under a name of its own, so no disk work holds the audit
+        // trail's head (CLAUDE.md rule 14, #322); it is removed again if the draft is not saved.
+        $path = null;
+        if ($file !== null && $errors === []) {
+            $path = $file->storeAs("policies/{$policy->key}", 'version-'.Str::uuid()->toString().'.pdf', 'local');
+            if ($path === false) {
+                throw new RuntimeException("The policy file could not be saved under policies/{$policy->key}. Nothing was recorded; try again.");
+            }
+        }
+
+        try {
+            return $this->saveDraft($policy, $fields, $values, $path, $author, $errors, $today);
+        } catch (Throwable $e) {
+            if ($path !== null) {
+                Storage::disk('local')->delete($path);
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * @param  array{adopted_on?: mixed, adopted_by?: mixed, in_effect_from?: mixed, note?: mixed}  $fields
+     * @param  array<string, mixed>  $values
+     * @param  array<string, list<string>>  $errors
+     */
+    private function saveDraft(Policy $policy, array $fields, array $values, ?string $path, Contact $author, array $errors, string $today): PolicyVersion
+    {
+        return DB::transaction(function () use ($policy, $fields, $values, $path, $author, $errors, $today) {
             // Lock the policy so two drafts cannot be saved at once.
             $locked = Policy::query()->lockForUpdate()->findOrFail($policy->id);
 
@@ -60,10 +90,6 @@ class PolicyDrafts
             }
 
             $number = ((int) $locked->versions()->max('number')) + 1;
-            $path = null;
-            if ($file !== null) {
-                $path = "policies/{$locked->key}/version-{$number}.pdf";
-            }
 
             $version = new PolicyVersion;
             $version->policy_id = $locked->id;
@@ -83,11 +109,6 @@ class PolicyDrafts
                 $line->setting_key = $key;
                 $line->value = $value;
                 $line->save();
-            }
-
-            // A failed store throws, so the transaction rolls back and no version points at a missing file.
-            if ($file !== null && $file->storeAs("policies/{$locked->key}", "version-{$number}.pdf", 'local') === false) {
-                throw new RuntimeException("The policy file could not be saved to {$path}. Nothing was recorded; try again.");
             }
 
             return $version;

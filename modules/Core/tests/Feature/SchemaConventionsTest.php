@@ -1,14 +1,13 @@
 <?php
 
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
 
 /*
- * One schema convention across Core's tables (#176). These read the schema and build blueprints without
- * running them: a test never runs DDL (CLAUDE.md, rule 13).
+ * One schema convention across Core's tables (#176). These read the schema only: a test never runs DDL
+ * (CLAUDE.md, rule 13).
  */
 
 const CORE_TABLES = [
@@ -80,22 +79,4 @@ it('lists rows that would stop a key, and changes nothing', function () {
 
     expect($orphans)->toBe(["contacts.withdrawn_by of contacts rows {$contact->id} names no contacts row"])
         ->and(DB::table('contacts')->where('id', $contact->id)->exists())->toBeTrue();
-});
-
-it('builds actor and withdrawal columns with the Blueprint macros', function () {
-    $blueprint = new Blueprint(Schema::getConnection(), 'xx_things', function (Blueprint $table) {
-        $table->actor('created_by');
-        $table->actor('asked_by', nullable: false);
-        $table->withdrawable();
-    });
-
-    $columns = collect($blueprint->getColumns())->keyBy('name');
-    $keys = collect($blueprint->getCommands())->where('name', 'foreign')->map(fn ($c) => [$c->columns, $c->on])->values()->all();
-
-    expect($columns->keys()->all())->toBe(['created_by', 'asked_by', 'withdrawn_at', 'withdrawn_by', 'withdrawal_reason'])
-        ->and($columns['created_by']->nullable)->toBeTrue()
-        ->and($columns['asked_by']->nullable ?? false)->toBeFalse()
-        ->and($columns['withdrawn_by']->nullable)->toBeTrue()
-        ->and($columns['withdrawal_reason']->length)->toBe(255)
-        ->and($keys)->toBe([[['created_by'], 'contacts'], [['asked_by'], 'contacts'], [['withdrawn_by'], 'contacts']]);
 });

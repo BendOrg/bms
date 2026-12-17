@@ -26,7 +26,7 @@ class FinishRemovals extends Command
 {
     protected $signature = 'core:finish-removals';
 
-    protected $description = 'Wipe the rest of the data of removal requests whose waits are over';
+    protected $description = 'Wipe the files of confirmed removals still left, and the rest of the data of removal requests whose waits are over';
 
     public function handle(Removals $removals, PersonalDataRegistry $registry): int
     {
@@ -34,6 +34,18 @@ class FinishRemovals extends Command
         $finished = 0;
         $noSetting = 0;
         $failed = 0;
+
+        // The files of every confirmed removal: confirm() wipes them once it commits, and a file that would not
+        // go then is tried again here (#322). Only what is still there is touched.
+        foreach (RemovalRequest::query()->whereNotNull('confirmed_at')->whereIn('status', [RemovalRequest::WAITING, RemovalRequest::DONE])->orderBy('id')->get() as $request) {
+            try {
+                $removals->wipeFiles($request);
+            } catch (Throwable $e) {
+                Log::error('The files of a removal request could not be wiped', ['request' => $request->id, 'class' => $e::class, 'at' => $e->getFile().':'.$e->getLine()]);
+                $this->error("The files of removal request #{$request->id} could not be wiped: ".$e::class);
+                $failed++;
+            }
+        }
 
         foreach (RemovalRequest::query()->where('status', RemovalRequest::WAITING)->orderBy('id')->get() as $request) {
             // One request that fails is reported by number and the others still run.

@@ -28,12 +28,14 @@ class AuditTrailController extends Controller
         $filters = $this->filters($request);
         // The entries since the last check, or all of them when asked for (#168).
         $chain = ChainCheck::current(whole: $request->query('check') === 'whole');
+        $wholeCheck = self::wholeCheck();
 
         return view('core::audit.index', [
             'chain' => $chain,
             'line' => $chain->line(),
-            'wipes' => ChainCheck::wipesLine(ChainCheck::wipesWithoutRemoval()),
-            'wholeCheck' => self::wholeCheck(),
+            // What the last check of the whole chain found: listing the wipes reads every owned slot (#168).
+            'wipes' => $wholeCheck['wipes'] ?? null,
+            'wholeCheck' => $wholeCheck,
             'entries' => $this->query($filters)->orderByDesc('audit_entries.seq')->paginate(50)->withQueryString(),
             'filters' => $filters,
             'modules' => DB::table('audit_entries')->distinct()->orderBy('module')->pluck('module'),
@@ -90,7 +92,7 @@ class AuditTrailController extends Controller
      * When the whole chain was last checked, and what that check found, for the page; null when it
      * never was.
      *
-     * @return array{at: string, intact: bool, line: string}|null
+     * @return array{at: string, intact: bool, line: string, wipes: ?string}|null
      */
     private static function wholeCheck(): ?array
     {
