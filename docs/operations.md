@@ -22,7 +22,7 @@ Server and configuration:
 1. The environment is set up as in "Setting up a new environment" (or `docs/new-cpanel-account.md`), with its own `APP_KEY`, real Turnstile keys and `BMS_OPS_EMAIL` set.
 2. `$PHP current/artisan bms:check-config` passes with no warnings (see "The configuration check").
 3. Both cron jobs run: the deploy job and the scheduler job (see "The scheduler cron job").
-4. The proxy check is done and its result written down (see "Visitor addresses and proxies").
+4. ~~The proxy check~~ Done: PHP sees the visitor's own address (see "Visitor addresses and proxies"). Check again only if a proxy has been put in front of the site since.
 5. If Bend's own internet connection shares one public address, it is in `BMS_IP_WHITELIST` before the invitations go out (see "Blocked addresses").
 6. The whole `.env` of production, `APP_KEY` included, is in the committee's password manager (see "What the backups do not hold").
 
@@ -364,7 +364,7 @@ Check the fact once on staging, and again on production before go-live and whene
 
 If it is your own address, nothing needs doing; write the date and the result below. If it is someone else's, a proxy is in front of PHP and that address is the proxy's. Find out from the host (or from Cloudflare's published list, if it is Cloudflare) which addresses its proxies use, put them in `TRUSTED_PROXIES`, comma-separated, as single addresses or ranges (`10.0.0.1,192.0.2.0/24`), rebuild the config cache (see "Changing `.env` on a running site"), and check again. Never list more than the proxy's own addresses: any address in the list can claim to be any visitor.
 
-Result of the check: not yet recorded on staging or production.
+Result of the check: **PHP on the host sees the visitor's own address.** Checked on staging and confirmed by the owner on 17 Dec 2026; production is on the same host. `TRUSTED_PROXIES` stays empty. Check again only when something is put in front of the site, such as Cloudflare's proxy (#246).
 
 BMS also answers only to the host name in `APP_URL` (`trustHosts` in `bootstrap/app.php`), so a request carrying another site's name in its `Host` header gets an error, never a page or a link built from that name. That is one more reason `APP_URL` must be exact.
 
