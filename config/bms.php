@@ -56,4 +56,7 @@ return [
     // year (31536000) once HTTPS has run without trouble.
     'hsts_environments' => ['production', 'staging'],
     'hsts_max_age' => 86400,
+    // Content security policy reports (#234): posts one address may send a minute, and the largest post read.
+    'csp_reports_per_minute' => 10,
+    'csp_report_max_bytes' => 16384,
 ];

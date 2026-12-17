@@ -41,6 +41,7 @@ use Modules\Core\Http\Middleware\LeavingUserLimits;
 use Modules\Core\Http\Middleware\ModuleOn;
 use Modules\Core\Http\Middleware\RequireTwoStep;
 use Modules\Core\Http\Middleware\SecurityHeaders;
+use Modules\Core\Http\Controllers\CspReportController;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\IpBlock;
 use Modules\Core\Modules\DemoSeeders;
@@ -246,6 +247,12 @@ class CoreServiceProvider extends ModuleServiceProvider
         // Coarse per-address cap on log-in posts, so rotating emails cannot grow the audit trail without bound.
         // Counted per IP guard subject, so a whole IPv6 /64 shares one cap (#156).
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(SecurityConfig::int('login_posts_per_minute'))->by(IpGuard::subject((string) $request->ip())));
+
+        // Content security policy reports (#234): outside the web group, so no session, cookie or CSRF token.
+        RateLimiter::for('csp-report', fn (Request $request) => Limit::perMinute(SecurityConfig::int('csp_reports_per_minute'))->by(IpGuard::subject((string) $request->ip())));
+        if (! $this->app->routesAreCached()) {
+            Route::post('/csp-report', CspReportController::class)->middleware('throttle:csp-report')->name('core.csp-report');
+        }
     }
 
     /** The Admin fold-out with Core's pages in it, and their badge. Modules add their own entries. */
