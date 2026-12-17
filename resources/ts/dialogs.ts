@@ -19,7 +19,7 @@ document.addEventListener('click', (event) => {
     }
     const opener = target.closest<HTMLElement>('[data-dialog-open]');
     if (opener) {
-        const dialog = document.getElementById(opener.dataset.dialogOpen ?? '');
+        const dialog = document.getElementById(opener.dataset['dialogOpen'] ?? '');
         if (dialog instanceof HTMLDialogElement) {
             event.preventDefault();
             open(dialog);
