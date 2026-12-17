@@ -148,3 +148,72 @@ it('ends the pause when a password is set from a mailed link (#320)', function (
     loginFrom($this, '203.0.113.21', $user->email, 'a-new-long-pass')->assertRedirect('/');
     $this->assertAuthenticatedAs($user);
 });
+
+/** Logs in once from a browser and returns its known-browser cookie value, logged out again. */
+function knownBrowserCookie($test, Contact $user, string $password = 'a-long-enough-pass'): string
+{
+    $cookie = loginFrom($test, '198.51.100.7', $user->email, $password)->assertRedirect('/')->getCookie(KnownBrowser::COOKIE);
+    $test->post('/logout');
+
+    return (string) $cookie->getValue();
+}
+
+function pauseAccount($test, Contact $user): void
+{
+    foreach (range(1, config('bms.login_account_max_attempts')) as $i) {
+        loginFrom($test, "203.0.113.{$i}", $user->email, "wrong-{$i}");
+    }
+}
+
+it('refuses a made-up known-browser cookie during a pause (#320)', function () {
+    config(['bms.login_account_max_attempts' => 3]);
+    Mail::fake();
+    $user = accountLimitUser();
+    pauseAccount($this, $user);
+
+    foreach ([(string) $user->id, "{$user->id}.".str_repeat('0', 64)] as $forged) {
+        $this->withCookie(KnownBrowser::COOKIE, $forged);
+        loginFrom($this, '198.51.100.7', $user->email, 'a-long-enough-pass')->assertSessionHasErrors(['email' => LoginThrottle::pausedMessage()]);
+        $this->assertGuest();
+    }
+});
+
+it('forgets every known browser of a log-in when its password is set or its sessions end (#320)', function (string $how) {
+    config(['bms.login_account_max_attempts' => 3]);
+    Mail::fake();
+    $user = accountLimitUser();
+    $cookie = knownBrowserCookie($this, $user);
+    $password = 'a-long-enough-pass';
+
+    if ($how === 'password') {
+        $password = 'a-new-long-pass';
+        $token = Password::broker()->createToken($user);
+        $this->post('/password/set', ['token' => $token, 'email' => $user->email, 'password' => $password, 'password_confirmation' => $password])
+            ->assertSessionHasNoErrors();
+    } else {
+        $fresh = $user->fresh();
+        $fresh->active = false;
+        $fresh->save();
+        $fresh->active = true;
+        $fresh->save();
+    }
+    pauseAccount($this, $user);
+
+    $this->withCookie(KnownBrowser::COOKIE, $cookie);
+    loginFrom($this, '198.51.100.7', $user->email, $password)->assertSessionHasErrors(['email' => LoginThrottle::pausedMessage()]);
+    $this->assertGuest();
+})->with(['password', 'switched off and on']);
+
+it('counts wrong passwords from a known browser during a pause, to a limit of their own (#320)', function () {
+    config(['bms.login_account_max_attempts' => 3, 'bms.login_known_browser_max_attempts' => 2]);
+    Mail::fake();
+    $user = accountLimitUser();
+    $cookie = knownBrowserCookie($this, $user);
+    pauseAccount($this, $user);
+
+    $this->withCookie(KnownBrowser::COOKIE, $cookie);
+    loginFrom($this, '198.51.100.7', $user->email, 'wrong-a')->assertSessionHasErrors(['email' => WorkingLogin::FAILED]);
+    loginFrom($this, '198.51.100.8', $user->email, 'wrong-b')->assertSessionHasErrors(['email' => WorkingLogin::FAILED]);
+    loginFrom($this, '198.51.100.9', $user->email, 'a-long-enough-pass')->assertSessionHasErrors(['email' => LoginThrottle::pausedMessage()]);
+    $this->assertGuest();
+});

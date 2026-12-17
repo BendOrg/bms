@@ -12,7 +12,7 @@ use Modules\Core\Models\Contact;
 
 /**
  * The pause after too many wrong tries (a password, a two-step code or a recovery code). One throttle
- * counts the tries of one subject; it is made with logIn(), account(), secondStep(), newRecoveryCodes() or reauthenticate().
+ * counts the tries of one subject; it is made with logIn(), account(), unknownAccount(), knownBrowsers(), secondStep(), newRecoveryCodes() or reauthenticate().
  *
  * A try is counted before its secret is checked, so tries sent at the same moment cannot get past the
  * limit while none of them has failed yet. A wrong try keeps its count, a right password that still
@@ -67,6 +67,15 @@ final class LoginThrottle
         $email = Str::lower(Str::ascii(trim($email)));
 
         return new self('account-email|'.$email, $email, '', null, true, false, 'login_account_max_attempts');
+    }
+
+    /**
+     * Password tries for a paused log-in from the browsers it logged in from before (KnownBrowser, #320),
+     * all together, with their own smaller limit, login_known_browser_max_attempts.
+     */
+    public static function knownBrowsers(Contact $contact): self
+    {
+        return new self('known-browsers|'.$contact->getKey(), (string) $contact->email, '', (int) $contact->getKey(), true, false, 'login_known_browser_max_attempts');
     }
 
     /**

@@ -11,6 +11,8 @@ return [
     'login_account_max_attempts' => 20,
     // A browser that finished a log-in is known to it for this long: during that pause its right password still gets in (#320).
     'login_known_browser_days' => 90,
+    // Wrong passwords from such known browsers, all together, before they too wait out the pause.
+    'login_known_browser_max_attempts' => 5,
     // Failed log-ins from one address, across any accounts, within the window block that address (#78).
     'ip_block_failures' => 10,
     'ip_block_window_minutes' => 15,

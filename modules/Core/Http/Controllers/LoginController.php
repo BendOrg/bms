@@ -55,14 +55,20 @@ class LoginController extends Controller
 
         // The log-in's own count, from every address and however the email was written (#156). A paused
         // log-in is refused before its password is checked, and the try still counts against the address.
-        // An email with no log-in is counted alike, so both answer the same (#320). A browser the log-in
-        // finished logging in from before still gets its password checked: nobody else can keep the owner
-        // out by guessing; its tries count against its address as every try does.
+        // An email with no log-in is counted alike, so both answer the same (#320). During a pause, a browser
+        // the log-in finished logging in from before still gets its password checked, so nobody else can keep
+        // the owner out by guessing; its tries count against a smaller limit of their own.
         $account = $user instanceof Contact ? LoginThrottle::account($user) : LoginThrottle::unknownAccount($email);
-        if (($paused = $account->attempt()) !== null && ! ($user instanceof Contact && KnownBrowser::has($request, $user))) {
-            $throttle->fail();
+        if (($paused = $account->attempt()) !== null) {
+            if ($user instanceof Contact && KnownBrowser::has($request, $user)) {
+                $account = LoginThrottle::knownBrowsers($user);
+                $paused = $account->attempt();
+            }
+            if ($paused !== null) {
+                $throttle->fail();
 
-            throw ValidationException::withMessages(['email' => $paused]);
+                throw ValidationException::withMessages(['email' => $paused]);
+            }
         }
 
         if (! $user instanceof Contact) {

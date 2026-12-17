@@ -79,7 +79,7 @@ it('logs in with the right code and writes the login text', function () {
 
     // The password step does not make the browser known; the finished log-in does (#320).
     passwordStep($this, $c)->assertCookieMissing(KnownBrowser::COOKIE);
-    $this->post('/login/two-step', ['code' => otp($secret)])->assertRedirect('/')->assertCookie(KnownBrowser::COOKIE, (string) $c->id);
+    $this->post('/login/two-step', ['code' => otp($secret)])->assertRedirect('/')->assertCookie(KnownBrowser::COOKIE);
 
     $this->assertAuthenticatedAs($c);
     expect(lastLoginText())->toContain('with two-step log-in');
