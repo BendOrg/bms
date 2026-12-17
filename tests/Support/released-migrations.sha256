@@ -1,5 +1,5 @@
 # Released migrations are frozen (#242). One line each: SHA-256, two spaces, the file's path.
-# Never change a line on develop. Every migration is listed: append a new one's line in the pull request that adds it: shasum -a 256 <path> >> this file.
+# Never change a line. To release a new migration, append its line: shasum -a 256 <path> >> this file.
 fbb4665e5a977e71df4e74ec75b3c06ca4f17ad0de7138fe9786639189978e77  database/migrations/0001_01_01_000001_create_cache_table.php
 df4910687180313a14a3f96a8bddd808ae145ed1b107cd772caf865c0dc2b746  database/migrations/0001_01_01_000002_create_jobs_table.php
 7735d21fbda7ad1333a965da1bf82b63d56d9d1cee037d450783a07e1e9f0e65  modules/Core/database/migrations/2026_12_16_000100_take_over_older_schema.php
