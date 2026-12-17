@@ -11,12 +11,15 @@
             @csrf
             @method('PATCH')
             @include('register::contacts._fields', ['contact' => $contact])
-            {{-- Ruling G3 and #313: who may move the log-in email here. --}}
+            {{-- Ruling G3, #313 and #316: who may move the log-in email here; a system admin's move waits for the person to confirm it. --}}
             @if ($emailMove === 'invitation')
                 <x-help>The email is also their log-in. A system admin can change it here until they have set a password; the old address gets a notice. A system admin changes the log-in on their page.</x-help>
             @elseif ($emailMove === 'admin')
-                <x-help>The email is also their log-in, and they have set a password. If you change it, give a reason: the change counts at once, both the old and the new address get a notice, and they are logged out everywhere. Their password stays the same.</x-help>
-                <x-field label="Reason for changing their log-in email (only if you change it)" name="email_reason" maxlength="200" full autocomplete="off" help="The reason goes in the audit trail and is emailed to both the old and the new address." />
+                <x-help>The email is also their log-in, and they have set a password. If you change it, give a reason. Nothing changes yet: we mail a link to the new address, and their log-in moves there once they open it and type their password (and their two-step code, if they use one). The old address gets a notice. Until then they log in as before. Their password stays the same.</x-help>
+                @if ($waitingEmail !== null)
+                    <x-help>Waiting for them to confirm: a change to {{ $waitingEmail['new'] }}, asked {{ \Modules\Core\Pages\Format::dateTime($waitingEmail['asked_at']) }}. A new change replaces it.</x-help>
+                @endif
+                <x-field label="Reason for changing their log-in email (only if you change it)" name="email_reason" maxlength="200" full autocomplete="off" help="The reason goes in the audit trail and in the mails to the old and the new address." />
             @elseif ($emailRefusal !== null)
                 <x-help>{{ $emailRefusal }}</x-help>
             @endif

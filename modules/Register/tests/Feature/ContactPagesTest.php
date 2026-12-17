@@ -4,9 +4,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
+use Modules\Core\Mail\ConfirmAdminLoginEmail;
 use Modules\Core\Mail\Invitation;
+use Modules\Core\Mail\LoginEmailChangeAsked;
 use Modules\Core\Mail\LoginEmailChanged;
-use Modules\Core\Mail\LoginEmailNowHere;
 use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -537,7 +538,7 @@ it('refuses to move a log-in email once its password is set, whatever the level 
     Mail::assertNothingSent();
 })->with(['finance-team', 'admin-team', 'auditors', 'residents', 'house-sitters']);
 
-it('lets a system admin move a log-in email after the password is set, with a reason (#313)', function () {
+it('lets a system admin ask to move a log-in email after the password is set, with a reason (#313, #316)', function () {
     Mail::fake();
     $admin = Contact::factory()->systemAdmin()->create();
     $this->actingAs($admin);
@@ -548,7 +549,7 @@ it('lets a system admin move a log-in email after the password is set, with a re
     // The page offers it, in place of the message for everyone else.
     $this->get("/contacts/{$person->id}/edit")->assertOk()
         ->assertSee('Reason for changing their log-in email')->assertDontSee('they change their email on My details')
-        ->assertSee('emailed to both the old and the new address');
+        ->assertSee('in the mails to the old and the new address');
 
     // A reason is required.
     foreach (['', '   '] as $blank) {
@@ -564,25 +565,21 @@ it('lets a system admin move a log-in email after the password is set, with a re
     $this->patch("/contacts/{$person->id}/edit", ['email' => 'used@example.test', 'email_reason' => 'Asked by phone'] + $form)
         ->assertSessionHasErrors('email');
     expect($person->fresh()->email)->toBe('theirs@example.test');
+    Mail::assertNothingSent();
 
     $this->patch("/contacts/{$person->id}/edit", $form + ['email_reason' => 'Asked at the {ip} office'])
-        ->assertSessionHasNoErrors()->assertRedirect("/contacts/{$person->id}");
+        ->assertSessionHasNoErrors()->assertRedirect("/contacts/{$person->id}")
+        ->assertSessionHas('status', fn ($s) => str_contains($s, 'once they confirm it'));
 
-    // At once, nothing to click; audited with the reason; both addresses told; their sessions ended.
-    expect($person->fresh()->email)->toBe('new@example.test')->and($person->fresh()->login_email)->toBe('new@example.test');
-    $entry = AuditEntry::where('action', 'email_change')->where('subject_id', $person->id)->sole();
-    expect($entry->user_id)->toBe($admin->id)
-        ->and($entry->after_values['reason'])->toBe('{reason}')
-        ->and(DB::table('audit_personal')->where('audit_entry_id', $entry->id)->where('slot', 'reason')->value('value'))->toBe('Asked at the (ip) office');
-    // Both notices give the admin's reason.
-    Mail::assertSent(LoginEmailChanged::class, fn ($m) => $m->hasTo('theirs@example.test') && $m->newEmail === 'new@example.test'
-        && $m->reason === 'Asked at the {ip} office' && str_contains($m->render(), 'The reason they gave: Asked at the {ip} office'));
-    Mail::assertSent(LoginEmailNowHere::class, fn ($m) => $m->hasTo('new@example.test')
-        && str_contains($m->render(), 'The reason they gave: Asked at the {ip} office'));
-    Mail::assertSent(LoginEmailChanged::class, 1);
-    Mail::assertSent(LoginEmailNowHere::class, 1);
+    // Nothing changes until they confirm at the new address (#316): their sessions stay, both addresses hear of the request.
+    expect($person->fresh()->email)->toBe('theirs@example.test')->and($person->fresh()->login_email)->toBe('theirs@example.test')
+        ->and(AuditEntry::where('action', 'email_change')->count())->toBe(0)
+        ->and(AuditEntry::where('action', 'email_change_asked')->where('subject_id', $person->id)->count())->toBe(1);
+    Mail::assertSent(ConfirmAdminLoginEmail::class, fn ($m) => $m->hasTo('new@example.test') && $m->reason === 'Asked at the {ip} office');
+    Mail::assertSent(LoginEmailChangeAsked::class, fn ($m) => $m->hasTo('theirs@example.test') && $m->reason === 'Asked at the {ip} office');
+    Mail::assertNotSent(LoginEmailChanged::class);
     Mail::assertNotSent(Invitation::class);
-    expect(DB::table('sessions')->where('user_id', $person->id)->count())->toBe(0);
+    expect(DB::table('sessions')->where('user_id', $person->id)->count())->toBe(1);
 });
 
 it('never lets a system admin move their own log-in email on the contact page (#313)', function () {

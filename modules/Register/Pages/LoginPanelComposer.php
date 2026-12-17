@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 use Modules\Core\Access\LoginKind;
+use Modules\Core\Logins\LoginEmailChange;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
 
@@ -15,7 +16,7 @@ use Modules\Core\Models\Contact;
  */
 class LoginPanelComposer
 {
-    public function __construct(private readonly Request $request) {}
+    public function __construct(private readonly Request $request, private readonly LoginEmailChange $emailChange) {}
 
     public function compose(View $view): void
     {
@@ -31,6 +32,8 @@ class LoginPanelComposer
             'isSelf' => $isSelf,
             'canSeeGroups' => $viewer instanceof Contact && $viewer->can('view-access-groups'),
             'ordinaryLogin' => $contact->login === LoginKind::User,
+            // A system admin's request to move the log-in email, waiting for the person to confirm it (#316).
+            'waitingEmail' => $isAdmin && ! $isSelf && $contact->hasLogin() ? $this->emailChange->waitingAdminRequest($contact) : null,
             'accessGroupChoices' => $offersLogin ? AccessGroup::current()->orderBy('name')->get() : new Collection,
         ]);
     }

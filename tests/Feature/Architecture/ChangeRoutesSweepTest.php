@@ -27,6 +27,7 @@ const SWEEP_ALLOWED = [
     'POST login' => 'the log-in form; it changes nothing without a right password',
     'POST login/two-step' => 'the second log-in step; it changes nothing without a pending log-in and a right code',
     'POST password/set' => 'the one-time password link; it changes nothing without a valid token',
+    'POST login-email/{token}' => 'the link of a system admin\'s request to move a log-in email; it changes nothing without a valid token and the person\'s password',
     'POST password/forgot' => 'guest only; a logged-in person is sent away and nothing changes',
 ];
 

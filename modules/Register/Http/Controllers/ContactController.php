@@ -16,6 +16,7 @@ use Illuminate\View\View;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Logins\ChangeLoginEmail;
 use Modules\Core\Logins\LastSystemAdmin;
+use Modules\Core\Logins\LoginEmailChange;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\Contact;
@@ -148,12 +149,12 @@ class ContactController extends Controller
             : "{$contact->name} is added. Next: move them into a household from the lot's page, or give them a log-in below.");
     }
 
-    public function edit(Request $request, int $contact): View
+    public function edit(Request $request, int $contact, LoginEmailChange $emailChange): View
     {
         $contact = Contact::current()->findOrFail($contact);
         abort_if($contact->isRemovalWaiting(), 422, Contact::REMOVAL_WAITING);
 
-        // Who may move the log-in email here (ruling G3, #313): null when there is no log-in.
+        // Who may move the log-in email here (ruling G3, #313; a system admin's move waits for the person, #316): null when there is no log-in.
         $emailMove = match (true) {
             ! $contact->hasLogin() => null,
             $contact->password_set_at === null => 'invitation',
@@ -165,6 +166,7 @@ class ContactController extends Controller
         return view('register::contacts.edit', [
             'contact' => $contact,
             'emailMove' => $emailMove,
+            'waitingEmail' => $emailMove === 'admin' ? $emailChange->waitingAdminRequest($contact) : null,
             'emailRefusal' => match ($emailMove) {
                 'own' => self::OWN_EMAIL,
                 'theirs' => self::THEIR_EMAIL,
@@ -175,7 +177,7 @@ class ContactController extends Controller
         ]);
     }
 
-    public function update(Request $request, int $contact, ChangeLoginEmail $changeEmail): RedirectResponse
+    public function update(Request $request, int $contact, ChangeLoginEmail $changeEmail, LoginEmailChange $emailChange): RedirectResponse
     {
         $contact = Contact::current()->findOrFail($contact);
         // Phones, notes and group memberships of someone being removed are not typed back in (#76).
@@ -189,8 +191,9 @@ class ContactController extends Controller
 
         // The log-in is by email (ruling G3). A system admin may move it here while the invitation is unused.
         // Once someone has set a password the address is theirs, or an editor could take the account over:
-        // only a system admin may then move it, never their own, with a reason, at once, telling both
-        // addresses and ending the person's sessions (#313). Everyone else changes their own on My details.
+        // only a system admin may then ask to move it, never their own, with a reason (#313). Nothing moves
+        // until the person confirms it at the new address with their password (#316); both addresses hear of
+        // the request. Everyone else changes their own on My details.
         $newLoginEmail = null;
         $adminReason = null;
         $asked = array_key_exists('email', $data)
@@ -224,20 +227,26 @@ class ContactController extends Controller
             throw ValidationException::withMessages(['groups' => 'An organisation cannot join a group.']);
         }
 
-        DB::transaction(function () use ($contact, $data, $ticked, $newLoginEmail, $adminReason, $request, $changeEmail) {
+        DB::transaction(function () use ($contact, $data, $ticked, $newLoginEmail, $adminReason, $request, $changeEmail, $emailChange) {
             // An instance save, so the audit entry keeps the before and after.
             $contact->forceFill($data);
             $contact->save();
-            // The notices go out after the commit (ChangeLoginEmail).
+            // The mails go out after the commit (ChangeLoginEmail, LoginEmailChange).
             if ($newLoginEmail !== null && $adminReason !== null) {
-                $changeEmail->byAdmin($contact, $newLoginEmail, $request->user(), $adminReason);
+                $emailChange->requestByAdmin($contact, $newLoginEmail, $request->user(), $adminReason);
             } elseif ($newLoginEmail !== null) {
                 $changeEmail($contact, $newLoginEmail, $request->user());
             }
             GroupMemberships::sync($contact, $ticked);
         });
 
-        // The invitation goes out after the commit above, so its outcome is known only now.
+        // The link and the invitation go out after the commit above, so their outcome is known only now.
+        if ($emailChange->linkFailed) {
+            return redirect()->route('register.contacts.show', $contact->id)->with('warning', "{$contact->getAttribute('name')} is saved, but the link could not be sent to {$newLoginEmail}, so their log-in email stays {$contact->email}. Check the address and try again later.");
+        }
+        if ($newLoginEmail !== null && $adminReason !== null) {
+            return redirect()->route('register.contacts.show', $contact->id)->with('status', "{$contact->getAttribute('name')} is saved. We mailed a link to {$newLoginEmail}: their log-in email changes once they confirm it there with their password. Until then they log in with {$contact->email}.");
+        }
         if ($changeEmail->resendFailed) {
             return redirect()->route('register.contacts.show', $contact->id)->with('warning', "{$contact->name} is saved, but the invitation could not be sent to {$contact->email}. Tell them to use Forgot your password? on the log-in page.");
         }
@@ -273,7 +282,7 @@ class ContactController extends Controller
         return redirect()->route('register.contacts.index')->with('status', "{$contact->name} is withdrawn.");
     }
 
-    /** The reason a system admin gives for moving a log-in email (#313): required, not blank. */
+    /** The reason a system admin gives for asking to move a log-in email (#313, #316): required, not blank. */
     private static function emailReason(Request $request): string
     {
         $message = 'Give a reason for changing their log-in email.';

@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Core\Http\Controllers\AccessGroupController;
 use Modules\Core\Http\Controllers\AccessGroupMemberController;
+use Modules\Core\Http\Controllers\AdminLoginEmailController;
 use Modules\Core\Http\Controllers\AuditTrailController;
 use Modules\Core\Http\Controllers\ForgotPasswordController;
 use Modules\Core\Http\Controllers\IpBlockController;
@@ -27,6 +28,9 @@ Route::middleware(RefuseBlockedIp::class)->group(function () {
     Route::post('/password/set', [SetPasswordController::class, 'store'])->middleware('throttle:login')->name('core.password.store');
     Route::get('/password/forgot', [ForgotPasswordController::class, 'show'])->middleware('guest')->name('core.password.forgot');
     Route::post('/password/forgot', [ForgotPasswordController::class, 'store'])->middleware(['guest', 'throttle:login'])->name('core.password.forgot.send');
+    // The link of a system admin's request to move a log-in email: no log-in needed, the password is (#316).
+    Route::get('/login-email/{token}', [AdminLoginEmailController::class, 'show'])->where('token', '[A-Za-z0-9]{64}')->name('core.login-email.confirm-form');
+    Route::post('/login-email/{token}', [AdminLoginEmailController::class, 'confirm'])->where('token', '[A-Za-z0-9]{64}')->middleware('throttle:login')->name('core.login-email.confirm');
 });
 Route::post('/logout', [LoginController::class, 'logout'])->name('core.logout');
 
