@@ -11,6 +11,7 @@ use Modules\Register\Http\Controllers\FinalAccountController;
 use Modules\Register\Http\Controllers\GroupController;
 use Modules\Register\Http\Controllers\HouseholdAgentController;
 use Modules\Register\Http\Controllers\HouseholdController;
+use Modules\Register\Http\Controllers\LeaversReportController;
 use Modules\Register\Http\Controllers\LotController;
 use Modules\Register\Http\Controllers\MyDetailsController;
 use Modules\Register\Http\Controllers\OccupancyController;
@@ -59,6 +60,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/register/search', [OverviewController::class, 'search'])->name('register.search');
         Route::get('/register/comings-and-goings', [ComingsAndGoingsController::class, 'index'])->name('register.comings-and-goings');
     });
+
+    // What the nightly leavers job did (#325). It names people and their log-ins, so it also checks view-contacts.
+    Route::get('/register/leavers', [LeaversReportController::class, 'index'])->middleware(['can:view-register', 'can:view-contacts'])->name('register.leavers');
 
     Route::get('/register/roll', [RollController::class, 'index'])->middleware('can:view-roll')->name('register.roll');
 
