@@ -198,7 +198,7 @@ function mdStayToday(): string
 // A stay recorded here is the person's word alone, so it no longer opens the lot page (#180): the
 // house-sitter does not see the lot until the owner or the Admin Team records the stay.
 it('records a house-sitting stay at another house, which does not open that lot', function () {
-    PolicyFixture::set('bms-application', ['register.stay_max_months' => '6'], '2016-07-01');
+    PolicyFixture::set('bms-application', ['register.stay_max_months' => '6', 'register.declared_stays_count' => 'at_once'], '2016-07-01');
     [$user, $me] = mdMyResident(person: ['details_confirmed_at' => now()]);
     $away = mdStayHousehold();
     $until = now()->timezone('Australia/Sydney')->addDays(20)->toDateString();
@@ -229,7 +229,7 @@ it('ends a stay with today and raises no final account', function () {
 });
 
 it('refuses a stay as owner or tenant, at your own house, or ending before it starts (422)', function () {
-    PolicyFixture::set('bms-application', ['register.stay_max_months' => '6'], '2016-07-01');
+    PolicyFixture::set('bms-application', ['register.stay_max_months' => '6', 'register.declared_stays_count' => 'at_once'], '2016-07-01');
     [$user, $me] = mdMyResident(person: ['details_confirmed_at' => now()]);
     $away = mdStayHousehold();
     $own = mdStayHousehold('L8', '8a');

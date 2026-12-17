@@ -59,7 +59,7 @@ it('announces a move-out once, giving the last day there', function () {
 
 it('announces a stay someone records for themselves', function () {
     Event::fake([PersonMovedIn::class]);
-    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => '', 'core.roll_keep_years' => '', 'core.leaving_grace_days' => '7', 'register.stay_max_months' => '6'], '2026-01-01');
+    PolicyFixture::accept('bms-application', ['core.leaving_user_months' => '3', 'core.groups_not_leaving' => '', 'core.roll_keep_years' => '', 'core.leaving_grace_days' => '7', 'register.stay_max_months' => '6', 'register.declared_stays_count' => 'at_once'], '2026-01-01');
     $me = Contact::factory()->inGroup('residents')->create(['details_confirmed_at' => now()]);
     $household = Household::factory()->create();
 

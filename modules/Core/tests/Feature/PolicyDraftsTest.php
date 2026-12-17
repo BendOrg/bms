@@ -47,7 +47,7 @@ function pdFields(array $over = []): array
 
 function pdGoodValues(array $over = []): array
 {
-    return array_merge(['core.groups_not_leaving' => '', 'core.leaving_grace_days' => '7', 'core.leaving_user_months' => '6', 'core.roll_keep_years' => '', 'core.test_cap' => '50', 'register.stay_max_months' => '6'], $over);
+    return array_merge(['core.groups_not_leaving' => '', 'core.leaving_grace_days' => '7', 'core.leaving_user_months' => '6', 'core.roll_keep_years' => '', 'core.test_cap' => '50', 'register.declared_stays_count' => 'at_once', 'register.stay_max_months' => '6'], $over);
 }
 
 function pdErrorsOf(Closure $do): array

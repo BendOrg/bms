@@ -27,7 +27,7 @@ use Modules\WorkHours\Reports\PeriodEntries;
  */
 final class PeriodFactsReader
 {
-    public function __construct(private readonly RegisterReader $register = new RegisterReader) {}
+    public function __construct(private readonly RegisterReader $register) {}
 
     /**
      * @param  ?Collection<int, Entry>  $entries  the period's entries when the caller has read them already

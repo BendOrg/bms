@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Modules\Core\Models\Contact;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Support\BendDate;
@@ -26,7 +27,9 @@ use UnexpectedValueException;
  *
  * Nobody at the household vouches for a stay recorded here, so it is marked self-declared and opens no
  * lot page; it goes on the register keepers' list of changes by owners and residents; and its expected end may
- * be at most register.stay_max_months ahead (#180).
+ * be at most register.stay_max_months ahead (#180). What it counts for before an officer confirms it is
+ * register.declared_stays_count: at once, or only once confirmed, and then a second declaration waits for
+ * the first to be confirmed or ended.
  */
 class StayController extends Controller
 {
@@ -61,9 +64,19 @@ class StayController extends Controller
             throw ValidationException::withMessages(['expected_until' => "A stay you record yourself can run at most {$months} months ahead, to {$latest}. For a longer stay, ask whoever keeps the register."]);
         }
 
-        DB::transaction(function () use ($person, $data, $today) {
-            // The household is locked before the check, as a move-in locks it (Moves), so a double click
-            // cannot record the stay twice (#193).
+        $waits = DB::transaction(function () use ($person, $data, $today) {
+            // The person is locked first, so two declarations at different houses cannot both pass the check
+            // below; then the household, as a move-in locks it (Moves), so a double click cannot record the
+            // stay twice (#193).
+            Contact::query()->lockForUpdate()->findOrFail($person->id);
+            // An unconfirmed declaration of theirs that has not ended: while the policy says declared stays
+            // count only once confirmed, it waits for an officer before they may declare another (#180).
+            $unconfirmed = Occupancy::current()->where('contact_id', $person->id)->where('self_declared', true)
+                ->notEndedBy($today)->exists();
+            $atOnce = $this->declaredStaysCountAtOnce($today, ask: $unconfirmed);
+            if ($unconfirmed && ! $atOnce) {
+                throw ValidationException::withMessages(['household_id' => 'You have a stay of your own that is not yet confirmed. Whoever keeps the register confirms it first; or end it on My details if it is over, and then record the new one.']);
+            }
             $household = Household::current()->lockForUpdate()->findOrFail($data['household_id']);
             $already = Occupancy::current()->where('contact_id', $person->id)->where('household_id', $household->id)
                 ->notEndedBy($today)
@@ -83,9 +96,30 @@ class StayController extends Controller
 
             OwnerChange::record($household->lot, $person, 'declared_stay', $stay, $person, $household);
             PersonMovedIn::dispatch(RegisterReader::stayOf($stay));
+
+            return $atOnce === false;
         }, 3);
 
-        return redirect()->route('register.me')->with('status', 'Your stay is recorded.');
+        return redirect()->route('register.me')->with('status', $waits
+            ? 'Your stay is recorded. It counts once whoever keeps the register confirms it.'
+            : 'Your stay is recorded.');
+    }
+
+    /**
+     * Whether a declared stay counts at once, as the policy says today. It decides something only when the
+     * person already has an unconfirmed declaration ($ask): then a missing or bad value stops the declaration
+     * with a message. Otherwise it only picks the status message, and a missing or bad value gives null.
+     */
+    private function declaredStaysCountAtOnce(string $today, bool $ask): ?bool
+    {
+        try {
+            return OwnStays::declaredCountOn($this->settings, $today);
+        } catch (MissingPolicySetting|UnexpectedValueException) {
+            if (! $ask) {
+                return null;
+            }
+            throw ValidationException::withMessages(['household_id' => 'Recording another stay of your own is not set up yet: the BMS Application Policy does not say what a stay you record yourself counts for. Ask whoever keeps the register to record it.']);
+        }
     }
 
     public function leave(Request $request, int $occupancy): RedirectResponse
