@@ -29,7 +29,7 @@ Server and configuration:
 Backups:
 
 7. A nightly backup has run: `storage/backups/` holds a pair of files from 04:30, and the Admin pages show no backup warning.
-8. The off-site copy runs and one copy has been decrypted (see "Copy backups off the server").
+8. The off-site copy is built, runs, and one copy has been decrypted. It does not exist yet: it is built with production, from `docs/superpowers/specs/2026-12-17-off-site-backups-design.md` (see "Copy backups off the server").
 9. The restore drill has been done on staging and recorded (see "Restore drill on staging").
 10. A failure mail has been seen to arrive at `BMS_OPS_EMAIL`. One way, on staging: set `BACKUP_MYSQLDUMP` to a path that does not exist, rebuild the config cache, run `$PHP current/artisan schedule:test` and choose `bms:backup`, then put the setting back and rebuild the cache again. Also check that the "Cron Email" address in cPanel is one somebody reads (see "Where the mails from the server go").
 
@@ -162,7 +162,7 @@ Change a secret when someone who knew it leaves, when it may have leaked, and ot
 - **Mail password.** In cPanel, Email Accounts, change the mailbox's password, then `MAIL_PASSWORD` in `.env` (in double quotes, see step 4 of "Setting up a new environment"), and rebuild the config cache. Send a test mail (see "When mail does not arrive").
 - **Turnstile secret.** In Cloudflare's Turnstile settings for the site, rotate the secret key, then set `TURNSTILE_SECRET_KEY` and rebuild the config cache. Until both match, every log-in is refused. Whether Cloudflare keeps the old secret working for a while after rotating is to confirm.
 - **`APP_KEY`.** Only when it may have leaked: it breaks every session and, without care, every two-step log-in (see the warning in step 4 of "Setting up a new environment"). Generate a new key, move the old one into `APP_PREVIOUS_KEYS` and set the new one in `APP_KEY`, then rebuild the config cache. Keep the old key in `APP_PREVIOUS_KEYS` and in the password manager: two-step secrets and backups made before the change still need it. Whether every two-step secret can be re-encrypted under the new key, so the old one can go, is to confirm; until then, a leaked key is only fully dealt with by resetting everyone's two-step log-in.
-- **The off-site machine's access** (its SSH key or FTP account) and the `age` key: see "Copy backups off the server". A new `age` key needs only the machine's public key changed; keep the old private key as long as copies made with it exist.
+- **The off-site copy's access and its encryption key**, once the off-site copy is built (see "Copy backups off the server"): how to rotate them is part of its design, `docs/superpowers/specs/2026-12-17-off-site-backups-design.md`.
 - **`SEED_PASSWORD`** on staging: change it in `.env`; it takes effect at the next staging reset.
 - **The cPanel account password** is the host's; change it in cPanel. It reaches everything above.
 
@@ -235,15 +235,7 @@ The database user needs no special privileges beyond reading its own database (t
 
 ### Copy backups off the server
 
-A backup on the same server does not help if the server or the hosting account is lost. Production's backups go off the server every day, encrypted, by a pull from a machine the committee controls (a small always-on computer or a NAS at Bend, say). A pull means the web server holds no credentials for anywhere else, so a break-in on the host cannot reach or delete the off-site copies.
-
-Set it up once:
-
-1. Pick the machine. It needs to run a daily scheduled job, `sftp` (or `lftp` or `curl` for FTPS) and [`age`](https://age-encryption.org) for encryption.
-2. Give it read access to `<app root>/storage/backups/` and nothing else. Either add its fixed public IP address to the host's SSH allow-list and give it its own SSH key, or create a separate FTP account in cPanel restricted to `bms-production.bend.org.au/storage/backups`. Keep the key or the FTP password on that machine and in the password manager, nowhere else.
-3. Make an encryption key pair with `age-keygen -o bms-backup.key`. Put the private key (`bms-backup.key`) in the password manager and delete it from the machine; keep only the public key (the `age1...` line) there. The machine can then encrypt but not read the copies, so losing the machine does not expose them.
-4. Schedule a daily job for after 04:30 (05:30, say) that downloads the newest nightly `bms-2*.sql.gz` and `bms-2*-files.tar.gz`, encrypts each with `age -r <public key> -o <name>.age <name>`, deletes the unencrypted download, and deletes `.age` files older than 30 days, so that removed people age out of the copies as they do on the server (see "Removing a person's data"). Have the job report a failure to someone (an email from the machine, for example); a copy that silently stopped a month ago is the usual way backups fail.
-5. Once a month, check that the newest `.age` files are from last night and that one of them decrypts (`age -d -i bms-backup.key`, with the key from the password manager).
+A backup on the same server does not help if the server or the hosting account is lost. Today there is no off-site copy: the backups exist only in `storage/backups/` on the server. The copy is designed in `docs/superpowers/specs/2026-12-17-off-site-backups-design.md`: after each backup, the server encrypts both files and uploads them to a Cloudflare R2 bucket that keeps them 30 days and lets nothing delete them before then (`bms:backup-key`, `bms:backup-decrypt` and the `BACKUP_OFFSITE_*` settings). None of that is built yet. It is built with production, before go-live, and this section then describes how to set it up and check it (item 8 of the go-live checklist).
 
 Staging holds made-up data only and needs no off-site copy.
 
@@ -259,7 +251,7 @@ Do one restore on staging before go-live, and again after any change to the back
 6. Log in (everyone has to, the sessions were not in the backup), check that the made-up contact from step 2 is gone, and open a policy PDF and a paper-sheet scan.
 7. Record the date, who did it, the backup's name, how long it took and anything that went wrong, in the issue for the drill or in the committee's notes. Fix this document where it was wrong.
 
-Then do the same with an off-site copy: decrypt it on your own machine, upload it to staging, and restore that, so that the whole way back has been walked once.
+Once the off-site copy is built, do the same with one of its copies: decrypt it on your own machine, upload it to staging, and restore that, so that the whole way back has been walked once.
 
 ### Restoring a backup
 
@@ -317,7 +309,7 @@ The keeping period is the setting `core.roll_keep_years` in the BMS Application 
 
 The log keeps what it is given until the file is deleted. So that it ages out like the backups, set `LOG_STACK=daily` and `LOG_DAILY_DAYS=30` in `.env`: the log then starts a new file each day and deletes files older than 30 days.
 
-Backups keep removed data until they age out. A person removed today is still in every backup made before today, and those backups are deleted after 30 days (`backup_keep_days`). Copies taken off the server (see "Copy backups off the server") are ours to delete by hand. If we restore a backup, we must check it for people removed since it was made and remove them again.
+Backups keep removed data until they age out. A person removed today is still in every backup made before today, and those backups are deleted after 30 days (`backup_keep_days`). Copies taken off the server by hand (after a suspected breach, say) are ours to delete by hand. The planned off-site copy will age out by its bucket's own 30-day rule (see "Copy backups off the server"). If we restore a backup, we must check it for people removed since it was made and remove them again.
 
 ## The first log-in on production
 
