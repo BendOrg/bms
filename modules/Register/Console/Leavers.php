@@ -7,6 +7,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Console\NightlyWaiting;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\Contact;
@@ -33,6 +34,14 @@ class Leavers extends Command
     public function handle(PolicySettings $settings): int
     {
         $today = BendDate::today();
+        // Before the first BMS Application version is in effect: wait, not fail (#337).
+        $waiting = NightlyWaiting::forFirstPolicy('core.leaving_user_months', $today);
+        if ($waiting !== null) {
+            NightlyWaiting::record('register:leavers', $waiting);
+            $this->warn($waiting);
+
+            return self::SUCCESS;
+        }
         // The settings are read before anything changes, so a missing or bad one stops the whole run.
         $months = self::months($settings->get('core.leaving_user_months', $today));
         $exemptGroups = self::groups($settings->get('core.groups_not_leaving', $today));
@@ -75,6 +84,7 @@ class Leavers extends Command
             }
         }
 
+        NightlyWaiting::clear('register:leavers');
         $this->info("{$left} left Bend and became leaving users; {$off} leaving users were switched off.");
 
         return self::SUCCESS;

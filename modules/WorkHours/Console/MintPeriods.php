@@ -3,6 +3,7 @@
 namespace Modules\WorkHours\Console;
 
 use Illuminate\Console\Command;
+use Modules\Core\Console\NightlyWaiting;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Support\BendDate;
@@ -28,14 +29,24 @@ class MintPeriods extends Command
             return self::SUCCESS;
         }
 
+        // Before the first Work Contributions version is in effect there is nothing to mint: wait, not fail (#337).
+        $waiting = NightlyWaiting::forFirstPolicy('wh.period_months', BendDate::today());
+        if ($waiting !== null) {
+            NightlyWaiting::record('wh:mint-periods', $waiting);
+            $this->warn($waiting);
+
+            return self::SUCCESS;
+        }
+
         try {
             $period = $minter->periodFor(BendDate::today());
         } catch (MissingPolicySetting|NoPeriodBefore $e) {
-            // Expected before the first Work Contributions version: one line, no stack trace.
+            // A version is in effect but a setting is missing: a real failure, in one line, no stack trace.
             $this->error($e->getMessage());
 
             return self::FAILURE;
         }
+        NightlyWaiting::clear('wh:mint-periods');
 
         $this->info('Work-hours periods are stored through '.$period->end->toDateString().'.');
 

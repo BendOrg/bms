@@ -119,3 +119,16 @@ it('logs and carries on when the failure mail cannot be sent', function () {
 
     Log::shouldHaveReceived('error')->withArgs(fn ($message) => str_contains($message, 'bms:backup'));
 });
+
+it('shows a nightly job that waits for its first policy on the Admin pages, and mails nobody (#337)', function () {
+    Mail::fake();
+    config(['bms.ops_email' => ['ops@example.test']]);
+    \Modules\Core\Access\StarterGroups::ensureAll();
+    $this->actingAs(\Modules\Core\Models\Contact::factory()->inGroup('finance-team')->create());
+
+    \Modules\Core\Console\NightlyWaiting::record('wh:mint-periods', 'Waiting for the first Work Contributions Policy to come into effect.');
+
+    $this->get('/audit')->assertOk()->assertSee('wh:mint-periods')->assertSee('Waiting for the first Work Contributions Policy to come into effect.');
+    $this->get('/me')->assertOk()->assertDontSee('Waiting for the first Work Contributions Policy');
+    Mail::assertNothingSent();
+});
