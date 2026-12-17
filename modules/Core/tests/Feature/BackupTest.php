@@ -242,7 +242,7 @@ it('removes stale .part files and tightens the folder mode', function () {
  * maintenance mode, so a backup taken while the site is down is a pre-deploy one. Those are kept by count,
  * apart from the nightly ones, and do not count as the nightly backup.
  */
-function inMaintenanceMode(): void
+function backupInMaintenanceMode(): void
 {
     app()->instance(MaintenanceMode::class, new class implements MaintenanceMode
     {
@@ -266,7 +266,7 @@ it('names a backup taken in maintenance mode as a pre-deploy one, with its own a
     [$dir, $backups] = backupSandbox(OK_DUMP);
     mkdir($dir.'/private', 0755, true);
     file_put_contents($dir.'/private/a.pdf', '%PDF made-up');
-    inMaintenanceMode();
+    backupInMaintenanceMode();
 
     $this->artisan('bms:backup')->assertExitCode(0);
 
@@ -293,7 +293,7 @@ it('keeps only the newest backup_keep_pre_deploy pre-deploy backups, whatever th
     foreach (['bms-20261201-043000.sql.gz', 'bms-20261202-043000.sql.gz', 'bms-20261203-043000.sql.gz'] as $nightly) {
         file_put_contents($backups.'/'.$nightly, 'x');
     }
-    inMaintenanceMode();
+    backupInMaintenanceMode();
 
     $this->artisan('bms:backup')->assertExitCode(0);
 

@@ -13,13 +13,13 @@ use PragmaRX\Google2FA\Google2FA;
 
 const TWO_STEP_LOGIN_PASSWORD = 'a-long-enough-pass';
 
-function twoStepResident(array $state = []): Contact
+function tslTwoStepResident(array $state = []): Contact
 {
     return Contact::factory()->inGroup('residents')->create(['password' => TWO_STEP_LOGIN_PASSWORD] + $state);
 }
 
 /** Gives the contact a two-step log-in with a known secret, and returns the secret. */
-function withTwoStep(Contact $c): string
+function tslWithTwoStep(Contact $c): string
 {
     $secret = (new Google2FA)->generateSecretKey(32);
     TwoStepLogin::forceCreate(['contact_id' => $c->id, 'secret' => $secret, 'confirmed_at' => now()]);
@@ -27,13 +27,13 @@ function withTwoStep(Contact $c): string
     return $secret;
 }
 
-function otp(string $secret): string
+function tslOtp(string $secret): string
 {
     return (new Google2FA)->getCurrentOtp($secret);
 }
 
 /** A six-digit code that is right for no step near now. */
-function wrongOtp(string $secret): string
+function tslWrongOtp(string $secret): string
 {
     $g = new Google2FA;
     $step = intdiv(time(), 30);
@@ -46,102 +46,102 @@ function wrongOtp(string $secret): string
     return sprintf('%06d', $i);
 }
 
-function passwordStep($test, Contact $c)
+function tslPasswordStep($test, Contact $c)
 {
     return $test->post('/login', ['email' => $c->email, 'password' => TWO_STEP_LOGIN_PASSWORD]);
 }
 
-function lastLoginText(): string
+function tslLastLoginText(): string
 {
     return AuditEntry::query()->where('action', 'login')->orderByDesc('seq')->first()->text();
 }
 
 it('logs in as today when the person has no two-step log-in', function () {
-    $c = twoStepResident();
+    $c = tslTwoStepResident();
 
-    passwordStep($this, $c)->assertRedirect('/');
+    tslPasswordStep($this, $c)->assertRedirect('/');
     $this->assertAuthenticatedAs($c);
 });
 
 it('asks for the code after a right password and is not logged in yet', function () {
-    $c = twoStepResident();
-    withTwoStep($c);
+    $c = tslTwoStepResident();
+    tslWithTwoStep($c);
 
-    passwordStep($this, $c)->assertRedirect('/login/two-step');
+    tslPasswordStep($this, $c)->assertRedirect('/login/two-step');
     $this->assertGuest();
     $this->get('/')->assertRedirect('/login');
     $this->get('/login/two-step')->assertOk()->assertSee('name="code"', false)->assertSee('Use a recovery code instead');
 });
 
 it('logs in with the right code and writes the login text', function () {
-    $c = twoStepResident();
-    $secret = withTwoStep($c);
+    $c = tslTwoStepResident();
+    $secret = tslWithTwoStep($c);
 
     // The password step does not make the browser known; the finished log-in does (#320).
-    passwordStep($this, $c)->assertCookieMissing(KnownBrowser::COOKIE);
-    $this->post('/login/two-step', ['code' => otp($secret)])->assertRedirect('/')->assertCookie(KnownBrowser::COOKIE);
+    tslPasswordStep($this, $c)->assertCookieMissing(KnownBrowser::COOKIE);
+    $this->post('/login/two-step', ['code' => tslOtp($secret)])->assertRedirect('/')->assertCookie(KnownBrowser::COOKIE);
 
     $this->assertAuthenticatedAs($c);
-    expect(lastLoginText())->toContain('with two-step log-in');
+    expect(tslLastLoginText())->toContain('with two-step log-in');
     expect(session('two_step.pending'))->toBeNull();
 });
 
 it('refuses a code used once already', function () {
-    $c = twoStepResident();
-    $secret = withTwoStep($c);
-    $code = otp($secret);
+    $c = tslTwoStepResident();
+    $secret = tslWithTwoStep($c);
+    $code = tslOtp($secret);
 
-    passwordStep($this, $c);
+    tslPasswordStep($this, $c);
     $this->post('/login/two-step', ['code' => $code])->assertRedirect('/');
     $this->post('/logout');
     $this->assertGuest();
 
-    passwordStep($this, $c)->assertRedirect('/login/two-step');
+    tslPasswordStep($this, $c)->assertRedirect('/login/two-step');
     $this->post('/login/two-step', ['code' => $code])->assertSessionHasErrors('code');
     $this->assertGuest();
 });
 
 it('accepts a code typed with a space', function () {
-    $c = twoStepResident();
-    $secret = withTwoStep($c);
-    $code = otp($secret);
+    $c = tslTwoStepResident();
+    $secret = tslWithTwoStep($c);
+    $code = tslOtp($secret);
 
-    passwordStep($this, $c);
+    tslPasswordStep($this, $c);
     $this->post('/login/two-step', ['code' => substr($code, 0, 3).' '.substr($code, 3)])->assertRedirect('/');
     $this->assertAuthenticatedAs($c);
 });
 
 it('logs in with a recovery code once', function () {
-    $c = twoStepResident();
-    withTwoStep($c);
+    $c = tslTwoStepResident();
+    tslWithTwoStep($c);
     $rc = app(RecoveryCodes::class);
     $codes = $rc->generate();
     $rc->store(TwoStepLogin::currentFor($c), $codes);
 
-    passwordStep($this, $c);
+    tslPasswordStep($this, $c);
     $this->get('/login/two-step?recovery=1')->assertOk()->assertSee('name="recovery"', false);
     $this->post('/login/two-step', ['recovery' => strtoupper($codes[0])])->assertRedirect('/');
     $this->assertAuthenticatedAs($c);
-    expect(lastLoginText())->toContain('with a recovery code');
+    expect(tslLastLoginText())->toContain('with a recovery code');
 
     $this->post('/logout');
-    passwordStep($this, $c);
+    tslPasswordStep($this, $c);
     $this->post('/login/two-step', ['recovery' => $codes[0]])->assertSessionHasErrors('recovery');
     $this->assertGuest();
 });
 
 it('counts wrong codes like wrong passwords and pauses after five', function () {
-    $c = twoStepResident();
-    $secret = withTwoStep($c);
+    $c = tslTwoStepResident();
+    $secret = tslWithTwoStep($c);
     $ip = '203.0.113.44';
 
     $this->withServerVariables(['REMOTE_ADDR' => $ip]);
-    passwordStep($this, $c)->assertRedirect('/login/two-step');
+    tslPasswordStep($this, $c)->assertRedirect('/login/two-step');
     for ($i = 0; $i < 5; $i++) {
-        $this->post('/login/two-step', ['code' => wrongOtp($secret)])
+        $this->post('/login/two-step', ['code' => tslWrongOtp($secret)])
             ->assertSessionHasErrors(['code' => 'That code is not right. Use the current code from your app, or a recovery code.']);
     }
-    $this->post('/login/two-step', ['code' => otp($secret)])
+    $this->post('/login/two-step', ['code' => tslOtp($secret)])
         ->assertSessionHasErrors(['code' => 'Too many wrong tries. Please wait 15 minutes and try again.']);
     $this->assertGuest();
 
@@ -158,49 +158,49 @@ it('counts wrong codes like wrong passwords and pauses after five', function () 
 });
 
 it('lets the right password after wrong ones not reset the count', function () {
-    $c = twoStepResident();
-    $secret = withTwoStep($c);
+    $c = tslTwoStepResident();
+    $secret = tslWithTwoStep($c);
 
     foreach (range(1, 4) as $i) {
         $this->post('/login', ['email' => $c->email, 'password' => 'wrong-wrong-wrong']);
     }
-    passwordStep($this, $c)->assertRedirect('/login/two-step');
-    $this->post('/login/two-step', ['code' => wrongOtp($secret)])->assertSessionHasErrors('code');
+    tslPasswordStep($this, $c)->assertRedirect('/login/two-step');
+    $this->post('/login/two-step', ['code' => tslWrongOtp($secret)])->assertSessionHasErrors('code');
 
-    $this->post('/login/two-step', ['code' => otp($secret)])
+    $this->post('/login/two-step', ['code' => tslOtp($secret)])
         ->assertSessionHasErrors(['code' => 'Too many wrong tries. Please wait 15 minutes and try again.']);
     $this->assertGuest();
 });
 
 it('clears the count after a full log-in with the code', function () {
-    $c = twoStepResident();
-    $secret = withTwoStep($c);
+    $c = tslTwoStepResident();
+    $secret = tslWithTwoStep($c);
     $g = new Google2FA;
     $step = intdiv(time(), 30);
 
     foreach (range(1, 4) as $i) {
         $this->post('/login', ['email' => $c->email, 'password' => 'wrong-wrong-wrong']);
     }
-    passwordStep($this, $c);
+    tslPasswordStep($this, $c);
     $this->post('/login/two-step', ['code' => $g->oathTotp($secret, $step - 1)])->assertRedirect('/');
     $this->post('/logout');
 
     foreach (range(1, 4) as $i) {
         $this->post('/login', ['email' => $c->email, 'password' => 'wrong-wrong-wrong']);
     }
-    passwordStep($this, $c)->assertRedirect('/login/two-step');
+    tslPasswordStep($this, $c)->assertRedirect('/login/two-step');
     $this->post('/login/two-step', ['code' => $g->oathTotp($secret, $step)])->assertRedirect('/');
     $this->assertAuthenticatedAs($c);
 });
 
 it('sends a stale pending step back to the password', function () {
-    $c = twoStepResident();
-    $secret = withTwoStep($c);
+    $c = tslTwoStepResident();
+    $secret = tslWithTwoStep($c);
 
-    passwordStep($this, $c);
+    tslPasswordStep($this, $c);
     $this->travel(6)->minutes();
 
-    $this->post('/login/two-step', ['code' => otp($secret)])->assertRedirect('/login');
+    $this->post('/login/two-step', ['code' => tslOtp($secret)])->assertRedirect('/login');
     $this->assertGuest();
     expect(session('two_step.pending'))->toBeNull();
     $this->get('/login/two-step')->assertRedirect('/login');
@@ -214,22 +214,22 @@ it('sends someone without a pending step to the log-in page', function () {
 });
 
 it('refuses the code when the log-in was switched off meanwhile', function () {
-    $c = twoStepResident();
-    $secret = withTwoStep($c);
+    $c = tslTwoStepResident();
+    $secret = tslWithTwoStep($c);
 
-    passwordStep($this, $c);
+    tslPasswordStep($this, $c);
     $c->active = false;
     $c->save();
 
-    $this->post('/login/two-step', ['code' => otp($secret)])->assertRedirect('/login')
+    $this->post('/login/two-step', ['code' => tslOtp($secret)])->assertRedirect('/login')
         ->assertSessionHasErrors(['email' => 'The email or password is wrong, or this log-in is switched off.']);
     $this->assertGuest();
     expect(session('two_step.pending'))->toBeNull();
 });
 
 it('still asks for the code after a forgot-password reset', function () {
-    $c = twoStepResident();
-    withTwoStep($c);
+    $c = tslTwoStepResident();
+    tslWithTwoStep($c);
     $token = Password::createToken($c);
     $new = 'brand-new-password-1';
 
@@ -240,30 +240,30 @@ it('still asks for the code after a forgot-password reset', function () {
 });
 
 it('sends someone back to the page they asked for, but never to a partial', function () {
-    $c = twoStepResident();
-    $secret = withTwoStep($c);
+    $c = tslTwoStepResident();
+    $secret = tslWithTwoStep($c);
     $g = new Google2FA;
     $step = intdiv(time(), 30);
     Route::middleware(['web', 'auth'])->get('/_t/two-step-page', fn () => 'ok');
     Route::middleware(['web', 'auth'])->get('/partials/two-step-fragment', fn () => 'fragment');
 
     $this->get('/_t/two-step-page')->assertRedirect('/login');
-    passwordStep($this, $c);
+    tslPasswordStep($this, $c);
     $this->post('/login/two-step', ['code' => $g->oathTotp($secret, $step - 1)])->assertRedirect('/_t/two-step-page');
     $this->post('/logout');
 
     $this->get('/partials/two-step-fragment')->assertRedirect('/login');
-    passwordStep($this, $c);
+    tslPasswordStep($this, $c);
     $this->post('/login/two-step', ['code' => $g->oathTotp($secret, $step)])->assertRedirect('/');
 });
 
 it('lets a leaving user log in with two-step log-in', function () {
     $c = Contact::factory()->leavingUser()->create(['password' => TWO_STEP_LOGIN_PASSWORD]);
-    $secret = withTwoStep($c);
+    $secret = tslWithTwoStep($c);
 
-    passwordStep($this, $c)->assertRedirect('/login/two-step');
+    tslPasswordStep($this, $c)->assertRedirect('/login/two-step');
     $this->get('/login/two-step')->assertOk();
-    $this->post('/login/two-step', ['code' => otp($secret)])->assertRedirect('/');
+    $this->post('/login/two-step', ['code' => tslOtp($secret)])->assertRedirect('/');
     $this->assertAuthenticatedAs($c);
 });
 
@@ -278,39 +278,39 @@ it('counts a try before the secret is checked, so tries at once cannot pass the 
 });
 
 it('limits wrong codes per person, whatever address they come from', function () {
-    $c = twoStepResident();
-    $secret = withTwoStep($c);
+    $c = tslTwoStepResident();
+    $secret = tslWithTwoStep($c);
 
     foreach (range(1, 5) as $i) {
         $this->withServerVariables(['REMOTE_ADDR' => "198.51.100.{$i}"]);
-        passwordStep($this, $c)->assertRedirect('/login/two-step');
-        $this->post('/login/two-step', ['code' => wrongOtp($secret)])
+        tslPasswordStep($this, $c)->assertRedirect('/login/two-step');
+        $this->post('/login/two-step', ['code' => tslWrongOtp($secret)])
             ->assertSessionHasErrors(['code' => 'That code is not right. Use the current code from your app, or a recovery code.']);
     }
 
     $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.6']);
-    passwordStep($this, $c)->assertRedirect('/login/two-step');
-    $this->post('/login/two-step', ['code' => otp($secret)])
+    tslPasswordStep($this, $c)->assertRedirect('/login/two-step');
+    $this->post('/login/two-step', ['code' => tslOtp($secret)])
         ->assertSessionHasErrors(['code' => 'Too many wrong tries. Please wait 15 minutes and try again.']);
     $this->assertGuest();
 });
 
 it('counts and audits a wrong recovery code towards the same limit', function () {
-    $c = twoStepResident();
-    withTwoStep($c);
+    $c = tslTwoStepResident();
+    tslWithTwoStep($c);
     $rc = app(RecoveryCodes::class);
     $codes = $rc->generate();
     $rc->store(TwoStepLogin::currentFor($c), $codes);
 
     foreach (range(1, 5) as $i) {
         $this->withServerVariables(['REMOTE_ADDR' => "198.51.100.{$i}"]);
-        passwordStep($this, $c);
+        tslPasswordStep($this, $c);
         $this->post('/login/two-step', ['recovery' => 'aaaaa-aaaaa'])->assertSessionHasErrors('recovery');
     }
     expect(AuditEntry::query()->where('action', 'two_step_failed')->count())->toBe(5);
 
     $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.6']);
-    passwordStep($this, $c);
+    tslPasswordStep($this, $c);
     $this->post('/login/two-step', ['recovery' => $codes[0]])
         ->assertSessionHasErrors(['recovery' => 'Too many wrong tries. Please wait 15 minutes and try again.']);
     $this->assertGuest();
@@ -318,14 +318,14 @@ it('counts and audits a wrong recovery code towards the same limit', function ()
 });
 
 it('refuses a pending step used from another address', function () {
-    $c = twoStepResident();
-    $secret = withTwoStep($c);
+    $c = tslTwoStepResident();
+    $secret = tslWithTwoStep($c);
 
     $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.10']);
-    passwordStep($this, $c)->assertRedirect('/login/two-step');
+    tslPasswordStep($this, $c)->assertRedirect('/login/two-step');
 
     $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.11']);
-    $this->post('/login/two-step', ['code' => otp($secret)])
+    $this->post('/login/two-step', ['code' => tslOtp($secret)])
         ->assertRedirect('/login')->assertSessionHas('status', 'Please log in again.');
     $this->assertGuest();
     expect(session('two_step.pending'))->toBeNull();
@@ -333,11 +333,11 @@ it('refuses a pending step used from another address', function () {
 
 it('keeps a session that passed the code working across requests', function () {
     $this->enforceTwoStep();
-    $c = twoStepResident();
-    $secret = withTwoStep($c);
+    $c = tslTwoStepResident();
+    $secret = tslWithTwoStep($c);
 
-    passwordStep($this, $c);
-    $this->post('/login/two-step', ['code' => otp($secret)])->assertRedirect('/');
+    tslPasswordStep($this, $c);
+    $this->post('/login/two-step', ['code' => tslOtp($secret)])->assertRedirect('/');
 
     $this->get('/')->assertOk();
     $this->get('/me')->assertOk();
@@ -345,14 +345,14 @@ it('keeps a session that passed the code working across requests', function () {
 });
 
 it('forgets a waiting second step when someone logs in without two-step log-in', function () {
-    $officer = twoStepResident();
-    withTwoStep($officer);
-    $plain = twoStepResident();
+    $officer = tslTwoStepResident();
+    tslWithTwoStep($officer);
+    $plain = tslTwoStepResident();
 
-    passwordStep($this, $officer)->assertRedirect('/login/two-step');
+    tslPasswordStep($this, $officer)->assertRedirect('/login/two-step');
     expect(session('two_step.pending'))->not->toBeNull();
 
-    passwordStep($this, $plain)->assertRedirect('/');
+    tslPasswordStep($this, $plain)->assertRedirect('/');
     $this->assertAuthenticatedAs($plain);
     expect(session('two_step.pending'))->toBeNull();
 });

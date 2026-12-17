@@ -16,12 +16,12 @@ use Modules\WorkHours\Reports\SettingsInForce;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\PolicyFixture;
 
-function rulesLine(string $key, string $value, string $from = '2016-07-01'): void
+function whrRulesLine(string $key, string $value, string $from = '2016-07-01'): void
 {
     PolicyFixture::set('work-contributions', [$key => $value], $from);
 }
 
-function allRulesLines(array $except = []): void
+function whrAllRulesLines(array $except = []): void
 {
     $values = [
         'wh.period_months' => '6', 'wh.period_starts' => '1,7',
@@ -36,36 +36,36 @@ function allRulesLines(array $except = []): void
     PolicyFixture::accept('work-contributions', array_diff_key($values, array_flip($except)));
 }
 
-function periodStarting(string $date): Period
+function whrPeriodStarting(string $date): Period
 {
     return Period::containing(CarbonImmutable::parse($date), 6, [1, 7]);
 }
 
 it('reads the rate in force on the period start', function () {
-    allRulesLines();
-    rulesLine('wh.rate_per_hour', '30', '2026-10-01');
+    whrAllRulesLines();
+    whrRulesLine('wh.rate_per_hour', '30', '2026-10-01');
 
     $settings = app(PolicySettings::class);
 
-    expect(WorkHoursRules::forPeriod(periodStarting('2026-07-01'), $settings)->ratePerHour->toFloat())->toBe(25.0)
-        ->and(WorkHoursRules::forPeriod(periodStarting('2027-01-01'), $settings)->ratePerHour->toFloat())->toBe(30.0);
+    expect(WorkHoursRules::forPeriod(whrPeriodStarting('2026-07-01'), $settings)->ratePerHour->toFloat())->toBe(25.0)
+        ->and(WorkHoursRules::forPeriod(whrPeriodStarting('2027-01-01'), $settings)->ratePerHour->toFloat())->toBe(30.0);
 });
 
 it('gives null for the settings that may be empty', function () {
-    allRulesLines();
+    whrAllRulesLines();
 
-    $rules = WorkHoursRules::forPeriod(periodStarting('2027-01-01'), app(PolicySettings::class));
+    $rules = WorkHoursRules::forPeriod(whrPeriodStarting('2027-01-01'), app(PolicySettings::class));
 
     expect($rules->cutoffDays)->toBeNull()
         ->and($rules->orgRate)->toBeNull();
 });
 
 it('reads every rule and splits the roles', function () {
-    allRulesLines();
-    rulesLine('wh.cutoff_days', '14');
-    rulesLine('wh.org_rate', '40.5');
+    whrAllRulesLines();
+    whrRulesLine('wh.cutoff_days', '14');
+    whrRulesLine('wh.org_rate', '40.5');
 
-    $r = WorkHoursRules::forPeriod(periodStarting('2027-01-01'), app(PolicySettings::class));
+    $r = WorkHoursRules::forPeriod(whrPeriodStarting('2027-01-01'), app(PolicySettings::class));
 
     expect($r->hoursPerPeriod->toFloat())->toBe(20.0)
         ->and($r->hoursPerVacantLotPeriod->toFloat())->toBe(10.0)
@@ -84,7 +84,7 @@ it('reads every rule and splits the roles', function () {
 });
 
 it('throws MissingPolicySetting when a required setting has no line in force', function () {
-    allRulesLines();
+    whrAllRulesLines();
     // Remove the line by building rules for a date before any line is in force.
     $early = Period::containing(CarbonImmutable::parse('2010-01-01'), 6, [1, 7]);
 
@@ -93,7 +93,7 @@ it('throws MissingPolicySetting when a required setting has no line in force', f
 });
 
 it('finds periods through the calendar and walks back and forward', function () {
-    allRulesLines();
+    whrAllRulesLines();
     $calendar = app(PeriodCalendar::class);
 
     $p = $calendar->containing('2026-09-15');
@@ -105,32 +105,32 @@ it('finds periods through the calendar and walks back and forward', function () 
 });
 
 it('answers 404 for a key that is not a period start', function (string $key) {
-    allRulesLines();
+    whrAllRulesLines();
 
     app(PeriodCalendar::class)->fromKey($key);
 })->with(['2027-02-01', '2027-01-15', 'nonsense'])->throws(NotFoundHttpException::class);
 
 it('reads no alternative currency name, without stopping, when the setting is missing or blank', function () {
-    allRulesLines(['wh.alt_currency_name']);
-    expect(WorkHoursRules::forPeriod(periodStarting('2026-07-01'), app(PolicySettings::class))->altCurrencyName)->toBeNull();
+    whrAllRulesLines(['wh.alt_currency_name']);
+    expect(WorkHoursRules::forPeriod(whrPeriodStarting('2026-07-01'), app(PolicySettings::class))->altCurrencyName)->toBeNull();
 
-    rulesLine('wh.alt_currency_name', '  ');
-    expect(WorkHoursRules::forPeriod(periodStarting('2026-07-01'), app(PolicySettings::class))->altCurrencyName)->toBeNull();
+    whrRulesLine('wh.alt_currency_name', '  ');
+    expect(WorkHoursRules::forPeriod(whrPeriodStarting('2026-07-01'), app(PolicySettings::class))->altCurrencyName)->toBeNull();
 });
 
 it('reads a version that still holds the retired age settings', function () {
-    allRulesLines();
-    rulesLine('wh.adult_age', '18');
-    rulesLine('wh.exempt_from_age', '');
+    whrAllRulesLines();
+    whrRulesLine('wh.adult_age', '18');
+    whrRulesLine('wh.exempt_from_age', '');
 
-    $rules = WorkHoursRules::forPeriod(periodStarting('2026-07-01'), app(PolicySettings::class));
+    $rules = WorkHoursRules::forPeriod(whrPeriodStarting('2026-07-01'), app(PolicySettings::class));
 
     expect($rules->hoursPerPeriod->toFloat())->toBe(20.0)
         ->and(collect(SettingsInForce::for($rules))->pluck('label')->implode(' '))->not->toContain('Age');
 });
 
 it('shows a version holding the retired age settings on its policy page, without them', function () {
-    allRulesLines();
+    whrAllRulesLines();
     $version = PolicyFixture::set('work-contributions', ['wh.adult_age' => '18', 'wh.exempt_from_age' => '']);
     $admin = Contact::factory()->systemAdmin()->create();
 
@@ -141,9 +141,9 @@ it('shows a version holding the retired age settings on its policy page, without
 });
 
 it('stops when the rules are read, naming the setting, on an unknown choice (#205)', function () {
-    allRulesLines(['wh.bill_to']);
-    rulesLine('wh.bill_to', 'the neighbours');
+    whrAllRulesLines(['wh.bill_to']);
+    whrRulesLine('wh.bill_to', 'the neighbours');
 
-    expect(fn () => WorkHoursRules::forPeriod(periodStarting('2027-01-01'), app(PolicySettings::class)))
+    expect(fn () => WorkHoursRules::forPeriod(whrPeriodStarting('2027-01-01'), app(PolicySettings::class)))
         ->toThrow(UnknownSettingValue::class, "Unknown value 'the neighbours' for the policy setting 'wh.bill_to'.");
 });

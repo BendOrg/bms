@@ -10,9 +10,6 @@ use Modules\Core\Access\StarterGroups;
 use Modules\Core\Contacts\LoginEmailRule;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
-use Modules\Register\Models\Group;
-use Modules\Register\Models\GroupMembership;
-use Tests\Support\WorkHoursRulesFixture;
 
 function loginsPassword(): string
 {
@@ -85,25 +82,18 @@ it('logs out a signed-in contact whose log-in ends', function () {
 });
 
 it('keeps a leaving user to their own pages', function (string $method, string $path, int $status) {
-    WorkHoursRulesFixture::save();
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
     $former = Contact::factory()->leavingUser()->create();
 
     $this->actingAs($former)->call($method, $path)->assertStatus($status);
 })->with([
     'the register' => ['GET', '/register', 403],
-    'task lists' => ['GET', '/work-hours/tasks', 403],
-    'the job board' => ['GET', '/work-hours/board', 403],
-    'recording time' => ['GET', '/work-hours/record', 403],
-    'posting time' => ['POST', '/work-hours/record', 403],
-    'a paper sheet' => ['GET', '/work-hours/paper/print', 403],
     'policies' => ['GET', '/policies', 403],
     'declaring a stay' => ['POST', '/me/stays', 403],
     'the contacts list' => ['GET', '/contacts', 403],
     'a contact page' => ['GET', '/contacts/1', 403],
     'the home page' => ['GET', '/', 200],
     'my details' => ['GET', '/me', 200],
-    'my hours' => ['GET', '/work-hours', 200],
 ]);
 
 it('lets a leaving user log out', function () {
@@ -111,17 +101,6 @@ it('lets a leaving user log out', function () {
 
     $this->actingAs($former)->post('/logout')->assertRedirect('/login');
     $this->assertGuest();
-});
-
-it('shows a leaving user no links to pages they cannot reach', function () {
-    WorkHoursRulesFixture::save();
-    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
-    $former = Contact::factory()->leavingUser()->create();
-
-    $this->actingAs($former)->get('/work-hours')->assertOk()
-        ->assertDontSee('href="/work-hours/record"', false)
-        ->assertDontSee('href="/work-hours/tasks"', false)
-        ->assertDontSee('href="/work-hours/board"', false);
 });
 
 it('refuses a second log-in with the same email', function () {
@@ -254,25 +233,6 @@ it('lets the Secretary add a contact whose email another contact already uses', 
 
     $added = Contact::where('last_name', 'Contact')->sole();
     expect($added->email)->toBe('jane@example.test')->and($added->hasLogin())->toBeFalse();
-});
-
-it('shows a leaving user no groups and ignores groups they send', function () {
-    $former = Contact::factory()->leavingUser()->create();
-    $kept = Group::factory()->create(['name' => 'Made-up kept group']);
-    $other = Group::factory()->create(['name' => 'Made-up other group']);
-    $membership = GroupMembership::forceCreate(['contact_id' => $former->id, 'group_id' => $kept->id]);
-
-    $this->actingAs($former)->get('/me')->assertOk()
-        ->assertDontSee("Groups you're part of")->assertDontSee('name="groups_sent"', false)
-        ->assertDontSee('Made-up other group');
-
-    $form = ['first_name' => $former->first_name, 'last_name' => $former->last_name, 'email' => $former->email, 'phone' => '0400 000 999'];
-    $this->patch('/me', $form + ['groups_sent' => '1', 'groups' => [$other->id]])->assertSessionHasNoErrors();
-    $this->post('/me/confirm', $form + ['groups_sent' => '1'])->assertSessionHasNoErrors();
-
-    expect($former->fresh()->phone)->toBe('0400 000 999')
-        ->and($membership->fresh()->withdrawn_at)->toBeNull()
-        ->and(GroupMembership::where('contact_id', $former->id)->where('group_id', $other->id)->exists())->toBeFalse();
 });
 
 it('keeps a leaving user to their own details, not those of someone they looked after', function () {

@@ -16,13 +16,13 @@ beforeEach(function () {
     $this->admin = Contact::factory()->systemAdmin()->create();
 });
 
-function readOnlyGroup(): AccessGroup
+function rogReadOnlyGroup(): AccessGroup
 {
     return AccessGroup::query()->where('read_only', true)->sole();
 }
 
 /** @return list<string> */
-function changingAbilities(): array
+function rogChangingAbilities(): array
 {
     return collect(app(AbilityRegistry::class)->all())->filter(fn ($d) => $d->changes && ! $d->objectRule)->pluck('key')->values()->all();
 }
@@ -42,8 +42,8 @@ it('makes the starter groups that only read read-only, holding no changing abili
 });
 
 it('never ticks an ability that changes things on a read-only group', function () {
-    $group = readOnlyGroup();
-    foreach (changingAbilities() as $ability) {
+    $group = rogReadOnlyGroup();
+    foreach (rogChangingAbilities() as $ability) {
         expect(fn () => $group->tick($ability, $this->admin))->toThrow(DomainException::class);
     }
     expect($group->changesThings())->toBeFalse();
@@ -55,13 +55,13 @@ it('never ticks an ability that changes things on a read-only group', function (
 
 it('keeps a member of a read-only group out of every group that changes things, both ways round', function () {
     $auditor = Contact::factory()->inNoGroup()->create();
-    readOnlyGroup()->addMember($auditor, $this->admin);
+    rogReadOnlyGroup()->addMember($auditor, $this->admin);
     $finance = AccessGroup::query()->where('key', 'finance-team')->sole();
 
     expect(fn () => $finance->addMember($auditor, $this->admin))->toThrow(DomainException::class);
 
     $officer = Contact::factory()->inGroup('finance-team')->create();
-    expect(fn () => readOnlyGroup()->addMember($officer, $this->admin))->toThrow(DomainException::class);
+    expect(fn () => rogReadOnlyGroup()->addMember($officer, $this->admin))->toThrow(DomainException::class);
 
     // A group that only reads may still be shared.
     $reader = new AccessGroup(['key' => 'made-up-readers', 'name' => 'Made-up readers', 'description' => 'Reads']);
@@ -76,17 +76,17 @@ it('keeps a member of a read-only group out of every group that changes things, 
 it('never puts a system admin into a read-only group, on the page or in the model (#158)', function () {
     $other = Contact::factory()->systemAdmin()->inNoGroup()->create();
 
-    expect(fn () => readOnlyGroup()->addMember($other, $this->admin))->toThrow(DomainException::class, 'system admin');
+    expect(fn () => rogReadOnlyGroup()->addMember($other, $this->admin))->toThrow(DomainException::class, 'system admin');
     // Not even themselves: a system admin passes every ability check, so the group would no longer only read.
-    $this->actingAs($this->admin)->post('/access-groups/'.readOnlyGroup()->key.'/members', ['contact_id' => $other->id])
+    $this->actingAs($this->admin)->post('/access-groups/'.rogReadOnlyGroup()->key.'/members', ['contact_id' => $other->id])
         ->assertSessionHasErrors('contact_id');
-    expect(readOnlyGroup()->members()->where('contact_id', $other->id)->exists())->toBeFalse();
+    expect(rogReadOnlyGroup()->members()->where('contact_id', $other->id)->exists())->toBeFalse();
 });
 
 it('never makes a member of a read-only group a system admin (#158)', function () {
     $auditor = Contact::factory()->inNoGroup()->create(['email' => 'reader@example.test']);
-    readOnlyGroup()->addMember($auditor, $this->admin);
-    $message = "{$auditor->name} is in ".readOnlyGroup()->name.', which only reads, so they cannot be a system admin.';
+    rogReadOnlyGroup()->addMember($auditor, $this->admin);
+    $message = "{$auditor->name} is in ".rogReadOnlyGroup()->name.', which only reads, so they cannot be a system admin.';
 
     $this->actingAs($this->admin)->post("/contacts/{$auditor->id}/login", ['login' => 'system_admin'])
         ->assertSessionHasErrors(['login' => $message]);
@@ -104,9 +104,9 @@ it('never makes a member of a read-only group a system admin (#158)', function (
 it('never gives a new log-in as system admin in a read-only group (#158)', function () {
     $person = Contact::factory()->withoutLogin()->create(['email' => 'new-reader@example.test']);
 
-    $this->actingAs($this->admin)->post("/contacts/{$person->id}/login", ['login' => 'system_admin', 'groups' => [readOnlyGroup()->key]])
+    $this->actingAs($this->admin)->post("/contacts/{$person->id}/login", ['login' => 'system_admin', 'groups' => [rogReadOnlyGroup()->key]])
         ->assertSessionHasErrors('login');
 
     expect($person->fresh()->hasLogin())->toBeFalse()
-        ->and(readOnlyGroup()->members()->where('contact_id', $person->id)->exists())->toBeFalse();
+        ->and(rogReadOnlyGroup()->members()->where('contact_id', $person->id)->exists())->toBeFalse();
 });

@@ -9,7 +9,7 @@ function menu_page(string $level)
     return test()->actingAs(Contact::factory()->inGroup($level)->create())->get('/me')->assertOk();
 }
 
-function block_an_address(): void
+function menu_block_an_address(): void
 {
     IpBlock::query()->forceCreate(['ip_address' => '203.0.113.9', 'failures' => 10, 'blocked_until' => now()->addDay()]);
 }
@@ -42,7 +42,7 @@ it('shows the Secretary Admin with Policies and Blocked addresses, and the count
         ->getContent();
     expect($html)->toContain('Blocked addresses');
 
-    block_an_address();
+    menu_block_an_address();
     menu_page('admin-team')->assertSee('Blocked addresses (1)');
 });
 
@@ -69,6 +69,6 @@ it('drops the Work hours fold-out while the module is off', function () {
 it('shows a count badge on the Admin label while a block is in force, and none otherwise', function () {
     menu_page('admin-team')->assertDontSee('blocked address');
 
-    block_an_address();
+    menu_block_an_address();
     menu_page('admin-team')->assertSee('1 blocked address', false);
 });

@@ -11,13 +11,13 @@ use PragmaRX\Google2FA\Google2FA;
 
 const EMAIL_CHANGE_SECRET = 'JBSWY3DPEHPK3PXP';
 
-function emailChanger(array $attributes = []): Contact
+function lecEmailChanger(array $attributes = []): Contact
 {
     return Contact::factory()->inGroup('residents')->create($attributes + ['email' => 'mine@example.test', 'details_confirmed_at' => now()]);
 }
 
 /** Asks for the change and returns the link's token from the mail. */
-function askEmailChange($test, Contact $me, string $new = 'moved@example.test'): string
+function lecAskEmailChange($test, Contact $me, string $new = 'moved@example.test'): string
 {
     $test->actingAs($me)->post('/me/email', ['email' => $new, 'current_password' => 'password'])
         ->assertRedirect('/me')->assertSessionHasNoErrors();
@@ -33,7 +33,7 @@ function askEmailChange($test, Contact $me, string $new = 'moved@example.test'):
 
 it('does not move the log-in email from My details', function () {
     Mail::fake();
-    $me = emailChanger();
+    $me = lecEmailChanger();
 
     $this->actingAs($me)->patch('/me', ['email' => 'taken-over@example.test', 'phone' => '0400 000 111'])->assertSessionHasErrors('email');
 
@@ -44,7 +44,7 @@ it('does not move the log-in email from My details', function () {
 
 it('asks for the current password before sending a link', function () {
     Mail::fake();
-    $me = emailChanger();
+    $me = lecEmailChanger();
 
     $this->actingAs($me)->post('/me/email', ['email' => 'thief@example.test'])->assertSessionHasErrors('current_password');
     $this->post('/me/email', ['email' => 'thief@example.test', 'current_password' => 'wrong-password'])->assertSessionHasErrors('current_password');
@@ -56,8 +56,8 @@ it('asks for the current password before sending a link', function () {
 
 it('moves the log-in only once the new address opens its link, and tells the old one', function () {
     Mail::fake();
-    $me = emailChanger();
-    $token = askEmailChange($this, $me);
+    $me = lecEmailChanger();
+    $token = lecAskEmailChange($this, $me);
 
     expect($me->fresh()->email)->toBe('mine@example.test');
     Mail::assertNotSent(LoginEmailChanged::class);
@@ -77,11 +77,11 @@ it('moves the log-in only once the new address opens its link, and tells the old
 
 it('takes no link of someone else, an old link, or one past its hours', function () {
     Mail::fake();
-    $me = emailChanger();
-    $other = emailChanger(['email' => 'other@example.test']);
+    $me = lecEmailChanger();
+    $other = lecEmailChanger(['email' => 'other@example.test']);
 
-    $first = askEmailChange($this, $me, 'first@example.test');
-    $second = askEmailChange($this, $me, 'second@example.test');
+    $first = lecAskEmailChange($this, $me, 'first@example.test');
+    $second = lecAskEmailChange($this, $me, 'second@example.test');
 
     $this->actingAs($other)->post("/me/email/{$second}")->assertRedirect('/me/email');
     $this->actingAs($me)->post("/me/email/{$first}")->assertRedirect('/me/email');
@@ -94,7 +94,7 @@ it('takes no link of someone else, an old link, or one past its hours', function
 
 it('asks for the two-step code as well when the person has one', function () {
     Mail::fake();
-    $me = emailChanger();
+    $me = lecEmailChanger();
     TwoStepLogin::forceCreate(['contact_id' => $me->id, 'secret' => EMAIL_CHANGE_SECRET, 'confirmed_at' => now()]);
 
     $this->actingAs($me)->withSession([RequireTwoStep::VERIFIED => TwoStepLogin::currentFor($me)->id])
@@ -109,7 +109,7 @@ it('asks for the two-step code as well when the person has one', function () {
 
 it('pauses after too many wrong passwords', function () {
     Mail::fake();
-    $me = emailChanger();
+    $me = lecEmailChanger();
     $max = config('bms.login_max_attempts');
 
     foreach (range(1, $max) as $i) {
@@ -122,8 +122,8 @@ it('pauses after too many wrong passwords', function () {
 
 it('refuses an address another log-in uses', function () {
     Mail::fake();
-    emailChanger(['email' => 'taken@example.test']);
-    $me = emailChanger();
+    lecEmailChanger(['email' => 'taken@example.test']);
+    $me = lecEmailChanger();
 
     $this->actingAs($me)->post('/me/email', ['email' => 'taken@example.test', 'current_password' => 'password'])->assertSessionHasErrors('email');
     Mail::assertNothingSent();
@@ -138,7 +138,7 @@ it('lets nobody without edit-my-details change their log-in email', function () 
 
 it('asks for the current password before two-step log-in is first set up', function () {
     Mail::fake();
-    $me = emailChanger();
+    $me = lecEmailChanger();
     $otp = (new Google2FA)->getCurrentOtp(EMAIL_CHANGE_SECRET);
 
     $this->actingAs($me)->withSession(['two_step.new_secret' => EMAIL_CHANGE_SECRET])
