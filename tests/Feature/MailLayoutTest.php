@@ -8,6 +8,7 @@ use Modules\Core\Mail\Invitation;
 use Modules\Core\Mail\LoginEmailChangeAsked;
 use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Mail\LoginPaused;
+use Modules\Core\Mail\LoginReinstatedElsewhere;
 use Modules\Core\Mail\NightlyJobFailed;
 use Modules\Core\Mail\PasswordLink;
 use Modules\Core\Mail\PasswordWasSet;
@@ -32,6 +33,7 @@ function mlCoreMails(): array
         'changed-by-admin' => new LoginEmailChanged('Ann Made-up', 'new@example.test', reason: 'She asked at the office'),
         'confirm-admin' => new ConfirmAdminLoginEmail('Ann Made-up', 'https://bms.example.test/x', 24, 'She asked at the office'),
         'change-asked' => new LoginEmailChangeAsked('Ann Made-up', 'new@example.test', 'She asked at the office', 24),
+        'reinstated' => new LoginReinstatedElsewhere('Ann Made-up', 'new@example.test', 'Sam Admin', '20 Jan 2027', 'She lost her mailbox'),
         'paused' => new LoginPaused(15),
         'nightly' => new NightlyJobFailed('bms:backup', 'testing', '2027-01-20 02:00'),
         'link' => new PasswordLink('Ann Made-up', 'https://bms.example.test/p', 24),

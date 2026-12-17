@@ -332,6 +332,8 @@ BMS has no root log-in and no secret in `.env` for this. If every system admin i
 
 The same command is the way in when the only system admin has lost access to their mailbox, because "Forgot your password?" sends its link to that mailbox. Anyone who still reads their mailbox does not need it.
 
+Someone who had no log-in for a while and has lost both their password and the mailbox they last confirmed (the address a password was last set from) cannot get back in by "Forgot your password?". A system admin changes their email on the contact page and gives the log-in on the same page, typing a reason in the box that then appears. The address they last confirmed gets a notice with the reason, the audit trail records it as `login_reinstated_elsewhere`, and the invitation goes to the new address; once they set a password from there, that address is the confirmed one. Without a reason BMS refuses, and nobody can do this for their own log-in (#344).
+
 A system admin who has lost their phone and their recovery codes asks another system admin to reset their two-step log-in on their contact page. Nobody can reset their own. If there is no other system admin, someone with SSH runs, in the current release's folder, `php artisan bms:reset-two-step <email> "<reason>"`. The same command works for anyone when no system admin can do it. Like `bms:make-system-admin`, it writes an audit entry saying it was done from the server, and it mails the person, as a reset on the page does. At their next log-in the person sets up two-step log-in again.
 
 ## Blocked addresses
