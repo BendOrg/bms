@@ -18,10 +18,10 @@ class Lot extends Model
     protected string $auditModule = 'register';
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
-    protected array $auditPersonal = ['notes'];
+    protected array $auditPersonal = ['notes', 'withdrawal_reason'];
 
-    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
-    protected array $auditSafe = ['lot_no', 'withdrawal_reason'];
+    /** Text columns that go into the trail as they are: codes and names of things, each reviewed in AuditColumnsDeclaredTest (#166). */
+    protected array $auditSafe = ['lot_no'];
 
     /** The lot form's fields. */
     protected $fillable = ['lot_no', 'unit_entitlement', 'households_count', 'notes'];

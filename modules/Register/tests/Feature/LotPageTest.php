@@ -312,7 +312,9 @@ it('adds and edits a household', function () {
         ->assertRedirect("/register/lots/{$lot->id}");
     expect($household->fresh()->label)->toBe('4b');
     $entry = AuditEntry::where('action', 'update')->where('subject_type', Household::class)->sole();
-    expect($entry->before_values['label'])->toBe('4a');
+    // A household's label is typed text: a slot with no owner, never hashed in clear (#166).
+    expect($entry->before_values['label'])->toBe('{before.label}')
+        ->and($entry->beforeShown()['label'])->toBe('4a');
 });
 
 it('offers no does-work-hours tick on a household and ignores one sent anyway', function () {

@@ -28,8 +28,11 @@ class AccessGroupAbility extends Model
 
     protected string $auditModule = 'core';
 
-    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
-    protected array $auditSafe = ['ability', 'withdrawal_reason'];
+    /** Typed text, kept in slots of nobody (auditPersonOwner() is null), never hashed in clear (#165, #166). */
+    protected array $auditPersonal = ['withdrawal_reason'];
+
+    /** Text columns that go into the trail as they are: codes and names of things, each reviewed in AuditColumnsDeclaredTest (#166). */
+    protected array $auditSafe = ['ability'];
 
     private ?Contact $actor = null;
 
@@ -79,5 +82,11 @@ class AccessGroupAbility extends Model
         $label = app(AbilityRegistry::class)->get($this->ability)?->label ?? $this->ability;
 
         return AuditTrail::freeText((string) $this->loadMissing('group')->group->name)." lost '{$label}' by ".($this->actor?->auditRef() ?? 'BMS').": {$reason}";
+    }
+
+    /** The record belongs to no person: its typed text goes into slots with no owner (#165). */
+    public function auditPersonOwner(): ?int
+    {
+        return null;
     }
 }

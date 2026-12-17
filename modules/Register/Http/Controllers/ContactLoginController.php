@@ -174,8 +174,9 @@ class ContactLoginController extends Controller
                     }
                     $contact->active = false;
                     $contact->save();
-                    AuditTrail::record('core', 'switch_off', Str::limit("{$request->user()->auditRef()} switched off {$contact->auditRef()}'s log-in: ".AuditTrail::freeText($reason), 255, ''), $contact,
-                        ['active' => true], ['active' => false, 'reason' => $reason]);
+                    // The typed reason is about the person: a slot of theirs, never in clear (#165).
+                    AuditTrail::record('core', 'switch_off', "{$request->user()->auditRef()} switched off {$contact->auditRef()}'s log-in: {reason}", $contact,
+                        ['active' => true], ['active' => false, 'reason' => '{reason}'], AuditTrail::typedSlot($reason, (int) $contact->id));
                 }, 3);
             } catch (LastSystemAdmin $e) {
                 $contact->refresh();

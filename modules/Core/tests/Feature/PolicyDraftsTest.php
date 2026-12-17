@@ -226,8 +226,8 @@ it('needs a file for a document policy and holds no values', function () {
     expect(errorsOf(fn () => drafts()->draft($policy, fields(), [], null, treasurer())))->toHaveKey('file');
 
     $v = drafts()->draft($policy, fields(), ['ignored' => 'x'], UploadedFile::fake()->create('p.pdf', 1, 'application/pdf'), treasurer());
-    expect($v->file_path)->toBe('policies/doc-pets/version-1.pdf')->and($v->values())->toBe([]);
-    Storage::disk('local')->assertExists('policies/doc-pets/version-1.pdf');
+    expect($v->file_path)->toStartWith('policies/doc-pets/')->toEndWith('.pdf')->and($v->values())->toBe([]);
+    Storage::disk('local')->assertExists($v->file_path);
     drafts()->accept($v, secretary());
     expect($v->fresh()->status)->toBe(PolicyVersion::ACCEPTED);
 });
@@ -237,13 +237,23 @@ it('refuses a file that is too big or not a PDF', function () {
 
     expect(errorsOf(fn () => drafts()->draft($policy, fields(), [], UploadedFile::fake()->create('p.pdf', 21 * 1024, 'application/pdf'), treasurer())))->toHaveKey('file');
     expect(errorsOf(fn () => drafts()->draft($policy, fields(), [], UploadedFile::fake()->create('p.docx', 5, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'), treasurer())))->toHaveKey('file');
-    Storage::disk('local')->assertMissing('policies/doc-pets/version-1.pdf');
+    expect(Storage::disk('local')->allFiles())->toBe([]);
+});
+
+// The file is stored before the transaction, so no disk work holds the audit head (CLAUDE.md rule 14, #322),
+// and a draft that is then refused leaves no file behind.
+it('stores the file before the transaction and removes it when the draft is refused', function () {
+    $policy = docPolicy();
+    $first = drafts()->draft($policy, fields(), [], UploadedFile::fake()->create('p.pdf', 1, 'application/pdf'), treasurer());
+
+    expect(errorsOf(fn () => drafts()->draft($policy, fields(), [], UploadedFile::fake()->create('q.pdf', 1, 'application/pdf'), treasurer())))->toHaveKey('draft')
+        ->and(Storage::disk('local')->allFiles())->toBe([$first->file_path]);
 });
 
 it('lets a settings policy take an optional file', function () {
     $v = drafts()->draft(appPolicy(), fields(), goodValues(), UploadedFile::fake()->create('p.pdf', 1, 'application/pdf'), treasurer());
-    Storage::disk('local')->assertExists('policies/bms-application/version-1.pdf');
-    expect($v->file_path)->toBe('policies/bms-application/version-1.pdf');
+    Storage::disk('local')->assertExists($v->file_path);
+    expect($v->file_path)->toStartWith('policies/bms-application/');
 });
 
 it('runs the policy draft check on the whole draft', function () {

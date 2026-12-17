@@ -56,7 +56,9 @@ it('writes an audit entry with the note and the person', function () {
     $switch = $registry->switchTo('test', false, 'Not used yet');
 
     $entry = AuditEntry::query()->latest('seq')->first();
-    expect($entry->summary)->toBe('Test module switched off: Not used yet')
+    // The note is typed text: a slot with no owner, never hashed in clear (#166).
+    expect($entry->getRawOriginal('summary'))->toBe('Test module switched off: {after.note}')
+        ->and($entry->text())->toBe('Test module switched off: Not used yet')
         ->and($entry->module)->toBe('core')
         ->and($switch->created_by)->toBe($user->id);
 });

@@ -12,8 +12,10 @@ use Modules\Core\Values\Hours;
 use Modules\WorkHours\Board\JobState;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
+use Modules\WorkHours\Obligations\BilledPeriods;
 use Modules\WorkHours\Obligations\ObligationCalculator;
 use Modules\WorkHours\Obligations\PeriodCalendar;
+use Modules\WorkHours\Obligations\PeriodFacts;
 use Modules\WorkHours\Obligations\PeriodFactsReader;
 use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\Reports\HouseholdHours;
@@ -21,7 +23,7 @@ use Modules\WorkHours\Reports\PeriodEntries;
 
 class MyHoursController extends Controller
 {
-    public function __invoke(Request $request, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, HouseholdHours $householdHours): View
+    public function __invoke(Request $request, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, HouseholdHours $householdHours, BilledPeriods $billed): View
     {
         $viewer = $request->user();
         $person = $this->whose($request, $viewer);
@@ -33,7 +35,8 @@ class MyHoursController extends Controller
 
         $rules = WorkHoursRules::forPeriod($period, $settings);
         $facts = $reader->read($period, $calendar);
-        $owed = (new ObligationCalculator($rules))->myHours($facts, $person->id);
+        $calculator = new ObligationCalculator($rules);
+        $owed = $calculator->myHours($facts, $person->id);
 
         $done = (float) ($facts->hoursDone[$person->id] ?? 0.0);
         $left = Hours::fromFloat($owed->hours)->minus(Hours::fromFloat($done))->atLeastZero()->toFloat();
@@ -76,9 +79,40 @@ class MyHoursController extends Controller
             'entries' => $entries,
             'enteredBy' => $enteredBy,
             'jobs' => $jobs,
+            // A billed period whose figures on the person's lots have changed since (#202).
+            'billed' => $billed->figures($period, fn (): array => $calculator->shortfall($calculator->overview($facts))),
+            'billedLots' => $this->lotsOf($facts, $person->id),
             // The viewer's own households only; not shown when looking at someone one cares for.
             'households' => $person->id === $viewer->id ? $householdHours->fromFacts($rules, $facts, $viewer, ownOnly: true) : [],
         ]);
+    }
+
+    /**
+     * The numbers of the lots a person lived on or owned in the period.
+     *
+     * @return list<string>
+     */
+    private function lotsOf(PeriodFacts $facts, int $personId): array
+    {
+        $lotIds = [];
+        foreach ($facts->stays as $stay) {
+            if ($stay->personId === $personId) {
+                $lotIds[] = $stay->lotId;
+            }
+        }
+        foreach ($facts->ownerships as $ownership) {
+            if ($ownership->contactId === $personId) {
+                $lotIds[] = $ownership->lotId;
+            }
+        }
+        $lotNos = [];
+        foreach ($lotIds as $lotId) {
+            if (isset($facts->lots[$lotId])) {
+                $lotNos[] = $facts->lots[$lotId]->lotNo;
+            }
+        }
+
+        return array_values(array_unique($lotNos));
     }
 
     /**

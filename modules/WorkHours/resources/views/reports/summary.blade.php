@@ -14,6 +14,8 @@
         </p>
     </div>
 
+    <x-workhours::billed-changed :billed="$billed" />
+
     <div class="mb-8 grid gap-4 sm:grid-cols-2 {{ $billingOn ? 'lg:grid-cols-5' : 'lg:grid-cols-3' }} print:grid-cols-3">
         <x-stat tone="teal" label="Hours owed">@hours($totals['owed'])</x-stat>
         <x-stat tone="leaf" label="Hours done">@hours($totals['done'])</x-stat>

@@ -3,6 +3,7 @@
 namespace Modules\WorkHours\Obligations;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
@@ -12,6 +13,7 @@ use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PeriodBill;
 use Modules\WorkHours\Models\PeriodBillLine;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Models\WhPeriod;
 use Modules\WorkHours\Reports\PeriodEntries;
 
 /**
@@ -28,11 +30,26 @@ class BilledPeriods
     }
 
     /**
-     * Marks an ended period billed, storing its shortfall lines as they are now.
+     * The period's current billing mark beside its live figures, or null when it is not billed (#202).
+     * The lines are worked out only for a billed period.
      *
-     * @param  list<ShortfallLine>  $lines
+     * @param  callable(): list<ShortfallLine>  $lines
      */
-    public function mark(Contact $by, Period $period, array $lines, bool $billingOn): PeriodBill
+    public function figures(Period $period, callable $lines): ?BilledFigures
+    {
+        $bill = $this->current($period);
+
+        return $bill === null ? null : BilledFigures::compare($bill->load('lines', 'billedBy'), $lines());
+    }
+
+    /**
+     * Marks an ended period billed, storing its shortfall lines as they are now. The lines are worked
+     * out inside the transaction, once the period is locked and found unbilled, so what is stored is
+     * what the figures were when the mark was made (#202).
+     *
+     * @param  callable(): list<ShortfallLine>  $lines
+     */
+    public function mark(Contact $by, Period $period, callable $lines, bool $billingOn): PeriodBill
     {
         if (! $billingOn) {
             throw ValidationException::withMessages(['bill' => 'Billing is switched off for this period, so there is nothing to mark billed.']);
@@ -41,37 +58,56 @@ class BilledPeriods
             throw ValidationException::withMessages(['bill' => 'This period has not ended yet, so it cannot be marked billed.']);
         }
 
-        return DB::transaction(function () use ($by, $period, $lines) {
-            // Lock the period's marks, so two clicks cannot both mark it.
-            if (PeriodBill::query()->current()->where('period_start', $period->key())->lockForUpdate()->exists()) {
-                throw ValidationException::withMessages(['bill' => 'This period is already marked billed.']);
-            }
+        try {
+            return DB::transaction(fn (): PeriodBill => $this->store($by, $period, $lines), 3);
+        } catch (UniqueConstraintViolationException) {
+            // Another click marked it between the check and the insert; the key on the current mark
+            // (current_period_start) stopped the second (#330).
+            throw $this->alreadyBilled();
+        }
+    }
 
-            $bill = new PeriodBill;
-            $bill->period_start = $period->start->toDateString();
-            $bill->period_end = $period->end->toDateString();
-            $bill->hours = Hours::sum(array_map(fn (ShortfallLine $l): Hours => Hours::fromFloat($l->hours), $lines))->toFloat();
-            $bill->amount = Money::sum(array_map(fn (ShortfallLine $l): Money => Money::fromFloat($l->amount), $lines))->toFloat();
-            $bill->billed_by = $by->id;
-            $bill->save();
+    /** @param  callable(): list<ShortfallLine>  $workOut */
+    private function store(Contact $by, Period $period, callable $workOut): PeriodBill
+    {
+        // Lock the minted period's row, so two clicks wait for each other here; the unique key on
+        // the current mark catches what this cannot (a period with no row) (#330).
+        WhPeriod::query()->where('starts_on', $period->key())->lockForUpdate()->first();
+        if (PeriodBill::query()->current()->where('period_start', $period->key())->lockForUpdate()->exists()) {
+            throw $this->alreadyBilled();
+        }
+        // Read only, and before the first audited save, so the trail's head row is not held meanwhile.
+        $lines = $workOut();
 
-            foreach (array_values($lines) as $i => $line) {
-                $row = new PeriodBillLine;
-                $row->period_bill_id = $bill->id;
-                $row->line_no = $i + 1;
-                $row->payer = $line->payer;
-                // Who receives the bill now, kept with it: the ticks move on later (#191).
-                $row->payer_contact_id = $line->payerContactId;
-                $row->lot_no = $line->lotNo;
-                $row->hours = $line->hours;
-                $row->amount = $line->amount;
-                $row->description = $line->description;
-                $row->currency = $line->currency;
-                $row->save();
-            }
+        $bill = new PeriodBill;
+        $bill->period_start = $period->start->toDateString();
+        $bill->period_end = $period->end->toDateString();
+        $bill->hours = Hours::sum(array_map(fn (ShortfallLine $l): Hours => Hours::fromFloat($l->hours), $lines))->toFloat();
+        $bill->amount = Money::sum(array_map(fn (ShortfallLine $l): Money => Money::fromFloat($l->amount), $lines))->toFloat();
+        $bill->billed_by = $by->id;
+        $bill->save();
 
-            return $bill;
-        });
+        foreach (array_values($lines) as $i => $line) {
+            $row = new PeriodBillLine;
+            $row->period_bill_id = $bill->id;
+            $row->line_no = $i + 1;
+            $row->payer = $line->payer;
+            // Who receives the bill now, kept with it: the ticks move on later (#191).
+            $row->payer_contact_id = $line->payerContactId;
+            $row->lot_no = $line->lotNo;
+            $row->hours = $line->hours;
+            $row->amount = $line->amount;
+            $row->description = $line->description;
+            $row->currency = $line->currency;
+            $row->save();
+        }
+
+        return $bill;
+    }
+
+    private function alreadyBilled(): ValidationException
+    {
+        return ValidationException::withMessages(['bill' => 'This period is already marked billed.']);
     }
 
     /** The billed period that $date falls in, or null. */

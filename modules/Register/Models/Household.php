@@ -20,8 +20,8 @@ class Household extends Model
 
     protected string $auditModule = 'register';
 
-    /** Text columns that go into the trail as they are: codes, and names and notes of the organisation's own records (#166). */
-    protected array $auditSafe = ['label', 'withdrawal_reason'];
+    /** Typed text, kept in slots of nobody (auditPersonOwner() is null), never hashed in clear (#165, #166). */
+    protected array $auditPersonal = ['label', 'withdrawal_reason'];
 
     /** The household form's fields. */
     protected $fillable = ['label', 'pays_electricity'];
@@ -99,5 +99,11 @@ class Household extends Model
             $this->id,
             $ymd ?? BendDate::todayString(),
         );
+    }
+
+    /** The record belongs to no person: its typed text goes into slots with no owner (#165). */
+    public function auditPersonOwner(): ?int
+    {
+        return null;
     }
 }

@@ -25,7 +25,7 @@ class PeriodBillController extends Controller
         $period = $calendar->fromKey($start);
         $rules = WorkHoursRules::forPeriod($period, $settings);
         $calculator = new ObligationCalculator($rules);
-        $lines = $rules->billingOn ? $calculator->shortfall($calculator->overview($reader->read($period, $calendar))) : [];
+        $lines = fn (): array => $calculator->shortfall($calculator->overview($reader->read($period, $calendar)));
 
         $billed->mark(request()->user(), $period, $lines, $rules->billingOn);
 

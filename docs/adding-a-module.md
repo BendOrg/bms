@@ -56,12 +56,18 @@ Ability keys, setting keys, tables, commands, addresses and route names carry th
 
 Make each with `sail artisan make:migration` in the module's `database/migrations/` and keep the timestamp it gets. All modules' migrations run in one list sorted by file name, so the timestamp is the order: a table the module points a foreign key at must be created by an earlier migration, and naming the table (`constrained('lots')`) lets `MigrationsTest` check that. Use `Schema::` and `DB::table()`, never a model or another class of the application, which may change after the migration is released. Once released, a migration is frozen (`CONTRIBUTING.md`).
 
-Core gives every module the same shared columns through two `Blueprint` macros (`modules/Core/Schema/BlueprintMacros.php`, #176):
+Every module writes the shared columns the same way (#176):
 
-- `$table->actor('created_by')` is a contact who did something, with its foreign key to `contacts`, null when BMS itself did it. `$table->actor('asked_by', nullable: false)` when there is always someone.
-- `$table->withdrawable()` adds `withdrawn_at`, `withdrawn_by` (an actor) and `withdrawal_reason`, which a record that uses `RecordsAudit` needs to be withdrawn.
+- A contact who did something (`created_by`, `asked_by`, `checked_by` and the like) is `$table->foreignId('created_by')->nullable()->constrained('contacts');`, null when BMS itself did it. Leave out `nullable()` when there is always someone. Contacts are never deleted, so the key never stands in the way of a removal.
+- A record that uses `RecordsAudit` is withdrawn, so its table has the three withdrawal columns, written exactly so:
 
-Use them for every such column, so every module's tables look alike. A status is a `string`, never an `enum`, and its values are constants on the model. Released migrations use the macros as they were, so a macro never changes what it makes; a new convention gets a new macro.
+  ```php
+  $table->dateTime('withdrawn_at')->nullable();
+  $table->foreignId('withdrawn_by')->nullable()->constrained('contacts');
+  $table->string('withdrawal_reason', 255)->nullable();
+  ```
+
+A status is a `string`, never an `enum`, and its values are constants on the model. `AuditColumnsDeclaredTest` fails when a withdrawable model's table lacks a withdrawal column.
 
 ## Write the models
 
@@ -69,8 +75,8 @@ Every record the module adds uses `RecordsAudit` and is withdrawn, never edited 
 
 - `protected string $auditModule`, the module's key, which every audit entry records;
 - `protected array $auditHidden` for values never written to the trail (tokens, hashes), and `$auditMasked` for those whose presence is written as `set` but whose value is not;
-- `protected array $auditPersonal` for personal text (names, notes, reasons), which goes to a side table so it can be wiped when the person is removed, with `auditPersonOwner()` returning whose it is;
-- `protected array $auditSafe` for the other text columns that may go into the trail as they are. `AuditColumnsDeclaredTest` fails if a text column is in none of the four lists.
+- `protected array $auditPersonal` for personal text (names, notes, reasons), which goes to a side table so it can be wiped when the person is removed, with `auditPersonOwner()` returning whose it is (null for a record that belongs to nobody, such as a lot or a project: its slots then have no owner, but the text is still kept out of the hashed entry). Every `withdrawal_reason` is personal;
+- `protected array $auditSafe` for the other text columns that may go into the trail as they are: codes and names of things, never typed reasons, notes or labels. `AuditColumnsDeclaredTest` fails if a text column is in none of the four lists, and a safe text column must be added, with why it is safe, to its `REVIEWED_SAFE_TEXT` list.
 
 Text someone typed that goes into an audit summary passes through `AuditTrail::freeText()` first. Save through model instances; bulk writes and saves with the events off throw.
 

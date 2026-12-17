@@ -18,7 +18,7 @@ use Modules\Core\Modules\ModuleRegistry;
  * blocks the next night. A failure mails bms.ops_email. A switched-off module's jobs do not run.
  *
  * The jobs and their times today: wh:mint-periods 00:15, queue:prune-failed 00:45, register:leavers 01:10,
- * core:finish-removals 01:30, bms:backup 04:30.
+ * core:finish-removals 01:30, bms:audit-check --record-only 01:50 (config bms.audit_check_at), bms:backup 04:30.
  */
 final class NightlyJobs
 {

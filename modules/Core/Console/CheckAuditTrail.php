@@ -4,10 +4,12 @@ namespace Modules\Core\Console;
 
 use Illuminate\Console\Command;
 use Modules\Core\Audit\ChainCheck;
+use Modules\Core\Audit\ChainCheckpoint;
 
 class CheckAuditTrail extends Command
 {
-    protected $signature = 'bms:audit-check {fingerprint? : A fingerprint to look for in the chain}';
+    protected $signature = 'bms:audit-check {fingerprint? : A fingerprint to look for in the chain}
+        {--record-only : Note the result for the audit page and exit 0 whatever it is; the nightly run (#168)}';
 
     protected $description = 'Check the audit trail chain from the first entry, list personal text wiped without a confirmed removal, and print the latest fingerprint';
 
@@ -18,8 +20,8 @@ class CheckAuditTrail extends Command
         $this->line('Latest fingerprint: '.($result->latestHash ?? 'none'));
         $status = $result->intact ? self::SUCCESS : self::FAILURE;
 
-        // Apart from the chain: personal text wiped with no confirmed removal behind it (#175).
-        $wipes = ChainCheck::wipesLine(ChainCheck::wipesWithoutRemoval());
+        // Apart from the chain: personal text wiped with no confirmed removal behind it (#175), as the check noted it.
+        $wipes = ChainCheckpoint::whole()['wipes'] ?? null;
         if ($wipes !== null) {
             $this->line($wipes);
             $status = self::FAILURE;
@@ -35,6 +37,8 @@ class CheckAuditTrail extends Command
             }
         }
 
-        return $status;
+        // The nightly run mails nobody about what it finds (docs/decisions.md, #55): the audit page shows
+        // it. Only a run that cannot finish fails, and NightlyJobs mails that like any nightly job.
+        return $this->option('record-only') ? self::SUCCESS : $status;
     }
 }
