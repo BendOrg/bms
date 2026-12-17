@@ -38,7 +38,7 @@ class LotPage
         $households = Household::current()
             ->where('lot_id', $lot->id)
             ->with([
-                'occupancies' => fn ($q) => $q->when(! $history, fn ($q) => $q->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today))),
+                'occupancies' => fn ($q) => $q->when(! $history, fn ($q) => $q->notEndedBy($today)),
                 'occupancies.contact', 'electricityAgreements', 'agents.agency',
             ])
             ->get()
@@ -46,7 +46,7 @@ class LotPage
             ->values();
 
         $owners = LotOwner::current()->where('lot_id', $lot->id)->with(['contact', 'agency'])
-            ->when(! $history, fn ($q) => $q->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $today)))
+            ->when(! $history, fn ($q) => $q->notEndedBy($today))
             ->orderByDesc('owned_from')->orderByDesc('id')->get();
 
         // An owner who may manage the lot's tenancies gets the owner controls; an officer keeps their own only.
@@ -76,7 +76,7 @@ class LotPage
         $agencies = $changesAgents ? $this->agencies->list() : collect();
         $ownerMayEdit = [];
         if ($ownerControls) {
-            $shown = $owners->filter(fn (LotOwner $o) => $o->owned_to === null || HouseholdCard::ymd($o->owned_to) > $today)->pluck('agency')
+            $shown = $owners->filter(fn (LotOwner $o) => $o->hasNotEndedBy($today))->pluck('agency')
                 ->merge($households->map(fn (Household $h) => $h->agentOn($today)?->agency))
                 ->filter()->unique('id');
             foreach ($shown as $agency) {

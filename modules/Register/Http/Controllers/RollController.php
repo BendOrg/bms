@@ -26,8 +26,7 @@ class RollController extends Controller
 
         $tenants = Occupancy::current()
             ->where('role', 'tenant')
-            ->where('moved_in', '<=', $today)
-            ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today))
+            ->livingOn($today)
             ->whereHas('household', fn ($q) => $q->current()->whereIn('lot_id', $lots->pluck('id')))
             ->with(['contact', 'household.agents.agency'])->orderBy('moved_in')->orderBy('id')->get()
             ->groupBy(fn (Occupancy $o) => $o->household->lot_id);

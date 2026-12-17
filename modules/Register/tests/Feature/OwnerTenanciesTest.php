@@ -151,7 +151,7 @@ it('refuses a posted owner role', function () {
     $this->actingAs($this->owner);
 
     otStore(['email' => 'boss@example.test', 'first_name' => 'Bo', 'last_name' => 'Ss', 'role' => 'owner'])
-        ->assertOk()->assertSee('Choose how they will live here.');
+        ->assertOk()->assertSee('Choose how they live here.');
 
     expect(Occupancy::query()->exists())->toBeFalse();
 });

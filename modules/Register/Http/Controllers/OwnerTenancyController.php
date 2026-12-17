@@ -15,6 +15,7 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Register\Http\Middleware\LotOwnerControls;
+use Modules\Register\Http\Requests\MoveInRules;
 use Modules\Register\Http\Requests\MoveOutRules;
 use Modules\Register\Http\Requests\WithdrawRequest;
 use Modules\Register\Models\Household;
@@ -97,9 +98,7 @@ class OwnerTenancyController extends Controller
         }
         $validator = Validator::make($request->all(), [
             'household_id' => $households->count() === 1 ? ['nullable'] : ['required', 'integer', Rule::in($households->pluck('id')->all())],
-            'role' => ['required', Rule::in(self::OWNER_ROLES)],
-            'moved_in' => ['required', 'date_format:Y-m-d', "after_or_equal:{$since->toDateString()}", "before_or_equal:{$latest}"],
-            'expected_until' => ['nullable', 'required_if:role,visitor,house_sitter', 'date_format:Y-m-d', 'after_or_equal:moved_in'],
+            ...MoveInRules::rules(self::OWNER_ROLES, $latest, $since),
             // A listed agency's id; Moves checks it is on the list.
             'household_agency' => ['nullable', 'string', 'max:20'],
             ...($known === null ? [
@@ -111,17 +110,9 @@ class OwnerTenancyController extends Controller
             'household_id.required' => 'Choose the household.',
             'household_id.integer' => 'Choose the household.',
             'household_id.in' => 'Choose the household.',
-            'role.required' => 'Choose how they will live here.',
-            'role.in' => 'Choose how they will live here.',
             'first_name.required' => 'Give a first name.',
             'last_name.required' => 'Give a last name.',
-            'moved_in.required' => 'Give the moving-in date as year-month-day.',
-            'moved_in.date_format' => 'Give the moving-in date as year-month-day.',
-            'moved_in.before_or_equal' => 'The moving-in date can be at most a year from today ('.$latest.').',
-            'moved_in.after_or_equal' => 'The moving-in date cannot be before you became owner of this lot ('.$since->format('j M Y').'). Ask whoever keeps the register to record an earlier move.',
-            'expected_until.required_if' => 'A visitor or house-sitter needs an expected end date.',
-            'expected_until.date_format' => 'Give the date as year-month-day.',
-            'expected_until.after_or_equal' => 'The expected end cannot be before the moving-in date.',
+            ...MoveInRules::messages($latest, $since),
         ]);
         $household = $households->count() === 1 ? $households->first()
             : $households->firstWhere('id', (int) ($validator->errors()->has('household_id') ? 0 : $request->input('household_id')));

@@ -33,7 +33,7 @@ class Ownerships
     {
         return DB::transaction(function () use ($data, $lot) {
             $open = LotOwner::current()->where('lot_id', $lot->id)
-                ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $data['owned_from']))
+                ->notEndedBy($data['owned_from'])
                 ->lockForUpdate()->get();
 
             // Already an owner on that day: not added twice.

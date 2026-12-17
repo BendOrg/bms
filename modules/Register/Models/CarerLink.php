@@ -71,7 +71,18 @@ class CarerLink extends Model
 
         $query->whereNull($this->qualifyColumn('withdrawn_at'))
             ->where($this->qualifyColumn('from'), '<=', $day)
-            ->where(fn (Builder $q) => $q->whereNull($this->qualifyColumn('to'))->orWhere($this->qualifyColumn('to'), '>', $day));
+            ->notEndedBy($day);
+    }
+
+    /**
+     * Links not ended by the day (to is the first day no longer looked after): running then, or due to
+     * begin later. Withdrawn links are left to the caller.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeNotEndedBy(Builder $query, string $day): void
+    {
+        $query->where(fn (Builder $q) => $q->whereNull($this->qualifyColumn('to'))->orWhere($this->qualifyColumn('to'), '>', $day));
     }
 
     /**

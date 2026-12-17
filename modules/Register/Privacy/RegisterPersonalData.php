@@ -62,7 +62,7 @@ class RegisterPersonalData extends BasePersonalData
         $today = BendDate::todayString();
 
         $living = Occupancy::current()->where('contact_id', $c->id)->with('household')
-            ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today))->get();
+            ->notEndedBy($today)->get();
         foreach ($living as $stay) {
             $blockers[] = new Blocker('lives-here', 'Lives in '.$stay->household->label.' now', 'Move them out first');
         }
@@ -72,7 +72,7 @@ class RegisterPersonalData extends BasePersonalData
         }
 
         $invoiced = LotOwner::current()->where('contact_id', $c->id)->where('receives_invoice', true)
-            ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $today))->with('lot')->get();
+            ->notEndedBy($today)->with('lot')->get();
         foreach ($invoiced as $ownership) {
             $blockers[] = new Blocker('invoice-recipient', 'Receives the invoice for Lot '.$ownership->lot->lot_no, 'Choose another owner of that lot to receive it');
         }
@@ -123,9 +123,9 @@ class RegisterPersonalData extends BasePersonalData
         $today = BendDate::todayString();
 
         return LotOwner::current()->where('contact_id', $c->id)
-            ->where('owned_from', '<=', $today)->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $today))->exists()
+            ->owningOn($today)->exists()
             || Occupancy::current()->where('contact_id', $c->id)->where('role', 'tenant')
-                ->where('moved_in', '<=', $today)->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today))->exists();
+                ->livingOn($today)->exists();
     }
 
     /** The latest day an ownership or a tenancy of theirs ended. */

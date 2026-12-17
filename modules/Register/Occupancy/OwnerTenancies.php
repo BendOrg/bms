@@ -75,7 +75,7 @@ class OwnerTenancies
 
         return LotOwner::current()->where('lot_id', $lotId)->where('contact_id', $c->id)
             ->when($o->moved_out !== null, fn ($q) => $q->where('owned_from', '<', $o->moved_out->toDateString()))
-            ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $movedIn))
+            ->notEndedBy($movedIn)
             ->exists();
     }
 
@@ -101,7 +101,7 @@ class OwnerTenancies
         $movedOut = $o->moved_out?->toDateString();
 
         return $ownerships->contains(fn (LotOwner $l) => ($movedOut === null || $l->owned_from->toDateString() < $movedOut)
-            && ($l->owned_to === null || $l->owned_to->toDateString() > $movedIn));
+            && $l->hasNotEndedBy($movedIn));
     }
 
     /**
