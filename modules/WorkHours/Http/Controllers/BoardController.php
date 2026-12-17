@@ -177,7 +177,7 @@ class BoardController extends Controller
             }
         } elseif (preg_match('/^project:(\d+)$/', $raw, $m)) {
             $project = Project::query()->with('group')->whereNull('completed_at')->whereNull('withdrawn_at')->find((int) $m[1]);
-            if ($project !== null && Groups::isCurrent($project->group)) {
+            if ($project !== null && $project->group instanceof Group && Groups::isCurrent($project->group)) {
                 return [$project->group, $project];
             }
         }

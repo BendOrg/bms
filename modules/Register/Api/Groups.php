@@ -4,6 +4,7 @@ namespace Modules\Register\Api;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
 
@@ -18,8 +19,10 @@ class Groups
      * Narrows a query on groups to the current ones (not withdrawn), for a relation's whereHas:
      * `->whereHas('project.group', Groups::onlyCurrent(...))`.
      *
-     * @param  Builder<Group>  $groups
-     * @return Builder<Group>
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $groups
+     * @return Builder<TModel>
      */
     public static function onlyCurrent(Builder $groups): Builder
     {
@@ -29,7 +32,7 @@ class Groups
     /** Whether the group is current (not withdrawn). */
     public static function isCurrent(Group $group): bool
     {
-        return $group->withdrawn_at === null;
+        return $group->getAttribute('withdrawn_at') === null;
     }
 
     /** @return Collection<int, Group> the current groups, with their parent, in natural order of label */
