@@ -8,7 +8,7 @@ use Modules\WorkHours\Obligations\Note;
 
 function llLine(LotKind $kind = LotKind::Residents, BillMode $mode = BillMode::Payer, float $amount = 10.0, ?string $currency = 'dollars'): LotLine
 {
-    return new LotLine(new LotFact(1, '7', 1), $kind, $mode, 'Olive', null, [], 5, 3, 2, $amount, 0, '', [], payerCurrency: $currency);
+    return new LotLine(new LotFact(1, '7'), $kind, $mode, 'Olive', null, [], 5, 3, 2, $amount, 0, '', [], payerCurrency: $currency);
 }
 
 // What the overview page shows for a lot, worked out on the line, not in the view (#220).

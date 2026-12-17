@@ -28,7 +28,7 @@ enum NoteKind: string
     case OwnsLotWithoutResidents = 'owns_lot_without_residents';
     /** An organisation's lot, billed as $orgBilling says. */
     case OrganisationBilling = 'organisation_billing';
-    /** An organisation paying all hours: $households × $hours = $totalHours at $money an hour. */
+    /** An organisation paying all hours: $hours a household for the share of $days each was lived in ($householdDays), $totalHours at $money an hour (#202). */
     case OrganisationAllHours = 'organisation_all_hours';
     /** $money passed on to $ref for the work done. */
     case PassOn = 'pass_on';

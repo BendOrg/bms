@@ -283,6 +283,35 @@ final class ObligationCalculator
     }
 
     /**
+     * For each household of the lot that someone lived in during the period, the days on which at least
+     * one person in a role that owes hours lived there, as vacantDays() counts them; overlapping stays
+     * count a day once. An organisation billed all hours pays for a household by these days, and a
+     * household nobody lived in costs nothing (ruling of 17 Dec 2026, #202).
+     *
+     * @return array<int, int> days by household id, most days first (then by household id)
+     */
+    public function householdDaysLived(PeriodFacts $f, int $lotId): array
+    {
+        $period = $f->period;
+        $lived = [];
+        foreach ($f->stays as $stay) {
+            if ($stay->lotId === $lotId && in_array($stay->role, $this->rules->rolesOwing, true)) {
+                $lived[$stay->householdId][] = [$stay->from, $stay->to ?? $period->end];
+            }
+        }
+        $days = [];
+        foreach ($lived as $householdId => $ranges) {
+            $n = Days::union(Days::clip($ranges, $period->start, $period->end));
+            if ($n > 0) {
+                $days[$householdId] = $n;
+            }
+        }
+        uksort($days, fn (int $a, int $b): int => [$days[$b], $a] <=> [$days[$a], $b]);
+
+        return $days;
+    }
+
+    /**
      * Every lot's line for the period, in the order the lots are given.
      */
     public function overview(PeriodFacts $f): PeriodOverview
@@ -368,9 +397,10 @@ final class ObligationCalculator
             if (! $amount->isPositive()) {
                 continue;
             }
-            if ($organisation && $this->rules->orgBilling === OrgBilling::AllHours) {
-                $hours = $this->orgHours($line->lot)->toFloat();
-                $reason = new ShortfallReason(ShortfallKind::AllHoursOwed, $label, households: $line->lot->households);
+            $allHours = $organisation && $this->rules->orgBilling === OrgBilling::AllHours ? $this->allHoursNote($line) : null;
+            if ($allHours !== null) {
+                $hours = $allHours->totalHours?->toFloat() ?? 0.0;
+                $reason = new ShortfallReason(ShortfallKind::AllHoursOwed, $label, householdDays: $allHours->householdDays, periodDays: $allHours->days);
             } else {
                 $hours = $this->billedHours($people)->toFloat();
                 $reason = new ShortfallReason(ShortfallKind::HoursShort, $label, $this->billedParts($people));
@@ -459,7 +489,7 @@ final class ObligationCalculator
         };
 
         [$amount, $passOn, $notes] = $organisation
-            ? $this->organisationCharge($lot, $orgBilling, $this->sumOwed($onLot), $this->sumDone($onLot), $billedAmount)
+            ? $this->organisationCharge($f, $lot, $orgBilling, $this->sumOwed($onLot), $this->sumDone($onLot), $billedAmount)
             : [$billedAmount, Money::zero(), []];
         $amount = $amount->plus($this->formerOwnersAmount($people));
         if (! $this->rules->billingOn) {
@@ -728,11 +758,13 @@ final class ObligationCalculator
 
     /**
      * The amount, pass-on and notes for a lot owned by an organisation. $billed is the price of the
-     * hours short, as the lot's bills price them.
+     * hours short, as the lot's bills price them. Billed all hours, it pays wh.hours_per_period for each
+     * household for the share of the period someone lived in it (householdDaysLived()), the days of
+     * all its households added up and rounded once to the hundredth, as a vacant lot's are (#209, #202).
      *
      * @return array{Money, Money, list<Note>}
      */
-    private function organisationCharge(LotFact $lot, OrgBilling $orgBilling, Hours $owed, Hours $done, Money $billed): array
+    private function organisationCharge(PeriodFacts $f, LotFact $lot, OrgBilling $orgBilling, Hours $owed, Hours $done, Money $billed): array
     {
         $rate = $this->orgRate;
         $notes = [Note::organisationBilling($orgBilling)];
@@ -740,8 +772,9 @@ final class ObligationCalculator
         $amount = $orgBilling === OrgBilling::None ? Money::zero() : $billed;
         $passOnHours = $done->min($owed);
         if ($orgBilling === OrgBilling::AllHours) {
-            $orgHours = $this->orgHours($lot);
-            $notes[] = Note::organisationAllHours($lot->households, $this->rules->hoursPerPeriod, $orgHours, $rate);
+            $householdDays = array_values($this->householdDaysLived($f, $lot->id));
+            $orgHours = $this->rules->hoursPerPeriod->share(array_sum($householdDays), $f->period->days());
+            $notes[] = Note::organisationAllHours($householdDays, $f->period->days(), $this->rules->hoursPerPeriod, $orgHours, $rate);
             $amount = $orgHours->atRate($rate);
             $passOnHours = $done->min($orgHours);
         }
@@ -956,9 +989,16 @@ final class ObligationCalculator
         return $this->rules->hoursPerVacantLotPeriod->share($vacantDays, $f->period->days());
     }
 
-    private function orgHours(LotFact $lot): Hours
+    /** The lot's "all hours" note, which carries what an organisation billed all hours pays for. */
+    private function allHoursNote(LotLine $line): ?Note
     {
-        return $this->rules->hoursPerPeriod->times($lot->households);
+        foreach ($line->notes as $note) {
+            if ($note->kind === NoteKind::OrganisationAllHours) {
+                return $note;
+            }
+        }
+
+        return null;
     }
 
     /** The hours credited to the person in the period. */

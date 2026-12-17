@@ -83,7 +83,7 @@ function pfrRegister(): array
 
     $hA = Household::factory()->create(['lot_id' => $lotA->id]);
     $hB = Household::factory()->create(['lot_id' => $lotB->id]);
-    // A household that was once marked "does no work hours" still counts: hours belong to people (ruling of 16 Dec).
+    // A household that was once marked "does no work hours" is read like any other: hours belong to people (ruling of 16 Dec).
     Household::factory()->create(['lot_id' => $lotB->id, 'does_work_hours' => false]);
     $hC = Household::factory()->create(['lot_id' => $lotC->id]);
     Household::factory()->create(['lot_id' => $lotC->id]);
@@ -156,14 +156,13 @@ function pfrRead(): PeriodFacts
     return app(PeriodFactsReader::class)->read($calendar->containing('2026-08-15'), $calendar);
 }
 
-it('reads the lots with every current household, in lot-number order', function () {
+it('reads the lots in lot-number order', function () {
     $r = pfrRegister();
     $f = pfrRead();
 
     expect($f->period->key())->toBe('2026-07-01')
         ->and(array_keys($f->lots))->toBe([$r['lotB']->id, $r['lotA']->id, $r['lotC']->id])
-        ->and($f->lots[$r['lotA']->id]->lotNo)->toBe('9')
-        ->and(array_map(fn ($lot) => $lot->households, array_values($f->lots)))->toBe([2, 1, 2]);
+        ->and($f->lots[$r['lotA']->id]->lotNo)->toBe('9');
 });
 
 it('reads the stays overlapping the period, with the last day lived there', function () {
@@ -243,7 +242,8 @@ it('gives the overview the mover split', function () {
         ->and(pfrLine($o->lots, $r['lotA']->id)->billTo)->toBe('Buyer Madeup')
         ->and($org->kind)->toBe(LotKind::Organisation)
         ->and($org->billTo)->toBe('Made-up Housing Co-op (Jane Smith)')
-        ->and($org->amount)->toBe(1200.0);
+        // Lot 10's second household had nobody living in it, so only the tenant's household counts (#202).
+        ->and($org->amount)->toBe(600.0);
 });
 
 it('reads one query per table', function () {

@@ -10,12 +10,14 @@ final readonly class ShortfallReason
 {
     /**
      * @param  list<BilledPart>  $parts  whose hours, when they are listed
-     * @param  ?int  $households  the organisation's households, for ShortfallKind::AllHoursOwed
+     * @param  list<int>  $householdDays  for ShortfallKind::AllHoursOwed: the days lived in, one per household someone lived in, most first (#202)
+     * @param  ?int  $periodDays  for ShortfallKind::AllHoursOwed: the days in the period
      */
     public function __construct(
         public ShortfallKind $kind,
         public string $periodLabel,
         public array $parts = [],
-        public ?int $households = null,
+        public array $householdDays = [],
+        public ?int $periodDays = null,
     ) {}
 }

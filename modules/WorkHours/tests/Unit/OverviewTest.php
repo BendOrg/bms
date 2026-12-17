@@ -50,7 +50,7 @@ function ovPeople(LotLine $line, int $personId): array
 /** An organisation lot with two work-hour households and two tenants. */
 function ovOrgLot(float $doneA, float $doneB): FactsBuilder
 {
-    return FactsBuilder::halfYear()->lot(10, 2)
+    return FactsBuilder::halfYear()->lot(10)
         ->person(1)->person(2)
         ->stay(1, 10, 'tenant', '2020-01-01', null, 1)
         ->stay(2, 10, 'tenant', '2020-01-01', null, 2)

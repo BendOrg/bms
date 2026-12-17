@@ -79,7 +79,7 @@ it('gives the vacant-lot owner\'s reasons as kinds', function () {
 });
 
 it('gives an organisation lot\'s reasons as kinds, with the sum and the pass-on as values', function () {
-    $f = FactsBuilder::halfYear()->lot(10, 2)
+    $f = FactsBuilder::halfYear()->lot(10)
         ->person(1)->person(2)
         ->stay(1, 10, 'tenant', '2020-01-01', null, 1)
         ->stay(2, 10, 'tenant', '2020-01-01', null, 2)
@@ -90,11 +90,11 @@ it('gives an organisation lot\'s reasons as kinds, with the sum and the pass-on 
 
     expect(rsKinds($notes))->toBe([NoteKind::OrganisationBilling, NoteKind::OrganisationAllHours, NoteKind::PassOn])
         ->and($notes[0]->orgBilling)->toBe(OrgBilling::AllHours)
-        ->and([$notes[1]->households, $notes[1]->hours?->toFloat(), $notes[1]->totalHours?->toFloat(), $notes[1]->money?->toFloat()])->toBe([2, 24.0, 48.0, 25.0])
+        ->and([$notes[1]->householdDays, $notes[1]->days, $notes[1]->hours?->toFloat(), $notes[1]->totalHours?->toFloat(), $notes[1]->money?->toFloat()])->toBe([[184, 184], 184, 24.0, 48.0, 25.0])
         ->and([$notes[2]->money?->toFloat(), $notes[2]->ref])->toBe([250.0, 'BENCH'])
         ->and(ObligationWords::notes($notes))->toBe([
             'the organisation pays for all hours owed (policy setting)',
-            '2 households × 24 h = 48 h at $25',
+            '2 households, lived in for all 184 days of the period: 24 h a household for the whole period, so 48 h at $25',
             'pass on $250.00 to BENCH',
         ]);
 });
@@ -117,14 +117,20 @@ it('gives each shortfall line a structured reason', function () {
         ]);
 });
 
-it('gives an organisation billed for all hours a reason naming its households', function () {
-    $f = FactsBuilder::halfYear()->lot(10, 3)->owner(10, 7, '2010-01-01', null, true)->build();
+it('gives an organisation billed for all hours a reason naming its households and the days lived in', function () {
+    // Three households lived in all period; a fourth, nobody lived in, is not counted (#202).
+    $f = FactsBuilder::halfYear()->lot(10)->owner(10, 7, '2010-01-01', null, true)
+        ->person(1)->person(2)->person(3)
+        ->stay(1, 10, 'tenant', '2020-01-01', null, 1)
+        ->stay(2, 10, 'tenant', '2020-01-01', null, 2)
+        ->stay(3, 10, 'tenant', '2020-01-01', null, 3)->build();
     $calc = rsCalculator();
 
     $line = $calc->shortfall($calc->overview($f))[0];
 
-    expect([$line->reason->kind, $line->reason->households, $line->reason->parts])->toBe([ShortfallKind::AllHoursOwed, 3, []])
-        ->and($line->description)->toBe('all hours owed by 3 households, '.$f->period->label());
+    expect([$line->reason->kind, $line->reason->householdDays, $line->reason->periodDays, $line->reason->parts])->toBe([ShortfallKind::AllHoursOwed, [184, 184, 184], 184, []])
+        ->and($line->hours)->toBe(72.0)
+        ->and($line->description)->toBe('all hours owed for 3 households, lived in for all 184 days of the period, '.$f->period->label());
 });
 
 it('writes every note, bill-to mode and currency in one place', function () {
@@ -132,8 +138,10 @@ it('writes every note, bill-to mode and currency in one place', function () {
         ->and(ObligationWords::note(Note::exempt('Child', false)))->toBe('partly exempt (Child)')
         ->and(ObligationWords::note(Note::owedOnAnotherLot()))->toBe('also owed hours in another lot this period')
         ->and(ObligationWords::note(Note::organisationBilling(OrgBilling::None)))->toBe('not billed (policy setting)')
-        ->and(ObligationWords::note(Note::organisationAllHours(2, Hours::fromFloat(24.5), Hours::fromFloat(49), Money::fromFloat(30.5))))
-        ->toBe('2 households × 24.5 h = 49 h at $30.5')
+        ->and(ObligationWords::note(Note::organisationAllHours([184, 92], 184, Hours::fromFloat(24.5), Hours::fromFloat(36.75), Money::fromFloat(30.5))))
+        ->toBe('2 households, lived in for 184 and 92 days of 184: 24.5 h a household for the whole period, so 36.75 h at $30.5')
+        ->and(ObligationWords::note(Note::organisationAllHours([], 184, Hours::fromFloat(24.5), Hours::zero(), Money::fromFloat(30.5))))
+        ->toBe('no household lived in during the period, so 0 h')
         ->and(array_map(fn (BillMode $m) => ObligationWords::billTo($m, 'Ada Lane'), BillMode::cases()))
         ->toBe(['Ada Lane', 'each person', 'each household', 'not billed', 'no owner recorded'])
         ->and([ObligationWords::currency(null, 'Sapphs'), ObligationWords::currency(PayCurrency::Dollars, 'Sapphs'), ObligationWords::currency(PayCurrency::Alternative, 'Sapphs')])

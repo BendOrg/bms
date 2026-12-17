@@ -29,8 +29,10 @@ final class ObligationWords
                 OrgBilling::Residents => 'each resident is billed for their own shortfall',
                 OrgBilling::None, null => 'not billed',
             }.' (policy setting)',
-            NoteKind::OrganisationAllHours => $note->households.' households × '.Format::hours($note->hours).' h = '
-                .Format::hours($note->totalHours).' h at $'.Format::number($note->money),
+            NoteKind::OrganisationAllHours => $note->householdDays === []
+                ? 'no household lived in during the period, so 0 h'
+                : self::householdsLivedIn($note->householdDays, (int) $note->days).': '.Format::hours($note->hours).' h a household for the whole period, so '
+                    .Format::hours($note->totalHours).' h at $'.Format::number($note->money),
             NoteKind::PassOn => 'pass on '.Format::money($note->money).' to '.$note->ref,
         };
     }
@@ -76,11 +78,30 @@ final class ObligationWords
     public static function shortfall(ShortfallReason $reason): string
     {
         if ($reason->kind === ShortfallKind::AllHoursOwed) {
-            return "all hours owed by {$reason->households} households, {$reason->periodLabel}";
+            return 'all hours owed for '.self::householdsLivedIn($reason->householdDays, (int) $reason->periodDays).", {$reason->periodLabel}";
         }
         $whose = array_map(fn (BilledPart $p): string => self::billedName($p).' '.Format::hours($p->hours).' h', $reason->parts);
 
         return "work hours short, {$reason->periodLabel}".($whose === [] ? '' : ': '.implode(', ', $whose));
+    }
+
+    /**
+     * The households an organisation pays all hours for and the days each was lived in (#202):
+     * "2 households, lived in for 184 and 92 days of 184".
+     *
+     * @param  list<int>  $days  one per household, most first
+     */
+    private static function householdsLivedIn(array $days, int $periodDays): string
+    {
+        $count = count($days);
+        $households = $count.($count === 1 ? ' household' : ' households');
+        if (array_filter($days, fn (int $d): bool => $d !== $periodDays) === []) {
+            return "{$households}, lived in for all {$periodDays} days of the period";
+        }
+        $last = (string) array_pop($days);
+        $list = $days === [] ? $last : implode(', ', $days).' and '.$last;
+
+        return "{$households}, lived in for {$list} ".($count === 1 && $last === '1' ? 'day' : 'days')." of {$periodDays}";
     }
 
     /** How a person appears on the invoice: their name, or "vacant lot", naming the owner when several owe it. */
