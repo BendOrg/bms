@@ -1,5 +1,6 @@
 @extends('layouts.app')
 @section('title', 'Moving into '.$household->label)
+@section('flash-except', 'lives_elsewhere')
 @section('content')
     <x-breadcrumb :trail="[['Lot '.$household->lot->lot_no, route('register.lots.show', $household->lot_id, false)]]">Moving in</x-breadcrumb>
     <x-page-heading>Moving into {{ $household->label }}</x-page-heading>
@@ -10,7 +11,6 @@
     @unless ($hasAgreement)
         <x-flash warn>This household has no current Electricity Agreement on file. New residents get the information pack.</x-flash>
     @endunless
-    <x-flash-messages except="lives_elsewhere" />
 
     <x-card tone="teal" class="max-w-2xl">
         <form method="POST" action="{{ route('register.households.move-in.store', $household->id, false) }}" class="flex flex-col gap-4">

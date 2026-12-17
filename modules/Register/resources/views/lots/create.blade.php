@@ -4,7 +4,6 @@
     <x-breadcrumb :trail="[['Residents', route('register.overview', [], false)]]">Add a lot</x-breadcrumb>
     <x-page-heading>Add a lot</x-page-heading>
 
-    <x-flash-messages />
 
     <x-card tone="teal" class="max-w-2xl">
         <form method="POST" action="{{ route('register.lots.store', [], false) }}" class="flex flex-col gap-4">

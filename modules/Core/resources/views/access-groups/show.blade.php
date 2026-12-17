@@ -11,12 +11,6 @@
     @unless ($current)
         <x-flash warn>Withdrawn on @date($group->withdrawn_at->timezone(config('app.timezone'))): {{ $group->withdrawal_reason }}. It gives its members nothing.</x-flash>
     @endunless
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
-    @if ($errors->any())
-        <x-flash kind="error">{{ $errors->first() }}</x-flash>
-    @endif
 
     <p class="mt-4 mb-3 text-sm print:hidden"><x-link data-sections-toggle>Open all</x-link></p>
 

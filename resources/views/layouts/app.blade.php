@@ -71,6 +71,9 @@
                 @endif
             </div>
         @endif
+        {{-- A redirect's status, warning and form errors, once for every page (#217). A page that shows some form errors
+             itself names their keys: @section('flash-except', 'doubles'). --}}
+        <x-flash-messages :except="array_filter(explode(',', trim($__env->yieldContent('flash-except'))))" />
         @yield('content')
     </main>
 

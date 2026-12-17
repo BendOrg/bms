@@ -1,10 +1,8 @@
 @extends('layouts.app')
 @section('title', 'Record time')
+@section('flash-except', 'doubles')
 @section('content')
     <x-page-heading>Record time</x-page-heading>
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
     @if ($errors->has('doubles'))
         <x-flash kind="error">
             <p class="font-semibold">This line may already be recorded:</p>
@@ -19,8 +17,6 @@
                 <p class="mt-1">If these are not doubles, tick "These are not doubles" below and record the hours again.</p>
             @endif
         </x-flash>
-    @elseif ($errors->any())
-        <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
     <x-help class="mb-4 max-w-3xl">Record the hours you worked, one line per day and task. Dates from @dateLong($earliest) to today can be recorded, and at most {{ $maxHours }} hours for one day.</x-help>

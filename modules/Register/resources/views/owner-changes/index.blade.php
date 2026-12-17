@@ -3,9 +3,6 @@
 @section('content')
     <x-page-heading>Changes by owners and residents</x-page-heading>
     <x-help class="mb-4">What owners and residents have recorded themselves. Look each one over and press Checked. A stay someone recorded for themselves opens no lot page until it is confirmed; if it is wrong, withdraw it on the lot page instead.</x-help>
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
 
     <x-section-heading id="to-check-heading">To check</x-section-heading>
     @if ($unchecked->isEmpty())

@@ -4,7 +4,6 @@
     <x-breadcrumb :trail="[['Lot '.$household->lot->lot_no, route('register.lots.show', $household->lot_id, false)]]">Edit household</x-breadcrumb>
     <x-page-heading>Edit household {{ $household->label }}</x-page-heading>
 
-    <x-flash-messages />
 
     <x-card tone="teal" class="max-w-2xl">
         <form method="POST" action="{{ route('register.households.update', $household->id, false) }}" class="flex flex-col gap-4">

@@ -4,9 +4,6 @@
     <x-page-heading>Community groups</x-page-heading>
     <x-help class="mb-4 max-w-3xl">Focus groups, teams and committees. People tick the groups they belong to on their own details; here you add a group, rename it, withdraw it, and name its convenors.</x-help>
 
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
 
     @if ($groups->isEmpty())
         <x-empty class="mb-6">No groups yet.</x-empty>

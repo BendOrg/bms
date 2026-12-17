@@ -1,5 +1,6 @@
 @extends('layouts.app')
 @section('title', 'Add contacts')
+@section('flash-except', 'batch')
 @section('content')
     <x-breadcrumb :trail="[['Contacts', route('register.contacts.index', [], false)]]">Add many</x-breadcrumb>
     <x-page-heading>Add contacts</x-page-heading>

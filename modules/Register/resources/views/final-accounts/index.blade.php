@@ -4,9 +4,6 @@
     <x-breadcrumb :trail="[['Residents', route('register.overview', [], false)]]">Final accounts</x-breadcrumb>
     <x-page-heading>Final accounts</x-page-heading>
 
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
 
     <x-help class="mb-4">When someone moves out, their final account is checked: levies, electricity to the moving-out date, and any unworked hours.</x-help>
 

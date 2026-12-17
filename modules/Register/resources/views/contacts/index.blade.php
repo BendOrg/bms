@@ -3,12 +3,6 @@
 @section('content')
     <x-page-heading>Contacts</x-page-heading>
 
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
-    @if (session('warning'))
-        <x-flash warn>{{ session('warning') }}</x-flash>
-    @endif
 
     <form method="GET" action="{{ route('register.contacts.index', [], false) }}" class="mb-4 flex flex-wrap items-center gap-2" role="search">
         <input type="search" name="q" value="{{ $search }}" placeholder="Search a name, organisation or email" aria-label="Search a name, organisation or email"

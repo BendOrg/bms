@@ -3,9 +3,6 @@
 @section('content')
     <x-page-heading>Residents</x-page-heading>
 
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
 
     <div class="mb-5 flex flex-wrap gap-3">
         <x-tile label="lots">{{ $tiles['lots'] }}</x-tile>

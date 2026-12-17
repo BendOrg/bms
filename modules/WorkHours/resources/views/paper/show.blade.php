@@ -1,11 +1,9 @@
 @extends('layouts.app')
 @section('title', 'Paper sheet '.$sheet->ref)
+@section('flash-except', 'doubles')
 @section('content')
     <x-page-heading>Paper sheet {{ $sheet->ref }}</x-page-heading>
     <p class="mb-4 text-sm"><a href="{{ route('wh.paper.index', [], false) }}">&larr; All paper sheets</a></p>
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
     @if ($errors->has('doubles'))
         <x-flash kind="error">
             <p class="font-semibold">This line may already be recorded:</p>
@@ -20,8 +18,6 @@
                 <p class="mt-1">If these are not doubles, tick "These are not doubles" below and enter the line again.</p>
             @endif
         </x-flash>
-    @elseif ($errors->any())
-        <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
     <x-card class="max-w-3xl">

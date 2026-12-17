@@ -3,9 +3,6 @@
 @section('content')
     <x-page-heading>Access groups</x-page-heading>
     <x-help class="mb-6">Each access group says what its members may do in BMS. A person may be in several groups and may do everything each of them allows. System admins change the groups; nothing is deleted, and every change is kept in the audit trail.</x-help>
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
 
     <div class="mb-8 flex flex-col gap-4">
         @forelse ($groups as $group)

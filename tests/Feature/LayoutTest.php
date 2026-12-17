@@ -115,6 +115,55 @@ it('shows the session status, the warning and the form errors once through x-fla
     expect(Blade::render('<x-flash-messages inline />'))->toContain('All saved')->not->toContain('Name is missing');
 });
 
+// #217: the layout shows a redirect's messages once on every page; no page writes its own status block.
+it('shows a redirect status and warning once on any page', function (string $page) {
+    $user = Contact::factory()->inGroup('finance-team')->create();
+
+    $html = $this->actingAs($user)->withSession(['status' => 'All saved here', 'warning' => 'Mind the gap here'])
+        ->get(str_replace('{me}', (string) $user->id, $page))->assertOk()->getContent();
+
+    expect(substr_count($html, 'All saved here'))->toBe(1)
+        ->and(substr_count($html, 'Mind the gap here'))->toBe(1);
+})->with([
+    'home' => '/',
+    'contacts' => '/contacts',
+    'a contact' => '/contacts/{me}',
+    'my details' => '/me',
+    'work hours tasks' => '/work-hours/tasks',
+    'policies' => '/policies',
+]);
+
+it('shows a refused form\'s errors at the top of the page it goes back to', function () {
+    $user = Contact::factory()->inGroup('finance-team')->create();
+
+    $html = $this->actingAs($user)->from('/work-hours/tasks')->followingRedirects()
+        ->post('/work-hours/projects', ['group_id' => 0, 'name' => 'Made-up project'])->assertOk()->getContent();
+
+    expect($html)->toMatch('/<div role="alert"[^>]*>Pick one of the groups\.<\/div>/');
+});
+
+it('leaves the session messages to the layout, not to each view', function () {
+    $root = base_path();
+    $files = array_merge(
+        glob($root.'/resources/views/{,*/}*.blade.php', GLOB_BRACE),
+        glob($root.'/modules/*/resources/views/{,*/,*/*/}*.blade.php', GLOB_BRACE),
+    );
+
+    $byHand = [];
+    foreach ($files as $file) {
+        $name = str_replace($root.'/', '', $file);
+        // The style guide shows the component itself.
+        if (str_contains($name, 'components/flash-messages') || str_contains($name, 'layouts/app') || str_contains($name, 'styleguide')) {
+            continue;
+        }
+        if (preg_match("/session\\(['\"](?:status|warning)|<x-flash-messages\\b/", file_get_contents($file))) {
+            $byHand[] = $name;
+        }
+    }
+
+    expect($byHand)->toBe([]);
+});
+
 it('renders the field with label, field classes and error', function () {
     $html = Blade::render('<x-field label="Name" name="name" value="Ann" error="Too short" />');
 
@@ -227,7 +276,7 @@ it('names the table region after its heading, its caption or its label', functio
 
 it('refuses a table without a name', function () {
     Blade::render('<x-table><tbody></tbody></x-table>');
-})->throws(Illuminate\View\ViewException::class, 'A table needs a name');
+})->throws(ViewException::class, 'A table needs a name');
 
 it('renders the collapsible section heading as a real heading', function () {
     $h2 = Blade::render("<x-collapsible-section>\n<x-slot name=\"heading\">Members</x-slot>\nBody\n</x-collapsible-section>");

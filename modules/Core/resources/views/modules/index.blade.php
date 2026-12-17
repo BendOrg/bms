@@ -3,9 +3,6 @@
 @section('content')
     <x-page-heading>Modules</x-page-heading>
     <x-help class="mb-6">A module that is switched off is gone from the menu, its pages, its permissions and its settings. Nothing is deleted: switching it on again shows everything as it was.</x-help>
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
 
     <div class="mb-8 flex flex-col gap-4">
         @foreach ($always as $module)

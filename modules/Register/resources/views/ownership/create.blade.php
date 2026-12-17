@@ -4,7 +4,6 @@
     <x-breadcrumb :trail="[['Lot '.$lot->lot_no, route('register.lots.show', $lot->id, false)]]">Change the owner</x-breadcrumb>
     <x-page-heading>Change the owner of lot {{ $lot->lot_no }}</x-page-heading>
 
-    <x-flash-messages />
 
     <x-card tone="teal" class="max-w-2xl">
         <form method="POST" action="{{ route('register.lots.owners.store', $lot->id, false) }}" class="flex flex-col gap-4">

@@ -5,15 +5,6 @@
     <x-page-heading>{{ $group->label() }}</x-page-heading>
     <x-help class="mb-4">{{ \Modules\Register\Models\Group::KINDS[$group->kind] ?? $group->kind }}</x-help>
 
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
-    @if ($errors->any())
-        <x-flash warn>
-            <ul class="list-disc pl-5">@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul>
-        </x-flash>
-    @endif
-
     <x-card class="mb-6 max-w-3xl">
         <x-section-heading id="members-heading">Members and convenors</x-section-heading>
         @if ($memberships->isEmpty())

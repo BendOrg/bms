@@ -6,7 +6,6 @@
     @endcan
     <x-page-heading>Lot {{ $lot->lot_no }}</x-page-heading>
 
-    <x-flash-messages />
 
     <div class="flex flex-wrap gap-3">
         <x-tile label="Unit entitlement">{{ $lot->unit_entitlement }}</x-tile>

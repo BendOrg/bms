@@ -2,12 +2,6 @@
 @section('title', 'My jobs')
 @section('content')
     <x-page-heading>My jobs</x-page-heading>
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
-    @if ($errors->any())
-        <x-flash kind="error">{{ $errors->first() }}</x-flash>
-    @endif
 
     <x-help class="mb-4 max-w-3xl">The jobs you took from the <a href="{{ route('wh.board.index', [], false) }}" class="font-semibold">job board</a>. When a job is done, claim it with the date you finished and the total hours.</x-help>
 

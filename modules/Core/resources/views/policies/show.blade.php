@@ -3,12 +3,6 @@
 @section('content')
     <x-breadcrumb :trail="[['Policies', route('core.policies.index', [], false)]]">{{ $policy->title }}</x-breadcrumb>
     <x-page-heading>{{ $policy->title }}</x-page-heading>
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
-    @if ($errors->any() && old('form') === null)
-        <x-flash kind="error">{{ $errors->first() }}</x-flash>
-    @endif
     @if ($policy->description !== '')<x-help class="mb-3">{{ $policy->description }}</x-help>@endif
     <p class="mb-4 text-sm">
         @if ($inForce)

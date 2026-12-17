@@ -4,7 +4,6 @@
     <x-breadcrumb :trail="[['Lot '.$lot->lot_no, route('register.lots.show', $lot->id, false)]]">Moving out</x-breadcrumb>
     <x-page-heading>{{ $occupancy->contact->name }} is moving out</x-page-heading>
 
-    <x-flash-messages />
 
     <x-card tone="amber" class="max-w-2xl">
         <form method="POST" action="{{ route('register.my-lots.stays.move-out.store', ['lot' => $lot->id, 'occupancy' => $occupancy->id], false) }}" class="flex flex-col gap-4">

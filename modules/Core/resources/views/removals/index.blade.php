@@ -3,7 +3,6 @@
 @section('content')
     <x-page-heading>Removals</x-page-heading>
     <x-help class="mb-4">Requests to remove a person's data. Open the person's page to prepare or confirm a request. Once a person is removed, only the number is shown.</x-help>
-    <x-flash-messages />
 
     @if ($requests->isEmpty())
         <x-empty>No one has asked yet.</x-empty>

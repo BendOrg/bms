@@ -3,7 +3,6 @@
 @section('content')
     <x-page-heading>Welcome to the new BMS!</x-page-heading>
 
-    <x-flash-messages />
 
     <x-card tone="teal" class="max-w-xl">
         <form method="POST" action="{{ route('register.me.confirm', [], false) }}" class="flex flex-col gap-4">

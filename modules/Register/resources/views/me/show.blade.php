@@ -3,7 +3,6 @@
 @section('content')
     <x-page-heading>{{ $isSelf ? 'My details' : $person->name }}</x-page-heading>
 
-    <x-flash-messages />
 
     @php $action = $isSelf ? '' : '?person='.$person->id; @endphp
     @if (! $isSelf)

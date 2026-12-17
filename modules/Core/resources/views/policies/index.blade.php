@@ -3,12 +3,6 @@
 @section('content')
     <x-page-heading>Policies</x-page-heading>
     <x-help class="mb-6">Each policy is a numbered set of versions. A new version is entered as a draft, reviewed by someone else, and takes effect on its date. Nothing is edited or deleted: a wrong version is withdrawn with a reason.</x-help>
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
-    @if ($errors->any() && old('form') !== 'new-policy')
-        <x-flash kind="error">{{ $errors->first() }}</x-flash>
-    @endif
 
     <div class="mb-8 flex flex-col gap-4">
         @foreach ($rows as $row)

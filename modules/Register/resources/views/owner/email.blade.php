@@ -4,7 +4,6 @@
     <x-breadcrumb :trail="[['Lot '.$lot->lot_no, route('register.lots.show', $lot->id, false)]]">Someone is moving in</x-breadcrumb>
     <x-page-heading>Someone is moving in</x-page-heading>
 
-    <x-flash-messages />
 
     <x-card tone="teal" class="max-w-2xl">
         <form method="POST" action="{{ route('register.my-lots.tenants.lookup', $lot->id, false) }}" class="flex flex-col gap-4">

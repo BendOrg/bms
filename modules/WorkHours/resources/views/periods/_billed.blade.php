@@ -7,10 +7,6 @@
     $changed = $billed?->changed() ?? false;
 @endphp
 
-@if ($errors->has('bill') || $errors->has('reason'))
-    <x-flash warn>{{ $errors->first('bill') ?: $errors->first('reason') }}</x-flash>
-@endif
-
 @if ($bill !== null)
     <x-flash>Billed on @dateLong($bill->created_at) by {{ $bill->billedBy?->name }}: @hours($bill->hours) h, @money($bill->amount). The period's hours, entries and exemptions cannot change while it is marked billed.</x-flash>
     @if ($changed)

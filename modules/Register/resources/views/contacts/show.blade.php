@@ -9,7 +9,6 @@
         <p class="mb-3"><x-badge>Organisation</x-badge> <span class="text-sm text-bend-soft">{{ $contact->first_name }} {{ $contact->last_name }} is the person we write to.</span></p>
     @endif
 
-    <x-flash-messages />
 
     @if ($carers->isNotEmpty())
         <p class="mb-2 text-sm">Looked after by
