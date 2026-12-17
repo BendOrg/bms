@@ -17,3 +17,8 @@ it('asks the modules that are switched on whether a move-in may go ahead, and gi
     expect($checks->problemOn(CarbonImmutable::parse('2026-06-01')))->toBe('Never')
         ->and((new MoveInChecks)->problemOn(CarbonImmutable::parse('2026-06-01')))->toBeNull();
 });
+
+it('refuses a move-in check of a module nobody defined (#137)', function () {
+    expect(fn () => (new MoveInChecks)->add('workhuors', fn (CarbonImmutable $day) => null))
+        ->toThrow(LogicException::class, "names the module 'workhuors'");
+});

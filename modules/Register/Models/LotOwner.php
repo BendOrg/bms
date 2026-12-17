@@ -12,6 +12,7 @@ use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
 use Modules\Core\Support\BendDate;
 use Modules\Register\Database\Factories\LotOwnerFactory;
+use Modules\Register\RegisterServiceProvider;
 
 class LotOwner extends Model
 {
@@ -22,7 +23,7 @@ class LotOwner extends Model
 
     protected $table = 'lot_owners';
 
-    protected string $auditModule = 'register';
+    protected string $auditModule = RegisterServiceProvider::KEY;
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
     protected array $auditPersonal = ['withdrawal_reason'];

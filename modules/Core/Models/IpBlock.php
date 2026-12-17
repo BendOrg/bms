@@ -5,6 +5,7 @@ namespace Modules\Core\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Modules\Core\CoreServiceProvider;
 use Modules\Core\Models\Concerns\RecordsAudit;
 
 /**
@@ -24,7 +25,7 @@ class IpBlock extends Model
 
     protected $table = 'ip_blocks';
 
-    protected string $auditModule = 'core';
+    protected string $auditModule = CoreServiceProvider::KEY;
 
     /** @var list<string> */
     protected array $auditPersonal = ['ip_address', 'withdrawal_reason'];

@@ -5,6 +5,7 @@ namespace Modules\Core\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
+use Modules\Core\CoreServiceProvider;
 use Modules\Core\Models\Concerns\RecordsAudit;
 
 /** A one-time recovery code, kept only as a hash. Never edited, except used_at; withdrawn with a reason. */
@@ -14,7 +15,7 @@ class TwoStepRecoveryCode extends Model
 
     protected $table = 'two_step_recovery_codes';
 
-    protected string $auditModule = 'core';
+    protected string $auditModule = CoreServiceProvider::KEY;
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
     protected array $auditPersonal = ['withdrawal_reason'];

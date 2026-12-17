@@ -14,6 +14,7 @@ use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Occupancy\Agencies;
+use Modules\Register\RegisterServiceProvider;
 
 /** What the register holds about a person: where they live, what they own, whom they care for, which groups they convene. */
 class RegisterPersonalData extends BasePersonalData
@@ -26,7 +27,7 @@ class RegisterPersonalData extends BasePersonalData
 
     public function module(): string
     {
-        return 'register';
+        return RegisterServiceProvider::KEY;
     }
 
     public function references(): array

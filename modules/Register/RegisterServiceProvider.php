@@ -13,6 +13,7 @@ use Modules\Core\Access\LeavingUserPages;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Console\NightlyJobs;
 use Modules\Core\Contacts\CarerLinks;
+use Modules\Core\CoreServiceProvider;
 use Modules\Core\Events\ContactWithdrawn;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleDefinition;
@@ -24,6 +25,7 @@ use Modules\Core\Privacy\PersonalData;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Register\Access\RegisterAbilities;
 use Modules\Register\Api\GroupWithdrawalChecks;
+use Modules\Register\Api\MoveInChecks;
 use Modules\Register\Console\Leavers;
 use Modules\Register\Contacts\GroupMemberships;
 use Modules\Register\Contacts\LeaveGroupsOnWithdrawal;
@@ -32,7 +34,6 @@ use Modules\Register\Database\Factories\CarerStates;
 use Modules\Register\Http\Controllers\StayController;
 use Modules\Register\Http\Middleware\WelcomeFirst;
 use Modules\Register\Models\OwnerChange;
-use Modules\Register\Api\MoveInChecks;
 use Modules\Register\Occupancy\WhoLivesWhere;
 use Modules\Register\Pages\LoginPanelComposer;
 use Modules\Register\Privacy\RegisterPersonalData;
@@ -92,7 +93,7 @@ class RegisterServiceProvider extends ModuleServiceProvider
         return [
             new SettingDefinition(
                 key: 'core.leaving_user_months',
-                module: 'core',
+                module: CoreServiceProvider::KEY,
                 policy: 'bms-application',
                 label: 'Months a leaving user can still sign in',
                 kind: 'number',
@@ -101,7 +102,7 @@ class RegisterServiceProvider extends ModuleServiceProvider
             ),
             new SettingDefinition(
                 key: 'core.groups_not_leaving',
-                module: 'core',
+                module: CoreServiceProvider::KEY,
                 policy: 'bms-application',
                 label: 'Access groups whose members never count as having left',
                 kind: 'text',
@@ -110,7 +111,7 @@ class RegisterServiceProvider extends ModuleServiceProvider
             ),
             new SettingDefinition(
                 key: Leavers::GRACE,
-                module: 'core',
+                module: CoreServiceProvider::KEY,
                 policy: 'bms-application',
                 label: 'Days of grace before someone counts as having left',
                 kind: 'number',

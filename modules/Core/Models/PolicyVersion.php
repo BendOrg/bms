@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use LogicException;
+use Modules\Core\CoreServiceProvider;
 use Modules\Core\Models\Concerns\AuditsChanges;
 use Modules\Core\Settings\PolicySettings;
 
@@ -53,7 +54,7 @@ class PolicyVersion extends Model
         self::WITHDRAWN => [],
     ];
 
-    protected string $auditModule = 'core';
+    protected string $auditModule = CoreServiceProvider::KEY;
 
     /** Typed text, kept in slots of nobody (auditPersonOwner() is null), never hashed in clear (#165, #166). */
     protected array $auditPersonal = ['adopted_by', 'note', 'status_reason'];

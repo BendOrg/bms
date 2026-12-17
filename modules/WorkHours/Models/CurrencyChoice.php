@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Database\Factories\CurrencyChoiceFactory;
+use Modules\WorkHours\WorkHoursServiceProvider;
 
 /**
  * The currency a lot owner pays their work-hour bill in, from a date: Australian dollars, or the
@@ -22,7 +23,7 @@ class CurrencyChoice extends Model
 
     protected $table = 'currency_choices';
 
-    protected string $auditModule = 'register';
+    protected string $auditModule = WorkHoursServiceProvider::KEY;
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
     protected array $auditPersonal = ['notes', 'withdrawal_reason'];

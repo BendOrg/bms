@@ -13,6 +13,7 @@ use Modules\Register\Api\Groups;
 use Modules\WorkHours\Board\JobState;
 use Modules\WorkHours\Database\Factories\BoardJobFactory;
 use Modules\WorkHours\Tasks\TaskStatus;
+use Modules\WorkHours\WorkHoursServiceProvider;
 
 /**
  * @property JobState $state
@@ -23,7 +24,7 @@ class BoardJob extends Model
 
     protected $table = 'wh_board_jobs';
 
-    protected string $auditModule = 'workhours';
+    protected string $auditModule = WorkHoursServiceProvider::KEY;
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
     protected array $auditPersonal = ['claim_photo_path', 'check_note', 'details', 'withdrawal_reason'];

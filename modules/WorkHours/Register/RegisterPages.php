@@ -10,12 +10,13 @@ use Modules\Core\Pages\PageSlots;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Support\BendDate;
 use Modules\Register\Api\GroupWithdrawalChecks;
+use Modules\Register\Api\MoveInChecks;
 use Modules\Register\Api\RegisterReader;
 use Modules\Register\Models\Group;
-use Modules\Register\Api\MoveInChecks;
 use Modules\WorkHours\Http\Controllers\CurrencyChoiceController;
 use Modules\WorkHours\Models\CurrencyChoice;
 use Modules\WorkHours\Models\Project;
+use Modules\WorkHours\WorkHoursServiceProvider;
 
 /**
  * What work hours shows on the register's pages (through PageSlots), what it needs before a move-in
@@ -35,7 +36,7 @@ final class RegisterPages
         });
 
         // Moving in is stopped, never defaulted, when the setting behind the role help is missing.
-        $checks->add('workhours', function (CarbonInterface $movedIn): ?string {
+        $checks->add(WorkHoursServiceProvider::KEY, function (CarbonInterface $movedIn): ?string {
             try {
                 setting('wh.roles_owing', RoleHelp::dayFor($movedIn));
 
@@ -47,18 +48,18 @@ final class RegisterPages
 
         // The lot page. Context: lot (LotRecord), and household (HouseholdRecord), owner (OwnershipRecord, with today)
         // or occupancy (StayRecord, with past) where they are shown: Register's Api records, never its models (#132).
-        $slots->add('register.lot', 'workhours', 'workhours::register.lot-vacant-share', function (array $c): ?array {
+        $slots->add('register.lot', WorkHoursServiceProvider::KEY, 'workhours::register.lot-vacant-share', function (array $c): ?array {
             $hours = LotHours::for($c['lot']->id, self::viewer());
 
             return $hours['vacant'] === null ? null : ['vacantShare' => $hours['vacant'], 'hoursPeriod' => $hours['period']];
         });
-        $slots->add('register.lot.household', 'workhours', 'workhours::register.household-hours', function (array $c): ?array {
+        $slots->add('register.lot.household', WorkHoursServiceProvider::KEY, 'workhours::register.household-hours', function (array $c): ?array {
             $hours = LotHours::for($c['lot']->id, self::viewer());
             $figures = $hours['households'][$c['household']->id] ?? null;
 
             return $figures === null ? null : ['hours' => $figures, 'hoursPeriod' => $hours['period']];
         });
-        $slots->add('register.lot.owner', 'workhours', 'workhours::register.currency-choice', function (array $c): ?array {
+        $slots->add('register.lot.owner', WorkHoursServiceProvider::KEY, 'workhours::register.currency-choice', function (array $c): ?array {
             if (! Gate::allows('view-register')) {
                 return null;
             }
@@ -71,7 +72,7 @@ final class RegisterPages
             ];
         });
         // The (i) help and the "no work hours" note follow the policy setting; without one they are left out.
-        $slots->add('register.lot.resident.role', 'workhours', 'workhours::register.role-badge', function (array $c): ?array {
+        $slots->add('register.lot.resident.role', WorkHoursServiceProvider::KEY, 'workhours::register.role-badge', function (array $c): ?array {
             if ($c['past']) {
                 return null;
             }
@@ -84,7 +85,7 @@ final class RegisterPages
         });
 
         // My details: what the role of each home means for work hours. Context: occupancy (StayRecord).
-        $slots->add('register.me.home', 'workhours', 'workhours::register.home-role-help', function (array $c): array {
+        $slots->add('register.me.home', WorkHoursServiceProvider::KEY, 'workhours::register.home-role-help', function (array $c): array {
             try {
                 return ['help' => RoleHelp::for($c['occupancy']->role, BendDate::now())];
             } catch (MissingPolicySetting) {
@@ -94,14 +95,14 @@ final class RegisterPages
 
         // The move-in forms. Context: role (or roles) and movedIn, the Bend local moving-in day. The help follows
         // the date; the form's own setting message (from MoveInChecks) covers a missing setting.
-        $slots->add('register.move-in.role', 'workhours', 'workhours::register.role-help', function (array $c): ?array {
+        $slots->add('register.move-in.role', WorkHoursServiceProvider::KEY, 'workhours::register.role-help', function (array $c): ?array {
             try {
                 return ['text' => RoleHelp::for($c['role'], RoleHelp::dayFor($c['movedIn']))];
             } catch (MissingPolicySetting) {
                 return null;
             }
         });
-        $slots->add('register.owner-move-in.roles', 'workhours', 'workhours::register.owner-move-in-roles', function (array $c): ?array {
+        $slots->add('register.owner-move-in.roles', WorkHoursServiceProvider::KEY, 'workhours::register.owner-move-in-roles', function (array $c): ?array {
             try {
                 $day = RoleHelp::dayFor($c['movedIn']);
                 $help = [];

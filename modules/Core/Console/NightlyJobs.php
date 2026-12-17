@@ -22,8 +22,11 @@ use Modules\Core\Modules\ModuleRegistry;
  */
 final class NightlyJobs
 {
+    /** @param  string  $module  the key of a defined module, as its provider's KEY: a typo throws here (#137) */
     public static function add(Schedule $schedule, string $module, string $command, string $time): Event
     {
+        app(ModuleRegistry::class)->mustHave($module, "The nightly job '{$command}'");
+
         return $schedule->command($command)
             ->dailyAt($time)
             ->when(fn () => app(ModuleRegistry::class)->isOn($module))

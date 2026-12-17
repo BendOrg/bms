@@ -16,9 +16,13 @@ class MoveInChecks
     /** @var list<array{module: string, check: Closure(CarbonInterface): ?string}> */
     private array $checks = [];
 
-    /** @param  Closure(CarbonInterface): ?string  $check  gets the Bend local moving-in day */
+    /**
+     * @param  string  $module  the key of a defined module, as its provider's KEY: a typo throws here (#137)
+     * @param  Closure(CarbonInterface): ?string  $check  gets the Bend local moving-in day
+     */
     public function add(string $module, Closure $check): void
     {
+        app(ModuleRegistry::class)->mustHave($module, 'A move-in check');
         $this->checks[] = ['module' => $module, 'check' => $check];
     }
 

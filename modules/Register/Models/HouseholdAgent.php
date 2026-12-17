@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
+use Modules\Register\RegisterServiceProvider;
 
 /**
  * The managing agent of a household's tenancy from a date: an organisation contact (the agency),
@@ -20,7 +21,7 @@ class HouseholdAgent extends Model
 
     protected $table = 'household_agents';
 
-    protected string $auditModule = 'register';
+    protected string $auditModule = RegisterServiceProvider::KEY;
 
     /** Typed text about the managing agent, kept in slots of theirs and wiped with them (#166). */
     protected array $auditPersonal = ['withdrawal_reason'];

@@ -5,6 +5,7 @@ namespace Modules\Core\Models;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\CoreServiceProvider;
 use Modules\Core\Models\Concerns\AuditsChanges;
 
 /**
@@ -17,7 +18,7 @@ class ModuleSwitch extends Model
 
     protected $table = 'module_switches';
 
-    protected string $auditModule = 'core';
+    protected string $auditModule = CoreServiceProvider::KEY;
 
     /** Typed text, kept in slots of nobody (auditPersonOwner() is null), never hashed in clear (#165, #166). */
     protected array $auditPersonal = ['note'];

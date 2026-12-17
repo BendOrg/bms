@@ -16,6 +16,7 @@ use Modules\Core\Support\BendDate;
 use Modules\Register\Api\Events\PersonMovedOut;
 use Modules\Register\Api\RegisterReader;
 use Modules\Register\Database\Factories\OccupancyFactory;
+use Modules\Register\RegisterServiceProvider;
 
 class Occupancy extends Model
 {
@@ -59,7 +60,7 @@ class Occupancy extends Model
 
     protected $table = 'occupancies';
 
-    protected string $auditModule = 'register';
+    protected string $auditModule = RegisterServiceProvider::KEY;
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
     protected array $auditPersonal = ['withdrawal_reason'];
