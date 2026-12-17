@@ -283,7 +283,9 @@ BMS itself never changes an entry, so a break means someone changed the database
 4. Find an older backup whose copy checks intact: restore it into a spare database (on staging, or a second database in cPanel; to confirm with the host that one may be created) and run `bms:audit-check` against it. Then compare entry N and its neighbours between the two. If you have a fingerprint written down from earlier (from a monthly check, say), `bms:audit-check <fingerprint>` says whether the live chain still contains it.
 5. If a restore explains it (for example a dump restored on top of a newer database), note what happened in the go-live or incident issue. If nothing innocent explains it, treat it as a breach (below).
 
-The committee decides what follows; record the decision in `docs/decisions.md`. The nightly check that mails the fingerprint is #55 and not built yet.
+The committee decides what follows; record the decision in `docs/decisions.md`.
+
+The nightly check of the whole chain (01:50) mails the operations address (`BMS_OPS_EMAIL`) when it finds a break or a wipe without a removal, every night until a check finds the chain intact (#168). With no address set, it logs an error instead.
 
 ## After a suspected breach
 

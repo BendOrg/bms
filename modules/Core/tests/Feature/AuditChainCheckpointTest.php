@@ -2,10 +2,13 @@
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Audit\ChainCheck;
 use Modules\Core\Audit\ChainCheckpoint;
 use Modules\Core\Audit\PersonalText;
+use Modules\Core\Mail\AuditTrailBroken;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 
@@ -81,8 +84,14 @@ it('checks the whole chain every night, notes what it found for the page, and fa
     ChainCheck::current();
     DB::table('audit_entries')->where('seq', $old->seq)->update(['summary' => 'Changed']);
 
-    // No mail for a break (docs/decisions.md, #55): the page shows it, and checks the whole chain while it stands.
+    Mail::fake();
+    config(['bms.ops_email' => ['ops@example.test']]);
+
+    // The run itself succeeds; the break goes to the operations address in a mail of its own (#168).
     $this->artisan('bms:audit-check --record-only')->expectsOutputToContain("Chain broken at entry {$old->seq}")->assertExitCode(0);
+
+    Mail::assertSent(AuditTrailBroken::class, fn (AuditTrailBroken $mail) => $mail->hasTo('ops@example.test')
+        && $mail->lines === ["Chain broken at entry {$old->seq}: the entry was changed after it was written"]);
 
     expect(ChainCheckpoint::whole())->toMatchArray(['intact' => false]);
     $this->get('/audit')->assertOk()->assertSee("Chain broken at entry {$old->seq}: ", false);
@@ -100,7 +109,10 @@ it('lists wipes without a removal from the check of the whole chain only, not on
     DB::disableQueryLog();
     expect($joins)->toBeEmpty();
 
+    Mail::fake();
+    config(['bms.ops_email' => ['ops@example.test']]);
     $this->artisan('bms:audit-check --record-only')->expectsOutputToContain('wiped without a confirmed removal')->assertExitCode(0);
+    Mail::assertSent(AuditTrailBroken::class, fn (AuditTrailBroken $mail) => $mail->lines !== [] && str_contains(implode(' ', $mail->lines), "contact {$person->id}"));
     $this->get('/audit')->assertOk()->assertSee('wiped without a confirmed removal', false);
 });
 
@@ -166,4 +178,30 @@ it('notes the nightly check of the whole chain as the checkpoint', function () {
 
     expect(ChainCheckpoint::get())->toBe(['seq' => AuditEntry::query()->count(), 'hash' => latestFingerprint()])
         ->and(ChainCheckpoint::whole()['intact'])->toBeTrue();
+});
+
+it('mails nobody when the nightly check finds the chain intact, or when run by hand', function () {
+    Mail::fake();
+    config(['bms.ops_email' => ['ops@example.test']]);
+    AuditTrail::record('core', 'test', 'One');
+
+    $this->artisan('bms:audit-check --record-only')->assertExitCode(0);
+    $old = AuditTrail::record('core', 'test', 'Two');
+    DB::table('audit_entries')->where('seq', $old->seq)->update(['summary' => 'Changed']);
+    $this->artisan('bms:audit-check')->assertExitCode(1);
+
+    Mail::assertNothingSent();
+});
+
+it('logs a break the nightly check found when no operations address is set', function () {
+    Mail::fake();
+    Log::spy();
+    config(['bms.ops_email' => []]);
+    $old = AuditTrail::record('core', 'test', 'One');
+    DB::table('audit_entries')->where('seq', $old->seq)->update(['summary' => 'Changed']);
+
+    $this->artisan('bms:audit-check --record-only')->assertExitCode(0);
+
+    Mail::assertNothingSent();
+    Log::shouldHaveReceived('error')->withArgs(fn (string $message) => str_contains($message, 'no operations address is set'))->once();
 });
