@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
 use Modules\Register\Database\Factories\GroupMembershipFactory;
+use Modules\Register\RegisterServiceProvider;
 
 class GroupMembership extends Model
 {
@@ -18,7 +19,7 @@ class GroupMembership extends Model
 
     protected $attributes = ['group_role' => 'member'];
 
-    protected string $auditModule = 'register';
+    protected string $auditModule = RegisterServiceProvider::KEY;
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
     protected array $auditPersonal = ['withdrawal_reason'];

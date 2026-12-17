@@ -27,7 +27,7 @@ class RegisterReader
     {
         return Lot::current()->get()
             ->sort(fn (Lot $a, Lot $b): int => strnatcmp($a->lot_no, $b->lot_no) ?: $a->id <=> $b->id)
-            ->map(fn (Lot $lot) => new LotRecord($lot->id, (string) $lot->lot_no))
+            ->map(fn (Lot $lot) => self::lotOf($lot))
             ->values()->all();
     }
 
@@ -38,7 +38,7 @@ class RegisterReader
     public function households(array $lotIds): array
     {
         return Household::current()->whereIn('lot_id', $lotIds)->get()
-            ->mapWithKeys(fn (Household $h) => [$h->id => new HouseholdRecord($h->id, (int) $h->lot_id, (string) $h->label)])
+            ->mapWithKeys(fn (Household $h) => [$h->id => self::householdOf($h)])
             ->all();
     }
 
@@ -131,14 +131,26 @@ class RegisterReader
             ->distinct()->pluck('contact_id')->map(fn ($id) => (int) $id)->all();
     }
 
-    /** @internal The record of an ownership, for Register's own events; other modules read through the methods above. */
+    /** @internal The record of a lot, for Register's own page slots; other modules read through the methods above. */
+    public static function lotOf(Lot $l): LotRecord
+    {
+        return new LotRecord($l->id, (string) $l->lot_no);
+    }
+
+    /** @internal The record of a household, for Register's own page slots; other modules read through the methods above. */
+    public static function householdOf(Household $h): HouseholdRecord
+    {
+        return new HouseholdRecord($h->id, (int) $h->lot_id, (string) $h->label);
+    }
+
+    /** @internal The record of an ownership, for Register's own events and page slots; other modules read through the methods above. */
     public static function ownershipOf(LotOwner $o): OwnershipRecord
     {
         return new OwnershipRecord($o->id, (int) $o->lot_id, (int) $o->contact_id,
             self::day($o->owned_from), self::lastDay($o->owned_to), (bool) $o->receives_invoice);
     }
 
-    /** @internal The record of an occupancy, for Register's own events; other modules read through the methods above. */
+    /** @internal The record of an occupancy, for Register's own events and page slots; other modules read through the methods above. */
     public static function stayOf(Occupancy $o): StayRecord
     {
         return new StayRecord($o->id, (int) $o->contact_id, (int) $o->household_id, (string) $o->role,

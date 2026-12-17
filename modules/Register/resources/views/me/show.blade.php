@@ -78,7 +78,7 @@
                     <li>
                         <b>Lot {{ $home['occupancy']->household->lot->lot_no }}, {{ $home['occupancy']->household->label }}</b>:
                         {{ $home['occupancy']->roleLabel() }}
-                        @pageSlot('register.me.home', ['occupancy' => $home['occupancy']])
+                        @pageSlot('register.me.home', ['occupancy' => \Modules\Register\Api\RegisterReader::stayOf($home['occupancy'])])
                         @if ($home['occupancy']->expected_until)<span class="block text-sm text-bend-soft">Staying until about @date($home['occupancy']->expected_until)</span>@endif
                         @if ($isSelf && ! $readOnly && ! auth()->user()->isLeavingUser() && $stays->contains('id', $home['occupancy']->id))
                             <form method="POST" action="{{ route('register.me.stays.leave', $home['occupancy']->id, false) }}" class="mt-1">

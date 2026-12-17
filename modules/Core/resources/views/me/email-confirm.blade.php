@@ -14,7 +14,7 @@
                     @csrf
                     <x-button>Yes, use this email</x-button>
                 </form>
-                <p class="text-sm"><a href="{{ route('register.me', [], false) }}">Not now</a></p>
+                <p class="text-sm"><a href="{{ app(\Modules\Core\Pages\PersonPages::class)->own() }}">Not now</a></p>
             @endif
         </div>
     </x-card>

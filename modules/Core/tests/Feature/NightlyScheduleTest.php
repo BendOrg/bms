@@ -10,7 +10,7 @@ use Modules\Core\Mail\NightlyJobFailed;
 use Modules\Core\Models\Contact;
 
 /** The scheduled jobs that run once a night, keyed by command name. */
-function nightlyEvents()
+function nsNightlyEvents()
 {
     return collect(app(Schedule::class)->events())
         ->filter(fn (Event $e) => $e->expression !== '* * * * *')
@@ -20,9 +20,9 @@ function nightlyEvents()
 it('runs every nightly job outside the hours that daylight saving repeats or skips', function () {
     // In Australia/Sydney the clocks go from 02:00 to 03:00 in October and from 03:00 back to 02:00 in April.
     expect(config('app.timezone'))->toBe('Australia/Sydney');
-    expect(nightlyEvents())->not->toBeEmpty();
+    expect(nsNightlyEvents())->not->toBeEmpty();
 
-    nightlyEvents()->each(function (Event $e, string $command) {
+    nsNightlyEvents()->each(function (Event $e, string $command) {
         [, $hour] = explode(' ', $e->expression);
         expect(ctype_digit($hour))->toBeTrue("{$command} must run at a fixed hour")
             ->and((int) $hour)->not->toBeIn([2, 3], "{$command} runs in the daylight-saving hours");
@@ -30,14 +30,14 @@ it('runs every nightly job outside the hours that daylight saving repeats or ski
 });
 
 it('never lets a nightly job overlap itself, and never holds its lock into the next night', function () {
-    nightlyEvents()->each(function (Event $e, string $command) {
+    nsNightlyEvents()->each(function (Event $e, string $command) {
         expect($e->withoutOverlapping)->toBeTrue("{$command} has no withoutOverlapping()")
             ->and($e->expiresAt)->toBeLessThanOrEqual(120);
     });
 });
 
 it('runs the nightly jobs at their times', function () {
-    expect(nightlyEvents()->map(fn (Event $e) => $e->expression)->all())->toMatchArray([
+    expect(nsNightlyEvents()->map(fn (Event $e) => $e->expression)->all())->toMatchArray([
         'wh:mint-periods' => '15 0 * * *',
         'register:leavers' => '10 1 * * *',
         'core:finish-removals' => '30 1 * * *',
@@ -48,14 +48,14 @@ it('runs the nightly jobs at their times', function () {
 });
 
 it('prunes failed queue jobs every night, so a failed forgot mail does not keep its address for long', function () {
-    $event = nightlyEvents()->first(fn (Event $e) => str_contains($e->command, 'queue:prune-failed'));
+    $event = nsNightlyEvents()->first(fn (Event $e) => str_contains($e->command, 'queue:prune-failed'));
 
     expect($event)->not->toBeNull()
         ->and($event->command)->toContain('--hours='.config('bms.failed_jobs_keep_hours'));
 });
 
 /** Runs the hooks the scheduler runs after a job ended with this exit code. */
-function finishNightly(Event $event, int $exitCode): void
+function nsFinishNightly(Event $event, int $exitCode): void
 {
     $event->exitCode = $exitCode;
     $event->callAfterCallbacks(app());
@@ -65,11 +65,11 @@ it('mails the operations address when any nightly job fails', function () {
     Mail::fake();
     config(['bms.ops_email' => ['ops@example.test', 'second@example.test']]);
 
-    nightlyEvents()->each(fn (Event $e) => finishNightly($e, 1));
+    nsNightlyEvents()->each(fn (Event $e) => nsFinishNightly($e, 1));
 
     $sent = Mail::sent(NightlyJobFailed::class);
-    expect($sent)->toHaveCount(nightlyEvents()->count())
-        ->and($sent->map(fn ($mail) => $mail->job)->sort()->values()->all())->toBe(nightlyEvents()->keys()->sort()->values()->all());
+    expect($sent)->toHaveCount(nsNightlyEvents()->count())
+        ->and($sent->map(fn ($mail) => $mail->job)->sort()->values()->all())->toBe(nsNightlyEvents()->keys()->sort()->values()->all());
     Mail::assertSent(NightlyJobFailed::class, fn ($mail) => $mail->hasTo('ops@example.test') && $mail->hasTo('second@example.test'));
 });
 
@@ -90,7 +90,7 @@ it('sends nothing when a nightly job succeeds', function () {
     Mail::fake();
     config(['bms.ops_email' => ['ops@example.test']]);
 
-    nightlyEvents()->each(fn (Event $e) => finishNightly($e, 0));
+    nsNightlyEvents()->each(fn (Event $e) => nsFinishNightly($e, 0));
 
     Mail::assertNothingSent();
 });
@@ -108,7 +108,7 @@ it('logs an error instead when no operations address is set', function () {
     Log::spy();
     config(['bms.ops_email' => []]);
 
-    finishNightly(nightlyEvents()->get('bms:backup'), 1);
+    nsFinishNightly(nsNightlyEvents()->get('bms:backup'), 1);
 
     Mail::assertNothingSent();
     Log::shouldHaveReceived('error')->withArgs(fn ($message) => str_contains($message, 'bms:backup') && str_contains($message, 'BMS_OPS_EMAIL'));
@@ -119,7 +119,7 @@ it('logs and carries on when the failure mail cannot be sent', function () {
     Log::spy();
     config(['bms.ops_email' => ['ops@example.test']]);
 
-    finishNightly(nightlyEvents()->get('bms:backup'), 1);
+    nsFinishNightly(nsNightlyEvents()->get('bms:backup'), 1);
 
     Log::shouldHaveReceived('error')->withArgs(fn ($message) => str_contains($message, 'bms:backup'));
 });

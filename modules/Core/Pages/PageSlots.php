@@ -12,7 +12,7 @@ use Modules\Core\Modules\ModuleRegistry;
  * a module adds its view to the slot from its service provider. The host never names the module.
  *
  *     // In WorkHoursServiceProvider::boot():
- *     $slots->add('register.lot.household', 'workhours', 'workhours::lot.household-hours',
+ *     $slots->add('register.lot.household', self::KEY, 'workhours::lot.household-hours',
  *         fn (array $context) => ['hours' => ...]);   // null: nothing to show here
  *
  *     In the view: @pageSlot('register.lot.household', ['household' => $household])
@@ -23,21 +23,26 @@ use Modules\Core\Modules\ModuleRegistry;
  */
 class PageSlots
 {
+    public function __construct(private readonly ModuleRegistry $modules) {}
+
     /** @var array<string, list<array{module: string, view: string, data: ?Closure}>> */
     private array $slots = [];
 
-    /** @param  ?Closure(array<string, mixed>): ?array<string, mixed>  $data */
+    /**
+     * @param  string  $module  the key of a defined module, as its provider's KEY: a typo throws here, not when the page is drawn (#137)
+     * @param  ?Closure(array<string, mixed>): ?array<string, mixed>  $data
+     */
     public function add(string $slot, string $module, string $view, ?Closure $data = null): void
     {
+        $this->modules->mustHave($module, "A contribution to the page slot '{$slot}'");
         $this->slots[$slot][] = ['module' => $module, 'view' => $view, 'data' => $data];
     }
 
     /** Whether any module that is switched on adds to the slot. */
     public function has(string $slot): bool
     {
-        $modules = app(ModuleRegistry::class);
         foreach ($this->slots[$slot] ?? [] as $contribution) {
-            if ($modules->isOn($contribution['module'])) {
+            if ($this->modules->isOn($contribution['module'])) {
                 return true;
             }
         }
@@ -48,10 +53,9 @@ class PageSlots
     /** @param  array<string, mixed>  $context */
     public function render(string $slot, array $context = []): HtmlString
     {
-        $modules = app(ModuleRegistry::class);
         $html = '';
         foreach ($this->slots[$slot] ?? [] as $contribution) {
-            if (! $modules->isOn($contribution['module'])) {
+            if (! $this->modules->isOn($contribution['module'])) {
                 continue;
             }
             $data = $contribution['data'] === null ? [] : ($contribution['data'])($context);

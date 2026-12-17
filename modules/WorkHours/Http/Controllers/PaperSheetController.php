@@ -181,7 +181,7 @@ class PaperSheetController extends Controller
         }
 
         $tasks = Task::query()->open()
-            ->whereHas('project.group', fn ($group) => $group->whereNull('withdrawn_at'))
+            ->whereHas('project.group', Groups::onlyCurrent(...))
             ->with('project.group.parent')
             ->get()
             ->sortBy(fn (Task $task) => [$task->project->group->label(), $task->project->name, $task->name])

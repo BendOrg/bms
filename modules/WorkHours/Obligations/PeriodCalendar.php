@@ -16,7 +16,7 @@ class PeriodCalendar
 {
     private readonly PeriodMinter $minter;
 
-    public function __construct(PolicySettings $settings, PolicyRegistry $policies)
+    public function __construct(PolicySettings $settings, PolicyRegistry $policies, private readonly RequestMemo $memo)
     {
         $this->minter = new PeriodMinter($settings, $policies);
     }
@@ -30,7 +30,7 @@ class PeriodCalendar
         $day = $this->day($date);
 
         // Read once a request: recording one line asks for the same period several times (#208).
-        return app(RequestMemo::class)->period($day, fn (): Period => $this->minter->periodFor($day));
+        return $this->memo->period($day, fn (): Period => $this->minter->periodFor($day));
     }
 
     /** The period before, or null for the first period. */

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use LogicException;
+use Modules\Core\CoreServiceProvider;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\TwoStep\Authenticator;
 
@@ -20,7 +21,7 @@ class TwoStepLogin extends Model
 
     protected $table = 'two_step_logins';
 
-    protected string $auditModule = 'core';
+    protected string $auditModule = CoreServiceProvider::KEY;
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
     protected array $auditPersonal = ['withdrawal_reason'];

@@ -11,6 +11,7 @@ use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
 use Modules\Core\Support\BendDate;
 use Modules\Register\Api\Events\PersonMovedIn;
+use Modules\Register\Api\MoveInChecks;
 use Modules\Register\Api\RegisterReader;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;
@@ -24,6 +25,8 @@ use Modules\Register\Models\Occupancy;
  */
 class Moves
 {
+    public function __construct(private readonly Agencies $agencies, private readonly MoveInChecks $checks) {}
+
     /**
      * Move a person in. $data holds either contact_id, or first_name, last_name, email, phone and
      * address_for_service for a new person; plus role, moved_in, expected_until and household_agency
@@ -85,7 +88,7 @@ class Moves
 
             $agencyId = $this->blankToNull($data['household_agency'] ?? null);
             if ($agencyId !== null) {
-                $agency = app(Agencies::class)->listed($agencyId);
+                $agency = $this->agencies->listed($agencyId);
                 if ($agency === null) {
                     throw ValidationException::withMessages(['household_agency' => 'Choose an agency from the list.']);
                 }
@@ -177,7 +180,7 @@ class Moves
     /** Why a move-in on this date cannot go ahead, as another module sees it (MoveInChecks); null when nothing stops it. */
     public function settingErrorFor(string $movedIn): ?string
     {
-        return app(MoveInChecks::class)->problemOn($this->day($movedIn));
+        return $this->checks->problemOn($this->day($movedIn));
     }
 
     /** A move-in may be typed ahead, but at most a year ahead: further than that is a typo in the year. */

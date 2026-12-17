@@ -20,6 +20,7 @@ use Modules\Core\Access\Access;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Contacts\CarerLinks;
+use Modules\Core\CoreServiceProvider;
 use Modules\Core\Database\Factories\ContactFactory;
 use Modules\Core\Events\ContactWithdrawn;
 use Modules\Core\Logins\EndSessions;
@@ -47,7 +48,7 @@ class Contact extends Authenticatable
 
     protected $table = 'contacts';
 
-    protected string $auditModule = 'core';
+    protected string $auditModule = CoreServiceProvider::KEY;
 
     /** Text columns that go into the trail as they are: codes and names of things, each reviewed in AuditColumnsDeclaredTest (#166). */
     protected array $auditSafe = ['login'];

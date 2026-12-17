@@ -11,7 +11,7 @@ use Modules\Core\Models\Concerns\NeverDeleted;
  *
  * @return list<Model>
  */
-function auditedModels(): array
+function acdAuditedModels(): array
 {
     $models = [];
     foreach (glob(base_path('modules/*/Models/*.php')) as $file) {
@@ -25,13 +25,13 @@ function auditedModels(): array
 }
 
 /** @return list<string> */
-function auditList(Model $model, string $property): array
+function acdAuditList(Model $model, string $property): array
 {
     return (fn () => property_exists($this, $property) ? $this->{$property} : [])->call($model);
 }
 
 it('finds the audited models', function () {
-    expect(count(auditedModels()))->toBeGreaterThan(20);
+    expect(count(acdAuditedModels()))->toBeGreaterThan(20);
 });
 
 // Anything not declared goes into the hashed trail as typed, and can never be wiped (#166). Declare each
@@ -39,12 +39,12 @@ it('finds the audited models', function () {
 // names of things, notes about the organisation's own records).
 it('declares every text column of every audited model personal, hidden, masked or safe', function () {
     $undeclared = [];
-    foreach (auditedModels() as $model) {
+    foreach (acdAuditedModels() as $model) {
         $columns = DB::table('information_schema.columns')
             ->where('table_schema', DB::raw('database()'))->where('table_name', $model->getTable())
             ->whereIn('data_type', ['char', 'varchar', 'tinytext', 'text', 'mediumtext', 'longtext', 'json'])
             ->pluck('column_name')->all();
-        $declared = [...auditList($model, 'auditPersonal'), ...auditList($model, 'auditHidden'), ...auditList($model, 'auditMasked'), ...auditList($model, 'auditSafe')];
+        $declared = [...acdAuditList($model, 'auditPersonal'), ...acdAuditList($model, 'auditHidden'), ...acdAuditList($model, 'auditMasked'), ...acdAuditList($model, 'auditSafe')];
         foreach (array_diff($columns, $declared) as $column) {
             $undeclared[] = class_basename($model).'.'.$column;
         }
@@ -54,8 +54,8 @@ it('declares every text column of every audited model personal, hidden, masked o
 });
 
 it('declares only columns that exist, each in one list', function () {
-    foreach (auditedModels() as $model) {
-        $lists = [...auditList($model, 'auditPersonal'), ...auditList($model, 'auditHidden'), ...auditList($model, 'auditMasked'), ...auditList($model, 'auditSafe')];
+    foreach (acdAuditedModels() as $model) {
+        $lists = [...acdAuditList($model, 'auditPersonal'), ...acdAuditList($model, 'auditHidden'), ...acdAuditList($model, 'auditMasked'), ...acdAuditList($model, 'auditSafe')];
         expect(array_unique($lists))->toHaveCount(count($lists), class_basename($model).' declares a column twice');
         foreach ($lists as $column) {
             expect(Schema::hasColumn($model->getTable(), $column))->toBeTrue(class_basename($model).".{$column} does not exist");
@@ -64,8 +64,8 @@ it('declares only columns that exist, each in one list', function () {
 });
 
 it('names whose personal text it is: a contact_id column, or auditPersonOwner() of its own', function () {
-    foreach (auditedModels() as $model) {
-        if (auditList($model, 'auditPersonal') === [] || Schema::hasColumn($model->getTable(), 'contact_id')) {
+    foreach (acdAuditedModels() as $model) {
+        if (acdAuditList($model, 'auditPersonal') === [] || Schema::hasColumn($model->getTable(), 'contact_id')) {
             continue;
         }
         $file = (new ReflectionMethod($model, 'auditPersonOwner'))->getFileName();
@@ -76,7 +76,7 @@ it('names whose personal text it is: a contact_id column, or auditPersonOwner() 
 // withdraw() and current() write and read the withdrawal columns; a model that is never withdrawn opts out of them (#194).
 it('gives every withdrawable model the withdrawal columns, and one that is never withdrawn no withdraw()', function () {
     $missing = [];
-    foreach (auditedModels() as $model) {
+    foreach (acdAuditedModels() as $model) {
         $withdrawable = in_array(NeverDeleted::class, class_uses_recursive($model), true);
         expect(method_exists($model, 'withdraw'))->toBe($withdrawable, class_basename($model));
         if ($withdrawable && ! Schema::hasColumns($model->getTable(), ['withdrawn_at', 'withdrawn_by', 'withdrawal_reason'])) {
@@ -135,12 +135,12 @@ it('declares a text column safe only when it is a reviewed exception, and typed 
     $unreviewed = [];
     $typed = [];
     $stale = REVIEWED_SAFE_TEXT;
-    foreach (auditedModels() as $model) {
+    foreach (acdAuditedModels() as $model) {
         $text = DB::table('information_schema.columns')
             ->where('table_schema', DB::raw('database()'))->where('table_name', $model->getTable())
             ->whereIn('data_type', ['char', 'varchar', 'tinytext', 'text', 'mediumtext', 'longtext', 'json'])
             ->pluck('column_name')->all();
-        foreach (array_intersect(auditList($model, 'auditSafe'), $text) as $column) {
+        foreach (array_intersect(acdAuditList($model, 'auditSafe'), $text) as $column) {
             $name = class_basename($model).'.'.$column;
             unset($stale[$name]);
             if (preg_match(NEVER_SAFE_TEXT, $column) === 1) {
@@ -158,8 +158,8 @@ it('declares a text column safe only when it is a reviewed exception, and typed 
 
 it('keeps every withdrawal reason out of the trail in clear', function () {
     $clear = [];
-    foreach (auditedModels() as $model) {
-        if (Schema::hasColumn($model->getTable(), 'withdrawal_reason') && ! in_array('withdrawal_reason', auditList($model, 'auditPersonal'), true)) {
+    foreach (acdAuditedModels() as $model) {
+        if (Schema::hasColumn($model->getTable(), 'withdrawal_reason') && ! in_array('withdrawal_reason', acdAuditList($model, 'auditPersonal'), true)) {
             $clear[] = class_basename($model);
         }
     }

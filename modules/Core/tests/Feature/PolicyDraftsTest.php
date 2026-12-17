@@ -25,32 +25,32 @@ beforeEach(function () {
     );
 });
 
-function treasurer(): Contact
+function pdTreasurer(): Contact
 {
     return Contact::factory()->inGroup('finance-team')->create();
 }
 
-function secretary(): Contact
+function pdSecretary(): Contact
 {
     return Contact::factory()->inGroup('admin-team')->create();
 }
 
-function appPolicy(): Policy
+function pdAppPolicy(): Policy
 {
     return app(PolicyRegistry::class)->row('bms-application');
 }
 
-function fields(array $over = []): array
+function pdFields(array $over = []): array
 {
     return array_merge(['adopted_on' => '2026-12-01', 'adopted_by' => 'CC', 'in_effect_from' => '2027-01-01', 'note' => 'Decision 1'], $over);
 }
 
-function goodValues(array $over = []): array
+function pdGoodValues(array $over = []): array
 {
     return array_merge(['core.groups_not_leaving' => '', 'core.leaving_grace_days' => '7', 'core.leaving_user_months' => '6', 'core.roll_keep_years' => '', 'core.test_cap' => '50', 'register.stay_max_months' => '6'], $over);
 }
 
-function errorsOf(Closure $do): array
+function pdErrorsOf(Closure $do): array
 {
     try {
         $do();
@@ -60,198 +60,198 @@ function errorsOf(Closure $do): array
     throw new RuntimeException('Expected a ValidationException.');
 }
 
-function docPolicy(string $key = 'doc-pets'): Policy
+function pdDocPolicy(string $key = 'doc-pets'): Policy
 {
     return Policy::create(['key' => $key, 'kind' => Policy::DOCUMENT, 'title' => 'Pets', 'description' => '', 'signed_by' => 'nobody']);
 }
 
-function drafts(): PolicyDrafts
+function pdDrafts(): PolicyDrafts
 {
     return app(PolicyDrafts::class);
 }
 
 it('saves a draft with every value and numbers it', function () {
-    $author = treasurer();
-    $v = drafts()->draft(appPolicy(), fields(), goodValues(), null, $author);
+    $author = pdTreasurer();
+    $v = pdDrafts()->draft(pdAppPolicy(), pdFields(), pdGoodValues(), null, $author);
 
     expect($v->status)->toBe(PolicyVersion::DRAFT)->and($v->number)->toBe(1)->and($v->created_by)->toBe($author->id)
-        ->and($v->values())->toBe(goodValues());
+        ->and($v->values())->toBe(pdGoodValues());
 });
 
 it('refuses a draft with a missing value', function () {
-    $values = goodValues();
+    $values = pdGoodValues();
     unset($values['core.leaving_user_months']);
 
-    expect(errorsOf(fn () => drafts()->draft(appPolicy(), fields(), $values, null, treasurer())))->toHaveKey('values.core.leaving_user_months');
+    expect(pdErrorsOf(fn () => pdDrafts()->draft(pdAppPolicy(), pdFields(), $values, null, pdTreasurer())))->toHaveKey('values.core.leaving_user_months');
 });
 
 it('refuses a value that fails its own check', function () {
-    expect(errorsOf(fn () => drafts()->draft(appPolicy(), fields(), goodValues(['core.test_cap' => '150']), null, treasurer())))
+    expect(pdErrorsOf(fn () => pdDrafts()->draft(pdAppPolicy(), pdFields(), pdGoodValues(['core.test_cap' => '150']), null, pdTreasurer())))
         ->toHaveKey('values.core.test_cap');
 });
 
-function acceptFirstVersion(): PolicyVersion
+function pdAcceptFirstVersion(): PolicyVersion
 {
-    $v = drafts()->draft(appPolicy(), fields(['in_effect_from' => '2026-12-12']), goodValues(), null, treasurer());
-    drafts()->accept($v, secretary());
+    $v = pdDrafts()->draft(pdAppPolicy(), pdFields(['in_effect_from' => '2026-12-12']), pdGoodValues(), null, pdTreasurer());
+    pdDrafts()->accept($v, pdSecretary());
 
     return $v->fresh();
 }
 
 it('refuses an in-effect date before today once a version has been accepted', function () {
-    acceptFirstVersion();
+    pdAcceptFirstVersion();
 
-    $errors = errorsOf(fn () => drafts()->draft(appPolicy(), fields(['in_effect_from' => '2026-12-11']), goodValues(), null, treasurer()));
+    $errors = pdErrorsOf(fn () => pdDrafts()->draft(pdAppPolicy(), pdFields(['in_effect_from' => '2026-12-11']), pdGoodValues(), null, pdTreasurer()));
     expect($errors['in_effect_from'][0])->toBe('The start date must be today or later. Only the first version of a policy may start in the past.');
     expect(PolicyVersion::query()->count())->toBe(1);
 });
 
 it('lets the first version of a policy start in the past, and accepts it', function () {
-    $v = drafts()->draft(appPolicy(), fields(['in_effect_from' => '2026-01-01']), goodValues(), null, treasurer());
-    drafts()->accept($v, secretary());
+    $v = pdDrafts()->draft(pdAppPolicy(), pdFields(['in_effect_from' => '2026-01-01']), pdGoodValues(), null, pdTreasurer());
+    pdDrafts()->accept($v, pdSecretary());
 
     expect($v->fresh()->status)->toBe(PolicyVersion::ACCEPTED)
         ->and($v->fresh()->in_effect_from->toDateString())->toBe('2026-01-01');
 });
 
 it('still counts a version as first when the only earlier one was withdrawn before it took effect', function () {
-    $early = drafts()->draft(appPolicy(), fields(), goodValues(), null, treasurer());
-    drafts()->accept($early, secretary());
-    drafts()->withdraw($early->fresh(), treasurer(), 'Wrong values');
+    $early = pdDrafts()->draft(pdAppPolicy(), pdFields(), pdGoodValues(), null, pdTreasurer());
+    pdDrafts()->accept($early, pdSecretary());
+    pdDrafts()->withdraw($early->fresh(), pdTreasurer(), 'Wrong values');
 
-    $v = drafts()->draft(appPolicy(), fields(['in_effect_from' => '2026-07-01', 'note' => 'Decision 2']), goodValues(), null, treasurer());
+    $v = pdDrafts()->draft(pdAppPolicy(), pdFields(['in_effect_from' => '2026-07-01', 'note' => 'Decision 2']), pdGoodValues(), null, pdTreasurer());
     expect($v->in_effect_from->toDateString())->toBe('2026-07-01');
 });
 
 it('allows an in-effect date of today', function () {
-    $v = drafts()->draft(appPolicy(), fields(['in_effect_from' => '2026-12-12']), goodValues(), null, treasurer());
+    $v = pdDrafts()->draft(pdAppPolicy(), pdFields(['in_effect_from' => '2026-12-12']), pdGoodValues(), null, pdTreasurer());
     expect($v->in_effect_from->toDateString())->toBe('2026-12-12');
 });
 
 it('refuses a second open draft', function () {
-    drafts()->draft(appPolicy(), fields(), goodValues(), null, treasurer());
+    pdDrafts()->draft(pdAppPolicy(), pdFields(), pdGoodValues(), null, pdTreasurer());
 
-    expect(errorsOf(fn () => drafts()->draft(appPolicy(), fields(['in_effect_from' => '2027-02-01']), goodValues(), null, treasurer())))->toHaveKey('draft');
+    expect(pdErrorsOf(fn () => pdDrafts()->draft(pdAppPolicy(), pdFields(['in_effect_from' => '2027-02-01']), pdGoodValues(), null, pdTreasurer())))->toHaveKey('draft');
 });
 
 it('lets someone else but not the author accept', function () {
-    $author = treasurer();
-    $v = drafts()->draft(appPolicy(), fields(), goodValues(), null, $author);
+    $author = pdTreasurer();
+    $v = pdDrafts()->draft(pdAppPolicy(), pdFields(), pdGoodValues(), null, $author);
 
-    expect(errorsOf(fn () => drafts()->accept($v, $author)))->toHaveKey('draft');
+    expect(pdErrorsOf(fn () => pdDrafts()->accept($v, $author)))->toHaveKey('draft');
     expect($v->fresh()->status)->toBe(PolicyVersion::DRAFT);
 });
 
 it('refuses a reviewer without the right', function () {
-    $v = drafts()->draft(appPolicy(), fields(), goodValues(), null, treasurer());
+    $v = pdDrafts()->draft(pdAppPolicy(), pdFields(), pdGoodValues(), null, pdTreasurer());
     $bookkeeper = Contact::factory()->inGroup('bookkeepers')->create();
 
-    expect(fn () => drafts()->accept($v, $bookkeeper))->toThrow(AuthorizationException::class);
-    expect(fn () => drafts()->reject($v, $bookkeeper, 'No'))->toThrow(AuthorizationException::class);
+    expect(fn () => pdDrafts()->accept($v, $bookkeeper))->toThrow(AuthorizationException::class);
+    expect(fn () => pdDrafts()->reject($v, $bookkeeper, 'No'))->toThrow(AuthorizationException::class);
 });
 
 it('accepts, setting the date and the reviewer', function () {
-    $v = drafts()->draft(appPolicy(), fields(), goodValues(), null, treasurer());
-    $reviewer = secretary();
-    drafts()->accept($v, $reviewer);
+    $v = pdDrafts()->draft(pdAppPolicy(), pdFields(), pdGoodValues(), null, pdTreasurer());
+    $reviewer = pdSecretary();
+    pdDrafts()->accept($v, $reviewer);
 
     $v->refresh();
     expect($v->status)->toBe(PolicyVersion::ACCEPTED)->and($v->reviewed_by)->toBe($reviewer->id)->and($v->accepted_on->toDateString())->toBe('2026-12-12');
 });
 
 it('needs a reason to reject, and stores it', function () {
-    $v = drafts()->draft(appPolicy(), fields(), goodValues(), null, treasurer());
-    $reviewer = secretary();
+    $v = pdDrafts()->draft(pdAppPolicy(), pdFields(), pdGoodValues(), null, pdTreasurer());
+    $reviewer = pdSecretary();
 
-    expect(errorsOf(fn () => drafts()->reject($v, $reviewer, '  ')))->toHaveKey('reason');
-    drafts()->reject($v, $reviewer, 'Wrong figure');
+    expect(pdErrorsOf(fn () => pdDrafts()->reject($v, $reviewer, '  ')))->toHaveKey('reason');
+    pdDrafts()->reject($v, $reviewer, 'Wrong figure');
 
     expect($v->fresh()->status)->toBe(PolicyVersion::REJECTED)->and($v->fresh()->status_reason)->toBe('Wrong figure');
 });
 
 it('cannot accept a later draft whose date has passed', function () {
-    acceptFirstVersion();
-    $v = drafts()->draft(appPolicy(), fields(), goodValues(), null, treasurer());
+    pdAcceptFirstVersion();
+    $v = pdDrafts()->draft(pdAppPolicy(), pdFields(), pdGoodValues(), null, pdTreasurer());
     $this->travelTo('2027-01-02 09:00:00');
 
-    $errors = errorsOf(fn () => drafts()->accept($v, secretary()));
+    $errors = pdErrorsOf(fn () => pdDrafts()->accept($v, pdSecretary()));
     expect($errors['draft'][0])->toBe("This draft's start date has passed. Reject it and enter a new draft with a later date.");
 });
 
 it('can still accept a first draft whose date has passed', function () {
-    $v = drafts()->draft(appPolicy(), fields(), goodValues(), null, treasurer());
+    $v = pdDrafts()->draft(pdAppPolicy(), pdFields(), pdGoodValues(), null, pdTreasurer());
     $this->travelTo('2027-01-08 09:00:00');
 
-    drafts()->accept($v, secretary());
+    pdDrafts()->accept($v, pdSecretary());
     expect($v->fresh()->status)->toBe(PolicyVersion::ACCEPTED);
 });
 
 it('refuses accepting a clash of in-effect date, naming the other version', function () {
-    $first = drafts()->draft(appPolicy(), fields(), goodValues(), null, treasurer());
-    drafts()->accept($first, secretary());
-    $second = drafts()->draft(appPolicy(), fields(), goodValues(['core.test_cap' => '60']), null, treasurer());
+    $first = pdDrafts()->draft(pdAppPolicy(), pdFields(), pdGoodValues(), null, pdTreasurer());
+    pdDrafts()->accept($first, pdSecretary());
+    $second = pdDrafts()->draft(pdAppPolicy(), pdFields(), pdGoodValues(['core.test_cap' => '60']), null, pdTreasurer());
 
-    $errors = errorsOf(fn () => drafts()->accept($second, secretary()));
+    $errors = pdErrorsOf(fn () => pdDrafts()->accept($second, pdSecretary()));
     expect($errors['draft'][0])->toContain('Version 1');
 });
 
 it('withdraws an accepted version before its date and refuses after', function () {
-    $v = drafts()->draft(appPolicy(), fields(), goodValues(), null, treasurer());
-    drafts()->accept($v, secretary());
+    $v = pdDrafts()->draft(pdAppPolicy(), pdFields(), pdGoodValues(), null, pdTreasurer());
+    pdDrafts()->accept($v, pdSecretary());
 
-    drafts()->withdraw($v, treasurer(), 'Body reversed it');
+    pdDrafts()->withdraw($v, pdTreasurer(), 'Body reversed it');
     expect($v->fresh()->status)->toBe(PolicyVersion::WITHDRAWN)->and($v->fresh()->status_reason)->toBe('Body reversed it');
 
-    $w = drafts()->draft(appPolicy(), fields(['in_effect_from' => '2027-02-01']), goodValues(), null, treasurer());
-    drafts()->accept($w, secretary());
+    $w = pdDrafts()->draft(pdAppPolicy(), pdFields(['in_effect_from' => '2027-02-01']), pdGoodValues(), null, pdTreasurer());
+    pdDrafts()->accept($w, pdSecretary());
     $this->travelTo('2027-02-01 08:00:00');
-    expect(errorsOf(fn () => drafts()->withdraw($w, treasurer(), 'Too late')))->toHaveKey('draft');
+    expect(pdErrorsOf(fn () => pdDrafts()->withdraw($w, pdTreasurer(), 'Too late')))->toHaveKey('draft');
     expect($w->fresh()->status)->toBe(PolicyVersion::ACCEPTED);
 });
 
 it('lets only the author withdraw a draft', function () {
-    $author = treasurer();
-    $v = drafts()->draft(appPolicy(), fields(), goodValues(), null, $author);
+    $author = pdTreasurer();
+    $v = pdDrafts()->draft(pdAppPolicy(), pdFields(), pdGoodValues(), null, $author);
 
-    expect(errorsOf(fn () => drafts()->withdraw($v, treasurer(), 'Mine now')))->toHaveKey('draft');
-    drafts()->withdraw($v, $author, 'Changed my mind');
+    expect(pdErrorsOf(fn () => pdDrafts()->withdraw($v, pdTreasurer(), 'Mine now')))->toHaveKey('draft');
+    pdDrafts()->withdraw($v, $author, 'Changed my mind');
     expect($v->fresh()->status)->toBe(PolicyVersion::WITHDRAWN);
     // A new draft can follow.
-    drafts()->draft(appPolicy(), fields(), goodValues(), null, $author);
+    pdDrafts()->draft(pdAppPolicy(), pdFields(), pdGoodValues(), null, $author);
 });
 
 it('needs a file for a document policy and holds no values', function () {
-    $policy = docPolicy();
+    $policy = pdDocPolicy();
 
-    expect(errorsOf(fn () => drafts()->draft($policy, fields(), [], null, treasurer())))->toHaveKey('file');
+    expect(pdErrorsOf(fn () => pdDrafts()->draft($policy, pdFields(), [], null, pdTreasurer())))->toHaveKey('file');
 
-    $v = drafts()->draft($policy, fields(), ['ignored' => 'x'], UploadedFile::fake()->create('p.pdf', 1, 'application/pdf'), treasurer());
+    $v = pdDrafts()->draft($policy, pdFields(), ['ignored' => 'x'], UploadedFile::fake()->create('p.pdf', 1, 'application/pdf'), pdTreasurer());
     expect($v->file_path)->toStartWith('policies/doc-pets/')->toEndWith('.pdf')->and($v->values())->toBe([]);
     Storage::disk('local')->assertExists($v->file_path);
-    drafts()->accept($v, secretary());
+    pdDrafts()->accept($v, pdSecretary());
     expect($v->fresh()->status)->toBe(PolicyVersion::ACCEPTED);
 });
 
 it('refuses a file that is too big or not a PDF', function () {
-    $policy = docPolicy();
+    $policy = pdDocPolicy();
 
-    expect(errorsOf(fn () => drafts()->draft($policy, fields(), [], UploadedFile::fake()->create('p.pdf', 21 * 1024, 'application/pdf'), treasurer())))->toHaveKey('file');
-    expect(errorsOf(fn () => drafts()->draft($policy, fields(), [], UploadedFile::fake()->create('p.docx', 5, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'), treasurer())))->toHaveKey('file');
+    expect(pdErrorsOf(fn () => pdDrafts()->draft($policy, pdFields(), [], UploadedFile::fake()->create('p.pdf', 21 * 1024, 'application/pdf'), pdTreasurer())))->toHaveKey('file');
+    expect(pdErrorsOf(fn () => pdDrafts()->draft($policy, pdFields(), [], UploadedFile::fake()->create('p.docx', 5, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'), pdTreasurer())))->toHaveKey('file');
     expect(Storage::disk('local')->allFiles())->toBe([]);
 });
 
 // The file is stored before the transaction, so no disk work holds the audit head (CLAUDE.md rule 14, #322),
 // and a draft that is then refused leaves no file behind.
 it('stores the file before the transaction and removes it when the draft is refused', function () {
-    $policy = docPolicy();
-    $first = drafts()->draft($policy, fields(), [], UploadedFile::fake()->create('p.pdf', 1, 'application/pdf'), treasurer());
+    $policy = pdDocPolicy();
+    $first = pdDrafts()->draft($policy, pdFields(), [], UploadedFile::fake()->create('p.pdf', 1, 'application/pdf'), pdTreasurer());
 
-    expect(errorsOf(fn () => drafts()->draft($policy, fields(), [], UploadedFile::fake()->create('q.pdf', 1, 'application/pdf'), treasurer())))->toHaveKey('draft')
+    expect(pdErrorsOf(fn () => pdDrafts()->draft($policy, pdFields(), [], UploadedFile::fake()->create('q.pdf', 1, 'application/pdf'), pdTreasurer())))->toHaveKey('draft')
         ->and(Storage::disk('local')->allFiles())->toBe([$first->file_path]);
 });
 
 it('lets a settings policy take an optional file', function () {
-    $v = drafts()->draft(appPolicy(), fields(), goodValues(), UploadedFile::fake()->create('p.pdf', 1, 'application/pdf'), treasurer());
+    $v = pdDrafts()->draft(pdAppPolicy(), pdFields(), pdGoodValues(), UploadedFile::fake()->create('p.pdf', 1, 'application/pdf'), pdTreasurer());
     Storage::disk('local')->assertExists($v->file_path);
     expect($v->file_path)->toStartWith('policies/bms-application/');
 });
@@ -267,12 +267,12 @@ it('runs the policy draft check on the whole draft', function () {
     }
     app()->instance(PolicyRegistry::class, $checked);
 
-    expect(errorsOf(fn () => drafts()->draft(appPolicy(), fields(), goodValues(), null, treasurer())))->toHaveKey('draft');
+    expect(pdErrorsOf(fn () => pdDrafts()->draft(pdAppPolicy(), pdFields(), pdGoodValues(), null, pdTreasurer())))->toHaveKey('draft');
 });
 
 it('writes audit entries for the draft and its review', function () {
-    $v = drafts()->draft(appPolicy(), fields(), goodValues(), null, treasurer());
-    drafts()->accept($v, secretary());
+    $v = pdDrafts()->draft(pdAppPolicy(), pdFields(), pdGoodValues(), null, pdTreasurer());
+    pdDrafts()->accept($v, pdSecretary());
 
     expect(AuditEntry::query()->where('subject_type', $v->getMorphClass())->where('subject_id', $v->id)->count())->toBe(2);
 });
@@ -280,11 +280,11 @@ it('writes audit entries for the draft and its review', function () {
 it('refuses a draft by someone without the right to draft', function () {
     $bookkeeper = Contact::factory()->inGroup('bookkeepers')->create();
 
-    expect(fn () => drafts()->draft(appPolicy(), fields(), goodValues(), null, $bookkeeper))->toThrow(AuthorizationException::class);
+    expect(fn () => pdDrafts()->draft(pdAppPolicy(), pdFields(), pdGoodValues(), null, $bookkeeper))->toThrow(AuthorizationException::class);
 });
 
 it('records nothing when the file cannot be stored', function () {
-    $policy = docPolicy();
+    $policy = pdDocPolicy();
     $fake = UploadedFile::fake()->create('p.pdf', 1, 'application/pdf');
     $failing = new class($fake->name, $fake->tempFile) extends File
     {
@@ -295,33 +295,33 @@ it('records nothing when the file cannot be stored', function () {
     };
     $failing->size(1)->mimeType('application/pdf');
 
-    expect(fn () => drafts()->draft($policy, fields(), [], $failing, treasurer()))
+    expect(fn () => pdDrafts()->draft($policy, pdFields(), [], $failing, pdTreasurer()))
         ->toThrow(RuntimeException::class, 'could not be saved');
     expect(PolicyVersion::query()->where('policy_id', $policy->id)->count())->toBe(0);
 });
 
 it('refuses an adoption date in the future (#177)', function () {
-    expect(errorsOf(fn () => drafts()->draft(appPolicy(), fields(['adopted_on' => '2026-12-13']), goodValues(), null, treasurer())))
+    expect(pdErrorsOf(fn () => pdDrafts()->draft(pdAppPolicy(), pdFields(['adopted_on' => '2026-12-13']), pdGoodValues(), null, pdTreasurer())))
         ->toHaveKey('adopted_on');
 });
 
 it('accepts a first version adopted after it took effect (#177)', function () {
-    $v = drafts()->draft(appPolicy(), fields(['adopted_on' => '2026-12-10', 'in_effect_from' => '2016-07-01']), goodValues(), null, treasurer());
+    $v = pdDrafts()->draft(pdAppPolicy(), pdFields(['adopted_on' => '2026-12-10', 'in_effect_from' => '2016-07-01']), pdGoodValues(), null, pdTreasurer());
 
     expect($v->adopted_on->toDateString())->toBe('2026-12-10');
 });
 
 it('refuses to accept a draft that lacks a setting defined since it was entered (#177)', function () {
-    $v = drafts()->draft(appPolicy(), fields(), goodValues(), null, treasurer());
+    $v = pdDrafts()->draft(pdAppPolicy(), pdFields(), pdGoodValues(), null, pdTreasurer());
     app(SettingRegistry::class)->define(new SettingDefinition('core.test_new', 'core', 'Test new', 'text', policy: 'bms-application'));
 
-    expect(errorsOf(fn () => drafts()->accept($v, secretary()))['draft'][0])->toContain('Test new')
+    expect(pdErrorsOf(fn () => pdDrafts()->accept($v, pdSecretary()))['draft'][0])->toContain('Test new')
         ->and($v->fresh()->status)->toBe(PolicyVersion::DRAFT);
 });
 
 it('reads the author and reviewer of a version as whole numbers (#177)', function () {
-    $author = treasurer();
-    $v = drafts()->draft(appPolicy(), fields(), goodValues(), null, $author);
+    $author = pdTreasurer();
+    $v = pdDrafts()->draft(pdAppPolicy(), pdFields(), pdGoodValues(), null, $author);
     $fresh = PolicyVersion::query()->findOrFail($v->id);
 
     expect($fresh->created_by)->toBe($author->id)->and($fresh->policy_id)->toBeInt()->and($fresh->number)->toBe(1);

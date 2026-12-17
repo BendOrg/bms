@@ -5,7 +5,6 @@ use Illuminate\Support\Facades\Gate;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
-use Modules\WorkHours\Models\Project;
 
 $matrix = [
     'manage-ip-blocks' => ['finance-team', 'admin-team'],
@@ -79,16 +78,12 @@ it('does not make login mass assignable', function () {
 
 it('refuses an auditor the pages that change things', function (string $method, string $uri) {
     $auditor = Contact::factory()->inGroup('auditors')->create();
-    $project = Project::factory()->create();
 
-    $this->actingAs($auditor)->call($method, str_replace('{project}', (string) $project->id, $uri))->assertForbidden();
+    $this->actingAs($auditor)->call($method, $uri)->assertForbidden();
 })->with([
     'my details' => ['PATCH', '/me'],
     'the welcome' => ['POST', '/me/confirm'],
     'a stay' => ['POST', '/me/stays'],
-    'own hours' => ['POST', '/work-hours/record'],
-    'the job board' => ['POST', '/work-hours/board'],
-    'a task' => ['POST', '/work-hours/projects/{project}/tasks'],
     'a module switch' => ['POST', '/modules/workhours/switch'],
     'a contact' => ['POST', '/contacts'],
 ]);

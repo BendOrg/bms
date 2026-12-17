@@ -23,7 +23,7 @@ use Modules\Register\Occupancy\OwnerTenancies;
  */
 class HouseholdAgentController extends Controller
 {
-    public function __construct(private readonly Moves $moves, private readonly Agencies $agencies) {}
+    public function __construct(private readonly Moves $moves, private readonly Agencies $agencies, private readonly OwnerTenancies $tenancies) {}
 
     public function store(Request $request, int $household): RedirectResponse
     {
@@ -67,7 +67,7 @@ class HouseholdAgentController extends Controller
                 ->whereIn('household_id', Household::current()->where('lot_id', $lot->id)->select('id'))
                 ->lockForUpdate()->findOrFail($agent);
             // Only a record that began during the owner's ownership; earlier history is the officers' (#183).
-            $tenancies = app(OwnerTenancies::class);
+            $tenancies = $this->tenancies;
             abort_unless($tenancies->beganDuring($fresh->applies_from->toDateString(), $tenancies->ownershipsOn($owner, $lot)), 403);
             $fresh->withdraw($reason);
             OwnerChange::record($lot, $owner, 'withdrew', null, null, $fresh->household);
@@ -83,7 +83,7 @@ class HouseholdAgentController extends Controller
     {
         $latest = $this->moves->latestMoveIn();
         // An owner records an agent from the day they became owner on: earlier ones are the officers' (#183).
-        $since = $owner === null ? null : (app(OwnerTenancies::class)->ownerSince($owner, $ownersLot) ?? abort(403));
+        $since = $owner === null ? null : ($this->tenancies->ownerSince($owner, $ownersLot) ?? abort(403));
         $data = $request->validate([
             ...$this->agencies->rules(),
             'applies_from' => ['required', 'date_format:Y-m-d', ...($since === null ? [] : ["after_or_equal:{$since->toDateString()}"]), "before_or_equal:{$latest}"],

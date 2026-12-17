@@ -13,6 +13,7 @@ use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Database\Factories\TaskFactory;
 use Modules\WorkHours\Tasks\TaskStatus;
+use Modules\WorkHours\WorkHoursServiceProvider;
 
 /**
  * @property TaskStatus $status
@@ -23,7 +24,7 @@ class Task extends Model
 
     protected $table = 'wh_tasks';
 
-    protected string $auditModule = 'workhours';
+    protected string $auditModule = WorkHoursServiceProvider::KEY;
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
     protected array $auditPersonal = ['name', 'note', 'withdrawal_reason'];

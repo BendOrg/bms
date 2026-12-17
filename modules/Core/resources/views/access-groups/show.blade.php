@@ -9,7 +9,7 @@
     <x-page-heading>{{ $group->name }}</x-page-heading>
     <x-help class="mb-2">Key <code>{{ $group->key }}</code>@if ($group->description !== '') · {{ $group->description }}@endif</x-help>
     @unless ($current)
-        <x-flash warn>Withdrawn on @date($group->withdrawn_at->timezone(config('app.timezone'))): {{ $group->withdrawal_reason }}. It gives its members nothing.</x-flash>
+        <x-flash warn>Withdrawn on @date(\Modules\Core\Support\BendDate::local($group->withdrawn_at)): {{ $group->withdrawal_reason }}. It gives its members nothing.</x-flash>
     @endunless
 
     <p class="mt-4 mb-3 text-sm print:hidden"><x-link data-sections-toggle>Open all</x-link></p>
@@ -25,8 +25,8 @@
                     <tbody>
                         @foreach ($members as $member)
                             <tr>
-                                <td><a href="{{ route('register.contacts.show', $member->contact_id, false) }}">{{ $member->contact->list_name }}</a>@if (in_array($member->contact_id, $twoStepIds, true)) <x-two-step-lock label="Uses two-step log-in" class="align-baseline" />@endif</td>
-                                <td>@date($member->created_at->timezone(config('app.timezone')))</td>
+                                <td>@php($href = app(\Modules\Core\Pages\PersonPages::class)->contact($member->contact_id))@if ($href)<a href="{{ $href }}">{{ $member->contact->list_name }}</a>@else{{ $member->contact->list_name }}@endif @if (in_array($member->contact_id, $twoStepIds, true)) <x-two-step-lock label="Uses two-step log-in" class="align-baseline" />@endif</td>
+                                <td>@date(\Modules\Core\Support\BendDate::local($member->created_at))</td>
                                 @if ($canManage)
                                     <td>
                                         @unless ($member->contact_id === auth()->id())

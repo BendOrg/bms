@@ -11,6 +11,7 @@ use LogicException;
 use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Access\Access;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\CoreServiceProvider;
 use Modules\Core\Database\Factories\AccessGroupFactory;
 use Modules\Core\Models\Concerns\RecordsAudit;
 
@@ -37,7 +38,7 @@ class AccessGroup extends Model
         RecordsAudit::withdraw as private withdrawRecord;
     }
 
-    protected string $auditModule = 'core';
+    protected string $auditModule = CoreServiceProvider::KEY;
 
     /** Typed text, kept in slots of nobody (auditPersonOwner() is null), never hashed in clear (#165, #166). */
     protected array $auditPersonal = ['withdrawal_reason'];

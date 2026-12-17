@@ -16,10 +16,16 @@ use Tests\TestCase;
 |
 | Test files declare their helpers as global functions, so two files must
 | never declare a function of the same name: that is a fatal error for the
-| whole run. Give a file's helpers a prefix of its own. A fixture or helper
-| that more than one module's tests use is a class in tests/Support (namespace
-| Tests\Support), such as PolicyFixture and WorkHoursRulesFixture, never a
-| function in one module's test file (#142).
+| whole run. Give a file's helpers a prefix of its own (crhLink, crhTask);
+| tests/Unit/Architecture/TestHelpersTest.php checks both (#247). A fixture or
+| helper that more than one test file uses is a class in tests/Support
+| (namespace Tests\Support), such as PolicyFixture and RemovalFixture, never
+| a function in one module's test file.
+|
+| A module's tests use only that module and the modules below it, so Core's
+| suite runs without Register and Work hours; a test that needs a module above
+| lives in that module's suite, and an application-wide sweep in tests/
+| (#142, checked in tests/Unit/Architecture/ModulesTest.php).
 |
 | The suite runs in parallel (`pest --parallel`): each process gets its own
 | copy of the testing database, so a test must not rely on another's rows.

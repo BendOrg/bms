@@ -5,7 +5,7 @@ use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
 
-function csvRows(string $content): array
+function rcCsvRows(string $content): array
 {
     expect(str_starts_with($content, "\u{FEFF}"))->toBeTrue();
     $content = substr($content, strlen("\u{FEFF}"));
@@ -14,7 +14,7 @@ function csvRows(string $content): array
     return array_map('str_getcsv', array_values($lines));
 }
 
-function resident(Household $household, string $last, array $person = [], array $occupancy = []): Occupancy
+function rcResident(Household $household, string $last, array $person = [], array $occupancy = []): Occupancy
 {
     $p = Contact::factory()->create(array_merge(['first_name' => 'Made-up', 'last_name' => $last], $person));
 
@@ -24,15 +24,15 @@ function resident(Household $household, string $last, array $person = [], array 
 it('downloads current residents only, with the header row', function () {
     $user = Contact::factory()->inGroup('admin-team')->create();
     $household = Household::factory()->create(['label' => 'The Made-ups']);
-    resident($household, 'Stays', ['email' => 'stays@example.test', 'phone' => '0400 111 222', 'address' => '1 Example Rd']);
-    resident($household, 'Gone', [], ['moved_out' => '2026-01-01']);
+    rcResident($household, 'Stays', ['email' => 'stays@example.test', 'phone' => '0400 111 222', 'address' => '1 Example Rd']);
+    rcResident($household, 'Gone', [], ['moved_out' => '2026-01-01']);
 
     $response = $this->actingAs($user)->get('/register/residents.csv')->assertOk();
 
     expect($response->headers->get('Content-Type'))->toContain('text/csv');
     expect($response->headers->get('Content-Disposition'))->toContain('attachment')->toContain('residents-'.now()->timezone('Australia/Sydney')->toDateString().'.csv');
 
-    $rows = csvRows($response->streamedContent());
+    $rows = rcCsvRows($response->streamedContent());
     expect($rows[0])->toBe(['lot_no', 'household', 'first_name', 'last_name', 'role', 'moved_in', 'email', 'phone', 'address'])
         ->and($rows)->toHaveCount(2)
         ->and($rows[1][1])->toBe('The Made-ups')
@@ -45,8 +45,8 @@ it('downloads current residents only, with the header row', function () {
 it('writes one export audit entry with the row count', function () {
     $user = Contact::factory()->inGroup('bookkeepers')->create();
     $household = Household::factory()->create();
-    resident($household, 'A');
-    resident($household, 'B');
+    rcResident($household, 'A');
+    rcResident($household, 'B');
 
     $this->actingAs($user)->get('/register/residents.csv')->streamedContent();
 
@@ -57,9 +57,9 @@ it('writes one export audit entry with the row count', function () {
 it('guards against spreadsheet formulas', function () {
     $user = Contact::factory()->inGroup('finance-team')->create();
     $household = Household::factory()->create();
-    resident($household, '=cmd()', ['first_name' => '+1', 'email' => '@x', 'phone' => '-5', 'address' => 'Plain, with "quotes"']);
+    rcResident($household, '=cmd()', ['first_name' => '+1', 'email' => '@x', 'phone' => '-5', 'address' => 'Plain, with "quotes"']);
 
-    $rows = csvRows($this->actingAs($user)->get('/register/residents.csv')->streamedContent());
+    $rows = rcCsvRows($this->actingAs($user)->get('/register/residents.csv')->streamedContent());
 
     expect($rows[1][2])->toBe("'+1")->and($rows[1][3])->toBe("'=cmd()")->and($rows[1][6])->toBe("'@x")
         ->and($rows[1][7])->toBe("'-5")->and($rows[1][8])->toBe('Plain, with "quotes"');
@@ -75,7 +75,7 @@ it('lets the auditor download and keeps neighbours and the convenor out', functi
 
 it('starts the file with a UTF-8 byte-order mark, once', function () {
     $user = Contact::factory()->inGroup('admin-team')->create();
-    resident(Household::factory()->create(), 'Zoë');
+    rcResident(Household::factory()->create(), 'Zoë');
 
     $content = $this->actingAs($user)->get('/register/residents.csv')->streamedContent();
 
@@ -86,7 +86,7 @@ it('starts the file with a UTF-8 byte-order mark, once', function () {
 
 it('also guards cells that start with a tab or a carriage return', function () {
     $user = Contact::factory()->inGroup('finance-team')->create();
-    resident(Household::factory()->create(), "\t=1+1", ['first_name' => "\r=2+2", 'phone' => "\t0400"]);
+    rcResident(Household::factory()->create(), "\t=1+1", ['first_name' => "\r=2+2", 'phone' => "\t0400"]);
 
     $content = $this->actingAs($user)->get('/register/residents.csv')->streamedContent();
 

@@ -78,14 +78,6 @@ it('refuses an item in a fold-out nobody declared', function () {
         ->toThrow(InvalidArgumentException::class, 'no-such-fold');
 });
 
-/**
- * Routes of a switchable module that answer while it is off, on purpose, as "METHOD uri" => why.
- */
-const SEAMS_ROUTES_OPEN_WHEN_OFF = [
-    // The register's move-in form asks it on every change of role or date; while work hours is off it answers an empty help.
-    'GET|HEAD register/role-help' => 'Register\'s move-in form asks it whatever is switched on',
-];
-
 it('keeps every route of a switchable module behind its switch', function () {
     $modules = app(ModuleRegistry::class)->switchable();
     expect($modules)->not->toBeEmpty();
@@ -106,7 +98,7 @@ it('keeps every route of a switchable module behind its switch', function () {
             }
             $checked++;
             $name = implode('|', $route->methods()).' '.$route->uri();
-            if (! in_array("module:{$key}", $route->gatherMiddleware(), true) && ! isset(SEAMS_ROUTES_OPEN_WHEN_OFF[$name])) {
+            if (! in_array("module:{$key}", $route->gatherMiddleware(), true)) {
                 $missing[] = $name;
             }
         }
@@ -167,6 +159,13 @@ it('opens to leaving users the pages the modules list, and those only', function
         $exists = collect(Route::getRoutes())->contains(fn ($route) => $route->uri() === $uri && in_array($method, $route->methods(), true));
         expect($exists)->toBeTrue("{$method} {$uri} is no route");
     }
+});
+
+it('turns a leaving user away from other pages in words that name no module (#341)', function () {
+    $this->actingAs(Contact::factory()->leavingUser()->create());
+
+    $this->get('/policies')->assertForbidden()
+        ->assertSee('A leaving user sees only the few pages kept open to them')->assertDontSee('work hours');
 });
 
 it('knows the register\'s two record rules as object rules', function () {

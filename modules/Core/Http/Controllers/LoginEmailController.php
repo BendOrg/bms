@@ -11,6 +11,7 @@ use Modules\Core\Logins\LoginEmailChange;
 use Modules\Core\Logins\Reauthenticate;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
+use Modules\Core\Pages\PersonPages;
 
 /**
  * A person moves their own log-in to a new email (#155): they type their current password (and their
@@ -19,6 +20,8 @@ use Modules\Core\Models\TwoStepLogin;
  */
 class LoginEmailController extends Controller
 {
+    public function __construct(private readonly PersonPages $pages) {}
+
     public function show(Request $request): View
     {
         $person = $this->person($request);
@@ -40,7 +43,7 @@ class LoginEmailController extends Controller
             (string) $request->ip(), 'change their log-in email');
         $change->request($person, $data['email']);
 
-        return redirect()->route('register.me')->with('status', 'We sent a link to the new address. Your log-in email changes once you open it; until then you log in as before.');
+        return redirect()->to($this->pages->own())->with('status', 'We sent a link to the new address. Your log-in email changes once you open it; until then you log in as before.');
     }
 
     public function confirmShow(Request $request, LoginEmailChange $change, string $token): View
@@ -57,7 +60,7 @@ class LoginEmailController extends Controller
             return redirect()->route('core.me.email')->withErrors(['email' => 'That link does not work any more. Please ask again.']);
         }
 
-        return redirect()->route('register.me')->with('status', "Your log-in email is now {$person->email}. Use it the next time you log in.");
+        return redirect()->to($this->pages->own())->with('status', "Your log-in email is now {$person->email}. Use it the next time you log in.");
     }
 
     /** The person signed in, who may change their own details (a leaving user too, as on My details). */

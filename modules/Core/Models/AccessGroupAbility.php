@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
 use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\CoreServiceProvider;
 use Modules\Core\Database\Factories\AccessGroupAbilityFactory;
 use Modules\Core\Models\Concerns\RecordsAudit;
 
@@ -26,7 +27,7 @@ class AccessGroupAbility extends Model
 
     protected $table = 'access_group_abilities';
 
-    protected string $auditModule = 'core';
+    protected string $auditModule = CoreServiceProvider::KEY;
 
     /** Typed text, kept in slots of nobody (auditPersonOwner() is null), never hashed in clear (#165, #166). */
     protected array $auditPersonal = ['withdrawal_reason'];

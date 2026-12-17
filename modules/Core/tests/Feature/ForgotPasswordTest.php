@@ -51,7 +51,7 @@ it('builds the answer from the link lifetime in config', function () {
     Queue::fake();
     config(['bms.password_link_hours' => 48]);
 
-    forgot($this, 'nobody@example.test')->assertSessionHas('status', str_replace('24 hours', '48 hours', FORGOT_ANSWER));
+    fpForgot($this, 'nobody@example.test')->assertSessionHas('status', str_replace('24 hours', '48 hours', FORGOT_ANSWER));
 });
 
 it('clears the window and the token when the mail fails', function () {
@@ -88,13 +88,13 @@ const FORGOT_ANSWER = 'If this email has a BMS log-in, we have sent it a link to
 const FORGOT_IP = '203.0.113.9';
 
 /** One request on the forgot page, from the test address unless another is given. */
-function forgot($test, string $email, string $ip = FORGOT_IP)
+function fpForgot($test, string $email, string $ip = FORGOT_IP)
 {
     return $test->withServerVariables(['REMOTE_ADDR' => $ip])
         ->from('/password/forgot')->post('/password/forgot', ['email' => $email]);
 }
 
-function forgotAudits(string $action): int
+function fpForgotAudits(string $action): int
 {
     return AuditEntry::query()->where('module', 'core')->where('action', $action)->count();
 }
@@ -109,7 +109,7 @@ it('queues a link for each kind of working log-in', function (string $state) {
     $factory = Contact::factory();
     $login = ($state === '' ? $factory : $factory->{$state}())->create();
 
-    forgot($this, $login->email)->assertRedirect('/password/forgot')->assertSessionHas('status', FORGOT_ANSWER)->assertSessionHasNoErrors();
+    fpForgot($this, $login->email)->assertRedirect('/password/forgot')->assertSessionHas('status', FORGOT_ANSWER)->assertSessionHasNoErrors();
 
     Queue::assertPushed(SendForgotLink::class, fn ($job) => $job->contactId === $login->id);
     $entry = AuditEntry::query()->where('action', 'password_forgot_requested')->sole();
@@ -120,7 +120,7 @@ it('matches the email in other letters and spaces', function () {
     Queue::fake();
     $login = Contact::factory()->create(['email' => 'ann@example.org']);
 
-    forgot($this, '  Ann@Example.ORG ')->assertSessionHas('status', FORGOT_ANSWER)->assertSessionHasNoErrors();
+    fpForgot($this, '  Ann@Example.ORG ')->assertSessionHas('status', FORGOT_ANSWER)->assertSessionHasNoErrors();
 
     Queue::assertPushed(SendForgotLink::class, fn ($job) => $job->contactId === $login->id);
 });
@@ -132,11 +132,11 @@ it('gives the same answer and queues nothing for an email without a working log-
     Contact::factory()->create(['email' => 'gone@example.test'])->withdraw('Moved away');
 
     foreach (['nobody@example.test', 'none@example.test', 'off@example.test', 'gone@example.test'] as $email) {
-        forgot($this, $email)->assertRedirect('/password/forgot')->assertSessionHas('status', FORGOT_ANSWER)->assertSessionHasNoErrors();
+        fpForgot($this, $email)->assertRedirect('/password/forgot')->assertSessionHas('status', FORGOT_ANSWER)->assertSessionHasNoErrors();
     }
 
     Queue::assertNothingPushed();
-    expect(forgotAudits('password_forgot_unknown'))->toBe(4)
+    expect(fpForgotAudits('password_forgot_unknown'))->toBe(4)
         ->and(AuditEntry::query()->where('action', 'password_forgot_unknown')->first()->text())
         ->toBe('Forgot-password request for nobody@example.test: no log-in.');
 });
@@ -146,7 +146,7 @@ it('queues only the log-in when a contact without one shares its email', functio
     $login = Contact::factory()->create(['email' => 'shared@example.test']);
     Contact::factory()->withoutLogin()->create(['email' => 'shared@example.test']);
 
-    forgot($this, 'shared@example.test')->assertSessionHas('status', FORGOT_ANSWER);
+    fpForgot($this, 'shared@example.test')->assertSessionHas('status', FORGOT_ANSWER);
 
     Queue::assertPushedTimes(SendForgotLink::class, 1);
     Queue::assertPushed(SendForgotLink::class, fn ($job) => $job->contactId === $login->id);
@@ -156,16 +156,16 @@ it('queues one link per log-in in 15 minutes', function () {
     Queue::fake();
     $login = Contact::factory()->create();
 
-    forgot($this, $login->email)->assertSessionHas('status', FORGOT_ANSWER);
-    forgot($this, $login->email)->assertSessionHas('status', FORGOT_ANSWER)->assertSessionHasNoErrors();
+    fpForgot($this, $login->email)->assertSessionHas('status', FORGOT_ANSWER);
+    fpForgot($this, $login->email)->assertSessionHas('status', FORGOT_ANSWER)->assertSessionHasNoErrors();
 
     Queue::assertPushedTimes(SendForgotLink::class, 1);
-    expect(forgotAudits('password_forgot_throttled'))->toBe(1)
+    expect(fpForgotAudits('password_forgot_throttled'))->toBe(1)
         ->and(AuditEntry::query()->where('action', 'password_forgot_throttled')->sole()->text())
         ->toBe("Forgot-password request for {$login->email} within 15 minutes of the last one: no mail sent.");
 
     $this->travel(16)->minutes();
-    forgot($this, $login->email)->assertSessionHas('status', FORGOT_ANSWER);
+    fpForgot($this, $login->email)->assertSessionHas('status', FORGOT_ANSWER);
 
     Queue::assertPushedTimes(SendForgotLink::class, 2);
 });
@@ -174,15 +174,15 @@ it('refuses a sixth request from one address in an hour', function () {
     Queue::fake();
 
     for ($i = 0; $i < 5; $i++) {
-        forgot($this, "nobody{$i}@example.test")->assertSessionHas('status', FORGOT_ANSWER)->assertSessionHasNoErrors();
+        fpForgot($this, "nobody{$i}@example.test")->assertSessionHas('status', FORGOT_ANSWER)->assertSessionHasNoErrors();
     }
-    forgot($this, 'nobody5@example.test')
+    fpForgot($this, 'nobody5@example.test')
         ->assertSessionHasErrors(['email' => 'Too many requests from your internet address. Please try again in an hour.'])
         ->assertSessionMissing('status');
 
-    expect(forgotAudits('password_forgot_unknown'))->toBe(5);
+    expect(fpForgotAudits('password_forgot_unknown'))->toBe(5);
     // Another address is not affected.
-    forgot($this, 'nobody6@example.test', '198.51.100.20')->assertSessionHas('status', FORGOT_ANSWER)->assertSessionHasNoErrors();
+    fpForgot($this, 'nobody6@example.test', '198.51.100.20')->assertSessionHas('status', FORGOT_ANSWER)->assertSessionHasNoErrors();
 });
 
 it('does not limit a whitelisted address', function () {
@@ -191,7 +191,7 @@ it('does not limit a whitelisted address', function () {
     $logins = Contact::factory()->count(6)->create();
 
     foreach ($logins as $login) {
-        forgot($this, $login->email)->assertSessionHas('status', FORGOT_ANSWER)->assertSessionHasNoErrors();
+        fpForgot($this, $login->email)->assertSessionHas('status', FORGOT_ANSWER)->assertSessionHasNoErrors();
     }
 
     Queue::assertPushedTimes(SendForgotLink::class, 6);
@@ -202,7 +202,7 @@ it('never counts a request towards an IP block', function () {
     config(['bms.forgot_max_per_ip_hour' => 20]);
 
     for ($i = 0; $i < 11; $i++) {
-        forgot($this, "nobody{$i}@example.test")->assertSessionHas('status', FORGOT_ANSWER);
+        fpForgot($this, "nobody{$i}@example.test")->assertSessionHas('status', FORGOT_ANSWER);
     }
 
     expect(IpBlock::query()->count())->toBe(0);
@@ -213,7 +213,7 @@ it('needs the robot check', function () {
     $this->turnstileAnswer = ['success' => false];
     $login = Contact::factory()->create();
 
-    forgot($this, $login->email)->assertSessionHasErrors('cf-turnstile-response');
+    fpForgot($this, $login->email)->assertSessionHasErrors('cf-turnstile-response');
 
     Queue::assertNothingPushed();
 });
@@ -232,7 +232,7 @@ it('lands a new log-in on My details after a forgot reset', function () {
     Mail::fake();
     $login = Contact::factory()->create(['password' => null, 'password_set_at' => null, 'details_confirmed_at' => null]);
 
-    forgot($this, $login->email)->assertSessionHas('status', FORGOT_ANSWER);
+    fpForgot($this, $login->email)->assertSessionHas('status', FORGOT_ANSWER);
 
     $sent = Mail::sent(PasswordLink::class)->first();
     $token = basename(parse_url($sent->url, PHP_URL_PATH));

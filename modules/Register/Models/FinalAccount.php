@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
+use Modules\Register\RegisterServiceProvider;
 
 /** The to-do raised when someone who lived here long term moves out. */
 class FinalAccount extends Model
@@ -15,7 +16,7 @@ class FinalAccount extends Model
 
     protected $table = 'final_accounts';
 
-    protected string $auditModule = 'register';
+    protected string $auditModule = RegisterServiceProvider::KEY;
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
     protected array $auditPersonal = ['notes', 'withdrawal_reason'];

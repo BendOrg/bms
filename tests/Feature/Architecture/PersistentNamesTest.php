@@ -35,7 +35,6 @@ const ABILITY_NAME_EXCEPTIONS = [
 const URL_EXCEPTIONS = [
     'WorkHours: POST register/lot-owners/{owner}/currency',
     'WorkHours: POST register/currency-choices/{choice}/withdraw',
-    'WorkHours: GET register/role-help',
 ];
 
 /** @return array<string, array{key: string, code: string, path: string}> each module folder's key, code and URL path */

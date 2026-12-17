@@ -13,7 +13,7 @@
                 @endforeach
             </ul>
             <div><x-print-button>Print these codes</x-print-button></div>
-            <form method="GET" action="{{ route('register.me', [], false) }}" class="flex flex-wrap items-center gap-3">
+            <form method="GET" action="{{ app(\Modules\Core\Pages\PersonPages::class)->own() }}" class="flex flex-wrap items-center gap-3">
                 <x-checkbox required class="text-sm">I have saved these codes</x-checkbox>
                 <x-button>Done</x-button>
             </form>

@@ -9,9 +9,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
+use Modules\Register\Api\Groups;
 use Modules\WorkHours\Board\JobState;
 use Modules\WorkHours\Database\Factories\BoardJobFactory;
 use Modules\WorkHours\Tasks\TaskStatus;
+use Modules\WorkHours\WorkHoursServiceProvider;
 
 /**
  * @property JobState $state
@@ -22,7 +24,7 @@ class BoardJob extends Model
 
     protected $table = 'wh_board_jobs';
 
-    protected string $auditModule = 'workhours';
+    protected string $auditModule = WorkHoursServiceProvider::KEY;
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
     protected array $auditPersonal = ['claim_photo_path', 'check_note', 'details', 'withdrawal_reason'];
@@ -59,7 +61,7 @@ class BoardJob extends Model
         $query->whereNull($this->qualifyColumn('withdrawn_at'))
             ->whereHas('task', fn (Builder $task) => $task->whereNull('withdrawn_at')->where('status', TaskStatus::Listed)
                 ->whereHas('project', fn (Builder $project) => $project->whereNull('completed_at')->whereNull('withdrawn_at')
-                    ->whereHas('group', fn (Builder $group) => $group->whereNull('withdrawn_at'))));
+                    ->whereHas('group', Groups::onlyCurrent(...))));
     }
 
     public function task(): BelongsTo

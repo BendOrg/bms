@@ -19,6 +19,7 @@ const REGISTER_ROUTES_CHECKED_IN_THE_ACTION = [
     'POST me/confirm' => 'one\'s own details: MyDetailsController refuses a read-only log-in',
     'GET me/homes/{occupancy}/move-out' => 'move-out-self needs the stay: SelfMoveOutController checks it',
     'POST me/homes/{occupancy}/move-out' => 'move-out-self needs the stay: SelfMoveOutController checks it',
+    'GET register/role-help' => 'the help beside a role on the move-in form tells nothing about a person (#130)',
     'GET register' => 'sends someone who may not see the register to their own lot or their details',
     'GET register/lots/{lot}' => 'see-lot needs the lot: LotController checks it',
     'GET contacts/{contact}' => 'see-person needs the contact: ContactController checks it',
@@ -29,7 +30,7 @@ const REGISTER_ROUTES_CHECKED_IN_THE_ACTION = [
 ];
 
 /** @return array<string, RouteDefinition> Register's routes by "METHOD uri" */
-function registerRoutes(): array
+function raRegisterRoutes(): array
 {
     $routes = [];
     foreach (Route::getRoutes()->getRoutes() as $route) {
@@ -45,7 +46,7 @@ function registerRoutes(): array
 }
 
 /** @return list<string> the abilities a route's `can:` middleware names */
-function routeAbilities(RouteDefinition $route): array
+function raRouteAbilities(RouteDefinition $route): array
 {
     return array_values(array_map(
         fn (string $m) => explode(',', substr($m, 4))[0],
@@ -54,12 +55,12 @@ function routeAbilities(RouteDefinition $route): array
 }
 
 it('gives every Register route an ability, or lists it with the reason', function () {
-    $routes = registerRoutes();
+    $routes = raRegisterRoutes();
     expect($routes)->not->toBeEmpty();
 
     $missing = [];
     foreach ($routes as $key => $route) {
-        if (routeAbilities($route) === [] && ! array_key_exists($key, REGISTER_ROUTES_CHECKED_IN_THE_ACTION)) {
+        if (raRouteAbilities($route) === [] && ! array_key_exists($key, REGISTER_ROUTES_CHECKED_IN_THE_ACTION)) {
             $missing[] = $key;
         }
     }
@@ -68,8 +69,8 @@ it('gives every Register route an ability, or lists it with the reason', functio
 });
 
 it('names only abilities that exist', function () {
-    foreach (registerRoutes() as $key => $route) {
-        foreach (routeAbilities($route) as $ability) {
+    foreach (raRegisterRoutes() as $key => $route) {
+        foreach (raRouteAbilities($route) as $ability) {
             // A tickable ability is in the registry; an object rule such as manage-tenancies-on is a Gate::define.
             expect(app(AbilityRegistry::class)->get($ability) !== null || Gate::has($ability))->toBeTrue("{$key} names an unknown ability '{$ability}'");
         }
@@ -77,16 +78,16 @@ it('names only abilities that exist', function () {
 });
 
 it('lists only routes that exist and have no ability', function () {
-    $routes = registerRoutes();
+    $routes = raRegisterRoutes();
 
     foreach (array_keys(REGISTER_ROUTES_CHECKED_IN_THE_ACTION) as $key) {
         expect($routes)->toHaveKey($key);
-        expect(routeAbilities($routes[$key]))->toBe([], "{$key} has an ability: take it off the list");
+        expect(raRouteAbilities($routes[$key]))->toBe([], "{$key} has an ability: take it off the list");
     }
 });
 
 it('checks the owner\'s right to the lot once for every /my-lots route', function () {
-    $owners = array_filter(registerRoutes(), fn (RouteDefinition $r) => str_starts_with($r->uri(), 'my-lots/{lot}'));
+    $owners = array_filter(raRegisterRoutes(), fn (RouteDefinition $r) => str_starts_with($r->uri(), 'my-lots/{lot}'));
     expect($owners)->not->toBeEmpty();
 
     foreach ($owners as $key => $route) {

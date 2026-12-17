@@ -24,6 +24,8 @@ class ChangeLoginEmail
     /** True when the last call tried to send a new invitation and it did not go out. Set after the commit, so read it once the outer transaction is done. */
     public bool $resendFailed = false;
 
+    public function __construct(private readonly InviteUser $invite) {}
+
     public function __invoke(Contact $user, string $newEmail, Contact $actor): void
     {
         $this->change($user, $newEmail, $actor, null, null);
@@ -93,7 +95,7 @@ class ChangeLoginEmail
 
             // An invitation that went to a mistyped address is sent again to the corrected one.
             if ($user->hasLogin() && $user->active && $user->withdrawn_at === null && $user->password_set_at === null) {
-                if (app(InviteUser::class)->send($user, $actor)) {
+                if ($this->invite->send($user, $actor)) {
                     $user->invited_at = now();
                     $user->save();
                     AuditTrail::record('core', 'invite_resent', "{$actor->auditRef()} sent {$user->auditRef()} ({email}) a new invitation.", $user,

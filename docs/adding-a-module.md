@@ -29,7 +29,7 @@ Every provider, Core's included, extends `Modules\Core\Modules\ModuleServiceProv
 - `config/<key>.php`, merged under the key;
 - `database/migrations`, and `resources/views` as `<key>::`;
 - `resources/views/components` as `<x-<key>::name>` components (see the shared ones first, in every variant, on `/styleguide` of a development or test site);
-- `routes/web.php` behind `web` and, for a switchable module, `module:<key>`, so every page closes while the module is off; `routes/open.php`, if there is one, behind `web` only, for the few routes another module's page asks while this one is off (Work hours' role help).
+- `routes/web.php` behind `web` and, for a switchable module, `module:<key>`, so every page closes while the module is off; `routes/open.php`, if there is one, behind `web` only, for the few routes another module's page asks while this one is off.
 
 Its `register()` and `boot()` are final: put container bindings in `registerModule()` and everything else in `bootModule()`. Every registry throws on a key given twice and on a declaration that names a module nobody defined, so a typo in a module key stops the site at boot instead of slipping past the module switch. `modules/WorkHours/WorkHoursServiceProvider.php` is the fullest example to copy from. Most modules need these:
 

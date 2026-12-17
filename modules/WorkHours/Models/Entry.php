@@ -10,6 +10,7 @@ use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
 use Modules\Core\Values\Hours;
 use Modules\WorkHours\Database\Factories\EntryFactory;
+use Modules\WorkHours\WorkHoursServiceProvider;
 
 class Entry extends Model
 {
@@ -17,7 +18,7 @@ class Entry extends Model
 
     protected $table = 'wh_entries';
 
-    protected string $auditModule = 'workhours';
+    protected string $auditModule = WorkHoursServiceProvider::KEY;
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
     protected array $auditPersonal = ['note', 'withdrawal_reason'];

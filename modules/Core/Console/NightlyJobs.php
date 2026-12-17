@@ -7,10 +7,12 @@ use Illuminate\Console\Scheduling\Schedule;
 use Modules\Core\Modules\ModuleRegistry;
 
 /**
- * How a module schedules its nightly jobs, from its own service provider:
+ * How a module schedules its nightly jobs, from its own service provider's schedule() method:
  *
- *     $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) =>
- *         NightlyJobs::add($schedule, 'workhours', 'wh:mint-periods', '00:15'));
+ *     protected function schedule(Schedule $schedule): void
+ *     {
+ *         NightlyJobs::add($schedule, self::KEY, 'wh:mint-periods', '00:15');
+ *     }
  *
  * Times are Australia/Sydney (config/app.php). Keep them out of 02:00 to 03:59: when daylight saving ends
  * that hour happens twice and when it starts it is skipped, so a job there can run twice or not at its time.
@@ -22,8 +24,11 @@ use Modules\Core\Modules\ModuleRegistry;
  */
 final class NightlyJobs
 {
+    /** @param  string  $module  the key of a defined module, as its provider's KEY: a typo throws here (#137) */
     public static function add(Schedule $schedule, string $module, string $command, string $time): Event
     {
+        app(ModuleRegistry::class)->mustHave($module, "The nightly job '{$command}'");
+
         return $schedule->command($command)
             ->dailyAt($time)
             ->when(fn () => app(ModuleRegistry::class)->isOn($module))
