@@ -2,6 +2,8 @@
 
 namespace Modules\Register\Occupancy;
 
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
@@ -19,6 +21,14 @@ class OwnerTenancies
     public function ownershipOf(Contact $c, Lot $lot): ?LotOwner
     {
         return $this->owningToday($lot)->where('contact_id', $c->id)->orderBy('id')->first();
+    }
+
+    /** The day the person's ownership of the lot running today began, or null when they do not own it today. */
+    public function ownerSince(Contact $c, Lot $lot): ?CarbonImmutable
+    {
+        $from = $this->ownershipOf($c, $lot)?->getAttribute('owned_from');
+
+        return $from instanceof CarbonInterface ? $from->toImmutable() : null;
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace Modules\Register\Http\Requests;
 
+use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
 use Modules\Register\Models\Occupancy;
 
@@ -15,7 +16,8 @@ final class StayEndRules
     /** @return array{expected_until: string} */
     public static function validate(Request $request, Occupancy $stay, ?string $notBefore = null): array
     {
-        $movedIn = $stay->moved_in->toDateString();
+        $in = $stay->getAttribute('moved_in');
+        $movedIn = $in instanceof CarbonInterface ? $in->toDateString() : (string) $in;
         $earliest = $notBefore !== null && $notBefore > $movedIn ? $notBefore : $movedIn;
         $tooEarly = $earliest === $movedIn
             ? "The expected end cannot be before the moving-in date ({$movedIn})."

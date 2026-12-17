@@ -83,7 +83,7 @@ class HouseholdAgentController extends Controller
     {
         $latest = $this->moves->latestMoveIn();
         // An owner records an agent from the day they became owner on: earlier ones are the officers' (#183).
-        $since = $owner === null ? null : (app(OwnerTenancies::class)->ownershipOf($owner, $ownersLot)?->owned_from ?? abort(403));
+        $since = $owner === null ? null : (app(OwnerTenancies::class)->ownerSince($owner, $ownersLot) ?? abort(403));
         $data = $request->validate([
             ...$this->agencies->rules(),
             'applies_from' => ['required', 'date_format:Y-m-d', ...($since === null ? [] : ["after_or_equal:{$since->toDateString()}"]), "before_or_equal:{$latest}"],

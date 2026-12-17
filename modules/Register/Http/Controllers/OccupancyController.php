@@ -118,7 +118,7 @@ class OccupancyController extends Controller
         $this->moves->changeExpectedEnd($stay->id, $data['expected_until']);
 
         return redirect()->route('register.lots.show', $stay->household->lot_id)
-            ->with('status', "{$stay->contact->name} is now expected to stay until ".date('j M Y', strtotime($data['expected_until'])).'.');
+            ->with('status', 'The stay is now expected to end on '.date('j M Y', strtotime($data['expected_until'])).'.');
     }
 
     /** The household's bills go to this resident. The tick only moves to someone living there as their home. */

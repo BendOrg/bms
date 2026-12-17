@@ -91,7 +91,7 @@ class OwnerTenancyController extends Controller
         $owner = $this->owner();
         $latest = $this->moves->latestMoveIn();
         // An owner records stays from the day they became owner on: earlier ones are the officers' (#183).
-        $since = $this->owners->ownershipOf($owner, $lot)?->owned_from ?? abort(403);
+        $since = $this->owners->ownerSince($owner, $lot) ?? abort(403);
 
         $known = $this->lookup->findByEmail($email);
         if ($known === false) {
@@ -190,10 +190,9 @@ class OwnerTenancyController extends Controller
     public function moveOutForm(Lot $lot, int $occupancy): View
     {
         $stay = $this->leavingStay($lot, $occupancy);
-        $since = $this->owners->ownershipOf($this->owner(), $lot)?->owned_from ?? abort(403);
+        $since = $this->owners->ownerSince($this->owner(), $lot) ?? abort(403);
 
-        return view('register::owner.move-out', ['lot' => $lot, 'occupancy' => $stay, 'today' => $this->moves->today(),
-            'earliest' => max($stay->moved_in->toDateString(), $since->toDateString())]);
+        return view('register::owner.move-out', ['lot' => $lot, 'occupancy' => $stay, 'today' => $this->moves->today(), 'since' => $since->toDateString()]);
     }
 
     public function moveOut(Request $request, Lot $lot, int $occupancy): RedirectResponse
@@ -202,7 +201,7 @@ class OwnerTenancyController extends Controller
 
         $owner = $this->owner();
         // An owner ends a stay no earlier than the day they became owner (#183).
-        $since = $this->owners->ownershipOf($owner, $lot)?->owned_from ?? abort(403);
+        $since = $this->owners->ownerSince($owner, $lot) ?? abort(403);
         $data = MoveOutRules::validate($request, $stay, $this->moves->today(), false, $since);
 
         DB::transaction(function () use ($stay, $data, $lot, $owner) {
@@ -227,7 +226,7 @@ class OwnerTenancyController extends Controller
         }, 3);
 
         return redirect()->route('register.lots.show', $lot->id)
-            ->with('status', "{$stay->contact->name} is now expected to stay until ".date('j M Y', strtotime($data['expected_until'])).'.');
+            ->with('status', 'The stay is now expected to end on '.date('j M Y', strtotime($data['expected_until'])).'.');
     }
 
     /**

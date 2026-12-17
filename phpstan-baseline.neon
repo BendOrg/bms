@@ -763,20 +763,8 @@ parameters:
 			path: modules/Register/Http/Controllers/OwnerTenancyController.php
 
 		-
-			message: '#^Cannot call method format\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: modules/Register/Http/Controllers/OwnerTenancyController.php
-
-		-
 			message: '#^Cannot call method toDateString\(\) on string\.$#'
 			identifier: method.nonObject
-			count: 2
-			path: modules/Register/Http/Controllers/OwnerTenancyController.php
-
-		-
-			message: '#^Using nullsafe property access "\?\-\>owned_from" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
 			count: 1
 			path: modules/Register/Http/Controllers/OwnerTenancyController.php
 
@@ -1215,7 +1203,7 @@ parameters:
 		-
 			message: '#^Cannot call method toDateString\(\) on string\.$#'
 			identifier: method.nonObject
-			count: 8
+			count: 7
 			path: modules/Register/Occupancy/OwnerTenancies.php
 
 		-
