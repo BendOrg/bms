@@ -2,7 +2,7 @@
 
 use Carbon\CarbonImmutable;
 use Modules\Core\Modules\ModuleRegistry;
-use Modules\Register\Occupancy\MoveInChecks;
+use Modules\Register\Api\MoveInChecks;
 
 it('asks the modules that are switched on whether a move-in may go ahead, and gives the first reason (#130)', function () {
     $checks = new MoveInChecks;

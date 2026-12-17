@@ -11,6 +11,7 @@ use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\Contact;
 use Modules\Core\Support\BendDate;
 use Modules\Register\Api\Events\PersonMovedIn;
+use Modules\Register\Api\MoveInChecks;
 use Modules\Register\Api\RegisterReader;
 use Modules\Register\Models\FinalAccount;
 use Modules\Register\Models\Household;

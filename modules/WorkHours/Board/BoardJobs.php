@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Register\Api\Groups;
 use Modules\Register\Models\Group;
 use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Mail\BoardJobClaimed;
@@ -302,7 +303,7 @@ class BoardJobs
      */
     private function generalJobs(Group $g): Project
     {
-        Group::query()->whereKey($g->id)->lockForUpdate()->first(['id']);
+        app(Groups::class)->lock($g);
 
         $project = Project::query()
             ->where('group_id', $g->id)

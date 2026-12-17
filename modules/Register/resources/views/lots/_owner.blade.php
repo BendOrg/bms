@@ -93,7 +93,7 @@
         @endif
 
         {{-- Other modules' facts about the ownership (Work hours: the currency the bill is paid in). --}}
-        @pageSlot('register.lot.owner', ['lot' => $lot, 'owner' => $owner, 'today' => $today])
+        @pageSlot('register.lot.owner', ['lot' => \Modules\Register\Api\RegisterReader::lotOf($lot), 'owner' => \Modules\Register\Api\RegisterReader::ownershipOf($owner), 'today' => $today])
     </dl>
 
     @can('edit-register')

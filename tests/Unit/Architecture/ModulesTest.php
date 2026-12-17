@@ -41,11 +41,7 @@ const HTTP_EXCEPTIONS = [];
 const REGISTER_OPEN = ['Modules\Register\Models\Group'];
 
 /** Other modules' uses of Register outside its Api today, as "file -> class". */
-const REGISTER_EXCEPTIONS = [
-    // #132: the move-in checks move into Register's Api, and the move-in slot hands over the day.
-    'modules/WorkHours/Register/RegisterPages.php -> Modules\\Register\\Occupancy\\MoveInChecks',
-    'modules/WorkHours/WorkHoursServiceProvider.php -> Modules\\Register\\Occupancy\\MoveInChecks',
-];
+const REGISTER_EXCEPTIONS = [];
 
 /** @return list<array{file: string, module: string, line: int, name: string, target: string}> */
 function crossModuleNames(): array
@@ -237,6 +233,22 @@ it('reads Register through its Api, not its models or services', function () {
     }
 
     SourceScan::expectOnlyKnown($found, REGISTER_EXCEPTIONS, 'Read Register through Modules\\Register\\Api');
+});
+
+it('never queries Register\'s groups outside Register, nor restates which group is current', function () {
+    // Group is open as a relation target and as what Groups hands out; finding, locking and "current" are Groups' (#132).
+    $found = [];
+    foreach (SourceScan::moduleCode() as $file) {
+        if (in_array(SourceScan::module($file), ['Core', 'Register'], true) || str_contains($file, '/Seeders/') || str_contains($file, '/database/factories/')) {
+            continue;
+        }
+        $found = [...$found,
+            ...SourceScan::grep($file, '/\bGroup::(?!class\b)\w+/'),
+            ...SourceScan::grep($file, "/whereHas\\(\\s*'(?:[\\w.]+\\.)?group'\\s*,\\s*(?:static\\s+)?(?:fn|function)\\b/", keepStrings: true),
+        ];
+    }
+
+    expect($found)->toBe([], 'Use Modules\\Register\\Api\\Groups: find(), lock(), current() and onlyCurrent().');
 });
 
 it('never uses test code from production code', function () {

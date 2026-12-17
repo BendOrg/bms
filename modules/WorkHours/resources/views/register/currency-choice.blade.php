@@ -3,7 +3,7 @@
      when they received the invoices, so a mistake can be withdrawn. Every owner, past ones too: an earlier period's
      bill may still go to them. --}}
 @php
-    $chooses = $owner->receives_invoice && $owner->hasNotEndedBy($today);
+    $chooses = $owner->receivesInvoice && $owner->hasNotEndedBy($today);
     $todayChoice = $choices->first(fn ($c) => $c->effective_from->toDateString() <= $today);
     $label = fn (string $currency) => \Modules\WorkHours\Models\CurrencyChoice::label($currency, $altCurrencyName);
     $dialog = "currency-{$owner->id}";
@@ -48,7 +48,7 @@
                             <option value="dollars" @selected(old('currency') === 'dollars')>Dollars</option>
                             <option value="alternative" @selected(old('currency') === 'alternative')>{{ $altCurrencyName ?? 'The alternative currency' }}</option>
                         </x-field>
-                        <x-field label="From" type="date" name="effective_from" required :min="$owner->owned_from->toDateString()" :returned="old('dialog') === $dialog" :error="null" />
+                        <x-field label="From" type="date" name="effective_from" required :min="$owner->from->toDateString()" :returned="old('dialog') === $dialog" :error="null" />
                         <x-field label="Notes (optional)" name="notes" personal-note maxlength="500" full :returned="old('dialog') === $dialog" :error="null" />
                         <x-form-actions>
                             <x-button size="sm">Record</x-button>

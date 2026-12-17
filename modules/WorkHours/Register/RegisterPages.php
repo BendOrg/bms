@@ -12,7 +12,7 @@ use Modules\Core\Support\BendDate;
 use Modules\Register\Api\GroupWithdrawalChecks;
 use Modules\Register\Api\RegisterReader;
 use Modules\Register\Models\Group;
-use Modules\Register\Occupancy\MoveInChecks;
+use Modules\Register\Api\MoveInChecks;
 use Modules\WorkHours\Http\Controllers\CurrencyChoiceController;
 use Modules\WorkHours\Models\CurrencyChoice;
 use Modules\WorkHours\Models\Project;
@@ -45,7 +45,8 @@ final class RegisterPages
             }
         });
 
-        // The lot page. Context: lot, and household or owner or occupancy (with past) where they are shown.
+        // The lot page. Context: lot (LotRecord), and household (HouseholdRecord), owner (OwnershipRecord, with today)
+        // or occupancy (StayRecord, with past) where they are shown: Register's Api records, never its models (#132).
         $slots->add('register.lot', 'workhours', 'workhours::register.lot-vacant-share', function (array $c): ?array {
             $hours = LotHours::for($c['lot']->id, self::viewer());
 
@@ -82,7 +83,7 @@ final class RegisterPages
             }
         });
 
-        // My details: what the role of each home means for work hours. Context: occupancy.
+        // My details: what the role of each home means for work hours. Context: occupancy (StayRecord).
         $slots->add('register.me.home', 'workhours', 'workhours::register.home-role-help', function (array $c): array {
             try {
                 return ['help' => RoleHelp::for($c['occupancy']->role, BendDate::now())];

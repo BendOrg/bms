@@ -1,6 +1,6 @@
 <?php
 
-namespace Modules\Register\Occupancy;
+namespace Modules\Register\Api;
 
 use Carbon\CarbonInterface;
 use Closure;

@@ -45,7 +45,7 @@
     </x-collapsible-section>
 
     {{-- Other modules' facts about the whole lot (Work hours: the vacant lot share). --}}
-    @pageSlot('register.lot', ['lot' => $lot])
+    @pageSlot('register.lot', ['lot' => \Modules\Register\Api\RegisterReader::lotOf($lot)])
 
     @foreach ($households as $household)
         @php

@@ -2,22 +2,57 @@
 
 namespace Modules\Register\Api;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\GroupMembership;
 
 /**
  * What other modules read about Bend's groups: the current groups and their convenors. Group itself stays
- * open to them as the target of a relation (a project belongs to a group); its memberships do not.
+ * open to them as the target of a relation (a project belongs to a group) and as what this class hands out;
+ * they never query it themselves (#132), and its memberships stay closed to them.
  */
 class Groups
 {
+    /**
+     * Narrows a query on groups to the current ones (not withdrawn), for a relation's whereHas:
+     * `->whereHas('project.group', Groups::onlyCurrent(...))`.
+     *
+     * @param  Builder<Group>  $groups
+     * @return Builder<Group>
+     */
+    public static function onlyCurrent(Builder $groups): Builder
+    {
+        return $groups->whereNull($groups->getModel()->qualifyColumn('withdrawn_at'));
+    }
+
+    /** Whether the group is current (not withdrawn). */
+    public static function isCurrent(Group $group): bool
+    {
+        return $group->withdrawn_at === null;
+    }
+
     /** @return Collection<int, Group> the current groups, with their parent, in natural order of label */
     public function current(): Collection
     {
-        return Group::query()->whereNull('withdrawn_at')->with('parent')->get()
+        return self::onlyCurrent(Group::query())->with('parent')->get()
             ->sortBy(fn (Group $group) => $group->label(), SORT_NATURAL | SORT_FLAG_CASE)
             ->values();
+    }
+
+    /** The current group with the id, or null (none, or withdrawn). */
+    public function find(int $id): ?Group
+    {
+        return self::onlyCurrent(Group::query())->find($id);
+    }
+
+    /**
+     * Locks the group's row until the transaction ends, so two writers that hang records off one group take
+     * turns (#210). Call it inside the transaction.
+     */
+    public function lock(Group $group): void
+    {
+        Group::query()->whereKey($group->id)->lockForUpdate()->first(['id']);
     }
 
     /** @return list<int> the contacts who currently convene the group */

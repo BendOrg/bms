@@ -171,13 +171,13 @@ class BoardController extends Controller
     private function where(string $raw): array
     {
         if (preg_match('/^group:(\d+)$/', $raw, $m)) {
-            $group = Group::query()->whereNull('withdrawn_at')->find((int) $m[1]);
+            $group = app(Groups::class)->find((int) $m[1]);
             if ($group !== null) {
                 return [$group, null];
             }
         } elseif (preg_match('/^project:(\d+)$/', $raw, $m)) {
             $project = Project::query()->with('group')->whereNull('completed_at')->whereNull('withdrawn_at')->find((int) $m[1]);
-            if ($project !== null && $project->group->withdrawn_at === null) {
+            if ($project !== null && Groups::isCurrent($project->group)) {
                 return [$project->group, $project];
             }
         }

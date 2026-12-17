@@ -36,7 +36,7 @@
         </x-fact>
         <x-fact label="Lives here as">
             {{ $role }}
-            @pageSlot('register.lot.resident.role', ['occupancy' => $occupancy, 'past' => $past])
+            @pageSlot('register.lot.resident.role', ['occupancy' => \Modules\Register\Api\RegisterReader::stayOf($occupancy), 'past' => $past])
         </x-fact>
         <x-fact label="Moved in">@date($occupancy->moved_in)</x-fact>
         <x-fact label="Moved out">

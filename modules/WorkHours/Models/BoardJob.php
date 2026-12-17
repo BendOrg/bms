@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
+use Modules\Register\Api\Groups;
 use Modules\WorkHours\Board\JobState;
 use Modules\WorkHours\Database\Factories\BoardJobFactory;
 use Modules\WorkHours\Tasks\TaskStatus;
@@ -59,7 +60,7 @@ class BoardJob extends Model
         $query->whereNull($this->qualifyColumn('withdrawn_at'))
             ->whereHas('task', fn (Builder $task) => $task->whereNull('withdrawn_at')->where('status', TaskStatus::Listed)
                 ->whereHas('project', fn (Builder $project) => $project->whereNull('completed_at')->whereNull('withdrawn_at')
-                    ->whereHas('group', fn (Builder $group) => $group->whereNull('withdrawn_at'))));
+                    ->whereHas('group', Groups::onlyCurrent(...))));
     }
 
     public function task(): BelongsTo

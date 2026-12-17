@@ -32,7 +32,7 @@ use Modules\Register\Database\Factories\CarerStates;
 use Modules\Register\Http\Controllers\StayController;
 use Modules\Register\Http\Middleware\WelcomeFirst;
 use Modules\Register\Models\OwnerChange;
-use Modules\Register\Occupancy\MoveInChecks;
+use Modules\Register\Api\MoveInChecks;
 use Modules\Register\Occupancy\WhoLivesWhere;
 use Modules\Register\Pages\LoginPanelComposer;
 use Modules\Register\Privacy\RegisterPersonalData;
