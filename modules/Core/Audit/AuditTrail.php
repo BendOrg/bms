@@ -204,6 +204,20 @@ class AuditTrail
     }
 
     /**
+     * The slot for a reason or note someone typed about a record or a person, belonging to $contactId, or to
+     * nobody when no person owns the record (#165). Typed text never goes into the hashed entry in clear,
+     * where it could never be taken out again: in a slot only its salted digest is hashed, so it can be
+     * wiped (with its owner on a removal) and the chain still checks. Its braces become round brackets
+     * (freeText()), so it reads the same wherever it is shown.
+     *
+     * @return array<string, array{contact: ?int, value: string}>
+     */
+    public static function typedSlot(string $text, ?int $contactId, string $slot = 'reason'): array
+    {
+        return [$slot => ['contact' => $contactId, 'value' => self::freeText($text)]];
+    }
+
+    /**
      * The slot for an email typed by someone (a log-in form, a password request), belonging to
      * $contactId, else the contact whose log-in or email it is, so it is wiped with them.
      *

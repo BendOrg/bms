@@ -132,7 +132,8 @@ it('withdraws a record with a reason', function () {
 
     $entry = AuditEntry::where('action', 'withdraw')->sole();
     expect($entry->subject_id)->toBe($widget->id)
-        ->and($entry->after_values)->toMatchArray(['withdrawal_reason' => 'typo'])
+        ->and($entry->after_values)->toMatchArray(['withdrawal_reason' => '{reason}'])
+        ->and($entry->text())->toContain('typo')
         ->and(AuditEntry::where('action', 'update')->count())->toBe(0)
         ->and($widget->fresh()->withdrawal_reason)->toBe('typo')
         ->and($widget->fresh()->withdrawn_at)->not->toBeNull()

@@ -46,12 +46,13 @@ trait NeverDeleted
                 $this->withdrawing = false;
             }
 
-            // A record that belongs to a person keeps the reason in a slot of theirs, so it is wiped when they
-            // are removed (#165). The reason is typed text: its braces must not read as slots where it is shown.
+            // The typed reason never goes into the hashed entry in clear (#165): it is a slot of the person the
+            // record belongs to, wiped when they are removed, or a slot with no owner when the record belongs
+            // to nobody (a lot, a group, a policy version), which can still be wiped without breaking the chain.
+            // The update hook does the same with the column, which every model declares personal (#166).
             $owner = method_exists($this, 'auditPersonOwner') ? $this->auditPersonOwner() : null;
-            $typed = AuditTrail::freeText($reason);
-            $personal = $owner === null || $reason === '' ? [] : ['reason' => ['contact' => $owner, 'value' => $typed]];
-            $shown = $personal === [] ? $typed : '{reason}';
+            $personal = $reason === '' ? [] : AuditTrail::typedSlot($reason, $owner);
+            $shown = $personal === [] ? '' : '{reason}';
             AuditTrail::record(
                 $this->auditModuleName(),
                 'withdraw',
@@ -61,7 +62,7 @@ trait NeverDeleted
                 [
                     'withdrawn_at' => $this->getRawOriginal('withdrawn_at'),
                     'withdrawn_by' => $this->getRawOriginal('withdrawn_by'),
-                    'withdrawal_reason' => $personal === [] ? $reason : '{reason}',
+                    'withdrawal_reason' => $shown,
                 ],
                 $personal,
             );

@@ -140,7 +140,7 @@ it('lets a system admin invite, make a system admin, switch off and on, and end 
 
     $this->patch("/contacts/{$target->id}/switch-off", ['reason' => 'Moved away'])->assertRedirect();
     expect($target->fresh()->active)->toBeFalse();
-    expect(AuditEntry::query()->where('action', 'switch_off')->first()->summary)->toContain('Moved away');
+    expect(AuditEntry::query()->where('action', 'switch_off')->first()->text())->toContain('Moved away');
 
     $this->patch("/contacts/{$target->id}/switch-on")->assertRedirect();
     expect($target->fresh()->active)->toBeTrue();
