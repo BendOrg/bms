@@ -116,14 +116,14 @@
             </thead>
             <tbody>
                 @foreach ($entries as $entry)
-                    <tr @class(['text-bend-soft' => $entry->withdrawn_at !== null])>
+                    <tr @class(['text-muted' => $entry->withdrawn_at !== null])>
                         <td class="whitespace-nowrap">@date($entry->work_date)</td>
                         <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</td>
                         <td @class(['tabular-nums', 'line-through' => $entry->withdrawn_at !== null])>@hours($entry->hours)</td>
                         <td>
                             {{ $entry->worker->name }}
                             @if ($entry->credit_contact_id !== $entry->worker_contact_id)
-                                <span class="text-bend-soft">(counts for {{ $entry->creditTo->name }})</span>
+                                <span class="text-muted">(counts for {{ $entry->creditTo->name }})</span>
                             @endif
                         </td>
                         <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->note }}</td>

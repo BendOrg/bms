@@ -18,7 +18,7 @@
             <tbody>
                 @foreach ($entries as $entry)
                     @php($struck = $entry->withdrawn_at !== null)
-                    <tr @class(['text-bend-soft' => $struck])>
+                    <tr @class(['text-muted' => $struck])>
                         <td @class(['whitespace-nowrap', 'line-through' => $struck])>@date($entry->work_date)</td>
                         <td @class(['line-through' => $struck])>{{ $entry->worker->name }}</td>
                         <td @class(['line-through' => $struck])>{{ $entry->creditTo->name }}</td>

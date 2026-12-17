@@ -41,7 +41,7 @@
             <tbody>
                 @foreach ($exemptions as $exemption)
                     @php $withdrawn = $exemption->withdrawn_at !== null; @endphp
-                    <tr @class(['text-bend-soft' => $withdrawn])>
+                    <tr @class(['text-muted' => $withdrawn])>
                         <td @class(['line-through' => $withdrawn])>{{ $exemption->contact->name }}</td>
                         <td @class(['whitespace-nowrap', 'line-through' => $withdrawn])>@date($exemption->from_date)</td>
                         <td @class(['whitespace-nowrap', 'line-through' => $withdrawn])>{{ \Modules\Core\Pages\Format::date($exemption->to_date) ?? 'Open-ended' }}</td>

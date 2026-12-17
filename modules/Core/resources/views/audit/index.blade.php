@@ -50,7 +50,7 @@
                     <td>{{ $entry->seq }}</td>
                     <td class="whitespace-nowrap">{{ $entry->happened_at->format('Y-m-d H:i:s') }}</td>
                     @php($actor = $entry->actorShown() ?? $entry->current_name)
-                    <td>{{ $actor ?? 'System' }}@if ($actor !== null && $entry->current_name !== null && $entry->current_name !== $actor) <span class="text-bend-soft">(now {{ $entry->current_name }})</span>@endif</td>
+                    <td>{{ $actor ?? 'System' }}@if ($actor !== null && $entry->current_name !== null && $entry->current_name !== $actor) <span class="text-muted">(now {{ $entry->current_name }})</span>@endif</td>
                     <td>{{ $entry->module }}</td>
                     <td>{{ $entry->action }}</td>
                     <td>
@@ -58,7 +58,7 @@
                         @php($before = $entry->beforeShown())
                         @php($after = $entry->afterShown())
                         @if ($before !== null || $after !== null)
-                            <details class="mt-1 text-xs text-bend-soft">
+                            <details class="mt-1 text-xs text-muted">
                                 <summary class="cursor-pointer">Before and after</summary>
                                 @if ($before !== null)<div>Before: <code class="break-all">{{ json_encode($before, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</code></div>@endif
                                 @if ($after !== null)<div>After: <code class="break-all">{{ json_encode($after, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</code></div>@endif

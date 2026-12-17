@@ -11,14 +11,14 @@
     @endif
     <td>
         <span class="font-semibold">{{ $task->name }}</span>
-        @if ($task->scope)<span class="block text-bend-soft">{{ $task->scope }}</span>@endif
+        @if ($task->scope)<span class="block text-muted">{{ $task->scope }}</span>@endif
     </td>
     <td>
         @if ($task->withdrawn_at !== null)
             <x-badge kind="muted">Withdrawn</x-badge>
         @elseif ($task->status === \Modules\WorkHours\Tasks\TaskStatus::Declined)
             <x-badge kind="muted">Declined</x-badge>
-            @if ($task->note)<span class="block text-bend-soft">{{ $task->note }}</span>@endif
+            @if ($task->note)<span class="block text-muted">{{ $task->note }}</span>@endif
         @elseif ($task->status === \Modules\WorkHours\Tasks\TaskStatus::Closed)
             <x-badge kind="muted">Closed</x-badge>
         @elseif ($task->approved_at === null)
@@ -27,7 +27,7 @@
             <x-badge kind="signed">Approved</x-badge>
         @endif
         @if ($row === 'review')
-            <span class="block text-bend-soft">Added by {{ $task->addedBy?->name ?? 'someone' }}, @date($task->created_at)</span>
+            <span class="block text-muted">Added by {{ $task->addedBy?->name ?? 'someone' }}, @date($task->created_at)</span>
         @endif
     </td>
     @if ($manage || $row === 'review')

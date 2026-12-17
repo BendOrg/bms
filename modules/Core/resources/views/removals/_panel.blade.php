@@ -15,7 +15,7 @@
                 <p class="font-semibold">What stops it now</p>
                 <ul class="list-disc pl-5">
                     @foreach ($panel['blockers'] as $blocker)
-                        <li>{{ $blocker->message }}. <span class="text-bend-soft">Way through: {{ $blocker->wayThrough }}</span>@if ($blocker->link) <a href="{{ $blocker->link }}">Open</a>@endif</li>
+                        <li>{{ $blocker->message }}. <span class="text-muted">Way through: {{ $blocker->wayThrough }}</span>@if ($blocker->link) <a href="{{ $blocker->link }}">Open</a>@endif</li>
                     @endforeach
                 </ul>
             </div>
@@ -32,7 +32,7 @@
                 @if ($panel['canConfirm'])
                     <form method="POST" action="{{ route('core.removals.confirm', $request->id, false) }}">@csrf<x-button variant="danger">Confirm the removal</x-button></form>
                 @elseif ($request->status === 'prepared')
-                    <span class="text-bend-soft">You prepared this request, so a different officer confirms it.</span>
+                    <span class="text-muted">You prepared this request, so a different officer confirms it.</span>
                 @endif
                 @if (in_array($request->status, ['asked', 'prepared'], true))
                     <form method="POST" action="{{ route('core.removals.withdraw', $request->id, false) }}" class="flex flex-wrap items-end gap-2">

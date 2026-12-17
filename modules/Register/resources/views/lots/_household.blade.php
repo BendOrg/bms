@@ -1,7 +1,7 @@
 {{-- What sits inside a household's fold on the lot page: a fact sheet, then the people as folded cards, then the
      one main action. Needs $card (a HouseholdCard), $household and the lot page's variables. --}}
 
-<dl class="divide-y divide-bend-line">
+<dl class="divide-y divide-divider">
     <x-fact label="Household">
         {{ $household->pays_electricity ? 'Pays electricity' : 'Pays no electricity' }}
         @can('edit-register')
@@ -21,10 +21,10 @@
                 <span class="text-sm">by {{ $entry['payer']->contact->name }}, @date($entry['signature']->signed_on)</span>
             @elseif ($entry['payer'])
                 <x-badge kind="warn">not signed</x-badge>
-                <span class="text-sm text-bend-soft">{{ $entry['payer']->contact->name }} receives the bills and has not signed v{{ $entry['version']->number }}</span>
+                <span class="text-sm text-muted">{{ $entry['payer']->contact->name }} receives the bills and has not signed v{{ $entry['version']->number }}</span>
             @else
                 <x-badge kind="warn">not signed</x-badge>
-                <span class="text-sm text-bend-soft">Nobody receives the bills</span>
+                <span class="text-sm text-muted">Nobody receives the bills</span>
             @endif
         </x-fact>
     @endforeach
@@ -38,7 +38,7 @@
                     @include('register::partials.withdraw', ['action' => route('register.signatures.withdraw', $signature->id, false), 'what' => $signature->version->policy->title.' v'.$signature->version->number])
                 </span>
             @empty
-                <span class="text-bend-soft">None</span>
+                <span class="text-muted">None</span>
             @endforelse
             <x-slot:actions>
                 <x-dialog :id="$signDialog" title="Record a signature">
@@ -72,15 +72,15 @@
         <x-fact label="Managing agent">
             @if ($card->agentNow?->agency)
                 @include('register::partials.agency-link', ['agency' => $card->agentNow->agency])
-                <span class="text-sm text-bend-soft">since @date($card->agentNow->applies_from)</span>
+                <span class="text-sm text-muted">since @date($card->agentNow->applies_from)</span>
             @else
-                <span class="text-bend-soft">No managing agent</span>
+                <span class="text-muted">No managing agent</span>
             @endif
             @if ($changesAgents && $card->agentNow !== null && $card->mayWithdrawAgent($card->agentNow))
                 <span class="block">@include('register::partials.withdraw', ['action' => $card->withdrawAgentUrl($card->agentNow), 'what' => 'the managing agent record from '.\Modules\Core\Pages\Format::date($card->agentNow->applies_from)])</span>
             @endif
             @foreach ($card->agentFuture as $future)
-                <span class="mt-1 block text-sm text-bend-soft">From @date($future->applies_from): @if ($future->agency)@include('register::partials.agency-link', ['agency' => $future->agency])@else no managing agent @endif</span>
+                <span class="mt-1 block text-sm text-muted">From @date($future->applies_from): @if ($future->agency)@include('register::partials.agency-link', ['agency' => $future->agency])@else no managing agent @endif</span>
                 @if ($changesAgents && $card->mayWithdrawAgent($future))
                     @include('register::partials.withdraw', ['action' => $card->withdrawAgentUrl($future), 'what' => 'the managing agent record from '.\Modules\Core\Pages\Format::date($future->applies_from)])
                 @endif
@@ -112,7 +112,7 @@
                 Given @date($card->infoPack->info_pack_given_on)
                 @include('register::partials.withdraw', ['action' => route('register.info-packs.withdraw', $card->infoPack->id, false), 'what' => 'the info pack date'])
             @else
-                <span class="text-bend-soft">Not recorded</span>
+                <span class="text-muted">Not recorded</span>
             @endif
             <x-slot:actions>
                 <x-dialog :id="$packDialog" title="Info pack given" trigger="Record">
@@ -131,7 +131,7 @@
     @endcan
 </dl>
 
-<h3 class="mt-4 mb-2 text-sm font-semibold uppercase tracking-wide text-bend-soft">People</h3>
+<h3 class="mt-4 mb-2 text-sm font-semibold uppercase tracking-wide text-muted">People</h3>
 <div class="flex flex-col gap-2">
     @forelse ($card->occupancies as $occupancy)
         @include('register::lots._resident', ['occupancy' => $occupancy])

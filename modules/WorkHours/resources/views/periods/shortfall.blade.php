@@ -31,7 +31,7 @@
                         <td class="whitespace-nowrap">Lot {{ $line->lotNo }}</td>
                         <td class="text-right tabular-nums">@hours($line->hours)</td>
                         <td class="text-right font-semibold tabular-nums">@money($line->amount)</td>
-                        <td @class(['text-bend-soft' => $line->currency === 'not recorded'])>{{ $line->currency }}</td>
+                        <td @class(['text-muted' => $line->currency === 'not recorded'])>{{ $line->currency }}</td>
                         <td>{{ $line->description }}</td>
                     </tr>
                 @endforeach

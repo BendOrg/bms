@@ -23,10 +23,10 @@
             <h2 class="mb-2 font-semibold" id="double-{{ $loop->index }}-heading">
                 @if ($group['kind'] === 'same')
                     {{ $first->creditTo->name }}: {{ $first->task->name }}, @dateLong($group['date'])
-                    <span class="block text-sm font-normal text-bend-soft">{{ $group['entries']->count() }} lines on the same task and day, @hours($group['total']) h in all.</span>
+                    <span class="block text-sm font-normal text-muted">{{ $group['entries']->count() }} lines on the same task and day, @hours($group['total']) h in all.</span>
                 @else
                     {{ $first->worker->name }}: @dateLong($group['date'])
-                    <span class="block text-sm font-normal text-bend-soft">@hours($group['total']) h on one day, more than the {{ $maxHours }} h allowed.</span>
+                    <span class="block text-sm font-normal text-muted">@hours($group['total']) h on one day, more than the {{ $maxHours }} h allowed.</span>
                 @endif
             </h2>
             <x-table labelledby="double-{{ $loop->index }}-heading">
@@ -41,7 +41,7 @@
                             <td>
                                 {{ $entry->worker->name }}
                                 @if ($entry->credit_contact_id !== $entry->worker_contact_id)
-                                    <span class="text-bend-soft">(counts for {{ $entry->creditTo->name }})</span>
+                                    <span class="text-muted">(counts for {{ $entry->creditTo->name }})</span>
                                 @endif
                             </td>
                             <td>{{ \Modules\WorkHours\Entries\DoubleCheck::source($entry) }}</td>
@@ -50,7 +50,7 @@
                                 @if ($entry->double_kept_by !== null)
                                     Kept @date($entry->double_kept_at)
                                 @elseif ($entry->double_confirmed_by !== null)
-                                    <span class="text-bend-soft">Recorded as not a double</span>
+                                    <span class="text-muted">Recorded as not a double</span>
                                 @endif
                             </td>
                             <td class="print:hidden">

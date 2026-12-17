@@ -6,7 +6,7 @@
     @endcan
     <x-page-heading>{{ $contact->name }}</x-page-heading>
     @if ($contact->isOrganisation())
-        <p class="mb-3"><x-badge>Organisation</x-badge> <span class="text-sm text-bend-soft">{{ $contact->first_name }} {{ $contact->last_name }} is the person we write to.</span></p>
+        <p class="mb-3"><x-badge>Organisation</x-badge> <span class="text-sm text-muted">{{ $contact->first_name }} {{ $contact->last_name }} is the person we write to.</span></p>
     @endif
 
 
@@ -38,19 +38,19 @@
     <x-card tone="leaf">
     <dl class="grid grid-cols-label gap-x-4 gap-y-1.5">
         @if ($contact->isOrganisation())
-            <dt class="text-bend-soft">Organisation name</dt><dd>{{ $contact->organisation_name }}</dd>
+            <dt class="text-muted">Organisation name</dt><dd>{{ $contact->organisation_name }}</dd>
         @endif
-        <dt class="text-bend-soft">First name</dt><dd>{{ $contact->first_name }}</dd>
-        <dt class="text-bend-soft">Last name</dt><dd>{{ $contact->last_name }}</dd>
+        <dt class="text-muted">First name</dt><dd>{{ $contact->first_name }}</dd>
+        <dt class="text-muted">Last name</dt><dd>{{ $contact->last_name }}</dd>
         @if ($showContacts)
-            <dt class="text-bend-soft">Email</dt><dd>{{ $contact->email ?? 'none' }}</dd>
-            <dt class="text-bend-soft">Phone</dt><dd>{{ $contact->phone ?? 'none' }}</dd>
-            <dt class="text-bend-soft">Mobile</dt><dd>{{ $contact->mobile ?? 'none' }}</dd>
-            <dt class="text-bend-soft">Postal address</dt><dd class="whitespace-pre-line">{{ $contact->address ?? ($bendHome ? 'none, lives at '.$bendHome.' at Bend' : 'none') }}</dd>
-            <dt class="text-bend-soft">Address for service</dt><dd class="whitespace-pre-line">{{ $contact->address_for_service ?? ($contact->address ? 'none, the postal address is used' : 'none') }}</dd>
+            <dt class="text-muted">Email</dt><dd>{{ $contact->email ?? 'none' }}</dd>
+            <dt class="text-muted">Phone</dt><dd>{{ $contact->phone ?? 'none' }}</dd>
+            <dt class="text-muted">Mobile</dt><dd>{{ $contact->mobile ?? 'none' }}</dd>
+            <dt class="text-muted">Postal address</dt><dd class="whitespace-pre-line">{{ $contact->address ?? ($bendHome ? 'none, lives at '.$bendHome.' at Bend' : 'none') }}</dd>
+            <dt class="text-muted">Address for service</dt><dd class="whitespace-pre-line">{{ $contact->address_for_service ?? ($contact->address ? 'none, the postal address is used' : 'none') }}</dd>
         @endif
         @if ($showStaff)
-            <dt class="text-bend-soft">Notes for staff</dt><dd class="whitespace-pre-line">{{ $contact->notes ?? 'none' }}</dd>
+            <dt class="text-muted">Notes for staff</dt><dd class="whitespace-pre-line">{{ $contact->notes ?? 'none' }}</dd>
         @endif
     </dl>
     @unless ($showContacts)
@@ -85,7 +85,7 @@
                     $lot = $occupancy->household->lot;
                     $past = $occupancy->moved_out !== null && $occupancy->moved_out->toDateString() <= $today;
                 @endphp
-                <tr @class(['text-bend-soft' => $past]) @if ($past) data-past="true" @endif>
+                <tr @class(['text-muted' => $past]) @if ($past) data-past="true" @endif>
                     <td>
                         @can('see-lot', $lot)
                             <a href="{{ route('register.lots.show', $lot->id, false) }}">Lot {{ $lot->lot_no }}, {{ $occupancy->household->label }}</a>
@@ -176,7 +176,7 @@
                 <tbody>
                     @foreach ($carerLinks as $link)
                         @php $past = $link->to !== null && $link->to->toDateString() <= $today; @endphp
-                        <tr @class(['text-bend-soft' => $past]) @if ($past) data-past="true" @endif>
+                        <tr @class(['text-muted' => $past]) @if ($past) data-past="true" @endif>
                             <td><a href="{{ route('register.contacts.show', $link->carer_contact_id, false) }}">{{ $link->carer->name }}</a></td>
                             <td>@date($link->from)</td>
                             <td>{{ \Modules\Core\Pages\Format::date($link->to) ?? 'now' }}</td>
@@ -205,7 +205,7 @@
         @if ($contact->isOrganisation())
             <x-help class="mt-2">An organisation has no carers and looks after nobody.</x-help>
         @else
-            <div class="mt-4 max-w-2xl border-t border-bend-line pt-4">
+            <div class="mt-4 max-w-2xl border-t border-divider pt-4">
                 <form method="POST" action="{{ route('register.contacts.carers.store', $contact->id, false) }}" class="flex flex-wrap items-end gap-3">
                     @csrf
                     <x-field label="Carer or parent" type="select" name="carer_contact_id" required>

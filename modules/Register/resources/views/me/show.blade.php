@@ -16,12 +16,12 @@
                 <div class="flex flex-col gap-4">
                     <x-section-heading tone="orange">{{ $isSelf ? 'About you' : 'About '.$person->name }}</x-section-heading>
                     <dl class="grid grid-cols-label gap-x-3 gap-y-1">
-                        <dt class="text-bend-soft">Name</dt><dd>{{ $person->name }}</dd>
-                        <dt class="text-bend-soft">Email</dt><dd>{{ $email ?? 'none' }}</dd>
-                        <dt class="text-bend-soft">Phone</dt><dd>{{ $person->phone ?? 'none' }}</dd>
-                        <dt class="text-bend-soft">Mobile</dt><dd>{{ $person->mobile ?? 'none' }}</dd>
-                        <dt class="text-bend-soft">Postal address</dt><dd>{{ $person->address ?? 'none' }}</dd>
-                        <dt class="text-bend-soft">Address for service</dt><dd>{{ $person->address_for_service ?? 'none' }}</dd>
+                        <dt class="text-muted">Name</dt><dd>{{ $person->name }}</dd>
+                        <dt class="text-muted">Email</dt><dd>{{ $email ?? 'none' }}</dd>
+                        <dt class="text-muted">Phone</dt><dd>{{ $person->phone ?? 'none' }}</dd>
+                        <dt class="text-muted">Mobile</dt><dd>{{ $person->mobile ?? 'none' }}</dd>
+                        <dt class="text-muted">Postal address</dt><dd>{{ $person->address ?? 'none' }}</dd>
+                        <dt class="text-muted">Address for service</dt><dd>{{ $person->address_for_service ?? 'none' }}</dd>
                     </dl>
                     <x-help>You can read your details but not change them. If a detail is wrong, ask whoever keeps the register, in person or by email.</x-help>
                 </div>
@@ -37,7 +37,7 @@
                 </div>
                 @unless ($emailEditable)
                     <dl class="grid grid-cols-label gap-x-3 gap-y-1">
-                        <dt class="text-bend-soft">Email</dt><dd>{{ $email }}</dd>
+                        <dt class="text-muted">Email</dt><dd>{{ $email }}</dd>
                     </dl>
                     @if ($isSelf)
                         <x-help>Your email is also your log-in. <a href="{{ route('core.me.email', [], false) }}">Change your log-in email</a></x-help>
@@ -79,7 +79,7 @@
                         <b>Lot {{ $home['occupancy']->household->lot->lot_no }}, {{ $home['occupancy']->household->label }}</b>:
                         {{ $home['occupancy']->roleLabel() }}
                         @pageSlot('register.me.home', ['occupancy' => \Modules\Register\Api\RegisterReader::stayOf($home['occupancy'])])
-                        @if ($home['occupancy']->expected_until)<span class="block text-sm text-bend-soft">Staying until about @date($home['occupancy']->expected_until)</span>@endif
+                        @if ($home['occupancy']->expected_until)<span class="block text-sm text-muted">Staying until about @date($home['occupancy']->expected_until)</span>@endif
                         @if ($isSelf && ! $readOnly && ! auth()->user()->isLeavingUser() && $stays->contains('id', $home['occupancy']->id))
                             <form method="POST" action="{{ route('register.me.stays.leave', $home['occupancy']->id, false) }}" class="mt-1">
                                 @csrf
@@ -88,7 +88,7 @@
                         @endif
                     </li>
                 @empty
-                    <li class="text-bend-soft">Not linked to a house yet.</li>
+                    <li class="text-muted">Not linked to a house yet.</li>
                 @endforelse
             </ul>
             @if ($isSelf)
@@ -100,7 +100,7 @@
             {{-- A leaving user records no stays, and nobody without edit-my-details changes anything. --}}
             @if ($isSelf && ! $readOnly && ! auth()->user()->isLeavingUser())
                 <details data-print-closed class="mt-4 print:hidden" @if ($errors->has('household_id') || $errors->has('role') || $errors->has('expected_until')) open @endif>
-                    <summary class="w-fit cursor-pointer rounded-lg border border-bend-teal px-2 py-1 text-sm text-bend-teal">Staying at another house for a while?</summary>
+                    <summary class="w-fit cursor-pointer rounded-lg border border-link px-2 py-1 text-sm text-link">Staying at another house for a while?</summary>
                     <form method="POST" action="{{ route('register.me.stays.store', [], false) }}" class="mt-2 flex flex-col gap-2">
                         @csrf
                         <x-help>As a visitor, a house-sitter or something else. Your own home is not changed here. Whoever keeps the register sees each stay recorded here. To see that lot's page, ask its owner or whoever keeps the register to record your stay.</x-help>

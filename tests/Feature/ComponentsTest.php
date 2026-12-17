@@ -132,27 +132,51 @@ it('styles the table, its large size and its total line in the Tailwind entry po
     expect($css)->toContain('@utility data-table {')->toContain('@utility data-table-lg {')->toContain('& tfoot td {');
 });
 
-it('keeps raw palette colours and hand-made button links out of the views', function () {
+/**
+ * Every Blade view outside the components, and every front-end script, relative to the project root (#222).
+ *
+ * @return list<string>
+ */
+function componentsPageFiles(): array
+{
     $root = base_path();
-    $files = array_merge(
-        glob($root.'/resources/views/{,*/,*/*/}*.blade.php', GLOB_BRACE),
-        glob($root.'/modules/*/resources/views/{,*/,*/*/}*.blade.php', GLOB_BRACE),
-    );
+    $files = [];
+    foreach (array_merge([$root.'/resources/views', $root.'/resources/ts'], glob($root.'/modules/*/resources/{views,ts}', GLOB_BRACE | GLOB_ONLYDIR)) as $dir) {
+        if (! is_dir($dir)) {
+            continue;
+        }
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS)) as $file) {
+            $name = str_replace($root.'/', '', $file->getPathname());
+            if (preg_match('/\.(blade\.php|ts)$/', $name) && ! str_contains($name, '/components/')) {
+                $files[] = $name;
+            }
+        }
+    }
+    sort($files);
+
+    return $files;
+}
+
+// #222: pages and scripts colour by role (text-muted, bg-header, border-danger ...), never by palette name, so a
+// role is changed in app.css once. The components and app.css map roles to the palette; the paper sheet is
+// printed in black and grey, and mail has its own look. bg-bend-stripe is a utility, not a colour.
+it('keeps palette colours, hand-made button links and the page width out of the pages and scripts', function () {
+    $palette = 'bend-(?!stripe\b)[a-z-]+|(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-\d+';
+    $utility = '(?:text|bg|border(?:-[trblxy])?|outline|ring|divide|from|via|to|fill|stroke|decoration|shadow|accent|caret|placeholder)';
 
     $offending = [];
-    foreach ($files as $file) {
-        $name = str_replace($root.'/', '', $file);
-        // The paper sheet is printed in black and grey, and mail has its own look.
+    foreach (componentsPageFiles() as $name) {
         if (str_contains($name, 'paper/print.blade.php') || str_contains($name, '/mail/')) {
             continue;
         }
-        $text = file_get_contents($file);
-        if (preg_match('/\b(?:[a-z-]+:)*(?:text|bg|border|outline|ring)-(?:red|gray|slate|zinc|neutral|stone)-\d+|max-w-\[1180px\]|<a\b[^>]*>\s*<x-button/', $text)) {
-            $offending[] = $name;
+        $text = file_get_contents(base_path($name));
+        if (preg_match_all("/(?<![\\w-])(?:[a-z0-9\\/-]+:)*{$utility}-(?:{$palette})(?:\\/\\d+)?|max-w-\\[1180px\\]|<a\\b[^>]*>\\s*<x-button/", $text, $m)) {
+            $offending[] = $name.': '.implode(' ', array_unique($m[0]));
         }
     }
 
-    expect($offending)->toBe([]);
+    expect(componentsPageFiles())->toContain('resources/ts/app.ts')->toContain('resources/views/layouts/app.blade.php')
+        ->and($offending)->toBe([]);
 });
 
 // #332: a table is a named region, so a screen reader can tell several apart. The component refuses a table

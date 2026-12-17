@@ -26,7 +26,7 @@
         @endif
     </div>
 
-    <h2 class="mb-2 text-2xl font-bold text-bend-teal-dark" id="by-group-heading">Hours done by group</h2>
+    <h2 class="mb-2 text-2xl font-bold text-heading" id="by-group-heading">Hours done by group</h2>
     @if ($groups === [])
         <x-empty size="base" class="max-w-3xl">No hours have been recorded for this period.</x-empty>
     @else

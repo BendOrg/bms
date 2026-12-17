@@ -31,7 +31,7 @@
                                     <td>
                                         @unless ($member->contact_id === auth()->id())
                                             <details data-print-closed class="print:hidden">
-                                                <summary class="cursor-pointer font-semibold text-bend-teal focus-visible:outline-2 focus-visible:outline-bend-teal">Remove…</summary>
+                                                <summary class="cursor-pointer font-semibold text-link focus-visible:outline-2 focus-visible:outline-focus">Remove…</summary>
                                                 <form method="POST" action="{{ route('core.access-groups.members.remove', $group->key, false) }}" class="mt-1 flex items-end gap-1">
                                                     @csrf
                                                     <input type="hidden" name="contact_id" value="{{ $member->contact_id }}">
@@ -75,7 +75,7 @@
             :summary="$tickedHere.' of '.count($module['abilities']).' ticked'.($module['on'] ? '' : ' · module switched off')">
             <x-slot:heading>{{ $module['name'] }}</x-slot:heading>
             <x-card :tone="$module['on'] ? 'leaf' : 'amber'">
-                <ul class="flex flex-col divide-y divide-bend-line">
+                <ul class="flex flex-col divide-y divide-divider">
                     @foreach ($module['abilities'] as $ability)
                         @php($has = in_array($ability->key, $ticked, true))
                         <li id="ability-{{ $ability->key }}" class="flex flex-wrap items-start gap-x-3 gap-y-1 py-2 text-sm">
@@ -84,13 +84,13 @@
                                 <span class="font-semibold">{{ $ability->label }}</span>
                                 @unless ($ability->selfService || $ability->objectRule)<x-two-step-lock />@endunless
                                 <x-badge :kind="$ability->changes ? 'warn' : 'muted'">{{ $ability->changes ? 'changes' : 'reads' }}</x-badge>
-                                @unless ($module['on'])<span class="text-bend-soft">(module switched off)</span>@endunless
-                                <p class="text-bend-soft">{{ $ability->description }}</p>
+                                @unless ($module['on'])<span class="text-muted">(module switched off)</span>@endunless
+                                <p class="text-muted">{{ $ability->description }}</p>
                             </div>
                             @if ($mayChange)
                                 @if ($has)
-                                    <details data-print-closed class="rounded-lg border border-bend-line bg-white/60 print:hidden">
-                                        <summary class="cursor-pointer px-2 py-1 font-semibold text-bend-teal focus-visible:outline-2 focus-visible:outline-bend-teal">Untick…</summary>
+                                    <details data-print-closed class="rounded-lg border border-divider bg-white/60 print:hidden">
+                                        <summary class="cursor-pointer px-2 py-1 font-semibold text-link focus-visible:outline-2 focus-visible:outline-focus">Untick…</summary>
                                         <form method="POST" action="{{ route('core.access-groups.untick', $group->key, false) }}" class="flex items-end gap-1 px-2 pb-2">
                                             @csrf
                                             <input type="hidden" name="ability" value="{{ $ability->key }}">

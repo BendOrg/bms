@@ -196,7 +196,7 @@
 
     <section id="component-nav-menu">
         <x-section-heading>nav-link, nav-menu</x-section-heading>
-        <nav aria-label="Menu examples" class="flex flex-wrap items-center gap-1 rounded-lg bg-bend-orange p-2">
+        <nav aria-label="Menu examples" class="flex flex-wrap items-center gap-1 rounded-lg bg-header p-2">
             <x-nav-link href="#">A menu link</x-nav-link>
             <x-nav-link href="#" current>The current page</x-nav-link>
             <x-nav-menu label="A fold-out" :items="[['label' => 'First', 'href' => '#'], ['label' => 'Second', 'href' => '#', 'current' => true]]" current :badge="2" badge-label="2 things to check" />

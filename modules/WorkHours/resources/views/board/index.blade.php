@@ -18,7 +18,7 @@
                         <td>{{ $job->task->project->group->label() }}</td>
                         <td>
                             <b>{{ $job->task->name }}</b>
-                            @if ($job->details !== null)<span class="block text-sm text-bend-soft">{{ $job->details }}</span>@endif
+                            @if ($job->details !== null)<span class="block text-sm text-muted">{{ $job->details }}</span>@endif
                         </td>
                         <td class="text-sm">
                             {{ $job->taker?->name }}:
@@ -58,10 +58,10 @@
             <tbody>
                 @foreach ($open as $job)
                     <tr id="job-{{ $job->id }}">
-                        <td>{{ $job->task->project->group->label() }}<span class="block text-sm text-bend-soft">{{ $job->task->project->name }}</span></td>
+                        <td>{{ $job->task->project->group->label() }}<span class="block text-sm text-muted">{{ $job->task->project->name }}</span></td>
                         <td>
                             <b>{{ $job->task->name }}</b>
-                            @if ($job->details !== null)<span class="block text-sm text-bend-soft">{{ $job->details }}</span>@endif
+                            @if ($job->details !== null)<span class="block text-sm text-muted">{{ $job->details }}</span>@endif
                         </td>
                         <td class="whitespace-nowrap">{{ $job->est_hours !== null ? \Modules\Core\Pages\Format::hours($job->est_hours).' hours' : '' }}</td>
                         <td class="whitespace-nowrap">@date($job->needed_by)</td>

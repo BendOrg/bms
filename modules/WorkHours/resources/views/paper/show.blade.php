@@ -44,7 +44,7 @@
             </dd>
         </dl>
         @if ($mayWithdraw)
-            <form method="POST" action="{{ route('wh.paper.withdraw', $sheet->id, false) }}" class="mt-3 flex flex-wrap items-end gap-2 border-t border-bend-line pt-3">
+            <form method="POST" action="{{ route('wh.paper.withdraw', $sheet->id, false) }}" class="mt-3 flex flex-wrap items-end gap-2 border-t border-divider pt-3">
                 @csrf
                 <x-field name="reason" personal-note label="Logged by mistake? Withdraw the sheet, saying why" required maxlength="255" wrapper="min-w-0 flex-1" full :old="false" />
                 <x-button variant="secondary" size="sm">Withdraw the sheet</x-button>
@@ -126,12 +126,12 @@
             </thead>
             <tbody>
                 @foreach ($entries as $entry)
-                    <tr @class(['text-bend-soft' => $entry->withdrawn_at !== null])>
+                    <tr @class(['text-muted' => $entry->withdrawn_at !== null])>
                         <td class="whitespace-nowrap">@date($entry->work_date)</td>
                         <td @class(['line-through' => $entry->withdrawn_at !== null])>
                             {{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}
                             @if ($entry->credit_contact_id !== $entry->worker_contact_id)
-                                <span class="text-bend-soft">(counts for {{ $entry->creditTo->name }})</span>
+                                <span class="text-muted">(counts for {{ $entry->creditTo->name }})</span>
                             @endif
                         </td>
                         <td @class(['tabular-nums', 'line-through' => $entry->withdrawn_at !== null])>@hours($entry->hours)</td>

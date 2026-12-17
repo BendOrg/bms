@@ -34,6 +34,6 @@
     <form method="POST" action="{{ route('wh.periods.bill', $period->key(), false) }}" class="mb-4 flex flex-wrap items-center gap-3 print:hidden">
         @csrf
         <x-button>Mark the period billed</x-button>
-        <span class="max-w-xl text-sm text-bend-soft">Once the invoices are entered: this stores the list as it is now and stops the period's figures changing.</span>
+        <span class="max-w-xl text-sm text-muted">Once the invoices are entered: this stores the list as it is now and stops the period's figures changing.</span>
     </form>
 @endif

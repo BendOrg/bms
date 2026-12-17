@@ -36,7 +36,7 @@
             <tbody>
                 @foreach ($sheets as $sheet)
                     @php($struck = $sheet->withdrawn_at !== null)
-                    <tr @class(['text-bend-soft' => $struck])>
+                    <tr @class(['text-muted' => $struck])>
                         <td @class(['whitespace-nowrap', 'line-through' => $struck])><a href="{{ route('wh.paper.show', $sheet->id, false) }}">{{ $sheet->ref }}</a></td>
                         <td @class(['line-through' => $struck])>{{ $sheet->contact?->name }}</td>
                         <td @class(['whitespace-nowrap', 'line-through' => $struck])>@date($sheet->received_date)</td>

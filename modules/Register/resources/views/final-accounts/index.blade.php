@@ -22,9 +22,9 @@
                     </td>
                     <td>Lot {{ $account->occupancy->household->lot->lot_no }}, {{ $account->occupancy->household->label }}</td>
                     {{-- Who received the household's bills when the account was raised (#191), never today's tick. --}}
-                    <td>@if ($account->recipient){{ $account->recipient->name }}@else<span class="text-bend-soft">not recorded</span>@endif</td>
+                    <td>@if ($account->recipient){{ $account->recipient->name }}@else<span class="text-muted">not recorded</span>@endif</td>
                     <td>@date($account->occupancy->moved_out)</td>
-                    <td>@date($account->raised_on)@if ($account->notes)<br><span class="whitespace-pre-line text-bend-soft">{{ $account->notes }}</span>@endif</td>
+                    <td>@date($account->raised_on)@if ($account->notes)<br><span class="whitespace-pre-line text-muted">{{ $account->notes }}</span>@endif</td>
                     <td>
                         @if ($canMark)
                             <form method="POST" action="{{ route('register.final-accounts.done', $account->id, false) }}" class="flex flex-wrap items-end gap-2">
@@ -58,7 +58,7 @@
                     </td>
                     <td>Lot {{ $account->occupancy->household->lot->lot_no }}, {{ $account->occupancy->household->label }}</td>
                     {{-- Who received the household's bills when the account was raised (#191), never today's tick. --}}
-                    <td>@if ($account->recipient){{ $account->recipient->name }}@else<span class="text-bend-soft">not recorded</span>@endif</td>
+                    <td>@if ($account->recipient){{ $account->recipient->name }}@else<span class="text-muted">not recorded</span>@endif</td>
                     <td>@date($account->occupancy->moved_out)</td>
                     <td>@date($account->done_on)@if ($account->done_by && isset($doers[$account->done_by])) by {{ $doers[$account->done_by]->name }}@endif</td>
                     <td class="whitespace-pre-line">{{ $account->notes }}</td>

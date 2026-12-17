@@ -37,9 +37,9 @@
         <x-workhours::billed-changed :billed="$billed" :lots="$billedLots" :totals="false" />
 
         <x-card tone="leaf" class="max-w-3xl">
-            <p class="text-2xl font-bold tabular-nums">@hours($done) of @hours($owed->hours) <span class="text-base font-normal text-bend-soft">hours done</span></p>
+            <p class="text-2xl font-bold tabular-nums">@hours($done) of @hours($owed->hours) <span class="text-base font-normal text-muted">hours done</span></p>
             {{-- A native progress bar, drawn with Tailwind only: no style attribute, for the coming CSP (#213). --}}
-            <progress value="{{ $percent }}" max="100" aria-label="Hours done" class="my-3 block h-3 w-full appearance-none overflow-hidden rounded-full bg-surface-muted text-bend-leaf [&::-moz-progress-bar]:bg-bend-leaf [&::-webkit-progress-bar]:bg-surface-muted [&::-webkit-progress-value]:bg-bend-leaf">{{ $percent }}%</progress>
+            <progress value="{{ $percent }}" max="100" aria-label="Hours done" class="my-3 block h-3 w-full appearance-none overflow-hidden rounded-full bg-surface-muted text-progress [&::-moz-progress-bar]:bg-progress [&::-webkit-progress-bar]:bg-surface-muted [&::-webkit-progress-value]:bg-progress">{{ $percent }}%</progress>
             @if ($left > 0)
                 <p class="font-semibold">{{ \Modules\Core\Pages\Format::count($left, 'hour') }} to go</p>
             @elseif ($owed->hours > 0)
@@ -48,7 +48,7 @@
                 <p class="font-semibold">No hours owed this period.</p>
             @endif
             @if ($owed->notes !== [])
-                <ul class="mt-3 list-disc pl-5 text-sm text-bend-soft">
+                <ul class="mt-3 list-disc pl-5 text-sm text-muted">
                     @foreach ($owed->notes as $note)
                         <li>{{ ucfirst(\Modules\WorkHours\Obligations\ObligationWords::note($note)) }}</li>
                     @endforeach
@@ -69,13 +69,13 @@
                 <tbody>
                     @foreach ($households as $household)
                         <tr>
-                            <td>{{ $household->label }} <span class="text-bend-soft">(Lot {{ $household->lotNo }})</span></td>
+                            <td>{{ $household->label }} <span class="text-muted">(Lot {{ $household->lotNo }})</span></td>
                             <td class="whitespace-nowrap tabular-nums">{{ $household->owedHours() }}</td>
                             <td class="whitespace-nowrap tabular-nums">{{ $household->doneHours() }}</td>
                             <td class="whitespace-nowrap tabular-nums">{{ $household->leftHours() }}</td>
                         </tr>
                         @foreach ($household->people ?? [] as $member)
-                            <tr class="text-bend-soft">
+                            <tr class="text-muted">
                                 <td class="pl-8">{{ $member->name }}</td>
                                 <td class="whitespace-nowrap tabular-nums">{{ $member->owedHours() }}</td>
                                 <td class="whitespace-nowrap tabular-nums">{{ $member->doneHours() }}</td>
@@ -98,7 +98,7 @@
                 <tbody>
                     @foreach ($entries as $entry)
                         @php($declined = $entry->task->status === \Modules\WorkHours\Tasks\TaskStatus::Declined)
-                        <tr @class(['text-bend-soft' => $entry->withdrawn_at !== null || $declined])>
+                        <tr @class(['text-muted' => $entry->withdrawn_at !== null || $declined])>
                             <td class="whitespace-nowrap">@date($entry->work_date)</td>
                             <td @class(['line-through' => $entry->withdrawn_at !== null])>{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</td>
                             <td @class(['whitespace-nowrap', 'line-through' => $entry->withdrawn_at !== null])>@hours($entry->hours)</td>

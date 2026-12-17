@@ -24,7 +24,7 @@
         <tbody>
             @forelse ($movements as $movement)
                 @php($stay = $movement->stay)
-                <tr data-movement @class(['line-through text-bend-soft' => $stay->withdrawn_at !== null])>
+                <tr data-movement @class(['line-through text-muted' => $stay->withdrawn_at !== null])>
                     <td class="whitespace-nowrap">@datetime($movement->recordedAt)</td>
                     <td>Lot {{ $stay->household->lot->lot_no }}</td>
                     <td>{{ $stay->household->label }}</td>
@@ -41,7 +41,7 @@
                         {{-- inline-block keeps the row's strike-through off the reason. --}}
                         @if ($stay->withdrawn_at !== null)<br><span class="inline-block whitespace-normal">Withdrawn: {{ $stay->withdrawal_reason }}</span>@endif
                     </td>
-                    <td>{{ $movement->by }}@if ($movement->as !== 'system') <span class="text-bend-soft">as {{ $movement->as }}</span>@endif</td>
+                    <td>{{ $movement->by }}@if ($movement->as !== 'system') <span class="text-muted">as {{ $movement->as }}</span>@endif</td>
                 </tr>
             @empty
                 <x-empty colspan="7">No move was recorded in this period.</x-empty>

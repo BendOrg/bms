@@ -6,7 +6,7 @@
     <x-card tone="teal">
         <div class="flex flex-col gap-4">
             <p>Install an authenticator app on your phone: Google Authenticator, Microsoft Authenticator or 2FAS all work. In the app, add an account and scan this picture.</p>
-            <div class="w-fit rounded-lg border border-bend-line bg-white p-2">{!! $qr !!}</div>
+            <div class="w-fit rounded-lg border border-divider bg-white p-2">{!! $qr !!}</div>
             <p class="text-sm">Cannot scan it? Type this key into the app instead:</p>
             <p class="font-mono text-lg tracking-wider">{{ $secretText }}</p>
             <form method="POST" action="{{ route('core.me.two-step.store', [], false) }}" class="flex flex-wrap items-end gap-2">

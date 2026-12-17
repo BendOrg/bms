@@ -30,8 +30,8 @@
 
                 @can('switch-modules')
                     @if ($isOn)
-                        <details data-section data-switch-off @if ($failed) open @endif class="mt-3 rounded-lg border border-bend-line bg-white/60 print:hidden">
-                            <summary class="cursor-pointer px-3 py-2 text-sm font-semibold text-bend-teal focus-visible:outline-2 focus-visible:outline-bend-teal">Switch off…</summary>
+                        <details data-section data-switch-off @if ($failed) open @endif class="mt-3 rounded-lg border border-divider bg-white/60 print:hidden">
+                            <summary class="cursor-pointer px-3 py-2 text-sm font-semibold text-link focus-visible:outline-2 focus-visible:outline-focus">Switch off…</summary>
                             <form method="POST" action="{{ route('core.modules.switch', $key, false) }}" @if ($failed) data-return-here @endif class="flex flex-col gap-3 px-3 pb-3">
                                 @csrf
                                 <input type="hidden" name="state" value="off">

@@ -25,7 +25,7 @@
         <x-help class="mb-4 max-w-3xl">These hours are recorded against tasks the group's convenors have not approved. Hours on these tasks count already. Approval only records that a convenor looked at the task.</x-help>
         @foreach ($groups as $group => $lines)
             <section class="mb-6 {{ $loop->first ? '' : 'print:break-before-page' }}">
-                <h2 class="mb-2 text-2xl font-bold text-bend-teal-dark" id="group-{{ $loop->index }}-heading">{{ $group }}</h2>
+                <h2 class="mb-2 text-2xl font-bold text-heading" id="group-{{ $loop->index }}-heading">{{ $group }}</h2>
                 <x-table size="lg" labelledby="group-{{ $loop->index }}-heading">
                     <thead><tr><th>Task</th><th>Project</th><th>Added</th><th class="text-right">Hours</th><th class="text-right">People</th></tr></thead>
                     <tbody>

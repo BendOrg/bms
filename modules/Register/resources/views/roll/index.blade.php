@@ -7,7 +7,7 @@
 
     <p class="mb-4 flex flex-wrap items-center gap-3 print:hidden">
         <x-print-button />
-        <span class="text-sm text-bend-soft">Owners and tenants today, with the address for service of each.</span>
+        <span class="text-sm text-muted">Owners and tenants today, with the address for service of each.</span>
     </p>
 
     @forelse ($lots as $lot)
@@ -44,6 +44,6 @@
             </x-table>
         </section>
     @empty
-        <p class="text-bend-soft">There are no lots yet.</p>
+        <p class="text-muted">There are no lots yet.</p>
     @endforelse
 @endsection
