@@ -18,6 +18,7 @@ use Modules\Core\Mail\PasswordWasSet;
 use Modules\Core\Models\Contact;
 use Modules\Core\Pages\Format;
 use Modules\Core\Security\IpGuard;
+use Modules\Core\Security\LoginThrottle;
 use Modules\Core\Security\SecurityConfig;
 use Modules\Core\Security\Turnstile;
 use Modules\Core\Security\TurnstileNotConfigured;
@@ -55,6 +56,8 @@ class SetPasswordController extends Controller
             function (Contact $user, string $password) use (&$owner): void {
                 $user->password = $password;
                 $user->password_set_at = now();
+                // The link went to this address, so its owner reads it: a log-in is given back only here (#319).
+                $user->confirmed_email = Str::lower((string) $user->email);
                 $user->setRememberToken(Str::random(60));
                 $user->save();
                 $this->audit->record('core', 'password_set', "{$user->auditRef()} set a password from a one-time link.", $user);
@@ -73,6 +76,8 @@ class SetPasswordController extends Controller
 
         // Told at the log-in's own address only, once the password is saved; a mail that fails does not undo it (#161).
         if ($owner instanceof Contact) {
+            // Whoever read the link may log in at once: a pause someone else kept alive by guessing ends here (#320).
+            LoginThrottle::account($owner)->clear();
             DB::afterCommit(function () use ($owner) {
                 try {
                     Mail::to($owner->email)->send(new PasswordWasSet((string) $owner->getAttribute('name'), Format::dateLong(BendDate::now())));

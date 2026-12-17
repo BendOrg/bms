@@ -2,6 +2,7 @@
 
 namespace Modules\Core;
 
+use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -36,6 +37,7 @@ use Modules\Core\Console\ResetTwoStepCommand;
 use Modules\Core\Console\UnheldAbilities;
 use Modules\Core\Contacts\CarerLinks;
 use Modules\Core\Contacts\NoCarerLinks;
+use Modules\Core\Http\Middleware\EndOldSessions;
 use Modules\Core\Http\Middleware\EnsureActive;
 use Modules\Core\Http\Middleware\LeavingUserLimits;
 use Modules\Core\Http\Middleware\ModuleOn;
@@ -180,6 +182,12 @@ class CoreServiceProvider extends ModuleServiceProvider
 
         // A version read inside a transaction that then rolled back may never have been saved.
         Event::listen(TransactionRolledBack::class, fn () => PolicySettings::forget());
+        // Each log-in starts its session's absolute count (#154).
+        Event::listen(Login::class, function () {
+            if (request()->hasSession()) {
+                request()->session()->put(EndOldSessions::STARTED, now()->getTimestamp());
+            }
+        });
 
         // The one central check. A switched-off module refuses its abilities and object rules to everyone;
         // an object rule then runs its own Gate::define, for system admins too; a tickable ability is
@@ -219,6 +227,7 @@ class CoreServiceProvider extends ModuleServiceProvider
         $kernel = $this->app->make(HttpKernel::class);
         $kernel->prependMiddlewareToGroup('web', SecurityHeaders::class);
         $kernel->appendMiddlewareToGroup('web', EnsureActive::class);
+        $kernel->appendMiddlewareToGroup('web', EndOldSessions::class);
         $kernel->appendMiddlewareToGroup('web', RequireTwoStep::class);
         $kernel->appendMiddlewareToGroup('web', LeavingUserLimits::class);
 

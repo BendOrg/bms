@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
 
 /**
@@ -50,6 +51,11 @@ class MakeSystemAdmin extends Command
         }
         if (! $contact->active) {
             $this->error("{$contact->name}'s log-in is switched off. Switch it on first.");
+
+            return self::FAILURE;
+        }
+        if (($reader = AccessGroup::readOnlyGroupOf($contact)) !== null) {
+            $this->error(Contact::readOnlyAdminRefusal($contact, $reader).' Take them out of it on its access group page first.');
 
             return self::FAILURE;
         }

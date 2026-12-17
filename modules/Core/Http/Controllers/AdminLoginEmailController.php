@@ -11,14 +11,19 @@ use Illuminate\View\View;
 use Modules\Core\Logins\LoginEmailChange;
 use Modules\Core\Logins\Reauthenticate;
 use Modules\Core\Models\Contact;
-use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Security\IpGuard;
+use Modules\Core\Security\LoginThrottle;
+use Modules\Core\Security\Turnstile;
+use Modules\Core\Security\TurnstileNotConfigured;
 
 /**
  * The link mailed to the new address when a system admin asks to move someone's log-in email (#316). It
  * opens without a log-in, and the log-in moves only once its owner types their password, and the code from
- * their app when they use two-step log-in. Wrong tries count as Reauthenticate counts them. While someone
- * else is logged in in the same browser the link refuses, so nobody confirms in another person's session.
+ * their app when they use two-step log-in. Whoever holds the link is the address the admin chose, so it is
+ * guarded as the log-in page is (#321): the robot check, and wrong tries counted towards the log-in's own
+ * pause as well as Reauthenticate's. The page looks the same whether or not the person uses two-step log-in.
+ * While someone else is logged in in the same browser the link refuses, so nobody confirms in another
+ * person's session.
  */
 class AdminLoginEmailController extends Controller
 {
@@ -28,6 +33,7 @@ class AdminLoginEmailController extends Controller
 
     public function show(Request $request, LoginEmailChange $change, string $token): View
     {
+        TurnstileNotConfigured::check();
         $pending = $change->adminRequestFor($token);
         $someoneElse = $pending !== null && $this->someoneElse($request, $pending['person']);
 
@@ -39,7 +45,6 @@ class AdminLoginEmailController extends Controller
                 $someoneElse => self::SOMEONE_ELSE,
                 default => null,
             },
-            'twoStep' => $pending !== null && TwoStepLogin::currentFor($pending['person']) !== null,
         ]);
     }
 
@@ -56,8 +61,10 @@ class AdminLoginEmailController extends Controller
             throw ValidationException::withMessages([Reauthenticate::PASSWORD => self::SOMEONE_ELSE]);
         }
 
+        $request->validate([Turnstile::FIELD => [new Turnstile($request->ip())]]);
+
         $reauthenticate->check($person, $request->input(Reauthenticate::PASSWORD), $request->input(Reauthenticate::CODE),
-            (string) $request->ip(), 'confirm the log-in email a system admin asked for');
+            (string) $request->ip(), 'confirm the log-in email a system admin asked for', LoginThrottle::account($person), hideTwoStep: true);
         if (! $change->confirmAdminRequest($token)) {
             throw ValidationException::withMessages([Reauthenticate::PASSWORD => self::GONE]);
         }

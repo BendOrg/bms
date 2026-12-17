@@ -19,8 +19,10 @@ use Modules\Core\Models\Concerns\RecordsAudit;
  * withdrawn with a reason when they end; a withdrawn group grants nothing.
  *
  * A read-only group (the auditors') only ever reads (CLAUDE.md rule 8, #158): it cannot be ticked an ability
- * that changes anything, and its members sit in no group that holds one. The flag is set when the group is
- * made and never changes, so the rule does not rest on seed data alone.
+ * that changes anything, its members sit in no group that holds one, and none of them is a system admin, who
+ * passes every ability check (Contact refuses that side). The flag is set when the group is made, or once
+ * by markReadOnly() for a group made before the flag, and is never taken off, so the rule does not rest on
+ * seed data alone.
  *
  * @property int $id
  * @property string $key
@@ -49,6 +51,9 @@ class AccessGroup extends Model
     /** Set while rename() saves: the name and description are the only things ever changed in place. */
     private bool $renaming = false;
 
+    /** Set while markReadOnly() saves. */
+    private bool $markingReadOnly = false;
+
     protected static function newFactory(): AccessGroupFactory
     {
         return AccessGroupFactory::new();
@@ -57,10 +62,12 @@ class AccessGroup extends Model
     protected static function booted(): void
     {
         static::updating(function (self $group) {
-            $allowed = $group->renaming
-                ? ['name', 'description', 'updated_at']
-                : ['withdrawn_at', 'withdrawn_by', 'withdrawal_reason', 'updated_at'];
-            if (! ($group->withdrawing || $group->renaming) || array_diff(array_keys($group->getDirty()), $allowed) !== []) {
+            $allowed = match (true) {
+                $group->renaming => ['name', 'description', 'updated_at'],
+                $group->markingReadOnly => ['read_only', 'updated_at'],
+                default => ['withdrawn_at', 'withdrawn_by', 'withdrawal_reason', 'updated_at'],
+            };
+            if (! ($group->withdrawing || $group->renaming || $group->markingReadOnly) || array_diff(array_keys($group->getDirty()), $allowed) !== []) {
                 throw new LogicException('An access group is never edited; withdraw it and make a new one.');
             }
         });
@@ -173,6 +180,9 @@ class AccessGroup extends Model
     {
         $others = self::query()->whereNull('withdrawn_at')->whereKeyNot($this->id)
             ->whereHas('members', fn ($q) => $q->where('contact_id', $person->id))->get();
+        if ($this->read_only && $person->isSystemAdmin()) {
+            throw new DomainException("{$person->getAttribute('name')} is a system admin, so they cannot join {$this->name}, which only reads.");
+        }
         if ($this->read_only) {
             $changing = $others->first(fn (self $g) => $g->changesThings());
             if ($changing !== null) {
@@ -184,6 +194,50 @@ class AccessGroup extends Model
                 throw new DomainException("{$person->name} is in {$reader->name}, which only reads, so they cannot join {$this->name}, which changes things.");
             }
         }
+    }
+
+    /** The current read-only group the person is in, or null (#158). */
+    public static function readOnlyGroupOf(Contact $person): ?self
+    {
+        return self::query()->whereNull('withdrawn_at')->where('read_only', true)
+            ->whereHas('members', fn ($q) => $q->where('contact_id', $person->id))->orderBy('name')->first();
+    }
+
+    /**
+     * Marks a group made before the flag existed read-only (#158), audited as a change of the group. Refuses,
+     * changing nothing, while the group holds an ability that changes things or a member who is a system admin
+     * or in a group that changes things: someone decides about those first.
+     */
+    public function markReadOnly(?Contact $by = null): void
+    {
+        if ($this->read_only) {
+            return;
+        }
+        DB::transaction(function () {
+            $this->lockRow();
+            if ($this->changesThings()) {
+                throw new DomainException("{$this->name} holds an ability that changes things, so it cannot be made read-only. Untick those first.");
+            }
+            foreach ($this->members()->with('contact')->get() as $member) {
+                $person = $member->contact;
+                if ($person->isSystemAdmin()) {
+                    throw new DomainException("{$person->getAttribute('name')} in {$this->name} is a system admin, so the group cannot be made read-only.");
+                }
+                $changing = self::query()->whereNull('withdrawn_at')->whereKeyNot($this->id)
+                    ->whereHas('members', fn ($q) => $q->where('contact_id', $person->id))->get()->first(fn (self $g) => $g->changesThings());
+                if ($changing !== null) {
+                    throw new DomainException("{$person->getAttribute('name')} in {$this->name} is also in {$changing->name}, which changes things, so the group cannot be made read-only.");
+                }
+            }
+            $this->read_only = true;
+            $this->markingReadOnly = true;
+            try {
+                $this->save();
+            } finally {
+                $this->markingReadOnly = false;
+            }
+        });
+        app(Access::class)->forget();
     }
 
     /** Whether the group holds a ticked ability that changes something. */
