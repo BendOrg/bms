@@ -15,7 +15,7 @@
                     @php $person = $removal->contact; @endphp
                     <tr>
                         <td>#{{ $removal->id }}</td>
-                        <td><a href="{{ route('register.contacts.show', $person->id, false) }}">{{ $person->name }}</a></td>
+                        <td>@php($href = app(\Modules\Core\Pages\PersonPages::class)->contact($person->id))@if ($href)<a href="{{ $href }}">{{ $person->name }}</a>@else{{ $person->name }}@endif</td>
                         <td>{{ ucfirst($removal->status) }}@if ($removal->status === 'waiting' && $removal->roll_until) <span class="text-bend-soft">(roll kept until @date($removal->roll_until))</span>@endif</td>
                         <td>{{ \Modules\Core\Models\RemovalRequest::HOW[$removal->asked_how] ?? $removal->asked_how }}, @date($removal->asked_at->timezone(config('app.timezone')))</td>
                         <td>

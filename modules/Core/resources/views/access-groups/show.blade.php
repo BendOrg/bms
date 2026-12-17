@@ -31,7 +31,7 @@
                     <tbody>
                         @foreach ($members as $member)
                             <tr>
-                                <td><a href="{{ route('register.contacts.show', $member->contact_id, false) }}">{{ $member->contact->list_name }}</a>@if (in_array($member->contact_id, $twoStepIds, true)) <x-two-step-lock label="Uses two-step log-in" class="align-baseline" />@endif</td>
+                                <td>@php($href = app(\Modules\Core\Pages\PersonPages::class)->contact($member->contact_id))@if ($href)<a href="{{ $href }}">{{ $member->contact->list_name }}</a>@else{{ $member->contact->list_name }}@endif @if (in_array($member->contact_id, $twoStepIds, true)) <x-two-step-lock label="Uses two-step log-in" class="align-baseline" />@endif</td>
                                 <td>@date($member->created_at->timezone(config('app.timezone')))</td>
                                 @if ($canManage)
                                     <td>

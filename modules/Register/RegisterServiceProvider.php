@@ -19,6 +19,7 @@ use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleServiceProvider;
 use Modules\Core\Pages\Menu;
 use Modules\Core\Pages\MenuItem;
+use Modules\Core\Pages\PersonPages;
 use Modules\Core\Privacy\PersonalData;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Register\Access\RegisterAbilities;
@@ -171,6 +172,10 @@ class RegisterServiceProvider extends ModuleServiceProvider
         }
 
         $this->menu($this->app->make(Menu::class));
+        // Core's pages link to a person's own page and a contact's page without naming the register (#131).
+        $pages = $this->app->make(PersonPages::class);
+        $pages->ownPageIs(fn () => route('register.me', [], false));
+        $pages->contactPageIs(fn (int $id) => route('register.contacts.show', $id, false));
         // The log-in panel's facts come from a view composer, not from the view (#220).
         View::composer('register::contacts._login', LoginPanelComposer::class);
 

@@ -155,16 +155,6 @@ function tableArguments(string $file): array
  * released, and Core's take-over migration builds every older table.
  */
 const STRING_NAME_EXCEPTIONS = [
-    // #131: Core names Register's pages for a person.
-    'modules/Core/Http/Controllers/LoginEmailController.php -> register.me',
-    'modules/Core/Http/Controllers/TwoStepSetupController.php -> register.me',
-    'modules/Core/resources/views/access-groups/show.blade.php -> register.contacts.show',
-    'modules/Core/resources/views/me/email-confirm.blade.php -> register.me',
-    'modules/Core/resources/views/me/email.blade.php -> register.me',
-    'modules/Core/resources/views/removals/index.blade.php -> register.contacts.show',
-    'modules/Core/resources/views/two-step/_status.blade.php -> register.contacts.two-step.reset',
-    'modules/Core/resources/views/two-step/codes.blade.php -> register.me',
-    'modules/Core/resources/views/two-step/setup.blade.php -> register.me',
     // #130: Work hours' table and route named by Register.
     'modules/Register/Privacy/RegisterPersonalData.php -> currency_choices',
     'modules/Register/resources/views/occupancies/move-in.blade.php -> wh.role-help',
