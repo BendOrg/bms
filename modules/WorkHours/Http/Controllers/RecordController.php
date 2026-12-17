@@ -25,7 +25,7 @@ use Modules\WorkHours\Tasks\ProjectLists;
 
 class RecordController extends Controller
 {
-    public function create(Request $request, RecordingWindow $window, PolicySettings $settings, CarryOver $carryOver, PeriodCalendar $calendar): View
+    public function create(Request $request, RecordingWindow $window, PolicySettings $settings, CarryOver $carryOver, PeriodCalendar $calendar, Groups $groups): View
     {
         $user = $request->user();
         $forOthers = Gate::forUser($user)->allows('record-for-others');
@@ -47,7 +47,7 @@ class RecordController extends Controller
             ? array_values(array_filter($carryOver->choices($thisPeriod), fn ($choice) => $choice->start >= $window->earliest($today)))
             : [];
 
-        $groups = app(Groups::class)->current();
+        $groups = $groups->current();
         $projects = ProjectLists::open($groups);
 
         $everyone = $forOthers

@@ -5,8 +5,10 @@
  *
  * Modules sit in layers. A module uses the modules below it and never one above it, so Core can be
  * read, tested and changed without the others, and a new module does not drag the old ones along.
- * Production code is everything under modules/<Name>/ but its tests; the tests may reach across, as
- * the sweeps (every changing route, every audited column) must.
+ * Production code is everything under modules/<Name>/ but its tests. A module's tests keep to the same
+ * layers (#142), so Core's suite runs without Register and Work hours: a test that needs a module above
+ * lives in that module's suite, and one that sweeps the whole application (every changing route, every
+ * audited column) lives in tests/.
  *
  * Where today's code already breaks a rule, the exception is listed below with the issue that removes
  * it. A list only shrinks: a new break fails the test, and so does an entry that no longer breaks
@@ -262,6 +264,71 @@ it('never uses test code from production code', function () {
     }
 
     expect($found)->toBe([]);
+});
+
+/**
+ * Classes in tests/Support that belong to a module though they name none of its classes: WorkHoursRulesFixture
+ * saves the work-hours rules, which only Work hours reads.
+ */
+const SUPPORT_OWNERS = ['Tests\Support\WorkHoursRulesFixture' => 'WorkHours'];
+
+it('keeps each module\'s tests to its own module and the modules below it', function () {
+    $testFiles = array_values(array_filter(SourceScan::files(['tests', 'modules']), fn (string $f) => SourceScan::isTest($f) && ! SourceScan::isBlade($f)));
+
+    // Every global helper, with the module whose tests declare it ('' for the application's own tests).
+    $helperModule = [];
+    foreach ($testFiles as $file) {
+        foreach (SourceScan::globals($file) as $global) {
+            if ($global['kind'] === 'function') {
+                $helperModule[$global['name']] = SourceScan::module($file) ?? '';
+            }
+        }
+    }
+
+    // The modules each class in tests/Support needs.
+    $supportModules = [];
+    foreach (SourceScan::files(['tests/Support']) as $file) {
+        $class = 'Tests\\Support\\'.basename($file, '.php');
+        $names = array_map(fn (array $use) => explode('\\', $use['name'])[1] ?? '', SourceScan::moduleNames($file));
+        $supportModules[$class] = array_values(array_unique([...$names, ...(isset(SUPPORT_OWNERS[$class]) ? [SUPPORT_OWNERS[$class]] : [])]));
+    }
+
+    $found = [];
+    foreach ($testFiles as $file) {
+        $module = SourceScan::module($file);
+        if ($module === null) {
+            continue;
+        }
+        $allowed = [$module, ...(MODULE_LAYERS[$module] ?? [])];
+        foreach (SourceScan::moduleNames($file) as $use) {
+            if (! in_array(explode('\\', $use['name'])[1] ?? '', $allowed, true)) {
+                $found[] = "{$file}:{$use['line']} -> {$use['name']}";
+            }
+        }
+        foreach (SourceScan::qualifiedNames($file, 'Tests') as $use) {
+            foreach (array_diff($supportModules[$use['name']] ?? [], $allowed) as $above) {
+                $found[] = "{$file}:{$use['line']} -> {$use['name']} ({$above})";
+            }
+        }
+        foreach (SourceScan::functionCalls($file) as $call) {
+            $owner = $helperModule[$call['name']] ?? null;
+            if ($owner !== null && ! in_array($owner, $allowed, true)) {
+                $found[] = "{$file}:{$call['line']} -> {$call['name']}() of ".($owner === '' ? 'tests/' : $owner);
+            }
+        }
+    }
+
+    expect($found)->toBe([], "A module's test uses a module above it. Move the test to that module's suite, or to tests/ if it sweeps the whole application.");
+});
+
+it('sees a module test that uses a module above it', function () {
+    // Guards the scan itself: Work hours' tests name Register and Core, so the scan finds those names.
+    $names = array_column(SourceScan::moduleNames('modules/WorkHours/tests/Feature/CurrencyChoiceTest.php'), 'name');
+    $calls = array_column(SourceScan::functionCalls('modules/WorkHours/tests/Feature/CurrencyChoiceTest.php'), 'name');
+
+    expect($names)->toContain('Modules\Register\Models\LotOwner')
+        ->and($calls)->toContain('ccCurrencyOwner')
+        ->and(array_column(SourceScan::qualifiedNames('modules/WorkHours/tests/Feature/CurrencyChoiceTest.php', 'Tests'), 'name'))->toContain('Tests\Support\LockOrder');
 });
 
 arch('Core never uses Work hours')

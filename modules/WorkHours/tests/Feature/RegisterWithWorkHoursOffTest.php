@@ -11,7 +11,7 @@ use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\CurrencyChoice;
 
-function offLot(): array
+function rwwhoOffLot(): array
 {
     test()->actingAs(Contact::factory()->inGroup('finance-team')->create());
     $lot = Lot::factory()->create();
@@ -25,16 +25,16 @@ function offLot(): array
     return [$lot, $owner, $household];
 }
 
-function workHoursOff(): void
+function rwwhoWorkHoursOff(): void
 {
     app(ModuleRegistry::class)->switchTo('workhours', false, 'Test');
     expect(PolicyVersion::query()->count())->toBe(0);
 }
 
 it('the lot page renders without currency, work-hours badge or tick', function () {
-    [$lot, $owner] = offLot();
+    [$lot, $owner] = rwwhoOffLot();
     CurrencyChoice::factory()->create(['lot_owner_id' => $owner->id, 'effective_from' => '2024-01-01']);
-    workHoursOff();
+    rwwhoWorkHoursOff();
 
     $this->get("/register/lots/{$lot->id}")->assertOk()
         ->assertDontSee('Work hours paid in')
@@ -48,8 +48,8 @@ it('the lot page renders without currency, work-hours badge or tick', function (
 });
 
 it('the household form has no does-work-hours tick and saving keeps the stored value', function () {
-    [, , $household] = offLot();
-    workHoursOff();
+    [, , $household] = rwwhoOffLot();
+    rwwhoWorkHoursOff();
 
     $this->get("/register/households/{$household->id}/edit")->assertOk()->assertDontSee('does_work_hours', false);
 
@@ -61,8 +61,8 @@ it('the household form has no does-work-hours tick and saving keeps the stored v
 });
 
 it('the move-in form renders without role help', function () {
-    [, , $household] = offLot();
-    workHoursOff();
+    [, , $household] = rwwhoOffLot();
+    rwwhoWorkHoursOff();
 
     $this->get("/register/households/{$household->id}/move-in")->assertOk()
         ->assertDontSee('responsible for work hours')
@@ -70,34 +70,34 @@ it('the move-in form renders without role help', function () {
 });
 
 it('recording a currency choice answers 404', function () {
-    [, $owner] = offLot();
-    workHoursOff();
+    [, $owner] = rwwhoOffLot();
+    rwwhoWorkHoursOff();
 
     $this->post("/register/lot-owners/{$owner->id}/currency", ['currency' => 'dollars', 'effective_from' => '2027-01-01'])->assertNotFound();
     expect(CurrencyChoice::query()->count())->toBe(0);
 });
 
 it('withdrawing a currency choice answers 404', function () {
-    [, $owner] = offLot();
+    [, $owner] = rwwhoOffLot();
     $choice = CurrencyChoice::factory()->create(['lot_owner_id' => $owner->id, 'effective_from' => '2024-01-01']);
-    workHoursOff();
+    rwwhoWorkHoursOff();
 
     $this->post("/register/currency-choices/{$choice->id}/withdraw", ['reason' => 'Mistake'])->assertNotFound();
     expect(CurrencyChoice::current()->count())->toBe(1);
 });
 
 it('the lot page still shows the currency line while work hours is on', function () {
-    [$lot] = offLot();
+    [$lot] = rwwhoOffLot();
 
     $this->get("/register/lots/{$lot->id}")->assertOk()->assertSee('Work hours currency not recorded');
 });
 
 it('My details shows no work-hours notice or wording while off', function () {
-    [, , $household] = offLot();
+    [, , $household] = rwwhoOffLot();
     $me = Contact::factory()->inGroup('residents')->create();
     Occupancy::factory()->create(['household_id' => $household->id, 'contact_id' => $me->id, 'role' => 'tenant', 'moved_in' => '2024-01-01', 'moved_out' => null]);
     $this->actingAs($me);
-    workHoursOff();
+    rwwhoWorkHoursOff();
 
     $this->get('/me')->assertOk()
         ->assertSee('Where you live')

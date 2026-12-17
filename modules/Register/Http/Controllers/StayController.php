@@ -30,6 +30,8 @@ use UnexpectedValueException;
  */
 class StayController extends Controller
 {
+    public function __construct(private readonly PolicySettings $settings) {}
+
     public function store(Request $request): RedirectResponse
     {
         $person = $this->own($request);
@@ -50,7 +52,7 @@ class StayController extends Controller
 
         // The cap is policy, read for today; with none set, or a blank, no stay is recorded and the page says why.
         try {
-            $months = OwnStays::maxMonths(app(PolicySettings::class)->get(OwnStays::SETTING, $today));
+            $months = OwnStays::maxMonths($this->settings->get(OwnStays::SETTING, $today));
         } catch (MissingPolicySetting|UnexpectedValueException) {
             throw ValidationException::withMessages(['expected_until' => 'Recording your own stay is not set up yet: the BMS Application Policy does not say how far ahead a stay may run. Ask whoever keeps the register to record it.']);
         }

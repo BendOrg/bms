@@ -13,6 +13,8 @@ use Modules\Core\Modules\ModuleRegistry;
  */
 class MoveInChecks
 {
+    public function __construct(private readonly ModuleRegistry $modules) {}
+
     /** @var list<array{module: string, check: Closure(CarbonInterface): ?string}> */
     private array $checks = [];
 
@@ -29,9 +31,8 @@ class MoveInChecks
     /** The first reason a move-in on the day cannot go ahead, or null. */
     public function problemOn(CarbonInterface $movedIn): ?string
     {
-        $modules = app(ModuleRegistry::class);
         foreach ($this->checks as $c) {
-            if ($modules->isOn($c['module']) && ($problem = ($c['check'])($movedIn)) !== null) {
+            if ($this->modules->isOn($c['module']) && ($problem = ($c['check'])($movedIn)) !== null) {
                 return $problem;
             }
         }

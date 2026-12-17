@@ -20,6 +20,8 @@ use Modules\Register\Pages\LotPage;
  */
 class LotController extends Controller
 {
+    public function __construct(private readonly Withdrawals $withdrawals) {}
+
     public function show(Request $request, int $lot, LotPage $page): View
     {
         $lot = Lot::current()->findOrFail($lot);
@@ -60,7 +62,7 @@ class LotController extends Controller
     {
         $lot = Lot::current()->findOrFail($lot);
 
-        return view('register::lots.edit', ['lot' => $lot, 'blockers' => app(Withdrawals::class)->lotBlockers($lot)]);
+        return view('register::lots.edit', ['lot' => $lot, 'blockers' => $this->withdrawals->lotBlockers($lot)]);
     }
 
     public function update(Request $request, int $lot): RedirectResponse

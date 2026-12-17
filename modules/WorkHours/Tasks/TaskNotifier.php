@@ -21,6 +21,8 @@ use Modules\WorkHours\Models\Task;
  */
 class TaskNotifier
 {
+    public function __construct(private readonly Groups $groups, private readonly Access $access) {}
+
     /**
      * The log-ins of the group's current convenors, leaving out $except; when that leaves
      * nobody, those who hold receive-task-review-emails instead (group members, never a
@@ -30,7 +32,7 @@ class TaskNotifier
      */
     public function recipients(Group $group, Contact $except): Collection
     {
-        $convenors = app(Groups::class)->convenorIds($group);
+        $convenors = $this->groups->convenorIds($group);
 
         $users = $this->reachable()
             ->whereIn('id', $convenors)
@@ -42,7 +44,7 @@ class TaskNotifier
         }
 
         return $this->reachable()
-            ->whereIn('id', app(Access::class)->holders('receive-task-review-emails')->modelKeys())
+            ->whereIn('id', $this->access->holders('receive-task-review-emails')->modelKeys())
             ->where('id', '!=', $except->id)
             ->get();
     }

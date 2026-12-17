@@ -3,7 +3,7 @@
 // The colour pairs the app combines reach their WCAG 2.1 contrast target (#221):
 // 4.5:1 for text, 3:1 for icons and field borders. The colours are read from app.css.
 
-function bendColours(): array
+function contrastBendColours(): array
 {
     $css = file_get_contents(__DIR__.'/../../resources/css/app.css');
     preg_match_all('/--color-bend-([a-z-]+):\s*#([0-9A-Fa-f]{6});/', $css, $m, PREG_SET_ORDER);
@@ -16,7 +16,7 @@ function bendColours(): array
     return $colours;
 }
 
-function relativeLuminance(string $hex): float
+function contrastRelativeLuminance(string $hex): float
 {
     $channel = function (int $value): float {
         $c = $value / 255;
@@ -30,13 +30,13 @@ function relativeLuminance(string $hex): float
 
 function contrastRatio(string $a, string $b): float
 {
-    [$light, $dark] = [max(relativeLuminance($a), relativeLuminance($b)), min(relativeLuminance($a), relativeLuminance($b))];
+    [$light, $dark] = [max(contrastRelativeLuminance($a), contrastRelativeLuminance($b)), min(contrastRelativeLuminance($a), contrastRelativeLuminance($b))];
 
     return ($light + 0.05) / ($dark + 0.05);
 }
 
 it('reaches the contrast target for every pair the app uses', function (string $fg, string $bg, float $target) {
-    $colours = bendColours();
+    $colours = contrastBendColours();
 
     expect($colours)->toHaveKeys([$fg, $bg]);
     expect(contrastRatio($colours[$fg], $colours[$bg]))->toBeGreaterThanOrEqual($target);

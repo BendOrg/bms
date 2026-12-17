@@ -23,6 +23,8 @@ use Modules\Core\Modules\ModuleRegistry;
  */
 class PageSlots
 {
+    public function __construct(private readonly ModuleRegistry $modules) {}
+
     /** @var array<string, list<array{module: string, view: string, data: ?Closure}>> */
     private array $slots = [];
 
@@ -39,9 +41,8 @@ class PageSlots
     /** Whether any module that is switched on adds to the slot. */
     public function has(string $slot): bool
     {
-        $modules = app(ModuleRegistry::class);
         foreach ($this->slots[$slot] ?? [] as $contribution) {
-            if ($modules->isOn($contribution['module'])) {
+            if ($this->modules->isOn($contribution['module'])) {
                 return true;
             }
         }
@@ -52,10 +53,9 @@ class PageSlots
     /** @param  array<string, mixed>  $context */
     public function render(string $slot, array $context = []): HtmlString
     {
-        $modules = app(ModuleRegistry::class);
         $html = '';
         foreach ($this->slots[$slot] ?? [] as $contribution) {
-            if (! $modules->isOn($contribution['module'])) {
+            if (! $this->modules->isOn($contribution['module'])) {
                 continue;
             }
             $data = $contribution['data'] === null ? [] : ($contribution['data'])($context);

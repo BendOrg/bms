@@ -19,11 +19,13 @@ use Modules\WorkHours\Tasks\TaskStatus;
 
 class TaskListController extends Controller
 {
+    public function __construct(private readonly Groups $groups) {}
+
     public function index(Request $request): View
     {
         $user = $request->user();
 
-        $groups = app(Groups::class)->current();
+        $groups = $this->groups->current();
         $managed = $groups->filter(fn (Group $group) => Gate::forUser($user)->allows('manage-group-tasks', $group))->values();
 
         $projects = ProjectLists::open($groups);

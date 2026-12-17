@@ -8,7 +8,7 @@
  */
 
 /** @return array<string, string> path => SHA-256 */
-function releasedMigrations(): array
+function mtReleasedMigrations(): array
 {
     $list = [];
     foreach (file(dirname(__DIR__, 3).'/tests/Support/released-migrations.sha256', FILE_IGNORE_NEW_LINES) as $n => $line) {
@@ -24,11 +24,11 @@ function releasedMigrations(): array
 }
 
 it('lists the released migrations', function () {
-    expect(releasedMigrations())->toHaveKey('modules/Core/database/migrations/2026_12_16_000100_take_over_older_schema.php');
+    expect(mtReleasedMigrations())->toHaveKey('modules/Core/database/migrations/2026_12_16_000100_take_over_older_schema.php');
 });
 
 it('never changes, moves or removes a released migration', function () {
-    foreach (releasedMigrations() as $path => $hash) {
+    foreach (mtReleasedMigrations() as $path => $hash) {
         expect(is_file(dirname(__DIR__, 3).'/'.$path))->toBeTrue("Released migration {$path} is gone. Released migrations are never moved or removed.");
         expect(hash_file('sha256', dirname(__DIR__, 3).'/'.$path))->toBe($hash, "Released migration {$path} was changed. Put the change in a new migration instead.");
     }
@@ -39,14 +39,14 @@ it('lists every migration, so none can reach develop and staging without being f
     $files = [...glob($root.'/database/migrations/*.php') ?: [], ...glob($root.'/modules/*/database/migrations/*.php') ?: []];
     $unlisted = array_values(array_diff(
         array_map(fn (string $file) => substr($file, strlen($root) + 1), $files),
-        array_keys(releasedMigrations()),
+        array_keys(mtReleasedMigrations()),
     ));
 
     expect($unlisted)->toBe([], "Append these to tests/Support/released-migrations.sha256 (CONTRIBUTING.md): \n".implode("\n", $unlisted));
 });
 
 it('lists only migrations that sort after every earlier entry, so an older one is never slipped in', function () {
-    $names = array_map('basename', array_keys(releasedMigrations()));
+    $names = array_map('basename', array_keys(mtReleasedMigrations()));
     $sorted = $names;
     sort($sorted, SORT_STRING);
 
@@ -60,7 +60,7 @@ it('lists only migrations that sort after every earlier entry, so an older one i
  */
 
 /** @return array<string, string> every migration file (path from the project root), by path, sorted by name */
-function allMigrations(): array
+function mtAllMigrations(): array
 {
     $root = dirname(__DIR__, 3);
     $out = [];
@@ -72,16 +72,16 @@ function allMigrations(): array
     return $out;
 }
 
-function migrationStamp(string $path): string
+function mtMigrationStamp(string $path): string
 {
     return substr(basename($path), 0, 17);
 }
 
 it('names every migration with a make:migration timestamp, and no two share one', function () {
     $stamps = [];
-    foreach (allMigrations() as $path => $name) {
+    foreach (mtAllMigrations() as $path => $name) {
         expect(preg_match('/^\d{4}_\d{2}_\d{2}_\d{6}_[a-z0-9_]+\.php$/', $name))->toBe(1, "{$path}: a migration's name is its make:migration timestamp and a snake_case description.");
-        $stamps[migrationStamp($path)][] = $path;
+        $stamps[mtMigrationStamp($path)][] = $path;
     }
     $shared = array_filter($stamps, fn (array $paths) => count($paths) > 1);
 
@@ -89,11 +89,11 @@ it('names every migration with a make:migration timestamp, and no two share one'
 });
 
 it('puts every new migration after the newest released one', function () {
-    $released = array_keys(releasedMigrations());
-    $newest = max(array_map('migrationStamp', $released));
+    $released = array_keys(mtReleasedMigrations());
+    $newest = max(array_map('mtMigrationStamp', $released));
     $early = [];
-    foreach (array_keys(allMigrations()) as $path) {
-        if (! in_array($path, $released, true) && migrationStamp($path) <= $newest) {
+    foreach (array_keys(mtAllMigrations()) as $path) {
+        if (! in_array($path, $released, true) && mtMigrationStamp($path) <= $newest) {
             $early[] = $path;
         }
     }
@@ -103,7 +103,7 @@ it('puts every new migration after the newest released one', function () {
 
 it('creates a table before any migration points a foreign key at it', function () {
     $createdIn = [];
-    foreach (array_keys(allMigrations()) as $path) {
+    foreach (array_keys(mtAllMigrations()) as $path) {
         preg_match_all("/Schema::create\(\s*'([a-z0-9_]+)'/", (string) file_get_contents(dirname(__DIR__, 3).'/'.$path), $m);
         foreach ($m[1] as $table) {
             $createdIn[$table] ??= $path;
@@ -111,7 +111,7 @@ it('creates a table before any migration points a foreign key at it', function (
     }
 
     $wrong = [];
-    foreach (array_keys(allMigrations()) as $path) {
+    foreach (array_keys(mtAllMigrations()) as $path) {
         $source = (string) file_get_contents(dirname(__DIR__, 3).'/'.$path);
         if (preg_match('/->constrained\(\s*\)/', $source) === 1) {
             $wrong[] = "{$path}: constrained() without a table; name the table so the order can be checked";
@@ -121,7 +121,7 @@ it('creates a table before any migration points a foreign key at it', function (
             $target = $createdIn[$table] ?? null;
             if ($target === null) {
                 $wrong[] = "{$path} -> {$table}: no migration creates it";
-            } elseif ($target !== $path && migrationStamp($target) >= migrationStamp($path)) {
+            } elseif ($target !== $path && mtMigrationStamp($target) >= mtMigrationStamp($path)) {
                 $wrong[] = "{$path} -> {$table}: created later, in {$target}";
             }
         }
@@ -138,7 +138,7 @@ const MIGRATION_CLASSES_OPEN = ['Modules\\Core\\Policies\\AddSettingToVersions']
 
 it('builds the schema with the schema and query builders, never with the application\'s classes', function () {
     $found = [];
-    foreach (array_keys(allMigrations()) as $path) {
+    foreach (array_keys(mtAllMigrations()) as $path) {
         foreach (token_get_all((string) file_get_contents(dirname(__DIR__, 3).'/'.$path)) as $token) {
             if (is_array($token) && in_array($token[0], [T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED], true)
                 && preg_match('/^\\\\?(Modules|App)\\\\|Eloquent\\\\Model$/', $token[1]) === 1

@@ -20,12 +20,14 @@ use Modules\Register\Occupancy\Withdrawals;
  */
 class WithdrawController extends Controller
 {
+    public function __construct(private readonly Moves $moves, private readonly Withdrawals $withdrawals) {}
+
     /** The occupancy, and its final account if one is still open, go together. */
     public function occupancy(WithdrawRequest $request, int $occupancy): RedirectResponse
     {
         $reason = $request->reason();
 
-        $withdrawn = app(Moves::class)->withdrawStay($occupancy, $reason);
+        $withdrawn = $this->moves->withdrawStay($occupancy, $reason);
 
         return redirect()->route('register.lots.show', $withdrawn->household->lot_id)
             ->with('status', "{$withdrawn->contact->name} in {$withdrawn->household->label} is withdrawn.");
@@ -81,7 +83,7 @@ class WithdrawController extends Controller
     {
         $reason = $request->reason();
 
-        $withdrawn = app(Withdrawals::class)->withdrawHousehold($household, $reason);
+        $withdrawn = $this->withdrawals->withdrawHousehold($household, $reason);
 
         return redirect()->route('register.lots.show', $withdrawn->lot_id)->with('status', "Household {$withdrawn->label} is withdrawn.");
     }
@@ -91,7 +93,7 @@ class WithdrawController extends Controller
     {
         $reason = $request->reason();
 
-        $withdrawn = app(Withdrawals::class)->withdrawLot($lot, $reason);
+        $withdrawn = $this->withdrawals->withdrawLot($lot, $reason);
 
         return redirect()->route('register.overview')->with('status', "Lot {$withdrawn->lot_no} is withdrawn.");
     }
