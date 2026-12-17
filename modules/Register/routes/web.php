@@ -44,6 +44,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/me/homes/{occupancy}/move-out', [SelfMoveOutController::class, 'form'])->whereNumber('occupancy')->name('register.me.move-out');
     Route::post('/me/homes/{occupancy}/move-out', [SelfMoveOutController::class, 'store'])->whereNumber('occupancy')->name('register.me.move-out.store');
 
+    // The help beside the role on the move-in form, asked again as the role or date changes. It tells nothing
+    // about a person, so it needs no ability.
+    Route::get('/register/role-help', [OccupancyController::class, 'roleHelp'])->name('register.role-help');
+
     // The overview sends someone who may not see the register to their own lot or their details.
     Route::get('/register', [OverviewController::class, 'index'])->name('register.overview');
     // A lot's page: whoever sees the register, or someone who lives on, sits for or owns the lot (see-lot).

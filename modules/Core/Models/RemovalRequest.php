@@ -5,6 +5,7 @@ namespace Modules\Core\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
+use Modules\Core\CoreServiceProvider;
 use Modules\Core\Models\Concerns\RecordsAudit;
 
 /**
@@ -39,7 +40,7 @@ class RemovalRequest extends Model
 
     protected $table = 'removal_requests';
 
-    protected string $auditModule = 'core';
+    protected string $auditModule = CoreServiceProvider::KEY;
 
     /** Typed text that may be about the person: kept in their slots, so it is wiped with them. */
     protected array $auditPersonal = ['bills_note', 'withdrawal_reason'];

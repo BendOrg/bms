@@ -2,7 +2,9 @@
 
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicyVersion;
+use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleRegistry;
+use Modules\Core\Pages\PageSlots;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -102,4 +104,17 @@ it('My details shows no work-hours notice or wording while off', function () {
         ->assertDontSee('Work-hours roles')
         ->assertDontSee('owes work hours')
         ->assertDontSee('owe work hours');
+});
+
+it('asks the modules again for the role help on the move-in form, and answers while work hours is off (#130)', function () {
+    [, , $household] = rwwhoOffLot();
+    rwwhoWorkHoursOff();
+    app(ModuleRegistry::class)->define(new ModuleDefinition('madeup', 'Made-up module', 'For tests.', []));
+    app(PageSlots::class)->add('register.move-in.role', 'madeup', 'workhours::register.role-help',
+        fn (array $c) => ['text' => "made-up help for {$c['role']} on {$c['movedIn']->toDateString()}"]);
+
+    $this->get("/register/households/{$household->id}/move-in")->assertOk()
+        ->assertSee('hx-get="/register/role-help"', false)->assertSee('made-up help for tenant');
+    $this->get('/register/role-help?role=family&moved_in=2026-03-01')->assertOk()
+        ->assertSee('id="role-help"', false)->assertSee('made-up help for family on 2026-03-01');
 });

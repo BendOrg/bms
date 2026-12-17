@@ -14,6 +14,7 @@ use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Occupancy\Agencies;
+use Modules\Register\RegisterServiceProvider;
 
 /** What the register holds about a person: where they live, what they own, whom they care for, which groups they convene. */
 class RegisterPersonalData extends BasePersonalData
@@ -21,12 +22,12 @@ class RegisterPersonalData extends BasePersonalData
     /** Tables that record who withdrew a row. */
     private const WITHDRAWABLE = [
         'groups', 'group_memberships', 'lots', 'lot_owners', 'households', 'occupancies',
-        'electricity_agreements', 'final_accounts', 'carer_links', 'household_agents', 'currency_choices', 'policy_signatures',
+        'electricity_agreements', 'final_accounts', 'carer_links', 'household_agents', 'policy_signatures',
     ];
 
     public function module(): string
     {
-        return 'register';
+        return RegisterServiceProvider::KEY;
     }
 
     public function references(): array

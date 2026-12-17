@@ -12,7 +12,7 @@
     </x-fact>
 
     {{-- Other modules' facts about the household (Work hours: this period's hours). --}}
-    @pageSlot('register.lot.household', ['lot' => $lot, 'household' => $household])
+    @pageSlot('register.lot.household', ['lot' => \Modules\Register\Api\RegisterReader::lotOf($lot), 'household' => \Modules\Register\Api\RegisterReader::householdOf($household)])
 
     @foreach ($card->owed as $entry)
         <x-fact :label="$entry['policy']->title">

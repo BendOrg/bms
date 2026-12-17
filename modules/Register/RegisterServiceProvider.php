@@ -13,25 +13,27 @@ use Modules\Core\Access\LeavingUserPages;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Console\NightlyJobs;
 use Modules\Core\Contacts\CarerLinks;
+use Modules\Core\CoreServiceProvider;
 use Modules\Core\Events\ContactWithdrawn;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleServiceProvider;
 use Modules\Core\Pages\Menu;
 use Modules\Core\Pages\MenuItem;
+use Modules\Core\Pages\PersonPages;
 use Modules\Core\Privacy\PersonalData;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Register\Access\RegisterAbilities;
 use Modules\Register\Api\GroupWithdrawalChecks;
+use Modules\Register\Api\MoveInChecks;
 use Modules\Register\Console\Leavers;
 use Modules\Register\Contacts\GroupMemberships;
 use Modules\Register\Contacts\LeaveGroupsOnWithdrawal;
 use Modules\Register\Contacts\RegisterCarerLinks;
 use Modules\Register\Database\Factories\CarerStates;
-use Modules\Register\Http\Controllers\StayController;
 use Modules\Register\Http\Middleware\WelcomeFirst;
 use Modules\Register\Models\OwnerChange;
-use Modules\Register\Occupancy\MoveInChecks;
+use Modules\Register\Occupancy\OwnStays;
 use Modules\Register\Occupancy\WhoLivesWhere;
 use Modules\Register\Pages\LoginPanelComposer;
 use Modules\Register\Privacy\RegisterPersonalData;
@@ -91,7 +93,7 @@ class RegisterServiceProvider extends ModuleServiceProvider
         return [
             new SettingDefinition(
                 key: 'core.leaving_user_months',
-                module: 'core',
+                module: CoreServiceProvider::KEY,
                 policy: 'bms-application',
                 label: 'Months a leaving user can still sign in',
                 kind: 'number',
@@ -100,7 +102,7 @@ class RegisterServiceProvider extends ModuleServiceProvider
             ),
             new SettingDefinition(
                 key: 'core.groups_not_leaving',
-                module: 'core',
+                module: CoreServiceProvider::KEY,
                 policy: 'bms-application',
                 label: 'Access groups whose members never count as having left',
                 kind: 'text',
@@ -109,7 +111,7 @@ class RegisterServiceProvider extends ModuleServiceProvider
             ),
             new SettingDefinition(
                 key: Leavers::GRACE,
-                module: 'core',
+                module: CoreServiceProvider::KEY,
                 policy: 'bms-application',
                 label: 'Days of grace before someone counts as having left',
                 kind: 'number',
@@ -117,13 +119,13 @@ class RegisterServiceProvider extends ModuleServiceProvider
                 check: self::checked(Leavers::graceDays(...)),
             ),
             new SettingDefinition(
-                key: StayController::SETTING,
+                key: OwnStays::SETTING,
                 module: self::KEY,
                 policy: 'bms-application',
                 label: 'Months ahead a resident may record their own stay',
                 kind: 'number',
                 help: 'On My details a resident can record that they are visiting or house-sitting at another house, until about a date. That date may be at most this many whole months ahead. A longer stay goes to whoever keeps the register.',
-                check: self::checked(StayController::maxMonths(...)),
+                check: self::checked(OwnStays::maxMonths(...)),
             ),
         ];
     }
@@ -135,7 +137,7 @@ class RegisterServiceProvider extends ModuleServiceProvider
             'core.leaving_user_months' => '3',
             'core.groups_not_leaving' => StarterGroups::AUDITORS.','.StarterGroups::BOOKKEEPERS,
             Leavers::GRACE => '14',
-            StayController::SETTING => '6',
+            OwnStays::SETTING => '6',
         ];
     }
 
@@ -171,6 +173,10 @@ class RegisterServiceProvider extends ModuleServiceProvider
         }
 
         $this->menu($this->app->make(Menu::class));
+        // Core's pages link to a person's own page and a contact's page without naming the register (#131).
+        $pages = $this->app->make(PersonPages::class);
+        $pages->ownPageIs(fn () => route('register.me', [], false));
+        $pages->contactPageIs(fn (int $id) => route('register.contacts.show', $id, false));
         // The log-in panel's facts come from a view composer, not from the view (#220).
         View::composer('register::contacts._login', LoginPanelComposer::class);
 

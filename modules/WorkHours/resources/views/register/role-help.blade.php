@@ -1,2 +1,2 @@
-{{-- The (i) help beside the role on the register's move-in form (slot register.move-in.role), and the answer when the form asks again. --}}
-<span id="role-help" @class(['text-sm', 'text-bend-soft' => ! $missing, 'text-danger' => $missing])>(i) {{ $text }}</span>
+{{-- Slot register.move-in.role: the (i) help beside the role on the register's move-in form. --}}
+<span class="text-sm text-bend-soft">(i) {{ $text }}</span>

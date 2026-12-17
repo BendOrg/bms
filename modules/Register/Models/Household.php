@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Support\BendDate;
 use Modules\Register\Database\Factories\HouseholdFactory;
+use Modules\Register\RegisterServiceProvider;
 use Modules\Register\Signatures\PolicySignatures;
 
 class Household extends Model
@@ -18,7 +19,7 @@ class Household extends Model
 
     protected $table = 'households';
 
-    protected string $auditModule = 'register';
+    protected string $auditModule = RegisterServiceProvider::KEY;
 
     /** Typed text, kept in slots of nobody (auditPersonOwner() is null), never hashed in clear (#165, #166). */
     protected array $auditPersonal = ['label', 'withdrawal_reason'];

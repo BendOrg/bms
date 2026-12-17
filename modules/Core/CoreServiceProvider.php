@@ -56,6 +56,7 @@ use Modules\Core\Pages\LayoutComposer;
 use Modules\Core\Pages\Menu;
 use Modules\Core\Pages\MenuItem;
 use Modules\Core\Pages\PageSlots;
+use Modules\Core\Pages\PersonPages;
 use Modules\Core\Pages\StopPages;
 use Modules\Core\Pages\TwoStepComposer;
 use Modules\Core\Policies\PolicyDefinition;
@@ -112,6 +113,7 @@ class CoreServiceProvider extends ModuleServiceProvider
         $this->app->singleton(PageSlots::class);
         $this->app->singleton(Menu::class);
         $this->app->singleton(StopPages::class);
+        $this->app->singleton(PersonPages::class);
         $this->app->singleton(LeavingUserPages::class);
         $this->app->singleton(DemoSeeders::class);
         // Nobody looks after anybody until a module that keeps carer links binds its own (Register does).

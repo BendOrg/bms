@@ -7,7 +7,7 @@
             <p>Setting it up takes a few minutes, and you get recovery codes in case you lose your phone.</p>
             <div><x-button :href="route('core.me.two-step', [], false)">Set up two-step log-in</x-button></div>
         @else
-            <p>On since @dateLong($twoStep->confirmed_at->timezone('Australia/Sydney'))</p>
+            <p>On since @dateLong(\Modules\Core\Support\BendDate::local($twoStep->confirmed_at))</p>
             <p>{{ $twoStep->codesLeft() }} recovery codes left</p>
             <p>If you lose your phone, ask a system admin to reset it.</p>
             <form method="POST" action="{{ route('core.me.two-step.renew', [], false) }}" class="flex flex-wrap items-end gap-2">

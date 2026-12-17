@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use LogicException;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
+use Modules\WorkHours\WorkHoursServiceProvider;
 
 /**
  * A work-hours period marked billed, with the totals invoiced (#202). Never changed; withdrawn with a reason.
@@ -18,7 +19,7 @@ class PeriodBill extends Model
 
     protected $table = 'wh_period_bills';
 
-    protected string $auditModule = 'workhours';
+    protected string $auditModule = WorkHoursServiceProvider::KEY;
 
     /** Typed text, kept in slots of nobody (auditPersonOwner() is null), never hashed in clear (#165, #166). */
     protected array $auditPersonal = ['withdrawal_reason'];

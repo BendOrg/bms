@@ -53,7 +53,7 @@
                     <option value="{{ $role }}" @selected(($input['role'] ?? '') === $role)>{{ $roleLabel }}</option>
                 @endforeach
             </x-field>
-            @pageSlot('register.owner-move-in.roles', ['roles' => array_keys($roles), 'movedIn' => $input['moved_in'] ?? $today])
+            @pageSlot('register.owner-move-in.roles', ['roles' => array_keys($roles), 'movedIn' => $movedInDay])
 
             <div class="flex flex-wrap gap-2">
                 <x-field label="Moving-in date" type="date" name="moved_in" required :value="$input['moved_in'] ?? $today" :max="$latest" :error="null" :old="false" />

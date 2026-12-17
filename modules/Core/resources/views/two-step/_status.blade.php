@@ -1,10 +1,11 @@
-{{-- The state of a contact's two-step log-in, with the reset form for a system admin. Needs $contact;
+{{-- The state of a contact's two-step log-in, with the reset form for a system admin. Needs $contact, and
+     $resetAction, the address the page that includes it takes the reset at (#131);
      TwoStepComposer adds $twoStep, $reasons, $required and $mayReset. --}}
 <div class="flex flex-col gap-1">
     @if ($twoStep === null)
         <p>Two-step log-in: not set up</p>
     @else
-        <p>Two-step log-in: on since @dateLong($twoStep->confirmed_at->timezone('Australia/Sydney')), {{ $twoStep->codesLeft() }} recovery codes left</p>
+        <p>Two-step log-in: on since @dateLong(\Modules\Core\Support\BendDate::local($twoStep->confirmed_at)), {{ $twoStep->codesLeft() }} recovery codes left</p>
     @endif
     @if ($reasons !== [])
         <p class="text-bend-soft">Required because of: {{ collect($reasons)->map(fn ($r) => $r->label)->implode(', ') }}</p>
@@ -12,7 +13,7 @@
         <p class="text-bend-soft">Required: system admin</p>
     @endif
     @if ($mayReset)
-        <form method="POST" action="{{ route('register.contacts.two-step.reset', $contact, false) }}" class="flex items-end gap-1" hx-post="{{ route('register.contacts.two-step.reset', $contact, false) }}" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML"
+        <form method="POST" action="{{ $resetAction }}" class="flex items-end gap-1" hx-post="{{ $resetAction }}" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML"
             hx-confirm="Reset {{ $contact->name }}'s two-step log-in? They must set it up again." hx-disabled-elt="find button">
             @csrf
             <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for resetting {{ $contact->name }}'s two-step log-in" :error="null" :old="false" />

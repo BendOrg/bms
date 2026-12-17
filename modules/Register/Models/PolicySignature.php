@@ -10,6 +10,7 @@ use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Register\Database\Factories\PolicySignatureFactory;
+use Modules\Register\RegisterServiceProvider;
 
 /**
  * One signature of one version of a policy. Never edited: a signature entered by mistake is withdrawn
@@ -21,7 +22,7 @@ class PolicySignature extends Model
 
     protected $table = 'policy_signatures';
 
-    protected string $auditModule = 'register';
+    protected string $auditModule = RegisterServiceProvider::KEY;
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
     protected array $auditPersonal = ['withdrawal_reason'];

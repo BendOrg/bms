@@ -23,7 +23,7 @@ class LeavingUserLimits
         $user = $request->user();
 
         if ($user instanceof Contact && $user->isLeavingUser() && ! $this->pages->allows($request->method(), $request->route()?->uri())) {
-            abort(403, 'A leaving user sees only their own details and work hours.');
+            abort(403, 'A leaving user sees only the few pages kept open to them, such as their own details.');
         }
 
         return $next($request);

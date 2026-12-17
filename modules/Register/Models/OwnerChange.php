@@ -10,6 +10,7 @@ use LogicException;
 use Modules\Core\Models\Concerns\AuditsChanges;
 use Modules\Core\Models\Contact;
 use Modules\Core\Support\BendDate;
+use Modules\Register\RegisterServiceProvider;
 
 /**
  * One thing an owner did to the tenancies on their lot, or a resident recorded for themselves (a move-out,
@@ -40,7 +41,7 @@ class OwnerChange extends Model
 
     protected $table = 'owner_changes';
 
-    protected string $auditModule = 'register';
+    protected string $auditModule = RegisterServiceProvider::KEY;
 
     /** Text columns that go into the trail as they are: codes and names of things, each reviewed in AuditColumnsDeclaredTest (#166). */
     protected array $auditSafe = ['kind'];

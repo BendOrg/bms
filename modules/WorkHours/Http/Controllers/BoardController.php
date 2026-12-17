@@ -30,11 +30,13 @@ use Modules\WorkHours\Tasks\TaskStatus;
  */
 class BoardController extends Controller
 {
+    public function __construct(private readonly Groups $groups) {}
+
     public function index(Request $request): View
     {
         $user = $request->user();
 
-        $groups = app(Groups::class)->current();
+        $groups = $this->groups->current();
         $projects = ProjectLists::open($groups, withTasks: false);
 
         $toCheck = $this->jobs(JobState::Claimed)
@@ -171,13 +173,13 @@ class BoardController extends Controller
     private function where(string $raw): array
     {
         if (preg_match('/^group:(\d+)$/', $raw, $m)) {
-            $group = Group::query()->whereNull('withdrawn_at')->find((int) $m[1]);
+            $group = $this->groups->find((int) $m[1]);
             if ($group !== null) {
                 return [$group, null];
             }
         } elseif (preg_match('/^project:(\d+)$/', $raw, $m)) {
             $project = Project::query()->with('group')->whereNull('completed_at')->whereNull('withdrawn_at')->find((int) $m[1]);
-            if ($project !== null && $project->group->withdrawn_at === null) {
+            if ($project !== null && $project->group instanceof Group && Groups::isCurrent($project->group)) {
                 return [$project->group, $project];
             }
         }

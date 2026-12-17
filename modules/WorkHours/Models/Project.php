@@ -10,6 +10,7 @@ use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Register\Models\Group;
 use Modules\WorkHours\Database\Factories\ProjectFactory;
+use Modules\WorkHours\WorkHoursServiceProvider;
 
 class Project extends Model
 {
@@ -17,7 +18,7 @@ class Project extends Model
 
     protected $table = 'wh_projects';
 
-    protected string $auditModule = 'workhours';
+    protected string $auditModule = WorkHoursServiceProvider::KEY;
 
     /** Typed text, kept in slots of nobody (auditPersonOwner() is null), never hashed in clear (#165, #166). */
     protected array $auditPersonal = ['withdrawal_reason'];

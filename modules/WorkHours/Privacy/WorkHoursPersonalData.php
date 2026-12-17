@@ -13,17 +13,18 @@ use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\PeriodBillLine;
 use Modules\WorkHours\Models\WhPeriod;
+use Modules\WorkHours\WorkHoursServiceProvider;
 use RuntimeException;
 
 /** What work hours holds about a person: their entries and sheets, jobs they took, and the files that go with them. */
 class WorkHoursPersonalData extends BasePersonalData
 {
-    /** Tables that record who withdrew a row. */
-    private const WITHDRAWABLE = ['wh_projects', 'wh_tasks', 'wh_paper_sheets', 'wh_entries', 'wh_exemptions', 'wh_board_jobs', 'wh_period_bills'];
+    /** Tables that record who withdrew a row; currency_choices keeps the name it had in the register (#130). */
+    private const WITHDRAWABLE = ['wh_projects', 'wh_tasks', 'wh_paper_sheets', 'wh_entries', 'wh_exemptions', 'wh_board_jobs', 'wh_period_bills', 'currency_choices'];
 
     public function module(): string
     {
-        return 'workhours';
+        return WorkHoursServiceProvider::KEY;
     }
 
     public function references(): array

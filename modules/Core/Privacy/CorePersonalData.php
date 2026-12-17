@@ -2,6 +2,7 @@
 
 namespace Modules\Core\Privacy;
 
+use Modules\Core\CoreServiceProvider;
 use Modules\Core\Logins\LastSystemAdmin;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
@@ -10,7 +11,7 @@ class CorePersonalData extends BasePersonalData
 {
     public function module(): string
     {
-        return 'core';
+        return CoreServiceProvider::KEY;
     }
 
     public function references(): array

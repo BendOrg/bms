@@ -7,15 +7,17 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
-use Modules\Register\Models\Group;
+use Modules\Register\Api\Groups;
 use Modules\WorkHours\Models\Project;
 
 class ProjectController extends Controller
 {
+    public function __construct(private readonly Groups $groups) {}
+
     public function store(Request $request): RedirectResponse
     {
-        $group = Group::query()->find($request->integer('group_id'));
-        if ($group === null || $group->withdrawn_at !== null) {
+        $group = $this->groups->find($request->integer('group_id'));
+        if ($group === null) {
             throw ValidationException::withMessages(['group_id' => 'Pick one of the groups.']);
         }
         Gate::authorize('manage-group-tasks', $group);

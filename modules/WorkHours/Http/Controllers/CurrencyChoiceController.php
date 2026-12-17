@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
-use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Support\BendDate;
 use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Models\CurrencyChoice;
@@ -67,7 +66,7 @@ class CurrencyChoiceController extends Controller
             return $choice;
         }, 3);
 
-        $name = CurrencyChoice::label($choice->currency, self::alternativeName());
+        $name = CurrencyChoice::label($choice->currency, CurrencyChoice::alternativeName());
         $person = Contact::query()->find($owner->contactId)?->name;
 
         return redirect()->route('register.lots.show', $owner->lotId)
@@ -92,15 +91,5 @@ class CurrencyChoiceController extends Controller
         }, 3);
 
         return redirect()->route('register.lots.show', $withdrawn->lotId())->with('status', 'The currency choice is withdrawn.');
-    }
-
-    /** The alternative currency's name today, or null when the policy setting is missing. */
-    public static function alternativeName(): ?string
-    {
-        try {
-            return trim(setting('wh.alt_currency_name', BendDate::now())) ?: null;
-        } catch (MissingPolicySetting) {
-            return null;
-        }
     }
 }

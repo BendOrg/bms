@@ -47,10 +47,16 @@ final class BendDate
         return $day;
     }
 
+    /** The moment at Bend, to show or to read its day: a stored timestamp, say. */
+    public static function local(\DateTimeInterface $moment): CarbonImmutable
+    {
+        return CarbonImmutable::instance($moment)->setTimezone(self::TIMEZONE);
+    }
+
     /** The day (Y-m-d) a moment falls on at Bend. */
     public static function dayOf(\DateTimeInterface $moment): string
     {
-        return CarbonImmutable::instance($moment)->setTimezone(self::TIMEZONE)->toDateString();
+        return self::local($moment)->toDateString();
     }
 
     /** Stops when the app's time zone is not Bend's. */
