@@ -1,0 +1,4 @@
+# Released migrations removed by a ruling. Each stays in released-migrations.sha256, which only grows,
+# but its file is gone. Add a line only for a ruling recorded in docs/decisions.md: the path, two spaces,
+# the issue. Production never ran these.
+modules/Core/database/migrations/2026_12_16_000100_take_over_older_schema.php  #323

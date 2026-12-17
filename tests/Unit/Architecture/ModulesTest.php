@@ -148,7 +148,7 @@ function layersTableArguments(string $file): array
 
 /**
  * Names in strings that break the layers today, as "file -> text". Migrations are left out: they are frozen once
- * released, and Core's take-over migration builds every older table.
+ * released.
  */
 const STRING_NAME_EXCEPTIONS = [];
 
