@@ -59,12 +59,12 @@ it('shows owners, residents per household and the agreement on each row', functi
 
 it('does not list people who moved out or owners who sold', function () {
     overviewUser('admin-team');
-    [$lot, $household, $person] = overviewLot('7', 'Leaver', 'Seller');
+    [$lot, $household, $person] = overviewLot('7', 'Outmover', 'Seller');
     // Straight to the tables: audited models refuse bulk writes (#169).
     DB::table((new Occupancy)->getTable())->update(['moved_out' => '2026-01-01']);
     DB::table((new LotOwner)->getTable())->update(['owned_to' => '2026-01-01']);
 
-    $this->get('/register')->assertOk()->assertDontSee('Leaver')->assertDontSee('Seller');
+    $this->get('/register')->assertOk()->assertDontSee('Outmover')->assertDontSee('Seller');
 });
 
 it('searches by resident last name and returns only that lot', function () {
