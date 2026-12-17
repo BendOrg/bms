@@ -72,7 +72,7 @@ class PeriodController extends Controller
             'lines' => $lines,
             'hours' => Hours::sum(array_map(fn ($line) => Hours::fromFloat($line->hours), $lines))->toFloat(),
             'amount' => Money::sum(array_map(fn ($line) => Money::fromFloat($line->amount), $lines))->toFloat(),
-            'bill' => $billed->current($period)?->load('lines', 'billedBy'),
+            'billed' => $billed->figures($period, fn (): array => $lines),
             'mayBill' => Gate::allows('bill-wh-periods'),
             'ended' => CarbonImmutable::now()->startOfDay() > $period->end,
         ]);

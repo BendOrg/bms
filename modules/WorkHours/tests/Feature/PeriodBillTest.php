@@ -231,3 +231,15 @@ it('answers a second mark that slips past the check with a clear message, not an
     // site it is the other click's own, committed mark.
     expect(PeriodBillLine::query()->count())->toBe(0);
 });
+
+it('does not flag a billed period as changed when only the payer\'s name changed (#331)', function () {
+    pbRegister();
+    pbBill();
+    $olive = Contact::query()->where('first_name', 'Olive')->sole();
+    $olive->last_name = 'Newname';
+    $olive->save();
+
+    $this->actingAs(pbTreasurer())->get('/work-hours/periods/2026-07-01/shortfall')->assertOk()
+        ->assertSee('Olive Newname')
+        ->assertDontSee('The figures have changed since the period was billed');
+});

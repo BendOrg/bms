@@ -30,6 +30,19 @@ class BilledPeriods
     }
 
     /**
+     * The period's current billing mark beside its live figures, or null when it is not billed (#202).
+     * The lines are worked out only for a billed period.
+     *
+     * @param  callable(): list<ShortfallLine>  $lines
+     */
+    public function figures(Period $period, callable $lines): ?BilledFigures
+    {
+        $bill = $this->current($period);
+
+        return $bill === null ? null : BilledFigures::compare($bill->load('lines', 'billedBy'), $lines());
+    }
+
+    /**
      * Marks an ended period billed, storing its shortfall lines as they are now.
      *
      * @param  list<ShortfallLine>  $lines
