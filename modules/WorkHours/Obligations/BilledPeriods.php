@@ -3,6 +3,7 @@
 namespace Modules\WorkHours\Obligations;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
@@ -12,6 +13,7 @@ use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PeriodBill;
 use Modules\WorkHours\Models\PeriodBillLine;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Models\WhPeriod;
 use Modules\WorkHours\Reports\PeriodEntries;
 
 /**
@@ -41,37 +43,54 @@ class BilledPeriods
             throw ValidationException::withMessages(['bill' => 'This period has not ended yet, so it cannot be marked billed.']);
         }
 
-        return DB::transaction(function () use ($by, $period, $lines) {
-            // Lock the period's marks, so two clicks cannot both mark it.
-            if (PeriodBill::query()->current()->where('period_start', $period->key())->lockForUpdate()->exists()) {
-                throw ValidationException::withMessages(['bill' => 'This period is already marked billed.']);
-            }
+        try {
+            return DB::transaction(fn (): PeriodBill => $this->store($by, $period, $lines), 3);
+        } catch (UniqueConstraintViolationException) {
+            // Another click marked it between the check and the insert; the key on the current mark
+            // (current_period_start) stopped the second (#330).
+            throw $this->alreadyBilled();
+        }
+    }
 
-            $bill = new PeriodBill;
-            $bill->period_start = $period->start->toDateString();
-            $bill->period_end = $period->end->toDateString();
-            $bill->hours = Hours::sum(array_map(fn (ShortfallLine $l): Hours => Hours::fromFloat($l->hours), $lines))->toFloat();
-            $bill->amount = Money::sum(array_map(fn (ShortfallLine $l): Money => Money::fromFloat($l->amount), $lines))->toFloat();
-            $bill->billed_by = $by->id;
-            $bill->save();
+    /** @param  list<ShortfallLine>  $lines */
+    private function store(Contact $by, Period $period, array $lines): PeriodBill
+    {
+        // Lock the minted period's row, so two clicks wait for each other here; the unique key on
+        // the current mark catches what this cannot (a period with no row) (#330).
+        WhPeriod::query()->where('starts_on', $period->key())->lockForUpdate()->first();
+        if (PeriodBill::query()->current()->where('period_start', $period->key())->lockForUpdate()->exists()) {
+            throw $this->alreadyBilled();
+        }
 
-            foreach (array_values($lines) as $i => $line) {
-                $row = new PeriodBillLine;
-                $row->period_bill_id = $bill->id;
-                $row->line_no = $i + 1;
-                $row->payer = $line->payer;
-                // Who receives the bill now, kept with it: the ticks move on later (#191).
-                $row->payer_contact_id = $line->payerContactId;
-                $row->lot_no = $line->lotNo;
-                $row->hours = $line->hours;
-                $row->amount = $line->amount;
-                $row->description = $line->description;
-                $row->currency = $line->currency;
-                $row->save();
-            }
+        $bill = new PeriodBill;
+        $bill->period_start = $period->start->toDateString();
+        $bill->period_end = $period->end->toDateString();
+        $bill->hours = Hours::sum(array_map(fn (ShortfallLine $l): Hours => Hours::fromFloat($l->hours), $lines))->toFloat();
+        $bill->amount = Money::sum(array_map(fn (ShortfallLine $l): Money => Money::fromFloat($l->amount), $lines))->toFloat();
+        $bill->billed_by = $by->id;
+        $bill->save();
 
-            return $bill;
-        });
+        foreach (array_values($lines) as $i => $line) {
+            $row = new PeriodBillLine;
+            $row->period_bill_id = $bill->id;
+            $row->line_no = $i + 1;
+            $row->payer = $line->payer;
+            // Who receives the bill now, kept with it: the ticks move on later (#191).
+            $row->payer_contact_id = $line->payerContactId;
+            $row->lot_no = $line->lotNo;
+            $row->hours = $line->hours;
+            $row->amount = $line->amount;
+            $row->description = $line->description;
+            $row->currency = $line->currency;
+            $row->save();
+        }
+
+        return $bill;
+    }
+
+    private function alreadyBilled(): ValidationException
+    {
+        return ValidationException::withMessages(['bill' => 'This period is already marked billed.']);
     }
 
     /** The billed period that $date falls in, or null. */

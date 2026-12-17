@@ -1,6 +1,8 @@
 <?php
 
 use Carbon\CarbonImmutable;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -184,4 +186,48 @@ it('refuses to change the recipient stamped on a billed line (#191)', function (
 
     $line->payer_contact_id = Contact::factory()->create()->id;
     expect(fn () => $line->save())->toThrow(LogicException::class);
+});
+
+it('keeps one current mark per period in the database, and lets a withdrawn period be marked again (#330)', function () {
+    pbRegister();
+    $first = pbBill();
+
+    $second = new PeriodBill;
+    $second->period_start = '2026-07-01';
+    $second->period_end = '2026-12-31';
+    $second->hours = 0;
+    $second->amount = 0;
+    $second->billed_by = $first->billed_by;
+    expect(fn () => DB::transaction(fn () => $second->save()))->toThrow(UniqueConstraintViolationException::class);
+
+    $first->withdraw('Invoices entered again');
+    $again = pbBill();
+
+    expect($again->id)->not->toBe($first->id)
+        ->and(PeriodBill::query()->where('period_start', '2026-07-01')->count())->toBe(2);
+});
+
+it('answers a second mark that slips past the check with a clear message, not an error page (#330)', function () {
+    pbRegister();
+    $treasurer = pbTreasurer();
+    // Another click marks the period between this one's check and its insert.
+    $raced = false;
+    PeriodBill::creating(function (PeriodBill $bill) use (&$raced) {
+        if (! $raced) {
+            $raced = true;
+            $other = new PeriodBill;
+            $other->period_start = $bill->period_start;
+            $other->period_end = $bill->period_end;
+            $other->hours = 0;
+            $other->amount = 0;
+            $other->billed_by = $bill->billed_by;
+            $other->save();
+        }
+    });
+
+    $this->actingAs($treasurer)->post('/work-hours/periods/2026-07-01/bill')
+        ->assertSessionHasErrors(['bill' => 'This period is already marked billed.']);
+    // The raced mark is undone with this one here, as both run in the test's transaction; on the
+    // site it is the other click's own, committed mark.
+    expect(PeriodBillLine::query()->count())->toBe(0);
 });
