@@ -22,6 +22,7 @@ use Modules\Core\Pages\MenuItem;
 use Modules\Core\Privacy\PersonalData;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Register\Access\RegisterAbilities;
+use Modules\Register\Api\GroupWithdrawalChecks;
 use Modules\Register\Console\Leavers;
 use Modules\Register\Contacts\GroupMemberships;
 use Modules\Register\Contacts\LeaveGroupsOnWithdrawal;
@@ -58,6 +59,7 @@ class RegisterServiceProvider extends ModuleServiceProvider
         $this->app->singleton(CarerLinks::class, RegisterCarerLinks::class);
         // What other modules need before someone moves in; they add their checks in their providers.
         $this->app->singleton(MoveInChecks::class);
+        $this->app->singleton(GroupWithdrawalChecks::class);
     }
 
     protected function abilities(AbilityRegistry $abilities): void

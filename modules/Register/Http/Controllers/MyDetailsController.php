@@ -43,8 +43,7 @@ class MyDetailsController extends Controller
         $today = BendDate::now();
 
         $homes = Occupancy::current()->where('contact_id', $person->id)
-            ->where('moved_in', '<=', $today->toDateString())
-            ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today->toDateString()))
+            ->livingOn($today->toDateString())
             ->with('household.lot')->orderBy('moved_in')->orderBy('id')->get()
             ->map(fn (Occupancy $o) => ['occupancy' => $o]);
 
@@ -101,7 +100,7 @@ class MyDetailsController extends Controller
     private function stayHouseholds(Contact $person, CarbonInterface $today): Collection
     {
         $own = Occupancy::current()->where('contact_id', $person->id)
-            ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today->toDateString()))
+            ->notEndedBy($today->toDateString())
             ->pluck('household_id');
 
         return Household::current()->whereNotIn('id', $own)->with('lot')->get()

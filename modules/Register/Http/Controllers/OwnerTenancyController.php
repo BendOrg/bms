@@ -15,7 +15,9 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Register\Http\Middleware\LotOwnerControls;
+use Modules\Register\Http\Requests\MoveInRules;
 use Modules\Register\Http\Requests\MoveOutRules;
+use Modules\Register\Http\Requests\StayEndRules;
 use Modules\Register\Http\Requests\WithdrawRequest;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\HouseholdAgent;
@@ -89,7 +91,7 @@ class OwnerTenancyController extends Controller
         $owner = $this->owner();
         $latest = $this->moves->latestMoveIn();
         // An owner records stays from the day they became owner on: earlier ones are the officers' (#183).
-        $since = $this->owners->ownershipOf($owner, $lot)?->owned_from ?? abort(403);
+        $since = $this->owners->ownerSince($owner, $lot) ?? abort(403);
 
         $known = $this->lookup->findByEmail($email);
         if ($known === false) {
@@ -97,9 +99,7 @@ class OwnerTenancyController extends Controller
         }
         $validator = Validator::make($request->all(), [
             'household_id' => $households->count() === 1 ? ['nullable'] : ['required', 'integer', Rule::in($households->pluck('id')->all())],
-            'role' => ['required', Rule::in(self::OWNER_ROLES)],
-            'moved_in' => ['required', 'date_format:Y-m-d', "after_or_equal:{$since->toDateString()}", "before_or_equal:{$latest}"],
-            'expected_until' => ['nullable', 'required_if:role,visitor,house_sitter', 'date_format:Y-m-d', 'after_or_equal:moved_in'],
+            ...MoveInRules::rules(self::OWNER_ROLES, $latest, $since),
             // A listed agency's id; Moves checks it is on the list.
             'household_agency' => ['nullable', 'string', 'max:20'],
             ...($known === null ? [
@@ -111,17 +111,9 @@ class OwnerTenancyController extends Controller
             'household_id.required' => 'Choose the household.',
             'household_id.integer' => 'Choose the household.',
             'household_id.in' => 'Choose the household.',
-            'role.required' => 'Choose how they will live here.',
-            'role.in' => 'Choose how they will live here.',
             'first_name.required' => 'Give a first name.',
             'last_name.required' => 'Give a last name.',
-            'moved_in.required' => 'Give the moving-in date as year-month-day.',
-            'moved_in.date_format' => 'Give the moving-in date as year-month-day.',
-            'moved_in.before_or_equal' => 'The moving-in date can be at most a year from today ('.$latest.').',
-            'moved_in.after_or_equal' => 'The moving-in date cannot be before you became owner of this lot ('.$since->format('j M Y').'). Ask whoever keeps the register to record an earlier move.',
-            'expected_until.required_if' => 'A visitor or house-sitter needs an expected end date.',
-            'expected_until.date_format' => 'Give the date as year-month-day.',
-            'expected_until.after_or_equal' => 'The expected end cannot be before the moving-in date.',
+            ...MoveInRules::messages($latest, $since),
         ]);
         $household = $households->count() === 1 ? $households->first()
             : $households->firstWhere('id', (int) ($validator->errors()->has('household_id') ? 0 : $request->input('household_id')));
@@ -148,7 +140,9 @@ class OwnerTenancyController extends Controller
 
         try {
             $occupancy = DB::transaction(function () use ($email, $lot, $owner, $household, $moveIn, $data) {
-                // Two owners posting the same new email at once: the second waits here, then finds the first's contact.
+                // The lot is locked first, so a double click waits here and then finds the contact the first
+                // request added: a lock on contacts with the email locks nothing while there are none (#193).
+                Lot::query()->lockForUpdate()->findOrFail($lot->id);
                 Contact::query()->where('email', $email)->lockForUpdate()->get();
                 $person = $this->lookup->findByEmail($email);
                 if ($person === false || ($person !== null && $this->lookup->refused($person, $lot, $household))) {
@@ -196,23 +190,43 @@ class OwnerTenancyController extends Controller
     public function moveOutForm(Lot $lot, int $occupancy): View
     {
         $stay = $this->leavingStay($lot, $occupancy);
+        $since = $this->owners->ownerSince($this->owner(), $lot) ?? abort(403);
 
-        return view('register::owner.move-out', ['lot' => $lot, 'occupancy' => $stay, 'today' => $this->moves->today()]);
+        return view('register::owner.move-out', ['lot' => $lot, 'occupancy' => $stay, 'today' => $this->moves->today(), 'since' => $since->toDateString()]);
     }
 
     public function moveOut(Request $request, Lot $lot, int $occupancy): RedirectResponse
     {
         $stay = $this->leavingStay($lot, $occupancy);
 
-        $data = MoveOutRules::validate($request, $stay, $this->moves->today());
-
         $owner = $this->owner();
+        // An owner ends a stay no earlier than the day they became owner (#183).
+        $since = $this->owners->ownerSince($owner, $lot) ?? abort(403);
+        $data = MoveOutRules::validate($request, $stay, $this->moves->today(), false, $since);
+
         DB::transaction(function () use ($stay, $data, $lot, $owner) {
             [$fresh] = $this->moves->moveOut($stay->id, $data['moved_out'], $data['notes'] ?? null);
             OwnerChange::record($lot, $owner, 'moved_out', $fresh, $stay->contact);
         }, 3);
 
         return redirect()->route('register.lots.show', $lot->id)->with('status', "{$stay->contact->name} has moved out.");
+    }
+
+    /** A stay on the lot that has not ended gets a new expected end, from today on, logged (#325). */
+    public function expectedUntil(Request $request, Lot $lot, int $occupancy): RedirectResponse
+    {
+        $stay = $this->lotStay($lot, $occupancy);
+        abort_unless($stay->moved_out === null && $stay->isStay(), 404);
+        $data = StayEndRules::validate($request, $stay, $this->moves->today());
+
+        $owner = $this->owner();
+        DB::transaction(function () use ($stay, $data, $lot, $owner) {
+            $fresh = $this->moves->changeExpectedEnd($stay->id, $data['expected_until']);
+            OwnerChange::record($lot, $owner, 'stay_end', $fresh, $stay->contact, $stay->household);
+        }, 3);
+
+        return redirect()->route('register.lots.show', $lot->id)
+            ->with('status', 'The stay is now expected to end on '.date('j M Y', strtotime($data['expected_until'])).'.');
     }
 
     /**

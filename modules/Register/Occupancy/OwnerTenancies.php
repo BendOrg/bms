@@ -2,6 +2,8 @@
 
 namespace Modules\Register\Occupancy;
 
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
@@ -19,6 +21,14 @@ class OwnerTenancies
     public function ownershipOf(Contact $c, Lot $lot): ?LotOwner
     {
         return $this->owningToday($lot)->where('contact_id', $c->id)->orderBy('id')->first();
+    }
+
+    /** The day the person's ownership of the lot running today began, or null when they do not own it today. */
+    public function ownerSince(Contact $c, Lot $lot): ?CarbonImmutable
+    {
+        $from = $this->ownershipOf($c, $lot)?->getAttribute('owned_from');
+
+        return $from instanceof CarbonInterface ? $from->toImmutable() : null;
     }
 
     /**
@@ -75,7 +85,7 @@ class OwnerTenancies
 
         return LotOwner::current()->where('lot_id', $lotId)->where('contact_id', $c->id)
             ->when($o->moved_out !== null, fn ($q) => $q->where('owned_from', '<', $o->moved_out->toDateString()))
-            ->where(fn ($q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $movedIn))
+            ->notEndedBy($movedIn)
             ->exists();
     }
 
@@ -101,7 +111,7 @@ class OwnerTenancies
         $movedOut = $o->moved_out?->toDateString();
 
         return $ownerships->contains(fn (LotOwner $l) => ($movedOut === null || $l->owned_from->toDateString() < $movedOut)
-            && ($l->owned_to === null || $l->owned_to->toDateString() > $movedIn));
+            && $l->hasNotEndedBy($movedIn));
     }
 
     /**

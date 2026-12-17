@@ -1,14 +1,19 @@
 <?php
 
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\CarerLink;
+use Modules\Register\Models\Group;
+use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\PolicySignature;
+use Modules\Register\Occupancy\Moves;
 use Modules\Register\Signatures\PolicySignatures;
 use Modules\WorkHours\Models\CurrencyChoice;
 use Tests\Support\PolicyFixture;
@@ -125,4 +130,83 @@ it('locks the ownership before checking a currency choice, and refuses the secon
     ilLockedFirst(ilQueries(fn () => $post()->assertSessionHasNoErrors()), 'lot_owners', 'currency_choices');
     $post()->assertSessionHasErrors('effective_from');
     expect(CurrencyChoice::count())->toBe(1);
+});
+
+it("locks the lot before checking its owners, so a lot's first owner is not added twice", function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create(['details_confirmed_at' => now()]));
+    $lot = Lot::factory()->create();
+    $owner = Contact::factory()->create();
+    $post = fn () => $this->post("/register/lots/{$lot->id}/owners", ['mode' => 'add', 'owner_kind' => 'existing', 'contact_id' => $owner->id, 'owned_from' => '2027-01-01']);
+
+    ilLockedFirst(ilQueries(fn () => $post()->assertSessionHasNoErrors()), 'lots', 'lot_owners');
+    $post()->assertSessionHasErrors(['owner_kind' => 'They are already an owner of this lot.']);
+    expect(LotOwner::query()->where('lot_id', $lot->id)->count())->toBe(1);
+});
+
+it('locks the group before checking the convenor, and adds one convenor membership', function () {
+    $this->actingAs(Contact::factory()->inGroup('finance-team')->create(['details_confirmed_at' => now()]));
+    $group = Group::factory()->create();
+    $person = Contact::factory()->create();
+    $post = fn () => $this->post("/register/groups/{$group->id}/convenors", ['contact_id' => $person->id]);
+
+    ilLockedFirst(ilQueries(fn () => $post()->assertSessionHasNoErrors()), 'groups', 'group_memberships');
+    $post()->assertSessionHasNoErrors();
+    expect(GroupMembership::current()->where('group_id', $group->id)->where('contact_id', $person->id)->count())->toBe(1);
+});
+
+it('keeps the names of current groups side by side unique in the database, top-level ones too', function () {
+    $first = Group::factory()->create(['name' => 'Garden', 'parent_id' => null]);
+    expect(fn () => Group::factory()->create(['name' => 'Garden', 'parent_id' => null]))->toThrow(UniqueConstraintViolationException::class);
+
+    // Within another group the name is free, and a withdrawn group frees it.
+    Group::factory()->create(['name' => 'Garden', 'parent_id' => Group::factory()->create(['name' => 'Land'])->id]);
+    $first->withdraw('Typed twice');
+    Group::factory()->create(['name' => 'Garden', 'parent_id' => null]);
+    expect(Group::current()->where('name', 'Garden')->count())->toBe(2);
+});
+
+it('answers a name taken at the same moment with the ordinary message', function () {
+    $this->actingAs(Contact::factory()->inGroup('finance-team')->create(['details_confirmed_at' => now()]));
+    $kind = array_key_first(Group::KINDS);
+    // The other request's group is added between this request's check and its insert.
+    Group::creating(function (Group $g) use ($kind) {
+        if ($g->name === 'Bees' && ! Group::query()->where('name', 'Bees')->exists()) {
+            DB::table('groups')->insert(['kind' => $kind, 'name' => 'Bees', 'created_at' => now(), 'updated_at' => now()]);
+        }
+    });
+
+    $this->post('/register/groups', ['name' => 'Bees', 'kind' => $kind])
+        ->assertSessionHasErrors(['name' => 'Another current group there already has that name.']);
+});
+
+it('reads the household again under its lock, so a withdrawn one takes nobody in', function () {
+    PolicyFixture::set('work-contributions', ['wh.roles_owing' => 'owner,tenant,family'], '2016-01-01');
+    $household = Household::factory()->create(['lot_id' => Lot::factory()->create()->id]);
+    $stale = Household::query()->findOrFail($household->id);
+    $household->withdraw('Added by mistake');
+
+    expect(fn () => app(Moves::class)->moveIn($stale, ['contact_id' => Contact::factory()->create()->id, 'role' => 'tenant', 'moved_in' => '2027-01-10'], false))
+        ->toThrow(ModelNotFoundException::class);
+    expect(Occupancy::count())->toBe(0);
+});
+
+it('locks the person moving in before checking their stays elsewhere', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create(['details_confirmed_at' => now()]));
+    PolicyFixture::set('work-contributions', ['wh.roles_owing' => 'owner,tenant,family'], '2016-01-01');
+    $household = Household::factory()->create(['lot_id' => Lot::factory()->create()->id]);
+    $person = Contact::factory()->create();
+
+    $sql = ilQueries(fn () => $this->post("/register/households/{$household->id}/move-in", ['contact_id' => $person->id, 'role' => 'tenant', 'moved_in' => '2027-01-10'])->assertSessionHasNoErrors());
+    ilLockedFirst($sql, 'contacts', 'occupancies');
+});
+
+it('locks the lot before an owner adds a new person by email', function () {
+    $owner = Contact::factory()->inGroup('residents')->create(['details_confirmed_at' => now()]);
+    $lot = Lot::factory()->create();
+    Household::factory()->create(['lot_id' => $lot->id]);
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $owner->id, 'owned_from' => '2020-01-01']);
+    PolicyFixture::set('work-contributions', ['wh.roles_owing' => 'owner,tenant,family'], '2016-01-01');
+
+    $sql = ilQueries(fn () => $this->actingAs($owner)->post("/my-lots/{$lot->id}/tenants", ['email' => 'new@example.test', 'first_name' => 'New', 'last_name' => 'Person', 'role' => 'tenant', 'moved_in' => '2027-01-15'])->assertRedirect());
+    ilLockedFirst($sql, 'lots', 'contacts');
 });

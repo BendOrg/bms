@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
+use Modules\Register\Api\GroupWithdrawalChecks;
 use Modules\Register\Database\Factories\GroupFactory;
 
 class Group extends Model
@@ -32,7 +33,7 @@ class Group extends Model
     protected array $auditPersonal = ['withdrawal_reason'];
 
     /** Text columns that go into the trail as they are: codes and names of things, each reviewed in AuditColumnsDeclaredTest (#166). */
-    protected array $auditSafe = ['name'];
+    protected array $auditSafe = ['name', 'current_name_key'];
 
     protected static function newFactory(): GroupFactory
     {
@@ -75,6 +76,9 @@ class Group extends Model
     public function makeConvenor(Contact $person): void
     {
         DB::transaction(function () use ($person) {
+            // The group is locked first: the person's memberships may be none, and a lock on none would
+            // let two requests both add a convenor's membership (#193).
+            self::current()->lockForUpdate()->findOrFail($this->id);
             $held = GroupMembership::current()->where('group_id', $this->id)->where('contact_id', $person->id)->lockForUpdate()->get();
             if ($held->contains(fn (GroupMembership $m) => $m->group_role === 'convenor')) {
                 return;
@@ -90,6 +94,7 @@ class Group extends Model
     public function standDownConvenor(Contact $person): void
     {
         DB::transaction(function () use ($person) {
+            self::current()->lockForUpdate()->findOrFail($this->id);
             $held = GroupMembership::current()->where('group_id', $this->id)->where('contact_id', $person->id)
                 ->where('group_role', 'convenor')->lockForUpdate()->get();
             if ($held->isEmpty()) {
@@ -104,7 +109,7 @@ class Group extends Model
 
     /**
      * Withdraws the group with a reason, and its memberships with it. Refused while a group within it is
-     * still current: withdraw that first.
+     * still current, or while another module still has something open under it (GroupWithdrawalChecks, #326).
      */
     public function withdrawWithMembers(string $reason): void
     {
@@ -112,6 +117,9 @@ class Group extends Model
             $fresh = self::current()->lockForUpdate()->findOrFail($this->id);
             if ($fresh->children()->exists()) {
                 throw ValidationException::withMessages(['reason' => 'Groups within this one are still current. Withdraw them first.']);
+            }
+            if (($problem = app(GroupWithdrawalChecks::class)->problemWith($fresh)) !== null) {
+                throw ValidationException::withMessages(['reason' => $problem]);
             }
             foreach (GroupMembership::current()->where('group_id', $this->id)->lockForUpdate()->get() as $membership) {
                 $membership->withdraw('The group was withdrawn');

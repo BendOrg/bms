@@ -2,7 +2,7 @@
 @section('title', 'Changes by owners and residents')
 @section('content')
     <x-page-heading>Changes by owners and residents</x-page-heading>
-    <x-help class="mb-4">What owners and residents have recorded themselves. Look each one over and press Checked.</x-help>
+    <x-help class="mb-4">What owners and residents have recorded themselves. Look each one over and press Checked. A stay someone recorded for themselves opens no lot page until it is confirmed; if it is wrong, withdraw it on the lot page instead.</x-help>
     @if (session('status'))
         <x-flash>{{ session('status') }}</x-flash>
     @endif
@@ -28,7 +28,7 @@
                             @else
                                 <form method="POST" action="{{ route('register.owner-changes.checked', $change->id, false) }}">
                                     @csrf
-                                    <x-button size="sm" variant="secondary">Checked</x-button>
+                                    <x-button size="sm" variant="secondary">{{ $change->confirmsStay() && $change->occupancy?->withdrawn_at === null ? 'Confirm the stay' : 'Checked' }}</x-button>
                                 </form>
                             @endif
                         </td>

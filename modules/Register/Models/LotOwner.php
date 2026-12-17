@@ -87,8 +87,18 @@ class LotOwner extends Model
      */
     public function scopeOwningOn(Builder $query, string $day): void
     {
-        $query->where('owned_from', '<=', $day)
-            ->where(fn (Builder $q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $day));
+        $query->where('owned_from', '<=', $day)->notEndedBy($day);
+    }
+
+    /**
+     * Ownerships that have not ended by the day (owned_to is the first day no longer owner): owning then,
+     * or due to start later. hasNotEndedBy() is the same rule for one row.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeNotEndedBy(Builder $query, string $day): void
+    {
+        $query->where(fn (Builder $q) => $q->whereNull($this->qualifyColumn('owned_to'))->orWhere($this->qualifyColumn('owned_to'), '>', $day));
     }
 
     /**
@@ -98,8 +108,7 @@ class LotOwner extends Model
      */
     public function scopeOwningBetween(Builder $query, string $from, string $to): void
     {
-        $query->where('owned_from', '<=', $to)
-            ->where(fn (Builder $q) => $q->whereNull('owned_to')->orWhere('owned_to', '>', $from));
+        $query->where('owned_from', '<=', $to)->notEndedBy($from);
     }
 
     /** owningOn() for one row. */

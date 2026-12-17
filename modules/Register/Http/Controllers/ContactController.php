@@ -265,9 +265,8 @@ class ContactController extends Controller
 
         // Withdrawing is for mistakes (typed twice), not for people who have lived or owned here.
         $today = BendDate::todayString();
-        $notEnded = fn ($column) => fn ($q) => $q->whereNull($column)->orWhere($column, '>', $today);
-        $lives = Occupancy::current()->where('contact_id', $contact->id)->where($notEnded('moved_out'))->exists();
-        $owns = LotOwner::current()->where('contact_id', $contact->id)->where($notEnded('owned_to'))->exists();
+        $lives = Occupancy::current()->where('contact_id', $contact->id)->notEndedBy($today)->exists();
+        $owns = LotOwner::current()->where('contact_id', $contact->id)->notEndedBy($today)->exists();
         if ($lives || $owns) {
             throw ValidationException::withMessages(['reason' => 'Move them out or end the ownership first.']);
         }

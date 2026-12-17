@@ -142,8 +142,7 @@ class Occupancy extends Model
         return self::current()
             ->whereIn('contact_id', collect($contactIds)->all())
             ->homes()
-            ->where('moved_in', '<=', $today)
-            ->where(fn ($q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $today))
+            ->livingOn($today)
             ->whereHas('household', fn ($q) => $q->current())
             ->with('household.lot')->orderBy('moved_in')->orderBy('id')->get()
             ->groupBy('contact_id')
@@ -226,8 +225,29 @@ class Occupancy extends Model
      */
     public function scopeLivingBetween(Builder $query, string $from, string $to): void
     {
-        $query->where('moved_in', '<=', $to)
-            ->where(fn (Builder $q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $from));
+        $query->where('moved_in', '<=', $to)->notEndedBy($from);
+    }
+
+    /**
+     * Occupancies that run on the day: moved in by then and not yet moved out. The expected end of a stay
+     * plays no part; countingOn() is the rule for what a stay grants.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeLivingOn(Builder $query, string $day): void
+    {
+        $query->livingBetween($day, $day);
+    }
+
+    /**
+     * Occupancies not moved out by the day (moved_out is the first day no longer there): running then,
+     * or due to begin later.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeNotEndedBy(Builder $query, string $day): void
+    {
+        $query->where(fn (Builder $q) => $q->whereNull($this->qualifyColumn('moved_out'))->orWhere($this->qualifyColumn('moved_out'), '>', $day));
     }
 
     /**
@@ -239,8 +259,7 @@ class Occupancy extends Model
      */
     public function scopeCountingOn(Builder $query, string $day): void
     {
-        $query->where('moved_in', '<=', $day)
-            ->where(fn (Builder $q) => $q->whereNull('moved_out')->orWhere('moved_out', '>', $day))
+        $query->livingOn($day)
             ->where(fn (Builder $q) => $q->whereNull('expected_until')->orWhere('expected_until', '>=', $day)
                 ->orWhereNotIn('role', self::STAY_WITH_END));
     }

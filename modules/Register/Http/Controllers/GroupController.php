@@ -3,6 +3,8 @@
 namespace Modules\Register\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Closure;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +23,8 @@ use Modules\Register\Models\GroupMembership;
  */
 class GroupController extends Controller
 {
+    private const NAME_TAKEN = 'Another current group there already has that name.';
+
     public function index(): View
     {
         return view('register::groups.index', [
@@ -42,7 +46,7 @@ class GroupController extends Controller
             'kind.in' => 'Say whether it is a focus group, a team or a committee.',
         ]);
 
-        $group = DB::transaction(function () use ($data) {
+        $group = $this->keepingNamesUnique(fn () => DB::transaction(function () use ($data) {
             $parentId = isset($data['parent_id']) ? (int) $data['parent_id'] : null;
             if ($parentId !== null && ! Group::current()->whereNull('parent_id')->whereKey($parentId)->lockForUpdate()->exists()) {
                 throw ValidationException::withMessages(['parent_id' => 'Choose a current group from the list, or none.']);
@@ -56,7 +60,7 @@ class GroupController extends Controller
             $group->save();
 
             return $group;
-        }, 3);
+        }, 3));
 
         return redirect()->route('register.groups.show', $group->id)->with('status', "{$group->name} is added.");
     }
@@ -79,14 +83,14 @@ class GroupController extends Controller
     {
         $data = $request->validate(['name' => ['required', 'string', 'max:150']], ['name.required' => 'Give the group a name.']);
 
-        $group = DB::transaction(function () use ($communityGroup, $data) {
+        $group = $this->keepingNamesUnique(fn () => DB::transaction(function () use ($communityGroup, $data) {
             $group = Group::current()->lockForUpdate()->findOrFail($communityGroup);
             // An instance save, so the audit entry keeps the old and the new name.
             $group->name = $this->uniqueName($data['name'], $group->parent_id, $group->id);
             $group->save();
 
             return $group;
-        }, 3);
+        }, 3));
 
         return redirect()->route('register.groups.show', $group->id)->with('status', "The group is now called {$group->name}.");
     }
@@ -123,6 +127,24 @@ class GroupController extends Controller
         return redirect()->route('register.groups.show', $group->id)->with('status', "{$person->name} no longer convenes {$group->name}, and stays a member.");
     }
 
+    /**
+     * Runs the save. Two requests at once can both pass uniqueName(), as a top-level group has no parent
+     * row to lock; the unique key on the groups table then refuses the second, with the same message (#193).
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $save
+     * @return T
+     */
+    private function keepingNamesUnique(Closure $save): mixed
+    {
+        try {
+            return $save();
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['name' => self::NAME_TAKEN]);
+        }
+    }
+
     /** The trimmed name, refused when another current group beside it already has it. */
     private function uniqueName(string $name, ?int $parentId, ?int $ignore): string
     {
@@ -134,7 +156,7 @@ class GroupController extends Controller
             ->when($parentId === null, fn ($q) => $q->whereNull('parent_id'), fn ($q) => $q->where('parent_id', $parentId))
             ->when($ignore !== null, fn ($q) => $q->whereKeyNot($ignore))->exists();
         if ($taken) {
-            throw ValidationException::withMessages(['name' => 'Another current group there already has that name.']);
+            throw ValidationException::withMessages(['name' => self::NAME_TAKEN]);
         }
 
         return $name;
