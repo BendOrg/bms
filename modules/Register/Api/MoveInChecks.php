@@ -1,6 +1,6 @@
 <?php
 
-namespace Modules\Register\Occupancy;
+namespace Modules\Register\Api;
 
 use Carbon\CarbonInterface;
 use Closure;
@@ -18,9 +18,13 @@ class MoveInChecks
     /** @var list<array{module: string, check: Closure(CarbonInterface): ?string}> */
     private array $checks = [];
 
-    /** @param  Closure(CarbonInterface): ?string  $check  gets the Bend local moving-in day */
+    /**
+     * @param  string  $module  the key of a defined module, as its provider's KEY: a typo throws here (#137)
+     * @param  Closure(CarbonInterface): ?string  $check  gets the Bend local moving-in day
+     */
     public function add(string $module, Closure $check): void
     {
+        $this->modules->mustHave($module, 'A move-in check');
         $this->checks[] = ['module' => $module, 'check' => $check];
     }
 

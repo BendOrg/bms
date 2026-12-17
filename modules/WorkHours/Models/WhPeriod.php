@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
 use Modules\Core\Models\Concerns\AuditsChanges;
 use Modules\Core\Models\PolicyVersion;
+use Modules\WorkHours\WorkHoursServiceProvider;
 
 /**
  * A minted work-hours period and the policy version it runs under. Never changed or withdrawn.
@@ -17,7 +18,7 @@ class WhPeriod extends Model
 
     protected $table = 'wh_periods';
 
-    protected string $auditModule = 'workhours';
+    protected string $auditModule = WorkHoursServiceProvider::KEY;
 
     protected static function booted(): void
     {

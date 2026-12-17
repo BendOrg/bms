@@ -371,6 +371,8 @@ class OwnerTenancyController extends Controller
             'roles' => Occupancy::roleChoices(self::OWNER_ROLES),
             'agencies' => $this->agencies->list(),
             'settingError' => $settingError,
+            // The Bend local day the help beside the roles follows (page slot register.owner-move-in.roles).
+            'movedInDay' => $this->moves->day($movedIn),
             'today' => $this->moves->today(),
             'latest' => $this->moves->latestMoveIn(),
         ]);

@@ -8,7 +8,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -18,9 +17,11 @@ use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Privacy\Removals;
 use Modules\Core\Support\BendDate;
 use Modules\Register\Contacts\GroupMemberships;
+use Modules\Register\Contacts\OwnDetails;
 use Modules\Register\Models\Group;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
+use Modules\Register\Occupancy\OwnStays;
 use Modules\Register\Occupancy\WhoLivesWhere;
 
 /**
@@ -38,7 +39,7 @@ class MyDetailsController extends Controller
         $isSelf = $person->id === $viewer->id;
         // Without edit-my-details (the auditor, a log-in in no group) the details are shown without a form,
         // and nobody is welcomed. A leaving user keeps the form, as their own page.
-        $readOnly = self::readOnly($viewer);
+        $readOnly = OwnDetails::readOnly($viewer);
         $welcome = ! $readOnly && $isSelf && $person->details_confirmed_at === null && $person->carers()->isEmpty() && ! $request->has('person');
         $today = BendDate::now();
 
@@ -53,8 +54,8 @@ class MyDetailsController extends Controller
             'readOnly' => $readOnly,
             'emailEditable' => $this->emailEditable($person),
             'email' => $person->email,
-            'stays' => $isSelf ? $homes->filter(fn ($h) => in_array($h['occupancy']->role, StayController::ROLES, true) && $h['occupancy']->expected_until !== null)->pluck('occupancy') : collect(),
-            'stayRoles' => Occupancy::roleChoices(StayController::ROLES),
+            'stays' => $isSelf ? $homes->filter(fn ($h) => in_array($h['occupancy']->role, OwnStays::ROLES, true) && $h['occupancy']->expected_until !== null)->pluck('occupancy') : collect(),
+            'stayRoles' => Occupancy::roleChoices(OwnStays::ROLES),
             'stayHouseholds' => $isSelf ? $this->stayHouseholds($person, $today) : collect(),
             'homes' => $homes,
             'homeText' => $this->homeText($person),
@@ -72,7 +73,7 @@ class MyDetailsController extends Controller
 
     public function update(Request $request): RedirectResponse
     {
-        abort_if(self::readOnly($request->user()), 403, 'You can read your details but not change them.');
+        abort_if(OwnDetails::readOnly($request->user()), 403, 'You can read your details but not change them.');
         $person = $this->target($request);
         $this->save($request, $person);
 
@@ -84,7 +85,7 @@ class MyDetailsController extends Controller
     /** Saving the welcome: the details are checked, so the screen does not come back. */
     public function confirm(Request $request): RedirectResponse
     {
-        abort_if(self::readOnly($request->user()), 403, 'You can read your details but not change them.');
+        abort_if(OwnDetails::readOnly($request->user()), 403, 'You can read your details but not change them.');
         $person = $this->own($request);
 
         DB::transaction(function () use ($request, $person) {
@@ -213,15 +214,6 @@ class MyDetailsController extends Controller
                 GroupMemberships::sync($person, $groupIds);
             }
         });
-    }
-
-    /**
-     * Whether My details are only shown, not changed: the user lacks edit-my-details. A leaving user keeps
-     * the form and the welcome, which LeavingUserLimits allows them, as former residents always could.
-     */
-    public static function readOnly(Contact $viewer): bool
-    {
-        return ! $viewer->isLeavingUser() && Gate::forUser($viewer)->denies('edit-my-details');
     }
 
     /** The email is a field here only for someone without a log-in; a log-in's email moves on /me/email. */

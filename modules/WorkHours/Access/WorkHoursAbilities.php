@@ -12,35 +12,36 @@ use Modules\Register\Models\Group;
 use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
+use Modules\WorkHours\WorkHoursServiceProvider;
 
 class WorkHoursAbilities
 {
     public static function register(AbilityRegistry $registry): void
     {
         $registry->add(
-            new AbilityDefinition('record-own-hours', 'workhours', 'Record my own hours', 'Record hours one worked, and withdraw one\'s own entries while their date can still be recorded.', true, selfService: true),
-            new AbilityDefinition('record-for-others', 'workhours', 'Record hours for others', 'Record hours that someone else worked.', true),
-            new AbilityDefinition('add-task', 'workhours', 'Add tasks', 'Add a task to a group\'s project, for its convenors to approve.', true, selfService: true),
-            new AbilityDefinition('use-board', 'workhours', 'Use the job board', 'Post, take, give back and claim jobs on the job board.', true, selfService: true),
-            new AbilityDefinition('manage-any-group-tasks', 'workhours', 'Manage every group\'s tasks', 'Approve, decline and close tasks, and run projects and board jobs, for any group.', true),
-            new AbilityDefinition('manage-convened-group-tasks', 'workhours', 'Manage tasks of groups one convenes', 'Approve, decline and close tasks, and run projects and board jobs, for a group one convenes.', true, selfService: true),
-            new AbilityDefinition('review-tasks', 'workhours', 'Decline late tasks', 'Decline a task even after its hours can no longer be recorded.', true),
-            new AbilityDefinition('receive-task-review-emails', 'workhours', 'Get emails about tasks with no convenor', 'Get the email about a new task when its group has no other convenor to ask.', false),
-            new AbilityDefinition('check-convenor-board-jobs', 'workhours', 'Check convenors\' board jobs', 'Check a board job that a convenor of its own group did.', true),
-            new AbilityDefinition('view-any-board-photo', 'workhours', 'See every board photo', 'See the photo sent with any claimed board job.', false),
-            new AbilityDefinition('view-wh-periods', 'workhours', 'See hours periods', 'See each period\'s hours, the shortfall list and possible doubles.', false),
-            new AbilityDefinition('bill-wh-periods', 'workhours', 'Mark periods billed', 'Mark an ended period billed once its invoices are entered, which stores the shortfall list and stops its figures changing, and withdraw that mark.', true, requires: ['view-wh-periods']),
-            new AbilityDefinition('keep-doubles', 'workhours', 'Keep possible doubles', 'Mark possible double entries as looked at and kept.', true, requires: ['view-wh-periods']),
-            new AbilityDefinition('view-wh-reports', 'workhours', 'See GM reports', 'See the work-hours reports for the general meeting.', false),
-            new AbilityDefinition('view-exemptions', 'workhours', 'See exemptions', 'See who is exempt from work hours, and why.', false),
-            new AbilityDefinition('manage-exemptions', 'workhours', 'Manage exemptions', 'Add and withdraw exemptions from work hours.', true, requires: ['view-exemptions']),
-            new AbilityDefinition('manage-paper-sheets', 'workhours', 'Enter paper sheets', 'Enter, check and withdraw handed-in paper sheets, and print anyone\'s sheet.', true),
-            new AbilityDefinition('withdraw-any-entry', 'workhours', 'Withdraw any entry', 'Withdraw anyone\'s hours entry, whenever it was worked.', true),
-            new AbilityDefinition('manage-group-tasks', 'workhours', 'Manage a group\'s tasks', 'Every group\'s tasks, or those of a current group one convenes.', true, objectRule: true),
-            new AbilityDefinition('withdraw-entry', 'workhours', 'Withdraw an entry', 'Any current entry, or one\'s own online entry while its date can still be recorded.', true, objectRule: true),
-            new AbilityDefinition('check-board-job', 'workhours', 'Check a board job', 'The group\'s managers, never the person who did the job.', true, objectRule: true),
-            new AbilityDefinition('withdraw-board-job', 'workhours', 'Withdraw a board job', 'Its poster, or the group\'s managers.', true, objectRule: true),
-            new AbilityDefinition('view-board-photo', 'workhours', 'See a board photo', 'The group\'s managers, the person who did the job, and whoever sees every photo.', false, objectRule: true),
+            new AbilityDefinition('record-own-hours', WorkHoursServiceProvider::KEY, 'Record my own hours', 'Record hours one worked, and withdraw one\'s own entries while their date can still be recorded.', true, selfService: true),
+            new AbilityDefinition('record-for-others', WorkHoursServiceProvider::KEY, 'Record hours for others', 'Record hours that someone else worked.', true),
+            new AbilityDefinition('add-task', WorkHoursServiceProvider::KEY, 'Add tasks', 'Add a task to a group\'s project, for its convenors to approve.', true, selfService: true),
+            new AbilityDefinition('use-board', WorkHoursServiceProvider::KEY, 'Use the job board', 'Post, take, give back and claim jobs on the job board.', true, selfService: true),
+            new AbilityDefinition('manage-any-group-tasks', WorkHoursServiceProvider::KEY, 'Manage every group\'s tasks', 'Approve, decline and close tasks, and run projects and board jobs, for any group.', true),
+            new AbilityDefinition('manage-convened-group-tasks', WorkHoursServiceProvider::KEY, 'Manage tasks of groups one convenes', 'Approve, decline and close tasks, and run projects and board jobs, for a group one convenes.', true, selfService: true),
+            new AbilityDefinition('review-tasks', WorkHoursServiceProvider::KEY, 'Decline late tasks', 'Decline a task even after its hours can no longer be recorded.', true),
+            new AbilityDefinition('receive-task-review-emails', WorkHoursServiceProvider::KEY, 'Get emails about tasks with no convenor', 'Get the email about a new task when its group has no other convenor to ask.', false),
+            new AbilityDefinition('check-convenor-board-jobs', WorkHoursServiceProvider::KEY, 'Check convenors\' board jobs', 'Check a board job that a convenor of its own group did.', true),
+            new AbilityDefinition('view-any-board-photo', WorkHoursServiceProvider::KEY, 'See every board photo', 'See the photo sent with any claimed board job.', false),
+            new AbilityDefinition('view-wh-periods', WorkHoursServiceProvider::KEY, 'See hours periods', 'See each period\'s hours, the shortfall list and possible doubles.', false),
+            new AbilityDefinition('bill-wh-periods', WorkHoursServiceProvider::KEY, 'Mark periods billed', 'Mark an ended period billed once its invoices are entered, which stores the shortfall list and stops its figures changing, and withdraw that mark.', true, requires: ['view-wh-periods']),
+            new AbilityDefinition('keep-doubles', WorkHoursServiceProvider::KEY, 'Keep possible doubles', 'Mark possible double entries as looked at and kept.', true, requires: ['view-wh-periods']),
+            new AbilityDefinition('view-wh-reports', WorkHoursServiceProvider::KEY, 'See GM reports', 'See the work-hours reports for the general meeting.', false),
+            new AbilityDefinition('view-exemptions', WorkHoursServiceProvider::KEY, 'See exemptions', 'See who is exempt from work hours, and why.', false),
+            new AbilityDefinition('manage-exemptions', WorkHoursServiceProvider::KEY, 'Manage exemptions', 'Add and withdraw exemptions from work hours.', true, requires: ['view-exemptions']),
+            new AbilityDefinition('manage-paper-sheets', WorkHoursServiceProvider::KEY, 'Enter paper sheets', 'Enter, check and withdraw handed-in paper sheets, and print anyone\'s sheet.', true),
+            new AbilityDefinition('withdraw-any-entry', WorkHoursServiceProvider::KEY, 'Withdraw any entry', 'Withdraw anyone\'s hours entry, whenever it was worked.', true),
+            new AbilityDefinition('manage-group-tasks', WorkHoursServiceProvider::KEY, 'Manage a group\'s tasks', 'Every group\'s tasks, or those of a current group one convenes.', true, objectRule: true),
+            new AbilityDefinition('withdraw-entry', WorkHoursServiceProvider::KEY, 'Withdraw an entry', 'Any current entry, or one\'s own online entry while its date can still be recorded.', true, objectRule: true),
+            new AbilityDefinition('check-board-job', WorkHoursServiceProvider::KEY, 'Check a board job', 'The group\'s managers, never the person who did the job.', true, objectRule: true),
+            new AbilityDefinition('withdraw-board-job', WorkHoursServiceProvider::KEY, 'Withdraw a board job', 'Its poster, or the group\'s managers.', true, objectRule: true),
+            new AbilityDefinition('view-board-photo', WorkHoursServiceProvider::KEY, 'See a board photo', 'The group\'s managers, the person who did the job, and whoever sees every photo.', false, objectRule: true),
         );
 
         // A group's current convenors (the membership role) with manage-convened-group-tasks, and whoever has

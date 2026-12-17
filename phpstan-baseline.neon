@@ -1423,18 +1423,6 @@ parameters:
 			path: modules/WorkHours/Http/Controllers/BoardController.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$withdrawn_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Http/Controllers/BoardController.php
-
-		-
-			message: '#^Method Modules\\WorkHours\\Http\\Controllers\\BoardController\:\:where\(\) should return array\{Modules\\Register\\Models\\Group, Modules\\WorkHours\\Models\\Project\|null\} but returns array\{Illuminate\\Database\\Eloquent\\Model\|null, Modules\\WorkHours\\Models\\Project\}\.$#'
-			identifier: return.type
-			count: 1
-			path: modules/WorkHours/Http/Controllers/BoardController.php
-
-		-
 			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
 			identifier: property.notFound
 			count: 1
@@ -1511,12 +1499,6 @@ parameters:
 			identifier: method.nonObject
 			count: 1
 			path: modules/WorkHours/Http/Controllers/PeriodBillController.php
-
-		-
-			message: '#^Access to an undefined property Modules\\Register\\Models\\Group\:\:\$withdrawn_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Http/Controllers/ProjectController.php
 
 		-
 			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\Project\:\:\$withdrawn_at\.$#'

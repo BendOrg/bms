@@ -5,6 +5,7 @@ namespace Modules\Core\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\CoreServiceProvider;
 use Modules\Core\Models\Concerns\AuditsChanges;
 use Modules\Core\Policies\PolicyDefinition;
 
@@ -21,7 +22,7 @@ class Policy extends Model
 
     public const DOCUMENT = 'document';
 
-    protected string $auditModule = 'core';
+    protected string $auditModule = CoreServiceProvider::KEY;
 
     /** Text columns that go into the trail as they are: codes and names of things, each reviewed in AuditColumnsDeclaredTest (#166). */
     protected array $auditSafe = ['key', 'kind', 'title', 'description', 'signed_by', 'module'];

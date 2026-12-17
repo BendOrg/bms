@@ -11,6 +11,7 @@ use Modules\WorkHours\Obligations\LatestPeriodStart;
 use Modules\WorkHours\Obligations\OrgBilling;
 use Modules\WorkHours\Obligations\OrgPassOn;
 use Modules\WorkHours\Obligations\VacantLotOwners;
+use Modules\WorkHours\WorkHoursServiceProvider;
 
 /**
  * The settings of the Work Contributions Policy that the work-hours module reads. They hold no values:
@@ -23,7 +24,7 @@ final class WorkHoursSettings
      */
     public static function definitions(): array
     {
-        $m = 'workhours';
+        $m = WorkHoursServiceProvider::KEY;
 
         return [
             new SettingDefinition('wh.period_months', $m, 'Months in a work-hours period', 'number',

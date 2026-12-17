@@ -24,7 +24,7 @@
         @endif
 
         @if ($request)
-            <p><b>Request #{{ $request->id }}:</b> {{ $labels[$request->status] ?? $request->status }}. How asked: {{ \Modules\Core\Models\RemovalRequest::HOW[$request->asked_how] ?? $request->asked_how }}, @date($request->asked_at->timezone(config('app.timezone'))).</p>
+            <p><b>Request #{{ $request->id }}:</b> {{ $labels[$request->status] ?? $request->status }}. How asked: {{ \Modules\Core\Models\RemovalRequest::HOW[$request->asked_how] ?? $request->asked_how }}, @date(\Modules\Core\Support\BendDate::local($request->asked_at)).</p>
             <x-form-row>
                 @if ($request->status === 'asked')
                     <form method="POST" action="{{ route('core.removals.prepare', $request->id, false) }}">@csrf<x-button>Prepare</x-button></form>

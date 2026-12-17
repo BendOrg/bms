@@ -9,6 +9,7 @@ use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Database\Factories\ExemptionFactory;
+use Modules\WorkHours\WorkHoursServiceProvider;
 
 class Exemption extends Model
 {
@@ -16,7 +17,7 @@ class Exemption extends Model
 
     protected $table = 'wh_exemptions';
 
-    protected string $auditModule = 'workhours';
+    protected string $auditModule = WorkHoursServiceProvider::KEY;
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
     protected array $auditPersonal = ['withdrawal_reason'];

@@ -12,6 +12,7 @@ use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
 use Modules\Register\Api\GroupWithdrawalChecks;
 use Modules\Register\Database\Factories\GroupFactory;
+use Modules\Register\RegisterServiceProvider;
 
 class Group extends Model
 {
@@ -27,7 +28,7 @@ class Group extends Model
 
     protected $table = 'groups';
 
-    protected string $auditModule = 'register';
+    protected string $auditModule = RegisterServiceProvider::KEY;
 
     /** Typed text, kept in slots of nobody (auditPersonOwner() is null), never hashed in clear (#165, #166). */
     protected array $auditPersonal = ['withdrawal_reason'];

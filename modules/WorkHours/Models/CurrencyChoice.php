@@ -5,8 +5,11 @@ namespace Modules\WorkHours\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Modules\Core\Models\Concerns\RecordsAudit;
+use Modules\Core\Settings\MissingPolicySetting;
+use Modules\Core\Support\BendDate;
 use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Database\Factories\CurrencyChoiceFactory;
+use Modules\WorkHours\WorkHoursServiceProvider;
 
 /**
  * The currency a lot owner pays their work-hour bill in, from a date: Australian dollars, or the
@@ -22,7 +25,7 @@ class CurrencyChoice extends Model
 
     protected $table = 'currency_choices';
 
-    protected string $auditModule = 'register';
+    protected string $auditModule = WorkHoursServiceProvider::KEY;
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
     protected array $auditPersonal = ['notes', 'withdrawal_reason'];
@@ -43,6 +46,16 @@ class CurrencyChoice extends Model
     }
 
     /** The currency's name for people: "Dollars", or the alternative's name from the policy setting. */
+    /** The alternative currency's name today, or null when the policy setting is missing. */
+    public static function alternativeName(): ?string
+    {
+        try {
+            return trim(setting('wh.alt_currency_name', BendDate::now())) ?: null;
+        } catch (MissingPolicySetting) {
+            return null;
+        }
+    }
+
     public static function label(string $currency, ?string $alternativeName): string
     {
         return $currency === 'dollars' ? 'Dollars' : ($alternativeName ?? 'the alternative currency');

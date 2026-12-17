@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 use LogicException;
 use Modules\Core\Audit\AuditTrail;
+use Modules\Core\CoreServiceProvider;
 use Modules\Core\Models\Concerns\AuditsChanges;
 use Modules\Core\Settings\PolicySettings;
 
@@ -24,7 +25,7 @@ class PolicyVersionSetting extends Model
 {
     use AuditsChanges;
 
-    protected string $auditModule = 'core';
+    protected string $auditModule = CoreServiceProvider::KEY;
 
     /** Text columns that go into the trail as they are: codes and names of things, each reviewed in AuditColumnsDeclaredTest (#166). */
     protected array $auditSafe = ['setting_key', 'value'];

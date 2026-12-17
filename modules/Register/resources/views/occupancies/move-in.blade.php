@@ -35,23 +35,19 @@
 
             <div class="flex flex-col gap-1">
                 <x-field label="Living here as" type="select" name="role" full
-                    hx-get="{{ route('wh.role-help', [], false) }}" hx-trigger="change" hx-include="[name='moved_in']" hx-target="#role-help" hx-swap="outerHTML" :error="null">
+                    hx-get="{{ route('register.role-help', [], false) }}" hx-trigger="change" hx-include="[name='moved_in']" hx-target="#role-help" hx-swap="outerHTML" :error="null">
                     @foreach ($roles as $key => $label)
                         <option value="{{ $key }}" @selected($selectedRole === $key)>{{ $label }}</option>
                     @endforeach
                 </x-field>
-                {{-- The help beside the role (Work hours: whether it owes hours); the form asks /register/role-help again on a change. --}}
-                @php($roleHelp = app(\Modules\Core\Pages\PageSlots::class)->render('register.move-in.role', ['role' => $selectedRole, 'movedIn' => old('moved_in')]))
-                @if ($roleHelp->isEmpty())
-                    <span id="role-help"></span>
-                @else
-                    {{ $roleHelp }}
-                @endif
+                {{-- The help beside the role, from the modules (page slot register.move-in.role); asked again on a change.
+                     The setting message above covers a move-in that cannot go ahead, so it is not repeated here. --}}
+                @include('register::occupancies._role-help', ['role' => $selectedRole, 'problem' => null])
             </div>
 
             <div class="flex flex-wrap gap-2">
                 <x-field label="Moving-in date" type="date" name="moved_in" required :value="$today" :max="$latest"
-                    hx-get="{{ route('wh.role-help', [], false) }}" hx-trigger="change" hx-include="[name='role']" hx-target="#role-help" hx-swap="outerHTML" :error="null" />
+                    hx-get="{{ route('register.role-help', [], false) }}" hx-trigger="change" hx-include="[name='role']" hx-target="#role-help" hx-swap="outerHTML" :error="null" />
                 <x-field label="Expected end (needed for a visitor or house-sitter)" type="date" name="expected_until" :error="null" />
             </div>
 

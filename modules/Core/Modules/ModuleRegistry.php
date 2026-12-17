@@ -27,6 +27,15 @@ class ModuleRegistry
         if (isset($this->definitions[$definition->key])) {
             throw new LogicException("The module '{$definition->key}' is already defined.");
         }
+        foreach ($definition->requires as $required) {
+            // A module's provider comes after those of the modules it stands on (bootstrap/providers.php).
+            if (! isset($this->definitions[$required]) || $required === $definition->key) {
+                throw new LogicException("The module '{$definition->key}' requires '{$required}', which is not defined before it.");
+            }
+            if (! $this->definitions[$required]->switchable) {
+                throw new LogicException("The module '{$definition->key}' requires '{$required}', which is always on: leave it out of requires.");
+            }
+        }
         foreach ($this->definitions as $other) {
             if ($other->code() === $definition->code()) {
                 throw new LogicException("The module '{$definition->key}' takes the code '{$definition->code()}' of '{$other->key}'.");

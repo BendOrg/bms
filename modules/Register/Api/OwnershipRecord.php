@@ -18,4 +18,10 @@ final readonly class OwnershipRecord
         public ?CarbonImmutable $to,
         public bool $receivesInvoice,
     ) {}
+
+    /** Whether the ownership still runs on the day (Y-m-d), or has not yet begun. */
+    public function hasNotEndedBy(string $day): bool
+    {
+        return $this->to === null || $this->to->toDateString() >= $day;
+    }
 }

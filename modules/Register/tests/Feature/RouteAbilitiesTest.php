@@ -19,6 +19,7 @@ const REGISTER_ROUTES_CHECKED_IN_THE_ACTION = [
     'POST me/confirm' => 'one\'s own details: MyDetailsController refuses a read-only log-in',
     'GET me/homes/{occupancy}/move-out' => 'move-out-self needs the stay: SelfMoveOutController checks it',
     'POST me/homes/{occupancy}/move-out' => 'move-out-self needs the stay: SelfMoveOutController checks it',
+    'GET register/role-help' => 'the help beside a role on the move-in form tells nothing about a person (#130)',
     'GET register' => 'sends someone who may not see the register to their own lot or their details',
     'GET register/lots/{lot}' => 'see-lot needs the lot: LotController checks it',
     'GET contacts/{contact}' => 'see-person needs the contact: ContactController checks it',

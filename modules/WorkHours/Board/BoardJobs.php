@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Register\Api\Groups;
 use Modules\Register\Models\Group;
 use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Mail\BoardJobClaimed;
@@ -39,6 +40,7 @@ class BoardJobs
         private readonly RecordEntry $record,
         private readonly PolicySettings $settings,
         private readonly BilledPeriods $billed,
+        private readonly Groups $groups,
     ) {}
 
     public function post(Contact $by, Group $g, ?Project $p, string $what, ?string $details, ?float $estHours, ?string $neededBy): BoardJob
@@ -302,7 +304,7 @@ class BoardJobs
      */
     private function generalJobs(Group $g): Project
     {
-        Group::query()->whereKey($g->id)->lockForUpdate()->first(['id']);
+        $this->groups->lock($g);
 
         $project = Project::query()
             ->where('group_id', $g->id)

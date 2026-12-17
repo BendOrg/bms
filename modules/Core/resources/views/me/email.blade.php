@@ -16,7 +16,7 @@
                 @endif
                 <div><x-button>Send the link</x-button></div>
             </form>
-            <p class="text-sm"><a href="{{ route('register.me', [], false) }}">Back to my details</a></p>
+            <p class="text-sm"><a href="{{ app(\Modules\Core\Pages\PersonPages::class)->own() }}">Back to my details</a></p>
         </div>
     </x-card>
 @endsection
