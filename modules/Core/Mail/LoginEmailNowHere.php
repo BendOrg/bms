@@ -11,6 +11,8 @@ class LoginEmailNowHere extends Mailable
 {
     public function __construct(
         public string $name,
+        /** The reason the system admin gave for the change. */
+        public string $reason,
     ) {}
 
     public function envelope(): Envelope

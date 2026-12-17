@@ -573,8 +573,11 @@ it('lets a system admin move a log-in email after the password is set, with a re
     expect($entry->user_id)->toBe($admin->id)
         ->and($entry->after_values['reason'])->toBe('{reason}')
         ->and(DB::table('audit_personal')->where('audit_entry_id', $entry->id)->where('slot', 'reason')->value('value'))->toBe('Asked at the (ip) office');
-    Mail::assertSent(LoginEmailChanged::class, fn ($m) => $m->hasTo('theirs@example.test') && $m->newEmail === 'new@example.test' && $m->byAdmin);
-    Mail::assertSent(LoginEmailNowHere::class, fn ($m) => $m->hasTo('new@example.test'));
+    // Both notices give the admin's reason.
+    Mail::assertSent(LoginEmailChanged::class, fn ($m) => $m->hasTo('theirs@example.test') && $m->newEmail === 'new@example.test'
+        && $m->reason === 'Asked at the {ip} office' && str_contains($m->render(), 'The reason they gave: Asked at the {ip} office'));
+    Mail::assertSent(LoginEmailNowHere::class, fn ($m) => $m->hasTo('new@example.test')
+        && str_contains($m->render(), 'The reason they gave: Asked at the {ip} office'));
     Mail::assertSent(LoginEmailChanged::class, 1);
     Mail::assertSent(LoginEmailNowHere::class, 1);
     Mail::assertNotSent(Invitation::class);
@@ -620,7 +623,8 @@ it('moves an unused invitation with the contact email, at any level, and tells t
         ->assertSessionHasNoErrors();
 
     expect($person->fresh()->email)->toBe('right@example.test');
-    Mail::assertSent(LoginEmailChanged::class, fn ($m) => $m->hasTo('typo@example.test') && $m->newEmail === 'right@example.test');
+    Mail::assertSent(LoginEmailChanged::class, fn ($m) => $m->hasTo('typo@example.test') && $m->newEmail === 'right@example.test'
+        && $m->reason === null && ! str_contains($m->render(), 'The reason they gave'));
 })->with(['finance-team', 'admin-team', 'residents']);
 
 it('lets only a system admin move an unused invitation to another address', function (string $kind) {

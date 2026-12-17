@@ -83,9 +83,9 @@ class ChangeLoginEmail
         // After commit, so a change that rolls back tells nobody.
         DB::afterCommit(function () use ($user, $old, $new, $actor, $reason) {
             $name = $user->name;
-            $this->notify($user, 'old', (string) $old, new LoginEmailChanged($name, $new, byAdmin: $reason !== null));
+            $this->notify($user, 'old', (string) $old, new LoginEmailChanged($name, $new, reason: $reason));
             if ($reason !== null) {
-                $this->notify($user, 'new', $new, new LoginEmailNowHere($name));
+                $this->notify($user, 'new', $new, new LoginEmailNowHere($name, $reason));
             }
 
             // An invitation that went to a mistyped address is sent again to the corrected one.
