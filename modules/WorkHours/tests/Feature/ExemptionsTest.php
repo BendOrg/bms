@@ -128,7 +128,7 @@ it('asks for what was wrong with the entry, never the reason for the exemption, 
     $this->actingAs($secretary)->post('/work-hours/exemptions', exPost($person));
 
     $this->actingAs($secretary)->get('/work-hours/exemptions')
-        ->assertSee('What was wrong with the entry (no personal reasons)</label>', false)
+        ->assertSee('What was wrong with the entry (no personal reasons) <span class="text-danger" aria-hidden="true">*</span></label>', false)
         ->assertSee('When withdrawing, say what was wrong with the entry, never the reason for the exemption.')
         ->assertDontSee('>Why</label>', false);
 });

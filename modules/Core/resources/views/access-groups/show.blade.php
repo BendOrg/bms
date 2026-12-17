@@ -11,22 +11,16 @@
     @unless ($current)
         <x-flash warn>Withdrawn on @date(\Modules\Core\Support\BendDate::local($group->withdrawn_at)): {{ $group->withdrawal_reason }}. It gives its members nothing.</x-flash>
     @endunless
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
-    @if ($errors->any())
-        <x-flash kind="error">{{ $errors->first() }}</x-flash>
-    @endif
 
     <p class="mt-4 mb-3 text-sm print:hidden"><x-link data-sections-toggle>Open all</x-link></p>
 
     <x-collapsible-section tone="leaf" id="members" :summary="$members->count().' '.\Illuminate\Support\Str::plural('member', $members->count())">
-        <x-slot:heading>Members</x-slot:heading>
+        <x-slot:heading id="members-heading">Members</x-slot:heading>
         <x-card tone="leaf">
             @if ($members->isEmpty())
                 <x-help class="mb-4">Nobody is in this group.</x-help>
             @else
-                <x-table class="mb-4">
+                <x-table class="mb-4" labelledby="members-heading">
                     <thead><tr><th>Name</th><th>Since</th>@if ($canManage)<th></th>@endif</tr></thead>
                     <tbody>
                         @foreach ($members as $member)
@@ -41,6 +35,7 @@
                                                 <form method="POST" action="{{ route('core.access-groups.members.remove', $group->key, false) }}" class="mt-1 flex items-end gap-1">
                                                     @csrf
                                                     <input type="hidden" name="contact_id" value="{{ $member->contact_id }}">
+                                                    {{-- :error="null": Several forms on this page send `reason` and `contact_id`: a refused one's error shows at the top of the page (#215). --}}
                                                     <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for removing {{ $member->contact->name }}" :error="null" :old="false" />
                                                     <x-button variant="secondary" size="sm">Remove</x-button>
                                                 </form>
@@ -126,8 +121,8 @@
             <form method="POST" action="{{ route('core.access-groups.update', $group->key, false) }}" class="flex flex-col gap-3">
                     @csrf
                     @method('PATCH')
-                    <x-field name="name" label="Name" required maxlength="120" full :value="$group->name" :error="null" />
-                    <x-field name="description" type="textarea" label="What the group is for" maxlength="1000" rows="2" full :error="null" :value="$group->description"></x-field>
+                    <x-field name="name" label="Name" required maxlength="120" full :value="$group->name" />
+                    <x-field name="description" type="textarea" label="What the group is for" optional maxlength="1000" rows="2" full :value="$group->description"></x-field>
                     <div><x-button size="sm">Save</x-button></div>
                 </form>
             </x-card>

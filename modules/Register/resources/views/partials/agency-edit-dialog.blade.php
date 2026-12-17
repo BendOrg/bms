@@ -14,13 +14,13 @@
         @endif
         <x-field label="Agency name" name="agency_name" required maxlength="120" :value="$agency->organisation_name" full :returned="$reopen" />
         <div class="flex flex-wrap gap-2">
-            <x-field label="Contact first name" name="agency_first_name" maxlength="100" :value="$agency->first_name" :returned="$reopen" />
-            <x-field label="Contact last name" name="agency_last_name" maxlength="100" :value="$agency->last_name" :returned="$reopen" />
+            <x-field label="Contact first name" optional name="agency_first_name" maxlength="100" :value="$agency->first_name" :returned="$reopen" />
+            <x-field label="Contact last name" optional name="agency_last_name" maxlength="100" :value="$agency->last_name" :returned="$reopen" />
         </div>
         <x-field label="Service address" name="agency_service_address" required maxlength="500" :value="$agency->address_for_service" full :returned="$reopen" />
         <div class="flex flex-wrap gap-2">
-            <x-field label="Phone" name="agency_phone" maxlength="50" :value="$agency->phone" :returned="$reopen" />
-            <x-field label="Email" type="email" name="agency_email" maxlength="255" :value="$agency->email" :returned="$reopen" />
+            <x-field label="Phone" optional name="agency_phone" maxlength="50" :value="$agency->phone" :returned="$reopen" />
+            <x-field label="Email" optional type="email" name="agency_email" maxlength="255" :value="$agency->email" :returned="$reopen" />
         </div>
         <x-form-actions>
             <x-button size="sm">Save</x-button>

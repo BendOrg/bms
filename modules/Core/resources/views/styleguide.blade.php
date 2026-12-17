@@ -89,7 +89,7 @@
         <x-flash>Status (the default): saved.</x-flash>
         <x-flash kind="warn">Warn: a standing notice on the page.</x-flash>
         <x-flash kind="error">Error: what stopped a save.</x-flash>
-        <x-help>flash-messages shows the session's status, warning and errors after a redirect; there are none here.</x-help>
+        <x-help>flash-messages shows the session's status, warning and errors after a redirect; there are none here. The layout shows it once on every page, above the page's content; a page never adds its own.</x-help>
         <x-flash-messages />
     </section>
 

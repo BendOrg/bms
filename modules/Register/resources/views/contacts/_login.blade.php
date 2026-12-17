@@ -60,6 +60,7 @@
                         <form method="POST" action="{{ route('register.contacts.switch-off', $contact->id, false) }}" class="flex items-end gap-1" hx-patch="{{ route('register.contacts.switch-off', $contact->id, false) }}" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML" hx-disabled-elt="find button">
                             @csrf
                             @method('PATCH')
+                            {{-- :error="null": Several forms on the contact page send `reason`: a refused one's error shows at the top of the page (#215). --}}
                             <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for switching off {{ $contact->name }}" :error="null" :old="false" />
                             <x-button variant="secondary" size="sm">Switch off</x-button>
                         </form>

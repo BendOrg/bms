@@ -12,8 +12,8 @@
 
     @forelse ($lots as $lot)
         <section class="mb-5 break-inside-avoid">
-            <x-card-title>Lot {{ $lot->lot_no }}</x-card-title>
-            <x-table>
+            <x-card-title id="lot-{{ $loop->index }}-heading">Lot {{ $lot->lot_no }}</x-card-title>
+            <x-table labelledby="lot-{{ $loop->index }}-heading">
                 <thead><tr><th>Name</th><th>As</th><th>Since</th><th>Address for service</th><th>Email</th><th>Agent</th></tr></thead>
                 <tbody>
                     @foreach ($owners[$lot->id] ?? [] as $owner)

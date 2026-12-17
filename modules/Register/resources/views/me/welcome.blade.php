@@ -3,7 +3,6 @@
 @section('content')
     <x-page-heading>Welcome to the new BMS!</x-page-heading>
 
-    <x-flash-messages />
 
     <x-card tone="teal" class="max-w-xl">
         <form method="POST" action="{{ route('register.me.confirm', [], false) }}" class="flex flex-col gap-4">
@@ -23,10 +22,10 @@
 
             <x-section-heading tone="orange">How to reach you</x-section-heading>
             <div class="flex flex-wrap gap-2">
-                <x-field label="Phone" optional autocomplete="tel" type="tel" name="phone" maxlength="50" :value="$person->phone" :error="null" />
-                <x-field label="Mobile" optional autocomplete="tel" type="tel" name="mobile" maxlength="50" :value="$person->mobile" :error="null" />
+                <x-field label="Phone" optional autocomplete="tel" type="tel" name="phone" maxlength="50" :value="$person->phone" />
+                <x-field label="Mobile" optional autocomplete="tel" type="tel" name="mobile" maxlength="50" :value="$person->mobile" />
             </div>
-            <x-field label="Postal address (if not living at Bend)" autocomplete="street-address" name="address" maxlength="500" full :value="$person->address" :error="null" />
+            <x-field label="Postal address (if not living at Bend)" autocomplete="street-address" name="address" maxlength="500" full :value="$person->address" />
             <dl class="grid grid-cols-label gap-x-3 gap-y-1">
                 <dt class="text-bend-soft">Email</dt><dd>{{ $person->email }}</dd>
             </dl>

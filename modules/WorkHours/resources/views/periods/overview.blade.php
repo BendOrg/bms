@@ -45,7 +45,7 @@
         @endif
     </div>
 
-    <x-table>
+    <x-table label="Hours by household">
         <thead>
             <tr>
                 <th>Lot</th><th>People</th><th class="text-right">Owed</th><th class="text-right">Done</th><th class="text-right">Short</th>

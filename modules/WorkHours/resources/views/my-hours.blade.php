@@ -61,8 +61,8 @@
         @endif
 
         @if ($households !== [])
-            <x-section-heading>Households</x-section-heading>
-            <x-table>
+            <x-section-heading id="households-heading">Households</x-section-heading>
+            <x-table labelledby="households-heading">
                 <thead>
                     <tr><th>Household</th><th>Owed</th><th>Done</th><th>Left</th></tr>
                 </thead>
@@ -87,11 +87,11 @@
             </x-table>
         @endif
 
-        <x-section-heading>Entries this period</x-section-heading>
+        <x-section-heading id="entries-heading">Entries this period</x-section-heading>
         @if ($entries->isEmpty())
             <x-empty>No entries in this period.</x-empty>
         @else
-            <x-table>
+            <x-table labelledby="entries-heading">
                 <thead>
                     <tr><th>Date</th><th>Task</th><th>Hours</th><th>Note</th><th>Status</th></tr>
                 </thead>

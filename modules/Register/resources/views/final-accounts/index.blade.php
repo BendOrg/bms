@@ -4,14 +4,11 @@
     <x-breadcrumb :trail="[['Residents', route('register.overview', [], false)]]">Final accounts</x-breadcrumb>
     <x-page-heading>Final accounts</x-page-heading>
 
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
 
     <x-help class="mb-4">When someone moves out, their final account is checked: levies, electricity to the moving-out date, and any unworked hours.</x-help>
 
-    <x-section-heading tone="orange">To do ({{ $open->count() }})</x-section-heading>
-    <x-table class="mb-6">
+    <x-section-heading tone="orange" id="to-do-heading">To do ({{ $open->count() }})</x-section-heading>
+    <x-table class="mb-6" labelledby="to-do-heading">
         <thead><tr><th>Who</th><th>Household</th><th>Bills to</th><th>Moved out</th><th>Raised on</th><th>Mark done</th></tr></thead>
         <tbody>
             @forelse ($open as $account)
@@ -33,6 +30,7 @@
                             <form method="POST" action="{{ route('register.final-accounts.done', $account->id, false) }}" class="flex flex-wrap items-end gap-2">
                                 @csrf
                                 @method('PATCH')
+                                {{-- :error="null": Several forms on this page send this field, one for each row: a refused one's error shows at the top of the page, not in every row (#215). --}}
                                 <x-field name="notes" personal-note maxlength="1000" label="Note" optional :error="null" :old="false" />
                                 <x-button size="sm">Done</x-button>
                             </form>
@@ -45,8 +43,8 @@
         </tbody>
     </x-table>
 
-    <x-section-heading tone="leaf">Done ({{ $done->count() }})</x-section-heading>
-    <x-table>
+    <x-section-heading tone="leaf" id="done-heading">Done ({{ $done->count() }})</x-section-heading>
+    <x-table labelledby="done-heading">
         <thead><tr><th>Who</th><th>Household</th><th>Bills to</th><th>Moved out</th><th>Done</th><th>Note</th></tr></thead>
         <tbody>
             @forelse ($done as $account)

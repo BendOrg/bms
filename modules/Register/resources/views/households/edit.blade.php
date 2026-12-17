@@ -4,13 +4,12 @@
     <x-breadcrumb :trail="[['Lot '.$household->lot->lot_no, route('register.lots.show', $household->lot_id, false)]]">Edit household</x-breadcrumb>
     <x-page-heading>Edit household {{ $household->label }}</x-page-heading>
 
-    <x-flash-messages />
 
     <x-card tone="teal" class="max-w-2xl">
         <form method="POST" action="{{ route('register.households.update', $household->id, false) }}" class="flex flex-col gap-4">
             @csrf
             @method('PATCH')
-            <x-field label="Label" name="label" required maxlength="60" :value="$household->label" :error="null" />
+            <x-field label="Label" name="label" required maxlength="60" :value="$household->label" />
             <input type="hidden" name="pays_electricity" value="0">
             <x-checkbox name="pays_electricity" value="1" :checked="old('pays_electricity', $household->pays_electricity)" class="text-sm">Pays electricity</x-checkbox>
             <x-form-actions>

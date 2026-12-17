@@ -51,12 +51,12 @@
                             @csrf
                             <input type="hidden" name="dialog" value="{{ $signDialog }}">
                             <x-help>{{ $card->payer ? 'Signed by '.$card->payer->contact->name.', who receives the household bills.' : 'Nobody here receives the household bills yet, so nobody can sign.' }}</x-help>
-                            <x-field label="Version signed" type="select" name="policy_version_id" required full :error="null">
+                            <x-field label="Version signed" type="select" name="policy_version_id" required full :returned="old('dialog') === $signDialog">
                                 @foreach ($signable as $version)
                                     <option value="{{ $version->id }}">{{ $version->policy->title }} v{{ $version->number }}, in effect from @date($version->in_effect_from)</option>
                                 @endforeach
                             </x-field>
-                            <x-field label="Signed on" type="date" name="signed_on" required :error="null" :old="false" />
+                            <x-field label="Signed on" type="date" name="signed_on" required :returned="old('dialog') === $signDialog" />
                             <x-form-actions>
                                 <x-button size="sm">Record</x-button>
                                 <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
@@ -119,7 +119,7 @@
                     <form method="POST" action="{{ route('register.households.info-pack', $household->id, false) }}" class="flex flex-col gap-3">
                         @csrf
                         <input type="hidden" name="dialog" value="{{ $packDialog }}">
-                        <x-field label="Info pack given on" type="date" name="info_pack_given_on" required :error="null" :old="false" />
+                        <x-field label="Info pack given on" type="date" name="info_pack_given_on" required :returned="old('dialog') === $packDialog" />
                         <x-form-actions>
                             <x-button size="sm">Record</x-button>
                             <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>

@@ -44,12 +44,12 @@
                     <form method="POST" action="{{ route('wh.currency.store', $owner->id, false) }}" class="flex flex-col gap-3">
                         @csrf
                         <input type="hidden" name="dialog" value="{{ $dialog }}">
-                        <x-field label="Pays work hours in" type="select" name="currency" required :error="null">
+                        <x-field label="Pays work hours in" type="select" name="currency" required :returned="old('dialog') === $dialog">
                             <option value="dollars" @selected(old('currency') === 'dollars')>Dollars</option>
                             <option value="alternative" @selected(old('currency') === 'alternative')>{{ $altCurrencyName ?? 'The alternative currency' }}</option>
                         </x-field>
-                        <x-field label="From" type="date" name="effective_from" required :min="$owner->from->toDateString()" :returned="old('dialog') === $dialog" :error="null" />
-                        <x-field label="Notes (optional)" name="notes" personal-note maxlength="500" full :returned="old('dialog') === $dialog" :error="null" />
+                        <x-field label="From" type="date" name="effective_from" required :min="$owner->from->toDateString()" :returned="old('dialog') === $dialog" />
+                        <x-field label="Notes (optional)" name="notes" personal-note maxlength="500" full :returned="old('dialog') === $dialog" />
                         <x-form-actions>
                             <x-button size="sm">Record</x-button>
                             <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>

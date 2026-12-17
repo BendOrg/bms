@@ -6,7 +6,6 @@
     @endcan
     <x-page-heading>Lot {{ $lot->lot_no }}</x-page-heading>
 
-    <x-flash-messages />
 
     <div class="flex flex-wrap gap-3">
         <x-tile label="Unit entitlement">{{ $lot->unit_entitlement }}</x-tile>
@@ -68,7 +67,7 @@
         <x-card tone="amber" class="max-w-2xl">
             <form method="POST" action="{{ route('register.lots.households.store', $lot->id, false) }}" class="flex flex-wrap items-end gap-3">
                 @csrf
-                <x-field label="Label (such as 4a)" name="label" required maxlength="60" :error="null" :old="false" />
+                <x-field label="Label (such as 4a)" name="label" required maxlength="60" :old="false" />
                 <input type="hidden" name="pays_electricity" value="0">
                 <x-checkbox name="pays_electricity" value="1" checked class="text-sm">Pays electricity</x-checkbox>
                 <x-button>Add</x-button>

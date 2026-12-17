@@ -77,6 +77,7 @@
                         <form method="POST" class="mt-1 flex flex-wrap items-end gap-1"
                               action="{{ $officerMore ? route('register.occupancies.expected-until', $occupancy->id, false) : route('register.my-lots.stays.expected-until', ['lot' => $lot->id, 'occupancy' => $occupancy->id], false) }}">
                             @csrf
+                            {{-- :error="null": Several forms on this page send this field, one for each row: a refused one's error shows at the top of the page, not in every row (#215). --}}
                             <x-field label="Expected end" type="date" name="expected_until" required :value="$occupancy->expected_until?->toDateString()"
                                      min="{{ $officerMore ? $occupancy->moved_in->toDateString() : max($today, $occupancy->moved_in->toDateString()) }}"
                                      aria-label="Expected end of the stay of {{ $occupancy->contact->name }}" :error="null" :old="false" />

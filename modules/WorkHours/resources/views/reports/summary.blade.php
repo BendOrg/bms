@@ -26,11 +26,11 @@
         @endif
     </div>
 
-    <h2 class="mb-2 text-2xl font-bold text-bend-teal-dark">Hours done by group</h2>
+    <h2 class="mb-2 text-2xl font-bold text-bend-teal-dark" id="by-group-heading">Hours done by group</h2>
     @if ($groups === [])
         <x-empty size="base" class="max-w-3xl">No hours have been recorded for this period.</x-empty>
     @else
-        <x-table class="max-w-2xl" size="lg">
+        <x-table class="max-w-2xl" size="lg" labelledby="by-group-heading">
             <thead><tr><th>Group</th><th class="text-right">Hours</th></tr></thead>
             <tbody>
                 @foreach ($groups as $group => $hours)

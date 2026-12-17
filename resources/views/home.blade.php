@@ -2,7 +2,6 @@
 
 @section('content')
     <x-page-heading>Welcome to Bend BMS</x-page-heading>
-    <x-flash-messages />
 
     <x-card tone="amber" class="mt-4 max-w-xl">
         <p class="text-bend-soft">The place where the residents of Bend run the neighbourhood together.</p>

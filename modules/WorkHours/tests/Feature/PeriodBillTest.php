@@ -76,6 +76,14 @@ it('marks an ended period billed, storing the shortfall lines and totals, audite
     $this->actingAs($treasurer)->get('/work-hours/periods/2026-07-01/shortfall')->assertOk()->assertSee('Billed on 20 January 2027');
 });
 
+// #217: the shortfall page wrote no status block, so this message was lost.
+it('tells the treasurer on the shortfall page that the period is marked billed', function () {
+    pbRegister();
+
+    $this->actingAs(pbTreasurer())->followingRedirects()->post('/work-hours/periods/2026-07-01/bill')
+        ->assertOk()->assertSee('The period is marked billed.');
+});
+
 it('refuses to bill a period twice, a period not ended yet, and anyone without the ability', function () {
     pbRegister();
     pbBill();

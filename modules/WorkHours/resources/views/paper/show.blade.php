@@ -1,11 +1,9 @@
 @extends('layouts.app')
 @section('title', 'Paper sheet '.$sheet->ref)
+@section('flash-except', 'doubles')
 @section('content')
     <x-page-heading>Paper sheet {{ $sheet->ref }}</x-page-heading>
     <p class="mb-4 text-sm"><a href="{{ route('wh.paper.index', [], false) }}">&larr; All paper sheets</a></p>
-    @if (session('status'))
-        <x-flash>{{ session('status') }}</x-flash>
-    @endif
     @if ($errors->has('doubles'))
         <x-flash kind="error">
             <p class="font-semibold">This line may already be recorded:</p>
@@ -20,8 +18,6 @@
                 <p class="mt-1">If these are not doubles, tick "These are not doubles" below and enter the line again.</p>
             @endif
         </x-flash>
-    @elseif ($errors->any())
-        <x-flash kind="error">{{ $errors->first() }}</x-flash>
     @endif
 
     <x-card class="max-w-3xl">
@@ -120,11 +116,11 @@
         </x-card>
     @endif
 
-    <x-section-heading>Lines on this sheet</x-section-heading>
+    <x-section-heading id="lines-heading">Lines on this sheet</x-section-heading>
     @if ($entries->isEmpty())
         <x-empty>No lines entered yet.</x-empty>
     @else
-        <x-table>
+        <x-table labelledby="lines-heading">
             <thead>
                 <tr><th>Date</th><th>Task</th><th>Hours</th><th>Note</th><th>Withdraw</th></tr>
             </thead>
@@ -147,6 +143,7 @@
                                 <form method="POST" action="{{ route('wh.entries.withdraw', $entry->id, false) }}" class="flex items-end gap-1">
                                     @csrf
                                     <input type="hidden" name="back" value="{{ route('wh.paper.show', $sheet->id, false) }}">
+                                    {{-- :error="null": Several forms on this page send this field, one for each row: a refused one's error shows at the top of the page, not in every row (#215). --}}
                                     <x-field name="reason" personal-note required maxlength="255" label="Why" aria-label="Why withdraw this line" :error="null" :old="false" />
                                     <x-button variant="secondary" size="sm">Withdraw</x-button>
                                 </form>

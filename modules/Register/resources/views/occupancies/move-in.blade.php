@@ -1,5 +1,6 @@
 @extends('layouts.app')
 @section('title', 'Moving into '.$household->label)
+@section('flash-except', 'lives_elsewhere')
 @section('content')
     <x-breadcrumb :trail="[['Lot '.$household->lot->lot_no, route('register.lots.show', $household->lot_id, false)]]">Moving in</x-breadcrumb>
     <x-page-heading>Moving into {{ $household->label }}</x-page-heading>
@@ -10,12 +11,11 @@
     @unless ($hasAgreement)
         <x-flash warn>This household has no current Electricity Agreement on file. New residents get the information pack.</x-flash>
     @endunless
-    <x-flash-messages except="lives_elsewhere" />
 
     <x-card tone="teal" class="max-w-2xl">
         <form method="POST" action="{{ route('register.households.move-in.store', $household->id, false) }}" class="flex flex-col gap-4">
             @csrf
-            <x-field label="Who" type="select" name="contact_id" full :error="null">
+            <x-field label="Who" type="select" name="contact_id" full>
                 <option value="">New person (type below)</option>
                 @foreach ($people as $person)
                     <option value="{{ $person->id }}" @selected((string) old('contact_id') === (string) $person->id)>{{ $person->last_name }}, {{ $person->first_name }}</option>
@@ -24,18 +24,18 @@
 
             <x-fieldset legend="Or a new person">
                 <div class="flex flex-wrap gap-2">
-                    <x-field label="First name" name="first_name" maxlength="100" :error="null" />
-                    <x-field label="Last name" name="last_name" maxlength="100" :error="null" />
+                    <x-field label="First name" name="first_name" maxlength="100" />
+                    <x-field label="Last name" name="last_name" maxlength="100" />
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <x-field label="Email" type="email" name="email" maxlength="255" :error="null" />
-                    <x-field label="Phone" name="phone" maxlength="50" :error="null" />
+                    <x-field label="Email" optional type="email" name="email" maxlength="255" />
+                    <x-field label="Phone" optional name="phone" maxlength="50" />
                 </div>
             </x-fieldset>
 
             <div class="flex flex-col gap-1">
-                <x-field label="Living here as" type="select" name="role" full
-                    hx-get="{{ route('register.role-help', [], false) }}" hx-trigger="change" hx-include="[name='moved_in']" hx-target="#role-help" hx-swap="outerHTML" :error="null">
+                <x-field label="Living here as" type="select" name="role" required full
+                    hx-get="{{ route('register.role-help', [], false) }}" hx-trigger="change" hx-include="[name='moved_in']" hx-target="#role-help" hx-swap="outerHTML">
                     @foreach ($roles as $key => $label)
                         <option value="{{ $key }}" @selected($selectedRole === $key)>{{ $label }}</option>
                     @endforeach
@@ -47,8 +47,8 @@
 
             <div class="flex flex-wrap gap-2">
                 <x-field label="Moving-in date" type="date" name="moved_in" required :value="$today" :max="$latest"
-                    hx-get="{{ route('register.role-help', [], false) }}" hx-trigger="change" hx-include="[name='role']" hx-target="#role-help" hx-swap="outerHTML" :error="null" />
-                <x-field label="Expected end (needed for a visitor or house-sitter)" type="date" name="expected_until" :error="null" />
+                    hx-get="{{ route('register.role-help', [], false) }}" hx-trigger="change" hx-include="[name='role']" hx-target="#role-help" hx-swap="outerHTML" />
+                <x-field label="Expected end (needed for a visitor or house-sitter)" type="date" name="expected_until" />
             </div>
 
             @if ($household->agentOn(old('moved_in', $today))?->agent_contact_id === null)
