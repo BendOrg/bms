@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use LogicException;
 use Modules\Core\Models\Concerns\AuditsChanges;
 use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
 
 /**
  * One thing an owner did to the tenancies on their lot, or a resident recorded for themselves (a move-out,
@@ -62,7 +63,13 @@ class OwnerChange extends Model
         return $change;
     }
 
-    /** The first check stands; a second does nothing, even from a stale copy of the row. Nobody checks their own change (#195). */
+    /**
+     * The first check stands; a second does nothing, even from a stale copy of the row. Nobody checks their own change (#195).
+     *
+     * Checking a stay a resident recorded for themselves confirms it: an officer now vouches for it, so it is
+     * no longer self-declared and counts as a stay the household recorded (#180). A stay withdrawn or ended
+     * before the check is left as it is. A wrong stay is withdrawn on the lot page instead.
+     */
     public function markChecked(Contact $by): void
     {
         if ((int) $this->owner_contact_id === (int) $by->id) {
@@ -71,12 +78,26 @@ class OwnerChange extends Model
         DB::transaction(function () use ($by) {
             $row = self::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
             if ($row->checked_at === null) {
+                if ($row->confirmsStay()) {
+                    $stay = Occupancy::current()->whereKey($row->occupancy_id)->where('self_declared', true)
+                        ->notEndedBy(BendDate::todayString())->lockForUpdate()->first();
+                    if ($stay !== null) {
+                        $stay->self_declared = false;
+                        $stay->save();
+                    }
+                }
                 $row->checked_by = $by->id;
                 $row->checked_at = now();
                 $row->save();
             }
             $this->setRawAttributes($row->getAttributes(), true);
-        });
+        }, 3);
+    }
+
+    /** Whether checking this change confirms a stay the resident recorded for themselves. */
+    public function confirmsStay(): bool
+    {
+        return $this->kind === 'declared_stay' && $this->occupancy_id !== null;
     }
 
     /** @param Builder<self> $query */
