@@ -17,6 +17,7 @@ use Modules\Register\Api\RegisterReader;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\OwnerChange;
+use Modules\Register\Occupancy\OwnStays;
 use UnexpectedValueException;
 
 /**
@@ -29,21 +30,6 @@ use UnexpectedValueException;
  */
 class StayController extends Controller
 {
-    public const ROLES = ['visitor', 'house_sitter', 'other'];
-
-    public const SETTING = 'register.stay_max_months';
-
-    /** The policy value as whole months, 1 to 60; anything else, a blank included, throws. */
-    public static function maxMonths(string $value): int
-    {
-        $value = trim($value);
-        if (! ctype_digit($value) || (int) $value < 1 || (int) $value > 60) {
-            throw new UnexpectedValueException("Policy setting '".self::SETTING."' is not a whole number of months from 1 to 60: '{$value}'.");
-        }
-
-        return (int) $value;
-    }
-
     public function store(Request $request): RedirectResponse
     {
         $person = $this->own($request);
@@ -51,7 +37,7 @@ class StayController extends Controller
 
         $data = $request->validate([
             'household_id' => ['required', 'integer', Rule::exists('households', 'id')->whereNull('withdrawn_at')],
-            'role' => ['required', Rule::in(self::ROLES)],
+            'role' => ['required', Rule::in(OwnStays::ROLES)],
             'expected_until' => ['required', 'date_format:Y-m-d', "after_or_equal:{$today}"],
         ], [
             'household_id.required' => 'Choose the house you are staying at.',
@@ -64,7 +50,7 @@ class StayController extends Controller
 
         // The cap is policy, read for today; with none set, or a blank, no stay is recorded and the page says why.
         try {
-            $months = self::maxMonths(app(PolicySettings::class)->get(self::SETTING, $today));
+            $months = OwnStays::maxMonths(app(PolicySettings::class)->get(OwnStays::SETTING, $today));
         } catch (MissingPolicySetting|UnexpectedValueException) {
             throw ValidationException::withMessages(['expected_until' => 'Recording your own stay is not set up yet: the BMS Application Policy does not say how far ahead a stay may run. Ask whoever keeps the register to record it.']);
         }
@@ -107,7 +93,7 @@ class StayController extends Controller
 
         DB::transaction(function () use ($person, $occupancy, $today) {
             $stay = Occupancy::current()->lockForUpdate()->findOrFail($occupancy);
-            abort_unless($stay->contact_id === $person->id && in_array($stay->role, self::ROLES, true) && $stay->expected_until !== null, 403);
+            abort_unless($stay->contact_id === $person->id && in_array($stay->role, OwnStays::ROLES, true) && $stay->expected_until !== null, 403);
             abort_if($stay->moved_out !== null && $stay->moved_out->toDateString() <= $today, 404);
 
             // A stay raises no final account; the rule (ruling K) is the occupancy's own.

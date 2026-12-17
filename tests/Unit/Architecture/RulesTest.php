@@ -239,10 +239,10 @@ it('writes policy values outside a draft only in the named places', function () 
     expect($found)->toBe([], 'Policy values go into a draft and are reviewed (CLAUDE.md rule 1).');
 });
 
-it('keeps Core controllers to answering requests: nothing else calls them', function () {
-    // Shared logic lives in a service or value class, not on a controller (#163). Core only, for now.
+it('keeps controllers to answering requests: nothing else calls them', function () {
+    // Shared logic lives in a service or value class, not on a controller (#163), in every module (#341).
     $found = [];
-    foreach (SourceScan::files(['modules/Core']) as $file) {
+    foreach (SourceScan::files(['modules']) as $file) {
         if (SourceScan::isTest($file) || str_contains($file, '/routes/')) {
             continue;
         }

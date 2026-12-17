@@ -13,7 +13,6 @@ use Modules\Register\Api\GroupWithdrawalChecks;
 use Modules\Register\Api\MoveInChecks;
 use Modules\Register\Api\RegisterReader;
 use Modules\Register\Models\Group;
-use Modules\WorkHours\Http\Controllers\CurrencyChoiceController;
 use Modules\WorkHours\Models\CurrencyChoice;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\WorkHoursServiceProvider;
@@ -68,7 +67,7 @@ final class RegisterPages
                 // The owner's choices for the work-hour bill, newest first, and the alternative's name.
                 'choices' => CurrencyChoice::current()->where('lot_owner_id', $c['owner']->id)
                     ->orderByDesc('effective_from')->orderByDesc('id')->get(),
-                'altCurrencyName' => CurrencyChoiceController::alternativeName(),
+                'altCurrencyName' => CurrencyChoice::alternativeName(),
             ];
         });
         // The (i) help and the "no work hours" note follow the policy setting; without one they are left out.

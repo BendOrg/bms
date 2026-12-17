@@ -31,9 +31,9 @@ use Modules\Register\Contacts\GroupMemberships;
 use Modules\Register\Contacts\LeaveGroupsOnWithdrawal;
 use Modules\Register\Contacts\RegisterCarerLinks;
 use Modules\Register\Database\Factories\CarerStates;
-use Modules\Register\Http\Controllers\StayController;
 use Modules\Register\Http\Middleware\WelcomeFirst;
 use Modules\Register\Models\OwnerChange;
+use Modules\Register\Occupancy\OwnStays;
 use Modules\Register\Occupancy\WhoLivesWhere;
 use Modules\Register\Pages\LoginPanelComposer;
 use Modules\Register\Privacy\RegisterPersonalData;
@@ -119,13 +119,13 @@ class RegisterServiceProvider extends ModuleServiceProvider
                 check: self::checked(Leavers::graceDays(...)),
             ),
             new SettingDefinition(
-                key: StayController::SETTING,
+                key: OwnStays::SETTING,
                 module: self::KEY,
                 policy: 'bms-application',
                 label: 'Months ahead a resident may record their own stay',
                 kind: 'number',
                 help: 'On My details a resident can record that they are visiting or house-sitting at another house, until about a date. That date may be at most this many whole months ahead. A longer stay goes to whoever keeps the register.',
-                check: self::checked(StayController::maxMonths(...)),
+                check: self::checked(OwnStays::maxMonths(...)),
             ),
         ];
     }
@@ -137,7 +137,7 @@ class RegisterServiceProvider extends ModuleServiceProvider
             'core.leaving_user_months' => '3',
             'core.groups_not_leaving' => StarterGroups::AUDITORS.','.StarterGroups::BOOKKEEPERS,
             Leavers::GRACE => '14',
-            StayController::SETTING => '6',
+            OwnStays::SETTING => '6',
         ];
     }
 

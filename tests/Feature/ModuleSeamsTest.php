@@ -161,6 +161,13 @@ it('opens to leaving users the pages the modules list, and those only', function
     }
 });
 
+it('turns a leaving user away from other pages in words that name no module (#341)', function () {
+    $this->actingAs(Contact::factory()->leavingUser()->create());
+
+    $this->get('/policies')->assertForbidden()
+        ->assertSee('A leaving user sees only the few pages kept open to them')->assertDontSee('work hours');
+});
+
 it('knows the register\'s two record rules as object rules', function () {
     foreach (['manage-tenancies-on', 'move-out-self'] as $key) {
         expect(app(AbilityRegistry::class)->get($key)?->objectRule)->toBeTrue($key);

@@ -5,7 +5,7 @@ namespace Modules\Register\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Modules\Core\Models\Contact;
-use Modules\Register\Http\Controllers\MyDetailsController;
+use Modules\Register\Contacts\OwnDetails;
 use Modules\Register\Models\CarerLink;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -18,7 +18,7 @@ class WelcomeFirst
 
         if ($user !== null
             && $request->isMethod('GET')
-            && ! MyDetailsController::readOnly($user)
+            && ! OwnDetails::readOnly($user)
             && ! $request->is('me', 'me/*', 'logout', 'password', 'password/*')
             && self::mustWelcome($user->id)) {
             // An htmx request must not swap a whole page into a fragment: tell the browser to go instead.
