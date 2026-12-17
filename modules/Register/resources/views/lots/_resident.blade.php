@@ -63,6 +63,29 @@
                 @endif
             @endif
         </x-fact>
+        @if (! $past && $occupancy->moved_out === null && $occupancy->isStay() && ($officerMore || $ownerMore))
+            {{-- A stay that runs longer than planned keeps counting once its expected end moves (#325). --}}
+            <x-fact label="Expected end">
+                @if ($occupancy->expected_until)
+                    @date($occupancy->expected_until)
+                @else
+                    <span class="text-bend-soft">None given</span>
+                @endif
+                <x-slot:actions>
+                    <details data-print-closed class="inline-block text-left text-sm print:hidden">
+                        <summary class="cursor-pointer underline">Change the expected end</summary>
+                        <form method="POST" class="mt-1 flex flex-wrap items-end gap-1"
+                              action="{{ $officerMore ? route('register.occupancies.expected-until', $occupancy->id, false) : route('register.my-lots.stays.expected-until', ['lot' => $lot->id, 'occupancy' => $occupancy->id], false) }}">
+                            @csrf
+                            <x-field label="Expected end" type="date" name="expected_until" required :value="$occupancy->expected_until?->toDateString()"
+                                     min="{{ $officerMore ? $occupancy->moved_in->toDateString() : max($today, $occupancy->moved_in->toDateString()) }}"
+                                     aria-label="Expected end of the stay of {{ $occupancy->contact->name }}" :error="null" :old="false" />
+                            <x-button size="sm" variant="secondary">Save</x-button>
+                        </form>
+                    </details>
+                </x-slot:actions>
+            </x-fact>
+        @endif
         @if ($occupancy->isCurrentHome())
             <x-fact label="Household bills">
                 @if ($occupancy->receives_bills)

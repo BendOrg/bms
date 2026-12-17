@@ -17,6 +17,7 @@ use Modules\Core\Models\Contact;
 use Modules\Register\Http\Middleware\LotOwnerControls;
 use Modules\Register\Http\Requests\MoveInRules;
 use Modules\Register\Http\Requests\MoveOutRules;
+use Modules\Register\Http\Requests\StayEndRules;
 use Modules\Register\Http\Requests\WithdrawRequest;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\HouseholdAgent;
@@ -210,6 +211,23 @@ class OwnerTenancyController extends Controller
         }, 3);
 
         return redirect()->route('register.lots.show', $lot->id)->with('status', "{$stay->contact->name} has moved out.");
+    }
+
+    /** A stay on the lot that has not ended gets a new expected end, from today on, logged (#325). */
+    public function expectedUntil(Request $request, Lot $lot, int $occupancy): RedirectResponse
+    {
+        $stay = $this->lotStay($lot, $occupancy);
+        abort_unless($stay->moved_out === null && $stay->isStay(), 404);
+        $data = StayEndRules::validate($request, $stay, $this->moves->today());
+
+        $owner = $this->owner();
+        DB::transaction(function () use ($stay, $data, $lot, $owner) {
+            $fresh = $this->moves->changeExpectedEnd($stay->id, $data['expected_until']);
+            OwnerChange::record($lot, $owner, 'stay_end', $fresh, $stay->contact, $stay->household);
+        }, 3);
+
+        return redirect()->route('register.lots.show', $lot->id)
+            ->with('status', "{$stay->contact->name} is now expected to stay until ".date('j M Y', strtotime($data['expected_until'])).'.');
     }
 
     /**

@@ -29,6 +29,7 @@ class OwnerChange extends Model
         'withdrew' => 'Withdrew a stay or a managing agent record',
         'moved_self_out' => 'Recorded their own move-out',
         'declared_stay' => 'Recorded their own stay',
+        'stay_end' => 'Changed when a stay ends',
         'managing_agent' => 'Changed a managing agent',
         'owner_agent' => "Changed an owner's agent",
         'added_agency' => 'Added an agency',

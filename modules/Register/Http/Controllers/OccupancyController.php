@@ -13,6 +13,7 @@ use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Register\Http\Requests\MoveInRules;
 use Modules\Register\Http\Requests\MoveOutRules;
+use Modules\Register\Http\Requests\StayEndRules;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Occupancy\Agencies;
@@ -105,6 +106,19 @@ class OccupancyController extends Controller
         return redirect()->route('register.lots.show', $occupancy->household->lot_id)->with('status', $raised
             ? "{$name} has moved out. A final account is now on the list of final accounts to do."
             : "{$name} has moved out.");
+    }
+
+    /** A stay's expected end moves, for a stay that runs longer or shorter than planned (#325). */
+    public function expectedUntil(Request $request, int $occupancy): RedirectResponse
+    {
+        $stay = $this->openOccupancy($occupancy);
+        abort_unless($stay->isStay(), 404);
+        $data = StayEndRules::validate($request, $stay);
+
+        $this->moves->changeExpectedEnd($stay->id, $data['expected_until']);
+
+        return redirect()->route('register.lots.show', $stay->household->lot_id)
+            ->with('status', "{$stay->contact->name} is now expected to stay until ".date('j M Y', strtotime($data['expected_until'])).'.');
     }
 
     /** The household's bills go to this resident. The tick only moves to someone living there as their home. */

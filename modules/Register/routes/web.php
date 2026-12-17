@@ -90,6 +90,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/register/households/{household}/move-in', [OccupancyController::class, 'moveIn'])->whereNumber('household')->name('register.households.move-in.store');
         Route::get('/register/occupancies/{occupancy}/move-out', [OccupancyController::class, 'moveOutForm'])->whereNumber('occupancy')->name('register.occupancies.move-out');
         Route::post('/register/occupancies/{occupancy}/move-out', [OccupancyController::class, 'moveOut'])->whereNumber('occupancy')->name('register.occupancies.move-out.store');
+        Route::post('/register/occupancies/{occupancy}/expected-until', [OccupancyController::class, 'expectedUntil'])->whereNumber('occupancy')->name('register.occupancies.expected-until');
         Route::post('/register/occupancies/{occupancy}/receives-bills', [OccupancyController::class, 'receivesBills'])->whereNumber('occupancy')->name('register.occupancies.receives-bills');
         Route::post('/register/occupancies/{occupancy}/withdraw', [WithdrawController::class, 'occupancy'])->whereNumber('occupancy')->name('register.occupancies.withdraw');
 
@@ -142,6 +143,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/my-lots/{lot}/lot-owners/{owner}/agent', [OwnershipController::class, 'agentForOwner'])->whereNumber(['lot', 'owner'])->name('register.my-lots.lot-owners.agent');
         Route::post('/my-lots/{lot}/agencies/{contact}', [AgencyController::class, 'updateForOwner'])->whereNumber(['lot', 'contact'])->name('register.my-lots.agencies.update');
         Route::post('/my-lots/{lot}/household-agents/{agent}/withdraw', [HouseholdAgentController::class, 'withdrawForOwner'])->whereNumber(['lot', 'agent'])->name('register.my-lots.household-agents.withdraw');
+        Route::post('/my-lots/{lot}/stays/{occupancy}/expected-until', [OwnerTenancyController::class, 'expectedUntil'])->whereNumber(['lot', 'occupancy'])->name('register.my-lots.stays.expected-until');
         Route::post('/my-lots/{lot}/stays/{occupancy}/withdraw', [OwnerTenancyController::class, 'withdraw'])->whereNumber(['lot', 'occupancy'])->name('register.my-lots.stays.withdraw');
     });
 

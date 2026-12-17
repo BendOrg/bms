@@ -120,6 +120,22 @@ class Moves
         }, 3);
     }
 
+    /**
+     * A stay running longer, or shorter, than planned: its expected end moves (#325). Only a stay that has not
+     * ended; the change is an audited save of the occupancy, and nothing is withdrawn.
+     */
+    public function changeExpectedEnd(int $occupancyId, string $expectedUntil): Occupancy
+    {
+        return DB::transaction(function () use ($occupancyId, $expectedUntil) {
+            $fresh = Occupancy::current()->with(['contact', 'household'])->whereNull('moved_out')->lockForUpdate()->findOrFail($occupancyId);
+            abort_unless($fresh->isStay(), 404);
+            $fresh->expected_until = $expectedUntil;
+            $fresh->save();
+
+            return $fresh;
+        }, 3);
+    }
+
     /** The stay, and its final account if one is still open, are withdrawn together. */
     public function withdrawStay(int $occupancyId, string $reason): Occupancy
     {
