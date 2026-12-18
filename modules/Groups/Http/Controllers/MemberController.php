@@ -8,13 +8,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
-use Modules\Core\Support\BendDate;
+use Modules\Groups\Http\Requests\GroupRequest;
 use Modules\Groups\Members\Memberships;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
-use Modules\Groups\Models\GroupRole;
 
-/** Adding people to a group and ending their membership: the gate manage-members-of decides, group by group. */
+/** Adding people to a group, ending their membership and withdrawing one entered by mistake: the gate manage-members-of decides, group by group. */
 class MemberController extends Controller
 {
     public function store(Request $request, Memberships $memberships, int $communityGroup): RedirectResponse
@@ -39,15 +38,23 @@ class MemberController extends Controller
         Gate::authorize('manage-members-of', $group);
         $data = $request->validate(['until' => ['nullable', 'string', 'max:10']]);
         $person = Contact::query()->findOrFail($membership->contact_id);
-        // Ending a membership ends the person's roles with it, so it is for whoever may end roles.
-        $holdsRole = GroupRole::query()->where('contact_id', $membership->contact_id)->where('group_id', $group->id)
-            ->where(fn ($q) => $q->currentOn(BendDate::today())->orWhere(fn ($open) => $open->open()))->exists();
-        if ($holdsRole && Gate::denies('manage-group-roles')) {
-            throw ValidationException::withMessages(['membership' => 'They hold a role in this group. Someone who manages roles must end it first.']);
-        }
 
+        // Ending a role holder's membership ends their roles too: Memberships leaves it to whoever may end roles.
         $memberships->end($membership, $request->user(), $data['until'] ?? null);
 
         return redirect()->route('groups.show', $group->id)->with('status', "{$person->getAttribute('name')} is no longer in {$group->label()}.");
+    }
+
+    /** Withdraws a membership entered by mistake, with a reason; it then never counted. */
+    public function withdraw(GroupRequest $request, Memberships $memberships, GroupMembership $membership): RedirectResponse
+    {
+        $group = Group::current()->findOrFail($membership->group_id);
+        Gate::authorize('manage-members-of', $group);
+        $reason = $request->reason();
+        $person = Contact::query()->findOrFail($membership->contact_id);
+
+        $memberships->withdraw($membership, $reason);
+
+        return redirect()->route('groups.show', $group->id)->with('status', "{$person->getAttribute('name')}'s membership of {$group->label()} is withdrawn.");
     }
 }

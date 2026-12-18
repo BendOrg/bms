@@ -21,6 +21,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/groups/{communityGroup}', [GroupController::class, 'show'])->whereNumber('communityGroup')->name('groups.show');
         Route::post('/groups/{communityGroup}/members', [MemberController::class, 'store'])->whereNumber('communityGroup')->name('groups.members.store');
         Route::post('/groups/memberships/{membership}/end', [MemberController::class, 'end'])->whereNumber('membership')->name('groups.members.end');
+        Route::post('/groups/memberships/{membership}/withdraw', [MemberController::class, 'withdraw'])->whereNumber('membership')->name('groups.memberships.withdraw');
         Route::post('/groups/requests/{membership}/accept', [RequestController::class, 'accept'])->whereNumber('membership')->name('groups.requests.accept');
         Route::post('/groups/requests/{membership}/refuse', [RequestController::class, 'refuse'])->whereNumber('membership')->name('groups.requests.refuse');
     });
@@ -35,5 +36,6 @@ Route::middleware('auth')->group(function () {
     Route::middleware(['can:view-group-members', 'can:manage-group-roles'])->group(function () {
         Route::post('/groups/{communityGroup}/roles', [RoleController::class, 'store'])->whereNumber('communityGroup')->name('groups.roles.store');
         Route::post('/groups/roles/{role}/end', [RoleController::class, 'end'])->whereNumber('role')->name('groups.roles.end');
+        Route::post('/groups/roles/{role}/withdraw', [RoleController::class, 'withdraw'])->whereNumber('role')->name('groups.roles.withdraw');
     });
 });

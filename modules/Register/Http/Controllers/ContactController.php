@@ -183,10 +183,12 @@ class ContactController extends Controller
             },
             'groups' => $groups->current(),
             'memberOf' => GroupMemberships::groupIds($contact),
+            // Only someone who manages every group's members sets groups here; everyone else sees them (#368).
+            'canSetGroups' => $groups->mayManageAnyMembers($request->user()),
         ]);
     }
 
-    public function update(Request $request, int $contact, ChangeLoginEmail $changeEmail, LoginEmailChange $emailChange): RedirectResponse
+    public function update(Request $request, int $contact, ChangeLoginEmail $changeEmail, LoginEmailChange $emailChange, Groups $groupsApi, GroupMemberships $groupMemberships): RedirectResponse
     {
         $contact = Contact::current()->findOrFail($contact);
         // Phones, notes and group memberships of someone being removed are not typed back in (#76).
@@ -228,15 +230,16 @@ class ContactController extends Controller
             unset($data['email']);
         }
 
-        // An organisation joins no group. One it is already in may stay, or be unticked to record that it left.
-        $ticked = array_map('intval', array_unique($groups['groups'] ?? []));
+        // Only someone who manages every group's members sets groups here; for anyone else the ticks are ignored
+        // (#368). An organisation joins no group. One it is already in may stay, or be unticked to record that it left.
+        $ticked = $groupsApi->mayManageAnyMembers($request->user()) ? array_map('intval', array_unique($groups['groups'] ?? [])) : null;
         $organisationName = array_key_exists('organisation_name', $data) ? $data['organisation_name'] : $contact->organisation_name;
-        if ($organisationName !== null && $organisationName !== ''
+        if ($ticked !== null && $organisationName !== null && $organisationName !== ''
             && array_diff($ticked, GroupMemberships::groupIds($contact)) !== []) {
             throw ValidationException::withMessages(['groups' => 'An organisation cannot join a group.']);
         }
 
-        DB::transaction(function () use ($contact, $data, $ticked, $newLoginEmail, $adminReason, $request, $changeEmail, $emailChange) {
+        DB::transaction(function () use ($contact, $data, $ticked, $newLoginEmail, $adminReason, $request, $changeEmail, $emailChange, $groupMemberships) {
             // An instance save, so the audit entry keeps the before and after.
             $contact->forceFill($data);
             $contact->save();
@@ -246,7 +249,9 @@ class ContactController extends Controller
             } elseif ($newLoginEmail !== null) {
                 $changeEmail($contact, $newLoginEmail, $request->user());
             }
-            GroupMemberships::sync($contact, $ticked, $request->user());
+            if ($ticked !== null) {
+                $groupMemberships->sync($contact, $ticked, $request->user());
+            }
         });
 
         // The link and the invitation go out after the commit above, so their outcome is known only now.

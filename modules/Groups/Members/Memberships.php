@@ -3,6 +3,7 @@
 namespace Modules\Groups\Members;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 use Modules\Core\Models\Contact;
@@ -19,7 +20,7 @@ use Throwable;
  */
 class Memberships
 {
-    /** From the container, which gives it the notifier; GroupMemberships::sync makes one without, as it only adds and ends. */
+    /** From the container, which gives it the notifier; without one it only adds, ends and withdraws. */
     public function __construct(private readonly ?JoinNotifier $notifier = null) {}
 
     private function notifier(): JoinNotifier
@@ -164,9 +165,7 @@ class Memberships
             $membership = GroupMembership::open()->where('contact_id', $person->id)->where('group_id', $group->id)
                 ->where('state', MembershipState::Current->value)->lockForUpdate()->first()
                 ?? throw ValidationException::withMessages(['group_id' => 'You are not in this group.']);
-            $holdsRole = GroupRole::query()->where('contact_id', $person->id)->where('group_id', $group->id)
-                ->where(fn ($q) => $q->currentOn(BendDate::today())->orWhere(fn ($open) => $open->open()))->lockForUpdate()->exists();
-            if ($holdsRole) {
+            if (self::holdsRole($person->id, $group->id)) {
                 throw ValidationException::withMessages(['group_id' => 'You hold a role in this group. Ask someone who manages roles to end it first.']);
             }
 
@@ -176,7 +175,9 @@ class Memberships
 
     /**
      * Ends a current membership on $until, its last day (today when none is given), and the person's roles in
-     * the group on the same day: a role needs a membership.
+     * the group on the same day: a role needs a membership. Ending it for someone who holds a role in the group
+     * (current today or open) ends that role too, so only someone who may end roles does it, whichever page
+     * asks (#367).
      */
     public function end(GroupMembership $membership, Contact $by, ?string $until = null): void
     {
@@ -192,6 +193,9 @@ class Memberships
             if ($fresh->until_date !== null) {
                 throw ValidationException::withMessages(['membership' => 'This membership has already ended.']);
             }
+            if (self::holdsRole($fresh->contact_id, $fresh->group_id) && Gate::forUser($by)->denies('manage-group-roles')) {
+                throw ValidationException::withMessages(['membership' => 'They hold a role in this group. Someone who manages roles must end it first.']);
+            }
             $until = Dates::until($until, $fresh->from_date->toDateString());
             $roles = GroupRole::open()->where('contact_id', $fresh->contact_id)->where('group_id', $fresh->group_id)->lockForUpdate()->get();
             foreach ($roles as $role) {
@@ -206,6 +210,43 @@ class Memberships
             $fresh->endOn($until);
             $membership->setRawAttributes($fresh->getAttributes(), true);
         }, 3);
+    }
+
+    /**
+     * Withdraws a membership entered by mistake, with a reason: it then never counted, on any day (design,
+     * "Members and roles"). Refused while the person holds or held a role in the group on any of its days, as a
+     * role needs a membership: that role is withdrawn first. A waiting request is cancelled or refused instead.
+     */
+    public function withdraw(GroupMembership $membership, string $reason): void
+    {
+        DB::transaction(function () use ($membership, $reason) {
+            Group::query()->whereKey($membership->group_id)->lockForUpdate()->first(['id']);
+            $fresh = GroupMembership::query()->lockForUpdate()->findOrFail($membership->id);
+            if ($fresh->withdrawn_at !== null) {
+                throw ValidationException::withMessages(['membership' => 'This membership was withdrawn.']);
+            }
+            if ($fresh->state !== MembershipState::Current) {
+                throw ValidationException::withMessages(['membership' => 'This is a request to join: cancel or refuse it instead.']);
+            }
+            $roles = GroupRole::current()->where('contact_id', $fresh->contact_id)->where('group_id', $fresh->group_id)
+                ->where(fn ($q) => $q->whereNull('until_date')->orWhere('until_date', '>=', $fresh->from_date->toDateString()));
+            if ($fresh->until_date !== null) {
+                $roles->where('from_date', '<=', $fresh->until_date->toDateString());
+            }
+            if ($roles->lockForUpdate()->exists()) {
+                throw ValidationException::withMessages(['membership' => 'They hold or held a role in this group as this member. Withdraw the role first.']);
+            }
+
+            $fresh->withdraw($reason);
+            $membership->setRawAttributes($fresh->getAttributes(), true);
+        }, 3);
+    }
+
+    /** Whether the person holds a role in the group that is current today or open, locked: the test the members page uses. */
+    private static function holdsRole(int $contactId, int $groupId): bool
+    {
+        return GroupRole::query()->where('contact_id', $contactId)->where('group_id', $groupId)
+            ->where(fn ($q) => $q->currentOn(BendDate::today())->orWhere(fn ($open) => $open->open()))->lockForUpdate()->exists();
     }
 
     /** The request, locked and still waiting. */

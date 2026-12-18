@@ -163,7 +163,7 @@ it('ticks the groups a person is in and has not left, and syncs ticks into added
     $sam = GroupsFixture::member($keep);
     GroupsFixture::member($leave, $sam);
 
-    GroupMemberships::sync($sam, [$keep->id, $join->id], $officer);
+    app(GroupMemberships::class)->sync($sam, [$keep->id, $join->id], $officer);
 
     $left = GroupMembership::query()->where('contact_id', $sam->id)->where('group_id', $leave->id)->sole();
     $joined = GroupMembership::query()->where('contact_id', $sam->id)->where('group_id', $join->id)->sole();
@@ -172,6 +172,6 @@ it('ticks the groups a person is in and has not left, and syncs ticks into added
         ->and(collect(GroupMemberships::groupIds($sam))->sort()->values()->all())->toBe(collect([$keep->id, $join->id])->sort()->values()->all());
 
     // Saving the same ticks again changes nothing; the group left today is not joined again.
-    GroupMemberships::sync($sam, GroupMemberships::groupIds($sam), $officer);
+    app(GroupMemberships::class)->sync($sam, GroupMemberships::groupIds($sam), $officer);
     expect(GroupMembership::query()->where('contact_id', $sam->id)->count())->toBe(3);
 });

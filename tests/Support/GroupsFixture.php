@@ -2,6 +2,7 @@
 
 namespace Tests\Support;
 
+use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
 use Modules\Core\Support\BendDate;
 use Modules\Groups\Members\MembershipState;
@@ -38,6 +39,21 @@ final class GroupsFixture
     public static function officer(string $accessGroup = 'admin-team'): Contact
     {
         return Contact::factory()->inGroup($accessGroup)->create(['details_confirmed_at' => now()]);
+    }
+
+    /**
+     * An officer whose access group (the Admin Team) has lost the given abilities, for a test of what the rest
+     * still allow. Every Admin Team member in the test loses them too.
+     */
+    public static function officerWithout(string ...$abilities): Contact
+    {
+        $officer = self::officer();
+        $group = AccessGroup::query()->where('key', 'admin-team')->sole();
+        foreach ($abilities as $ability) {
+            $group->untick($ability, $officer, 'A test of what the other abilities allow');
+        }
+
+        return $officer;
     }
 
     /** An ordinary resident, in the residents access group. */

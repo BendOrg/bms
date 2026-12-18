@@ -8,8 +8,9 @@ use Illuminate\Validation\ValidationException;
 use Modules\Groups\Models\Group;
 
 /**
- * What the group pages accept: adding a group, renaming it, moving a team and withdrawing a group. Who may do
- * it is the route's middleware (#188); where a group may sit is the tree's rule (GroupTree), not this one's.
+ * What the group pages accept: adding a group, renaming it, moving a team, and withdrawing a group, a membership
+ * or a role. Who may do it is the route's middleware or the controller's gate (#188); where a group may sit is
+ * the tree's rule (GroupTree), not this one's.
  */
 class GroupRequest extends FormRequest
 {
@@ -29,7 +30,7 @@ class GroupRequest extends FormRequest
             ],
             'groups.rename' => ['name' => ['required', 'string', 'max:150']],
             'groups.move' => ['parent_id' => ['required', 'integer']],
-            'groups.withdraw' => ['reason' => ['required', 'string', 'max:200']],
+            'groups.withdraw', 'groups.memberships.withdraw', 'groups.roles.withdraw' => ['reason' => ['required', 'string', 'max:200']],
             default => [],
         };
     }

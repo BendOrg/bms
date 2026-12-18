@@ -1,4 +1,4 @@
-{{-- A group's current members, for those who may see them, with ending a membership and adding a person for those who manage them (#368). --}}
+{{-- A group's current members, for those who may see them, with ending or withdrawing a membership and adding a person for those who manage them (#368). --}}
 @props(['group', 'memberships', 'held', 'canManageMembers' => false, 'canManageRoles' => false, 'people', 'requests' => collect()])
 @if ($canManageMembers && $requests->isNotEmpty())
     <x-section-heading id="requests-heading">Asking to join</x-section-heading>
@@ -45,19 +45,25 @@
                             member
                         @endforelse
                     </td>
-                    <td>{{ $membership->from_date->format('j M Y') }}</td>
+                    <td>{{ $membership->from_date->format('j M Y') }}@if ($membership->until_date !== null), until {{ $membership->until_date->format('j M Y') }}@endif</td>
                     @if ($canManageMembers)
-                        {{-- A role holder's membership is ended by whoever manages roles, which ends the roles with it. --}}
+                        {{-- A role holder's membership is ended by whoever manages roles, which ends the roles with it; one
+                             with a last day has ended already. One entered by mistake is withdrawn, once its roles are. --}}
                         <td>
-                        @if ($canManageRoles || $held->where('contact_id', $membership->contact_id)->isEmpty())
-                            {{-- :error="null": a refused date's error shows at the top of the page (#215). --}}
-                            <x-form-row as="form" tight method="POST" action="{{ route('groups.members.end', $membership->id, false) }}">
-                                @csrf
-                                <x-field type="date" name="until" optional label="Last day" :error="null" :old="false" aria-label="Last day of {{ $membership->contact->name }}" />
-                                <x-button size="sm" variant="secondary">End membership</x-button>
-                            </x-form-row>
-                        @else
-                            <span class="text-muted">Holds a role: end it first.</span>
+                        @if ($membership->until_date === null)
+                            @if ($canManageRoles || $held->where('contact_id', $membership->contact_id)->isEmpty())
+                                {{-- :error="null": a refused date's error shows at the top of the page (#215). --}}
+                                <x-form-row as="form" tight method="POST" action="{{ route('groups.members.end', $membership->id, false) }}">
+                                    @csrf
+                                    <x-field type="date" name="until" optional label="Last day" :error="null" :old="false" aria-label="Last day of {{ $membership->contact->name }}" />
+                                    <x-button size="sm" variant="secondary">End membership</x-button>
+                                </x-form-row>
+                            @else
+                                <span class="text-muted">Holds a role: end it first.</span>
+                            @endif
+                        @endif
+                        @if ($held->where('contact_id', $membership->contact_id)->isEmpty())
+                            @include('groups::partials.withdraw', ['action' => route('groups.memberships.withdraw', $membership->id, false), 'what' => 'the membership of '.$membership->contact->name])
                         @endif
                         </td>
                     @endif

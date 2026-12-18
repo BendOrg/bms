@@ -9,12 +9,13 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
+use Modules\Groups\Http\Requests\GroupRequest;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupRole;
 use Modules\Groups\Roles\Role;
 use Modules\Groups\Roles\Roles;
 
-/** Giving and ending roles, the convenor's included: whoever holds manage-group-roles (the route checks). */
+/** Giving, ending and withdrawing roles, the convenor's included: whoever holds manage-group-roles (the route checks). */
 class RoleController extends Controller
 {
     public function store(Request $request, Roles $roles, int $communityGroup): RedirectResponse
@@ -62,6 +63,19 @@ class RoleController extends Controller
         $roles->end($role, $request->user(), $data['until'] ?? null);
 
         return redirect()->route('groups.show', $group->id)->with('status', "{$person->getAttribute('name')} no longer holds the role of {$this->name($role->role)}, and stays a member.");
+    }
+
+    /** Withdraws a role given by mistake, with a reason; it then never counted. The membership stays. */
+    public function withdraw(GroupRequest $request, Roles $roles, GroupRole $role): RedirectResponse
+    {
+        Gate::authorize('manage-group-roles');
+        $reason = $request->reason();
+        $group = Group::current()->findOrFail($role->group_id);
+        $person = Contact::query()->findOrFail($role->contact_id);
+
+        $roles->withdraw($role, $reason);
+
+        return redirect()->route('groups.show', $group->id)->with('status', "{$person->getAttribute('name')}'s role of {$this->name($role->role)} is withdrawn.");
     }
 
     private function name(Role $role): string

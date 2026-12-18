@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\Contact;
 use Modules\Core\Support\BendDate;
 use Modules\Groups\Members\MembershipState;
@@ -123,6 +124,16 @@ class Groups
         return GroupRole::currentOn(BendDate::today())
             ->where('contact_id', $contactId)->where('group_id', $group->id)->where('role', Role::Convenor->value)
             ->exists();
+    }
+
+    /**
+     * Whether the editor may set a person's groups on the register's contact page: only someone who manages every
+     * group's members (design, "Joining and leaving"). Who may end a role holder's membership is still checked
+     * when it ends.
+     */
+    public function mayManageAnyMembers(Contact $editor): bool
+    {
+        return $editor->withdrawn_at === null && Gate::forUser($editor)->allows('manage-any-group-members');
     }
 
     /** Whether the contact is a current member of the group today; a request waiting for a convenor is not. */

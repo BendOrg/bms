@@ -58,16 +58,7 @@
             <x-help>Groups within this one are still current ({{ $children->pluck('name')->join(', ') }}). Withdraw them first.</x-help>
         @else
             <x-help class="mb-2">For a group added by mistake, or one that has stopped. Its memberships and roles end today; nothing is deleted.</x-help>
-            {{-- The register's "Withdraw (a mistake)" control, kept here as Groups sits below the register. --}}
-            <details data-print-closed class="inline-block text-left text-sm print:hidden">
-                <summary class="cursor-pointer text-muted underline">Withdraw (a mistake)</summary>
-                <form method="POST" action="{{ route('groups.withdraw', $group->id, false) }}" class="mt-1 flex flex-wrap items-end gap-1">
-                    @csrf
-                    {{-- :error="null": a refused withdrawal's error shows at the top of the page (#215). --}}
-                    <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for withdrawing {{ $group->name }}" :error="null" :old="false" />
-                    <x-button variant="danger" size="sm">Withdraw</x-button>
-                </form>
-            </details>
+            @include('groups::partials.withdraw', ['action' => route('groups.withdraw', $group->id, false), 'what' => $group->name])
         @endif
     </x-card>
     @endif

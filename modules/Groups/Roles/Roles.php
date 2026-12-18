@@ -83,6 +83,20 @@ class Roles
         }, 3);
     }
 
+    /** Withdraws a role given by mistake, with a reason: it then never counted, on any day. The membership stays. */
+    public function withdraw(GroupRole $role, string $reason): void
+    {
+        DB::transaction(function () use ($role, $reason) {
+            Group::query()->whereKey($role->group_id)->lockForUpdate()->first(['id']);
+            $fresh = GroupRole::query()->lockForUpdate()->findOrFail($role->id);
+            if ($fresh->withdrawn_at !== null) {
+                throw ValidationException::withMessages(['role' => 'This role was withdrawn.']);
+            }
+            $fresh->withdraw($reason);
+            $role->setRawAttributes($fresh->getAttributes(), true);
+        }, 3);
+    }
+
     /** A representative speaks for one focus group or team, or one organisation; no other role speaks for anyone. */
     private static function checkRepresents(Role $role, ?Group $group, ?Contact $organisation): void
     {

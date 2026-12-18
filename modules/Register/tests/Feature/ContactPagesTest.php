@@ -14,8 +14,10 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
 use Modules\Groups\Api\Groups;
 use Modules\Groups\Members\GroupMemberships;
+use Modules\Groups\Members\Memberships;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
+use Modules\Groups\Models\GroupRole;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -470,6 +472,54 @@ it('ticks and unticks groups; unticking ends the membership today', function () 
         ->and($left->fresh()->withdrawn_at)->toBeNull()->and($left->fresh()->until_date?->toDateString())->toBe(now()->toDateString())
         ->and(GroupMemberships::groupIds($person))->toBe(collect([$keep->id, $join->id])->sort()->values()->all());
     $this->get("/contacts/{$person->id}")->assertSee('(convenor)');
+});
+
+it('lets only someone who manages every group\'s members set groups on the contact page', function () {
+    $this->actingAs(GroupsFixture::officerWithout('manage-any-group-members'));
+    $person = Contact::factory()->create();
+    $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
+    $land = GroupsFixture::focusGroup('Land');
+    GroupsFixture::member($team, $person);
+
+    $this->get("/contacts/{$person->id}/edit")->assertOk()->assertDontSee('name="groups[]"', false)->assertSee('Built Environment › Greywater');
+    $this->patch("/contacts/{$person->id}/edit", [
+        'first_name' => $person->first_name, 'last_name' => 'Renamed', 'groups' => [$land->id],
+    ])->assertSessionHasNoErrors();
+
+    expect($person->fresh()->last_name)->toBe('Renamed')->and(GroupMemberships::groupIds($person))->toBe([$team->id]);
+});
+
+it('keeps a role holder in the group on the contact page unless the editor may end roles', function () {
+    $person = Contact::factory()->create();
+    $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
+    GroupsFixture::convenor($team, $person);
+    $form = ['first_name' => $person->first_name, 'last_name' => $person->last_name, 'groups' => []];
+
+    $this->actingAs(GroupsFixture::officerWithout('manage-group-roles'))->patch("/contacts/{$person->id}/edit", $form)
+        ->assertSessionHasErrors(['membership' => 'They hold a role in this group. Someone who manages roles must end it first.']);
+    expect(GroupMemberships::groupIds($person))->toBe([$team->id]);
+
+    $this->actingAs(GroupsFixture::officer('finance-team'))->patch("/contacts/{$person->id}/edit", $form)->assertSessionHasNoErrors();
+    expect(GroupMemberships::groupIds($person))->toBe([])
+        ->and(GroupRole::open()->where('contact_id', $person->id)->exists())->toBeFalse();
+});
+
+it('offers no tick for the committee, and accepts a waiting request when its group is ticked', function () {
+    Mail::fake();
+    contactStaff();
+    $person = Contact::factory()->create();
+    $cc = GroupsFixture::committee();
+    $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
+    $request = app(Memberships::class)->ask($person, $team);
+
+    $this->get("/contacts/{$person->id}/edit")->assertOk()->assertSee('name="groups[]" value="'.$team->id.'"', false)->assertDontSee('name="groups[]" value="'.$cc->id.'"', false);
+    $this->patch("/contacts/{$person->id}/edit", [
+        'first_name' => $person->first_name, 'last_name' => $person->last_name, 'groups' => [$team->id],
+    ])->assertSessionHasNoErrors();
+
+    expect($request->fresh()->accepted_by)->toBe(auth()->id())
+        ->and(GroupMembership::query()->where('contact_id', $person->id)->count())->toBe(1)
+        ->and(GroupMemberships::groupIds($person))->toBe([$team->id]);
 });
 
 it('withdraws a contact with a reason, never deletes', function () {

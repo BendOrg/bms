@@ -1,6 +1,7 @@
 <?php
 
 use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
 use Modules\Groups\Api\Groups;
 use Modules\Groups\Models\GroupMembership;
 use Modules\Groups\Models\GroupRole;
@@ -171,6 +172,14 @@ it('keeps showing a role ended with a last day today, and offers no end control 
 
     $this->actingAs($by)->get(route('groups.show', $cc, false))->assertSee($holder->name)->assertSee('until')
         ->assertDontSee('End role');
+});
+
+it('keeps showing a membership ended with a last day today, with that day and no end control', function () {
+    $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
+    $sam = GroupsFixture::member($team, until: BendDate::todayString());
+
+    $this->actingAs(GroupsFixture::officer())->get(route('groups.show', $team, false))
+        ->assertSee($sam->name)->assertSee('until '.BendDate::today()->format('j M Y'))->assertDontSee('End membership');
 });
 
 it('refuses a convenor ending the membership of a fellow convenor, and lets a holder of manage-group-roles', function () {
