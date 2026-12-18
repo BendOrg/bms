@@ -10,6 +10,7 @@ use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Support\BendDate;
 use Modules\Groups\Models\Group;
+use Modules\Groups\Tree\GroupTree;
 use Modules\WorkHours\Board\BoardJobs;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Project;
@@ -133,4 +134,33 @@ it('lets a lone member\'s board job be checked by someone holding check-wh-lone-
 
     GroupsFixture::member($team);
     expect(Gate::forUser($checker)->allows('check-board-job', $job->fresh()))->toBeFalse();
+});
+
+it('approves nobody lacking manage-wh-member-tasks on a group they belong to, whatever the setting says', function (string $setting) {
+    $team = mrTeam();
+    $auditor = Contact::factory()->inGroup('auditors')->create();
+    GroupsFixture::convenor($team, $auditor);
+    PolicyFixture::change('work-contributions', ['wh.member_tasks_approved' => $setting], '2027-01-01');
+    $this->travelTo(CarbonImmutable::parse('2027-01-05 10:00'));
+
+    expect(Gate::forUser($auditor)->allows('manage-wh-member-tasks'))->toBeFalse()
+        ->and(Gate::forUser($auditor)->allows('manage-group-tasks', $team))->toBeFalse()
+        ->and(app(ApprovesOnAdd::class)->check($auditor, $team, BendDate::today()))->toBeFalse();
+})->with(['member, setting yes' => ['yes'], 'convenor, setting no' => ['no']]);
+
+it('refuses a lone member who has left, and a withdrawn group\'s lone member, the check of their board job', function () {
+    $team = mrTeam();
+    $solo = GroupsFixture::member($team, null, '2026-01-01', '2026-06-30');
+    $task = Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $team->id])->id]);
+    $job = BoardJob::factory()->create(['task_id' => $task->id, 'state' => 'claimed', 'taken_by_contact_id' => $solo->id]);
+    $checker = Contact::factory()->inGroup('bookkeepers')->create();
+    expect(Gate::forUser($checker)->allows('check-board-job', $job))->toBeFalse();
+
+    $other = mrTeam('Fire systems');
+    $lone = GroupsFixture::member($other);
+    $task2 = Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $other->id, 'completed_at' => now()])->id]);
+    $job2 = BoardJob::factory()->create(['task_id' => $task2->id, 'state' => 'claimed', 'taken_by_contact_id' => $lone->id]);
+    expect(Gate::forUser($checker)->allows('check-board-job', $job2))->toBeTrue();
+    app(GroupTree::class)->withdraw($other, 'Made-up: wound up', GroupsFixture::officer());
+    expect(Gate::forUser($checker)->allows('check-board-job', $job2->fresh()))->toBeFalse();
 });
