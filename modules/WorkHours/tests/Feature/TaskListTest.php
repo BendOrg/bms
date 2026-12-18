@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Mail;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Groups\Models\Group;
+use Modules\Groups\Models\GroupRole;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
@@ -75,8 +76,10 @@ it('lets the group\'s current convenors, the Treasurer and the Secretary manage 
     [$member, $memberPerson] = tlResident();
     GroupsFixture::member($group, $memberPerson);
     [$former, $formerPerson] = tlResident();
-    $ended = GroupsFixture::convenor($group, $formerPerson);
-    $ended->withdraw('Left the group');
+    // Convened until yesterday; still a member, but the convenor role has ended.
+    GroupsFixture::convenor($group, $formerPerson, now()->subMonth()->toDateString());
+    $ended = GroupRole::query()->where('contact_id', $formerPerson->id)->sole();
+    $ended->endOn(now()->subDay()->toDateString(), null);
     $levelConvenor = Contact::factory()->inGroup('convenors')->create();
     $auditorConvenor = tlConvenor($group, 'auditors');
 

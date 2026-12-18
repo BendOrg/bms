@@ -108,8 +108,9 @@ class Leavers extends Command
         DB::transaction(function () use ($groups, $contact, $endedOn, $graceDays, $never) {
             $old = $contact->login;
             $day = $endedOn->toDateString();
-            $groupMembershipsLeft = $groups->endAllFor($contact, $endedOn);
+            // Every business row is locked before the first audited save (rule 14); endAllFor saves.
             $accessMemberships = AccessGroupMember::query()->current()->where('contact_id', $contact->id)->lockForUpdate()->get();
+            $groupMembershipsLeft = $groups->endAllFor($contact, $endedOn);
             $why = [
                 'last_connected' => $never ? null : $day,
                 'grace_days' => $graceDays,

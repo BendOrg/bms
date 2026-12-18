@@ -8,6 +8,7 @@ use Modules\Core\Models\Contact;
 use Modules\Groups\Api\Groups;
 use Modules\Groups\Members\Dates;
 use Modules\Groups\Members\Memberships;
+use Modules\Groups\Members\MembershipState;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
 use Modules\Groups\Models\GroupRole;
@@ -15,7 +16,7 @@ use Modules\Groups\Models\GroupRole;
 /**
  * Giving and ending roles (#367). A role may have any number of holders and a person any number of roles;
  * nothing is counted. Holding one needs a membership of the group, so giving a role to someone who is not a
- * member adds the membership too, accepted by whoever gave the role.
+ * member adds the membership too, accepted by whoever gave the role, and accepts a request to join that is waiting.
  */
 class Roles
 {
@@ -45,6 +46,9 @@ class Roles
             }
             if ($membership === null) {
                 $this->memberships->add($person, $locked, $by, $from);
+            } elseif ($membership->state === MembershipState::Requested) {
+                // Giving a role to someone who has asked to join answers their request: yes.
+                $this->memberships->accept($membership, $by, $from);
             } elseif ($membership->from_date->toDateString() > $from) {
                 throw ValidationException::withMessages(['from' => 'The start cannot be before they joined the group.']);
             }

@@ -140,14 +140,16 @@ it('ends memberships and roles on the day a group is withdrawn, and withdraws th
     $pat = GroupsFixture::convenor($team);
     $sam = GroupsFixture::member($team);
     $asked = GroupMembership::factory()->create(['group_id' => $team->id, 'state' => MembershipState::Requested]);
-    $speaker = app(Roles::class)->give(GroupsFixture::resident(), GroupsFixture::committee(), Role::Representative, GroupsFixture::officer(), representsGroup: $team);
+    $officer = GroupsFixture::officer();
+    $speaker = app(Roles::class)->give(GroupsFixture::resident(), GroupsFixture::committee(), Role::Representative, $officer, representsGroup: $team);
 
-    app(GroupTree::class)->withdraw($team, 'Merged into Land');
+    app(GroupTree::class)->withdraw($team, 'Merged into Land', $officer);
 
     $ended = GroupMembership::query()->where('group_id', $team->id)->whereIn('contact_id', [$pat->id, $sam->id])->get();
     expect($ended)->toHaveCount(2)
         ->and($ended->every(fn (GroupMembership $m) => $m->withdrawn_at === null && $m->until_date->toDateString() === '2027-01-20'))->toBeTrue()
         ->and(GroupRole::query()->where('group_id', $team->id)->sole()->until_date->toDateString())->toBe('2027-01-20')
+        ->and(GroupRole::query()->where('group_id', $team->id)->sole()->ended_by)->toBe($officer->id)
         ->and($speaker->fresh()->until_date->toDateString())->toBe('2027-01-20')
         ->and($asked->fresh()->withdrawal_reason)->toBe('The group was withdrawn');
 });

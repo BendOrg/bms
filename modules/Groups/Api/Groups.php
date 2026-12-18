@@ -100,8 +100,9 @@ class Groups
 
     /**
      * Ends everything the contact holds in Bend's groups on $lastDay, the last day they were at Bend: each
-     * membership and role not ended yet ends that day. One that began after it never counted and is withdrawn,
-     * as is a request still waiting. For the register's leavers job (#367).
+     * membership and role not ended by then ends that day, one ended later included, so nothing counts past it.
+     * One that began after it never counted and is withdrawn, as is a request still waiting. For the register's
+     * leavers job (#367).
      *
      * @return list<int> the ids of the memberships ended or withdrawn, for the leavers report
      */
@@ -109,8 +110,9 @@ class Groups
     {
         return DB::transaction(function () use ($contact, $lastDay) {
             $day = $lastDay->toDateString();
-            $memberships = GroupMembership::open()->where('contact_id', $contact->id)->orderBy('id')->lockForUpdate()->get();
-            $roles = GroupRole::open()->where('contact_id', $contact->id)->orderBy('id')->lockForUpdate()->get();
+            $after = fn (Builder $q) => $q->whereNull('until_date')->orWhere('until_date', '>', $day);
+            $memberships = GroupMembership::current()->where('contact_id', $contact->id)->where($after)->orderBy('id')->lockForUpdate()->get();
+            $roles = GroupRole::current()->where('contact_id', $contact->id)->where($after)->orderBy('id')->lockForUpdate()->get();
 
             foreach ($roles as $role) {
                 if ($role->from_date->toDateString() > $day) {

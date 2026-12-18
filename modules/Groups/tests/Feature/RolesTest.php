@@ -7,6 +7,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Privacy\Blocker;
 use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Groups\Api\Groups;
+use Modules\Groups\Members\MembershipState;
 use Modules\Groups\Models\GroupMembership;
 use Modules\Groups\Models\GroupRole;
 use Modules\Groups\Roles\Role;
@@ -72,6 +73,31 @@ it('adds the membership with the role, from the same day and accepted by whoever
     // A second role in the same group uses the membership there is.
     app(Roles::class)->give($tess, $cc, Role::Secretary, $officer);
     expect(GroupMembership::query()->where('contact_id', $tess->id)->count())->toBe(1);
+});
+
+it('accepts a waiting request to join when the role is given, so the role never counts without a membership', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+    $orchard = GroupsFixture::team('Orchard', GroupsFixture::focusGroup('Land'));
+    $officer = GroupsFixture::officer();
+    $sam = GroupsFixture::resident();
+    $request = GroupMembership::factory()->create([
+        'contact_id' => $sam->id, 'group_id' => $orchard->id, 'state' => 'requested', 'accepted_by' => null, 'accepted_at' => null,
+    ]);
+
+    app(Roles::class)->give($sam, $orchard, Role::Convenor, $officer);
+
+    $membership = GroupMembership::query()->where('contact_id', $sam->id)->sole();
+    expect($membership->id)->toBe($request->id)
+        ->and($membership->state)->toBe(MembershipState::Current)
+        ->and($membership->accepted_by)->toBe($officer->id)
+        ->and($membership->accepted_at)->not->toBeNull()
+        ->and(app(Groups::class)->isMember($sam->id, $orchard))->toBeTrue()
+        ->and(app(Groups::class)->convenes($sam->id, $orchard))->toBeTrue();
+
+    // Nobody answers their own request by giving themselves a role.
+    $own = GroupMembership::factory()->create(['contact_id' => $officer->id, 'group_id' => GroupsFixture::team('Bees', GroupsFixture::focusGroup('Water'))->id, 'state' => 'requested']);
+    expect(rlRefusal(fn () => app(Roles::class)->give($officer, $own->group, Role::Convenor, $officer)))->toBe(['membership' => 'Nobody accepts their own request.'])
+        ->and($own->fresh()->state)->toBe(MembershipState::Requested);
 });
 
 it('lets any number hold a role, and refuses only the same role twice to one person', function () {

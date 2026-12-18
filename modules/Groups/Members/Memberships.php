@@ -49,6 +49,32 @@ class Memberships
     }
 
     /**
+     * Accepts a waiting request: the membership is current from $from (today when none is given), accepted by
+     * $by. Nobody accepts their own request.
+     */
+    public function accept(GroupMembership $request, Contact $by, ?string $from = null): GroupMembership
+    {
+        return DB::transaction(function () use ($request, $by, $from) {
+            $locked = self::lockedGroup(Group::query()->findOrFail($request->group_id));
+            $fresh = GroupMembership::query()->lockForUpdate()->findOrFail($request->id);
+            if ($fresh->withdrawn_at !== null || $fresh->state !== MembershipState::Requested) {
+                throw ValidationException::withMessages(['membership' => 'This request is no longer waiting.']);
+            }
+            if ($fresh->contact_id === $by->id) {
+                throw ValidationException::withMessages(['membership' => 'Nobody accepts their own request.']);
+            }
+            $fresh->state = MembershipState::Current;
+            $fresh->from_date = Dates::from($from, $locked);
+            $fresh->accepted_by = $by->id;
+            $fresh->accepted_at = now();
+            $fresh->save();
+            $request->setRawAttributes($fresh->getAttributes(), true);
+
+            return $fresh;
+        }, 3);
+    }
+
+    /**
      * Ends a current membership on $until, its last day (today when none is given), and the person's roles in
      * the group on the same day: a role needs a membership.
      */

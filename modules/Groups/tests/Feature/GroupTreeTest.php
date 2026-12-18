@@ -109,7 +109,7 @@ it('refuses to move a team to where a team has its name', function () {
 it('never withdraws the committee', function () {
     $cc = GroupsFixture::committee();
 
-    expect(treeRefusal(fn () => app(GroupTree::class)->withdraw($cc, 'Tidying')))->toBe(['reason' => ['The Coordination Committee cannot be withdrawn.']])
+    expect(treeRefusal(fn () => app(GroupTree::class)->withdraw($cc, 'Tidying', GroupsFixture::officer())))->toBe(['reason' => ['The Coordination Committee cannot be withdrawn.']])
         ->and($cc->fresh()->withdrawn_at)->toBeNull();
 });
 
@@ -118,9 +118,11 @@ it('withdraws a group with a reason, but not while a group within it is current'
     $team = GroupsFixture::team('Greywater', $land);
     $tree = app(GroupTree::class);
 
-    expect(treeRefusal(fn () => $tree->withdraw($land, 'Done')))->toHaveKey('reason');
-    $tree->withdraw($team, 'Stopped');
-    $tree->withdraw($land, 'Done');
+    $officer = GroupsFixture::officer();
+
+    expect(treeRefusal(fn () => $tree->withdraw($land, 'Done', $officer)))->toHaveKey('reason');
+    $tree->withdraw($team, 'Stopped', $officer);
+    $tree->withdraw($land, 'Done', $officer);
     expect($team->fresh()->withdrawal_reason)->toBe('Stopped')->and($land->fresh()->withdrawn_at)->not->toBeNull();
 });
 

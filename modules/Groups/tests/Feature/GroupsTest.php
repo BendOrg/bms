@@ -88,6 +88,9 @@ it('gives a member the convenor role and ends it, and the membership stays', fun
         ->and(grAudits(GroupMembership::class, 'update'))->toBe(0)
         ->and(grAudits(GroupMembership::class, 'withdraw'))->toBe(0);
     $this->post("/groups/{$group->id}/convenors/{$member->id}/stand-down")->assertNotFound();
+    // The page reads the same roles stand-down does: the ended role no longer offers "No longer convenor".
+    $this->get("/groups/{$group->id}")->assertOk()->assertSee('Mia Member')
+        ->assertDontSee('No longer convenor')->assertSee('Make convenor');
 });
 
 it('names someone outside the group as convenor, who joins it, and only once', function () {

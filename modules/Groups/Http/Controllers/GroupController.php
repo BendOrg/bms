@@ -64,7 +64,8 @@ class GroupController extends Controller
     {
         $group = Group::current()->with('parent')->findOrFail($communityGroup);
         $today = BendDate::today();
-        $roles = GroupRole::currentOn($today)->where('group_id', $group->id)->orderBy('id')->get()->groupBy('contact_id');
+        // The roles not ended, as stand-down finds them: one ended today no longer offers "No longer convenor".
+        $roles = GroupRole::open()->where('group_id', $group->id)->orderBy('id')->get()->groupBy('contact_id');
         $memberships = GroupMembership::currentOn($today)->where('group_id', $group->id)->with('contact')->get()
             ->sortBy(fn (GroupMembership $m) => [$roles->has($m->contact_id) ? 0 : 1, $m->contact->name])->values();
 
@@ -100,7 +101,7 @@ class GroupController extends Controller
     {
         $reason = $request->reason();
         $group = Group::current()->findOrFail($communityGroup);
-        $tree->withdraw($group, $reason);
+        $tree->withdraw($group, $reason, $request->user());
 
         return redirect()->route('groups.index')->with('status', "{$group->name} is withdrawn.");
     }

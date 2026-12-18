@@ -3,9 +3,9 @@
 namespace Modules\Groups\Tree;
 
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Modules\Core\Models\Contact;
 use Modules\Core\Support\BendDate;
 use Modules\Groups\Api\GroupWithdrawalChecks;
 use Modules\Groups\Members\MembershipState;
@@ -79,13 +79,13 @@ class GroupTree
     }
 
     /**
-     * Withdraws the group with a reason, and its memberships with it. Refused for the committee, while a group
-     * within it is still current, or while another module still has something open under it
-     * (GroupWithdrawalChecks, #326).
+     * Withdraws the group with a reason; its memberships and roles end that day, ended by $by. Refused for the
+     * committee, while a group within it is still current, or while another module still has something open
+     * under it (GroupWithdrawalChecks, #326).
      */
-    public function withdraw(Group $group, string $reason): void
+    public function withdraw(Group $group, string $reason, Contact $by): void
     {
-        DB::transaction(function () use ($group, $reason) {
+        DB::transaction(function () use ($group, $reason, $by) {
             $fresh = Group::current()->lockForUpdate()->findOrFail($group->id);
             if ($fresh->isCommittee()) {
                 throw ValidationException::withMessages(['reason' => 'The Coordination Committee cannot be withdrawn.']);
@@ -96,7 +96,7 @@ class GroupTree
             if (($problem = app(GroupWithdrawalChecks::class)->problemWith($fresh)) !== null) {
                 throw ValidationException::withMessages(['reason' => $problem]);
             }
-            $this->endEverythingIn($fresh);
+            $this->endEverythingIn($fresh, $by);
             $fresh->withdraw($reason);
             $group->setRawAttributes($fresh->getAttributes(), true);
         }, 3);
@@ -107,7 +107,7 @@ class GroupTree
      * committee; the requests still waiting on it are withdrawn (#367). The memberships are locked before
      * the roles, as everywhere else.
      */
-    private function endEverythingIn(Group $group): void
+    private function endEverythingIn(Group $group, Contact $by): void
     {
         $today = BendDate::todayString();
         $memberships = GroupMembership::open()->where('group_id', $group->id)->orderBy('id')->lockForUpdate()->get();
@@ -115,7 +115,7 @@ class GroupTree
             ->where(fn ($q) => $q->where('group_id', $group->id)->orWhere('represents_group_id', $group->id))
             ->orderBy('id')->lockForUpdate()->get();
         foreach ($roles as $role) {
-            $role->endOn($today, Auth::user()?->getAuthIdentifier());
+            $role->endOn($today, $by->id);
         }
         foreach ($memberships as $membership) {
             if ($membership->state === MembershipState::Requested) {
