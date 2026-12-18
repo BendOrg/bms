@@ -2,23 +2,23 @@
 @section('title', 'Community groups')
 @section('content')
     <x-page-heading>Community groups</x-page-heading>
-    <x-help class="mb-4 max-w-3xl">The Coordination Committee, its focus groups and their teams. People tick the groups they belong to on their own details; here you add a group, rename it, withdraw it, and name its convenors.</x-help>
+    <x-help class="mb-4 max-w-3xl">The Coordination Committee, its focus groups and their teams, with the people to ask in each. People tick the groups they belong to on their own details.@if ($canManage) Here you add a group, rename it and withdraw it; a group's page gives its roles.@endif</x-help>
 
 
     @if ($groups->isEmpty())
         <x-empty class="mb-6">No groups yet.</x-empty>
     @else
         <x-table class="mb-6" label="Community groups">
-            <thead><tr><th>Group</th><th>Kind</th><th>Members</th><th>Convenors</th></tr></thead>
+            <thead><tr><th>Group</th><th>Kind</th>@if ($counts !== null)<th>Members</th>@endif<th>Convenors and representatives</th></tr></thead>
             <tbody>
                 @foreach ($groups as $group)
                     <tr>
                         <td><a href="{{ route('groups.show', $group->id, false) }}">{{ $group->label() }}</a></td>
                         <td>{{ $group->kindLabel() }}</td>
-                        <td class="tabular-nums">{{ $group->memberships_count }}</td>
+                        @if ($counts !== null)<td class="tabular-nums">{{ $counts[$group->id] ?? 0 }}</td>@endif
                         <td>
-                            @forelse ($convenors[$group->id] ?? [] as $role)
-                                {{ $role->contact->name }}{{ $loop->last ? '' : ',' }}
+                            @forelse ($holders[$group->id] ?? [] as $role)
+                                {{ $role->contact->name }}@if ($role->represents_group_id !== null || $role->represents_contact_id !== null) <span class="text-muted">(represents {{ $role->representsGroup?->label() ?? $role->representsContact?->name }})</span>@endif{{ $loop->last ? '' : ',' }}
                             @empty
                                 @unless ($group->isCommittee())<x-badge kind="warn">no convenor</x-badge>@endunless
                             @endforelse
@@ -29,7 +29,9 @@
         </x-table>
     @endif
 
-    @if ($committee === null)
+    @if (! $canManage)
+        {{-- Adding groups is for whoever manages them. --}}
+    @elseif ($committee === null)
         <x-card tone="teal" class="max-w-2xl">
             <x-section-heading>Add the Coordination Committee</x-section-heading>
             <x-help class="mb-3">The Coordination Committee is the top of the tree. Focus groups and teams are added once it is there.</x-help>

@@ -459,7 +459,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
 			identifier: property.notFound
-			count: 3
+			count: 1
 			path: modules/Groups/Http/Controllers/GroupController.php
 
 		-
@@ -721,12 +721,6 @@ parameters:
 			path: modules/WorkHours/Access/WorkHoursAbilities.php
 
 		-
-			message: '#^Access to an undefined property Modules\\Groups\\Models\\Group\:\:\$withdrawn_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Access/WorkHoursAbilities.php
-
-		-
 			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\Entry\:\:\$withdrawn_at\.$#'
 			identifier: property.notFound
 			count: 1
@@ -766,12 +760,6 @@ parameters:
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$withdrawn_at\.$#'
 			identifier: property.notFound
 			count: 2
-			path: modules/WorkHours/Board/BoardJobs.php
-
-		-
-			message: '#^Access to an undefined property Modules\\Groups\\Models\\Group\:\:\$withdrawn_at\.$#'
-			identifier: property.notFound
-			count: 1
 			path: modules/WorkHours/Board/BoardJobs.php
 
 		-

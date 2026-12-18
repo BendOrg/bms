@@ -37,10 +37,10 @@ function seams_nightly(string $command): Event
         ?? throw new RuntimeException("No scheduled {$command}.");
 }
 
-it('draws the menu in the modules\' order: Register, Contacts, My details, Work hours, Admin', function () {
+it('draws the menu in the modules\' order: Register, Contacts, My details, Groups, Work hours, Admin', function () {
     $html = $this->actingAs(Contact::factory()->inGroup('finance-team')->create())->get('/me')->assertOk()->getContent();
 
-    $at = array_map(fn (string $text) => strpos($html, $text), ['>Register <span', 'href="/contacts"', 'href="/me"', '>Work hours <span', '>Admin <span']);
+    $at = array_map(fn (string $text) => strpos($html, $text), ['>Register <span', 'href="/contacts"', 'href="/me"', 'href="/groups"', '>Work hours <span', '>Admin <span']);
     expect($at)->not->toContain(false)
         ->and($at)->toBe(collect($at)->sort()->values()->all());
 });

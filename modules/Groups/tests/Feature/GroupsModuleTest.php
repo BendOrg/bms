@@ -33,19 +33,17 @@ it('gives manage-groups to exactly the Finance Team and the Admin Team, and to a
         ->and(app(AbilityRegistry::class)->get('manage-groups')->module)->toBe('groups');
 });
 
-// The community group pages list people by name, so manage-groups requires view-contacts (#327), and a group
-// that holds manage-groups from before without it does not open them.
-it('keeps the group pages from a group that manages groups but may not see contacts', function () {
-    expect(app(AbilityRegistry::class)->get('manage-groups')->requires)->toBe(['view-contacts']);
+// A group that holds manage-groups without view-groups, which it requires, does not change the tree.
+it('keeps the tree from a group that manages groups but may not see it', function () {
+    expect(app(AbilityRegistry::class)->get('manage-groups')->requires)->toBe(['view-groups']);
 
     $group = AccessGroup::factory()->create(['key' => 'groups-only', 'name' => 'Groups only']);
     (new AccessGroupAbility)->forceFill(['access_group_id' => $group->id, 'ability' => 'manage-groups'])->save();
-    $keeper = Contact::factory()->create();
+    $keeper = Contact::factory()->inNoGroup()->create();
     $group->addMember($keeper, null);
     $this->actingAs($keeper);
 
-    $this->get('/groups')->assertForbidden();
-    $this->get('/groups/'.Group::factory()->create()->id)->assertForbidden();
+    $this->post('/groups', ['name' => 'Garden', 'kind' => 'focus_group'])->assertForbidden();
 });
 
 // Who may use a route is part of the route (#188), as for the register's.

@@ -31,6 +31,7 @@ const CHANGE_ABILITIES_WITHOUT_A_VIEW = [
     'manage-convened-group-tasks' => 'the task lists and job board, which need no view ability',
     'review-tasks' => 'the task lists, which need no view ability',
     'check-convenor-board-jobs' => 'the job board, which needs no view ability',
+    'manage-convened-group-members' => 'shows only the convened groups\' members, and names only in the add form (#363)',
     'manage-paper-sheets' => 'its own pages, the paper sheets, which nothing else shows',
     'withdraw-any-entry' => 'entries on the record, paper-sheet and doubles pages; only the doubles page needs a view ability (view-wh-periods), which it is not tied to',
 ];

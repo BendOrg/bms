@@ -6,57 +6,20 @@
     <x-help class="mb-4">{{ $group->kindLabel() }}</x-help>
 
     <x-card class="mb-6 max-w-3xl">
-        <x-section-heading id="members-heading">Members and roles</x-section-heading>
-        @if ($memberships->isEmpty())
-            <x-help class="mb-3">Nobody belongs to this group yet. People tick their groups on their own details.</x-help>
-        @else
-            <x-table class="mb-3" labelledby="members-heading">
-                <thead><tr><th>Name</th><th>Role</th><th></th></tr></thead>
-                <tbody>
-                    @foreach ($memberships as $membership)
-                        <tr>
-                            <td>{{ $membership->contact->name }}</td>
-                            <td>
-                                @forelse ($roles[$membership->contact_id] ?? [] as $role)
-                                    <x-badge kind="signed">{{ strtolower($role->role->label()) }}</x-badge>
-                                @empty
-                                    member
-                                @endforelse
-                            </td>
-                            <td>
-                                @if (in_array($membership->contact_id, $convenorIds, true))
-                                    <form method="POST" action="{{ route('groups.convenors.stand-down', ['communityGroup' => $group->id, 'contact' => $membership->contact_id], false) }}">
-                                        @csrf
-                                        <x-button size="sm" variant="secondary">No longer convenor</x-button>
-                                    </form>
-                                @elseif ($convened)
-                                    <form method="POST" action="{{ route('groups.convenors.store', $group->id, false) }}">
-                                        @csrf
-                                        <input type="hidden" name="contact_id" value="{{ $membership->contact_id }}">
-                                        <x-button size="sm" variant="secondary">Make convenor</x-button>
-                                    </form>
-                                @endif
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </x-table>
+        @if ($group->isCommittee())
+            <x-section-heading id="seats-heading">Officer seats</x-section-heading>
+            @include('groups::partials.seats', ['seats' => $seats, 'canManageRoles' => $canManageRoles])
         @endif
-        @if ($convened)
-            <x-form-row as="form" tight method="POST" action="{{ route('groups.convenors.store', $group->id, false) }}">
-                @csrf
-                {{-- :error="null": The member rows send `contact_id` too: a refused one's error shows at the top of the page (#215). --}}
-                <x-field type="select" label="Name someone else as convenor" name="contact_id" required :error="null">
-                    <option value="">Choose a person</option>
-                    @foreach ($people as $person)
-                        <option value="{{ $person->id }}">{{ $person->name }}</option>
-                    @endforeach
-                </x-field>
-                <x-button size="sm">Name as convenor</x-button>
-            </x-form-row>
-        @endif
+        @include('groups::partials.roles', ['group' => $group, 'others' => $others, 'canManageRoles' => $canManageRoles, 'roleChoices' => $roleChoices, 'people' => $people, 'organisations' => $organisations, 'representable' => $representable])
     </x-card>
 
+    @if ($canSeeMembers)
+        <x-card class="mb-6 max-w-3xl">
+            @include('groups::partials.members', ['group' => $group, 'memberships' => $memberships, 'held' => $held, 'canManageMembers' => $canManageMembers, 'people' => $people])
+        </x-card>
+    @endif
+
+    @if ($canManageGroups)
     <x-card tone="teal" class="mb-6 max-w-2xl">
         <x-section-heading>Rename</x-section-heading>
         <x-form-row as="form" tight method="POST" action="{{ route('groups.rename', $group->id, false) }}">
@@ -107,5 +70,6 @@
             </details>
         @endif
     </x-card>
+    @endif
     @endif
 @endsection

@@ -22,7 +22,7 @@ it('locks the group before checking the convenor, and adds one membership and on
     $this->actingAs(Contact::factory()->inGroup('finance-team')->create(['details_confirmed_at' => now()]));
     $group = Group::factory()->create();
     $person = Contact::factory()->create();
-    $post = fn () => $this->post("/groups/{$group->id}/convenors", ['contact_id' => $person->id]);
+    $post = fn () => $this->post("/groups/{$group->id}/roles", ['contact_id' => $person->id, 'role' => 'convenor']);
 
     $sql = LockOrder::queries(fn () => $post()->assertSessionHasNoErrors());
     LockOrder::lockedFirst($sql, 'groups', 'group_memberships');

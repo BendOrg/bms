@@ -9,6 +9,8 @@ use Modules\Core\Events\ContactWithdrawn;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleServiceProvider;
+use Modules\Core\Pages\Menu;
+use Modules\Core\Pages\MenuItem;
 use Modules\Core\Privacy\PersonalData;
 use Modules\Groups\Access\GroupsAbilities;
 use Modules\Groups\Api\GroupWithdrawalChecks;
@@ -49,7 +51,14 @@ class GroupsServiceProvider extends ModuleServiceProvider
         GroupsAbilities::register($abilities);
         // Which starter groups hold the groups' abilities when a new BMS makes them (StarterGroups).
         $abilities->starterTicks([
+            // The Auditors read the tree too: they see every group's members, which sits on the same page.
+            'view-groups' => [...StarterGroups::TAKING_PART, StarterGroups::AUDITORS],
+            'view-group-members' => [StarterGroups::FINANCE, StarterGroups::ADMIN, StarterGroups::AUDITORS],
             'manage-groups' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
+            'manage-group-roles' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
+            'manage-any-group-members' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
+            'manage-convened-group-members' => StarterGroups::TAKING_PART,
+            'receive-join-request-emails' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
         ]);
     }
 
@@ -69,5 +78,10 @@ class GroupsServiceProvider extends ModuleServiceProvider
         Contact::resolveRelationUsing('memberships', GroupMemberships::relation(...));
         // A contact withdrawn in Core leaves Bend's groups (domain events: docs/current-state.md).
         Event::listen(ContactWithdrawn::class, LeaveGroupsOnWithdrawal::class);
+
+        // Between My details (40) and Work hours (50).
+        $this->app->make(Menu::class)->add(null,
+            new MenuItem(self::KEY, 'Groups', 'groups.index', 'view-groups', pattern: 'groups.*', order: 45),
+        );
     }
 }

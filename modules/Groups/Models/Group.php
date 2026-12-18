@@ -2,6 +2,7 @@
 
 namespace Modules\Groups\Models;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,6 +12,13 @@ use Modules\Core\Support\BendDate;
 use Modules\Groups\Database\Factories\GroupFactory;
 use Modules\Groups\GroupsServiceProvider;
 
+/**
+ * @property int $id
+ * @property string $name
+ * @property string $kind
+ * @property int|null $parent_id
+ * @property CarbonInterface|null $withdrawn_at
+ */
 class Group extends Model
 {
     /** @use HasFactory<GroupFactory> */

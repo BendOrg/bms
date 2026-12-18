@@ -4,17 +4,16 @@ namespace Modules\Groups\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Support\BendDate;
+use Modules\Groups\Api\Groups;
 use Modules\Groups\Http\Requests\GroupRequest;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
 use Modules\Groups\Models\GroupRole;
 use Modules\Groups\Roles\Role;
-use Modules\Groups\Roles\Roles;
 use Modules\Groups\Tree\GroupTree;
 
 /**
@@ -26,7 +25,7 @@ class GroupController extends Controller
 {
     public function index(): View
     {
-        $current = Group::current()->withCount('memberships')->get();
+        $current = Group::current()->get();
         $committee = $current->first(fn (Group $g) => $g->isCommittee());
         $focusGroups = $current->where('kind', 'focus_group')->sortBy('name')->values();
 
@@ -48,7 +47,12 @@ class GroupController extends Controller
             'groups' => $rows,
             'committee' => $committee,
             'teamParents' => collect([$committee])->filter()->concat($focusGroups),
-            'convenors' => GroupRole::currentOn(BendDate::today())->where('role', Role::Convenor->value)->with('contact')->orderBy('id')->get()->groupBy('group_id'),
+            // Open roles, the ones "End role" ends, so the page and the action agree.
+            'holders' => GroupRole::open()->whereIn('role', [Role::Convenor->value, Role::Representative->value])->with(['contact', 'representsGroup', 'representsContact'])->orderBy('id')->get()->groupBy('group_id'),
+            'counts' => Gate::allows('view-group-members')
+                ? GroupMembership::currentOn(BendDate::today())->selectRaw('group_id, count(*) as total')->groupBy('group_id')->pluck('total', 'group_id')
+                : null,
+            'canManage' => Gate::allows('manage-groups'),
         ]);
     }
 
@@ -60,26 +64,43 @@ class GroupController extends Controller
         return redirect()->route('groups.show', $group->id)->with('status', "{$group->name} is added.");
     }
 
-    public function show(int $communityGroup): View
+    public function show(Groups $groups, int $communityGroup): View
     {
         $group = Group::current()->with('parent')->findOrFail($communityGroup);
         $today = BendDate::today();
-        // The roles not ended, as stand-down finds them: one ended today no longer offers "No longer convenor".
-        $roles = GroupRole::open()->where('group_id', $group->id)->orderBy('id')->get()->groupBy('contact_id');
-        $memberships = GroupMembership::currentOn($today)->where('group_id', $group->id)->with('contact')->get()
-            ->sortBy(fn (GroupMembership $m) => [$roles->has($m->contact_id) ? 0 : 1, $m->contact->name])->values();
+        $held = GroupRole::open()->where('group_id', $group->id)->with(['contact', 'representsGroup', 'representsContact'])->orderBy('id')->get();
+        $canSeeMembers = Gate::allows('see-members-of', $group);
+        $canManageRoles = Gate::allows('manage-group-roles');
+        $canManageMembers = Gate::allows('manage-members-of', $group);
+
+        $memberships = $canSeeMembers
+            ? GroupMembership::currentOn($today)->where('group_id', $group->id)->with('contact')->get()->sortBy(fn (GroupMembership $m) => $m->contact->name)->values()
+            : collect();
+        // Names only, from Core's contacts: Groups sits below Register and offers no contact details (#368).
+        $picker = $canManageRoles || $canManageMembers;
 
         return view('groups::show', [
             'group' => $group,
+            'held' => $held,
+            'seats' => $group->isCommittee() ? collect(Role::OFFICER_SEATS)->map(fn (Role $seat) => ['label' => $seat->label(), 'holders' => $held->where('role', $seat)->values()]) : collect(),
+            'others' => $group->isCommittee() ? $held->where('role', Role::Representative)->values() : $held->where('role', Role::Convenor)->values(),
             'memberships' => $memberships,
-            'roles' => $roles,
-            'convenorIds' => $roles->filter(fn ($held) => $held->contains('role', Role::Convenor))->keys()->all(),
-            'convened' => Role::Convenor->fitsOn($group),
+            'canSeeMembers' => $canSeeMembers,
+            'canManageMembers' => $canManageMembers,
+            'canManageRoles' => $canManageRoles,
+            'canManageGroups' => Gate::allows('manage-groups'),
+            'roleChoices' => collect(Role::cases())->filter(fn (Role $role) => $role->fitsOn($group))->values(),
             'children' => $group->children()->orderBy('name')->get(),
             'newParents' => $group->kind === 'team'
                 ? Group::current()->where(fn ($q) => $q->where('kind', 'committee')->orWhere('kind', 'focus_group'))->whereKeyNot($group->parent_id)->orderBy('kind')->orderBy('name')->get()
                 : collect(),
-            'people' => Contact::offerable()->people()->orderBy('first_name')->orderBy('last_name')->get(),
+            'people' => $picker ? Contact::offerable()->people()->orderBy('first_name')->orderBy('last_name')->get() : collect(),
+            'organisations' => $canManageRoles && $group->isCommittee()
+                ? Contact::offerable()->whereNotNull('organisation_name')->where('organisation_name', '<>', '')->orderBy('organisation_name')->get()
+                : collect(),
+            'representable' => $canManageRoles && $group->isCommittee()
+                ? $groups->current()->reject(fn (Group $g) => $g->isCommittee())->values()
+                : collect(),
         ]);
     }
 
@@ -104,29 +125,5 @@ class GroupController extends Controller
         $tree->withdraw($group, $reason, $request->user());
 
         return redirect()->route('groups.index')->with('status', "{$group->name} is withdrawn.");
-    }
-
-    public function addConvenor(Request $request, Roles $roles, int $communityGroup): RedirectResponse
-    {
-        $group = Group::current()->findOrFail($communityGroup);
-        $data = $request->validate(['contact_id' => ['required', 'integer']], ['contact_id.required' => 'Choose who convenes the group.']);
-        $person = Contact::offerable()->people()->find((int) $data['contact_id'])
-            ?? throw ValidationException::withMessages(['contact_id' => 'Choose a person from the list.']);
-
-        $roles->give($person, $group, Role::Convenor, $request->user());
-
-        return redirect()->route('groups.show', $group->id)->with('status', "{$person->name} convenes {$group->name}.");
-    }
-
-    public function standDown(Request $request, Roles $roles, int $communityGroup, int $contact): RedirectResponse
-    {
-        $group = Group::current()->findOrFail($communityGroup);
-        $person = Contact::query()->findOrFail($contact);
-        $role = GroupRole::open()->where('group_id', $group->id)->where('contact_id', $person->id)->where('role', Role::Convenor->value)->first();
-        abort_if($role === null, 404);
-
-        $roles->end($role, $request->user());
-
-        return redirect()->route('groups.show', $group->id)->with('status', "{$person->name} no longer convenes {$group->name}, and stays a member.");
     }
 }
