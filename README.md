@@ -70,6 +70,8 @@ The seeders make the seven starter access groups (Finance Team, Admin Team, Book
 
 Log in as `finance-team@example.test` with the password you set. The seeder refuses to run when `SEED_PASSWORD` is empty or too short.
 
+Every log-in that holds an officer ability is sent to set up two-step log-in on its first click. To skip that on your machine, set `BMS_TWO_STEP_OFF=true` in `.env`; any site whose `APP_ENV` is not `local` ignores it.
+
 To try the system with everything filled in, add the made-up register and work hours on top:
 
 ```sh

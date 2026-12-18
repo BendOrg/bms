@@ -155,3 +155,19 @@ it('keeps the session that sets up again after a reset', function () {
     $this->get('/')->assertOk();
     $this->assertAuthenticatedAs($auditor);
 });
+
+it('sends nobody to set-up on a local copy with BMS_TWO_STEP_OFF', function () {
+    $auditor = Contact::factory()->inGroup('auditors')->create();
+    config(['bms.two_step_off' => true]);
+    $this->app['env'] = 'local';
+
+    $this->actingAs($auditor)->get('/')->assertOk();
+});
+
+it('ignores BMS_TWO_STEP_OFF anywhere but a local copy', function (string $environment) {
+    $auditor = Contact::factory()->inGroup('auditors')->create();
+    config(['bms.two_step_off' => true]);
+    $this->app['env'] = $environment;
+
+    $this->actingAs($auditor)->get('/')->assertRedirect('/me/two-step');
+})->with(['staging', 'production', 'testing']);

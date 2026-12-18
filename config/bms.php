@@ -24,6 +24,8 @@ return [
     // Cloudflare Turnstile on the log-in and password pages. Both are required; .env.example has Cloudflare's test keys, which production refuses (#159).
     'turnstile_site_key' => env('TURNSTILE_SITE_KEY'),
     'turnstile_secret_key' => env('TURNSTILE_SECRET_KEY'),
+    // A local copy only: true stops sending anyone to two-step set-up. Ignored unless APP_ENV is local (#380).
+    'two_step_off' => (bool) env('BMS_TWO_STEP_OFF', false),
     'password_link_hours' => 24,
     // How long the link that confirms a new log-in email works (#155).
     'email_change_link_hours' => 24,
