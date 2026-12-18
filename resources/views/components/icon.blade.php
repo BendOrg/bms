@@ -1,9 +1,14 @@
 {{-- A small icon drawn in the text colour (#218). It is decoration (aria-hidden); give the control around it its name.
-     `chevron-down` folds a section open, `menu` is the phone menu's toggle. --}}
+     `chevron-down` folds a section open, `menu` is the phone menu's toggle; `plus`, `list`, `board` and `printer`
+     mark the action tiles of My hours (#381). --}}
 @props(['name'])
 @php
     $path = [
         'chevron-down' => 'M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 111.08 1.04l-4.25 4.39a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z',
+        'plus' => 'M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z',
+        'list' => 'M3 5a1 1 0 1 1 2 0a1 1 0 1 1-2 0ZM7.75 4.25h9a.75.75 0 0 1 0 1.5h-9a.75.75 0 0 1 0-1.5ZM3 10a1 1 0 1 1 2 0a1 1 0 1 1-2 0ZM7.75 9.25h9a.75.75 0 0 1 0 1.5h-9a.75.75 0 0 1 0-1.5ZM3 15a1 1 0 1 1 2 0a1 1 0 1 1-2 0ZM7.75 14.25h9a.75.75 0 0 1 0 1.5h-9a.75.75 0 0 1 0-1.5Z',
+        'board' => 'M3 3h14v12H3V3Zm1.5 1.5v9h11v-9h-11ZM6.5 6.5h7V8h-7V6.5Zm0 3h5V11h-5V9.5ZM9.25 15h1.5v3h-1.5v-3Z',
+        'printer' => 'M5.5 2h9v4.5h-9V2ZM3 7.5h14a1 1 0 0 1 1 1V14h-3.5v4h-9v-4H2V8.5a1 1 0 0 1 1-1ZM7 12.5v4h6v-4H7Z',
         'menu' => 'M2 4.75A.75.75 0 0 1 2.75 4h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 4.75Zm0 5A.75.75 0 0 1 2.75 9h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 9.75Zm0 5a.75.75 0 0 1 .75-.75h14.5a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1-.75-.75Z',
     ][$name] ?? throw new InvalidArgumentException("Unknown icon '{$name}'");
 @endphp

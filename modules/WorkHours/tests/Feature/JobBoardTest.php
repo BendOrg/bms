@@ -511,7 +511,7 @@ it('leaves a job under a completed project off the board and the nudge, and refu
     $this->get('/work-hours/board/mine'); // uses up the posting's flash message
 
     $this->actingAs($neighbour)->get('/work-hours/board')->assertSee('Made-up live job')->assertDontSee('Made-up dead job');
-    $this->actingAs($neighbour)->get('/work-hours')->assertSee('1 job on the job board, about 2 hours.');
+    $this->actingAs($neighbour)->get('/work-hours')->assertSee('1 job open, about 2 hours');
     $this->actingAs($neighbour)->post("/work-hours/board/{$dead->id}/take")
         ->assertSessionHasErrors(['job' => 'This job is withdrawn or no longer listed.']);
 

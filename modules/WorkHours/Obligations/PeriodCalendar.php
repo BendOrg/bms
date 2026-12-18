@@ -43,6 +43,26 @@ class PeriodCalendar
         }
     }
 
+    /**
+     * The periods to choose from, newest first: every stored one up to the current one, the chosen one, and the one
+     * before it. Only that one may be minted, as a link to the period before always did, so opening the page again
+     * reaches no further back (#381).
+     *
+     * @return list<Period>
+     */
+    public function choices(Period $current, Period $chosen): array
+    {
+        $periods = [];
+        foreach ([...$this->minter->storedFrom($current->start), $chosen, $this->previous($chosen)] as $period) {
+            if ($period !== null) {
+                $periods[$period->key()] = $period;
+            }
+        }
+        krsort($periods);
+
+        return array_values($periods);
+    }
+
     public function next(Period $period): Period
     {
         return $this->containing($period->end->addDay());

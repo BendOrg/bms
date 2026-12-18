@@ -58,6 +58,37 @@ final class Tone
         return $classes['top'].' '.$classes['wash'].' '.$classes['figure'];
     }
 
+    /**
+     * An action tile (<x-action-tile>): its border, wash and text, and the round badge behind its icon. Each pair
+     * of text and wash passes AA contrast; the white icon is decoration.
+     *
+     * @return array{box: string, badge: string}
+     */
+    public static function action(string $tone): array
+    {
+        self::of($tone);
+
+        return [
+            'orange' => ['box' => 'border-bend-orange bg-bend-orange-light text-bend-orange-dark hover:bg-bend-peach', 'badge' => 'bg-bend-orange'],
+            'teal' => ['box' => 'border-bend-teal bg-bend-teal-light text-bend-teal-dark hover:bg-bend-teal/15', 'badge' => 'bg-bend-teal'],
+            'amber' => ['box' => 'border-bend-amber bg-bend-amber-light text-bend-amber-ink hover:bg-bend-butter', 'badge' => 'bg-bend-amber-ink'],
+            'leaf' => ['box' => 'border-bend-leaf bg-bend-leaf-light text-bend-leaf-dark hover:bg-bend-leaf/20', 'badge' => 'bg-bend-leaf-dark'],
+        ][$tone];
+    }
+
+    /** A rounded dropdown that picks what a page shows (<x-pill-select>): its border, wash and text. */
+    public static function pill(string $tone): string
+    {
+        self::of($tone);
+
+        return [
+            'orange' => 'border-bend-orange bg-bend-orange-light text-bend-orange-dark',
+            'teal' => 'border-bend-teal bg-bend-teal-light text-bend-teal-dark',
+            'amber' => 'border-bend-amber bg-bend-amber-light text-bend-amber-ink',
+            'leaf' => 'border-bend-leaf bg-bend-leaf-light text-bend-leaf-dark',
+        ][$tone];
+    }
+
     /** @return array{dot: string, top: string, wash: string, figure: string} */
     private static function of(string $tone): array
     {

@@ -130,7 +130,7 @@ it('shows an earlier period and refuses a date that starts no period', function 
     $this->actingAs($user)->get('/work-hours?period=nonsense')->assertNotFound();
 });
 
-it('points to the job board when hours are left and jobs are open', function () {
+it('shows the open jobs on the Job board tile when hours are left', function () {
     [$user] = mhTenant();
     BoardJob::factory()->create(['est_hours' => 2]);
     BoardJob::factory()->create(['est_hours' => 1.5]);
@@ -138,15 +138,48 @@ it('points to the job board when hours are left and jobs are open', function () 
 
     $this->actingAs($user)->get('/work-hours')
         ->assertOk()
-        ->assertSee('2 jobs on the job board, about 3.5 hours. Have a look if any suit you.');
+        ->assertSee('2 jobs open, about 3.5 hours');
 });
 
-it('does not point to the job board when nothing is left', function () {
+it('does not count the open jobs when nothing is left', function () {
     [$user, $person] = mhTenant();
     BoardJob::factory()->create(['est_hours' => 2]);
 
     mhEntry($person, 24);
-    $this->actingAs($user)->get('/work-hours')->assertOk()->assertDontSee('job board');
+    $this->actingAs($user)->get('/work-hours')->assertOk()
+        ->assertDontSee('job open')
+        ->assertSee('Jobs anyone can take');
+});
+
+it('shows four action tiles, the paper sheet only for one\'s own hours', function () {
+    [$user, $person] = mhTenant();
+
+    $this->actingAs($user)->get('/work-hours')->assertOk()
+        ->assertSeeInOrder(['Record time', 'Task lists', 'Job board', 'Paper sheet'])
+        ->assertSee('href="/work-hours/record"', false)
+        ->assertSee('href="/work-hours/tasks"', false)
+        ->assertSee('href="/work-hours/board"', false)
+        ->assertSee('href="/work-hours/paper/print?person='.$person->id.'"', false);
+});
+
+it('offers the stored periods in a dropdown with the chosen one selected', function () {
+    [$user] = mhTenant();
+    $this->actingAs($user)->get('/work-hours?period=2026-07-01')->assertOk();
+
+    $this->actingAs($user)->get('/work-hours?period=2026-07-01')->assertOk()
+        ->assertSee('aria-label="Period"', false)
+        ->assertSeeInOrder(['value="2027-01-01"', 'Jan 2027 – Jun 2027', 'value="2026-07-01" selected', 'Jul 2026 – Dec 2026', 'value="2026-01-01"', 'Jan 2026 – Jun 2026'], false)
+        ->assertDontSee('value="2027-01-01" selected', false);
+});
+
+it('mints no older period for the dropdown when the page is opened again', function () {
+    [$user] = mhTenant();
+    $this->actingAs($user)->get('/work-hours')->assertOk();
+    $stored = DB::table('wh_periods')->count();
+
+    $this->actingAs($user)->get('/work-hours')->assertOk();
+
+    expect(DB::table('wh_periods')->count())->toBe($stored);
 });
 
 it('stops with a 503 naming the setting when hours per period is missing', function () {
@@ -188,7 +221,7 @@ it('lists the households an owner owns, with people in their own and totals for 
 
     $this->actingAs($olive)->get('/work-hours')
         ->assertOk()
-        ->assertSeeInOrder(['Households', 'Back', 'Lot 19', '24 h', '0 h', '24 h', 'Front', 'Lot 19', '48 h', '15 h', '33 h', 'Olive Madeup', '24 h', '10 h', '14 h', 'Tess Madeup', '24 h', '5 h', '19 h'])
+        ->assertSeeInOrder(['My household hours', 'Back', 'Lot 19', '24 h', '0 h', '24 h', 'Olive Madeup', '24 h', '10 h', '14 h', 'Tess Madeup', '24 h', '5 h', '19 h', 'Front', 'Lot 19', 'total', '48 h', '15 h', '33 h'])
         ->assertDontSee('Bram Madeup');
 });
 
@@ -197,12 +230,22 @@ it('shows a resident only their own household, with its people', function () {
 
     $response = $this->actingAs($tess)->get('/work-hours')
         ->assertOk()
-        ->assertSee('Households')
+        ->assertSee('My household hours')
         ->assertSee('Front')
         ->assertSee('Olive Madeup')
         ->assertDontSee('Bram Madeup');
     // One household row, so one "(Lot N)" tag; the Back household is not listed.
     expect(substr_count($response->getContent(), '(Lot '))->toBe(1);
+});
+
+it('lists the people of a household above its total and says the total adds them up', function () {
+    [, $tess] = mhHouseholds();
+
+    $this->actingAs($tess)->get('/work-hours')
+        ->assertOk()
+        ->assertSee('A household’s total adds up the hours of the people in it.')
+        ->assertSee('My entries')
+        ->assertSeeInOrder(['Olive Madeup', 'Tess Madeup', 'Front', '(Lot 19)', 'total', '48 h', '15 h', '33 h']);
 });
 
 it('shows an earlier period with that period figures', function () {
@@ -211,7 +254,7 @@ it('shows an earlier period with that period figures', function () {
 
     $this->actingAs($olive)->get('/work-hours?period=2026-07-01')
         ->assertOk()
-        ->assertSeeInOrder(['Households', 'Front', '48 h', '7 h', '41 h', 'Olive Madeup', '24 h', '7 h', '17 h']);
+        ->assertSeeInOrder(['My household hours', 'Olive Madeup', '24 h', '7 h', '17 h', 'Front', 'total', '48 h', '7 h', '41 h']);
 });
 
 it('shows a former owner the sold lot in the period they owned it and not after', function () {
@@ -222,9 +265,9 @@ it('shows a former owner the sold lot in the period they owned it and not after'
     DB::table((new LotOwner)->getTable())->where('contact_id', $olive->id)->update(['contact_id' => $viewer->id]);
 
     $this->actingAs($viewer)->get('/work-hours?period=2026-07-01')
-        ->assertOk()->assertSee('Households')->assertSee('Lot 19');
+        ->assertOk()->assertSee('My household hours')->assertSee('Lot 19');
     $this->actingAs($viewer)->get('/work-hours')
-        ->assertOk()->assertDontSee('Households')->assertDontSee('Lot 19');
+        ->assertOk()->assertDontSee('My household hours')->assertDontSee('Lot 19');
 });
 
 it('gives a leaving user no households section', function () {
@@ -232,14 +275,14 @@ it('gives a leaving user no households section', function () {
     $olive->login = LoginKind::LeavingUser;
     $olive->save();
 
-    $this->actingAs($olive)->get('/work-hours')->assertOk()->assertDontSee('Households');
+    $this->actingAs($olive)->get('/work-hours')->assertOk()->assertDontSee('My household hours');
 });
 
 it('shows no households when a carer views someone they look after', function () {
     [$olive, $tess] = mhHouseholds();
     CarerLink::factory()->create(['contact_id' => $tess->id, 'carer_contact_id' => $olive->id, 'from' => '2020-01-01']);
 
-    $this->actingAs($olive)->get('/work-hours?person='.$tess->id)->assertOk()->assertDontSee('Households');
+    $this->actingAs($olive)->get('/work-hours?person='.$tess->id)->assertOk()->assertDontSee('My household hours');
 });
 
 it('gives a reader of the reports only their own households on My hours', function () {
@@ -248,7 +291,7 @@ it('gives a reader of the reports only their own households on My hours', functi
     expect(Gate::forUser($reader)->allows('view-wh-reports'))->toBeTrue();
 
     // Owns and lives in nothing: no section, though the reports show everything.
-    $this->actingAs($reader)->get('/work-hours')->assertOk()->assertDontSee('Households');
+    $this->actingAs($reader)->get('/work-hours')->assertOk()->assertDontSee('My household hours');
 
     // Owns one lot: only that lot's households.
     $other = Lot::factory()->create(['lot_no' => '77']);
@@ -272,14 +315,14 @@ it('shows an owner the vacant share of their lot', function () {
 
     // Empty 1 January to 31 March: 90 of 181 days of 10 h.
     $this->actingAs($owner)->get('/work-hours')->assertOk()
-        ->assertSeeInOrder(['Households', 'Main', 'Lot 23', 'Vacant lot share', 'Lot 23', '4.97 h', '0 h', '4.97 h']);
+        ->assertSeeInOrder(['My household hours', 'Main', 'Lot 23', 'Vacant lot share', 'Lot 23', '4.97 h', '0 h', '4.97 h']);
 });
 
 it('reads the period facts once', function () {
     [$olive] = mhHouseholds();
 
     DB::enableQueryLog();
-    $this->actingAs($olive)->get('/work-hours')->assertOk()->assertSee('Households');
+    $this->actingAs($olive)->get('/work-hours')->assertOk()->assertSee('My household hours');
     $reads = collect(DB::getQueryLog())->filter(fn (array $q) => str_contains($q['query'], 'from `wh_exemptions`'))->count();
 
     expect($reads)->toBe(1);
