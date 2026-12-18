@@ -66,7 +66,7 @@ link_sub() { # parent child
 # --- labels ---------------------------------------------------------------
 for m in core:0b5394 register:1d76db workhours:0e8a16 electricity:fbca04 budget:d93f0b \
          capitalworks:b60205 sapphs:5319e7 debtors:c2e0c6 tax:bfd4f2 reporting:f9d0c4 \
-         xero:13b6e7 foundation:6f42c1; do
+         xero:13b6e7 foundation:6f42c1 groups:006b75; do
   ensure_label "module:${m%%:*}" "${m##*:}" "Module: ${m%%:*}"
 done
 ensure_label "type:phase"   "0052cc" "A phase: a group of tasks"
