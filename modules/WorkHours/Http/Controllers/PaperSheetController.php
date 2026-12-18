@@ -68,7 +68,7 @@ class PaperSheetController extends Controller
         $received = CarbonImmutable::parse($sheet->received_date->toDateString());
         $rules = WorkHoursRules::forPeriod($calendar->containing($received), $settings);
 
-        $groups = app(Groups::class)->current();
+        $groups = app(Groups::class)->currentInTreeOrder();
         $projects = ProjectLists::open($groups);
 
         $entries = Entry::query()
@@ -187,8 +187,11 @@ class PaperSheetController extends Controller
         $tasks = Task::query()->open()
             ->whereHas('project.group', Groups::onlyCurrent(...))
             ->with('project.group.parent')
-            ->get()
-            ->sortBy(fn (Task $task) => [$task->project->group->label(), $task->project->name, $task->name])
+            ->get();
+        $groupOf = $tasks->mapWithKeys(fn (Task $task) => [$task->id => $task->project->group]);
+        $position = Groups::inTreeOrder($groupOf->unique('id'))->pluck('id')->flip();
+        $tasks = $tasks
+            ->sortBy(fn (Task $task) => [$position[$groupOf[$task->id]->id], $task->project->name, $task->name])
             ->values();
 
         return view('workhours::paper.print', [

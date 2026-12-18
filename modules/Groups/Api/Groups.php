@@ -54,6 +54,46 @@ class Groups
             ->values();
     }
 
+    /** @return Collection<int, Group> the current groups in tree order (see inTreeOrder) */
+    public function currentInTreeOrder(): Collection
+    {
+        return self::inTreeOrder(self::onlyCurrent(Group::query())->with('parent.parent')->get());
+    }
+
+    /**
+     * The groups in tree order: the committee, then its own teams by name, then each focus group by name followed
+     * by its teams by name. Each group's parent (and the parent's) is read through the relation.
+     *
+     * @param  iterable<Group>  $groups
+     * @return Collection<int, Group>
+     */
+    public static function inTreeOrder(iterable $groups): Collection
+    {
+        $key = static function (Group $group): array {
+            $parent = $group->parent;
+            if ($parent === null) {
+                return $group->isCommittee() ? [0, '', 0, ''] : [2, $group->name, 0, ''];
+            }
+            if ($parent->isCommittee()) {
+                return $group->kind === 'team' ? [1, $group->name, 0, ''] : [2, $group->name, 0, ''];
+            }
+
+            return [2, $parent->name, 1, $group->name];
+        };
+
+        $sorted = new Collection;
+        foreach ($groups as $group) {
+            $sorted->push($group);
+        }
+
+        return $sorted->sort(function (Group $a, Group $b) use ($key): int {
+            $x = $key($a);
+            $y = $key($b);
+
+            return ($x[0] <=> $y[0]) ?: strnatcasecmp($x[1], $y[1]) ?: ($x[2] <=> $y[2]) ?: strnatcasecmp($x[3], $y[3]);
+        })->values();
+    }
+
     /** The current group with the id, or null (none, or withdrawn). */
     public function find(int $id): ?Group
     {

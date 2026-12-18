@@ -36,7 +36,8 @@ class BoardController extends Controller
     {
         $user = $request->user();
 
-        $groups = $this->groups->current();
+        // The Coordination Committee holds no projects or General jobs, so it is not offered as a place to post.
+        $groups = $this->groups->currentInTreeOrder()->reject(fn (Group $group) => $group->isCommittee())->values();
         $projects = ProjectLists::open($groups, withTasks: false);
 
         $toCheck = $this->jobs(JobState::Claimed)

@@ -47,7 +47,7 @@ class RecordController extends Controller
             ? array_values(array_filter($carryOver->choices($thisPeriod), fn ($choice) => $choice->start >= $window->earliest($today)))
             : [];
 
-        $groups = $groups->current();
+        $groups = $groups->currentInTreeOrder();
         $projects = ProjectLists::open($groups);
 
         $everyone = $forOthers

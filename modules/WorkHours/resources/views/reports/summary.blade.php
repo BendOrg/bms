@@ -28,10 +28,14 @@
         <x-empty size="base" class="max-w-3xl">No hours have been recorded for this period.</x-empty>
     @else
         <x-table class="max-w-2xl" size="lg" labelledby="by-group-heading">
-            <thead><tr><th>Group</th><th class="text-right">Hours</th></tr></thead>
+            <thead><tr><th>Group</th><th class="text-right">Its own hours</th><th class="text-right">With its teams</th></tr></thead>
             <tbody>
-                @foreach ($groups as $group => $hours)
-                    <tr class="break-inside-avoid"><td>{{ $group }}</td><td class="text-right font-semibold tabular-nums">@hours($hours)</td></tr>
+                @foreach ($groups as $row)
+                    <tr class="break-inside-avoid">
+                        <td class="{{ $row['depth'] === 1 ? 'pl-6' : ($row['depth'] >= 2 ? 'pl-12' : '') }}">{{ $row['group'] }}</td>
+                        <td class="text-right tabular-nums">@hours($row['own'])</td>
+                        <td class="text-right font-semibold tabular-nums">@hours($row['total'])</td>
+                    </tr>
                 @endforeach
             </tbody>
         </x-table>

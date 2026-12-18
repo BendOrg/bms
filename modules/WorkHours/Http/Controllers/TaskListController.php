@@ -25,7 +25,7 @@ class TaskListController extends Controller
     {
         $user = $request->user();
 
-        $groups = $this->groups->current();
+        $groups = $this->groups->currentInTreeOrder();
         $managed = $groups->filter(fn (Group $group) => Gate::forUser($user)->allows('manage-group-tasks', $group))->values();
 
         $projects = ProjectLists::open($groups);

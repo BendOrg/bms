@@ -64,7 +64,7 @@
                     <x-field type="select" name="task_id" label="Task" required wrapper="min-w-0 flex-1" full class="min-w-0 max-w-full">
                         <option value="">Pick a task</option>
                         @foreach ($groups as $group)
-                            @foreach ($projects->get($group->id) as $project)
+                            @foreach ($projects->get($group->id, collect()) as $project)
                                 @if ($project->tasks->isNotEmpty())
                                     <optgroup label="{{ $group->label() }}: {{ $project->name }}">
                                         @foreach ($project->tasks as $task)
@@ -85,7 +85,7 @@
                             <option value="">Pick a project</option>
                             @foreach ($groups as $group)
                                 <optgroup label="{{ $group->label() }}">
-                                    @foreach ($projects->get($group->id) as $project)
+                                    @foreach ($projects->get($group->id, collect()) as $project)
                                         <option value="{{ $project->id }}" @selected((string) old('project_id') === (string) $project->id)>{{ $project->name }}</option>
                                     @endforeach
                                 </optgroup>
