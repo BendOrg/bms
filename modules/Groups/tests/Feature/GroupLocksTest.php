@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Contact;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
+use Tests\Support\GroupsFixture;
 use Tests\Support\LockOrder;
 
 // "Check there is none, then add one" holds only when the parent row is locked before the check (#193): a lock
@@ -40,14 +41,14 @@ it('keeps the names of current groups side by side unique in the database, top-l
 
 it('answers a name taken at the same moment with the ordinary message', function () {
     $this->actingAs(Contact::factory()->inGroup('finance-team')->create(['details_confirmed_at' => now()]));
-    $kind = array_key_first(Group::KINDS);
+    $cc = GroupsFixture::committee();
     // The other request's group is added between this request's check and its insert.
-    Group::creating(function (Group $g) use ($kind) {
+    Group::creating(function (Group $g) use ($cc) {
         if ($g->name === 'Bees' && ! Group::query()->where('name', 'Bees')->exists()) {
-            DB::table('groups')->insert(['kind' => $kind, 'name' => 'Bees', 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('groups')->insert(['kind' => 'focus_group', 'parent_id' => $cc->id, 'name' => 'Bees', 'created_at' => now(), 'updated_at' => now()]);
         }
     });
 
-    $this->post('/groups', ['name' => 'Bees', 'kind' => $kind])
+    $this->post('/groups', ['name' => 'Bees', 'kind' => 'focus_group', 'parent_id' => $cc->id])
         ->assertSessionHasErrors(['name' => 'Another current group there already has that name.']);
 });

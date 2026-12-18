@@ -13,6 +13,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/groups', [GroupController::class, 'store'])->name('groups.store');
         Route::get('/groups/{communityGroup}', [GroupController::class, 'show'])->whereNumber('communityGroup')->name('groups.show');
         Route::patch('/groups/{communityGroup}', [GroupController::class, 'rename'])->whereNumber('communityGroup')->name('groups.rename');
+        Route::post('/groups/{communityGroup}/move', [GroupController::class, 'move'])->whereNumber('communityGroup')->name('groups.move');
         Route::post('/groups/{communityGroup}/withdraw', [GroupController::class, 'withdraw'])->whereNumber('communityGroup')->name('groups.withdraw');
         Route::post('/groups/{communityGroup}/convenors', [GroupController::class, 'addConvenor'])->whereNumber('communityGroup')->name('groups.convenors.store');
         Route::post('/groups/{communityGroup}/convenors/{contact}/stand-down', [GroupController::class, 'standDown'])->whereNumber(['communityGroup', 'contact'])->name('groups.convenors.stand-down');

@@ -3,64 +3,55 @@
 namespace Modules\Groups\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use Closure;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
+use Modules\Groups\Http\Requests\GroupRequest;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
+use Modules\Groups\Tree\GroupTree;
 
 /**
- * The community groups (focus groups, teams and committees) and their convenors (#186). Who belongs to a
+ * The community groups (the Coordination Committee, focus groups and teams) and their convenors (#186). Who belongs to a
  * group is ticked on each person's details; here a group is added, renamed or withdrawn, and its convenors
  * named or stood down. Every change is audited; nothing is deleted.
  */
 class GroupController extends Controller
 {
-    private const NAME_TAKEN = 'Another current group there already has that name.';
-
     public function index(): View
     {
+        $current = Group::current()->withCount('memberships')->get();
+        $committee = $current->first(fn (Group $g) => $g->isCommittee());
+        $focusGroups = $current->where('kind', 'focus_group')->sortBy('name')->values();
+
+        // The tree in reading order: the committee, its own teams, then each focus group with its teams.
+        $rows = collect();
+        if ($committee !== null) {
+            $rows->push($committee);
+            $rows = $rows->concat($current->where('kind', 'team')->where('parent_id', $committee->id)->sortBy('name'));
+            foreach ($focusGroups as $focusGroup) {
+                $rows->push($focusGroup);
+                $rows = $rows->concat($current->where('kind', 'team')->where('parent_id', $focusGroup->id)->sortBy('name'));
+            }
+        }
+        // Anything the tree's rules do not place (older rows) still shows, after the tree.
+        $rows = $rows->concat($current->whereNotIn('id', $rows->pluck('id'))->sortBy(fn (Group $g) => $g->name))->values();
+        $rows->each(fn (Group $g) => $g->setRelation('parent', $current->firstWhere('id', $g->parent_id)));
+
         return view('groups::index', [
-            'groups' => Group::current()->with('parent')->withCount('memberships')->get()->sortBy(fn (Group $g) => $g->label())->values(),
-            'parents' => Group::current()->whereNull('parent_id')->orderBy('name')->get(),
+            'groups' => $rows,
+            'committee' => $committee,
+            'teamParents' => collect([$committee])->filter()->concat($focusGroups),
             'convenors' => GroupMembership::current()->where('group_role', 'convenor')->with('contact')->get()->groupBy('group_id'),
-            'kinds' => Group::KINDS,
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(GroupRequest $request, GroupTree $tree): RedirectResponse
     {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:150'],
-            'kind' => ['required', Rule::in(array_keys(Group::KINDS))],
-            'parent_id' => ['nullable', 'integer'],
-        ], [
-            'name.required' => 'Give the group a name.',
-            'kind.required' => 'Say whether it is a focus group, a team or a committee.',
-            'kind.in' => 'Say whether it is a focus group, a team or a committee.',
-        ]);
-
-        $group = $this->keepingNamesUnique(fn () => DB::transaction(function () use ($data) {
-            $parentId = isset($data['parent_id']) ? (int) $data['parent_id'] : null;
-            if ($parentId !== null && ! Group::current()->whereNull('parent_id')->whereKey($parentId)->lockForUpdate()->exists()) {
-                throw ValidationException::withMessages(['parent_id' => 'Choose a current group from the list, or none.']);
-            }
-            $name = $this->uniqueName($data['name'], $parentId, null);
-
-            $group = new Group;
-            $group->kind = $data['kind'];
-            $group->name = $name;
-            $group->parent_id = $parentId;
-            $group->save();
-
-            return $group;
-        }, 3));
+        $data = $request->validated();
+        $group = $tree->add($data['kind'], $data['name'], isset($data['parent_id']) ? (int) $data['parent_id'] : null);
 
         return redirect()->route('groups.show', $group->id)->with('status', "{$group->name} is added.");
     }
@@ -75,31 +66,32 @@ class GroupController extends Controller
             'group' => $group,
             'memberships' => $memberships,
             'children' => $group->children()->orderBy('name')->get(),
+            'newParents' => $group->kind === 'team'
+                ? Group::current()->where(fn ($q) => $q->where('kind', 'committee')->orWhere('kind', 'focus_group'))->whereKeyNot($group->parent_id)->orderBy('kind')->orderBy('name')->get()
+                : collect(),
             'people' => Contact::offerable()->people()->orderBy('first_name')->orderBy('last_name')->get(),
         ]);
     }
 
-    public function rename(Request $request, int $communityGroup): RedirectResponse
+    public function rename(GroupRequest $request, GroupTree $tree, int $communityGroup): RedirectResponse
     {
-        $data = $request->validate(['name' => ['required', 'string', 'max:150']], ['name.required' => 'Give the group a name.']);
-
-        $group = $this->keepingNamesUnique(fn () => DB::transaction(function () use ($communityGroup, $data) {
-            $group = Group::current()->lockForUpdate()->findOrFail($communityGroup);
-            // An instance save, so the audit entry keeps the old and the new name.
-            $group->name = $this->uniqueName($data['name'], $group->parent_id, $group->id);
-            $group->save();
-
-            return $group;
-        }, 3));
+        $group = $tree->rename(Group::current()->findOrFail($communityGroup), $request->validated('name'));
 
         return redirect()->route('groups.show', $group->id)->with('status', "The group is now called {$group->name}.");
     }
 
-    public function withdraw(Request $request, int $communityGroup): RedirectResponse
+    public function move(GroupRequest $request, GroupTree $tree, int $communityGroup): RedirectResponse
     {
-        $reason = $this->withdrawalReason($request);
+        $group = $tree->move(Group::current()->findOrFail($communityGroup), (int) $request->validated('parent_id'));
+
+        return redirect()->route('groups.show', $group->id)->with('status', "{$group->name} now sits under {$group->parent?->name}.");
+    }
+
+    public function withdraw(GroupRequest $request, GroupTree $tree, int $communityGroup): RedirectResponse
+    {
+        $reason = $request->reason();
         $group = Group::current()->findOrFail($communityGroup);
-        $group->withdrawWithMembers($reason);
+        $tree->withdraw($group, $reason);
 
         return redirect()->route('groups.index')->with('status', "{$group->name} is withdrawn.");
     }
@@ -125,56 +117,5 @@ class GroupController extends Controller
         $group->standDownConvenor($person);
 
         return redirect()->route('groups.show', $group->id)->with('status', "{$person->name} no longer convenes {$group->name}, and stays a member.");
-    }
-
-    /**
-     * Runs the save. Two requests at once can both pass uniqueName(), as a top-level group has no parent
-     * row to lock; the unique key on the groups table then refuses the second, with the same message (#193).
-     *
-     * @template T
-     *
-     * @param  Closure(): T  $save
-     * @return T
-     */
-    private function keepingNamesUnique(Closure $save): mixed
-    {
-        try {
-            return $save();
-        } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['name' => self::NAME_TAKEN]);
-        }
-    }
-
-    /**
-     * The reason for withdrawing, trimmed: required, not blank, at most 200 characters, as the register asks
-     * it of every withdrawal (#189). Groups sits below the register, so it states the rule here.
-     */
-    private function withdrawalReason(Request $request): string
-    {
-        $message = 'Give a reason for withdrawing it.';
-        $data = $request->validate(['reason' => ['required', 'string', 'max:200']], ['reason.required' => $message]);
-        $reason = trim((string) $data['reason']);
-        if ($reason === '') {
-            throw ValidationException::withMessages(['reason' => $message]);
-        }
-
-        return $reason;
-    }
-
-    /** The trimmed name, refused when another current group beside it already has it. */
-    private function uniqueName(string $name, ?int $parentId, ?int $ignore): string
-    {
-        $name = trim($name);
-        if ($name === '') {
-            throw ValidationException::withMessages(['name' => 'Give the group a name.']);
-        }
-        $taken = Group::current()->where('name', $name)
-            ->when($parentId === null, fn ($q) => $q->whereNull('parent_id'), fn ($q) => $q->where('parent_id', $parentId))
-            ->when($ignore !== null, fn ($q) => $q->whereKeyNot($ignore))->exists();
-        if ($taken) {
-            throw ValidationException::withMessages(['name' => self::NAME_TAKEN]);
-        }
-
-        return $name;
     }
 }

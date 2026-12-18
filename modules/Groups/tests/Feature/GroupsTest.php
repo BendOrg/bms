@@ -5,6 +5,7 @@ use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
+use Tests\Support\GroupsFixture;
 
 // Community groups and their convenors (#186), at /groups since they moved into the Groups module (#365).
 
@@ -24,27 +25,30 @@ function grAudits(string $type, string $action): int
 
 it('adds a group, and one within it, audited', function () {
     $this->actingAs(grOfficer());
+    $cc = GroupsFixture::committee();
 
-    $this->post('/groups', ['name' => ' Garden ', 'kind' => 'focus_group'])->assertSessionHasNoErrors();
-    $garden = Group::query()->sole();
-    expect($garden->name)->toBe('Garden')->and($garden->kind)->toBe('focus_group')->and($garden->parent_id)->toBeNull();
+    $this->post('/groups', ['name' => ' Garden ', 'kind' => 'focus_group', 'parent_id' => $cc->id])->assertSessionHasNoErrors();
+    $garden = Group::query()->where('kind', 'focus_group')->sole();
+    expect($garden->name)->toBe('Garden')->and($garden->parent_id)->toBe($cc->id);
 
     $this->post('/groups', ['name' => 'Orchard', 'kind' => 'team', 'parent_id' => $garden->id])->assertRedirect();
     $orchard = Group::query()->where('name', 'Orchard')->sole();
-    expect($orchard->parent_id)->toBe($garden->id)->and(grAudits(Group::class, 'create'))->toBe(2);
+    expect($orchard->parent_id)->toBe($garden->id)->and(grAudits(Group::class, 'create'))->toBe(3);
 
     $this->get('/groups')->assertOk()->assertSee('Garden › Orchard')->assertSee('no convenor');
 });
 
 it('refuses a group without a name or kind, a name taken beside it, or a withdrawn parent', function () {
     $this->actingAs(grOfficer());
-    $taken = Group::factory()->create(['name' => 'Garden']);
-    $gone = Group::factory()->create(['name' => 'Old', 'withdrawn_at' => now()]);
+    $cc = GroupsFixture::committee();
+    $taken = GroupsFixture::focusGroup('Garden');
+    $gone = GroupsFixture::focusGroup('Old');
+    $gone->withdraw('Stopped');
 
     $this->post('/groups', ['name' => '', 'kind' => 'nonsense'])->assertSessionHasErrors(['name', 'kind']);
-    $this->post('/groups', ['name' => 'Garden', 'kind' => 'team'])->assertSessionHasErrors('name');
+    $this->post('/groups', ['name' => 'Garden', 'kind' => 'focus_group', 'parent_id' => $cc->id])->assertSessionHasErrors('name');
     $this->post('/groups', ['name' => 'New', 'kind' => 'team', 'parent_id' => $gone->id])->assertSessionHasErrors('parent_id');
-    expect(Group::count())->toBe(2);
+    expect(Group::count())->toBe(3);
 
     // The same name within another group is fine.
     $this->post('/groups', ['name' => 'Garden', 'kind' => 'team', 'parent_id' => $taken->id])->assertSessionHasNoErrors();

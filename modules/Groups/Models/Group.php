@@ -7,10 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
-use Modules\Groups\Api\GroupWithdrawalChecks;
 use Modules\Groups\Database\Factories\GroupFactory;
 use Modules\Groups\GroupsServiceProvider;
 
@@ -23,7 +21,7 @@ class Group extends Model
     public const KINDS = [
         'focus_group' => 'Focus group',
         'team' => 'Team',
-        'committee' => 'Committee',
+        'committee' => 'Coordination Committee',
     ];
 
     protected $table = 'groups';
@@ -60,9 +58,26 @@ class Group extends Model
         return self::KINDS[$kind] ?? $kind;
     }
 
+    public function isCommittee(): bool
+    {
+        return $this->kind === 'committee';
+    }
+
+    /**
+     * The path without the committee: "Built Environment › Greywater", "Land". The committee itself and its
+     * own teams start with its name: "Coordination Committee › Finance Team".
+     */
     public function label(): string
     {
-        return $this->parent_id === null ? $this->name : $this->parent->name.' › '.$this->name;
+        if ($this->parent_id === null) {
+            return $this->name;
+        }
+        $parent = $this->parent;
+        if ($parent->isCommittee() && $this->kind !== 'team') {
+            return $this->name;
+        }
+
+        return $parent->name.' › '.$this->name;
     }
 
     /** @return HasMany<Group, $this> the groups within this one, not withdrawn */
@@ -113,28 +128,6 @@ class Group extends Model
                 $membership->withdraw('No longer a convenor of the group');
             }
             $this->join($person, 'member');
-        });
-    }
-
-    /**
-     * Withdraws the group with a reason, and its memberships with it. Refused while a group within it is
-     * still current, or while another module still has something open under it (GroupWithdrawalChecks, #326).
-     */
-    public function withdrawWithMembers(string $reason): void
-    {
-        DB::transaction(function () use ($reason) {
-            $fresh = self::current()->lockForUpdate()->findOrFail($this->id);
-            if ($fresh->children()->exists()) {
-                throw ValidationException::withMessages(['reason' => 'Groups within this one are still current. Withdraw them first.']);
-            }
-            if (($problem = app(GroupWithdrawalChecks::class)->problemWith($fresh)) !== null) {
-                throw ValidationException::withMessages(['reason' => $problem]);
-            }
-            foreach (GroupMembership::current()->where('group_id', $this->id)->lockForUpdate()->get() as $membership) {
-                $membership->withdraw('The group was withdrawn');
-            }
-            $fresh->withdraw($reason);
-            $this->setRawAttributes($fresh->getAttributes(), true);
         });
     }
 

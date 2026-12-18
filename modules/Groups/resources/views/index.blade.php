@@ -2,7 +2,7 @@
 @section('title', 'Community groups')
 @section('content')
     <x-page-heading>Community groups</x-page-heading>
-    <x-help class="mb-4 max-w-3xl">Focus groups, teams and committees. People tick the groups they belong to on their own details; here you add a group, rename it, withdraw it, and name its convenors.</x-help>
+    <x-help class="mb-4 max-w-3xl">The Coordination Committee, its focus groups and their teams. People tick the groups they belong to on their own details; here you add a group, rename it, withdraw it, and name its convenors.</x-help>
 
 
     @if ($groups->isEmpty())
@@ -29,23 +29,43 @@
         </x-table>
     @endif
 
-    <x-card tone="teal" class="max-w-2xl">
-        <x-section-heading>Add a group</x-section-heading>
-        <form method="POST" action="{{ route('groups.store', [], false) }}" class="flex flex-col gap-3">
-            @csrf
-            <x-field label="Name" name="name" required maxlength="150" full />
-            <x-field type="select" label="Kind" name="kind" required full>
-                @foreach ($kinds as $key => $label)
-                    <option value="{{ $key }}" @selected(old('kind') === $key)>{{ $label }}</option>
-                @endforeach
-            </x-field>
-            <x-field type="select" label="Within another group (optional)" name="parent_id" full>
-                <option value="">None</option>
-                @foreach ($parents as $parent)
-                    <option value="{{ $parent->id }}" @selected((int) old('parent_id') === $parent->id)>{{ $parent->name }}</option>
-                @endforeach
-            </x-field>
-            <div><x-button>Add the group</x-button></div>
-        </form>
-    </x-card>
+    @if ($committee === null)
+        <x-card tone="teal" class="max-w-2xl">
+            <x-section-heading>Add the Coordination Committee</x-section-heading>
+            <x-help class="mb-3">The Coordination Committee is the top of the tree. Focus groups and teams are added once it is there.</x-help>
+            <form method="POST" action="{{ route('groups.store', [], false) }}" class="flex flex-col gap-3">
+                @csrf
+                <input type="hidden" name="kind" value="committee">
+                <x-field label="Name" name="name" required maxlength="150" full :value="old('name', 'Coordination Committee')" />
+                <div><x-button>Add the Coordination Committee</x-button></div>
+            </form>
+        </x-card>
+    @else
+        <div class="flex max-w-2xl flex-col gap-6">
+            <x-card tone="teal">
+                <x-section-heading>Add a focus group</x-section-heading>
+                <form method="POST" action="{{ route('groups.store', [], false) }}" class="flex flex-col gap-3">
+                    @csrf
+                    <input type="hidden" name="kind" value="focus_group">
+                    <input type="hidden" name="parent_id" value="{{ $committee->id }}">
+                    <x-field label="Name" name="name" required maxlength="150" full />
+                    <div><x-button>Add the focus group</x-button></div>
+                </form>
+            </x-card>
+            <x-card tone="teal">
+                <x-section-heading>Add a team</x-section-heading>
+                <form method="POST" action="{{ route('groups.store', [], false) }}" class="flex flex-col gap-3">
+                    @csrf
+                    <input type="hidden" name="kind" value="team">
+                    <x-field label="Name" name="name" required maxlength="150" full />
+                    <x-field type="select" label="Under" name="parent_id" required full>
+                        @foreach ($teamParents as $parent)
+                            <option value="{{ $parent->id }}" @selected((int) old('parent_id') === $parent->id)>{{ $parent->name }}</option>
+                        @endforeach
+                    </x-field>
+                    <div><x-button>Add the team</x-button></div>
+                </form>
+            </x-card>
+        </div>
+    @endif
 @endsection

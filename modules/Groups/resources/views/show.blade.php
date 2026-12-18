@@ -59,6 +59,28 @@
         </x-form-row>
     </x-card>
 
+    @if ($group->kind === 'team')
+        <x-card tone="teal" class="mb-6 max-w-2xl">
+            <x-section-heading>Move</x-section-heading>
+            <x-help class="mb-2">A team can move to another focus group, or to the Coordination Committee. Its projects and tasks go with it.</x-help>
+            <x-form-row as="form" tight method="POST" action="{{ route('groups.move', $group->id, false) }}">
+                @csrf
+                <x-field type="select" label="Move to" name="parent_id" required>
+                    @foreach ($newParents as $parent)
+                        <option value="{{ $parent->id }}">{{ $parent->name }}</option>
+                    @endforeach
+                </x-field>
+                <x-button size="sm">Move the team</x-button>
+            </x-form-row>
+        </x-card>
+    @endif
+
+    @if ($group->isCommittee())
+        <x-card class="max-w-2xl">
+            <x-section-heading>Withdraw</x-section-heading>
+            <x-help>The Coordination Committee is the top of the tree and cannot be withdrawn.</x-help>
+        </x-card>
+    @else
     <x-card class="max-w-2xl">
         <x-section-heading>Withdraw</x-section-heading>
         @if ($children->isNotEmpty())
@@ -77,4 +99,5 @@
             </details>
         @endif
     </x-card>
+    @endif
 @endsection
