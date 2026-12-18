@@ -48,6 +48,8 @@ class TaskListController extends Controller
             'groups' => $groups->filter(fn (Group $group) => $projects->has($group->id) || $managed->contains('id', $group->id))->values(),
             'projects' => $projects,
             'managed' => $managed,
+            // A project hangs off a focus group or a team, never the committee itself (#371): ProjectController refuses it.
+            'projectGroups' => $managed->reject(fn (Group $group) => $group->isCommittee())->values(),
             'managedIds' => $managed->pluck('id'),
             'unapproved' => $unapproved,
             'canAdd' => $user->withdrawn_at === null && Gate::forUser($user)->allows('add-task'),

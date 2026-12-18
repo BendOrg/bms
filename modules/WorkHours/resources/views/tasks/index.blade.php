@@ -20,12 +20,12 @@
         </x-table>
     @endif
 
-    @if ($managed->isNotEmpty())
+    @if ($projectGroups->isNotEmpty())
         <x-card class="mt-6" tone="leaf">
             <x-form-row as="form" method="POST" action="{{ route('wh.projects.store', [], false) }}">
                 @csrf
                 <x-field type="select" name="group_id" label="Group" required>
-                    @foreach ($managed as $group)
+                    @foreach ($projectGroups as $group)
                         <option value="{{ $group->id }}" @selected((string) old('group_id') === (string) $group->id)>{{ $group->label() }}</option>
                     @endforeach
                 </x-field>

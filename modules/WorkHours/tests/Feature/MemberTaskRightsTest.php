@@ -122,6 +122,20 @@ it('refuses a project of the Coordination Committee and a board job posted to it
     expect(BoardJob::query()->count())->toBe(0);
 });
 
+it('offers the committee\'s teams, never the committee, when adding a project on the tasks page', function () {
+    $committee = GroupsFixture::committee();
+    $energy = GroupsFixture::team('Energy Resilience', $committee);
+
+    $this->actingAs(Contact::factory()->systemAdmin()->create())->get('/work-hours/tasks')->assertOk()
+        ->assertSee('>Coordination Committee › Energy Resilience</option>', false)
+        ->assertDontSee('>Coordination Committee</option>', false);
+
+    // A member of the committee alone may manage its tasks, but has nowhere to add a project.
+    $this->actingAs(GroupsFixture::member($committee))->get('/work-hours/tasks')->assertOk()
+        ->assertDontSee('Add the project');
+    expect($energy->parent_id)->toBe($committee->id);
+});
+
 it('lets a lone member\'s board job be checked by someone holding check-wh-lone-member-jobs, but not when others are members', function () {
     $team = mrTeam();
     $solo = GroupsFixture::member($team);

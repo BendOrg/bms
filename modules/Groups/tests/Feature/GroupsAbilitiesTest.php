@@ -39,8 +39,10 @@ it('gives each ability to the starter groups that tick it', function () {
 it('makes the changing abilities require the view abilities of their pages', function () {
     $registry = app(AbilityRegistry::class);
     expect($registry->get('manage-groups')->requires)->toBe(['view-groups'])
-        ->and($registry->get('manage-group-roles')->requires)->toBe(['view-group-members'])
-        ->and($registry->get('manage-any-group-members')->requires)->toBe(['view-group-members'])
+        ->and($registry->get('manage-group-roles')->requires)->toBe(['view-groups', 'view-group-members'])
+        ->and($registry->get('manage-any-group-members')->requires)->toBe(['view-groups', 'view-group-members'])
+        // The groups pages, not every group's members, which would show them to every resident (design, "Who may do what").
+        ->and($registry->get('manage-convened-group-members')->requires)->toBe(['view-groups'])
         ->and($registry->get('manage-convened-group-members')->changes)->toBeTrue()
         ->and($registry->get('view-group-members')->changes)->toBeFalse()
         ->and($registry->get('receive-join-request-emails')->changes)->toBeFalse();

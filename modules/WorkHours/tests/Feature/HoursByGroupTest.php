@@ -170,11 +170,15 @@ it('shows each task with its full path on the record form and the paper sheet, a
     $project = Project::factory()->create(['group_id' => $team->id, 'name' => 'Pump shed']);
     Task::factory()->create(['project_id' => $project->id, 'name' => 'Replace the float switch']);
     $path = 'Built Environment › Greywater › Pump shed › Replace the float switch';
+    // A team under the committee is offered like any other.
+    $energy = Project::factory()->create(['group_id' => GroupsFixture::team('Energy Resilience', GroupsFixture::committee())->id, 'name' => 'Batteries']);
+    Task::factory()->create(['project_id' => $energy->id, 'name' => 'Check the inverter']);
+    $ccTeam = '<optgroup label="Coordination Committee › Energy Resilience">';
 
     $this->actingAs(GroupsFixture::resident())->get('/work-hours/record')->assertOk()
-        ->assertSee($path)->assertDontSee('<optgroup label="Coordination Committee">', false);
+        ->assertSee($path)->assertSee($ccTeam, false)->assertDontSee('<optgroup label="Coordination Committee">', false);
 
     $sheet = PaperSheet::factory()->create(['contact_id' => Contact::factory()->create()->id, 'received_date' => '2027-01-15']);
     $this->actingAs(Contact::factory()->inGroup('admin-team')->create())->get('/work-hours/paper/'.$sheet->id)->assertOk()
-        ->assertSee($path)->assertDontSee('<optgroup label="Coordination Committee">', false);
+        ->assertSee($path)->assertSee($ccTeam, false)->assertDontSee('<optgroup label="Coordination Committee">', false);
 });
