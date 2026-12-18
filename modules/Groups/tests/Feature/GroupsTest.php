@@ -88,9 +88,10 @@ it('gives a member the convenor role and ends it, and the membership stays', fun
         ->and(grAudits(GroupMembership::class, 'update'))->toBe(0)
         ->and(grAudits(GroupMembership::class, 'withdraw'))->toBe(0);
     $this->post("/groups/roles/{$role->id}/end")->assertSessionHasErrors('role');
-    // The page reads the same open roles ending uses: the ended role no longer shows as a convenor.
+    // Ended with last day today, they still hold it today: the page shows the holder and the last day, with no end button.
     $this->get("/groups/{$group->id}")->assertOk()->assertSee('Mia Member')
-        ->assertDontSee('End role')->assertSee('Nobody convenes this group');
+        ->assertSee('until 20 Jan 2027')->assertDontSee('End role')->assertDontSee('Nobody convenes this group');
+    $this->get('/groups')->assertDontSee('no convenor');
 });
 
 it('names someone outside the group as convenor, who joins it, and only once', function () {

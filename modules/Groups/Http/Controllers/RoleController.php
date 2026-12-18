@@ -5,6 +5,7 @@ namespace Modules\Groups\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
@@ -19,6 +20,7 @@ class RoleController extends Controller
     public function store(Request $request, Roles $roles, int $communityGroup): RedirectResponse
     {
         $group = Group::current()->findOrFail($communityGroup);
+        Gate::authorize('manage-group-roles');
         $data = $request->validate([
             'contact_id' => ['required', 'integer'],
             'role' => ['required', Rule::in(array_map(fn (Role $r) => $r->value, Role::cases()))],
@@ -41,7 +43,7 @@ class RoleController extends Controller
                 ?? throw ValidationException::withMessages(['represents' => 'Choose a group from the list.']);
         }
         if (! empty($data['represents_contact_id'])) {
-            $representsOrganisation = Contact::offerable()->find((int) $data['represents_contact_id'])
+            $representsOrganisation = Contact::offerable()->whereNotNull('organisation_name')->where('organisation_name', '<>', '')->find((int) $data['represents_contact_id'])
                 ?? throw ValidationException::withMessages(['represents' => 'Choose an organisation from the list.']);
         }
 
@@ -52,6 +54,7 @@ class RoleController extends Controller
 
     public function end(Request $request, Roles $roles, GroupRole $role): RedirectResponse
     {
+        Gate::authorize('manage-group-roles');
         $data = $request->validate(['until' => ['nullable', 'string', 'max:10']]);
         $group = Group::current()->findOrFail($role->group_id);
         $person = Contact::query()->findOrFail($role->contact_id);

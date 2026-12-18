@@ -11,7 +11,7 @@
                 <tr>
                     <td>{{ $role->contact->name }}</td>
                     @if ($group->isCommittee())<td>{{ $role->representsGroup?->label() ?? $role->representsContact?->name }}</td>@endif
-                    <td>{{ $role->from_date->format('j M Y') }}</td>
+                    <td>{{ $role->from_date->format('j M Y') }}@if ($role->until_date !== null), until {{ $role->until_date->format('j M Y') }}@endif</td>
                     @if ($canManageRoles)<td>@include('groups::partials.end-role', ['role' => $role])</td>@endif
                 </tr>
             @endforeach

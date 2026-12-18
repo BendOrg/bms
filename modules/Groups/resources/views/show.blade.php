@@ -15,7 +15,7 @@
 
     @if ($canSeeMembers)
         <x-card class="mb-6 max-w-3xl">
-            @include('groups::partials.members', ['group' => $group, 'memberships' => $memberships, 'held' => $held, 'canManageMembers' => $canManageMembers, 'people' => $people])
+            @include('groups::partials.members', ['group' => $group, 'memberships' => $memberships, 'held' => $held, 'canManageMembers' => $canManageMembers, 'canManageRoles' => $canManageRoles, 'people' => $people])
         </x-card>
     @endif
 

@@ -161,3 +161,52 @@ it('offers no add form on a withdrawn group, which is gone', function () {
 it('draws a Groups item in the menu for anyone who takes part', function () {
     $this->actingAs(GroupsFixture::resident())->get('/me')->assertOk()->assertSee('href="/groups"', false);
 });
+
+it('keeps showing a role ended with a last day today, and offers no end control for it', function () {
+    $cc = GroupsFixture::committee();
+    $by = GroupsFixture::officer();
+    $holder = GroupsFixture::resident();
+    $role = app(Roles::class)->give($holder, $cc, Role::Treasurer, $by);
+    app(Roles::class)->end($role, $by);
+
+    $this->actingAs($by)->get(route('groups.show', $cc, false))->assertSee($holder->name)->assertSee('until')
+        ->assertDontSee('End role');
+});
+
+it('refuses a convenor ending the membership of a fellow convenor, and lets a holder of manage-group-roles', function () {
+    $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
+    $convenor = GroupsFixture::convenor($team);
+    $fellow = GroupsFixture::convenor($team);
+    $membership = GroupMembership::open()->where('contact_id', $fellow->id)->sole();
+
+    $this->actingAs($convenor)->get(route('groups.show', $team, false))->assertSee('Holds a role: end it first.');
+    $this->post(route('groups.members.end', $membership, false))
+        ->assertSessionHasErrors(['membership' => 'They hold a role in this group. Someone who manages roles must end it first.']);
+    expect($membership->fresh()->until_date)->toBeNull()->and(GroupRole::open()->where('contact_id', $fellow->id)->exists())->toBeTrue();
+
+    $this->actingAs(GroupsFixture::officer())->post(route('groups.members.end', $membership, false))->assertSessionHasNoErrors();
+    expect($membership->fresh()->until_date)->not->toBeNull()->and(GroupRole::open()->where('contact_id', $fellow->id)->exists())->toBeFalse();
+});
+
+it('lets a representative speak only for an organisation, not a person', function () {
+    $cc = GroupsFixture::committee();
+    $person = GroupsFixture::resident();
+    $other = GroupsFixture::resident();
+
+    $this->actingAs(GroupsFixture::officer())->post(route('groups.roles.store', $cc, false), ['contact_id' => $person->id, 'role' => 'representative', 'represents_contact_id' => $other->id])
+        ->assertSessionHasErrors('represents');
+    $organisation = Contact::factory()->organisation()->create();
+    $this->post(route('groups.roles.store', $cc, false), ['contact_id' => $person->id, 'role' => 'representative', 'represents_contact_id' => $organisation->id])->assertSessionHasNoErrors();
+    expect(GroupRole::open()->where('contact_id', $person->id)->sole()->represents_contact_id)->toBe($organisation->id);
+});
+
+it('gives an auditor and a resident a 403 on adding and ending members', function (string $who) {
+    $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
+    $member = GroupsFixture::member($team);
+    $membership = GroupMembership::open()->where('contact_id', $member->id)->sole();
+    $this->actingAs($who === 'auditors' ? Contact::factory()->inGroup('auditors')->create() : GroupsFixture::resident());
+
+    $this->post(route('groups.members.store', $team, false), ['contact_id' => GroupsFixture::resident()->id])->assertForbidden();
+    $this->post(route('groups.members.end', $membership, false))->assertForbidden();
+    expect($membership->fresh()->until_date)->toBeNull();
+})->with(['auditors', 'residents']);
