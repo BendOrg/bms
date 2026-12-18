@@ -73,7 +73,7 @@ it('lets a carer who lives off Bend act for the person', function () {
 
     $this->actingAs($carer)->get("/contacts/{$tenant->id}")->assertOk();
     $this->actingAs($carer)->get("/me?person={$tenant->id}")->assertOk()->assertSee('Quiet');
-    $this->actingAs($carer)->patch("/me?person={$tenant->id}", ['first_name' => 'Quiet', 'last_name' => 'Tenant', 'phone' => '0400 123 456', 'groups_sent' => 1])
+    $this->actingAs($carer)->patch("/me?person={$tenant->id}", ['first_name' => 'Quiet', 'last_name' => 'Tenant', 'phone' => '0400 123 456'])
         ->assertSessionHasNoErrors();
     expect($tenant->fresh()->phone)->toBe('0400 123 456');
 

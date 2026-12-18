@@ -7,8 +7,7 @@
     <x-card tone="teal" class="max-w-xl">
         <form method="POST" action="{{ route('register.me.confirm', [], false) }}" class="flex flex-col gap-4">
             @csrf
-            @if ($showGroups)<input type="hidden" name="groups_sent" value="1">@endif
-            <p class="text-muted">We've brought your details over from the old system. Please check them: you only need to do this once. Change anything below that is not right. Later you can change your details any time under <b>My details</b>.</p>
+                        <p class="text-muted">We've brought your details over from the old system. Please check them: you only need to do this once. Change anything below that is not right. Later you can change your details any time under <b>My details</b>.</p>
 
             <x-section-heading tone="orange">About you</x-section-heading>
             <div class="flex flex-wrap gap-2">
@@ -31,12 +30,15 @@
             </dl>
             <x-help>Only you, the people who look after you and those who keep the contacts see your phone and email. Your email is also what you log in with; to change it, use <a href="{{ route('core.me.email', [], false) }}">Change your log-in email</a>.</x-help>
 
-            @if ($showGroups)
-                <x-section-heading tone="orange">Groups you're part of</x-section-heading>
-                @include('groups::partials.groups-field', ['groups' => $groups, 'memberOf' => $memberOf])
-            @endif
-
             <div><x-button>All correct, save</x-button></div>
         </form>
     </x-card>
+
+    @if ($showGroups)
+        {{-- Its buttons are forms of their own, so it cannot sit inside the details form. --}}
+        <x-card tone="teal" class="mt-4 max-w-xl">
+            <x-section-heading tone="orange">Groups you're part of</x-section-heading>
+            @include('groups::partials.my-groups', ['groups' => $groups, 'memberOf' => $memberOf, 'waiting' => $waiting, 'roleGroups' => $roleGroups, 'person' => $person, 'isSelf' => true])
+        </x-card>
+    @endif
 @endsection

@@ -1,8 +1,36 @@
 {{-- A group's current members, for those who may see them, with ending a membership and adding a person for those who manage them (#368). --}}
-@props(['group', 'memberships', 'held', 'canManageMembers' => false, 'canManageRoles' => false, 'people'])
+@props(['group', 'memberships', 'held', 'canManageMembers' => false, 'canManageRoles' => false, 'people', 'requests' => collect()])
+@if ($canManageMembers && $requests->isNotEmpty())
+    <x-section-heading id="requests-heading">Asking to join</x-section-heading>
+    <x-table class="mb-3" labelledby="requests-heading">
+        <thead><tr><th>Name</th><th>Asked</th><th></th></tr></thead>
+        <tbody>
+            @foreach ($requests as $request)
+                <tr>
+                    <td>{{ $request->contact->name }}</td>
+                    <td>{{ $request->created_at->format('j M Y') }}</td>
+                    <td>
+                        <x-form-row tight>
+                            <x-form-row as="form" tight method="POST" action="{{ route('groups.requests.accept', $request->id, false) }}">
+                                @csrf
+                                <x-field type="date" name="from" optional label="From" help="Today if blank" :error="null" :old="false" aria-label="Start day for {{ $request->contact->name }}" />
+                                <x-button size="sm">Accept</x-button>
+                            </x-form-row>
+                            <x-form-row as="form" tight method="POST" action="{{ route('groups.requests.refuse', $request->id, false) }}">
+                                @csrf
+                                <x-field name="note" personal-note label="Why not" required maxlength="500" :error="null" :old="false" aria-label="Reason for refusing {{ $request->contact->name }}" />
+                                <x-button size="sm" variant="secondary">Refuse</x-button>
+                            </x-form-row>
+                        </x-form-row>
+                    </td>
+                </tr>
+            @endforeach
+        </tbody>
+    </x-table>
+@endif
 <x-section-heading id="members-heading">Members</x-section-heading>
 @if ($memberships->isEmpty())
-    <x-help class="mb-3">Nobody belongs to this group yet. People tick their groups on their own details.</x-help>
+    <x-help class="mb-3">Nobody belongs to this group yet. People ask to join on their own details.</x-help>
 @else
     <x-table class="mb-3" labelledby="members-heading">
         <thead><tr><th>Name</th><th>Roles</th><th>Since</th>@if ($canManageMembers)<th></th>@endif</tr></thead>

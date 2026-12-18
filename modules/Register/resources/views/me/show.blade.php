@@ -29,8 +29,7 @@
             <form method="POST" action="{{ route('register.me.update', [], false) }}{{ $action }}" class="flex flex-col gap-4">
                 @csrf
                 @method('PATCH')
-                @if ($showGroups)<input type="hidden" name="groups_sent" value="1">@endif
-                <x-section-heading tone="orange">{{ $isSelf ? 'About you' : 'About '.$person->name }}</x-section-heading>
+                                <x-section-heading tone="orange">{{ $isSelf ? 'About you' : 'About '.$person->name }}</x-section-heading>
                 <div class="flex flex-wrap gap-2">
                     <x-field label="First name" :autocomplete="$isSelf ? 'given-name' : 'off'" name="first_name" required maxlength="100" :value="$person->first_name" />
                     <x-field label="Last name" :autocomplete="$isSelf ? 'family-name' : 'off'" name="last_name" required maxlength="100" :value="$person->last_name" />
@@ -61,15 +60,28 @@
                     <x-help>Only {{ $person->first_name }}, the people who look after {{ $person->first_name }} (you among them) and those who keep the contacts see {{ $person->first_name }}'s phone and email.</x-help>
                 @endif
 
-                @if ($showGroups)
-                    <x-section-heading tone="orange">{{ $isSelf ? "Groups you're part of" : 'Groups '.$person->name.' is part of' }}</x-section-heading>
-                    @include('groups::partials.groups-field', ['groups' => $groups, 'memberOf' => $memberOf])
-                @endif
-
                 <div><x-button>Save</x-button></div>
             </form>
             @endif
         </x-card>
+
+        @if ($showGroups)
+            {{-- Its buttons are forms of their own, so it cannot sit inside the details form. --}}
+            <x-card tone="teal">
+                <x-section-heading tone="orange">{{ $isSelf ? "Groups you're part of" : 'Groups '.$person->name.' is part of' }}</x-section-heading>
+                @if ($readOnly)
+                    <ul class="mt-2 list-disc pl-5 text-sm">
+                        @forelse ($groups->whereIn('id', $memberOf) as $group)
+                            <li>{{ $group->label() }}</li>
+                        @empty
+                            <li class="list-none text-muted">None.</li>
+                        @endforelse
+                    </ul>
+                @else
+                    @include('groups::partials.my-groups', ['groups' => $groups, 'memberOf' => $memberOf, 'waiting' => $waiting, 'roleGroups' => $roleGroups, 'person' => $person, 'isSelf' => $isSelf])
+                @endif
+            </x-card>
+        @endif
 
         <x-card tone="amber">
             <x-section-heading tone="orange">{{ $isSelf ? 'Where you live' : 'Where '.$person->name.' lives' }}</x-section-heading>

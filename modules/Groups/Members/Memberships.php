@@ -4,18 +4,29 @@ namespace Modules\Groups\Members;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use LogicException;
 use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
 use Modules\Groups\Models\GroupRole;
+use Throwable;
 
 /**
- * Adding people to a group and ending their membership (#367). Both lock the group's row first, then the
+ * Adding people to a group, asking to join, answering a request and ending a membership (#367, #369). Both lock the group's row first, then the
  * memberships, then the roles, so two writers on one group take turns and "check there is none, then add one"
  * holds (#193). Each save is audited; nothing is edited away or deleted.
  */
 class Memberships
 {
+    /** From the container, which gives it the notifier; GroupMemberships::sync makes one without, as it only adds and ends. */
+    public function __construct(private readonly ?JoinNotifier $notifier = null) {}
+
+    private function notifier(): JoinNotifier
+    {
+        return $this->notifier ?? throw new LogicException('Take Memberships from the container to ask, accept or refuse a request: it needs its notifier.');
+    }
+
     /**
      * Adds a current membership from $from (today when none is given), accepted by $by at once. Refused for a
      * withdrawn group, an organisation, and someone whose membership has not ended or whose request is waiting.
@@ -69,8 +80,97 @@ class Memberships
             $fresh->accepted_at = now();
             $fresh->save();
             $request->setRawAttributes($fresh->getAttributes(), true);
+            self::afterCommit(fn () => $this->notifier()->answered($fresh, true));
 
             return $fresh;
+        }, 3);
+    }
+
+    /**
+     * Asks to join: a membership in the requested state, which gives no rights and counts nowhere until it is
+     * accepted. Refused for the committee (joined by holding a seat), a withdrawn group, an organisation, and
+     * someone who is in the group or has asked already. The group's convenors are told once the request is saved.
+     */
+    public function ask(Contact $person, Group $group): GroupMembership
+    {
+        return DB::transaction(function () use ($person, $group) {
+            $locked = self::lockedGroup($group);
+            if ($locked->isCommittee()) {
+                throw ValidationException::withMessages(['group_id' => 'The Coordination Committee is joined by holding a seat on it.']);
+            }
+            if ($person->isOrganisation()) {
+                throw ValidationException::withMessages(['group_id' => 'An organisation joins no group.']);
+            }
+            $open = GroupMembership::open()->where('contact_id', $person->id)->where('group_id', $locked->id)->lockForUpdate()->first();
+            if ($open !== null) {
+                throw ValidationException::withMessages(['group_id' => $open->state === MembershipState::Requested
+                    ? 'You have already asked to join.'
+                    : 'You are already in this group.']);
+            }
+
+            $request = new GroupMembership;
+            $request->contact_id = $person->id;
+            $request->group_id = $locked->id;
+            $request->state = MembershipState::Requested;
+            // A request has no start yet; accepting it sets the day it counts from.
+            $request->from_date = BendDate::todayString();
+            $request->save();
+            self::afterCommit(fn () => $this->notifier()->requested($request));
+
+            return $request;
+        }, 3);
+    }
+
+    /** Takes back a waiting request: it is withdrawn, not deleted. */
+    public function cancel(GroupMembership $request, Contact $by): void
+    {
+        DB::transaction(function () use ($request, $by) {
+            Group::query()->whereKey($request->group_id)->lockForUpdate()->first(['id']);
+            $fresh = self::waiting($request);
+            $fresh->withdraw($fresh->contact_id === $by->id ? 'Cancelled by the person who asked' : 'Cancelled for the person who asked');
+            $request->setRawAttributes($fresh->getAttributes(), true);
+        }, 3);
+    }
+
+    /** Refuses a waiting request with a note, which the person who asked reads in their email. The request is withdrawn. */
+    public function refuse(GroupMembership $request, Contact $by, string $note): void
+    {
+        $note = trim($note);
+        if ($note === '') {
+            throw ValidationException::withMessages(['note' => 'Say why, so the person who asked can read it.']);
+        }
+        DB::transaction(function () use ($request, $by, $note) {
+            Group::query()->whereKey($request->group_id)->lockForUpdate()->first(['id']);
+            $fresh = self::waiting($request);
+            if ($fresh->contact_id === $by->id) {
+                throw ValidationException::withMessages(['membership' => 'Nobody answers their own request. Cancel it instead.']);
+            }
+            $fresh->refusal_note = $note;
+            $fresh->save();
+            $fresh->withdraw('Refused');
+            $request->setRawAttributes($fresh->getAttributes(), true);
+            self::afterCommit(fn () => $this->notifier()->answered($fresh, false));
+        }, 3);
+    }
+
+    /**
+     * Leaves a group: the membership ends today. Someone who holds a role in it (current today or open, the
+     * test the members page uses) cannot, so nobody steps out of a seat by pressing a button.
+     */
+    public function leave(Contact $person, Group $group): void
+    {
+        DB::transaction(function () use ($person, $group) {
+            Group::query()->whereKey($group->id)->lockForUpdate()->first(['id']);
+            $membership = GroupMembership::open()->where('contact_id', $person->id)->where('group_id', $group->id)
+                ->where('state', MembershipState::Current->value)->lockForUpdate()->first()
+                ?? throw ValidationException::withMessages(['group_id' => 'You are not in this group.']);
+            $holdsRole = GroupRole::query()->where('contact_id', $person->id)->where('group_id', $group->id)
+                ->where(fn ($q) => $q->currentOn(BendDate::today())->orWhere(fn ($open) => $open->open()))->lockForUpdate()->exists();
+            if ($holdsRole) {
+                throw ValidationException::withMessages(['group_id' => 'You hold a role in this group. Ask someone who manages roles to end it first.']);
+            }
+
+            $this->end($membership, $person);
         }, 3);
     }
 
@@ -106,6 +206,29 @@ class Memberships
             $fresh->endOn($until);
             $membership->setRawAttributes($fresh->getAttributes(), true);
         }, 3);
+    }
+
+    /** The request, locked and still waiting. */
+    private static function waiting(GroupMembership $request): GroupMembership
+    {
+        $fresh = GroupMembership::query()->lockForUpdate()->findOrFail($request->id);
+        if ($fresh->withdrawn_at !== null || $fresh->state !== MembershipState::Requested) {
+            throw ValidationException::withMessages(['membership' => 'This request is no longer waiting.']);
+        }
+
+        return $fresh;
+    }
+
+    /** Mail goes out once the outermost transaction commits (rule 17); a mail that fails is reported, not thrown at the person. */
+    private static function afterCommit(callable $send): void
+    {
+        DB::afterCommit(function () use ($send) {
+            try {
+                $send();
+            } catch (Throwable $e) {
+                report($e);
+            }
+        });
     }
 
     /** The current group, locked until the transaction ends; a withdrawn one stops. */

@@ -10,6 +10,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Support\BendDate;
 use Modules\Groups\Api\Groups;
 use Modules\Groups\Http\Requests\GroupRequest;
+use Modules\Groups\Members\MembershipState;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
 use Modules\Groups\Models\GroupRole;
@@ -85,6 +86,9 @@ class GroupController extends Controller
             'seats' => $group->isCommittee() ? collect(Role::OFFICER_SEATS)->map(fn (Role $seat) => ['label' => $seat->label(), 'holders' => $held->where('role', $seat)->values()]) : collect(),
             'others' => $group->isCommittee() ? $held->where('role', Role::Representative)->values() : $held->where('role', Role::Convenor)->values(),
             'memberships' => $memberships,
+            'requests' => $canManageMembers
+                ? GroupMembership::open()->where('state', MembershipState::Requested->value)->where('group_id', $group->id)->with('contact')->orderBy('id')->get()
+                : collect(),
             'canSeeMembers' => $canSeeMembers,
             'canManageMembers' => $canManageMembers,
             'canManageRoles' => $canManageRoles,

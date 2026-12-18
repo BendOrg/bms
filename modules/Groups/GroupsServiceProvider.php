@@ -15,7 +15,9 @@ use Modules\Core\Privacy\PersonalData;
 use Modules\Groups\Access\GroupsAbilities;
 use Modules\Groups\Api\GroupWithdrawalChecks;
 use Modules\Groups\Members\GroupMemberships;
+use Modules\Groups\Members\JoinNotifier;
 use Modules\Groups\Members\LeaveGroupsOnWithdrawal;
+use Modules\Groups\Members\Memberships;
 use Modules\Groups\Privacy\GroupsPersonalData;
 use Modules\Groups\Seeders\GroupsSeeder;
 
@@ -44,6 +46,8 @@ class GroupsServiceProvider extends ModuleServiceProvider
     {
         // What other modules hang off a group; they add their checks in their providers (#326).
         $this->app->singleton(GroupWithdrawalChecks::class);
+        // Memberships from the container carries the notifier, so asking and answering a request send their mail (#369).
+        $this->app->bind(Memberships::class, fn ($app) => new Memberships($app->make(JoinNotifier::class)));
     }
 
     protected function abilities(AbilityRegistry $abilities): void

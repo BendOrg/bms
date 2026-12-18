@@ -8,6 +8,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Support\BendDate;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
+use Modules\Groups\Models\GroupRole;
 
 /** A contact's memberships of Bend's groups (not the access groups, which Core keeps). */
 class GroupMemberships
@@ -33,6 +34,29 @@ class GroupMemberships
     {
         return GroupMembership::open()->where('contact_id', $contact->id)->where('state', MembershipState::Current->value)
             ->orderBy('group_id')->pluck('group_id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    /**
+     * The groups the contact has asked to join and not heard about: group id => the request's id.
+     *
+     * @return array<int, int>
+     */
+    public static function waiting(Contact $contact): array
+    {
+        return GroupMembership::open()->where('contact_id', $contact->id)->where('state', MembershipState::Requested->value)
+            ->orderBy('group_id')->pluck('id', 'group_id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    /**
+     * The groups where the contact holds a role, today or open: they leave those only when the role is ended first.
+     *
+     * @return list<int>
+     */
+    public static function roleGroupIds(Contact $contact): array
+    {
+        return GroupRole::query()->where('contact_id', $contact->id)
+            ->where(fn ($q) => $q->currentOn(BendDate::today())->orWhere(fn ($open) => $open->open()))
+            ->distinct()->orderBy('group_id')->pluck('group_id')->map(fn ($id) => (int) $id)->all();
     }
 
     /**
