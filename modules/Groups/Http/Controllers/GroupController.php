@@ -49,7 +49,7 @@ class GroupController extends Controller
             'committee' => $committee,
             'teamParents' => collect([$committee])->filter()->concat($focusGroups),
             // Roles held today, the last day included, as the gates read them; a role with a last day still shows.
-            'holders' => GroupRole::currentOn(BendDate::today())->whereIn('role', [Role::Convenor->value, Role::Representative->value])->with(['contact', 'representsGroup', 'representsContact'])->orderBy('id')->get()->groupBy('group_id'),
+            'holders' => GroupRole::currentOn(BendDate::today())->whereIn('role', [Role::Convenor->value, Role::Representative->value])->with(['contact', 'representsGroup.parent', 'representsContact'])->orderBy('id')->get()->groupBy('group_id'),
             'counts' => Gate::allows('view-group-members')
                 ? GroupMembership::currentOn(BendDate::today())->selectRaw('group_id, count(*) as total')->groupBy('group_id')->pluck('total', 'group_id')
                 : null,
@@ -69,7 +69,7 @@ class GroupController extends Controller
     {
         $group = Group::current()->with('parent')->findOrFail($communityGroup);
         $today = BendDate::today();
-        $held = GroupRole::currentOn($today)->where('group_id', $group->id)->with(['contact', 'representsGroup', 'representsContact'])->orderBy('id')->get();
+        $held = GroupRole::currentOn($today)->where('group_id', $group->id)->with(['contact', 'representsGroup.parent', 'representsContact'])->orderBy('id')->get();
         $canSeeMembers = Gate::allows('see-members-of', $group);
         $canManageRoles = Gate::allows('manage-group-roles');
         $canManageMembers = Gate::allows('manage-members-of', $group);

@@ -48,14 +48,17 @@ class WorkHoursSeeder extends Seeder
         $this->treasurer = $users['finance-team@example.test'];
         $this->secretary = $users['admin-team@example.test'];
 
-        $groups = Group::query()->whereNull('withdrawn_at')->orderBy('id')->get();
+        // The committee holds no projects, so the made-up ones sit on a few groups under it; Energy Resilience comes last, and holds the board jobs.
+        $order = ['Finance Team', 'Land', 'Social', 'Energy Resilience'];
+        $groups = Group::query()->whereNull('withdrawn_at')->where('kind', '!=', 'committee')->whereIn('name', $order)->get()
+            ->sortBy(fn (Group $g) => array_search($g->name, $order, true))->values();
         // The child exemptions decide who counts as an adult, so write them and check together:
         // a failed guard rolls them back and leaves nothing half-written.
         $adults = DB::transaction(function () use ($groups) {
             $this->childExemptions();
             $adults = $this->adults();
             if ($groups->isEmpty() || $adults->count() < 6) {
-                throw new RuntimeException('Run GroupsSeeder and RegisterSeeder first: there are no groups, or the register has too few adults.');
+                throw new RuntimeException('Run GroupsSeeder and RegisterSeeder first: there are no groups to hold projects, or the register has too few adults.');
             }
 
             return $adults;

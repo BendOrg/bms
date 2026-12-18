@@ -2,7 +2,7 @@
 
 The designs and plans in `docs/superpowers/` are dated snapshots: each says what we meant to build on the day it was written, and later work changed some of them. This page says which document to read for each part of BMS today, so you do not have to work out from the dates which one still holds. Each design and plan also carries a line near its top saying whether something later replaced part of it. Where a document and the code disagree, the code is right, and the document needs fixing.
 
-Last checked on 16 December 2026, with Core, Register and Work hours built and Electricity not started.
+Last checked on 18 December 2026, with Core, Groups, Register and Work hours built and Electricity not started.
 
 ## The whole system
 
@@ -23,13 +23,17 @@ Last checked on 16 December 2026, with Core, Register and Work hours built and E
 - Owners and their tenancies (`specs/2026-12-14-owner-tenancies-design.md`), widened by owners and residents recording moves (`specs/2026-12-15-owners-manage-household-moves-design.md`).
 - No dates of birth are kept (`specs/2026-12-13-no-birth-dates-design.md`).
 
+## Groups
+
+Bend's groups, who is in them and the roles they hold are in `specs/2026-12-18-groups-design.md`: the tree from the Coordination Committee through focus groups to teams, memberships with a start and an end date, asking to join a group and having a convenor answer, and roles (facilitator, secretary, treasurer, convenor, representative) that grant no abilities by themselves. The module owns its tables and migrations. Before go-live on production the tree is built by hand (see "Groups before go-live" in `docs/operations.md`).
+
 ## Work hours
 
-`specs/2026-12-04-work-hours-design.md`, except that the settings and the periods now come from versions of the Work Contributions Policy (`specs/2026-12-12-policies-design.md`) and the rights from access groups.
+`specs/2026-12-04-work-hours-design.md`, except that the settings and the periods now come from versions of the Work Contributions Policy (`specs/2026-12-12-policies-design.md`) and the rights from access groups. Who may add and manage a group's tasks and projects follows membership of the group (`specs/2026-12-18-groups-design.md`).
 
 ## How the modules meet
 
-Modules sit in layers: Core at the bottom, then Register, then Work hours. A module uses the ones below it and never one above, and `tests/Unit/Architecture/ModulesTest.php` checks this. Where a lower module needs something from a higher one, the lower module offers a place and the higher one fills it from its service provider, as the abilities, settings, personal data and module switch already do:
+Modules sit in layers: Core at the bottom, then Groups, then Register, then Work hours. A module uses the ones below it and never one above, and `tests/Unit/Architecture/ModulesTest.php` checks this. Where a lower module needs something from a higher one, the lower module offers a place and the higher one fills it from its service provider, as the abilities, settings, personal data and module switch already do:
 
 - **Page slots** (`Modules\Core\Pages\PageSlots`). A host page marks a place with `@pageSlot('register.lot.household', [...context])`; a module adds its view there with `$slots->add(slot, module key, view, data closure)`. A contribution shows only while its module is switched on, and its closure returns null to show nothing. The register's slots are `register.lot`, `register.lot.household`, `register.lot.owner`, `register.lot.resident.role`, `register.me.home`, `register.move-in.role` and `register.owner-move-in.roles`; Work hours fills them in `modules/WorkHours/Register/RegisterPages.php`.
 - **Move-in checks** (`Modules\Register\Api\MoveInChecks`). A module that needs something before someone moves in adds a check that returns why not, or null. Work hours checks that its roles setting is in force.

@@ -6,6 +6,7 @@ use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Models\PolicyVersionSetting;
 use Modules\Core\Seeders\CoreSeeder;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Groups\Models\Group;
 use Modules\Groups\Seeders\GroupsSeeder;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Occupancy;
@@ -62,6 +63,17 @@ it('seeds tasks, entries, an exemption, a paper sheet and two board jobs', funct
     $claimed = BoardJob::where('state', 'claimed')->firstOrFail();
     $entry = Entry::findOrFail($claimed->claim_entry_id);
     expect($entry->task_id)->toBe($claimed->task_id)->and($entry->withdrawn_at)->toBeNull();
+});
+
+it('puts no project on the committee and gives Energy Resilience one', function () {
+    $this->seed(WorkHoursSeeder::class);
+
+    $committee = Group::query()->where('kind', 'committee')->sole();
+    $energy = Group::query()->where('name', 'Energy Resilience')->sole();
+
+    expect(Project::where('group_id', $committee->id)->exists())->toBeFalse()
+        ->and(Project::where('group_id', $energy->id)->exists())->toBeTrue()
+        ->and(BoardJob::query()->join('wh_tasks', 'wh_tasks.id', '=', 'wh_board_jobs.task_id')->join('wh_projects', 'wh_projects.id', '=', 'wh_tasks.project_id')->where('wh_projects.group_id', $committee->id)->exists())->toBeFalse();
 });
 
 it('keeps every entry within the day maximum and the current and previous periods', function () {

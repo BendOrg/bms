@@ -40,10 +40,15 @@ People and policies:
 13. The first versions of the BMS Application Policy and the Work Contributions Policy are accepted, with the three leaving settings and `core.roll_keep_years` filled in (see "The first log-in on production" and "Removing a person's data").
 14. The Electricity Agreement document policy is entered and accepted, if signatures are to be recorded from day one (see "The electricity agreement and signatures").
 
+Groups (production is not set up yet, so these are notes for when it is; see "Groups before go-live"):
+
+15. The tree of Bend's groups is built on the Groups page, and the three Coordination Committee seats (Facilitator, Secretary, Treasurer) and the convenors are filled.
+16. A version of the Work Contributions Policy that sets `wh.member_tasks_approved` is accepted and in effect.
+
 After the first weeks:
 
-15. Raise `bms.hsts_max_age` to a year, and switch the content security policy from report-only to enforced (see "HTTPS and security headers").
-16. Delete `public.pre-release-<timestamp>`, the folder cPanel made that the first deploy moved aside, once you have checked it holds nothing of cPanel's you still need (`.well-known/` or `cgi-bin/`, say).
+17. Raise `bms.hsts_max_age` to a year, and switch the content security policy from report-only to enforced (see "HTTPS and security headers").
+18. Delete `public.pre-release-<timestamp>`, the folder cPanel made that the first deploy moved aside, once you have checked it holds nothing of cPanel's you still need (`.well-known/` or `cgi-bin/`, say).
 
 ## Deploys
 
@@ -196,7 +201,7 @@ Production:
 
 The nightly jobs run at 00:15 (`wh:mint-periods`), 01:10 (`register:leavers`), 01:30 (`core:finish-removals`) and 04:30 (`bms:backup`), Sydney time. We keep them out of 02:00 to 03:59: the night daylight saving ends, 02:00 to 03:00 happens twice, and the night it starts that hour is skipped, so a job there may run twice or late. A new nightly job goes outside those hours too, and must do no harm if it runs twice. Each module schedules its own jobs from its service provider with `NightlyJobs::add()`, which adds the lock, the failure mail and the module switch: a switched-off module's jobs do not run. Each one holds a lock for up to two hours, so it never runs twice at once. At 00:45 `queue:prune-failed` drops failed queue jobs older than a week (`failed_jobs_keep_hours`), so a forgot mail that could not be sent does not keep its address for long.
 
-The same cron job sends the "Forgot your password?" mail. The page puts a job on the database queue (`QUEUE_CONNECTION=database`, the default) and answers at once, so that the response takes the same time whether or not the email has a log-in. Every minute the scheduler runs `queue:work --stop-when-empty`, which makes the link and sends the mail. A forgot mail therefore arrives up to about a minute after the request, and if the cron job does not run, no forgot mail goes out. The work-hours mails (a new task or board job for the convenors, a declined task, a claimed board job) wait on the same queue, one job per recipient, so nobody's request waits on the mail server; one that cannot be sent is written to the audit trail (`task_mail_failed`, `board_mail_failed`). Invitations and the other notices are still sent straight away. The mailer gives up on a mail server that does not answer within `MAIL_TIMEOUT` seconds (20 when unset).
+The same cron job sends the "Forgot your password?" mail. The page puts a job on the database queue (`QUEUE_CONNECTION=database`, the default) and answers at once, so that the response takes the same time whether or not the email has a log-in. Every minute the scheduler runs `queue:work --stop-when-empty`, which makes the link and sends the mail. A forgot mail therefore arrives up to about a minute after the request, and if the cron job does not run, no forgot mail goes out. The work-hours mails (a new task or board job for the convenors, a declined task, a claimed board job) wait on the same queue, one job per recipient, so nobody's request waits on the mail server; one that cannot be sent is written to the audit trail (`task_mail_failed`, `board_mail_failed`). The groups' mails (a request to join a group, and the answer to it) wait on the same queue, so they too go out only while the scheduler cron job runs. Invitations and the other notices are still sent straight away. The mailer gives up on a mail server that does not answer within `MAIL_TIMEOUT` seconds (20 when unset).
 
 ### Where the mails from the server go
 
@@ -417,6 +422,16 @@ The electricity agreement is a document policy. To record signatures, an officer
 ### Policy PDFs and upload size
 
 Policy PDFs can be up to 20 MB. The host's PHP `upload_max_filesize` and `post_max_size` must allow that, with headroom for the form (25M is enough); otherwise uploads fail before BMS sees them. `docs/new-cpanel-account.md` says where to set it.
+
+## Groups before go-live
+
+Groups holds the tree of Bend's groups (the Coordination Committee, the focus groups, the teams), who is in each, and the roles people hold (`docs/superpowers/specs/2026-12-18-groups-design.md`). Production is not set up yet, so what follows is a note for the day it is.
+
+Production gets no made-up tree, because the real names of people in roles must not be in the code. Someone who holds `manage-groups` and `manage-group-roles` (the Finance Team and the Admin Team do, to start with) builds it by hand on the Groups page: the Coordination Committee first, then the focus groups and the teams under them. Then they fill the three Coordination Committee seats and give each focus group and team its convenors. This is done before neighbours start recording hours on 1 January, because from this release the right to add a task or a project follows membership of the group. A group nobody has joined has nobody who can add tasks to it, except someone who holds `manage-any-group-tasks`.
+
+The Work Contributions Policy has a new setting, `wh.member_tasks_approved`, which says whether a task a member adds is approved as it is added. A version accepted before the setting existed holds it blank, and adding a task stops with a message naming the setting until a version that sets it is in effect. The first version on production is written with it. If a version is already in force, a second person reviews and accepts a new one that sets it. Staging gets the made-up value `yes` from the reset.
+
+Staging is rebuilt from the seeders for this release (see "Resetting staging data"). The migrations that make the `groups` and `group_memberships` tables moved from Register into Groups, and the tables now carry a key that allows one Coordination Committee and a key that allows one open membership per person and group. Rows the old shape allowed break those keys, so an old staging database cannot be migrated forward. Production never had the tables, so nothing is migrated there. The reset's demo data now includes a made-up tree: the Coordination Committee with its three seats and four representatives, the focus groups Land, Social and Built Environment with their teams, the Finance Team and Energy Resilience under the committee, and one request to join waiting. The people in it are the made-up log-ins.
 
 ## Resetting staging data
 
