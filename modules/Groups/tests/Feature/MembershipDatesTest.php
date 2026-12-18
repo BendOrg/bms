@@ -1,6 +1,7 @@
 <?php
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -174,4 +175,47 @@ it('ticks the groups a person is in and has not left, and syncs ticks into added
     // Saving the same ticks again changes nothing; the group left today is not joined again.
     app(GroupMemberships::class)->sync($sam, GroupMemberships::groupIds($sam), $officer);
     expect(GroupMembership::query()->where('contact_id', $sam->id)->count())->toBe(3);
+});
+
+it('cuts a role that ended after a back-dated last day down to that day, so no role outlives its membership', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-01 10:00', 'Australia/Sydney'));
+    $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+    $officer = GroupsFixture::officer();
+    $pat = GroupsFixture::member($team, from: '2027-01-05');
+    $earlier = GroupRole::factory()->create(['contact_id' => $pat->id, 'group_id' => $team->id, 'role' => Role::Convenor, 'from_date' => '2027-01-05', 'until_date' => '2027-01-08']);
+    $later = GroupRole::factory()->create(['contact_id' => $pat->id, 'group_id' => $team->id, 'role' => Role::Convenor, 'from_date' => '2027-01-06', 'until_date' => '2027-01-15']);
+    $membership = GroupMembership::query()->where('contact_id', $pat->id)->sole();
+
+    app(Memberships::class)->end($membership, $officer, '2027-01-10');
+
+    expect($later->fresh()->until_date->toDateString())->toBe('2027-01-10')
+        ->and($earlier->fresh()->until_date->toDateString())->toBe('2027-01-08');
+
+    // One that began after the day refuses the end, as an open one does.
+    $sam = GroupsFixture::member($team, from: '2027-01-05');
+    GroupRole::factory()->create(['contact_id' => $sam->id, 'group_id' => $team->id, 'role' => Role::Convenor, 'from_date' => '2027-01-12', 'until_date' => '2027-01-15']);
+    expect(mbdRefusal(fn () => app(Memberships::class)->end(GroupMembership::query()->where('contact_id', $sam->id)->sole(), $officer, '2027-01-10')))
+        ->toBe(['until' => 'Their role as Convenor began after that day. End the role first, or choose a later day.']);
+});
+
+it('refuses a back-dated start on or before the last day of the person\'s previous membership', function () {
+    Mail::fake();
+    $this->travelTo(CarbonImmutable::parse('2027-01-01 10:00', 'Australia/Sydney'));
+    $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+    $officer = GroupsFixture::officer();
+    $memberships = app(Memberships::class);
+    $sam = GroupsFixture::member($team, from: '2027-01-02', until: '2027-01-10');
+
+    expect(mbdRefusal(fn () => $memberships->add($sam, $team, $officer, '2027-01-10')))->toBe(['from' => 'They were still a member then.'])
+        ->and(mbdRefusal(fn () => $memberships->add($sam, $team, $officer, '2027-01-01')))->toBe(['from' => 'They were still a member then.']);
+    $memberships->add($sam, $team, $officer, '2027-01-11');
+
+    $pat = GroupsFixture::member($team, from: '2027-01-02', until: '2027-01-10');
+    $request = $memberships->ask($pat, $team);
+    expect(mbdRefusal(fn () => $memberships->accept($request, $officer, '2027-01-09')))->toBe(['from' => 'They were still a member then.'])
+        ->and($request->fresh()->state)->toBe(MembershipState::Requested);
+    $memberships->accept($request, $officer);
+    expect($request->fresh()->state)->toBe(MembershipState::Current);
 });

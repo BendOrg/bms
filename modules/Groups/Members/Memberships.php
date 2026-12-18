@@ -30,7 +30,8 @@ class Memberships
 
     /**
      * Adds a current membership from $from (today when none is given), accepted by $by at once. Refused for a
-     * withdrawn group, an organisation, and someone whose membership has not ended or whose request is waiting.
+     * withdrawn group, an organisation, someone whose membership has not ended or whose request is waiting, and a
+     * start on or before the last day of their previous membership.
      */
     public function add(Contact $person, Group $group, Contact $by, ?string $from = null): GroupMembership
     {
@@ -46,6 +47,7 @@ class Memberships
                     ? 'They have asked to join already: answer their request instead.'
                     : 'They are in this group already.']);
             }
+            self::refuseOverlap($person->id, $locked->id, $from);
 
             $membership = new GroupMembership;
             $membership->contact_id = $person->id;
@@ -75,8 +77,10 @@ class Memberships
             if ($fresh->contact_id === $by->id) {
                 throw ValidationException::withMessages(['membership' => 'Nobody accepts their own request.']);
             }
+            $from = Dates::from($from, $locked);
+            self::refuseOverlap($fresh->contact_id, $locked->id, $from);
             $fresh->state = MembershipState::Current;
-            $fresh->from_date = Dates::from($from, $locked);
+            $fresh->from_date = $from;
             $fresh->accepted_by = $by->id;
             $fresh->accepted_at = now();
             $fresh->save();
@@ -197,7 +201,9 @@ class Memberships
                 throw ValidationException::withMessages(['membership' => 'They hold a role in this group. Someone who manages roles must end it first.']);
             }
             $until = Dates::until($until, $fresh->from_date->toDateString());
-            $roles = GroupRole::open()->where('contact_id', $fresh->contact_id)->where('group_id', $fresh->group_id)->lockForUpdate()->get();
+            // The roles still open, and those that ended after a back-dated last day: none outlives the membership.
+            $roles = GroupRole::current()->where('contact_id', $fresh->contact_id)->where('group_id', $fresh->group_id)
+                ->where(fn ($q) => $q->whereNull('until_date')->orWhere('until_date', '>', $until))->lockForUpdate()->get();
             foreach ($roles as $role) {
                 if ($role->from_date->toDateString() > $until) {
                     throw ValidationException::withMessages(['until' => "Their role as {$role->role->label()} began after that day. End the role first, or choose a later day."]);
@@ -240,6 +246,16 @@ class Memberships
             $fresh->withdraw($reason);
             $membership->setRawAttributes($fresh->getAttributes(), true);
         }, 3);
+    }
+
+    /** A new membership starts after the last day of the person's earlier ones in the group, so no two overlap. */
+    private static function refuseOverlap(int $contactId, int $groupId, string $from): void
+    {
+        $overlaps = GroupMembership::current()->where('contact_id', $contactId)->where('group_id', $groupId)
+            ->where('state', MembershipState::Current->value)->where('until_date', '>=', $from)->lockForUpdate()->exists();
+        if ($overlaps) {
+            throw ValidationException::withMessages(['from' => 'They were still a member then.']);
+        }
     }
 
     /** Whether the person holds a role in the group that is current today or open, locked: the test the members page uses. */
