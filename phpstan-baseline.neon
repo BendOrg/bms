@@ -819,7 +819,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$withdrawn_at\.$#'
 			identifier: property.notFound
-			count: 2
+			count: 1
 			path: modules/WorkHours/Entries/RecordEntry.php
 
 		-
@@ -1199,12 +1199,6 @@ parameters:
 			identifier: return.type
 			count: 1
 			path: modules/WorkHours/Reports/UnapprovedTasks.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$withdrawn_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Tasks/AddTask.php
 
 		-
 			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\Project\:\:\$withdrawn_at\.$#'

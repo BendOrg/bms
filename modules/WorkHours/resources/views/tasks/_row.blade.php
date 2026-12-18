@@ -52,7 +52,7 @@
                     </form>
                 </div>
                 @if ($own && $task->approved_at === null)
-                    <x-help class="mt-1">You added this task, so another convenor approves it.</x-help>
+                    <x-help class="mt-1">You added this task, so another member of the group approves it.</x-help>
                 @endif
             @endif
             @if (! empty($error))<p role="alert" tabindex="-1" class="mt-1 text-sm text-danger">{{ $error }}</p>@endif

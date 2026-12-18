@@ -42,7 +42,7 @@ it('adds every work-hours setting from the design table, with the cut-off empty'
     expect($settings->get('wh.hours_per_period', '2026-12-05'))->toBe('24')
         ->and($settings->get('wh.org_passon_to', '2026-12-05'))->toBe('BENCH')
         ->and(trim($settings->get('wh.cutoff_days', '2026-12-05')))->toBe('')
-        ->and(PolicyVersionSetting::where('setting_key', 'like', 'wh.%')->distinct()->count('setting_key'))->toBe(19)
+        ->and(PolicyVersionSetting::where('setting_key', 'like', 'wh.%')->distinct()->count('setting_key'))->toBe(20)
         ->and(PolicyVersion::query()->where('adopted_by', 'Made-up seed data')->firstOrFail()->in_effect_from->toDateString())->toBe('2016-07-01');
 });
 

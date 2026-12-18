@@ -20,6 +20,9 @@ class ProjectController extends Controller
         if ($group === null) {
             throw ValidationException::withMessages(['group_id' => 'Pick one of the groups.']);
         }
+        if ($group->isCommittee()) {
+            throw ValidationException::withMessages(['group_id' => 'The committee holds no projects. Pick one of its teams.']);
+        }
         Gate::authorize('manage-group-tasks', $group);
 
         $data = $request->validate(['name' => ['required', 'string', 'max:120']], ['name.required' => 'Give the project a name.']);

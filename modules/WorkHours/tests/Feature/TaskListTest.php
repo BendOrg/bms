@@ -14,7 +14,10 @@ use Modules\WorkHours\Tasks\TaskStatus;
 use Tests\Support\GroupsFixture;
 use Tests\Support\WorkHoursRulesFixture;
 
-beforeEach(fn () => Mail::fake());
+beforeEach(function () {
+    Mail::fake();
+    WorkHoursRulesFixture::save();
+});
 
 /** @return array{0: Contact, 1: Contact} */
 function tlResident(string $level = 'residents'): array
@@ -69,14 +72,14 @@ it('gives each work-hours ability to exactly the starter groups the map names, a
     }
 });
 
-it('lets the group\'s current convenors, the Treasurer and the Secretary manage its tasks', function () {
+it('lets the group\'s current members (convenors too), the Treasurer and the Secretary manage its tasks', function () {
     $group = Group::factory()->create();
     $other = Group::factory()->create();
     $convenor = tlConvenor($group);
     [$member, $memberPerson] = tlResident();
     GroupsFixture::member($group, $memberPerson);
     [$former, $formerPerson] = tlResident();
-    // Convened until yesterday; still a member, but the convenor role has ended.
+    // Convened until yesterday; the convenor role has ended, but they are still a member.
     GroupsFixture::convenor($group, $formerPerson, now()->subMonth()->toDateString());
     $ended = GroupRole::query()->where('contact_id', $formerPerson->id)->sole();
     $ended->endOn(now()->subDay()->toDateString(), null);
@@ -85,8 +88,9 @@ it('lets the group\'s current convenors, the Treasurer and the Secretary manage 
 
     expect(Gate::forUser($convenor)->allows('manage-group-tasks', $group))->toBeTrue()
         ->and(Gate::forUser($convenor)->allows('manage-group-tasks', $other))->toBeFalse()
-        ->and(Gate::forUser($member)->allows('manage-group-tasks', $group))->toBeFalse()
-        ->and(Gate::forUser($former)->allows('manage-group-tasks', $group))->toBeFalse()
+        ->and(Gate::forUser($member)->allows('manage-group-tasks', $group))->toBeTrue()
+        ->and(Gate::forUser($member)->allows('manage-group-tasks', $other))->toBeFalse()
+        ->and(Gate::forUser($former)->allows('manage-group-tasks', $group))->toBeTrue()
         ->and(Gate::forUser($levelConvenor)->allows('manage-group-tasks', $group))->toBeFalse()
         ->and(Gate::forUser($auditorConvenor)->allows('manage-group-tasks', $group))->toBeFalse()
         ->and(Gate::forUser(Contact::factory()->inGroup('finance-team')->create())->allows('manage-group-tasks', $other))->toBeTrue()
@@ -502,7 +506,7 @@ it('offers a convenor no approve or decline on a task they added, in the list an
     $theirs = tlUnapproved($project, $other);
 
     $page = $this->actingAs($convenor)->get('/work-hours/tasks')->assertOk()
-        ->assertSee('You added this task, so another convenor approves it.')
+        ->assertSee('You added this task, so another member of the group approves it.')
         ->assertSee("/work-hours/tasks/{$theirs->id}/approve", false)
         ->assertDontSee("/work-hours/tasks/{$own->id}/approve", false)
         ->assertDontSee("/work-hours/tasks/{$own->id}/decline", false);

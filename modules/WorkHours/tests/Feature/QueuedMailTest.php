@@ -26,6 +26,7 @@ function qmConvenor(Group $group): Contact
 it('puts task mails on the queue, one per recipient, and sends nothing in the request', function () {
     Queue::fake();
     Mail::fake();
+    WorkHoursRulesFixture::save();
     $group = Group::factory()->create();
     $project = Project::factory()->create(['group_id' => $group->id]);
     $first = qmConvenor($group);

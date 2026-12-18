@@ -24,23 +24,19 @@ class TaskNotifier
     public function __construct(private readonly Groups $groups, private readonly Access $access) {}
 
     /**
-     * The log-ins of the group's current convenors, leaving out $except; when that leaves
-     * nobody, those who hold receive-task-review-emails instead (group members, never a
-     * system admin as such).
+     * The log-ins of the group's current convenors, leaving out $except; when that leaves nobody, the
+     * group's other current members; and when that leaves nobody, those who hold
+     * receive-task-review-emails (never a system admin as such).
      *
      * @return Collection<int, Contact>
      */
     public function recipients(Group $group, Contact $except): Collection
     {
-        $convenors = $this->groups->convenorIds($group);
-
-        $users = $this->reachable()
-            ->whereIn('id', $convenors)
-            ->where('id', '!=', $except->id)
-            ->get();
-
-        if ($users->isNotEmpty()) {
-            return $users;
+        foreach ([$this->groups->convenorIds($group), $this->groups->memberIds($group)] as $ids) {
+            $users = $this->reachable()->whereIn('id', $ids)->where('id', '!=', $except->id)->get();
+            if ($users->isNotEmpty()) {
+                return $users;
+            }
         }
 
         return $this->reachable()

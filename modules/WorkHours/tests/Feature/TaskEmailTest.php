@@ -14,7 +14,10 @@ use Modules\WorkHours\Tasks\TaskNotifier;
 use Tests\Support\GroupsFixture;
 use Tests\Support\WorkHoursRulesFixture;
 
-beforeEach(fn () => Mail::fake());
+beforeEach(function () {
+    Mail::fake();
+    WorkHoursRulesFixture::save();
+});
 
 /** @return array{0: Contact, 1: Contact} */
 function teResident(string $level = 'residents', string $name = 'Made-up Neighbour'): array
