@@ -7,6 +7,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Seeders\SeedGuard;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
+use Modules\Groups\Tree\GroupTree;
 use RuntimeException;
 
 /**
@@ -33,23 +34,16 @@ class GroupsSeeder extends Seeder
             }
         }
 
-        $garden = $this->group('focus_group', 'Made-up Gardening');
-        $finance = $this->group('committee', 'Made-up Finance Committee');
+        // Through the tree, so the seeded shape is one its rules allow: the one committee, with a focus group and a team under it.
+        $tree = new GroupTree;
+        $committee = $tree->add('committee', 'Coordination Committee', null);
+        $garden = $tree->add('focus_group', 'Made-up Gardening', $committee->id);
+        $finance = $tree->add('team', 'Made-up Finance Team', $committee->id);
         $this->join($users['finance-team@example.test'], $finance, 'convenor');
         $this->join($users['admin-team@example.test'], $finance);
         $this->join($users['convenors@example.test'], $garden, 'convenor');
         $this->join($users['residents@example.test'], $garden);
         $this->join($users['house-sitters@example.test'], $garden);
-    }
-
-    private function group(string $kind, string $name): Group
-    {
-        $group = new Group;
-        $group->kind = $kind;
-        $group->name = $name;
-        $group->save();
-
-        return $group;
     }
 
     private function join(Contact $contact, Group $group, string $role = 'member'): void

@@ -10,10 +10,12 @@ beforeEach(function () {
     $this->seed(CoreSeeder::class);
 });
 
-it('seeds two made-up groups, each with a convenor, from Core\'s log-ins', function () {
+it('seeds a committee with a focus group and a team under it, each with a convenor, from Core\'s log-ins', function () {
     $this->seed(GroupsSeeder::class);
 
-    expect(Group::query()->orderBy('name')->pluck('name')->all())->toBe(['Made-up Finance Committee', 'Made-up Gardening'])
+    expect(Group::query()->orderBy('name')->pluck('name')->all())->toBe(['Coordination Committee', 'Made-up Finance Team', 'Made-up Gardening'])
+        ->and(Group::query()->where('kind', 'committee')->whereNull('parent_id')->count())->toBe(1)
+        ->and(Group::query()->where('kind', '!=', 'committee')->pluck('parent_id')->unique()->all())->toBe([Group::query()->where('kind', 'committee')->value('id')])
         ->and(GroupMembership::current()->where('group_role', 'convenor')->count())->toBe(2)
         ->and(GroupMembership::current()->count())->toBe(5)
         ->and(GroupMembership::query()->with('contact')->get()->every(fn (GroupMembership $m) => str_ends_with((string) $m->contact->email, '@example.test')))->toBeTrue();
@@ -23,7 +25,7 @@ it('runs twice without adding the groups again', function () {
     $this->seed(GroupsSeeder::class);
     $this->seed(GroupsSeeder::class);
 
-    expect(Group::count())->toBe(2)->and(GroupMembership::count())->toBe(5);
+    expect(Group::count())->toBe(3)->and(GroupMembership::count())->toBe(5);
 });
 
 it('refuses to run in production', function () {

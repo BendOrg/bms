@@ -73,6 +73,9 @@ class Group extends Model
             return $this->name;
         }
         $parent = $this->parent;
+        if ($parent === null) {
+            return $this->name;
+        }
         if ($parent->isCommittee() && $this->kind !== 'team') {
             return $this->name;
         }
