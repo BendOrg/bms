@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Contact;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
+use Modules\Groups\Models\GroupRole;
 use Tests\Support\GroupsFixture;
 use Tests\Support\LockOrder;
 
@@ -17,15 +18,30 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
 });
 
-it('locks the group before checking the convenor, and adds one convenor membership', function () {
+it('locks the group before checking the convenor, and adds one membership and one convenor role', function () {
     $this->actingAs(Contact::factory()->inGroup('finance-team')->create(['details_confirmed_at' => now()]));
     $group = Group::factory()->create();
     $person = Contact::factory()->create();
     $post = fn () => $this->post("/groups/{$group->id}/convenors", ['contact_id' => $person->id]);
 
-    LockOrder::lockedFirst(LockOrder::queries(fn () => $post()->assertSessionHasNoErrors()), 'groups', 'group_memberships');
-    $post()->assertSessionHasNoErrors();
-    expect(GroupMembership::current()->where('group_id', $group->id)->where('contact_id', $person->id)->count())->toBe(1);
+    $sql = LockOrder::queries(fn () => $post()->assertSessionHasNoErrors());
+    LockOrder::lockedFirst($sql, 'groups', 'group_memberships');
+    LockOrder::lockedFirst($sql, 'groups', 'group_roles');
+    $post()->assertSessionHasErrors('role');
+    expect(GroupMembership::current()->where('group_id', $group->id)->where('contact_id', $person->id)->count())->toBe(1)
+        ->and(GroupRole::current()->where('group_id', $group->id)->where('contact_id', $person->id)->count())->toBe(1);
+});
+
+it('keeps one open membership per person and group in the database', function () {
+    $membership = GroupMembership::factory()->create();
+    $again = ['contact_id' => $membership->contact_id, 'group_id' => $membership->group_id];
+    expect(fn () => GroupMembership::factory()->create($again))->toThrow(UniqueConstraintViolationException::class);
+
+    // Once it has ended, or was withdrawn, another may start.
+    $membership->endOn(now()->toDateString());
+    GroupMembership::factory()->create($again)->withdraw('Typed twice');
+    GroupMembership::factory()->create($again);
+    expect(GroupMembership::query()->where('contact_id', $membership->contact_id)->count())->toBe(3);
 });
 
 it('keeps the names of current groups side by side unique in the database, top-level ones too', function () {

@@ -13,7 +13,7 @@ use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Support\BendDate;
-use Modules\Groups\Members\GroupMemberships;
+use Modules\Groups\Api\Groups;
 use Modules\Register\Contacts\Connection;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Occupancy\OwnStays;
@@ -21,10 +21,10 @@ use UnexpectedValueException;
 
 /**
  * The nightly check for people who have left Bend. A log-in whose contact has not been connected for more
- * than core.leaving_grace_days days becomes a leaving user, and leaves every focus group and every access
- * group. The grace days cover a move within Bend entered as a move-out and a later move-in, and a move-out
- * recorded by mistake (#181). core.leaving_user_months after the last
- * connected day the log-in is switched off. System admins, and members of the access groups named in
+ * than core.leaving_grace_days days becomes a leaving user: its memberships and roles in Bend's groups end on
+ * its last connected day (#367), and it leaves every access group. The grace days cover a move within Bend
+ * entered as a move-out and a later move-in, and a move-out recorded by mistake (#181).
+ * core.leaving_user_months after the last connected day the log-in is switched off. System admins, and members of the access groups named in
  * core.groups_not_leaving, are never touched. Running it twice in a day changes nothing the second time.
  */
 class Leavers extends Command
@@ -33,7 +33,7 @@ class Leavers extends Command
 
     protected $description = 'Make log-ins of people who left Bend leaving users, and switch them off after the set months';
 
-    public function handle(PolicySettings $settings): int
+    public function handle(PolicySettings $settings, Groups $groups): int
     {
         $today = BendDate::today();
         // Before the first BMS Application version is in effect: wait, not fail (#337).
@@ -72,11 +72,11 @@ class Leavers extends Command
             }
             $endedOn = Connection::endedOn($contact, $today, $settings);
             if ($endedOn !== null && $endedOn->addDays($graceDays)->toDateString() < $today->toDateString()) {
-                $this->makeLeavingUser($contact, $endedOn, $graceDays);
+                $this->makeLeavingUser($groups, $contact, $endedOn, $graceDays);
                 $left++;
             } elseif ($endedOn === null && $contact->isLeavingUser() && Connection::never($contact, $today, $settings)) {
                 // Set by hand for someone never connected: there is no last day, so the clock starts today.
-                $this->makeLeavingUser($contact, $today, $graceDays, never: true);
+                $this->makeLeavingUser($groups, $contact, $today, $graceDays, never: true);
                 $left++;
             }
         }
@@ -100,19 +100,20 @@ class Leavers extends Command
     /**
      * The entry for the change also records why and what follows, for the leavers report (#325): the last
      * connected day (none for someone never connected), the grace days applied, and the memberships the
-     * person leaves, by id, which the report turns into group names.
+     * person leaves, by id, which the report turns into group names. Their memberships and roles in Bend's
+     * groups end on that last day, through the Groups API (#367).
      */
-    private function makeLeavingUser(Contact $contact, CarbonImmutable $endedOn, int $graceDays, bool $never = false): void
+    private function makeLeavingUser(Groups $groups, Contact $contact, CarbonImmutable $endedOn, int $graceDays, bool $never = false): void
     {
-        DB::transaction(function () use ($contact, $endedOn, $graceDays, $never) {
+        DB::transaction(function () use ($groups, $contact, $endedOn, $graceDays, $never) {
             $old = $contact->login;
             $day = $endedOn->toDateString();
-            $memberships = GroupMemberships::relation($contact)->lockForUpdate()->get();
+            $groupMembershipsLeft = $groups->endAllFor($contact, $endedOn);
             $accessMemberships = AccessGroupMember::query()->current()->where('contact_id', $contact->id)->lockForUpdate()->get();
             $why = [
                 'last_connected' => $never ? null : $day,
                 'grace_days' => $graceDays,
-                'group_memberships_left' => $memberships->modelKeys(),
+                'group_memberships_left' => $groupMembershipsLeft,
                 'access_memberships_left' => $accessMemberships->modelKeys(),
             ];
             $contact->login = LoginKind::LeavingUser;
@@ -129,9 +130,6 @@ class Leavers extends Command
                     ['login' => $old->value], ['login' => LoginKind::LeavingUser->value, 'left_on' => $day] + $why);
             }
 
-            foreach ($memberships as $membership) {
-                $membership->withdraw('left Bend');
-            }
             $contact->leaveAccessGroups('left Bend');
         });
         $this->line("{$contact->name} (#{$contact->id}) left Bend on {$endedOn->toDateString()} and is now a leaving user.");

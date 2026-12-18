@@ -65,7 +65,7 @@ class MyDetailsController extends Controller
             // A leaving user sees no group.
             'showGroups' => ! $viewer->isLeavingUser(),
             'groups' => $groups->current(),
-            'memberOf' => GroupMemberships::relation($person)->pluck('group_id')->all(),
+            'memberOf' => GroupMemberships::groupIds($person),
             // A leaving user cannot open the people they looked after, so they are not listed.
             'looksAfter' => $isSelf && ! $viewer->isLeavingUser() ? $person->caredFor() : collect(),
             'carer' => $isSelf ? null : $viewer,
@@ -207,14 +207,14 @@ class MyDetailsController extends Controller
         $groupIds = $request->boolean('groups_sent') && ! $viewer->isLeavingUser()
             ? array_map('intval', array_unique($input['groups'] ?? [])) : null;
 
-        DB::transaction(function () use ($person, $data, $setEmail, $email, $groupIds) {
+        DB::transaction(function () use ($person, $viewer, $data, $setEmail, $email, $groupIds) {
             $person->fill($data);
             if ($setEmail) {
                 $person->email = $email;
             }
             $person->save();
             if ($groupIds !== null) {
-                GroupMemberships::sync($person, $groupIds);
+                GroupMemberships::sync($person, $groupIds, $viewer);
             }
         });
     }

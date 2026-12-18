@@ -72,7 +72,7 @@ class ContactController extends Controller
         return view('register::contacts._rows', ['contacts' => $contacts, 'twoStepIds' => TwoStepLogin::contactIdsWithCurrent($contacts->pluck('id'))]);
     }
 
-    public function show(Request $request, int $contact): View
+    public function show(Request $request, Groups $groups, int $contact): View
     {
         $found = Contact::query()->findOrFail($contact);
         // A removed person keeps a bare page for those who see the register, so links in history still open (#76).
@@ -103,7 +103,9 @@ class ContactController extends Controller
                 ->orderByDesc('moved_in')->orderByDesc('id')->get(),
             'owned' => LotOwner::current()->where('contact_id', $contact->id)->with('lot')
                 ->orderByDesc('owned_from')->orderByDesc('id')->get(),
-            'memberships' => GroupMemberships::relation($contact)->with('group.parent')->get()->sortBy(fn ($m) => $m->group->label())->values(),
+            'memberships' => $memberships = GroupMemberships::relation($contact)->with('group.parent')->get()->sortBy(fn ($m) => $m->group->label())->values(),
+            // The groups they convene today, marked beside their memberships.
+            'convenes' => $memberships->filter(fn ($m) => $groups->convenes($contact->id, $m->group))->pluck('group_id')->all(),
             'carers' => $contact->carers(),
             'children' => $contact->caredFor(),
             // The links themselves, past and present, for the Secretary and Treasurer to add, end or withdraw.
@@ -180,7 +182,7 @@ class ContactController extends Controller
                 default => null,
             },
             'groups' => $groups->current(),
-            'memberOf' => GroupMemberships::relation($contact)->pluck('group_id')->all(),
+            'memberOf' => GroupMemberships::groupIds($contact),
         ]);
     }
 
@@ -230,7 +232,7 @@ class ContactController extends Controller
         $ticked = array_map('intval', array_unique($groups['groups'] ?? []));
         $organisationName = array_key_exists('organisation_name', $data) ? $data['organisation_name'] : $contact->organisation_name;
         if ($organisationName !== null && $organisationName !== ''
-            && array_diff($ticked, GroupMemberships::relation($contact)->pluck('group_id')->all()) !== []) {
+            && array_diff($ticked, GroupMemberships::groupIds($contact)) !== []) {
             throw ValidationException::withMessages(['groups' => 'An organisation cannot join a group.']);
         }
 
@@ -244,7 +246,7 @@ class ContactController extends Controller
             } elseif ($newLoginEmail !== null) {
                 $changeEmail($contact, $newLoginEmail, $request->user());
             }
-            GroupMemberships::sync($contact, $ticked);
+            GroupMemberships::sync($contact, $ticked, $request->user());
         });
 
         // The link and the invitation go out after the commit above, so their outcome is known only now.

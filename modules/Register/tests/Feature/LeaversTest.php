@@ -13,7 +13,6 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Settings\SettingRegistry;
-use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
 use Modules\Register\Console\Leavers;
 use Modules\Register\Contacts\Connection;
@@ -49,8 +48,8 @@ it('makes a leaver a leaving user and takes them out of their groups and access 
     lvLeavingSettings();
     $leaver = Contact::factory()->inGroup('convenors')->create();
     lvLeaverStay($leaver, '2027-02-15');
-    $garden = GroupMembership::forceCreate(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create()->id]);
-    $finance = GroupMembership::forceCreate(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create()->id]);
+    $garden = GroupMembership::factory()->create(['contact_id' => $leaver->id, 'from_date' => '2020-01-01']);
+    $finance = GroupMembership::factory()->create(['contact_id' => $leaver->id, 'from_date' => '2020-01-01']);
 
     lvRunLeavers();
 
@@ -58,8 +57,10 @@ it('makes a leaver a leaving user and takes them out of their groups and access 
     expect($leaver->login)->toBe(LoginKind::LeavingUser)
         ->and($leaver->left_on->toDateString())->toBe('2027-02-14')
         ->and($leaver->active)->toBeTrue()
-        ->and($garden->fresh()->withdrawal_reason)->toBe('left Bend')
-        ->and($finance->fresh()->withdrawal_reason)->toBe('left Bend')
+        // Their groups end on the day they left, not today (#367).
+        ->and($garden->fresh()->until_date->toDateString())->toBe('2027-02-14')
+        ->and($finance->fresh()->until_date->toDateString())->toBe('2027-02-14')
+        ->and($garden->fresh()->withdrawn_at)->toBeNull()
         ->and($leaver->memberships()->count())->toBe(0)
         ->and(AccessGroupMember::query()->current()->where('contact_id', $leaver->id)->count())->toBe(0)
         ->and(AccessGroupMember::query()->where('contact_id', $leaver->id)->sole()->withdrawal_reason)->toBe('left Bend');
@@ -207,7 +208,7 @@ it('changes nothing when it runs twice', function () {
     lvLeavingSettings();
     $leaver = Contact::factory()->create();
     lvLeaverStay($leaver, '2026-06-01');
-    GroupMembership::forceCreate(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create()->id]);
+    GroupMembership::factory()->create(['contact_id' => $leaver->id, 'from_date' => '2020-01-01']);
 
     lvRunLeavers();
     expect($leaver->fresh()->isLeavingUser())->toBeTrue()->and($leaver->fresh()->active)->toBeFalse();
@@ -245,12 +246,13 @@ it('waits the grace days after the last connected day before making a leaving us
     $mover = Contact::factory()->inGroup('convenors')->create();
     // Moved out on 8 March, last day 7 March; today is 10 March, within the seven days.
     lvLeaverStay($mover, '2027-03-08');
-    $garden = GroupMembership::forceCreate(['contact_id' => $mover->id, 'group_id' => Group::factory()->create()->id]);
+    $garden = GroupMembership::factory()->create(['contact_id' => $mover->id, 'from_date' => '2020-01-01']);
 
     lvRunLeavers();
 
     expect($mover->fresh()->login)->toBe(LoginKind::User)
         ->and($garden->fresh()->withdrawn_at)->toBeNull()
+        ->and($garden->fresh()->until_date)->toBeNull()
         ->and(AccessGroupMember::query()->current()->where('contact_id', $mover->id)->count())->toBe(1);
 
     // The new home is entered in time: nothing ever happens.
@@ -384,7 +386,7 @@ it('gives a leaving user set by hand the day they left, and switches them off on
     lvLeavingSettings();
     $handSet = Contact::factory()->leavingUser()->create();
     lvLeaverStay($handSet, '2027-02-15');
-    $membership = GroupMembership::forceCreate(['contact_id' => $handSet->id, 'group_id' => Group::factory()->create()->id]);
+    $membership = GroupMembership::factory()->create(['contact_id' => $handSet->id, 'from_date' => '2020-01-01']);
 
     lvRunLeavers();
 
@@ -392,7 +394,7 @@ it('gives a leaving user set by hand the day they left, and switches them off on
     expect($handSet->login)->toBe(LoginKind::LeavingUser)
         ->and($handSet->left_on->toDateString())->toBe('2027-02-14')
         ->and($handSet->active)->toBeTrue()
-        ->and($membership->fresh()->withdrawal_reason)->toBe('left Bend')
+        ->and($membership->fresh()->until_date->toDateString())->toBe('2027-02-14')
         ->and(AuditEntry::where('action', 'left_bend')->where('subject_id', $handSet->id)->count())->toBe(1)
         ->and(AuditEntry::where('action', 'login_change')->where('subject_id', $handSet->id)->count())->toBe(0);
 

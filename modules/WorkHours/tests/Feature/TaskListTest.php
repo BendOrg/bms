@@ -6,11 +6,11 @@ use Illuminate\Support\Facades\Mail;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Groups\Models\Group;
-use Modules\Groups\Models\GroupMembership;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Tasks\TaskStatus;
+use Tests\Support\GroupsFixture;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(fn () => Mail::fake());
@@ -27,7 +27,7 @@ function tlResident(string $level = 'residents'): array
 function tlConvenor(Group $group, string $level = 'residents'): Contact
 {
     [$user, $person] = tlResident($level);
-    GroupMembership::factory()->create(['contact_id' => $person->id, 'group_id' => $group->id, 'group_role' => 'convenor']);
+    GroupsFixture::convenor($group, $person);
 
     return $user;
 }
@@ -73,9 +73,9 @@ it('lets the group\'s current convenors, the Treasurer and the Secretary manage 
     $other = Group::factory()->create();
     $convenor = tlConvenor($group);
     [$member, $memberPerson] = tlResident();
-    GroupMembership::factory()->create(['contact_id' => $memberPerson->id, 'group_id' => $group->id, 'group_role' => 'member']);
+    GroupsFixture::member($group, $memberPerson);
     [$former, $formerPerson] = tlResident();
-    $ended = GroupMembership::factory()->create(['contact_id' => $formerPerson->id, 'group_id' => $group->id, 'group_role' => 'convenor']);
+    $ended = GroupsFixture::convenor($group, $formerPerson);
     $ended->withdraw('Left the group');
     $levelConvenor = Contact::factory()->inGroup('convenors')->create();
     $auditorConvenor = tlConvenor($group, 'auditors');

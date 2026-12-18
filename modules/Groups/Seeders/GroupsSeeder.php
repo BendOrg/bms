@@ -5,14 +5,16 @@ namespace Modules\Groups\Seeders;
 use Illuminate\Database\Seeder;
 use Modules\Core\Models\Contact;
 use Modules\Core\Seeders\SeedGuard;
+use Modules\Groups\Members\Memberships;
 use Modules\Groups\Models\Group;
-use Modules\Groups\Models\GroupMembership;
+use Modules\Groups\Roles\Role;
+use Modules\Groups\Roles\Roles;
 use Modules\Groups\Tree\GroupTree;
 use RuntimeException;
 
 /**
- * Two made-up groups, a focus group and a committee, each with a convenor and members from Core's seeded
- * log-ins, so the group pages and the groups on My details can be tried. It runs before the register, whose
+ * The Coordination Committee with a made-up focus group and a team under it, each with a convenor and members
+ * from Core's seeded log-ins, so the group pages and the groups on My details can be tried. It runs before the register, whose
  * made-up residents do not exist yet. Run CoreSeeder first. Skips when groups already exist.
  */
 class GroupsSeeder extends Seeder
@@ -39,19 +41,15 @@ class GroupsSeeder extends Seeder
         $committee = $tree->add('committee', 'Coordination Committee', null);
         $garden = $tree->add('focus_group', 'Made-up Gardening', $committee->id);
         $finance = $tree->add('team', 'Made-up Finance Team', $committee->id);
-        $this->join($users['finance-team@example.test'], $finance, 'convenor');
-        $this->join($users['admin-team@example.test'], $finance);
-        $this->join($users['convenors@example.test'], $garden, 'convenor');
-        $this->join($users['residents@example.test'], $garden);
-        $this->join($users['house-sitters@example.test'], $garden);
-    }
 
-    private function join(Contact $contact, Group $group, string $role = 'member'): void
-    {
-        $membership = new GroupMembership;
-        $membership->contact_id = $contact->id;
-        $membership->group_id = $group->id;
-        $membership->group_role = $role;
-        $membership->save();
+        // Through the same services as the pages: a convenor role brings its membership, accepted by the admin.
+        $memberships = new Memberships;
+        $roles = new Roles($memberships);
+        $admin = $users['admin-team@example.test'];
+        $roles->give($users['finance-team@example.test'], $finance, Role::Convenor, $admin);
+        $memberships->add($admin, $finance, $admin);
+        $roles->give($users['convenors@example.test'], $garden, Role::Convenor, $admin);
+        $memberships->add($users['residents@example.test'], $garden, $admin);
+        $memberships->add($users['house-sitters@example.test'], $garden, $admin);
     }
 }

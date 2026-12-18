@@ -5,6 +5,8 @@ use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
+use Modules\Groups\Models\GroupRole;
+use Modules\Groups\Roles\Role;
 use Tests\Support\GroupsFixture;
 
 // Community groups and their convenors (#186), at /groups since they moved into the Groups module (#365).
@@ -63,34 +65,40 @@ it('renames a group with the old and new name in the audit trail', function () {
     expect(json_encode([$entry->before_values, $entry->after_values]))->toContain('Gardn')->toContain('Garden');
 });
 
-it('names a member as convenor and stands them down, never editing a membership', function () {
+it('gives a member the convenor role and ends it, and the membership stays', function () {
     $group = Group::factory()->create(['name' => 'Garden']);
-    $member = Contact::factory()->create(['first_name' => 'Mia', 'last_name' => 'Member']);
-    $first = GroupMembership::factory()->create(['group_id' => $group->id, 'contact_id' => $member->id]);
+    $member = GroupsFixture::member($group, Contact::factory()->create(['first_name' => 'Mia', 'last_name' => 'Member']));
+    $membership = GroupMembership::query()->where('contact_id', $member->id)->sole();
     $this->actingAs(grOfficer());
 
     $this->get("/groups/{$group->id}")->assertOk()->assertSee('Mia Member')->assertSee('Make convenor');
     $this->post("/groups/{$group->id}/convenors", ['contact_id' => $member->id])->assertSessionHasNoErrors();
 
-    expect($first->fresh()->withdrawn_at)->not->toBeNull()
-        ->and(GroupMembership::current()->where('group_id', $group->id)->sole()->group_role)->toBe('convenor');
+    $role = GroupRole::query()->where('group_id', $group->id)->sole();
+    expect($role->contact_id)->toBe($member->id)->and($role->role)->toBe(Role::Convenor)
+        ->and(GroupMembership::query()->where('group_id', $group->id)->count())->toBe(1);
     $this->get('/groups')->assertSee('Mia Member');
+    $this->get("/groups/{$group->id}")->assertSee('No longer convenor')->assertDontSee('Make convenor');
 
     $this->post("/groups/{$group->id}/convenors/{$member->id}/stand-down")->assertSessionHasNoErrors();
-    expect(GroupMembership::current()->where('group_id', $group->id)->sole()->group_role)->toBe('member')
-        ->and(GroupMembership::query()->where('group_id', $group->id)->count())->toBe(3)
+    expect($role->fresh()->until_date->toDateString())->toBe('2027-01-20')
+        ->and($membership->fresh()->until_date)->toBeNull()
+        ->and($membership->fresh()->withdrawn_at)->toBeNull()
+        ->and(grAudits(GroupRole::class, 'update'))->toBe(1)
         ->and(grAudits(GroupMembership::class, 'update'))->toBe(0)
-        ->and(grAudits(GroupMembership::class, 'withdraw'))->toBe(2);
+        ->and(grAudits(GroupMembership::class, 'withdraw'))->toBe(0);
+    $this->post("/groups/{$group->id}/convenors/{$member->id}/stand-down")->assertNotFound();
 });
 
-it('names someone outside the group as convenor, who joins it', function () {
+it('names someone outside the group as convenor, who joins it, and only once', function () {
     $group = Group::factory()->create();
     $person = Contact::factory()->create();
 
     $this->actingAs(grOfficer())->post("/groups/{$group->id}/convenors", ['contact_id' => $person->id])->assertSessionHasNoErrors();
-    $this->post("/groups/{$group->id}/convenors", ['contact_id' => $person->id])->assertSessionHasNoErrors();
+    $this->post("/groups/{$group->id}/convenors", ['contact_id' => $person->id])->assertSessionHasErrors(['role' => 'They hold this role already.']);
 
-    expect(GroupMembership::current()->where('group_id', $group->id)->where('contact_id', $person->id)->sole()->group_role)->toBe('convenor');
+    expect(GroupMembership::current()->where('group_id', $group->id)->where('contact_id', $person->id)->count())->toBe(1)
+        ->and(GroupRole::query()->where('group_id', $group->id)->where('contact_id', $person->id)->sole()->role)->toBe(Role::Convenor);
 });
 
 it('refuses a withdrawn person or an organisation as convenor, and standing down someone who is not one', function () {
@@ -101,10 +109,21 @@ it('refuses a withdrawn person or an organisation as convenor, and standing down
     $this->post("/groups/{$group->id}/convenors", ['contact_id' => Contact::factory()->create(['withdrawn_at' => now()])->id])->assertSessionHasErrors('contact_id');
     $this->post("/groups/{$group->id}/convenors", ['contact_id' => Contact::factory()->organisation()->create()->id])->assertSessionHasErrors('contact_id');
     $this->post("/groups/{$group->id}/convenors/{$member->contact_id}/stand-down")->assertNotFound();
-    expect(GroupMembership::current()->where('group_role', 'convenor')->exists())->toBeFalse();
+    expect(GroupRole::query()->exists())->toBeFalse();
 });
 
-it('withdraws a group with a reason, and its memberships with it', function () {
+it('offers no convenor on the Coordination Committee, whose roles are its seats and representatives', function () {
+    $cc = GroupsFixture::committee();
+    GroupsFixture::member($cc, Contact::factory()->create(['first_name' => 'Cam', 'last_name' => 'Member']));
+    $this->actingAs(grOfficer());
+
+    $this->get("/groups/{$cc->id}")->assertOk()->assertSee('Cam Member')->assertDontSee('Make convenor')->assertDontSee('Name as convenor');
+    $this->get('/groups')->assertOk()->assertDontSee('no convenor');
+    $this->post("/groups/{$cc->id}/convenors", ['contact_id' => Contact::factory()->create()->id])
+        ->assertSessionHasErrors(['role' => 'A convenor convenes a focus group or a team.']);
+});
+
+it('withdraws a group with a reason, and ends its memberships that day', function () {
     $group = Group::factory()->create(['name' => 'Garden']);
     $memberships = GroupMembership::factory()->count(2)->create(['group_id' => $group->id]);
     $this->actingAs(grOfficer());
@@ -114,7 +133,7 @@ it('withdraws a group with a reason, and its memberships with it', function () {
 
     expect($group->fresh()->withdrawn_at)->not->toBeNull()
         ->and($group->fresh()->withdrawal_reason)->toBe('Added twice')
-        ->and(GroupMembership::current()->whereIn('id', $memberships->pluck('id'))->exists())->toBeFalse()
+        ->and(GroupMembership::query()->whereIn('id', $memberships->pluck('id'))->pluck('until_date')->map->toDateString()->all())->toBe(['2027-01-20', '2027-01-20'])
         ->and(grAudits(Group::class, 'withdraw'))->toBe(1);
     $this->get("/groups/{$group->id}")->assertNotFound();
 });
@@ -129,7 +148,7 @@ it('refuses to withdraw a group while a group within it is current', function ()
 
 it('keeps the group pages to whoever may manage groups', function (string $who) {
     $group = Group::factory()->create();
-    $member = GroupMembership::factory()->create(['group_id' => $group->id, 'group_role' => 'convenor']);
+    $member = GroupsFixture::convenor($group, Contact::factory()->create());
     $this->actingAs($who === 'none' ? Contact::factory()->inNoGroup()->create() : grOfficer($who));
 
     $this->get('/groups')->assertForbidden();
@@ -138,10 +157,10 @@ it('keeps the group pages to whoever may manage groups', function (string $who) 
     $this->patch("/groups/{$group->id}", ['name' => 'X'])->assertForbidden();
     $this->post("/groups/{$group->id}/withdraw", ['reason' => 'X'])->assertForbidden();
     $this->post("/groups/{$group->id}/convenors", ['contact_id' => Contact::factory()->create()->id])->assertForbidden();
-    $this->post("/groups/{$group->id}/convenors/{$member->contact_id}/stand-down")->assertForbidden();
+    $this->post("/groups/{$group->id}/convenors/{$member->id}/stand-down")->assertForbidden();
 
     expect(Group::count())->toBe(1)->and($group->fresh()->withdrawn_at)->toBeNull()
-        ->and($member->fresh()->withdrawn_at)->toBeNull();
+        ->and(GroupRole::query()->where('contact_id', $member->id)->sole()->until_date)->toBeNull();
 })->with(['residents', 'convenors', 'bookkeepers', 'auditors', 'none']);
 
 it('lets the Finance Team and a system admin manage groups', function () {

@@ -29,7 +29,7 @@ function lrLeaver(string $first = 'Lena', string $last = 'Leaver'): Contact
 {
     $leaver = Contact::factory()->inGroup('convenors')->create(['first_name' => $first, 'last_name' => $last]);
     Occupancy::factory()->create(['contact_id' => $leaver->id, 'role' => 'tenant', 'moved_in' => '2020-01-01', 'moved_out' => '2027-02-15']);
-    GroupMembership::forceCreate(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create(['name' => 'Made-up Garden'])->id]);
+    GroupMembership::factory()->create(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create(['name' => 'Made-up Garden'])->id, 'from_date' => '2020-01-01']);
 
     return $leaver;
 }

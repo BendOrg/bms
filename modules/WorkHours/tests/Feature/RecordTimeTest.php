@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
-use Modules\Groups\Models\GroupMembership;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Entries\RecordEntry;
@@ -17,6 +16,7 @@ use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\PeriodCalendar;
+use Tests\Support\GroupsFixture;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
@@ -139,7 +139,7 @@ it('adds a new task while recording, not yet approved, and tells the convenors',
     [$user] = rtResident();
     $project = Project::factory()->create();
     [$convenor, $convenorPerson] = rtResident();
-    GroupMembership::factory()->create(['contact_id' => $convenorPerson->id, 'group_id' => $project->group_id, 'group_role' => 'convenor']);
+    GroupsFixture::convenor($project->group, $convenorPerson);
 
     $this->actingAs($user)->post('/work-hours/record', [
         'task_id' => 'new', 'project_id' => $project->id, 'new_task_name' => 'Made-up new job', 'new_task_scope' => 'Made-up scope',

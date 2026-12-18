@@ -17,10 +17,10 @@
                         <td>{{ $group->kindLabel() }}</td>
                         <td class="tabular-nums">{{ $group->memberships_count }}</td>
                         <td>
-                            @forelse ($convenors[$group->id] ?? [] as $membership)
-                                {{ $membership->contact->name }}{{ $loop->last ? '' : ',' }}
+                            @forelse ($convenors[$group->id] ?? [] as $role)
+                                {{ $role->contact->name }}{{ $loop->last ? '' : ',' }}
                             @empty
-                                <x-badge kind="warn">no convenor</x-badge>
+                                @unless ($group->isCommittee())<x-badge kind="warn">no convenor</x-badge>@endunless
                             @endforelse
                         </td>
                     </tr>

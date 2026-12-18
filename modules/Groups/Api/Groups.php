@@ -2,20 +2,30 @@
 
 namespace Modules\Groups\Api;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
+use Modules\Groups\Members\MembershipState;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
+use Modules\Groups\Models\GroupRole;
+use Modules\Groups\Roles\Role;
 
 /**
- * What other modules read about Bend's groups: the current groups and their convenors. Group itself stays
+ * What other modules read about Bend's groups: the current groups, their members and convenors, and the end of
+ * a leaver's memberships and roles. "Current" for a membership or role means current today (#367). Group itself stays
  * open to them as the target of a relation (a project belongs to a group) and as what this class hands out;
  * they never query it themselves (#132). A person's memberships are read and set through
- * Members\GroupMemberships, which the register's contact pages and leavers job use (#365).
+ * Members\GroupMemberships, which the register's contact pages use (#365).
  */
 class Groups
 {
+    private const BEGAN_AFTER = 'Began after they left Bend';
+
     /**
      * Narrows a query on groups to the current ones (not withdrawn), for a relation's whereHas:
      * `->whereHas('project.group', Groups::onlyCurrent(...))`.
@@ -59,24 +69,72 @@ class Groups
         Group::query()->whereKey($group->id)->lockForUpdate()->first(['id']);
     }
 
-    /** @return list<int> the contacts who currently convene the group */
+    /** @return list<int> the contacts who hold a convenor role in the group today, in the order they were given it */
     public function convenorIds(Group $group): array
     {
-        return GroupMembership::query()
-            ->where('group_id', $group->id)
-            ->where('group_role', 'convenor')
-            ->whereNull('withdrawn_at')
-            ->pluck('contact_id')->map(fn ($id) => (int) $id)->all();
+        return GroupRole::currentOn(BendDate::today())
+            ->where('group_id', $group->id)->where('role', Role::Convenor->value)
+            ->orderBy('id')->pluck('contact_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
     }
 
-    /** Whether the contact currently convenes the group (a current convenor membership; the contact's own state is the caller's). */
+    /** Whether the contact holds a convenor role in the group today (the contact's own state is the caller's). */
     public function convenes(int $contactId, Group $group): bool
     {
-        return GroupMembership::query()
-            ->where('contact_id', $contactId)
-            ->where('group_id', $group->id)
-            ->where('group_role', 'convenor')
-            ->whereNull('withdrawn_at')
+        return GroupRole::currentOn(BendDate::today())
+            ->where('contact_id', $contactId)->where('group_id', $group->id)->where('role', Role::Convenor->value)
             ->exists();
+    }
+
+    /** Whether the contact is a current member of the group today; a request waiting for a convenor is not. */
+    public function isMember(int $contactId, Group $group): bool
+    {
+        return GroupMembership::currentOn(BendDate::today())->where('contact_id', $contactId)->where('group_id', $group->id)->exists();
+    }
+
+    /** @return list<int> the contacts who are current members of the group today, in the order they joined */
+    public function memberIds(Group $group): array
+    {
+        return GroupMembership::currentOn(BendDate::today())->where('group_id', $group->id)
+            ->orderBy('id')->pluck('contact_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
+    }
+
+    /**
+     * Ends everything the contact holds in Bend's groups on $lastDay, the last day they were at Bend: each
+     * membership and role not ended yet ends that day. One that began after it never counted and is withdrawn,
+     * as is a request still waiting. For the register's leavers job (#367).
+     *
+     * @return list<int> the ids of the memberships ended or withdrawn, for the leavers report
+     */
+    public function endAllFor(Contact $contact, CarbonImmutable $lastDay): array
+    {
+        return DB::transaction(function () use ($contact, $lastDay) {
+            $day = $lastDay->toDateString();
+            $memberships = GroupMembership::open()->where('contact_id', $contact->id)->orderBy('id')->lockForUpdate()->get();
+            $roles = GroupRole::open()->where('contact_id', $contact->id)->orderBy('id')->lockForUpdate()->get();
+
+            foreach ($roles as $role) {
+                if ($role->from_date->toDateString() > $day) {
+                    $role->withdraw(self::BEGAN_AFTER);
+                } else {
+                    $role->endOn($day, null);
+                }
+            }
+            $left = [];
+            foreach ($memberships as $membership) {
+                if ($membership->state === MembershipState::Requested) {
+                    $membership->withdraw('Left Bend while waiting');
+
+                    continue;
+                }
+                if ($membership->from_date->toDateString() > $day) {
+                    $membership->withdraw(self::BEGAN_AFTER);
+                } else {
+                    $membership->endOn($day);
+                }
+                $left[] = $membership->id;
+            }
+
+            return $left;
+        }, 3);
     }
 }

@@ -3,7 +3,12 @@
 namespace Tests\Support;
 
 use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
+use Modules\Groups\Members\MembershipState;
 use Modules\Groups\Models\Group;
+use Modules\Groups\Models\GroupMembership;
+use Modules\Groups\Models\GroupRole;
+use Modules\Groups\Roles\Role;
 use Modules\Groups\Tree\GroupTree;
 
 /**
@@ -39,5 +44,38 @@ final class GroupsFixture
     public static function resident(): Contact
     {
         return Contact::factory()->inGroup('residents')->create(['details_confirmed_at' => now()]);
+    }
+
+    /**
+     * A current member of the group (a new resident unless given), from $from (today unless given) and up to
+     * $until when it has ended. Written straight through the model, so a test may date it before the group was
+     * added; Members\Memberships is what the site uses.
+     */
+    public static function member(Group $group, ?Contact $person = null, ?string $from = null, ?string $until = null): Contact
+    {
+        $person ??= self::resident();
+        GroupMembership::factory()->create([
+            'contact_id' => $person->id,
+            'group_id' => $group->id,
+            'state' => MembershipState::Current,
+            'from_date' => $from ?? BendDate::todayString(),
+            'until_date' => $until,
+            'accepted_at' => now(),
+        ]);
+
+        return $person;
+    }
+
+    /** A convenor of the group (a new resident unless given) from $from (today unless given), a member from then too unless one already. */
+    public static function convenor(Group $group, ?Contact $person = null, ?string $from = null): Contact
+    {
+        $person ??= self::resident();
+        $from ??= BendDate::todayString();
+        if (! GroupMembership::open()->where('contact_id', $person->id)->where('group_id', $group->id)->exists()) {
+            self::member($group, $person, $from);
+        }
+        GroupRole::factory()->create(['contact_id' => $person->id, 'group_id' => $group->id, 'role' => Role::Convenor, 'from_date' => $from]);
+
+        return $person;
     }
 }

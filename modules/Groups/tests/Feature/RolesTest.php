@@ -1,0 +1,195 @@
+<?php
+
+use Carbon\CarbonImmutable;
+use Illuminate\Validation\ValidationException;
+use Modules\Core\Models\AuditEntry;
+use Modules\Core\Models\Contact;
+use Modules\Core\Privacy\Blocker;
+use Modules\Core\Privacy\PersonalDataRegistry;
+use Modules\Groups\Api\Groups;
+use Modules\Groups\Models\GroupMembership;
+use Modules\Groups\Models\GroupRole;
+use Modules\Groups\Roles\Role;
+use Modules\Groups\Roles\Roles;
+use Tests\Support\GroupsFixture;
+
+// Roles (#367): what a person is called in a group, dated like a membership. Any number of holders, any number
+// of roles per person, nothing counted; a role needs a membership of the group, which giving it adds.
+
+/** The validation message the call stops with, by field. */
+function rlRefusal(Closure $call): array
+{
+    try {
+        $call();
+    } catch (ValidationException $e) {
+        return array_map(fn (array $messages) => $messages[0], $e->errors());
+    }
+
+    return [];
+}
+
+it('lets one person convene one team and represent another group', function () {
+    $cc = GroupsFixture::committee();
+    $sfg = GroupsFixture::focusGroup('Social');
+    $nh = GroupsFixture::team('Neighbourhood House', $sfg);
+    $roles = app(Roles::class);
+    $roles->give($pat = GroupsFixture::resident(), $nh, Role::Convenor, $officer = GroupsFixture::officer());
+    $roles->give($pat, $cc, Role::Representative, $officer, representsGroup: $sfg);
+    expect(app(Groups::class)->convenes($pat->id, $nh))->toBeTrue()
+        ->and(app(Groups::class)->isMember($pat->id, $cc))->toBeTrue();
+});
+
+it('names the five roles, the three officer seats from the Act among them, and where each is held', function () {
+    $cc = GroupsFixture::committee();
+    $land = GroupsFixture::focusGroup('Land');
+    $orchard = GroupsFixture::team('Orchard', $land);
+
+    expect(Role::OFFICER_SEATS)->toBe([Role::Facilitator, Role::Secretary, Role::Treasurer])
+        ->and(array_map(fn (Role $r) => $r->label(), Role::cases()))->toBe(['Facilitator', 'Secretary', 'Treasurer', 'Convenor', 'Representative'])
+        ->and(array_map(fn (Role $r) => $r->isOfficerSeat(), Role::cases()))->toBe([true, true, true, false, false])
+        ->and(array_map(fn (Role $r) => [$r->fitsOn($cc), $r->fitsOn($land), $r->fitsOn($orchard)], Role::cases()))->toBe([
+            [true, false, false], [true, false, false], [true, false, false], [false, true, true], [true, false, false],
+        ]);
+});
+
+it('adds the membership with the role, from the same day and accepted by whoever gave it, and both are audited', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-10 10:00', 'Australia/Sydney'));
+    $cc = GroupsFixture::committee();
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+    $officer = GroupsFixture::officer();
+    $tess = GroupsFixture::resident();
+
+    $role = app(Roles::class)->give($tess, $cc, Role::Treasurer, $officer, '2027-01-12');
+
+    $membership = GroupMembership::query()->where('contact_id', $tess->id)->sole();
+    expect($role->role)->toBe(Role::Treasurer)
+        ->and($role->from_date->toDateString())->toBe('2027-01-12')
+        ->and($membership->group_id)->toBe($cc->id)
+        ->and($membership->from_date->toDateString())->toBe('2027-01-12')
+        ->and($membership->accepted_by)->toBe($officer->id)
+        ->and(AuditEntry::query()->where('subject_type', GroupRole::class)->where('action', 'create')->sole()->after_values)->toMatchArray(['role' => 'treasurer']);
+
+    // A second role in the same group uses the membership there is.
+    app(Roles::class)->give($tess, $cc, Role::Secretary, $officer);
+    expect(GroupMembership::query()->where('contact_id', $tess->id)->count())->toBe(1);
+});
+
+it('lets any number hold a role, and refuses only the same role twice to one person', function () {
+    $cc = GroupsFixture::committee();
+    $social = GroupsFixture::focusGroup('Social');
+    $officer = GroupsFixture::officer();
+    $roles = app(Roles::class);
+    $first = GroupsFixture::resident();
+
+    $roles->give($first, $cc, Role::Treasurer, $officer);
+    $roles->give(GroupsFixture::resident(), $cc, Role::Treasurer, $officer);
+    $roles->give($first, $cc, Role::Representative, $officer, representsGroup: $social);
+    $roles->give($first, $cc, Role::Representative, $officer, representsGroup: GroupsFixture::focusGroup('Land'));
+
+    expect(rlRefusal(fn () => $roles->give($first, $cc, Role::Treasurer, $officer)))->toBe(['role' => 'They hold this role already.'])
+        ->and(rlRefusal(fn () => $roles->give($first, $cc, Role::Representative, $officer, representsGroup: $social)))->toBe(['role' => 'They hold this role already.'])
+        ->and(GroupRole::count())->toBe(4);
+});
+
+it('holds a role only where it belongs, and a representative speaks for one group or one organisation', function () {
+    $cc = GroupsFixture::committee();
+    $land = GroupsFixture::focusGroup('Land');
+    $orchard = GroupsFixture::team('Orchard', $land);
+    $bench = Contact::factory()->organisation('Made-up Housing Co-op')->create();
+    $officer = GroupsFixture::officer();
+    $roles = app(Roles::class);
+    $pat = GroupsFixture::resident();
+
+    expect(rlRefusal(fn () => $roles->give($pat, $orchard, Role::Treasurer, $officer)))->toBe(['role' => 'The Treasurer sits on the Coordination Committee.'])
+        ->and(rlRefusal(fn () => $roles->give($pat, $land, Role::Representative, $officer, representsGroup: $orchard)))->toBe(['role' => 'A representative sits on the Coordination Committee.'])
+        ->and(rlRefusal(fn () => $roles->give($pat, $cc, Role::Convenor, $officer)))->toBe(['role' => 'A convenor convenes a focus group or a team.'])
+        ->and(rlRefusal(fn () => $roles->give($pat, $cc, Role::Representative, $officer)))->toBe(['represents' => 'Say whom the representative speaks for: one group or one organisation.'])
+        ->and(rlRefusal(fn () => $roles->give($pat, $cc, Role::Representative, $officer, representsGroup: $land, representsOrganisation: $bench)))->toBe(['represents' => 'Say whom the representative speaks for: one group or one organisation.'])
+        ->and(rlRefusal(fn () => $roles->give($pat, $cc, Role::Representative, $officer, representsGroup: $cc)))->toBe(['represents' => 'A representative speaks for a focus group or a team.'])
+        ->and(rlRefusal(fn () => $roles->give($pat, $cc, Role::Representative, $officer, representsOrganisation: GroupsFixture::resident())))->toBe(['represents' => 'A representative speaks for a group or an organisation, not a person.'])
+        ->and(rlRefusal(fn () => $roles->give($pat, $orchard, Role::Convenor, $officer, representsGroup: $land)))->toBe(['represents' => 'Only a representative speaks for a group or an organisation.'])
+        ->and(rlRefusal(fn () => $roles->give($bench, $orchard, Role::Convenor, $officer)))->toBe(['contact_id' => 'An organisation joins no group.'])
+        ->and(GroupRole::count())->toBe(0)->and(GroupMembership::count())->toBe(0);
+
+    $speaker = $roles->give($pat, $cc, Role::Representative, $officer, representsOrganisation: $bench);
+    expect($speaker->represents_contact_id)->toBe($bench->id)->and($speaker->represents_group_id)->toBeNull();
+});
+
+it('dates a role like a membership: not in the future, not before the group was added, not before they joined', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-10 10:00', 'Australia/Sydney'));
+    $orchard = GroupsFixture::team('Orchard', GroupsFixture::focusGroup('Land'));
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+    $officer = GroupsFixture::officer();
+    $roles = app(Roles::class);
+    $sam = GroupsFixture::member($orchard, from: '2027-01-15');
+
+    expect(rlRefusal(fn () => $roles->give(GroupsFixture::resident(), $orchard, Role::Convenor, $officer, '2027-01-21')))->toBe(['from' => 'The start cannot be in the future.'])
+        ->and(rlRefusal(fn () => $roles->give(GroupsFixture::resident(), $orchard, Role::Convenor, $officer, '2027-01-09')))->toBe(['from' => 'The start cannot be before the group was added.'])
+        ->and(rlRefusal(fn () => $roles->give($sam, $orchard, Role::Convenor, $officer, '2027-01-14')))->toBe(['from' => 'The start cannot be before they joined the group.'])
+        ->and(GroupRole::count())->toBe(0);
+});
+
+it('ends a role on its last day, and keeps the membership', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+    $orchard = GroupsFixture::team('Orchard', GroupsFixture::focusGroup('Land'));
+    $officer = GroupsFixture::officer();
+    $pat = GroupsFixture::convenor($orchard, from: '2027-01-05');
+    $role = GroupRole::query()->where('contact_id', $pat->id)->sole();
+    $roles = app(Roles::class);
+
+    expect(rlRefusal(fn () => $roles->end($role, $officer, '2027-01-04')))->toBe(['until' => 'The end cannot be before the start.'])
+        ->and(rlRefusal(fn () => $roles->end($role, $officer, '2027-01-21')))->toBe(['until' => 'The end cannot be in the future.']);
+
+    $roles->end($role, $officer, '2027-01-19');
+
+    expect($role->fresh()->until_date->toDateString())->toBe('2027-01-19')
+        ->and($role->fresh()->ended_by)->toBe($officer->id)
+        ->and(GroupRole::currentOn(CarbonImmutable::parse('2027-01-19'))->whereKey($role->id)->exists())->toBeTrue()
+        ->and(app(Groups::class)->convenes($pat->id, $orchard))->toBeFalse()
+        ->and(app(Groups::class)->convenorIds($orchard))->toBe([])
+        ->and(app(Groups::class)->isMember($pat->id, $orchard))->toBeTrue()
+        ->and(rlRefusal(fn () => $roles->end($role->fresh(), $officer)))->toBe(['role' => 'This role has already ended.']);
+});
+
+it('reads the convenors from the convenor roles current today', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+    $land = GroupsFixture::focusGroup('Land');
+    $orchard = GroupsFixture::team('Orchard', $land);
+    $pat = GroupsFixture::convenor($orchard);
+    $kim = GroupsFixture::convenor($orchard);
+    $sam = GroupsFixture::member($orchard);
+    GroupRole::factory()->create(['group_id' => $orchard->id, 'role' => Role::Convenor, 'from_date' => '2026-01-01', 'until_date' => '2027-01-19']);
+
+    expect(app(Groups::class)->convenorIds($orchard))->toBe([$pat->id, $kim->id])
+        ->and(app(Groups::class)->convenes($sam->id, $orchard))->toBeFalse()
+        ->and(app(Groups::class)->convenes($pat->id, $land))->toBeFalse()
+        ->and(app(Groups::class)->memberIds($orchard))->toBe([$pat->id, $kim->id, $sam->id]);
+});
+
+it('withdraws the roles of a contact withdrawn in Core, with its memberships', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+    $orchard = GroupsFixture::team('Orchard', GroupsFixture::focusGroup('Land'));
+    $pat = GroupsFixture::convenor($orchard, Contact::factory()->withoutLogin()->create());
+
+    $pat->withdraw('Typed twice');
+
+    expect(GroupRole::query()->where('contact_id', $pat->id)->sole()->withdrawal_reason)->toBe('Person withdrawn: Typed twice')
+        ->and(GroupMembership::query()->where('contact_id', $pat->id)->sole()->withdrawal_reason)->toBe('Person withdrawn: Typed twice');
+});
+
+it('blocks removing the data of someone who holds a role, until another holds it or it ends', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+    $blockers = fn (Contact $person) => collect(app(PersonalDataRegistry::class)->blockers($person))->keyBy(fn (Blocker $b) => $b->key);
+    $cc = GroupsFixture::committee();
+    $orchard = GroupsFixture::team('Orchard', GroupsFixture::focusGroup('Land'));
+    $pat = GroupsFixture::convenor($orchard);
+    $tess = GroupsFixture::resident();
+    app(Roles::class)->give($tess, $cc, Role::Treasurer, GroupsFixture::officer());
+
+    $convenor = $blockers($pat)->get('convenor');
+    expect($convenor?->message)->toBe('Convenor of Land › Orchard')
+        ->and($convenor?->wayThrough)->toBe('Give the role to someone else, or end it')
+        ->and($convenor?->link)->toBe('/groups/'.$orchard->id)
+        ->and($blockers($tess)->get('treasurer')?->message)->toBe('Treasurer of Coordination Committee')
+        ->and($blockers(GroupsFixture::member($orchard)))->toBeEmpty();
+});

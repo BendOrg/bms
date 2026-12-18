@@ -8,15 +8,19 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
 use Modules\Groups\Http\Requests\GroupRequest;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
+use Modules\Groups\Models\GroupRole;
+use Modules\Groups\Roles\Role;
+use Modules\Groups\Roles\Roles;
 use Modules\Groups\Tree\GroupTree;
 
 /**
  * The community groups (the Coordination Committee, focus groups and teams) and their convenors (#186). Who belongs to a
- * group is ticked on each person's details; here a group is added, renamed or withdrawn, and its convenors
- * named or stood down. Every change is audited; nothing is deleted.
+ * group is ticked on each person's details; here a group is added, renamed or withdrawn, and a convenor role given
+ * or ended (#367). Every change is audited; nothing is deleted.
  */
 class GroupController extends Controller
 {
@@ -44,7 +48,7 @@ class GroupController extends Controller
             'groups' => $rows,
             'committee' => $committee,
             'teamParents' => collect([$committee])->filter()->concat($focusGroups),
-            'convenors' => GroupMembership::current()->where('group_role', 'convenor')->with('contact')->get()->groupBy('group_id'),
+            'convenors' => GroupRole::currentOn(BendDate::today())->where('role', Role::Convenor->value)->with('contact')->orderBy('id')->get()->groupBy('group_id'),
         ]);
     }
 
@@ -59,12 +63,17 @@ class GroupController extends Controller
     public function show(int $communityGroup): View
     {
         $group = Group::current()->with('parent')->findOrFail($communityGroup);
-        $memberships = GroupMembership::current()->where('group_id', $group->id)->with('contact')->get()
-            ->sortBy(fn (GroupMembership $m) => [$m->group_role === 'convenor' ? 0 : 1, $m->contact->name])->values();
+        $today = BendDate::today();
+        $roles = GroupRole::currentOn($today)->where('group_id', $group->id)->orderBy('id')->get()->groupBy('contact_id');
+        $memberships = GroupMembership::currentOn($today)->where('group_id', $group->id)->with('contact')->get()
+            ->sortBy(fn (GroupMembership $m) => [$roles->has($m->contact_id) ? 0 : 1, $m->contact->name])->values();
 
         return view('groups::show', [
             'group' => $group,
             'memberships' => $memberships,
+            'roles' => $roles,
+            'convenorIds' => $roles->filter(fn ($held) => $held->contains('role', Role::Convenor))->keys()->all(),
+            'convened' => Role::Convenor->fitsOn($group),
             'children' => $group->children()->orderBy('name')->get(),
             'newParents' => $group->kind === 'team'
                 ? Group::current()->where(fn ($q) => $q->where('kind', 'committee')->orWhere('kind', 'focus_group'))->whereKeyNot($group->parent_id)->orderBy('kind')->orderBy('name')->get()
@@ -96,25 +105,26 @@ class GroupController extends Controller
         return redirect()->route('groups.index')->with('status', "{$group->name} is withdrawn.");
     }
 
-    public function addConvenor(Request $request, int $communityGroup): RedirectResponse
+    public function addConvenor(Request $request, Roles $roles, int $communityGroup): RedirectResponse
     {
         $group = Group::current()->findOrFail($communityGroup);
         $data = $request->validate(['contact_id' => ['required', 'integer']], ['contact_id.required' => 'Choose who convenes the group.']);
         $person = Contact::offerable()->people()->find((int) $data['contact_id'])
             ?? throw ValidationException::withMessages(['contact_id' => 'Choose a person from the list.']);
 
-        $group->makeConvenor($person);
+        $roles->give($person, $group, Role::Convenor, $request->user());
 
         return redirect()->route('groups.show', $group->id)->with('status', "{$person->name} convenes {$group->name}.");
     }
 
-    public function standDown(int $communityGroup, int $contact): RedirectResponse
+    public function standDown(Request $request, Roles $roles, int $communityGroup, int $contact): RedirectResponse
     {
         $group = Group::current()->findOrFail($communityGroup);
         $person = Contact::query()->findOrFail($contact);
-        abort_unless(GroupMembership::current()->where('group_id', $group->id)->where('contact_id', $person->id)->where('group_role', 'convenor')->exists(), 404);
+        $role = GroupRole::open()->where('group_id', $group->id)->where('contact_id', $person->id)->where('role', Role::Convenor->value)->first();
+        abort_if($role === null, 404);
 
-        $group->standDownConvenor($person);
+        $roles->end($role, $request->user());
 
         return redirect()->route('groups.show', $group->id)->with('status', "{$person->name} no longer convenes {$group->name}, and stays a member.");
     }

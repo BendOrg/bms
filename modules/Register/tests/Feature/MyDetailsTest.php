@@ -75,25 +75,25 @@ it('edits own details any time', function () {
     expect($me->phone)->toBe('0400 333 444')->and($me->address)->toBe('1 Example Street');
 });
 
-it('ticks and unticks groups, withdrawing a left membership', function () {
+it('ticks and unticks groups, ending a left membership today', function () {
     [$user, $me] = mdMyResident(person: ['details_confirmed_at' => now()]);
     $keep = Group::factory()->create(['name' => 'Gardens']);
     $leave = Group::factory()->create(['name' => 'Compost']);
     $join = Group::factory()->create(['name' => 'Bees']);
-    $kept = GroupMembership::forceCreate(['contact_id' => $me->id, 'group_id' => $keep->id]);
-    $left = GroupMembership::forceCreate(['contact_id' => $me->id, 'group_id' => $leave->id]);
+    $kept = GroupMembership::factory()->create(['contact_id' => $me->id, 'group_id' => $keep->id]);
+    $left = GroupMembership::factory()->create(['contact_id' => $me->id, 'group_id' => $leave->id]);
     $base = ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => $user->email, 'groups_sent' => 1];
 
     $this->actingAs($user)->get('/me')->assertSee('Gardens')->assertSee('Compost')->assertSee('Bees');
     $this->patch('/me', $base + ['groups' => [$keep->id, $join->id]])->assertSessionHasNoErrors();
 
-    expect($left->fresh()->withdrawn_at)->not->toBeNull()->and($left->fresh()->withdrawal_reason)->toBe('Left the group')
-        ->and($kept->fresh()->withdrawn_at)->toBeNull()
+    expect($left->fresh()->until_date?->toDateString())->toBe(now()->toDateString())->and($left->fresh()->withdrawn_at)->toBeNull()
+        ->and($kept->fresh()->until_date)->toBeNull()
         ->and(GroupMembership::where('contact_id', $me->id)->current()->where('group_id', $join->id)->exists())->toBeTrue();
 
     // All unticked: the form says it sent groups, so every membership ends.
     $this->patch('/me', $base)->assertSessionHasNoErrors();
-    expect(GroupMembership::where('contact_id', $me->id)->current()->count())->toBe(0);
+    expect(GroupMembership::where('contact_id', $me->id)->open()->count())->toBe(0);
 });
 
 it('refuses an email another log-in uses, saving nothing (Review Focus 5)', function () {

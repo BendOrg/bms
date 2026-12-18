@@ -187,7 +187,7 @@ it('creates a table before any migration points a foreign key at it', function (
 it('creates the groups tables in the Groups module, before the register and work hours point at them', function () {
     $creators = [];
     foreach (array_keys(mtAllMigrations()) as $path) {
-        if (preg_match_all("/Schema::create\\(\\s*'(groups|group_memberships)'/", (string) file_get_contents(dirname(__DIR__, 3).'/'.$path), $m)) {
+        if (preg_match_all("/Schema::create\\(\\s*'(groups|group_memberships|group_roles)'/", (string) file_get_contents(dirname(__DIR__, 3).'/'.$path), $m)) {
             foreach ($m[1] as $table) {
                 $creators[$table][] = $path;
             }
@@ -196,6 +196,7 @@ it('creates the groups tables in the Groups module, before the register and work
     expect($creators)->toBe([
         'groups' => ['modules/Groups/database/migrations/2026_12_16_000160_create_groups_tables.php'],
         'group_memberships' => ['modules/Groups/database/migrations/2026_12_16_000160_create_groups_tables.php'],
+        'group_roles' => ['modules/Groups/database/migrations/2026_12_18_135819_date_group_memberships_and_add_roles.php'],
     ]);
 });
 

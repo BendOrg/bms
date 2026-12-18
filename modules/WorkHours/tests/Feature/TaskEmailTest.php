@@ -4,13 +4,14 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Modules\Core\Models\Contact;
 use Modules\Groups\Models\Group;
-use Modules\Groups\Models\GroupMembership;
+use Modules\Groups\Models\GroupRole;
 use Modules\WorkHours\Mail\TaskAdded;
 use Modules\WorkHours\Mail\TaskDeclined;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Tasks\TaskNotifier;
+use Tests\Support\GroupsFixture;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(fn () => Mail::fake());
@@ -27,7 +28,7 @@ function teResident(string $level = 'residents', string $name = 'Made-up Neighbo
 function teConvenor(Group $group): Contact
 {
     [$user, $person] = teResident();
-    GroupMembership::factory()->create(['contact_id' => $person->id, 'group_id' => $group->id, 'group_role' => 'convenor']);
+    GroupsFixture::convenor($group, $person);
 
     return $user;
 }
@@ -37,8 +38,9 @@ it('emails both convenors about a neighbour\'s task, and not the adder', functio
     $project = Project::factory()->create(['group_id' => $group->id, 'name' => 'Made-up orchard']);
     $first = teConvenor($group);
     $second = teConvenor($group);
-    $retired = teConvenor($group);
-    GroupMembership::query()->where('contact_id', $retired->id)->sole()->withdraw('Stepped down');
+    // Stepped down yesterday.
+    [$retired] = teResident();
+    GroupRole::factory()->create(['contact_id' => $retired->id, 'group_id' => $group->id, 'from_date' => now()->subMonth()->toDateString(), 'until_date' => now()->subDay()->toDateString()]);
     [$adder] = teResident(name: 'Made-up Adder');
 
     $this->actingAs($adder)->post("/work-hours/projects/{$project->id}/tasks", ['name' => 'Made-up pruning', 'scope' => 'Only the old trees']);
@@ -102,7 +104,7 @@ it('leaves out convenors without a log-in', function () {
     $group = Group::factory()->create();
     $withLogin = teConvenor($group);
     $noLogin = Contact::factory()->withoutLogin()->create();
-    GroupMembership::factory()->create(['contact_id' => $noLogin->id, 'group_id' => $group->id, 'group_role' => 'convenor']);
+    GroupsFixture::convenor($group, $noLogin);
 
     expect(app(TaskNotifier::class)->recipients($group, Contact::factory()->create())->pluck('id')->all())->toBe([$withLogin->id]);
 });

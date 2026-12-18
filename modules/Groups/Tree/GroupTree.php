@@ -3,11 +3,15 @@
 namespace Modules\Groups\Tree;
 
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Modules\Core\Support\BendDate;
 use Modules\Groups\Api\GroupWithdrawalChecks;
+use Modules\Groups\Members\MembershipState;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
+use Modules\Groups\Models\GroupRole;
 
 /**
  * The shape of Bend's groups (#366): the Coordination Committee is the one root, focus groups sit under it,
@@ -92,12 +96,34 @@ class GroupTree
             if (($problem = app(GroupWithdrawalChecks::class)->problemWith($fresh)) !== null) {
                 throw ValidationException::withMessages(['reason' => $problem]);
             }
-            foreach (GroupMembership::current()->where('group_id', $fresh->id)->lockForUpdate()->get() as $membership) {
-                $membership->withdraw('The group was withdrawn');
-            }
+            $this->endEverythingIn($fresh);
             $fresh->withdraw($reason);
             $group->setRawAttributes($fresh->getAttributes(), true);
         }, 3);
+    }
+
+    /**
+     * A withdrawn group's memberships and roles end today, and so do the roles that speak for it on the
+     * committee; the requests still waiting on it are withdrawn (#367). The memberships are locked before
+     * the roles, as everywhere else.
+     */
+    private function endEverythingIn(Group $group): void
+    {
+        $today = BendDate::todayString();
+        $memberships = GroupMembership::open()->where('group_id', $group->id)->orderBy('id')->lockForUpdate()->get();
+        $roles = GroupRole::open()
+            ->where(fn ($q) => $q->where('group_id', $group->id)->orWhere('represents_group_id', $group->id))
+            ->orderBy('id')->lockForUpdate()->get();
+        foreach ($roles as $role) {
+            $role->endOn($today, Auth::user()?->getAuthIdentifier());
+        }
+        foreach ($memberships as $membership) {
+            if ($membership->state === MembershipState::Requested) {
+                $membership->withdraw('The group was withdrawn');
+            } else {
+                $membership->endOn($today);
+            }
+        }
     }
 
     /** The parent, current and locked; a group that is not current is not on offer. */

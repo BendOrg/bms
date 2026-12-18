@@ -12,6 +12,8 @@ use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
+use Modules\Groups\Api\Groups;
+use Modules\Groups\Members\GroupMemberships;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
 use Modules\Register\Models\CarerLink;
@@ -19,6 +21,7 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Tests\Support\GroupsFixture;
 
 function contactStaff(string $level = 'admin-team'): Contact
 {
@@ -308,7 +311,7 @@ it('shows where they live or lived, what they own and their groups', function ()
     LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $person->id, 'owned_from' => '2019-01-01']);
     $parent = Group::factory()->create(['name' => 'Gardens']);
     $team = Group::factory()->create(['name' => 'Compost', 'parent_id' => $parent->id, 'kind' => 'team']);
-    GroupMembership::forceCreate(['contact_id' => $person->id, 'group_id' => $team->id]);
+    GroupMembership::factory()->create(['contact_id' => $person->id, 'group_id' => $team->id]);
 
     $this->get("/contacts/{$person->id}")->assertOk()
         ->assertSee('Made-up Neighbour')->assertSee('7a')->assertSee('Tenant')->assertSee('1 Feb 2020')->assertSee('4 Mar 2022')
@@ -449,22 +452,24 @@ it('renames an organisation, and refuses to make a contact with a log-in an orga
     expect($login->fresh()->organisation_name)->toBeNull();
 });
 
-it('ticks and unticks groups; unticking withdraws the membership as Left the group', function () {
+it('ticks and unticks groups; unticking ends the membership today', function () {
     contactStaff();
     $person = Contact::factory()->create();
     $keep = Group::factory()->create();
     $leave = Group::factory()->create();
     $join = Group::factory()->create();
-    $kept = GroupMembership::forceCreate(['contact_id' => $person->id, 'group_id' => $keep->id, 'group_role' => 'convenor']);
-    $left = GroupMembership::forceCreate(['contact_id' => $person->id, 'group_id' => $leave->id]);
+    GroupsFixture::convenor($keep, $person);
+    $kept = GroupMembership::query()->where('contact_id', $person->id)->sole();
+    $left = GroupMembership::factory()->create(['contact_id' => $person->id, 'group_id' => $leave->id]);
 
     $this->patch("/contacts/{$person->id}/edit", [
         'first_name' => $person->first_name, 'last_name' => $person->last_name, 'groups' => [$keep->id, $join->id],
     ])->assertSessionHasNoErrors();
 
-    expect($kept->fresh()->withdrawn_at)->toBeNull()->and($kept->fresh()->group_role)->toBe('convenor')
-        ->and($left->fresh()->withdrawn_at)->not->toBeNull()->and($left->fresh()->withdrawal_reason)->toBe('Left the group')
-        ->and($person->memberships()->pluck('group_id')->sort()->values()->all())->toBe(collect([$keep->id, $join->id])->sort()->values()->all());
+    expect($kept->fresh()->until_date)->toBeNull()->and(app(Groups::class)->convenes($person->id, $keep))->toBeTrue()
+        ->and($left->fresh()->withdrawn_at)->toBeNull()->and($left->fresh()->until_date?->toDateString())->toBe(now()->toDateString())
+        ->and(GroupMemberships::groupIds($person))->toBe(collect([$keep->id, $join->id])->sort()->values()->all());
+    $this->get("/contacts/{$person->id}")->assertSee('(convenor)');
 });
 
 it('withdraws a contact with a reason, never deletes', function () {
@@ -505,7 +510,7 @@ it('refuses to withdraw someone who lives here or owns a lot, until that has end
 it('withdraws current group memberships with the contact', function () {
     contactStaff();
     $person = Contact::factory()->withoutLogin()->create();
-    $m = GroupMembership::forceCreate(['contact_id' => $person->id, 'group_id' => Group::factory()->create()->id]);
+    $m = GroupMembership::factory()->create(['contact_id' => $person->id]);
 
     $this->patch("/contacts/{$person->id}/withdraw", ['reason' => 'Typed twice']);
 
