@@ -25,7 +25,7 @@ class ModulesController extends Controller
         $modules = $this->modules->switchable();
 
         return view('core::modules.index', [
-            // Core and Register: always on, shown without a switch.
+            // Core, Groups and Register: always on, shown without a switch.
             'always' => array_diff_key($this->modules->all(), $modules),
             'modules' => $modules,
             'on' => array_map(fn (string $key) => $this->modules->isOn($key), array_combine(array_keys($modules), array_keys($modules))),

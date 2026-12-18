@@ -457,12 +457,6 @@ parameters:
 			path: modules/Register/Http/Controllers/ContactLoginController.php
 
 		-
-			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/Groups/Http/Controllers/GroupController.php
-
-		-
 			message: '#^Cannot call method toDateString\(\) on string\.$#'
 			identifier: method.nonObject
 			count: 1

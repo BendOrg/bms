@@ -26,7 +26,7 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 - `sail bin pint --dirty` formats the PHP files you changed; CI checks every PHP file with `pint --test`.
 - `sail bin phpstan analyse` runs Larastan (`phpstan.neon`). New code must pass; old findings sit in `phpstan-baseline.neon`, which may shrink but never grow. A module's `database/migrations` folder must be listed in `phpstan.neon`.
 - `sail artisan migrate:fresh --seed` rebuilds the local database with the seven starter access groups, seven made-up log-ins (`<group-key>@example.test`, one in each group; Finance Team's is also a system admin), and an accepted first version of the two settings policies (BMS Application, Work Contributions), in effect from 1 July 2016.
-- `sail artisan db:seed --class=DemoSeeder` adds the made-up contacts, register and work hours on top.
+- `sail artisan db:seed --class=DemoSeeder` adds the made-up groups tree (the Coordination Committee with its seats, the focus groups and their teams), contacts, register and work hours on top.
 
 ## Workflow
 

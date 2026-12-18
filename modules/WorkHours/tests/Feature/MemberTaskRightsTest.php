@@ -86,7 +86,7 @@ it('stops with a clear message when the policy holds no value for the day', func
     PolicyFixture::accept('work-contributions', $values, '2027-01-01');
     $this->travelTo(CarbonImmutable::parse('2027-01-05 10:00'));
     app(ApprovesOnAdd::class)->check($member, $team, BendDate::today());
-})->throws(MissingPolicySetting::class);
+})->throws(MissingPolicySetting::class, 'wh.member_tasks_approved');
 
 it('emails the convenors, else the other members, else the holders of receive-task-review-emails', function () {
     $team = mrTeam();

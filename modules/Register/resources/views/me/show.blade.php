@@ -29,7 +29,7 @@
             <form method="POST" action="{{ route('register.me.update', [], false) }}{{ $action }}" class="flex flex-col gap-4">
                 @csrf
                 @method('PATCH')
-                                <x-section-heading tone="orange">{{ $isSelf ? 'About you' : 'About '.$person->name }}</x-section-heading>
+                <x-section-heading tone="orange">{{ $isSelf ? 'About you' : 'About '.$person->name }}</x-section-heading>
                 <div class="flex flex-wrap gap-2">
                     <x-field label="First name" :autocomplete="$isSelf ? 'given-name' : 'off'" name="first_name" required maxlength="100" :value="$person->first_name" />
                     <x-field label="Last name" :autocomplete="$isSelf ? 'family-name' : 'off'" name="last_name" required maxlength="100" :value="$person->last_name" />

@@ -57,7 +57,7 @@ class ModuleRegistry
         }
     }
 
-    /** @return array<string, ModuleDefinition> every module, Core and Register included, in the providers' order */
+    /** @return array<string, ModuleDefinition> every module, Core, Groups and Register included, in the providers' order */
     public function all(): array
     {
         return $this->definitions;

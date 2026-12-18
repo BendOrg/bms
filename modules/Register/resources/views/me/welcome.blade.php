@@ -7,7 +7,7 @@
     <x-card tone="teal" class="max-w-xl">
         <form method="POST" action="{{ route('register.me.confirm', [], false) }}" class="flex flex-col gap-4">
             @csrf
-                        <p class="text-muted">We've brought your details over from the old system. Please check them: you only need to do this once. Change anything below that is not right. Later you can change your details any time under <b>My details</b>.</p>
+            <p class="text-muted">We've brought your details over from the old system. Please check them: you only need to do this once. Change anything below that is not right. Later you can change your details any time under <b>My details</b>.</p>
 
             <x-section-heading tone="orange">About you</x-section-heading>
             <div class="flex flex-wrap gap-2">

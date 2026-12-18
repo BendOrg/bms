@@ -75,7 +75,7 @@ class GroupController extends Controller
         $canManageMembers = Gate::allows('manage-members-of', $group);
 
         $memberships = $canSeeMembers
-            ? GroupMembership::currentOn($today)->where('group_id', $group->id)->with('contact')->get()->sortBy(fn (GroupMembership $m) => $m->contact->name)->values()
+            ? GroupMembership::currentOn($today)->where('group_id', $group->id)->with('contact')->get()->sortBy(fn (GroupMembership $m) => (string) $m->contact->getAttribute('name'))->values()
             : collect();
         // Names only, from Core's contacts: Groups sits below Register and offers no contact details (#368).
         $picker = $canManageRoles || $canManageMembers;
