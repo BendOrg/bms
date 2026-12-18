@@ -196,11 +196,13 @@ trait AuditsChanges
      */
     protected function auditModuleName(): string
     {
-        if (! property_exists($this, 'auditModule') || ! isset($this->auditModule) || $this->auditModule === '') {
+        // Read from the object's properties: a model may declare none, or leave a typed one unset.
+        $module = get_object_vars($this)['auditModule'] ?? '';
+        if (! is_string($module) || $module === '') {
             throw new LogicException(static::class.' must declare protected string $auditModule for the audit trail.');
         }
 
-        return $this->auditModule;
+        return $module;
     }
 
     private function neverDeletedException(): LogicException
