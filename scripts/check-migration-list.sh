@@ -17,26 +17,13 @@ if [ $# -ne 1 ]; then
 fi
 
 list=tests/Support/released-migrations.sha256
-rebaselined=tests/Support/rebaselined-migrations.txt
 if ! before=$(git show "$1:$list" 2>/dev/null); then
   echo "$1 has no $list yet; nothing to compare."
   exit 0
 fi
 
-# The paths a rebaselined-migrations.txt lists, one per line (comments and blank lines left out).
-rebaselined_paths() {
-  awk '$0 !~ /^#/ && NF > 0 { print $1 }'
-}
-
 # The rebaselined migrations this change adds: listed at HEAD but not in the base ref's copy.
-skip=""
-if [ -f "$rebaselined" ]; then
-  already=$(git show "$1:$rebaselined" 2>/dev/null | rebaselined_paths || true)
-  # Through the environment: an awk -v value may not hold a newline on every awk.
-  skip=$(rebaselined_paths <"$rebaselined" | ALREADY="$already" awk '
-    BEGIN { n = split(ENVIRON["ALREADY"], a, "\n"); for (i = 1; i <= n; i++) seen[a[i]] = 1 }
-    !($1 in seen)')
-fi
+skip=$(bash "$(dirname "$0")/new-rebaselines.sh" "$1")
 
 # The list without the lines of those migrations ("<sha256>  <path>", the path skipped).
 without_rebaselined() {

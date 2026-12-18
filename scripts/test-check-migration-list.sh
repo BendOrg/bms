@@ -2,7 +2,8 @@
 # Tests scripts/check-migration-list.sh in a throwaway git repository: the list may
 # only grow at its end, and a rebaselined migration may change its line only in the
 # pull request that lists it in tests/Support/rebaselined-migrations.txt, never
-# after (#364). Needs git. CI runs it in the test job.
+# after (#364); and scripts/new-rebaselines.sh, which names the migrations a pull
+# request adds to that file. Needs git. CI runs it in the test job.
 # Usage: bash scripts/test-check-migration-list.sh
 set -euo pipefail
 
@@ -86,8 +87,39 @@ printf '%s\n' "$a" "$b2" >"$list"
 printf '%s\n%s\n%s\n' "$header" 'db/2026_01_02_000000_b.php  #363' 'db/2026_01_03_000000_c.php  #400' >"$rebaselined"
 expect fail 'a rebaselined line changed again while another pull request lists a new one'
 
+# expect_new <expected paths, space-separated, or ""> <what>: new-rebaselines.sh against "base".
+expect_new() {
+  local got
+  got=$(bash "$here/new-rebaselines.sh" base 2>/dev/null | tr '\n' ' ' | sed 's/ $//')
+  if [ "$got" = "$1" ]; then
+    echo "ok   $2"
+  else
+    echo "FAIL $2 (expected '$1', got '$got')"
+    failures=$((failures + 1))
+  fi
+}
+
+base "$a"$'\n'"$b" -
+rm -f "$rebaselined"
+expect_new '' 'no rebaselined file: nothing new'
+
+base "$a"$'\n'"$b" -
+: >"$rebaselined"
+expect_new '' 'an empty rebaselined file: nothing new'
+
+base "$a"$'\n'"$b" -
+printf '%s\n%s\n' "$header" 'db/2026_01_02_000000_b.php  #363' >"$rebaselined"
+expect_new 'db/2026_01_02_000000_b.php' 'a line the pull request adds is new'
+
+base "$a"$'\n'"$b" 'db/2026_01_02_000000_b.php  #363'
+expect_new '' 'a line the base lists already is not new'
+
+base "$a"$'\n'"$b" 'db/2026_01_02_000000_b.php  #363'
+printf '%s\n%s\n%s\n' "$header" 'db/2026_01_02_000000_b.php  #363' 'db/2026_01_03_000000_c.php  #400' >"$rebaselined"
+expect_new 'db/2026_01_03_000000_c.php' 'only the line added after the base is new'
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures case(s) failed." >&2
   exit 1
 fi
-echo "PASS: check-migration-list.sh"
+echo "PASS: check-migration-list.sh and new-rebaselines.sh"
