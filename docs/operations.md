@@ -390,7 +390,7 @@ When to enforce: once production has run for four weeks with no report from our 
 
 ## Switching modules (#75)
 
-A new installation starts with every module on. A system admin or anyone in a group that may switch modules (Finance Team) switches an optional module (work hours today) off or on under Admin, then Modules (`/modules`), with a short note such as the general meeting's decision. Core and Register are always on.
+A new installation starts with every module on. A system admin or anyone in a group that may switch modules (Finance Team) switches an optional module (work hours today) off or on under Admin, then Modules (`/modules`), with a short note such as the general meeting's decision. Core, Groups and Register are always on.
 
 Switching a module off hides it everywhere: its pages answer "not found", and its menu entries, permissions, policy settings and the parts other pages show for it disappear, and its nightly jobs stop running. Nothing is deleted. Removing a person's data still covers a switched-off module's records. A module that another one stands on cannot be switched off while that one is on; the Modules page says which to switch off first. Switching it back on shows everything again as it was, records made before the switch included. Every switch is a new row in `module_switches` and an entry in the audit trail; rows are never edited.
 

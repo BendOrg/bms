@@ -3,8 +3,8 @@
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Modules\Core\Models\Contact;
-use Modules\Register\Models\Group;
-use Modules\Register\Models\GroupMembership;
+use Modules\Groups\Models\Group;
+use Modules\Groups\Models\GroupMembership;
 use Modules\WorkHours\Mail\TaskAdded;
 use Modules\WorkHours\Mail\TaskDeclined;
 use Modules\WorkHours\Models\Entry;

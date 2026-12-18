@@ -2,10 +2,7 @@
 
 use Carbon\CarbonImmutable;
 use Modules\Core\Models\Contact;
-use Modules\Register\Api\Groups;
 use Modules\Register\Api\RegisterReader;
-use Modules\Register\Models\Group;
-use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -91,20 +88,4 @@ it('names the housemates of a person on a day, the person among them', function 
     sort($ids);
 
     expect($ids)->toBe([$me->id, $mate->id]);
-});
-
-it('gives the current groups by label and their convenors', function () {
-    $parent = Group::factory()->create(['name' => 'Made-up Land']);
-    $child = Group::factory()->create(['name' => 'Made-up Bees', 'parent_id' => $parent->id]);
-    Group::factory()->create(['name' => 'Made-up Gone'])->withdraw('Folded');
-    $convenor = Contact::factory()->create();
-    GroupMembership::factory()->create(['group_id' => $child->id, 'contact_id' => $convenor->id, 'group_role' => 'convenor']);
-    GroupMembership::factory()->create(['group_id' => $child->id, 'group_role' => 'member']);
-
-    $groups = new Groups;
-
-    expect($groups->current()->map(fn (Group $g) => $g->label())->all())->toBe(['Made-up Land', 'Made-up Land › Made-up Bees'])
-        ->and($groups->convenorIds($child))->toBe([$convenor->id])
-        ->and($groups->convenes($convenor->id, $child))->toBeTrue()
-        ->and($groups->convenes($convenor->id, $parent))->toBeFalse();
 });

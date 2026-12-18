@@ -10,17 +10,17 @@ use Modules\Core\Pages\Format;
 use Modules\Core\Pages\PageSlots;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Support\BendDate;
-use Modules\Register\Api\GroupWithdrawalChecks;
+use Modules\Groups\Api\GroupWithdrawalChecks;
+use Modules\Groups\Models\Group;
 use Modules\Register\Api\MoveInChecks;
 use Modules\Register\Api\RegisterReader;
-use Modules\Register\Models\Group;
 use Modules\WorkHours\Models\CurrencyChoice;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\WorkHoursServiceProvider;
 
 /**
  * What work hours shows on the register's pages (through PageSlots), what it needs before a move-in
- * (MoveInChecks), and what stops a group being withdrawn (GroupWithdrawalChecks). Each slot's context is what the register's page hands over; see the views in register/.
+ * (MoveInChecks), and what stops a group being withdrawn (Groups' GroupWithdrawalChecks). Each slot's context is what the register's page hands over; see the views in register/.
  */
 final class RegisterPages
 {

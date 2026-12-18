@@ -22,6 +22,7 @@ parameters:
     databaseMigrationsPath:
         - database/migrations
         - modules/Core/database/migrations
+        - modules/Groups/database/migrations
         - modules/Register/database/migrations
         - modules/WorkHours/database/migrations
     tmpDir: storage/framework/cache/phpstan

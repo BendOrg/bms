@@ -3,7 +3,7 @@
 use Carbon\CarbonImmutable;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
-use Modules\Register\Models\Group;
+use Modules\Groups\Models\Group;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;

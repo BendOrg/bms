@@ -33,7 +33,7 @@
 
             @if ($showGroups)
                 <x-section-heading tone="orange">Groups you're part of</x-section-heading>
-                @include('register::partials.groups-field', ['groups' => $groups, 'memberOf' => $memberOf])
+                @include('groups::partials.groups-field', ['groups' => $groups, 'memberOf' => $memberOf])
             @endif
 
             <div><x-button>All correct, save</x-button></div>

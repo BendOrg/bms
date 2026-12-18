@@ -1,6 +1,6 @@
 <?php
 
-namespace Modules\Register\Http\Controllers;
+namespace Modules\Groups\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use Closure;
@@ -12,9 +12,8 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
-use Modules\Register\Http\Requests\WithdrawRequest;
-use Modules\Register\Models\Group;
-use Modules\Register\Models\GroupMembership;
+use Modules\Groups\Models\Group;
+use Modules\Groups\Models\GroupMembership;
 
 /**
  * The community groups (focus groups, teams and committees) and their convenors (#186). Who belongs to a
@@ -27,7 +26,7 @@ class GroupController extends Controller
 
     public function index(): View
     {
-        return view('register::groups.index', [
+        return view('groups::index', [
             'groups' => Group::current()->with('parent')->withCount('memberships')->get()->sortBy(fn (Group $g) => $g->label())->values(),
             'parents' => Group::current()->whereNull('parent_id')->orderBy('name')->get(),
             'convenors' => GroupMembership::current()->where('group_role', 'convenor')->with('contact')->get()->groupBy('group_id'),
@@ -63,7 +62,7 @@ class GroupController extends Controller
             return $group;
         }, 3));
 
-        return redirect()->route('register.groups.show', $group->id)->with('status', "{$group->name} is added.");
+        return redirect()->route('groups.show', $group->id)->with('status', "{$group->name} is added.");
     }
 
     public function show(int $communityGroup): View
@@ -72,7 +71,7 @@ class GroupController extends Controller
         $memberships = GroupMembership::current()->where('group_id', $group->id)->with('contact')->get()
             ->sortBy(fn (GroupMembership $m) => [$m->group_role === 'convenor' ? 0 : 1, $m->contact->name])->values();
 
-        return view('register::groups.show', [
+        return view('groups::show', [
             'group' => $group,
             'memberships' => $memberships,
             'children' => $group->children()->orderBy('name')->get(),
@@ -93,16 +92,16 @@ class GroupController extends Controller
             return $group;
         }, 3));
 
-        return redirect()->route('register.groups.show', $group->id)->with('status', "The group is now called {$group->name}.");
+        return redirect()->route('groups.show', $group->id)->with('status', "The group is now called {$group->name}.");
     }
 
-    public function withdraw(WithdrawRequest $request, int $communityGroup): RedirectResponse
+    public function withdraw(Request $request, int $communityGroup): RedirectResponse
     {
-        $reason = $request->reason();
+        $reason = $this->withdrawalReason($request);
         $group = Group::current()->findOrFail($communityGroup);
         $group->withdrawWithMembers($reason);
 
-        return redirect()->route('register.groups.index')->with('status', "{$group->name} is withdrawn.");
+        return redirect()->route('groups.index')->with('status', "{$group->name} is withdrawn.");
     }
 
     public function addConvenor(Request $request, int $communityGroup): RedirectResponse
@@ -114,7 +113,7 @@ class GroupController extends Controller
 
         $group->makeConvenor($person);
 
-        return redirect()->route('register.groups.show', $group->id)->with('status', "{$person->name} convenes {$group->name}.");
+        return redirect()->route('groups.show', $group->id)->with('status', "{$person->name} convenes {$group->name}.");
     }
 
     public function standDown(int $communityGroup, int $contact): RedirectResponse
@@ -125,7 +124,7 @@ class GroupController extends Controller
 
         $group->standDownConvenor($person);
 
-        return redirect()->route('register.groups.show', $group->id)->with('status', "{$person->name} no longer convenes {$group->name}, and stays a member.");
+        return redirect()->route('groups.show', $group->id)->with('status', "{$person->name} no longer convenes {$group->name}, and stays a member.");
     }
 
     /**
@@ -144,6 +143,22 @@ class GroupController extends Controller
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['name' => self::NAME_TAKEN]);
         }
+    }
+
+    /**
+     * The reason for withdrawing, trimmed: required, not blank, at most 200 characters, as the register asks
+     * it of every withdrawal (#189). Groups sits below the register, so it states the rule here.
+     */
+    private function withdrawalReason(Request $request): string
+    {
+        $message = 'Give a reason for withdrawing it.';
+        $data = $request->validate(['reason' => ['required', 'string', 'max:200']], ['reason.required' => $message]);
+        $reason = trim((string) $data['reason']);
+        if ($reason === '') {
+            throw ValidationException::withMessages(['reason' => $message]);
+        }
+
+        return $reason;
     }
 
     /** The trimmed name, refused when another current group beside it already has it. */

@@ -127,6 +127,14 @@ it('links the final accounts tile only for those who may see the list', function
     $this->get('/register')->assertSee('href="/register/final-accounts"', false);
 });
 
+it('shows the way in to the community groups only to those who may manage them (#365)', function () {
+    overviewUser('finance-team');
+    $this->get('/register')->assertSee('href="/groups"', false);
+
+    overviewUser('auditors');
+    $this->get('/register')->assertDontSee('href="/groups"', false);
+});
+
 it('lets the auditor and the convenor look, with no edit buttons', function (string $level) {
     overviewUser($level);
     overviewLot('1', 'Visible');

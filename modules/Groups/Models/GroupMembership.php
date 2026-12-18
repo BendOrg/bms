@@ -1,14 +1,14 @@
 <?php
 
-namespace Modules\Register\Models;
+namespace Modules\Groups\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
-use Modules\Register\Database\Factories\GroupMembershipFactory;
-use Modules\Register\RegisterServiceProvider;
+use Modules\Groups\Database\Factories\GroupMembershipFactory;
+use Modules\Groups\GroupsServiceProvider;
 
 class GroupMembership extends Model
 {
@@ -19,7 +19,7 @@ class GroupMembership extends Model
 
     protected $attributes = ['group_role' => 'member'];
 
-    protected string $auditModule = RegisterServiceProvider::KEY;
+    protected string $auditModule = GroupsServiceProvider::KEY;
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
     protected array $auditPersonal = ['withdrawal_reason'];

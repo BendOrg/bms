@@ -3,6 +3,9 @@
 # append: every line the base commit holds must still be there, unchanged and in
 # the same place (#338). Together with MigrationsTest, which requires every
 # migration to be listed, this keeps the list of frozen migrations complete.
+# The one exception is a migration a ruling changed in place, listed in
+# tests/Support/rebaselined-migrations.txt (#363): its line may carry a new hash,
+# or sit in name order rather than at the end, so it is left out of the comparison.
 # Usage: scripts/check-migration-list.sh <base-ref>   (CI passes the pull request's base)
 set -euo pipefail
 
@@ -12,11 +15,23 @@ if [ $# -ne 1 ]; then
 fi
 
 list=tests/Support/released-migrations.sha256
+rebaselined=tests/Support/rebaselined-migrations.txt
 if ! before=$(git show "$1:$list" 2>/dev/null); then
   echo "$1 has no $list yet; nothing to compare."
   exit 0
 fi
-after=$(cat "$list")
+
+# The list without the lines of the rebaselined migrations ("<sha256>  <path>", the path listed there).
+without_rebaselined() {
+  if [ -f "$rebaselined" ]; then
+    awk 'NR == FNR { if ($0 !~ /^#/ && NF > 0) skip[$1] = 1; next } !($2 in skip)' "$rebaselined" -
+  else
+    cat
+  fi
+}
+
+before=$(printf '%s\n' "$before" | without_rebaselined)
+after=$(without_rebaselined < "$list")
 # A newline after each, so a line made longer does not pass as a prefix.
 before+=$'\n'
 after+=$'\n'

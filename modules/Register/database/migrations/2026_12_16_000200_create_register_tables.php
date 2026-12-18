@@ -6,8 +6,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The register: groups and their members, lots and their owners, households and the people who live
- * there, carers, final accounts, managing agents and the changes owners make.
+ * The register: lots and their owners, households and the people who live there, carers, final accounts,
+ * managing agents and the changes owners make. Bend's groups are the Groups module's (#365).
  */
 return new class extends Migration
 {
@@ -17,24 +17,6 @@ return new class extends Migration
         if (Schema::hasTable('lots') && DB::table(config('database.migrations.table'))->where('migration', '2026_12_10_000003_create_lots_tables')->exists()) {
             return;
         }
-
-        Schema::create('groups', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('parent_id')->nullable()->constrained('groups');
-            $table->enum('kind', ['focus_group', 'team', 'committee']);
-            $table->string('name', 150);
-            $this->housekeeping($table);
-        });
-
-        Schema::create('group_memberships', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('contact_id')->constrained('contacts');
-            $table->foreignId('group_id')->constrained('groups');
-            $table->enum('group_role', ['member', 'convenor'])->default('member');
-            $this->housekeeping($table);
-
-            $table->index(['contact_id', 'group_id']);
-        });
 
         // A lot has no house number of its own: a lot with two households has two addresses, and each
         // household's label carries its own.
@@ -157,8 +139,6 @@ return new class extends Migration
         Schema::dropIfExists('households');
         Schema::dropIfExists('lot_owners');
         Schema::dropIfExists('lots');
-        Schema::dropIfExists('group_memberships');
-        Schema::dropIfExists('groups');
     }
 
     private function housekeeping(Blueprint $table): void

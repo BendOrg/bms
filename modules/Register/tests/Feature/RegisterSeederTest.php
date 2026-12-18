@@ -7,7 +7,6 @@ use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Seeders\CoreSeeder;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\FinalAccount;
-use Modules\Register\Models\Group;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -74,13 +73,12 @@ it('puts the house-sitter in as a house-sitter', function () {
     expect(Occupancy::where('contact_id', $person->id)->where('role', 'house_sitter')->whereNull('moved_out')->exists())->toBeTrue();
 });
 
-it('seeds the lots, owners, groups, agreements and open work', function () {
+it('seeds the lots, owners, agreements and open work', function () {
     $this->seed(RegisterSeeder::class);
 
     expect(Lot::count())->toBe(12)
         ->and(Lot::whereIn('id', Household::query()->select('lot_id')->groupBy('lot_id')->havingRaw('count(*) > 1'))->count())->toBe(1)
         ->and(Contact::where('organisation_name', 'Made-up Housing Co-op')->where('login', 'none')->whereIn('id', LotOwner::query()->select('contact_id'))->count())->toBe(1)
-        ->and(Group::count())->toBe(2)
         ->and(PolicySignature::count())->toBeGreaterThan(Household::count() / 2)
         ->and(FinalAccount::whereNull('done_on')->count())->toBe(1)
         ->and(Contact::count())->toBeGreaterThanOrEqual(25)

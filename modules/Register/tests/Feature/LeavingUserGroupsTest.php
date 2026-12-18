@@ -1,10 +1,10 @@
 <?php
 
 use Modules\Core\Models\Contact;
-use Modules\Register\Models\Group;
-use Modules\Register\Models\GroupMembership;
+use Modules\Groups\Models\Group;
+use Modules\Groups\Models\GroupMembership;
 
-// A leaving user and Register's groups (#142: moved from Core's LoginsTest).
+// A leaving user and Bend's groups (#142: moved from Core's LoginsTest).
 
 it('shows a leaving user no groups and ignores groups they send', function () {
     $former = Contact::factory()->leavingUser()->create();

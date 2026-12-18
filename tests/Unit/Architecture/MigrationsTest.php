@@ -42,6 +42,26 @@ function mtRetiredMigrations(): array
     return $retired;
 }
 
+/**
+ * Released migrations a ruling changed in place (#363): their lines in released-migrations.sha256 may carry a new
+ * hash, or sit in name order rather than at the end (scripts/check-migration-list.sh). Nothing else is relaxed.
+ *
+ * @return array<string, string> path => issue
+ */
+function mtRebaselinedMigrations(): array
+{
+    $rebaselined = [];
+    foreach (file(dirname(__DIR__, 3).'/tests/Support/rebaselined-migrations.txt', FILE_IGNORE_NEW_LINES) as $line) {
+        if ($line === '' || str_starts_with($line, '#')) {
+            continue;
+        }
+        expect(preg_match('/^(\S+\.php)  (#\d+)$/', $line, $m))->toBe(1, "rebaselined-migrations.txt: \"{$line}\" is not \"<path>  #<issue>\"");
+        $rebaselined[$m[1]] = $m[2];
+    }
+
+    return $rebaselined;
+}
+
 it('lists the released migrations', function () {
     expect(mtReleasedMigrations())->toHaveKey('modules/Core/database/migrations/2026_12_16_000120_create_audit_tables.php');
 });
@@ -50,6 +70,14 @@ it('retires only listed migrations whose files are gone (#323)', function () {
     foreach (mtRetiredMigrations() as $path => $issue) {
         expect(array_key_exists($path, mtReleasedMigrations()))->toBeTrue("Retired {$path} ({$issue}) is not in released-migrations.sha256.")
             ->and(is_file(dirname(__DIR__, 3).'/'.$path))->toBeFalse("Retired {$path} ({$issue}) still exists.");
+    }
+});
+
+it('rebaselines only released migrations whose files are there (#363)', function () {
+    foreach (mtRebaselinedMigrations() as $path => $issue) {
+        expect(array_key_exists($path, mtReleasedMigrations()))->toBeTrue("Rebaselined {$path} ({$issue}) is not in released-migrations.sha256.")
+            ->and(array_key_exists($path, mtRetiredMigrations()))->toBeFalse("Rebaselined {$path} ({$issue}) is retired.")
+            ->and(is_file(dirname(__DIR__, 3).'/'.$path))->toBeTrue("Rebaselined {$path} ({$issue}) is gone.");
     }
 });
 
@@ -154,6 +182,21 @@ it('creates a table before any migration points a foreign key at it', function (
     }
 
     expect($wrong)->toBe([], 'A foreign key must sort after the migration that creates its table, by timestamp, not by name.');
+});
+
+it('creates the groups tables in the Groups module, before the register and work hours point at them', function () {
+    $creators = [];
+    foreach (array_keys(mtAllMigrations()) as $path) {
+        if (preg_match_all("/Schema::create\\(\\s*'(groups|group_memberships)'/", (string) file_get_contents(dirname(__DIR__, 3).'/'.$path), $m)) {
+            foreach ($m[1] as $table) {
+                $creators[$table][] = $path;
+            }
+        }
+    }
+    expect($creators)->toBe([
+        'groups' => ['modules/Groups/database/migrations/2026_12_16_000160_create_groups_tables.php'],
+        'group_memberships' => ['modules/Groups/database/migrations/2026_12_16_000160_create_groups_tables.php'],
+    ]);
 });
 
 /**

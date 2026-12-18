@@ -1,17 +1,17 @@
 <?php
 
-namespace Modules\Register\Contacts;
+namespace Modules\Groups\Members;
 
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Contact;
-use Modules\Register\Models\GroupMembership;
+use Modules\Groups\Models\GroupMembership;
 
 /** A contact's memberships of Bend's groups (not the access groups, which Core keeps). */
 class GroupMemberships
 {
     /**
-     * The relation Register adds to Contact as memberships(): the contact's current memberships.
+     * The relation Groups adds to Contact as memberships(): the contact's current memberships.
      *
      * @return HasMany<GroupMembership, Contact>
      */

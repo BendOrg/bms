@@ -1,9 +1,9 @@
 <?php
 
-namespace Modules\Register\Database\Factories;
+namespace Modules\Groups\Database\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Modules\Register\Models\Group;
+use Modules\Groups\Models\Group;
 
 /**
  * @extends Factory<Group>

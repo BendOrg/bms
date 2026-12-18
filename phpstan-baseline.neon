@@ -724,7 +724,7 @@ parameters:
 			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
 			identifier: property.notFound
 			count: 3
-			path: modules/Register/Http/Controllers/GroupController.php
+			path: modules/Groups/Http/Controllers/GroupController.php
 
 		-
 			message: '#^Cannot call method toDateString\(\) on string\.$#'
@@ -895,52 +895,52 @@ parameters:
 			path: modules/Register/Models/FinalAccount.php
 
 		-
-			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Register\\Models\\Group\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Groups\\Models\\Group\) and ''auditPersonOwner'' will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
-			path: modules/Register/Models/Group.php
+			path: modules/Groups/Models/Group.php
 
 		-
-			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Register\\Models\\Group\) and ''auditModule'' will always evaluate to true\.$#'
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Groups\\Models\\Group\) and ''auditModule'' will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
-			path: modules/Register/Models/Group.php
+			path: modules/Groups/Models/Group.php
 
 		-
-			message: '#^Method Modules\\Register\\Models\\Group\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Register\\Models\\Group\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			message: '#^Method Modules\\Groups\\Models\\Group\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Groups\\Models\\Group\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
 			identifier: return.type
 			count: 1
-			path: modules/Register/Models/Group.php
+			path: modules/Groups/Models/Group.php
 
 		-
-			message: '#^Property Modules\\Register\\Models\\Group\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			message: '#^Property Modules\\Groups\\Models\\Group\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
 			identifier: isset.property
 			count: 1
-			path: modules/Register/Models/Group.php
+			path: modules/Groups/Models/Group.php
 
 		-
-			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Register\\Models\\GroupMembership\) and ''auditPersonOwner'' will always evaluate to true\.$#'
+			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Groups\\Models\\GroupMembership\) and ''auditPersonOwner'' will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
-			path: modules/Register/Models/GroupMembership.php
+			path: modules/Groups/Models/GroupMembership.php
 
 		-
-			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Register\\Models\\GroupMembership\) and ''auditModule'' will always evaluate to true\.$#'
+			message: '#^Call to function property_exists\(\) with \$this\(Modules\\Groups\\Models\\GroupMembership\) and ''auditModule'' will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
-			path: modules/Register/Models/GroupMembership.php
+			path: modules/Groups/Models/GroupMembership.php
 
 		-
-			message: '#^Method Modules\\Register\\Models\\GroupMembership\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Register\\Models\\GroupMembership\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			message: '#^Method Modules\\Groups\\Models\\GroupMembership\:\:newEloquentBuilder\(\) should return Modules\\Core\\Models\\Concerns\\AuditedBuilder\<static\(Modules\\Groups\\Models\\GroupMembership\)\> but returns Modules\\Core\\Models\\Concerns\\AuditedBuilder\<Illuminate\\Database\\Eloquent\\Model\>\.$#'
 			identifier: return.type
 			count: 1
-			path: modules/Register/Models/GroupMembership.php
+			path: modules/Groups/Models/GroupMembership.php
 
 		-
-			message: '#^Property Modules\\Register\\Models\\GroupMembership\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
+			message: '#^Property Modules\\Groups\\Models\\GroupMembership\:\:\$auditModule \(string\) in isset\(\) is not nullable\.$#'
 			identifier: isset.property
 			count: 1
-			path: modules/Register/Models/GroupMembership.php
+			path: modules/Groups/Models/GroupMembership.php
 
 		-
 			message: '#^Call to function method_exists\(\) with \$this\(Modules\\Register\\Models\\Household\) and ''auditPersonOwner'' will always evaluate to true\.$#'
@@ -1267,7 +1267,7 @@ parameters:
 			path: modules/WorkHours/Access/WorkHoursAbilities.php
 
 		-
-			message: '#^Access to an undefined property Modules\\Register\\Models\\Group\:\:\$withdrawn_at\.$#'
+			message: '#^Access to an undefined property Modules\\Groups\\Models\\Group\:\:\$withdrawn_at\.$#'
 			identifier: property.notFound
 			count: 1
 			path: modules/WorkHours/Access/WorkHoursAbilities.php
@@ -1315,7 +1315,7 @@ parameters:
 			path: modules/WorkHours/Board/BoardJobs.php
 
 		-
-			message: '#^Access to an undefined property Modules\\Register\\Models\\Group\:\:\$withdrawn_at\.$#'
+			message: '#^Access to an undefined property Modules\\Groups\\Models\\Group\:\:\$withdrawn_at\.$#'
 			identifier: property.notFound
 			count: 1
 			path: modules/WorkHours/Board/BoardJobs.php

@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
-use Modules\Register\Models\GroupMembership;
+use Modules\Groups\Models\GroupMembership;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Entries\RecordEntry;

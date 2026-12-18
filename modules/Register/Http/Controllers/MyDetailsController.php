@@ -16,10 +16,10 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Privacy\Removals;
 use Modules\Core\Support\BendDate;
+use Modules\Groups\Api\Groups;
+use Modules\Groups\Members\GroupMemberships;
 use Modules\Register\Api\RegisterReader;
-use Modules\Register\Contacts\GroupMemberships;
 use Modules\Register\Contacts\OwnDetails;
-use Modules\Register\Models\Group;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Occupancy\OwnStays;
@@ -33,7 +33,7 @@ use Modules\Register\Occupancy\WhoLivesWhere;
  */
 class MyDetailsController extends Controller
 {
-    public function show(Request $request): View
+    public function show(Request $request, Groups $groups): View
     {
         $person = $this->target($request);
         $viewer = $request->user();
@@ -64,7 +64,7 @@ class MyDetailsController extends Controller
             'homeText' => $this->homeText($person),
             // A leaving user sees no group.
             'showGroups' => ! $viewer->isLeavingUser(),
-            'groups' => Group::current()->with('parent')->get()->sortBy(fn (Group $g) => $g->label())->values(),
+            'groups' => $groups->current(),
             'memberOf' => GroupMemberships::relation($person)->pluck('group_id')->all(),
             // A leaving user cannot open the people they looked after, so they are not listed.
             'looksAfter' => $isSelf && ! $viewer->isLeavingUser() ? $person->caredFor() : collect(),

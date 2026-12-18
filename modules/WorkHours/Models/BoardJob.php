@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
-use Modules\Register\Api\Groups;
+use Modules\Groups\Api\Groups;
 use Modules\WorkHours\Board\JobState;
 use Modules\WorkHours\Database\Factories\BoardJobFactory;
 use Modules\WorkHours\Tasks\TaskStatus;

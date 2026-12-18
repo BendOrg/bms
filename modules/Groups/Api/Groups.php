@@ -1,17 +1,18 @@
 <?php
 
-namespace Modules\Register\Api;
+namespace Modules\Groups\Api;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
-use Modules\Register\Models\Group;
-use Modules\Register\Models\GroupMembership;
+use Modules\Groups\Models\Group;
+use Modules\Groups\Models\GroupMembership;
 
 /**
  * What other modules read about Bend's groups: the current groups and their convenors. Group itself stays
  * open to them as the target of a relation (a project belongs to a group) and as what this class hands out;
- * they never query it themselves (#132), and its memberships stay closed to them.
+ * they never query it themselves (#132). A person's memberships are read and set through
+ * Members\GroupMemberships, which the register's contact pages and leavers job use (#365).
  */
 class Groups
 {

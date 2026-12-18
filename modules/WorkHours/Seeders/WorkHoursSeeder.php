@@ -7,8 +7,8 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Contact;
 use Modules\Core\Seeders\PolicySeeding;
+use Modules\Groups\Models\Group;
 use Modules\Register\Models\CarerLink;
-use Modules\Register\Models\Group;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Board\JobState;
 use Modules\WorkHours\Models\BoardJob;
@@ -55,7 +55,7 @@ class WorkHoursSeeder extends Seeder
             $this->childExemptions();
             $adults = $this->adults();
             if ($groups->isEmpty() || $adults->count() < 6) {
-                throw new RuntimeException('Run RegisterSeeder first: the register has no groups or too few adults.');
+                throw new RuntimeException('Run GroupsSeeder and RegisterSeeder first: there are no groups, or the register has too few adults.');
             }
 
             return $adults;

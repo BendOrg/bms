@@ -10,7 +10,7 @@ use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Support\BendDate;
-use Modules\Register\Models\GroupMembership;
+use Modules\Groups\Models\GroupMembership;
 
 /**
  * What the nightly leavers job (register:leavers) did in a period, read from the trail (#325): who became a

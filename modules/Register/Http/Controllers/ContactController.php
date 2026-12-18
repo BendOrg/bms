@@ -23,11 +23,11 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Privacy\RemovalPanel;
 use Modules\Core\Support\BendDate;
-use Modules\Register\Contacts\GroupMemberships;
+use Modules\Groups\Api\Groups;
+use Modules\Groups\Members\GroupMemberships;
 use Modules\Register\Http\Requests\ContactRules;
 use Modules\Register\Http\Requests\WithdrawRequest;
 use Modules\Register\Models\CarerLink;
-use Modules\Register\Models\Group;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Occupancy\Agencies;
@@ -156,7 +156,7 @@ class ContactController extends Controller
             : "{$contact->name} is added. Next: move them into a household from the lot's page, or give them a log-in below.");
     }
 
-    public function edit(Request $request, int $contact, LoginEmailChange $emailChange): View
+    public function edit(Request $request, int $contact, LoginEmailChange $emailChange, Groups $groups): View
     {
         $contact = Contact::current()->findOrFail($contact);
         abort_if($contact->isRemovalWaiting(), 422, Contact::REMOVAL_WAITING);
@@ -179,7 +179,7 @@ class ContactController extends Controller
                 'theirs' => self::THEIR_EMAIL,
                 default => null,
             },
-            'groups' => Group::current()->with('parent')->get()->sortBy(fn (Group $g) => $g->label())->values(),
+            'groups' => $groups->current(),
             'memberOf' => GroupMemberships::relation($contact)->pluck('group_id')->all(),
         ]);
     }

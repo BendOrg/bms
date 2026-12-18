@@ -2,3 +2,4 @@
 # but its file is gone. Add a line only for a ruling recorded in docs/decisions.md: the path, two spaces,
 # the issue. Production never ran these.
 modules/Core/database/migrations/2026_12_16_000100_take_over_older_schema.php  #323
+modules/Register/database/migrations/2026_12_17_160000_add_current_name_key_to_groups.php  #363

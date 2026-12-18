@@ -26,6 +26,7 @@ use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Seeders\PolicySeeding;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Core\Settings\SettingRegistry;
+use Modules\Groups\Seeders\GroupsSeeder;
 use Modules\Register\Seeders\RegisterSeeder;
 use Modules\WorkHours\Seeders\WorkHoursSeeder;
 use Tests\Support\SourceScan;
@@ -197,7 +198,7 @@ it('takes each starter group\'s ticks from the modules, and refuses ticks for an
 });
 
 it('runs the modules\' demo seeders in the order of their layers', function () {
-    expect(app(DemoSeeders::class)->all())->toBe([RegisterSeeder::class, WorkHoursSeeder::class]);
+    expect(app(DemoSeeders::class)->all())->toBe([GroupsSeeder::class, RegisterSeeder::class, WorkHoursSeeder::class]);
 });
 
 it('refuses to seed a policy whose setting has no made-up value', function () {

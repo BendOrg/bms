@@ -12,8 +12,6 @@ use Modules\Core\Seeders\PolicySeeding;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
-use Modules\Register\Models\Group;
-use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Lot;
@@ -25,7 +23,7 @@ use RuntimeException;
 
 /**
  * A made-up register: 12 lots, about 30 contacts, households, current and past
- * occupancies, two groups, agreements and one open final account. It adds 20 made-up resident log-ins and gives them and some of
+ * occupancies, agreements and one open final account. It adds 20 made-up resident log-ins and gives them and some of
  * Core's seeded log-ins a phone and a home, so every starter access group can be tried.
  * It also adds a tenant with no email and an off-site carer, an organisation sharing its contact person's email, two agencies
  * (one managing the co-op's tenancy, one receiving notices for the co-op as owner), and a leaving user.
@@ -212,16 +210,6 @@ class RegisterSeeder extends Seeder
             $infoPack->info_pack_given_on = '2023-02-01';
             $infoPack->save();
         }
-
-        // Groups.
-        $garden = $this->group('focus_group', 'Made-up Gardening');
-        $finance = $this->group('committee', 'Made-up Finance Committee');
-        $this->join($linked[0], $finance, 'convenor');
-        $this->join($linked[1], $finance);
-        $this->join($linked[2], $garden);
-        foreach (array_slice($linked, 3, 5) as $i => $contact) {
-            $this->join($contact, $garden, $i === 0 ? 'convenor' : 'member');
-        }
     }
 
     /** The BMS Application Policy (leaving Bend), the same version CoreSeeder accepts; nothing if it has one already. */
@@ -326,24 +314,5 @@ class RegisterSeeder extends Seeder
         $link->carer_contact_id = $carer->id;
         $link->from = $from;
         $link->save();
-    }
-
-    private function group(string $kind, string $name): Group
-    {
-        $group = new Group;
-        $group->kind = $kind;
-        $group->name = $name;
-        $group->save();
-
-        return $group;
-    }
-
-    private function join(Contact $contact, Group $group, string $role = 'member'): void
-    {
-        $membership = new GroupMembership;
-        $membership->contact_id = $contact->id;
-        $membership->group_id = $group->id;
-        $membership->group_role = $role;
-        $membership->save();
     }
 }

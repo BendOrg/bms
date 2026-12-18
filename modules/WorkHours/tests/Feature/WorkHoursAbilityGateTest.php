@@ -7,7 +7,7 @@ use Modules\Core\Access\Access;
 use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleRegistry;
-use Modules\Register\Models\Group;
+use Modules\Groups\Models\Group;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Mail\TaskAdded;
 use Modules\WorkHours\Models\BoardJob;

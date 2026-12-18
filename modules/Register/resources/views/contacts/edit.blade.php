@@ -24,7 +24,7 @@
             @endif
             {{-- An organisation joins no group; one it is still in shows, so it can be unticked. --}}
             @if (! $contact->isOrganisation() || $memberOf !== [])
-                @include('register::partials.groups-field', ['groups' => $groups, 'memberOf' => $memberOf])
+                @include('groups::partials.groups-field', ['groups' => $groups, 'memberOf' => $memberOf])
             @endif
             <x-help>Changes are kept in the audit trail with the old and new values.</x-help>
             <x-form-actions>

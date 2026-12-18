@@ -6,6 +6,7 @@ use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Models\PolicyVersionSetting;
 use Modules\Core\Seeders\CoreSeeder;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Groups\Seeders\GroupsSeeder;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Seeders\RegisterSeeder;
@@ -23,6 +24,7 @@ beforeEach(function () {
     config(['bms.seed_password' => 'made-up-seed-pass']);
     $this->travelTo(CarbonImmutable::parse('2026-12-05 10:00'));
     $this->seed(CoreSeeder::class);
+    $this->seed(GroupsSeeder::class);
     $this->seed(RegisterSeeder::class);
 });
 

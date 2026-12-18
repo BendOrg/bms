@@ -63,7 +63,7 @@
 
                 @if ($showGroups)
                     <x-section-heading tone="orange">{{ $isSelf ? "Groups you're part of" : 'Groups '.$person->name.' is part of' }}</x-section-heading>
-                    @include('register::partials.groups-field', ['groups' => $groups, 'memberOf' => $memberOf])
+                    @include('groups::partials.groups-field', ['groups' => $groups, 'memberOf' => $memberOf])
                 @endif
 
                 <div><x-button>Save</x-button></div>

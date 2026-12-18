@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', $group->label())
 @section('content')
-    <x-breadcrumb :trail="[['Community groups', route('register.groups.index', [], false)]]">{{ $group->label() }}</x-breadcrumb>
+    <x-breadcrumb :trail="[['Community groups', route('groups.index', [], false)]]">{{ $group->label() }}</x-breadcrumb>
     <x-page-heading>{{ $group->label() }}</x-page-heading>
     <x-help class="mb-4">{{ $group->kindLabel() }}</x-help>
 
@@ -19,12 +19,12 @@
                             <td>@if ($membership->group_role === 'convenor')<x-badge kind="signed">convenor</x-badge>@else member @endif</td>
                             <td>
                                 @if ($membership->group_role === 'convenor')
-                                    <form method="POST" action="{{ route('register.groups.convenors.stand-down', ['communityGroup' => $group->id, 'contact' => $membership->contact_id], false) }}">
+                                    <form method="POST" action="{{ route('groups.convenors.stand-down', ['communityGroup' => $group->id, 'contact' => $membership->contact_id], false) }}">
                                         @csrf
                                         <x-button size="sm" variant="secondary">No longer convenor</x-button>
                                     </form>
                                 @else
-                                    <form method="POST" action="{{ route('register.groups.convenors.store', $group->id, false) }}">
+                                    <form method="POST" action="{{ route('groups.convenors.store', $group->id, false) }}">
                                         @csrf
                                         <input type="hidden" name="contact_id" value="{{ $membership->contact_id }}">
                                         <x-button size="sm" variant="secondary">Make convenor</x-button>
@@ -36,7 +36,7 @@
                 </tbody>
             </x-table>
         @endif
-        <x-form-row as="form" tight method="POST" action="{{ route('register.groups.convenors.store', $group->id, false) }}">
+        <x-form-row as="form" tight method="POST" action="{{ route('groups.convenors.store', $group->id, false) }}">
             @csrf
             {{-- :error="null": The member rows send `contact_id` too: a refused one's error shows at the top of the page (#215). --}}
             <x-field type="select" label="Name someone else as convenor" name="contact_id" required :error="null">
@@ -51,7 +51,7 @@
 
     <x-card tone="teal" class="mb-6 max-w-2xl">
         <x-section-heading>Rename</x-section-heading>
-        <x-form-row as="form" tight method="POST" action="{{ route('register.groups.rename', $group->id, false) }}">
+        <x-form-row as="form" tight method="POST" action="{{ route('groups.rename', $group->id, false) }}">
             @csrf
             @method('PATCH')
             <x-field label="Name" name="name" required maxlength="150" :value="$group->name" />
@@ -65,7 +65,16 @@
             <x-help>Groups within this one are still current ({{ $children->pluck('name')->join(', ') }}). Withdraw them first.</x-help>
         @else
             <x-help class="mb-2">For a group added by mistake, or one that has stopped. Its members and convenors are withdrawn with it; nothing is deleted.</x-help>
-            @include('register::partials.withdraw', ['action' => route('register.groups.withdraw', $group->id, false), 'what' => $group->name])
+            {{-- The register's "Withdraw (a mistake)" control, kept here as Groups sits below the register. --}}
+            <details data-print-closed class="inline-block text-left text-sm print:hidden">
+                <summary class="cursor-pointer text-muted underline">Withdraw (a mistake)</summary>
+                <form method="POST" action="{{ route('groups.withdraw', $group->id, false) }}" class="mt-1 flex flex-wrap items-end gap-1">
+                    @csrf
+                    {{-- :error="null": a refused withdrawal's error shows at the top of the page (#215). --}}
+                    <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for withdrawing {{ $group->name }}" :error="null" :old="false" />
+                    <x-button variant="danger" size="sm">Withdraw</x-button>
+                </form>
+            </details>
         @endif
     </x-card>
 @endsection

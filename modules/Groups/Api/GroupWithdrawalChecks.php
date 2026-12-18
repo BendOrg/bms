@@ -1,15 +1,15 @@
 <?php
 
-namespace Modules\Register\Api;
+namespace Modules\Groups\Api;
 
 use Closure;
-use Modules\Register\Models\Group;
+use Modules\Groups\Models\Group;
 
 /**
  * What other modules hang off a community group, so it is not withdrawn under them (#326). A module adds
  * its check from its service provider (Work hours: its open projects); a check returns why the group cannot
  * be withdrawn, or null. Every check is asked, whether its module is switched on or not: switching a module
- * off leaves its records in place. The register asks under the group's lock, in the order the checks were
+ * off leaves its records in place. Groups asks under the group's lock, in the order the checks were
  * added, and stops at the first reason.
  */
 class GroupWithdrawalChecks

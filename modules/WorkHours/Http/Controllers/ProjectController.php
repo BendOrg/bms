@@ -7,7 +7,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
-use Modules\Register\Api\Groups;
+use Modules\Groups\Api\Groups;
 use Modules\WorkHours\Models\Project;
 
 class ProjectController extends Controller

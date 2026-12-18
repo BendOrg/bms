@@ -11,15 +11,15 @@ use Tests\Support\SourceScan;
 /*
  * Persistent names carry their module's code (#141, CLAUDE.md "Persistent names"). Ability keys, setting
  * keys and tables sit in production rows and in the audit trail, and commands, addresses and route names in
- * the crontab, bookmarks and links, so a later module must not take a word another module needs. Core and
- * Register own the shared nouns (contacts, lots, groups, /me, /register) and carry no prefix but their own.
+ * the crontab, bookmarks and links, so a later module must not take a word another module needs. Core, Groups
+ * and Register own the shared nouns (contacts, lots, groups, /me, /register, /groups) and carry no prefix but their own.
  *
  * The lists below hold today's names that break the rule. They are in production data and are never renamed;
  * a list only shrinks.
  */
 
 /** The modules that own the shared nouns: their tables, abilities, addresses and route names carry no code. */
-const BASE_MODULES = ['Core', 'Register'];
+const BASE_MODULES = ['Core', 'Groups', 'Register'];
 
 /** Ability keys from before the rule, without their module's code. */
 const ABILITY_NAME_EXCEPTIONS = [
@@ -63,7 +63,7 @@ function moduleTables(string $folder): array
     return $tables;
 }
 
-it('gives every module above Core and Register a definition with a short code of its own', function () {
+it('gives every module above the base modules a definition with a short code of its own', function () {
     $definitions = app(ModuleRegistry::class)->all();
     $codes = [];
     foreach (moduleNaming() as $folder => $naming) {
@@ -90,7 +90,7 @@ it('starts every setting key with its module\'s code', function () {
     expect($found)->toBe([], 'A setting key is "<code>.<snake_case_name>", with the code of the module it names.');
 });
 
-it('puts the module\'s code in the ability keys of every module above Core and Register', function () {
+it('puts the module\'s code in the ability keys of every module above the base modules', function () {
     $found = [];
     foreach (moduleNaming() as $folder => $naming) {
         if (in_array($folder, BASE_MODULES, true)) {
@@ -106,7 +106,7 @@ it('puts the module\'s code in the ability keys of every module above Core and R
     SourceScan::expectOnlyKnown($found, ABILITY_NAME_EXCEPTIONS, 'An ability key is "<verb>-<code>-<noun>", such as view-wh-periods');
 });
 
-it('starts every table of a module above Core and Register with its code, and no other module uses that prefix', function () {
+it('starts every table of a module above the base modules with its code, and no other module uses that prefix', function () {
     $naming = moduleNaming();
     $found = [];
     foreach ($naming as $folder => $own) {
@@ -141,7 +141,7 @@ it('starts every module command with its code, or bms: for Core', function () {
     expect($found)->toBe([], 'A command is "<code>:<name>"; Core\'s site-wide commands may use "bms:".');
 });
 
-it('keeps every page of a module above Core and Register under its own path, and names its routes with its code', function () {
+it('keeps every page of a module above the base modules under its own path, and names its routes with its code', function () {
     $naming = moduleNaming();
     $found = [];
     foreach (Route::getRoutes() as $route) {
@@ -162,7 +162,7 @@ it('keeps every page of a module above Core and Register under its own path, and
     SourceScan::expectOnlyKnown($found, URL_EXCEPTIONS, 'A module\'s pages sit under /<kebab-name>/ and its route names start "<code>."');
 });
 
-it('names every route, Core\'s and Register\'s with their own code too, so views and redirects use route() (#223)', function () {
+it('names every route, the base modules\' with their own code too, so views and redirects use route() (#223)', function () {
     $naming = moduleNaming();
     $found = [];
     foreach (Route::getRoutes() as $route) {
