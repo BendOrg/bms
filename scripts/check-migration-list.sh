@@ -5,7 +5,9 @@
 # migration to be listed, this keeps the list of frozen migrations complete.
 # The one exception is a migration a ruling changed in place, listed in
 # tests/Support/rebaselined-migrations.txt (#363): its line may carry a new hash,
-# or sit in name order rather than at the end, so it is left out of the comparison.
+# or sit in name order rather than at the end, but only in the pull request that
+# adds it to that file. A path the base ref's copy lists already is compared like
+# any other, so once merged the migration is frozen again (#364).
 # Usage: scripts/check-migration-list.sh <base-ref>   (CI passes the pull request's base)
 set -euo pipefail
 
@@ -21,13 +23,26 @@ if ! before=$(git show "$1:$list" 2>/dev/null); then
   exit 0
 fi
 
-# The list without the lines of the rebaselined migrations ("<sha256>  <path>", the path listed there).
+# The paths a rebaselined-migrations.txt lists, one per line (comments and blank lines left out).
+rebaselined_paths() {
+  awk '$0 !~ /^#/ && NF > 0 { print $1 }'
+}
+
+# The rebaselined migrations this change adds: listed at HEAD but not in the base ref's copy.
+skip=""
+if [ -f "$rebaselined" ]; then
+  already=$(git show "$1:$rebaselined" 2>/dev/null | rebaselined_paths || true)
+  # Through the environment: an awk -v value may not hold a newline on every awk.
+  skip=$(rebaselined_paths <"$rebaselined" | ALREADY="$already" awk '
+    BEGIN { n = split(ENVIRON["ALREADY"], a, "\n"); for (i = 1; i <= n; i++) seen[a[i]] = 1 }
+    !($1 in seen)')
+fi
+
+# The list without the lines of those migrations ("<sha256>  <path>", the path skipped).
 without_rebaselined() {
-  if [ -f "$rebaselined" ]; then
-    awk 'NR == FNR { if ($0 !~ /^#/ && NF > 0) skip[$1] = 1; next } !($2 in skip)' "$rebaselined" -
-  else
-    cat
-  fi
+  SKIP="$skip" awk '
+    BEGIN { n = split(ENVIRON["SKIP"], s, "\n"); for (i = 1; i <= n; i++) if (s[i] != "") drop[s[i]] = 1 }
+    !($2 in drop)'
 }
 
 before=$(printf '%s\n' "$before" | without_rebaselined)

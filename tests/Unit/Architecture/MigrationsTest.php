@@ -43,8 +43,10 @@ function mtRetiredMigrations(): array
 }
 
 /**
- * Released migrations a ruling changed in place (#363): their lines in released-migrations.sha256 may carry a new
- * hash, or sit in name order rather than at the end (scripts/check-migration-list.sh). Nothing else is relaxed.
+ * Released migrations a ruling changed in place (#363): in the pull request that lists one here, its line in
+ * released-migrations.sha256 may carry a new hash, or sit in name order rather than at the end
+ * (scripts/check-migration-list.sh compares with the base's copy, so the exception ends with that pull request,
+ * #364). Nothing else is relaxed: the hash check below applies to them as to every released migration.
  *
  * @return array<string, string> path => issue
  */
@@ -184,7 +186,7 @@ it('creates a table before any migration points a foreign key at it', function (
     expect($wrong)->toBe([], 'A foreign key must sort after the migration that creates its table, by timestamp, not by name.');
 });
 
-it('creates the groups tables in the Groups module, before the register and work hours point at them', function () {
+it('creates the groups tables only in the Groups module\'s baseline (#364)', function () {
     $creators = [];
     foreach (array_keys(mtAllMigrations()) as $path) {
         if (preg_match_all("/Schema::create\\(\\s*'(groups|group_memberships|group_roles)'/", (string) file_get_contents(dirname(__DIR__, 3).'/'.$path), $m)) {
@@ -196,7 +198,7 @@ it('creates the groups tables in the Groups module, before the register and work
     expect($creators)->toBe([
         'groups' => ['modules/Groups/database/migrations/2026_12_16_000160_create_groups_tables.php'],
         'group_memberships' => ['modules/Groups/database/migrations/2026_12_16_000160_create_groups_tables.php'],
-        'group_roles' => ['modules/Groups/database/migrations/2026_12_18_135819_date_group_memberships_and_add_roles.php'],
+        'group_roles' => ['modules/Groups/database/migrations/2026_12_16_000160_create_groups_tables.php'],
     ]);
 });
 

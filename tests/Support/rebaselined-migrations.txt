@@ -1,7 +1,8 @@
 # Released migrations changed in place by a ruling, never by choice: allowed only while no production
-# database has run them, as staging is rebuilt from the seeders. Each line here may have its hash changed in
-# released-migrations.sha256, or be listed there in name order rather than at its end. Add a line only for a
-# ruling recorded in docs/decisions.md: the path, two spaces, the issue.
+# database has run them, as staging is rebuilt from the seeders. In the pull request that adds its line here, a
+# migration's line in released-migrations.sha256 may have its hash changed, or be listed in name order rather
+# than at its end; once merged it is frozen again (scripts/check-migration-list.sh compares with the base's copy
+# of this file). Add a line only for a ruling recorded in docs/decisions.md: the path, two spaces, the issue.
 modules/Groups/database/migrations/2026_12_16_000160_create_groups_tables.php  #363
 modules/Register/database/migrations/2026_12_16_000200_create_register_tables.php  #363
 modules/Register/database/migrations/2026_12_17_075202_add_foreign_keys_to_register_tables.php  #363

@@ -211,6 +211,10 @@ jobs:
       - name: Test the smoke test
         run: bash scripts/test-smoke-test.sh
 
+      # The check that the list of frozen migrations only grows, and that a rebaselined one is frozen again once merged (#364).
+      - name: Test the released-migrations check
+        run: bash scripts/test-check-migration-list.sh
+
       # In parallel: each process gets its own database (testing_test_1, ...). The job's own
       # MariaDB container lets root create them; staging and production are never involved (#294).
       - name: Run tests
