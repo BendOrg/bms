@@ -21,8 +21,9 @@ use Tests\Support\SourceScan;
 /** Each module and the modules it may use. A new module must be added here before its code passes. */
 const MODULE_LAYERS = [
     'Core' => [],
-    'Register' => ['Core'],
-    'WorkHours' => ['Core', 'Register'],
+    'Groups' => ['Core'],
+    'Register' => ['Core', 'Groups'],
+    'WorkHours' => ['Core', 'Groups', 'Register'],
 ];
 
 /**
@@ -34,16 +35,24 @@ const LAYER_EXCEPTIONS = [];
 const HTTP_EXCEPTIONS = [];
 
 /**
- * Register's classes another module may name outside Modules\Register\Api: Group alone, as the target of a relation (a
- * project belongs to a group) and as what Groups hands out; it is never queried outside Register (see the test on
- * Group:: below). Everything else is read through Modules\Register\Api (RegisterReader, Groups and the checks other
- * modules add to), so Register's rules are stated once (#132). Seeders and factories build made-up data across
- * modules and are left out.
+ * Other modules read Register through Modules\Register\Api alone (RegisterReader, the checks other modules add to and
+ * its events), so Register's rules are stated once (#132). Seeders and factories build made-up data across modules and
+ * are left out. Other modules' uses of Register outside its Api today, as "file -> class":
  */
-const REGISTER_OPEN = ['Modules\Register\Models\Group'];
-
-/** Other modules' uses of Register outside its Api today, as "file -> class". */
 const REGISTER_EXCEPTIONS = [];
+
+/**
+ * Groups' classes another module may name outside Modules\Groups\Api (#365): Group, as the target of a relation (a
+ * project belongs to a group) and as what Groups hands out, never queried outside Groups (see the test on Group::
+ * below); Members\GroupMemberships, a person's memberships and their sync, which the register's contact pages and
+ * leavers job use; and GroupMembership, what that relation hands out (the leavers report names the groups a leaver
+ * left). Everything else is read through Modules\Groups\Api (Groups and the checks other modules add to), so Groups'
+ * rules are stated once (#132). Seeders and factories are left out, as for Register.
+ */
+const GROUPS_OPEN = ['Modules\Groups\Models\Group', 'Modules\Groups\Models\GroupMembership', 'Modules\Groups\Members\GroupMemberships'];
+
+/** Other modules' uses of Groups outside its Api and GROUPS_OPEN today, as "file -> class". */
+const GROUPS_EXCEPTIONS = [];
 
 /** @return list<array{file: string, module: string, line: int, name: string, target: string}> */
 function layersCrossModuleNames(): array
@@ -179,7 +188,7 @@ it('reads class names in strings and grouped imports as uses (#339)', function (
     file_put_contents(SourceScan::root().'/'.$file, <<<'PHP'
         <?php
         use Modules\{WorkHours\Models\Entry, Core\Models\Contact as C};
-        use Modules\Register\{Api\Groups, Models\Group};
+        use Modules\Groups\{Api\Groups, Models\Group};
         $x = app('Modules\WorkHours\Tasks\TaskNotifier');
         $y = "Modules\\WorkHours\\Board\\BoardJobs";
         $z = route('wh.periods.show');
@@ -187,7 +196,7 @@ it('reads class names in strings and grouped imports as uses (#339)', function (
     try {
         expect(array_column(SourceScan::moduleNames($file), 'name'))->toBe([
             'Modules\WorkHours\Models\Entry', 'Modules\Core\Models\Contact',
-            'Modules\Register\Api\Groups', 'Modules\Register\Models\Group',
+            'Modules\Groups\Api\Groups', 'Modules\Groups\Models\Group',
             'Modules\WorkHours\Tasks\TaskNotifier', 'Modules\WorkHours\Board\BoardJobs',
         ])->and(layersModuleNamedBy('wh.periods.show'))->toBe('WorkHours')
             ->and(layersModuleNamedBy('workhours::register.role-help'))->toBe('WorkHours')
@@ -228,7 +237,6 @@ it('reads Register through its Api, not its models or services', function () {
     $found = [];
     foreach (layersCrossModuleNames() as $use) {
         if (str_starts_with($use['name'], 'Modules\\Register\\') && ! str_starts_with($use['name'], 'Modules\\Register\\Api\\')
-            && ! in_array($use['name'], REGISTER_OPEN, true)
             && ! str_contains($use['file'], '/Seeders/') && ! str_contains($use['file'], '/database/factories/')) {
             $found[] = "{$use['file']} -> {$use['name']}";
         }
@@ -237,11 +245,24 @@ it('reads Register through its Api, not its models or services', function () {
     SourceScan::expectOnlyKnown($found, REGISTER_EXCEPTIONS, 'Read Register through Modules\\Register\\Api');
 });
 
-it('never queries Register\'s groups outside Register, nor restates which group is current', function () {
+it('reads Groups through its Api, not its models or services (#365)', function () {
+    $found = [];
+    foreach (layersCrossModuleNames() as $use) {
+        if (str_starts_with($use['name'], 'Modules\\Groups\\') && ! str_starts_with($use['name'], 'Modules\\Groups\\Api\\')
+            && ! in_array($use['name'], GROUPS_OPEN, true)
+            && ! str_contains($use['file'], '/Seeders/') && ! str_contains($use['file'], '/database/factories/')) {
+            $found[] = "{$use['file']} -> {$use['name']}";
+        }
+    }
+
+    SourceScan::expectOnlyKnown($found, GROUPS_EXCEPTIONS, 'Read Groups through Modules\\Groups\\Api');
+});
+
+it('never queries the groups outside Groups, nor restates which group is current', function () {
     // Group is open as a relation target and as what Groups hands out; finding, locking and "current" are Groups' (#132).
     $found = [];
     foreach (SourceScan::moduleCode() as $file) {
-        if (in_array(SourceScan::module($file), ['Core', 'Register'], true) || str_contains($file, '/Seeders/') || str_contains($file, '/database/factories/')) {
+        if (in_array(SourceScan::module($file), ['Core', 'Groups'], true) || str_contains($file, '/Seeders/') || str_contains($file, '/database/factories/')) {
             continue;
         }
         $found = [...$found,
@@ -250,7 +271,7 @@ it('never queries Register\'s groups outside Register, nor restates which group 
         ];
     }
 
-    expect($found)->toBe([], 'Use Modules\\Register\\Api\\Groups: find(), lock(), current() and onlyCurrent().');
+    expect($found)->toBe([], 'Use Modules\\Groups\\Api\\Groups: find(), lock(), current() and onlyCurrent().');
 });
 
 it('never uses test code from production code', function () {
@@ -340,6 +361,14 @@ arch('Core never uses Work hours')
 arch('Core never uses Register')
     ->expect('Modules\Core')
     ->not->toUse('Modules\Register');
+
+arch('Core never uses Groups')
+    ->expect('Modules\Core')
+    ->not->toUse('Modules\Groups');
+
+arch('Groups never uses Register or Work hours')
+    ->expect('Modules\Groups')
+    ->not->toUse(['Modules\Register', 'Modules\WorkHours']);
 
 arch('Register never uses Work hours')
     ->expect('Modules\Register')

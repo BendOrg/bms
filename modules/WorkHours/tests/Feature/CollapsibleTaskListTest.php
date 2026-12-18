@@ -1,7 +1,7 @@
 <?php
 
 use Modules\Core\Models\Contact;
-use Modules\Register\Models\Group;
+use Modules\Groups\Models\Group;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 

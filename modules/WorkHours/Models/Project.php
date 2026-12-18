@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
-use Modules\Register\Models\Group;
+use Modules\Groups\Models\Group;
 use Modules\WorkHours\Database\Factories\ProjectFactory;
 use Modules\WorkHours\WorkHoursServiceProvider;
 
@@ -39,6 +39,7 @@ class Project extends Model
         ];
     }
 
+    /** @return BelongsTo<Group, $this> */
     public function group(): BelongsTo
     {
         return $this->belongsTo(Group::class);

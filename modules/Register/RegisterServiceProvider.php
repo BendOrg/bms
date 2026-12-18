@@ -4,7 +4,6 @@ namespace Modules\Register;
 
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Str;
 use Modules\Core\Access\AbilityDefinition;
@@ -14,7 +13,6 @@ use Modules\Core\Access\StarterGroups;
 use Modules\Core\Console\NightlyJobs;
 use Modules\Core\Contacts\CarerLinks;
 use Modules\Core\CoreServiceProvider;
-use Modules\Core\Events\ContactWithdrawn;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleServiceProvider;
@@ -24,11 +22,8 @@ use Modules\Core\Pages\PersonPages;
 use Modules\Core\Privacy\PersonalData;
 use Modules\Core\Settings\SettingDefinition;
 use Modules\Register\Access\RegisterAbilities;
-use Modules\Register\Api\GroupWithdrawalChecks;
 use Modules\Register\Api\MoveInChecks;
 use Modules\Register\Console\Leavers;
-use Modules\Register\Contacts\GroupMemberships;
-use Modules\Register\Contacts\LeaveGroupsOnWithdrawal;
 use Modules\Register\Contacts\RegisterCarerLinks;
 use Modules\Register\Database\Factories\CarerStates;
 use Modules\Register\Http\Middleware\WelcomeFirst;
@@ -61,7 +56,6 @@ class RegisterServiceProvider extends ModuleServiceProvider
         $this->app->singleton(CarerLinks::class, RegisterCarerLinks::class);
         // What other modules need before someone moves in; they add their checks in their providers.
         $this->app->singleton(MoveInChecks::class);
-        $this->app->singleton(GroupWithdrawalChecks::class);
     }
 
     protected function abilities(AbilityRegistry $abilities): void
@@ -79,7 +73,6 @@ class RegisterServiceProvider extends ModuleServiceProvider
             'manage-own-tenancies' => [StarterGroups::RESIDENTS],
             'record-own-move-out' => [StarterGroups::RESIDENTS],
             'edit-register' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
-            'manage-groups' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
             'record-signatures' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
             'view-contacts' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::ADMIN, StarterGroups::AUDITORS],
             'add-contacts' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
@@ -174,10 +167,7 @@ class RegisterServiceProvider extends ModuleServiceProvider
 
     protected function bootModule(): void
     {
-        // What Register adds to Core's contact: its group memberships, and the factory's carer states.
-        Contact::resolveRelationUsing('memberships', GroupMemberships::relation(...));
-        // A contact withdrawn in Core leaves Bend's groups (domain events: docs/current-state.md).
-        Event::listen(ContactWithdrawn::class, LeaveGroupsOnWithdrawal::class);
+        // What Register adds to Core's contact: the factory's carer states.
         // The factories are development-only (autoload-dev); a release has neither them nor ContactFactory (#240).
         if (class_exists(CarerStates::class)) {
             CarerStates::register();

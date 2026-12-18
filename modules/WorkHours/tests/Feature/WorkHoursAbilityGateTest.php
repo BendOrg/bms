@@ -7,7 +7,7 @@ use Modules\Core\Access\Access;
 use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleRegistry;
-use Modules\Register\Models\Group;
+use Modules\Groups\Models\Group;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Mail\TaskAdded;
 use Modules\WorkHours\Models\BoardJob;
@@ -15,6 +15,7 @@ use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Tests\Support\PolicyFixture;
+use Tests\Support\WorkHoursRulesFixture;
 
 // Core's access rules applied to Work hours' abilities and records (#142: moved from Core's AbilityGateTest and LoginKindTest).
 
@@ -60,6 +61,7 @@ it('takes every ability away from someone the leavers job makes a leaving user',
 
 it('emails task reviews to holders of receive-task-review-emails only', function () {
     Mail::fake();
+    WorkHoursRulesFixture::save();
     $admin = Contact::factory()->inGroup('admin-team')->create();
     $finance = Contact::factory()->inGroup('finance-team')->create();
     $systemAdmin = Contact::factory()->systemAdmin()->create();

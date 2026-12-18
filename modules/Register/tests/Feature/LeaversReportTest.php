@@ -4,8 +4,8 @@ use Carbon\CarbonImmutable;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
-use Modules\Register\Models\Group;
-use Modules\Register\Models\GroupMembership;
+use Modules\Groups\Models\Group;
+use Modules\Groups\Models\GroupMembership;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Reports\LeaversReport;
 use Tests\Support\PolicyFixture;
@@ -29,7 +29,7 @@ function lrLeaver(string $first = 'Lena', string $last = 'Leaver'): Contact
 {
     $leaver = Contact::factory()->inGroup('convenors')->create(['first_name' => $first, 'last_name' => $last]);
     Occupancy::factory()->create(['contact_id' => $leaver->id, 'role' => 'tenant', 'moved_in' => '2020-01-01', 'moved_out' => '2027-02-15']);
-    GroupMembership::forceCreate(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create(['name' => 'Made-up Garden'])->id]);
+    GroupMembership::factory()->create(['contact_id' => $leaver->id, 'group_id' => Group::factory()->create(['name' => 'Made-up Garden'])->id, 'from_date' => '2020-01-01']);
 
     return $leaver;
 }

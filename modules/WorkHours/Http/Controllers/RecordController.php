@@ -11,8 +11,8 @@ use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Pages\Format;
 use Modules\Core\Settings\PolicySettings;
-use Modules\Register\Api\Groups;
-use Modules\Register\Models\Group;
+use Modules\Groups\Api\Groups;
+use Modules\Groups\Models\Group;
 use Modules\WorkHours\Entries\CarryOver;
 use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Entries\RecordingWindow;
@@ -47,7 +47,7 @@ class RecordController extends Controller
             ? array_values(array_filter($carryOver->choices($thisPeriod), fn ($choice) => $choice->start >= $window->earliest($today)))
             : [];
 
-        $groups = $groups->current();
+        $groups = $groups->currentInTreeOrder();
         $projects = ProjectLists::open($groups);
 
         $everyone = $forOthers

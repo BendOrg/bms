@@ -127,6 +127,15 @@ it('links the final accounts tile only for those who may see the list', function
     $this->get('/register')->assertSee('href="/register/final-accounts"', false);
 });
 
+it('shows the way in to the community groups only to those who may manage them (#365)', function () {
+    overviewUser('finance-team');
+    $this->get('/register')->assertSee('href="/groups"', false);
+
+    // The Auditors read the tree from the menu, but have no button to manage it here.
+    overviewUser('auditors');
+    $this->get('/register')->assertDontSee('Community groups');
+});
+
 it('lets the auditor and the convenor look, with no edit buttons', function (string $level) {
     overviewUser($level);
     overviewLot('1', 'Visible');

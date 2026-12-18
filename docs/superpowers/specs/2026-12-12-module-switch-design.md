@@ -24,7 +24,7 @@ The general meeting's decision is not recorded in BMS. The switch is part of how
 
 - No dates in the future and no "off from the end of the period". A switch takes effect when it is made.
 - No partial states such as "history readable but nothing new". Off means fully hidden.
-- Core and Register can never be switched off; every other module stands on them.
+- Core, Groups and Register can never be switched off; every other module stands on them (Groups since #365).
 - It is not a failure that records stay in the database while a module is off. It is a failure if anything of an off module can still be reached through a URL, a menu, an email or a nightly job.
 
 ## Approaches we considered
@@ -50,7 +50,7 @@ Every optional module registers itself once, in its service provider, with a `Mo
 - the names of its abilities (`view-wh-periods`, …), so the switch can refuse them;
 - its policy settings, through the module field of their `SettingDefinition` (see below).
 
-Core and Register are listed on the Modules page as always on, but they do not register a switch.
+Core, Groups and Register are listed on the Modules page as always on, but they do not register a switch.
 
 ### How a switch is kept
 
@@ -78,6 +78,7 @@ The page sits under Admin, at `/modules`. Everyone who can see Policy settings c
 ```
 Modules
 Core            always on   Log-ins, access levels, settings, audit trail
+Groups          always on   Focus groups, teams and committees, and their members
 Register        always on   Lots, households, contacts
 Work hours      ● On        Recording, hours owed, reports, job board
                 [Switch off…]

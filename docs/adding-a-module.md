@@ -1,6 +1,6 @@
 # Adding a module
 
-BMS will grow from three modules (Core, Register, Work hours) to about a dozen: electricity, budgets, debtors and the rest. Each new one has to plug into the same places the existing ones use: the menu, the access groups, the policies, the register's pages, the nightly jobs, the demo data. This page lists those places in the order you will meet them, so a new module needs no edit to a shared file beyond the ones named here, and none of them gets forgotten.
+BMS will grow from four modules (Core, Groups, Register, Work hours) to about a dozen: electricity, budgets, debtors and the rest. Each new one has to plug into the same places the existing ones use: the menu, the access groups, the policies, the register's pages, the nightly jobs, the demo data. This page lists those places in the order you will meet them, so a new module needs no edit to a shared file beyond the ones named here, and none of them gets forgotten.
 
 Read `CLAUDE.md` first, especially the rules every module follows, the code layout and the persistent names. `docs/current-state.md`, "How the modules meet", describes each registry in more detail.
 

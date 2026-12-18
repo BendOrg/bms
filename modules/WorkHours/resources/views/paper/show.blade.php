@@ -63,16 +63,16 @@
                     <x-field type="number" name="hours" label="Hours" required min="0.01" max="{{ $maxHours }}" step="0.01" />
                     <x-field type="select" name="task_id" label="Task" required wrapper="min-w-0 flex-1" full class="min-w-0 max-w-full">
                         <option value="">Pick a task</option>
-                        @foreach ($groups as $group)
-                            @foreach ($projects->get($group->id) as $project)
-                                @if ($project->tasks->isNotEmpty())
-                                    <optgroup label="{{ $group->label() }}: {{ $project->name }}">
+                        @foreach ($groups->reject(fn ($shown) => $shown->isCommittee()) as $group)
+                            @if ($projects->get($group->id, collect())->contains(fn ($project) => $project->tasks->isNotEmpty()))
+                                <optgroup label="{{ $group->label() }}">
+                                    @foreach ($projects->get($group->id, collect()) as $project)
                                         @foreach ($project->tasks as $task)
-                                            <option value="{{ $task->id }}" @selected((string) old('task_id') === (string) $task->id)>T{{ $task->id }} {{ $task->name }}</option>
+                                            <option value="{{ $task->id }}" @selected((string) old('task_id') === (string) $task->id)>T{{ $task->id }} {{ $group->label() }} › {{ $project->name }} › {{ $task->name }}</option>
                                         @endforeach
-                                    </optgroup>
-                                @endif
-                            @endforeach
+                                    @endforeach
+                                </optgroup>
+                            @endif
                         @endforeach
                         <option value="new" @selected(old('task_id') === 'new')>Something not on the list</option>
                     </x-field>
@@ -83,9 +83,9 @@
                     <x-form-row>
                         <x-field type="select" name="project_id" label="Project" needed="for a new task" wrapper="min-w-0" class="min-w-0 max-w-full">
                             <option value="">Pick a project</option>
-                            @foreach ($groups as $group)
+                            @foreach ($groups->reject(fn ($shown) => $shown->isCommittee()) as $group)
                                 <optgroup label="{{ $group->label() }}">
-                                    @foreach ($projects->get($group->id) as $project)
+                                    @foreach ($projects->get($group->id, collect()) as $project)
                                         <option value="{{ $project->id }}" @selected((string) old('project_id') === (string) $project->id)>{{ $project->name }}</option>
                                     @endforeach
                                 </optgroup>

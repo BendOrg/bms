@@ -7,7 +7,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
-use Modules\Register\Api\Groups;
+use Modules\Groups\Api\Groups;
 use Modules\WorkHours\Models\Project;
 
 class ProjectController extends Controller
@@ -19,6 +19,9 @@ class ProjectController extends Controller
         $group = $this->groups->find($request->integer('group_id'));
         if ($group === null) {
             throw ValidationException::withMessages(['group_id' => 'Pick one of the groups.']);
+        }
+        if ($group->isCommittee()) {
+            throw ValidationException::withMessages(['group_id' => 'The committee holds no projects. Pick one of its teams.']);
         }
         Gate::authorize('manage-group-tasks', $group);
 

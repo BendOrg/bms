@@ -10,18 +10,17 @@ use Modules\Core\Privacy\ContactReference;
 use Modules\Core\Support\BendDate;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\FinalAccount;
-use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Occupancy\Agencies;
 use Modules\Register\RegisterServiceProvider;
 
-/** What the register holds about a person: where they live, what they own, whom they care for, which groups they convene. */
+/** What the register holds about a person: where they live, what they own, whom they care for. */
 class RegisterPersonalData extends BasePersonalData
 {
     /** Tables that record who withdrew a row. */
     private const WITHDRAWABLE = [
-        'groups', 'group_memberships', 'lots', 'lot_owners', 'households', 'occupancies',
+        'lots', 'lot_owners', 'households', 'occupancies',
         'electricity_agreements', 'final_accounts', 'carer_links', 'household_agents', 'policy_signatures',
     ];
 
@@ -33,7 +32,6 @@ class RegisterPersonalData extends BasePersonalData
     public function references(): array
     {
         $references = [
-            new ContactReference('group_memberships', 'contact_id', ContactReference::KEPT),
             new ContactReference('lot_owners', 'contact_id', ContactReference::KEPT),
             new ContactReference('lot_owners', 'agent_contact_id', ContactReference::KEPT),
             new ContactReference('household_agents', 'agent_contact_id', ContactReference::KEPT),
@@ -81,11 +79,6 @@ class RegisterPersonalData extends BasePersonalData
         $cared = CarerLink::current()->where('carer_contact_id', $c->id)->with('contact')->get();
         foreach ($cared as $link) {
             $blockers[] = new Blocker('carer', 'Carer for '.$link->contact->name, 'Hand the care on, or end the link');
-        }
-
-        $convened = GroupMembership::current()->where('contact_id', $c->id)->where('group_role', 'convenor')->with('group')->get();
-        foreach ($convened as $membership) {
-            $blockers[] = new Blocker('convenor', 'Convenor of '.$membership->group->label(), 'Choose another convenor, or stand them down', route('register.groups.show', $membership->group_id, false));
         }
 
         // An agency acting for an owner or a household today, or from a later date, is replaced there first.

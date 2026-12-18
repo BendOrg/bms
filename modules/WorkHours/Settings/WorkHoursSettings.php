@@ -89,6 +89,9 @@ final class WorkHoursSettings
             new SettingDefinition('wh.billing_on', $m, 'Bills for hours not worked are switched on', 'yesno',
                 policy: 'work-contributions',
                 help: 'yes: the overview shows amounts and the shortfall list is there to enter bills in MYOB. no: hours are still counted, but no amounts or shortfall list are shown.'),
+            new SettingDefinition('wh.member_tasks_approved', $m, 'Tasks added by group members are approved as added', 'yesno',
+                policy: 'work-contributions',
+                help: 'yes: a task added by a member of the group is approved as it is added. no: only a task added by one of the group\'s convenors is; a member\'s task waits for another member to approve it. Hours count from the start either way.'),
         ];
     }
 

@@ -3,8 +3,6 @@
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
-use Modules\Register\Models\Group;
-use Modules\Register\Models\GroupMembership;
 
 it('writes one audit entry when a contact is created', function () {
     $person = Contact::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Neighbour']);
@@ -36,19 +34,4 @@ it('links a contact to a carer', function () {
     expect($child->carers()->pluck('id')->all())->toBe([$carer->id])
         ->and($carer->caredFor()->pluck('id')->all())->toBe([$child->id])
         ->and($child->login)->toBe(LoginKind::None);
-});
-
-it('lists only current memberships and labels groups with their parent', function () {
-    $parent = Group::factory()->create(['kind' => 'focus_group', 'name' => 'Gardens']);
-    $child = Group::factory()->create(['kind' => 'team', 'name' => 'Compost', 'parent_id' => $parent->id]);
-    $person = Contact::factory()->create();
-
-    $kept = GroupMembership::forceCreate(['contact_id' => $person->id, 'group_id' => $parent->id]);
-    $left = GroupMembership::forceCreate(['contact_id' => $person->id, 'group_id' => $child->id, 'group_role' => 'convenor']);
-    $left->withdraw('Left the group');
-
-    expect($child->label())->toBe('Gardens › Compost')
-        ->and($parent->label())->toBe('Gardens')
-        ->and($kept->fresh()->group_role)->toBe('member')
-        ->and($person->memberships->pluck('id')->all())->toBe([$kept->id]);
 });

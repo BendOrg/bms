@@ -8,8 +8,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
-use Modules\Register\Api\Groups;
-use Modules\Register\Models\Group;
+use Modules\Groups\Api\Groups;
+use Modules\Groups\Models\Group;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Tasks\AddTask;
@@ -25,7 +25,7 @@ class TaskListController extends Controller
     {
         $user = $request->user();
 
-        $groups = $this->groups->current();
+        $groups = $this->groups->currentInTreeOrder();
         $managed = $groups->filter(fn (Group $group) => Gate::forUser($user)->allows('manage-group-tasks', $group))->values();
 
         $projects = ProjectLists::open($groups);
@@ -48,6 +48,8 @@ class TaskListController extends Controller
             'groups' => $groups->filter(fn (Group $group) => $projects->has($group->id) || $managed->contains('id', $group->id))->values(),
             'projects' => $projects,
             'managed' => $managed,
+            // A project hangs off a focus group or a team, never the committee itself (#371): ProjectController refuses it.
+            'projectGroups' => $managed->reject(fn (Group $group) => $group->isCommittee())->values(),
             'managedIds' => $managed->pluck('id'),
             'unapproved' => $unapproved,
             'canAdd' => $user->withdrawn_at === null && Gate::forUser($user)->allows('add-task'),

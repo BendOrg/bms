@@ -7,16 +7,17 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 
 /**
- * Lists a new task at once. A task added by someone who may manage the group is
- * approved as it is added; anyone else's goes to the convenors by email.
+ * Lists a new task at once. Whether it is approved as it is added is ApprovesOnAdd's
+ * call (the policy decides for a member); a task left waiting goes to the group's convenors by email.
  */
 class AddTask
 {
-    public function __construct(private readonly TaskNotifier $notifier) {}
+    public function __construct(private readonly TaskNotifier $notifier, private readonly ApprovesOnAdd $approves) {}
 
     public function handle(Contact $by, Project $project, string $name, ?string $scope): Task
     {
@@ -35,7 +36,7 @@ class AddTask
             throw ValidationException::withMessages(['name' => 'This project is finished, so it takes no new tasks.']);
         }
 
-        $approve = Gate::forUser($by)->allows('manage-group-tasks', $project->group);
+        $approve = $this->approves->check($by, $project->group, BendDate::today());
 
         $task = DB::transaction(function () use ($by, $project, $name, $scope, $approve) {
             $task = new Task;

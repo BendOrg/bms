@@ -6,7 +6,6 @@ use Modules\Core\Models\Contact;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\ElectricityAgreement;
 use Modules\Register\Models\FinalAccount;
-use Modules\Register\Models\Group;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\HouseholdAgent;
 use Modules\Register\Models\Lot;
@@ -32,7 +31,6 @@ final class SweepRecords implements SweepFixtures
         $signature = PolicySignature::factory()->create(['household_id' => $household->id]);
 
         return [
-            'communityGroup' => Group::factory()->create()->id,
             'link' => CarerLink::factory()->create()->id,
             'change' => OwnerChange::record(Lot::query()->findOrFail($owner->lot_id), Contact::factory()->create(), 'moved_in')->id,
             'finalAccount' => $final->id,

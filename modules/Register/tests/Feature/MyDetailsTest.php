@@ -7,9 +7,9 @@ use Modules\Core\Mail\ConfirmLoginEmail;
 use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
+use Modules\Groups\Models\Group;
+use Modules\Groups\Models\GroupMembership;
 use Modules\Register\Models\FinalAccount;
-use Modules\Register\Models\Group;
-use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
@@ -31,7 +31,7 @@ it('sends a first-time visitor to the welcome, once', function () {
     $this->get('/me')->assertOk()->assertSee('Welcome to the new BMS!');
     $this->get('/register')->assertRedirect('/me');
 
-    $this->post('/me/confirm', ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => $user->email, 'groups_sent' => 1])->assertRedirect('/');
+    $this->post('/me/confirm', ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => $user->email])->assertRedirect('/');
 
     expect($me->fresh()->details_confirmed_at)->not->toBeNull();
     $this->get('/')->assertOk();
@@ -56,7 +56,7 @@ it('lets a user log out before confirming', function () {
 it('saves a changed phone with an audit entry and confirms on the welcome', function () {
     [$user, $me] = mdMyResident(person: ['phone' => '0400 000 000']);
 
-    $this->actingAs($user)->post('/me/confirm', ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => $user->email, 'phone' => '0400 111 222', 'groups_sent' => 1])
+    $this->actingAs($user)->post('/me/confirm', ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => $user->email, 'phone' => '0400 111 222'])
         ->assertSessionHasNoErrors();
 
     expect($me->fresh()->phone)->toBe('0400 111 222');
@@ -68,32 +68,30 @@ it('edits own details any time', function () {
     [$user, $me] = mdMyResident(person: ['details_confirmed_at' => now(), 'phone' => '0400 000 000']);
 
     $this->actingAs($user)->patch('/me', [
-        'email' => $user->email, 'phone' => '0400 333 444', 'address' => '1 Example Street', 'groups_sent' => 1,
+        'email' => $user->email, 'phone' => '0400 333 444', 'address' => '1 Example Street',
     ])->assertRedirect('/me');
 
     $me->refresh();
     expect($me->phone)->toBe('0400 333 444')->and($me->address)->toBe('1 Example Street');
 });
 
-it('ticks and unticks groups, withdrawing a left membership', function () {
+it('asks, waits and leaves from the groups on My details, and ignores ticks a form still sends', function () {
     [$user, $me] = mdMyResident(person: ['details_confirmed_at' => now()]);
     $keep = Group::factory()->create(['name' => 'Gardens']);
-    $leave = Group::factory()->create(['name' => 'Compost']);
     $join = Group::factory()->create(['name' => 'Bees']);
-    $kept = GroupMembership::forceCreate(['contact_id' => $me->id, 'group_id' => $keep->id]);
-    $left = GroupMembership::forceCreate(['contact_id' => $me->id, 'group_id' => $leave->id]);
-    $base = ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => $user->email, 'groups_sent' => 1];
+    $kept = GroupMembership::factory()->create(['contact_id' => $me->id, 'group_id' => $keep->id]);
 
-    $this->actingAs($user)->get('/me')->assertSee('Gardens')->assertSee('Compost')->assertSee('Bees');
-    $this->patch('/me', $base + ['groups' => [$keep->id, $join->id]])->assertSessionHasNoErrors();
+    $this->actingAs($user)->get('/me')->assertSee('Gardens')->assertSee('Leave')->assertSee('Bees')->assertSee('Ask to join');
+    $this->post(route('groups.join', $join->id, false))->assertRedirect()->assertSessionHasNoErrors();
+    $this->get('/me')->assertSee('Waiting for a convenor');
 
-    expect($left->fresh()->withdrawn_at)->not->toBeNull()->and($left->fresh()->withdrawal_reason)->toBe('Left the group')
-        ->and($kept->fresh()->withdrawn_at)->toBeNull()
-        ->and(GroupMembership::where('contact_id', $me->id)->current()->where('group_id', $join->id)->exists())->toBeTrue();
+    // Saving the details changes no membership, whatever groups the form sends.
+    $this->patch('/me', ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => $user->email, 'groups' => [$join->id]])->assertSessionHasNoErrors();
+    expect(GroupMembership::where('contact_id', $me->id)->open()->count())->toBe(2)
+        ->and(GroupMembership::where('contact_id', $me->id)->where('state', 'current')->where('group_id', $join->id)->exists())->toBeFalse();
 
-    // All unticked: the form says it sent groups, so every membership ends.
-    $this->patch('/me', $base)->assertSessionHasNoErrors();
-    expect(GroupMembership::where('contact_id', $me->id)->current()->count())->toBe(0);
+    $this->post(route('groups.leave', $keep->id, false))->assertRedirect()->assertSessionHasNoErrors();
+    expect($kept->fresh()->until_date?->toDateString())->toBe(now()->toDateString())->and($kept->fresh()->withdrawn_at)->toBeNull();
 });
 
 it('refuses an email another log-in uses, saving nothing (Review Focus 5)', function () {
@@ -101,7 +99,7 @@ it('refuses an email another log-in uses, saving nothing (Review Focus 5)', func
     Contact::factory()->create(['email' => 'used@example.test']);
     [$user, $me] = mdMyResident(person: ['details_confirmed_at' => now(), 'phone' => '1'], login: ['email' => 'mine@example.test']);
 
-    $this->actingAs($user)->from('/me')->patch('/me', ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => 'Used@Example.test', 'phone' => '999', 'groups_sent' => 1])
+    $this->actingAs($user)->from('/me')->patch('/me', ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => 'Used@Example.test', 'phone' => '999'])
         ->assertSessionHasErrors('email');
 
     expect($user->fresh()->email)->toBe('mine@example.test')->and($me->fresh()->email)->toBe('mine@example.test')->and($me->fresh()->phone)->toBe('1');
@@ -126,7 +124,7 @@ it('changes the log-in email with the person email, for an officer too, and tell
 it('refuses a blank email while there is a log-in', function () {
     [$user] = mdMyResident(person: ['details_confirmed_at' => now()]);
 
-    $this->actingAs($user)->patch('/me', ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => '', 'groups_sent' => 1])
+    $this->actingAs($user)->patch('/me', ['first_name' => 'Made-up', 'last_name' => 'Neighbour', 'email' => ''])
         ->assertSessionHasErrors('email');
     expect($user->fresh()->email)->not->toBe('');
 });
@@ -177,11 +175,11 @@ it('lets a carer open and save the details of someone they look after, and no on
     $stranger = Contact::factory()->create(['first_name' => 'Not', 'last_name' => 'Mine']);
 
     $this->actingAs($user)->get("/me?person={$child->id}")->assertOk()->assertSee('Little');
-    $this->patch("/me?person={$child->id}", ['first_name' => 'Little', 'last_name' => 'One', 'phone' => '0400 555 666', 'groups_sent' => 1])->assertSessionHasNoErrors();
+    $this->patch("/me?person={$child->id}", ['first_name' => 'Little', 'last_name' => 'One', 'phone' => '0400 555 666'])->assertSessionHasNoErrors();
     expect($child->fresh()->phone)->toBe('0400 555 666');
 
     $this->get("/me?person={$stranger->id}")->assertForbidden();
-    $this->patch("/me?person={$stranger->id}", ['first_name' => 'X', 'last_name' => 'Y', 'groups_sent' => 1])->assertForbidden();
+    $this->patch("/me?person={$stranger->id}", ['first_name' => 'X', 'last_name' => 'Y'])->assertForbidden();
     expect($stranger->fresh()->first_name)->toBe('Not');
 });
 

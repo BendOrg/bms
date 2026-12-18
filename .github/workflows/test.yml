@@ -211,6 +211,10 @@ jobs:
       - name: Test the smoke test
         run: bash scripts/test-smoke-test.sh
 
+      # The check that the list of frozen migrations only grows, and that a rebaselined one is frozen again once merged (#364).
+      - name: Test the released-migrations check
+        run: bash scripts/test-check-migration-list.sh
+
       # In parallel: each process gets its own database (testing_test_1, ...). The job's own
       # MariaDB container lets root create them; staging and production are never involved (#294).
       - name: Run tests
@@ -398,7 +402,23 @@ jobs:
         with:
           fetch-depth: 0
 
+      # A pull request that rebaselines a migration (adds a line to tests/Support/rebaselined-migrations.txt)
+      # cannot migrate a database an earlier release built: staging is rebuilt from the seeders instead
+      # (docs/operations.md). So the upgrade is skipped for that pull request only, and says so (#364).
+      - name: Look for a rebaseline
+        id: rebaseline
+        run: |
+          paths=$(bash scripts/new-rebaselines.sh HEAD^1)
+          if [ -n "$paths" ]; then
+            echo "::notice::Upgrade skipped: this pull request rebaselines $(echo "$paths" | wc -l | tr -d ' ') migration(s); staging is rebuilt from the seeders."
+            { echo "### Upgrade skipped"; echo; echo "This pull request rebaselines these migrations, so a database an earlier release built cannot be migrated to it. Staging is rebuilt from the seeders (docs/operations.md)."; echo; echo "$paths" | sed 's/^/- `/; s/$/`/'; } >>"$GITHUB_STEP_SUMMARY"
+            echo "skip=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "No rebaseline: the upgrade runs."
+          fi
+
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        if: steps.rebaseline.outputs.skip != 'true'
         with:
           php-version: '8.3'
           extensions: mbstring, pdo_mysql, bcmath, intl
@@ -406,24 +426,29 @@ jobs:
           tools: composer:v2
 
       - name: Find the Composer cache
+        if: steps.rebaseline.outputs.skip != 'true'
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >>"$GITHUB_OUTPUT"
 
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        if: steps.rebaseline.outputs.skip != 'true'
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
           key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
           restore-keys: composer-${{ runner.os }}-
 
       - name: Install PHP dependencies
+        if: steps.rebaseline.outputs.skip != 'true'
         run: composer install --no-interaction --prefer-dist --no-progress
 
       - name: Prepare environment
+        if: steps.rebaseline.outputs.skip != 'true'
         run: |
           bash scripts/dev-env.sh
           php artisan key:generate
 
       - name: Find the previous release
+        if: steps.rebaseline.outputs.skip != 'true'
         id: previous
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -438,4 +463,5 @@ jobs:
           echo "ref=$ref" >>"$GITHUB_OUTPUT"
 
       - name: Upgrade the previous release's database
+        if: steps.rebaseline.outputs.skip != 'true'
         run: bash scripts/test-upgrade.sh "${{ steps.previous.outputs.ref }}"

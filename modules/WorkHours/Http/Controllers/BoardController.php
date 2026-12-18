@@ -11,8 +11,8 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Modules\Core\Pages\Format;
 use Modules\Core\Support\BendDate;
-use Modules\Register\Api\Groups;
-use Modules\Register\Models\Group;
+use Modules\Groups\Api\Groups;
+use Modules\Groups\Models\Group;
 use Modules\WorkHours\Board\BoardJobs;
 use Modules\WorkHours\Board\JobState;
 use Modules\WorkHours\Entries\DoubleCheck;
@@ -36,7 +36,8 @@ class BoardController extends Controller
     {
         $user = $request->user();
 
-        $groups = $this->groups->current();
+        // The Coordination Committee holds no projects or General jobs, so it is not offered as a place to post.
+        $groups = $this->groups->currentInTreeOrder()->reject(fn (Group $group) => $group->isCommittee())->values();
         $projects = ProjectLists::open($groups, withTasks: false);
 
         $toCheck = $this->jobs(JobState::Claimed)

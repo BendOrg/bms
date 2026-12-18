@@ -20,11 +20,11 @@ trait RefusesBulkWrites
 {
     /**
      * @param  \Illuminate\Database\Query\Builder  $query
-     * @return AuditedBuilder<static>
+     * @return AuditedBuilder<$this>
      */
     public function newEloquentBuilder($query): AuditedBuilder
     {
-        return new AuditedBuilder($query);
+        return (new AuditedBuilder($query))->setModel($this);
     }
 
     /** @param  Builder<static>  $query */

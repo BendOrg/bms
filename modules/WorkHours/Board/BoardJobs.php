@@ -11,8 +11,9 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
-use Modules\Register\Api\Groups;
-use Modules\Register\Models\Group;
+use Modules\Core\Support\BendDate;
+use Modules\Groups\Api\Groups;
+use Modules\Groups\Models\Group;
 use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Mail\BoardJobClaimed;
 use Modules\WorkHours\Mail\SendWorkHoursMail;
@@ -21,6 +22,7 @@ use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\BilledPeriods;
+use Modules\WorkHours\Tasks\ApprovesOnAdd;
 use Modules\WorkHours\Tasks\TaskNotifier;
 use Modules\WorkHours\Tasks\TaskStatus;
 use Throwable;
@@ -41,6 +43,7 @@ class BoardJobs
         private readonly PolicySettings $settings,
         private readonly BilledPeriods $billed,
         private readonly Groups $groups,
+        private readonly ApprovesOnAdd $approves,
     ) {}
 
     public function post(Contact $by, Group $g, ?Project $p, string $what, ?string $details, ?float $estHours, ?string $neededBy): BoardJob
@@ -56,11 +59,14 @@ class BoardJobs
         if ($g->withdrawn_at !== null) {
             throw ValidationException::withMessages(['where' => 'This group is withdrawn, so it takes no jobs.']);
         }
+        if ($g->isCommittee()) {
+            throw ValidationException::withMessages(['where' => 'Post the job to one of the committee\'s teams.']);
+        }
         if ($p !== null && ($p->group_id !== $g->id || $p->completed_at !== null || $p->withdrawn_at !== null)) {
             throw ValidationException::withMessages(['where' => 'Pick one of the group\'s open projects.']);
         }
 
-        $approve = Gate::forUser($by)->allows('manage-group-tasks', $g);
+        $approve = $this->approves->check($by, $g, BendDate::today());
 
         $job = DB::transaction(function () use ($by, $g, $p, $what, $details, $estHours, $needed, $approve) {
             $task = new Task;

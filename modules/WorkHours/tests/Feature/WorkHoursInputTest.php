@@ -4,7 +4,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
-use Modules\Register\Models\Group;
+use Modules\Groups\Models\Group;
 use Modules\WorkHours\Board\BoardJobs;
 use Modules\WorkHours\Entries\EntryRules;
 use Modules\WorkHours\Models\Project;

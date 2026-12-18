@@ -9,7 +9,6 @@ use Modules\Core\Mail\Invitation;
 use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\CarerLink;
-use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
@@ -17,6 +16,7 @@ use Modules\WorkHours\Mail\TaskDeclined;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
+use Tests\Support\GroupsFixture;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
@@ -129,7 +129,7 @@ it('mails a declined task to both carers of a child with no email, and says whos
     Mail::fake();
     $project = Project::factory()->create();
     $convenor = caTenant();
-    GroupMembership::factory()->create(['contact_id' => $convenor->id, 'group_id' => $project->group_id, 'group_role' => 'convenor']);
+    GroupsFixture::convenor($project->group, $convenor);
     $mum = Contact::factory()->inGroup('residents')->create();
     $dad = Contact::factory()->withoutLogin()->create();
     $child = Contact::factory()->child($mum)->create(['first_name' => 'Kiki', 'last_name' => 'Kid']);
@@ -193,7 +193,7 @@ it('sends a carer who worked hours for the child they look after one declined-ta
     Mail::fake();
     $project = Project::factory()->create();
     $convenor = caTenant();
-    GroupMembership::factory()->create(['contact_id' => $convenor->id, 'group_id' => $project->group_id, 'group_role' => 'convenor']);
+    GroupsFixture::convenor($project->group, $convenor);
     $mum = Contact::factory()->inGroup('residents')->create();
     $child = Contact::factory()->child($mum)->create(['first_name' => 'Kiki', 'last_name' => 'Kid']);
     $task = Task::factory()->create(['project_id' => $project->id, 'added_by' => $mum->id, 'approved_by' => null, 'approved_at' => null]);
@@ -216,7 +216,7 @@ it('tells a worker whose hours counted for someone else that they stay on that p
     Mail::fake();
     $project = Project::factory()->create();
     $convenor = caTenant();
-    GroupMembership::factory()->create(['contact_id' => $convenor->id, 'group_id' => $project->group_id, 'group_role' => 'convenor']);
+    GroupsFixture::convenor($project->group, $convenor);
     $worker = caTenant(['first_name' => 'Wanda', 'last_name' => 'Worker']);
     $housemate = caTenant(['first_name' => 'Hal', 'last_name' => 'Housemate']);
     $task = Task::factory()->create(['project_id' => $project->id, 'added_by' => $worker->id, 'approved_by' => null, 'approved_at' => null]);

@@ -1,6 +1,6 @@
 # Work hours: design
 
-Where this stands (16 December 2026): Built. The work-hours settings and periods now come from policy versions (`2026-12-12-policies-design.md`), and who may do what from access groups (`2026-12-13-access-groups-design.md`). BMS keeps no dates of birth (`2026-12-13-no-birth-dates-design.md`): age plays no part in the hours owed, and children and older residents are exempted by hand. The text below was brought up to the code in #211. This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
+Where this stands (16 December 2026): Built. The work-hours settings and periods now come from policy versions (`2026-12-12-policies-design.md`), and who may do what from access groups (`2026-12-13-access-groups-design.md`). BMS keeps no dates of birth (`2026-12-13-no-birth-dates-design.md`): age plays no part in the hours owed, and children and older residents are exempted by hand. The text below was brought up to the code in #211. Since 18 December 2026 the right to add and manage a group's tasks and projects follows membership of the group, not the convenor's role alone; see `2026-12-18-groups-design.md`. This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
 
 Status: draft for approval, 4 December 2026. Phase issue #22, with #23 to #29.
 

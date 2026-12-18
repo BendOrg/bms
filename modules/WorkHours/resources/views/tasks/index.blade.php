@@ -3,7 +3,7 @@
 @section('content')
     <x-page-heading>Task lists</x-page-heading>
 
-    <x-help class="mb-4 max-w-3xl">Each group keeps its projects and tasks here. Anyone can add a task: it is listed at once, hours can be recorded on it, and the group's convenors are told so they can look at it. <a href="{{ route('wh.record', [], false) }}" class="font-semibold">Record time</a></x-help>
+    <x-help class="mb-4 max-w-3xl">Each group keeps its projects and tasks here. Anyone can add a task: it is listed at once, hours can be recorded on it, and the group's convenors (or, with none, its members) are told so they can look at it. <a href="{{ route('wh.record', [], false) }}" class="font-semibold">Record time</a></x-help>
 
     @if ($unapproved->isNotEmpty())
         <x-section-heading tone="amber" id="unapproved-heading">Not yet approved</x-section-heading>
@@ -20,12 +20,12 @@
         </x-table>
     @endif
 
-    @if ($managed->isNotEmpty())
+    @if ($projectGroups->isNotEmpty())
         <x-card class="mt-6" tone="leaf">
             <x-form-row as="form" method="POST" action="{{ route('wh.projects.store', [], false) }}">
                 @csrf
                 <x-field type="select" name="group_id" label="Group" required>
-                    @foreach ($managed as $group)
+                    @foreach ($projectGroups as $group)
                         <option value="{{ $group->id }}" @selected((string) old('group_id') === (string) $group->id)>{{ $group->label() }}</option>
                     @endforeach
                 </x-field>

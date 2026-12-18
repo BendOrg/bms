@@ -50,7 +50,7 @@ trait NeverDeleted
             // record belongs to, wiped when they are removed, or a slot with no owner when the record belongs
             // to nobody (a lot, a group, a policy version), which can still be wiped without breaking the chain.
             // The update hook does the same with the column, which every model declares personal (#166).
-            $owner = method_exists($this, 'auditPersonOwner') ? $this->auditPersonOwner() : null;
+            $owner = $this->auditPersonOwner();
             $personal = $reason === '' ? [] : AuditTrail::typedSlot($reason, $owner);
             $shown = $personal === [] ? '' : '{reason}';
             AuditTrail::record(

@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Gate;
 use Modules\Core\Access\AbilityDefinition;
 use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Models\Contact;
-use Modules\Register\Api\Groups;
-use Modules\Register\Models\Group;
+use Modules\Groups\Api\Groups;
+use Modules\Groups\Models\Group;
 use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
@@ -24,10 +24,10 @@ class WorkHoursAbilities
             new AbilityDefinition('add-task', WorkHoursServiceProvider::KEY, 'Add tasks', 'Add a task to a group\'s project, for its convenors to approve.', true, selfService: true),
             new AbilityDefinition('use-board', WorkHoursServiceProvider::KEY, 'Use the job board', 'Post, take, give back and claim jobs on the job board.', true, selfService: true),
             new AbilityDefinition('manage-any-group-tasks', WorkHoursServiceProvider::KEY, 'Manage every group\'s tasks', 'Approve, decline and close tasks, and run projects and board jobs, for any group.', true),
-            new AbilityDefinition('manage-convened-group-tasks', WorkHoursServiceProvider::KEY, 'Manage tasks of groups one convenes', 'Approve, decline and close tasks, and run projects and board jobs, for a group one convenes.', true, selfService: true),
+            new AbilityDefinition('manage-wh-member-tasks', WorkHoursServiceProvider::KEY, 'Manage tasks of groups one belongs to', 'Approve, decline and close tasks, and run projects and board jobs, for a group one is a current member of.', true, selfService: true),
             new AbilityDefinition('review-tasks', WorkHoursServiceProvider::KEY, 'Decline late tasks', 'Decline a task even after its hours can no longer be recorded.', true),
             new AbilityDefinition('receive-task-review-emails', WorkHoursServiceProvider::KEY, 'Get emails about tasks with no convenor', 'Get the email about a new task when its group has no other convenor to ask.', false),
-            new AbilityDefinition('check-convenor-board-jobs', WorkHoursServiceProvider::KEY, 'Check convenors\' board jobs', 'Check a board job that a convenor of its own group did.', true),
+            new AbilityDefinition('check-wh-lone-member-jobs', WorkHoursServiceProvider::KEY, 'Check a lone member\'s board jobs', 'Check a board job that the only current member of its own group did.', true),
             new AbilityDefinition('view-any-board-photo', WorkHoursServiceProvider::KEY, 'See every board photo', 'See the photo sent with any claimed board job.', false),
             new AbilityDefinition('view-wh-periods', WorkHoursServiceProvider::KEY, 'See hours periods', 'See each period\'s hours, the shortfall list and possible doubles.', false),
             new AbilityDefinition('bill-wh-periods', WorkHoursServiceProvider::KEY, 'Mark periods billed', 'Mark an ended period billed once its invoices are entered, which stores the shortfall list and stops its figures changing, and withdraw that mark.', true, requires: ['view-wh-periods']),
@@ -37,25 +37,25 @@ class WorkHoursAbilities
             new AbilityDefinition('manage-exemptions', WorkHoursServiceProvider::KEY, 'Manage exemptions', 'Add and withdraw exemptions from work hours.', true, requires: ['view-exemptions']),
             new AbilityDefinition('manage-paper-sheets', WorkHoursServiceProvider::KEY, 'Enter paper sheets', 'Enter, check and withdraw handed-in paper sheets, and print anyone\'s sheet.', true),
             new AbilityDefinition('withdraw-any-entry', WorkHoursServiceProvider::KEY, 'Withdraw any entry', 'Withdraw anyone\'s hours entry, whenever it was worked.', true),
-            new AbilityDefinition('manage-group-tasks', WorkHoursServiceProvider::KEY, 'Manage a group\'s tasks', 'Every group\'s tasks, or those of a current group one convenes.', true, objectRule: true),
+            new AbilityDefinition('manage-group-tasks', WorkHoursServiceProvider::KEY, 'Manage a group\'s tasks', 'Every group\'s tasks, or those of a current group one is a member of.', true, objectRule: true),
             new AbilityDefinition('withdraw-entry', WorkHoursServiceProvider::KEY, 'Withdraw an entry', 'Any current entry, or one\'s own online entry while its date can still be recorded.', true, objectRule: true),
             new AbilityDefinition('check-board-job', WorkHoursServiceProvider::KEY, 'Check a board job', 'The group\'s managers, never the person who did the job.', true, objectRule: true),
             new AbilityDefinition('withdraw-board-job', WorkHoursServiceProvider::KEY, 'Withdraw a board job', 'Its poster, or the group\'s managers.', true, objectRule: true),
             new AbilityDefinition('view-board-photo', WorkHoursServiceProvider::KEY, 'See a board photo', 'The group\'s managers, the person who did the job, and whoever sees every photo.', false, objectRule: true),
         );
 
-        // A group's current convenors (the membership role) with manage-convened-group-tasks, and whoever has
+        // A group's current members with manage-wh-member-tasks (a convenor is a member too), and whoever has
         // manage-any-group-tasks for any group. Under a withdrawn group only the latter are left, to settle its
         // existing tasks and jobs; new tasks, projects and jobs under it are refused where they are added, not here.
         Gate::define('manage-group-tasks', function (Contact $user, Group $group) {
             if (Gate::forUser($user)->allows('manage-any-group-tasks')) {
                 return true;
             }
-            if ($group->withdrawn_at !== null || Gate::forUser($user)->denies('manage-convened-group-tasks')) {
+            if ($group->withdrawn_at !== null || Gate::forUser($user)->denies('manage-wh-member-tasks')) {
                 return false;
             }
 
-            return self::convenes($user, $group);
+            return self::isMember($user, $group);
         });
 
         // Whoever has withdraw-any-entry may withdraw any entry; anyone else who records their own hours only
@@ -81,7 +81,8 @@ class WorkHoursAbilities
             return $own && app(RecordingWindow::class)->allows(CarbonImmutable::parse($entry->work_date), CarbonImmutable::now());
         });
         // Checking a claimed board job (done or not finished): the group's managers, never the person
-        // who did the job. When a convenor of the group did it, check-convenor-board-jobs may check it too.
+        // who did the job. When the job's doer is the group's only current member, nobody else in it could check
+        // it, so check-wh-lone-member-jobs may.
         Gate::define('check-board-job', function (Contact $user, BoardJob $job) {
             if (self::didJob($user, $job) || Gate::forUser($user)->denies('use-board')) {
                 return false;
@@ -93,9 +94,9 @@ class WorkHoursAbilities
             }
 
             return $group->withdrawn_at === null
-                && Gate::forUser($user)->allows('check-convenor-board-jobs')
+                && Gate::forUser($user)->allows('check-wh-lone-member-jobs')
                 && $job->taken_by_contact_id !== null
-                && app(Groups::class)->convenes((int) $job->taken_by_contact_id, $group);
+                && self::isLoneMember((int) $job->taken_by_contact_id, $group);
         });
 
         // Withdrawing a board job: its poster, or the group's managers; only someone who uses the board.
@@ -122,13 +123,24 @@ class WorkHoursAbilities
         });
     }
 
-    private static function convenes(Contact $user, Group $group): bool
+    private static function groups(): Groups
+    {
+        return app(Groups::class);
+    }
+
+    private static function isMember(Contact $user, Group $group): bool
     {
         if ($user->withdrawn_at !== null) {
             return false;
         }
 
-        return app(Groups::class)->convenes($user->id, $group);
+        return self::groups()->isMember($user->id, $group);
+    }
+
+    /** Whether the person is the group's only current member: nobody else could check what they did. */
+    private static function isLoneMember(int $contactId, Group $group): bool
+    {
+        return self::groups()->memberIds($group) === [$contactId];
     }
 
     /** Whether the user is the person who took (and so did) the board job. */

@@ -7,8 +7,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
-use Modules\Register\Models\Group;
-use Modules\Register\Models\GroupMembership;
+use Modules\Groups\Models\Group;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
@@ -20,6 +19,7 @@ use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Tasks\TaskStatus;
+use Tests\Support\GroupsFixture;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
@@ -44,7 +44,7 @@ function jbResident(string $level = 'residents', string $name = 'Made-up Neighbo
 function jbConvenor(Group $group, string $name = 'Made-up Convenor'): Contact
 {
     [$user, $person] = jbResident(name: $name);
-    GroupMembership::factory()->create(['contact_id' => $person->id, 'group_id' => $group->id, 'group_role' => 'convenor']);
+    GroupsFixture::convenor($group, $person);
 
     return $user;
 }

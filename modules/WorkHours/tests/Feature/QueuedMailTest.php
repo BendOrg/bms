@@ -5,20 +5,20 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
-use Modules\Register\Models\Group;
-use Modules\Register\Models\GroupMembership;
+use Modules\Groups\Models\Group;
 use Modules\WorkHours\Mail\SendWorkHoursMail;
 use Modules\WorkHours\Mail\TaskAdded;
 use Modules\WorkHours\Mail\TaskDeclined;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
+use Tests\Support\GroupsFixture;
 use Tests\Support\WorkHoursRulesFixture;
 
 function qmConvenor(Group $group): Contact
 {
     $user = Contact::factory()->inGroup('residents')->create();
-    GroupMembership::factory()->create(['contact_id' => $user->id, 'group_id' => $group->id, 'group_role' => 'convenor']);
+    GroupsFixture::convenor($group, $user);
 
     return $user;
 }
@@ -26,6 +26,7 @@ function qmConvenor(Group $group): Contact
 it('puts task mails on the queue, one per recipient, and sends nothing in the request', function () {
     Queue::fake();
     Mail::fake();
+    WorkHoursRulesFixture::save();
     $group = Group::factory()->create();
     $project = Project::factory()->create(['group_id' => $group->id]);
     $first = qmConvenor($group);

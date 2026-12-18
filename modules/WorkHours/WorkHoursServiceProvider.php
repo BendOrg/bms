@@ -17,7 +17,7 @@ use Modules\Core\Pages\StopPages;
 use Modules\Core\Policies\PolicyDefinition;
 use Modules\Core\Privacy\PersonalData;
 use Modules\Core\Settings\PolicySettings;
-use Modules\Register\Api\GroupWithdrawalChecks;
+use Modules\Groups\Api\GroupWithdrawalChecks;
 use Modules\Register\Api\MoveInChecks;
 use Modules\WorkHours\Access\WorkHoursAbilities;
 use Modules\WorkHours\Console\MintPeriods;
@@ -71,7 +71,7 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
         $abilities->starterTicks([
             'record-for-others' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::ADMIN],
             'manage-any-group-tasks' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
-            'manage-convened-group-tasks' => StarterGroups::TAKING_PART,
+            'manage-wh-member-tasks' => StarterGroups::TAKING_PART,
             'view-wh-periods' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::AUDITORS],
             'keep-doubles' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS],
             'bill-wh-periods' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS],
@@ -83,7 +83,7 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
             'record-own-hours' => StarterGroups::TAKING_PART,
             'add-task' => StarterGroups::TAKING_PART,
             'use-board' => StarterGroups::TAKING_PART,
-            'check-convenor-board-jobs' => [StarterGroups::BOOKKEEPERS],
+            'check-wh-lone-member-jobs' => [StarterGroups::BOOKKEEPERS],
             'view-any-board-photo' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS],
             'review-tasks' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
             'receive-task-review-emails' => [StarterGroups::ADMIN],
@@ -110,7 +110,7 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
             'wh.cutoff_days' => '', 'wh.max_hours_per_day' => '16', 'wh.paper_sheet_log_days' => '7', 'wh.carry_over' => 'vacant_nonresident',
             'wh.household_offset' => 'no', 'wh.bill_to' => 'lot_owner', 'wh.org_billing' => 'all_hours',
             'wh.org_rate' => '', 'wh.org_passon' => 'worked', 'wh.org_passon_to' => 'BENCH',
-            'wh.billing_on' => 'yes',
+            'wh.billing_on' => 'yes', 'wh.member_tasks_approved' => 'yes',
             'wh.alt_currency_name' => 'Sapphs',
         ];
     }

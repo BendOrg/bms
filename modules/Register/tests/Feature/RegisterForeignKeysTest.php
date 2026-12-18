@@ -11,7 +11,7 @@ use Modules\Register\Models\Lot;
 
 it('points every column of the register that names a contact or row at its table', function () {
     $tables = [
-        'groups', 'group_memberships', 'lots', 'lot_owners', 'households', 'occupancies', 'final_accounts', 'carer_links',
+        'lots', 'lot_owners', 'households', 'occupancies', 'final_accounts', 'carer_links',
         'household_agents', 'owner_changes', 'electricity_agreements', 'currency_choices', 'policy_signatures',
     ];
     $missing = [];

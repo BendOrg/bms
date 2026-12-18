@@ -29,9 +29,6 @@ class RegisterAbilities
             new AbilityDefinition('add-contacts', RegisterServiceProvider::KEY, 'Add many contacts', 'Add many contacts at once from a list (giving them log-ins also needs a system admin).', true, requires: ['view-contacts']),
             new AbilityDefinition('view-final-accounts', RegisterServiceProvider::KEY, 'See final accounts', 'See the final accounts owed by people who moved out.', false),
             new AbilityDefinition('mark-final-accounts', RegisterServiceProvider::KEY, 'Mark final accounts done', 'Mark a final account as done, with a note.', true, requires: ['view-final-accounts']),
-            new AbilityDefinition('manage-groups', RegisterServiceProvider::KEY, 'Manage community groups', 'Add, rename and withdraw focus groups, teams and committees, and name or stand down their convenors.', true,
-                // Its pages list everyone who can be named convenor, by name (#327).
-                requires: ['view-contacts']),
             new AbilityDefinition('view-roll', RegisterServiceProvider::KEY, 'See the NA Roll', 'See the NA Roll: every owner and tenant with their address for service and agent.', false),
             new AbilityDefinition('manage-own-tenancies', RegisterServiceProvider::KEY, 'Move people in and out of a lot you own', 'Move people in and out of a lot you own, change their managing agent and withdraw a stay on it, except another owner\'s. Every change is logged for whoever keeps the register.', true, selfService: true),
             new AbilityDefinition('record-own-move-out', RegisterServiceProvider::KEY, 'Record that you moved out', 'Record the day you moved out of your home at Bend. Every one is logged for whoever keeps the register.', true, selfService: true),

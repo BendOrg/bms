@@ -28,7 +28,7 @@
             <x-button :href="route('register.roll', [], false)" variant="secondary">NA Roll</x-button>
         @endcan
         @can('manage-groups')
-            <x-button :href="route('register.groups.index', [], false)" variant="secondary">Community groups</x-button>
+            <x-button :href="route('groups.index', [], false)" variant="secondary">Community groups</x-button>
         @endcan
         @can('edit-register')
             <x-button :href="route('register.lots.create', [], false)" variant="secondary">Add a lot</x-button>

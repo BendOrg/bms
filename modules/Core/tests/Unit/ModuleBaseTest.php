@@ -1,8 +1,8 @@
 <?php
 
 /*
- * The module base (#137): every provider extends ModuleServiceProvider, Core and Register are defined modules
- * that are always on, and every registry refuses a key given twice and a module nobody defined.
+ * The module base (#137): every provider extends ModuleServiceProvider, Core, Groups and Register are defined
+ * modules that are always on (#365), and every registry refuses a key given twice and a module nobody defined.
  */
 
 use Modules\Core\Access\AbilityDefinition;
@@ -34,14 +34,16 @@ it('makes every module provider in bootstrap/providers.php extend the base, with
     expect($found)->toBeGreaterThanOrEqual(3);
 });
 
-it('defines Core and Register as modules that are always on and cannot be switched', function () {
+it('defines Core, Groups and Register as modules that are always on and cannot be switched', function () {
     $modules = app(ModuleRegistry::class);
 
-    expect(array_slice(array_keys($modules->all()), 0, 2))->toBe(['core', 'register'])
+    expect(array_slice(array_keys($modules->all()), 0, 3))->toBe(['core', 'groups', 'register'])
         ->and($modules->all()['core']->switchable)->toBeFalse()
+        ->and($modules->all()['groups']->switchable)->toBeFalse()
         ->and($modules->all()['register']->switchable)->toBeFalse()
-        ->and(array_keys($modules->switchable()))->not->toContain('core', 'register')
+        ->and(array_keys($modules->switchable()))->not->toContain('core', 'groups', 'register')
         ->and($modules->isOn('core'))->toBeTrue()
+        ->and(fn () => $modules->switchTo('groups', false, 'No'))->toThrow(InvalidArgumentException::class, 'always on')
         ->and(fn () => $modules->switchTo('register', false, 'No'))->toThrow(InvalidArgumentException::class, 'always on');
 });
 

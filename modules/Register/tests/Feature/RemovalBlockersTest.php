@@ -6,7 +6,6 @@ use Modules\Core\Privacy\Blocker;
 use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\FinalAccount;
-use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -93,14 +92,6 @@ it('does not block someone whose care has ended', function () {
     $link = CarerLink::factory()->create(['from' => '2020-01-01', 'to' => '2025-01-01']);
 
     expect(rbBlockersOf($link->carer))->not->toHaveKey('carer');
-});
-
-it('blocks the convenor of a group', function () {
-    $membership = GroupMembership::factory()->create(['group_role' => 'convenor']);
-
-    expect(rbBlockersOf($membership->contact)['convenor'])->toBe('Convenor of '.$membership->group->label())
-        ->and(rbWayThroughOf($membership->contact, 'convenor'))->toBe('Choose another convenor, or stand them down');
-    expect(rbBlockersOf(GroupMembership::factory()->create()->contact))->not->toHaveKey('convenor');
 });
 
 it('blocks the only system admin, and nobody once there are two', function () {

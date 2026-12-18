@@ -6,6 +6,8 @@ use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Models\PolicyVersionSetting;
 use Modules\Core\Seeders\CoreSeeder;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Groups\Models\Group;
+use Modules\Groups\Seeders\GroupsSeeder;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Seeders\RegisterSeeder;
@@ -23,6 +25,7 @@ beforeEach(function () {
     config(['bms.seed_password' => 'made-up-seed-pass']);
     $this->travelTo(CarbonImmutable::parse('2026-12-05 10:00'));
     $this->seed(CoreSeeder::class);
+    $this->seed(GroupsSeeder::class);
     $this->seed(RegisterSeeder::class);
 });
 
@@ -40,7 +43,7 @@ it('adds every work-hours setting from the design table, with the cut-off empty'
     expect($settings->get('wh.hours_per_period', '2026-12-05'))->toBe('24')
         ->and($settings->get('wh.org_passon_to', '2026-12-05'))->toBe('BENCH')
         ->and(trim($settings->get('wh.cutoff_days', '2026-12-05')))->toBe('')
-        ->and(PolicyVersionSetting::where('setting_key', 'like', 'wh.%')->distinct()->count('setting_key'))->toBe(19)
+        ->and(PolicyVersionSetting::where('setting_key', 'like', 'wh.%')->distinct()->count('setting_key'))->toBe(20)
         ->and(PolicyVersion::query()->where('adopted_by', 'Made-up seed data')->firstOrFail()->in_effect_from->toDateString())->toBe('2016-07-01');
 });
 
@@ -60,6 +63,17 @@ it('seeds tasks, entries, an exemption, a paper sheet and two board jobs', funct
     $claimed = BoardJob::where('state', 'claimed')->firstOrFail();
     $entry = Entry::findOrFail($claimed->claim_entry_id);
     expect($entry->task_id)->toBe($claimed->task_id)->and($entry->withdrawn_at)->toBeNull();
+});
+
+it('puts no project on the committee and gives Energy Resilience one', function () {
+    $this->seed(WorkHoursSeeder::class);
+
+    $committee = Group::query()->where('kind', 'committee')->sole();
+    $energy = Group::query()->where('name', 'Energy Resilience')->sole();
+
+    expect(Project::where('group_id', $committee->id)->exists())->toBeFalse()
+        ->and(Project::where('group_id', $energy->id)->exists())->toBeTrue()
+        ->and(BoardJob::query()->join('wh_tasks', 'wh_tasks.id', '=', 'wh_board_jobs.task_id')->join('wh_projects', 'wh_projects.id', '=', 'wh_tasks.project_id')->where('wh_projects.group_id', $committee->id)->exists())->toBeFalse();
 });
 
 it('keeps every entry within the day maximum and the current and previous periods', function () {

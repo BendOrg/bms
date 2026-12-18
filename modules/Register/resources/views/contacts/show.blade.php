@@ -148,7 +148,7 @@
     @else
         <p class="flex flex-wrap gap-2">
             @foreach ($memberships as $membership)
-                <x-badge kind="signed">{{ $membership->group->label() }}@if ($membership->group_role === 'convenor') (convenor)@endif</x-badge>
+                <x-badge kind="signed">{{ $membership->group->label() }}@if (in_array($membership->group_id, $convenes, true)) (convenor)@endif</x-badge>
             @endforeach
         </p>
     @endif

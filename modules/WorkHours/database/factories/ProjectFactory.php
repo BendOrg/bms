@@ -3,7 +3,7 @@
 namespace Modules\WorkHours\Database\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Modules\Register\Models\Group;
+use Modules\Groups\Models\Group;
 use Modules\WorkHours\Models\Project;
 
 class ProjectFactory extends Factory

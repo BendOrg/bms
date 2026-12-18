@@ -6,8 +6,6 @@ use Modules\Core\Models\Contact;
 use Modules\Register\Api\Events\OwnershipChanged;
 use Modules\Register\Api\Events\PersonMovedIn;
 use Modules\Register\Api\Events\PersonMovedOut;
-use Modules\Register\Models\Group;
-use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
@@ -104,14 +102,4 @@ it('announces an ended ownership', function () {
     Event::assertDispatchedTimes(OwnershipChanged::class, 1);
     Event::assertDispatched(OwnershipChanged::class, fn (OwnershipChanged $e) => $e->ownership->id === $owner->id
         && $e->ownership->to->toDateString() === '2026-12-31');
-});
-
-it('withdraws the group memberships of a contact withdrawn in Core, through the register\'s listener', function () {
-    $person = Contact::factory()->withoutLogin()->create();
-    $m = GroupMembership::forceCreate(['contact_id' => $person->id, 'group_id' => Group::factory()->create()->id]);
-
-    $person->withdraw('Typed twice');
-
-    expect($m->fresh()->withdrawn_at)->not->toBeNull()
-        ->and($m->fresh()->withdrawal_reason)->toBe('Person withdrawn: Typed twice');
 });

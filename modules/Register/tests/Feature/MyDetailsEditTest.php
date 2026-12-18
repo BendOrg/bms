@@ -6,6 +6,8 @@ use Modules\Core\Mail\ConfirmLoginEmail;
 use Modules\Core\Mail\LoginEmailChanged;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
+use Modules\Groups\Models\Group;
+use Modules\Groups\Models\GroupMembership;
 use Modules\Register\Http\Middleware\WelcomeFirst;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -267,4 +269,16 @@ it('lets a person change their own address for service', function () {
 
     expect($me->fresh()->address_for_service)->toBe('PO Box 7, Bellingen NSW 2454');
     $this->get('/me')->assertOk()->assertSee('Address for service (optional)');
+});
+
+it('lets a carer ask to join a group for the person they look after, and nobody else', function () {
+    $carer = editSelf();
+    $child = Contact::factory()->child($carer)->create(['first_name' => 'Little', 'last_name' => 'One']);
+    $group = Group::factory()->create(['name' => 'Kids club']);
+
+    $this->actingAs($carer)->get("/me?person={$child->id}")->assertOk()->assertSee('Groups Little One is part of')->assertSee('Ask to join');
+    $this->post(route('groups.join', $group->id, false), ['person' => $child->id])->assertRedirect()->assertSessionHasNoErrors();
+    expect(GroupMembership::where('contact_id', $child->id)->where('state', 'requested')->exists())->toBeTrue();
+
+    $this->actingAs(editSelf(attributes: ['email' => 'stranger@example.test']))->post(route('groups.join', $group->id, false), ['person' => $child->id])->assertForbidden();
 });

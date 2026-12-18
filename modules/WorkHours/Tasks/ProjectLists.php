@@ -5,7 +5,7 @@ namespace Modules\WorkHours\Tasks;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
-use Modules\Register\Models\Group;
+use Modules\Groups\Models\Group;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 

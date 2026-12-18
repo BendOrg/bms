@@ -26,7 +26,7 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 - `sail bin pint --dirty` formats the PHP files you changed; CI checks every PHP file with `pint --test`.
 - `sail bin phpstan analyse` runs Larastan (`phpstan.neon`). New code must pass; old findings sit in `phpstan-baseline.neon`, which may shrink but never grow. A module's `database/migrations` folder must be listed in `phpstan.neon`.
 - `sail artisan migrate:fresh --seed` rebuilds the local database with the seven starter access groups, seven made-up log-ins (`<group-key>@example.test`, one in each group; Finance Team's is also a system admin), and an accepted first version of the two settings policies (BMS Application, Work Contributions), in effect from 1 July 2016.
-- `sail artisan db:seed --class=DemoSeeder` adds the made-up contacts, register and work hours on top.
+- `sail artisan db:seed --class=DemoSeeder` adds the made-up groups tree (the Coordination Committee with its seats, the focus groups and their teams), contacts, register and work hours on top.
 
 ## Workflow
 
@@ -58,7 +58,7 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 14. **Keep audited transactions short.** Every audited save locks the trail's one head row until the outermost transaction commits, so every other audited write on the site (log-ins included) waits meanwhile. Lock the business rows you need before the first audited save, keep files, mail and outside calls out of the transaction, and cut a batch (an import, a billing run) into transactions of a few hundred rows. A transaction that writes several audited rows and does nothing outside the database may retry a deadlock: `DB::transaction($work, 3)` (#170).
 15. **Released migrations are frozen.** Once a migration is listed in `tests/Support/released-migrations.sha256`, never edit, move or remove it: production will not run it again. Only a ruling retires one (`tests/Support/retired-migrations.txt`, #323). Change the schema with a new migration, and append its line to the list in the pull request that adds it; a test fails while a migration is unlisted (`CONTRIBUTING.md`).
 16. **Migrations run in timestamp order across all modules.** Laravel sorts every module's migrations together by file name. Make each with `sail artisan make:migration` and keep its real timestamp: never hand-number one, and never date it earlier than the newest existing file. A foreign key to another module's table sorts after the migration that creates it by timestamp, not by name; name the table (`constrained('lots')`). Migrations use the schema builder and `DB::table()` with the values written out, never a model or a module's class, which may change later; the one exception is `AddSettingToVersions`, which brings a new setting into the existing versions. `tests/Unit/Architecture/MigrationsTest.php` checks this (#138).
-17. **A lower module never calls a higher one; it announces.** Core, then Register, then Work hours. A change another module may care about is a domain event (`Modules\Core\Events`, `Modules\Register\Api\Events`), dispatched right after the audited save inside its transaction; the listening module registers its listener in its own provider. Listeners run synchronously, so a listener that throws undoes the change; one that sends mail or calls out does that work in `DB::afterCommit()` (#139).
+17. **A lower module never calls a higher one; it announces.** Core, then Groups, then Register, then Work hours. A change another module may care about is a domain event (`Modules\Core\Events`, `Modules\Register\Api\Events`), dispatched right after the audited save inside its transaction; the listening module registers its listener in its own provider. Listeners run synchronously, so a listener that throws undoes the change; one that sends mail or calls out does that work in `DB::afterCommit()` (#139).
 
 ## Code layout
 
@@ -68,7 +68,7 @@ Each module keeps its models, controllers, views, migrations and tests together,
 - `Settings/<Name>Settings.php`: the definitions of its settings. `Privacy/<Name>PersonalData.php`: what it holds about a person.
 - `Models`, `database/migrations`, `database/factories`, `Seeders`, `config/<key>.php` (its technical limits, merged under the key).
 - `Http/Controllers`, `Http/Requests` (validation rules), `Http/Middleware`, `routes/web.php` (and `routes/open.php`), `resources/views`, `Console` (commands and nightly jobs), `Mail`.
-- One folder per part of its domain for the rules and services the controllers call, named for what it holds (`WorkHours/Obligations`, `WorkHours/Tasks`, `Register/Occupancy`), never after the module itself. `Reports` for its reports; `Pages` for what a page needs besides its controller (view composers, page builders).
+- One folder per part of its domain for the rules and services the controllers call, named for what it holds (`WorkHours/Obligations`, `WorkHours/Tasks`, `Register/Occupancy`, `Groups/Members`), never after the module itself. `Reports` for its reports; `Pages` for what a page needs besides its controller (view composers, page builders).
 - `Api` (with `Api/Events`) for what it offers the modules above it, and a folder named after a lower module for its parts of that module's pages (`WorkHours/Register`).
 - `tests/{Unit,Feature}`.
 
@@ -76,7 +76,7 @@ Core also keeps the shared parts every module uses: `Audit`, `Logins`, `TwoStep`
 
 ## Persistent names
 
-Ability keys, setting keys and tables sit in production rows and the audit trail; commands, addresses and route names sit in the crontab, bookmarks and links. None is renamed once released. Each module has a key (its folder name in lower case: `workhours`) and a short code declared in its `ModuleDefinition` (`code: 'wh'`; Core's and Register's code is their key). Core and Register own the shared nouns (contacts, lots, groups, `/me`, `/register`) and need no prefix but their own; every later module carries its code. `tests/Feature/Architecture/PersistentNamesTest.php` checks this, with today's older names listed as exceptions (#141).
+Ability keys, setting keys and tables sit in production rows and the audit trail; commands, addresses and route names sit in the crontab, bookmarks and links. None is renamed once released. Each module has a key (its folder name in lower case: `workhours`) and a short code declared in its `ModuleDefinition` (`code: 'wh'`; the code of Core, Groups and Register is their key). Core, Groups and Register are the base modules, always on: they own the shared nouns (contacts, groups, lots, `/me`, `/groups`, `/register`) and need no prefix but their own; every later module carries its code. `tests/Feature/Architecture/PersistentNamesTest.php` checks this, with today's older names listed as exceptions (#141).
 
 - **Ability keys:** `<verb>-<code>-<noun>`, such as `view-wh-periods`.
 - **Setting keys:** `<code>.<snake_case_name>`, such as `wh.rate_per_hour`, declared with the module's key.

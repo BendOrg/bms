@@ -12,13 +12,18 @@ use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\TwoStepLogin;
+use Modules\Groups\Api\Groups;
+use Modules\Groups\Members\GroupMemberships;
+use Modules\Groups\Members\Memberships;
+use Modules\Groups\Models\Group;
+use Modules\Groups\Models\GroupMembership;
+use Modules\Groups\Models\GroupRole;
 use Modules\Register\Models\CarerLink;
-use Modules\Register\Models\Group;
-use Modules\Register\Models\GroupMembership;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Tests\Support\GroupsFixture;
 
 function contactStaff(string $level = 'admin-team'): Contact
 {
@@ -308,7 +313,7 @@ it('shows where they live or lived, what they own and their groups', function ()
     LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $person->id, 'owned_from' => '2019-01-01']);
     $parent = Group::factory()->create(['name' => 'Gardens']);
     $team = Group::factory()->create(['name' => 'Compost', 'parent_id' => $parent->id, 'kind' => 'team']);
-    GroupMembership::forceCreate(['contact_id' => $person->id, 'group_id' => $team->id]);
+    GroupMembership::factory()->create(['contact_id' => $person->id, 'group_id' => $team->id]);
 
     $this->get("/contacts/{$person->id}")->assertOk()
         ->assertSee('Made-up Neighbour')->assertSee('7a')->assertSee('Tenant')->assertSee('1 Feb 2020')->assertSee('4 Mar 2022')
@@ -449,22 +454,72 @@ it('renames an organisation, and refuses to make a contact with a log-in an orga
     expect($login->fresh()->organisation_name)->toBeNull();
 });
 
-it('ticks and unticks groups; unticking withdraws the membership as Left the group', function () {
+it('ticks and unticks groups; unticking ends the membership today', function () {
     contactStaff();
     $person = Contact::factory()->create();
     $keep = Group::factory()->create();
     $leave = Group::factory()->create();
     $join = Group::factory()->create();
-    $kept = GroupMembership::forceCreate(['contact_id' => $person->id, 'group_id' => $keep->id, 'group_role' => 'convenor']);
-    $left = GroupMembership::forceCreate(['contact_id' => $person->id, 'group_id' => $leave->id]);
+    GroupsFixture::convenor($keep, $person);
+    $kept = GroupMembership::query()->where('contact_id', $person->id)->sole();
+    $left = GroupMembership::factory()->create(['contact_id' => $person->id, 'group_id' => $leave->id]);
 
     $this->patch("/contacts/{$person->id}/edit", [
         'first_name' => $person->first_name, 'last_name' => $person->last_name, 'groups' => [$keep->id, $join->id],
     ])->assertSessionHasNoErrors();
 
-    expect($kept->fresh()->withdrawn_at)->toBeNull()->and($kept->fresh()->group_role)->toBe('convenor')
-        ->and($left->fresh()->withdrawn_at)->not->toBeNull()->and($left->fresh()->withdrawal_reason)->toBe('Left the group')
-        ->and($person->memberships()->pluck('group_id')->sort()->values()->all())->toBe(collect([$keep->id, $join->id])->sort()->values()->all());
+    expect($kept->fresh()->until_date)->toBeNull()->and(app(Groups::class)->convenes($person->id, $keep))->toBeTrue()
+        ->and($left->fresh()->withdrawn_at)->toBeNull()->and($left->fresh()->until_date?->toDateString())->toBe(now()->toDateString())
+        ->and(GroupMemberships::groupIds($person))->toBe(collect([$keep->id, $join->id])->sort()->values()->all());
+    $this->get("/contacts/{$person->id}")->assertSee('(convenor)');
+});
+
+it('lets only someone who manages every group\'s members set groups on the contact page', function () {
+    $this->actingAs(GroupsFixture::officerWithout('manage-any-group-members'));
+    $person = Contact::factory()->create();
+    $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
+    $land = GroupsFixture::focusGroup('Land');
+    GroupsFixture::member($team, $person);
+
+    $this->get("/contacts/{$person->id}/edit")->assertOk()->assertDontSee('name="groups[]"', false)->assertSee('Built Environment › Greywater');
+    $this->patch("/contacts/{$person->id}/edit", [
+        'first_name' => $person->first_name, 'last_name' => 'Renamed', 'groups' => [$land->id],
+    ])->assertSessionHasNoErrors();
+
+    expect($person->fresh()->last_name)->toBe('Renamed')->and(GroupMemberships::groupIds($person))->toBe([$team->id]);
+});
+
+it('keeps a role holder in the group on the contact page unless the editor may end roles', function () {
+    $person = Contact::factory()->create();
+    $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
+    GroupsFixture::convenor($team, $person);
+    $form = ['first_name' => $person->first_name, 'last_name' => $person->last_name, 'groups' => []];
+
+    $this->actingAs(GroupsFixture::officerWithout('manage-group-roles'))->patch("/contacts/{$person->id}/edit", $form)
+        ->assertSessionHasErrors(['membership' => 'They hold a role in this group. Someone who manages roles must end it first.']);
+    expect(GroupMemberships::groupIds($person))->toBe([$team->id]);
+
+    $this->actingAs(GroupsFixture::officer('finance-team'))->patch("/contacts/{$person->id}/edit", $form)->assertSessionHasNoErrors();
+    expect(GroupMemberships::groupIds($person))->toBe([])
+        ->and(GroupRole::open()->where('contact_id', $person->id)->exists())->toBeFalse();
+});
+
+it('offers no tick for the committee, and accepts a waiting request when its group is ticked', function () {
+    Mail::fake();
+    contactStaff();
+    $person = Contact::factory()->create();
+    $cc = GroupsFixture::committee();
+    $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
+    $request = app(Memberships::class)->ask($person, $team);
+
+    $this->get("/contacts/{$person->id}/edit")->assertOk()->assertSee('name="groups[]" value="'.$team->id.'"', false)->assertDontSee('name="groups[]" value="'.$cc->id.'"', false);
+    $this->patch("/contacts/{$person->id}/edit", [
+        'first_name' => $person->first_name, 'last_name' => $person->last_name, 'groups' => [$team->id],
+    ])->assertSessionHasNoErrors();
+
+    expect($request->fresh()->accepted_by)->toBe(auth()->id())
+        ->and(GroupMembership::query()->where('contact_id', $person->id)->count())->toBe(1)
+        ->and(GroupMemberships::groupIds($person))->toBe([$team->id]);
 });
 
 it('withdraws a contact with a reason, never deletes', function () {
@@ -505,7 +560,7 @@ it('refuses to withdraw someone who lives here or owns a lot, until that has end
 it('withdraws current group memberships with the contact', function () {
     contactStaff();
     $person = Contact::factory()->withoutLogin()->create();
-    $m = GroupMembership::forceCreate(['contact_id' => $person->id, 'group_id' => Group::factory()->create()->id]);
+    $m = GroupMembership::factory()->create(['contact_id' => $person->id]);
 
     $this->patch("/contacts/{$person->id}/withdraw", ['reason' => 'Typed twice']);
 

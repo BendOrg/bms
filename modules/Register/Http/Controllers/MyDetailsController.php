@@ -16,10 +16,10 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Privacy\Removals;
 use Modules\Core\Support\BendDate;
+use Modules\Groups\Api\Groups;
+use Modules\Groups\Members\GroupMemberships;
 use Modules\Register\Api\RegisterReader;
-use Modules\Register\Contacts\GroupMemberships;
 use Modules\Register\Contacts\OwnDetails;
-use Modules\Register\Models\Group;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Occupancy\OwnStays;
@@ -33,7 +33,7 @@ use Modules\Register\Occupancy\WhoLivesWhere;
  */
 class MyDetailsController extends Controller
 {
-    public function show(Request $request): View
+    public function show(Request $request, Groups $groups): View
     {
         $person = $this->target($request);
         $viewer = $request->user();
@@ -64,8 +64,10 @@ class MyDetailsController extends Controller
             'homeText' => $this->homeText($person),
             // A leaving user sees no group.
             'showGroups' => ! $viewer->isLeavingUser(),
-            'groups' => Group::current()->with('parent')->get()->sortBy(fn (Group $g) => $g->label())->values(),
-            'memberOf' => GroupMemberships::relation($person)->pluck('group_id')->all(),
+            'groups' => $groups->current(),
+            'memberOf' => GroupMemberships::groupIds($person),
+            'waiting' => GroupMemberships::waiting($person),
+            'roleGroups' => GroupMemberships::roleGroupIds($person),
             // A leaving user cannot open the people they looked after, so they are not listed.
             'looksAfter' => $isSelf && ! $viewer->isLeavingUser() ? $person->caredFor() : collect(),
             'carer' => $isSelf ? null : $viewer,
@@ -151,7 +153,7 @@ class MyDetailsController extends Controller
 
     /**
      * Saves what people change for themselves, or a carer for the person they look after: name,
-     * email (of someone without a log-in), phone, mobile, address and address for service, plus group ticks. Log-in, notes and
+     * email (of someone without a log-in), phone, mobile, address and address for service. Log-in, notes and
      * organisation name stay with the Secretary and are ignored here, whatever the form sends. A
      * field the form did not send is left alone.
      */
@@ -168,8 +170,6 @@ class MyDetailsController extends Controller
             'mobile' => ['nullable', 'string', 'max:50'],
             'address' => ['nullable', 'string', 'max:500'],
             'address_for_service' => ['nullable', 'string', 'max:500'],
-            'groups' => ['nullable', 'array'],
-            'groups.*' => ['integer', Rule::exists('groups', 'id')->whereNull('withdrawn_at')],
         ], [
             'email.email' => "That email address doesn't look right. Please check it.",
             'first_name.required' => 'A first name is needed.',
@@ -203,19 +203,12 @@ class MyDetailsController extends Controller
             throw ValidationException::withMessages(['email' => 'Your email is your log-in. Change it with "Change your log-in email", which asks for your password.']);
         }
 
-        // A leaving user sees and changes no group, whatever the form sends.
-        $groupIds = $request->boolean('groups_sent') && ! $viewer->isLeavingUser()
-            ? array_map('intval', array_unique($input['groups'] ?? [])) : null;
-
-        DB::transaction(function () use ($person, $data, $setEmail, $email, $groupIds) {
+        DB::transaction(function () use ($person, $data, $setEmail, $email) {
             $person->fill($data);
             if ($setEmail) {
                 $person->email = $email;
             }
             $person->save();
-            if ($groupIds !== null) {
-                GroupMemberships::sync($person, $groupIds);
-            }
         });
     }
 

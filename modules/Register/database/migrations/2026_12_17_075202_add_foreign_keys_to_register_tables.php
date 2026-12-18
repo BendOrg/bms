@@ -21,8 +21,6 @@ return new class extends Migration
 {
     /** [table, column, the table it points at] */
     private const KEYS = [
-        ['groups', 'withdrawn_by', 'contacts'],
-        ['group_memberships', 'withdrawn_by', 'contacts'],
         ['lots', 'withdrawn_by', 'contacts'],
         ['lot_owners', 'withdrawn_by', 'contacts'],
         ['households', 'withdrawn_by', 'contacts'],
