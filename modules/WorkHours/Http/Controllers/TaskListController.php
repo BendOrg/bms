@@ -16,12 +16,13 @@ use Modules\WorkHours\Tasks\AddTask;
 use Modules\WorkHours\Tasks\ProjectLists;
 use Modules\WorkHours\Tasks\ReviewTask;
 use Modules\WorkHours\Tasks\TaskStatus;
+use Modules\WorkHours\Tasks\TasksToApprove;
 
 class TaskListController extends Controller
 {
     public function __construct(private readonly Groups $groups) {}
 
-    public function index(Request $request): View
+    public function index(Request $request, TasksToApprove $toApprove): View
     {
         $user = $request->user();
 
@@ -29,20 +30,6 @@ class TaskListController extends Controller
         $managed = $groups->filter(fn (Group $group) => Gate::forUser($user)->allows('manage-group-tasks', $group))->values();
 
         $projects = ProjectLists::open($groups);
-
-        // Under a withdrawn group only the Treasurer and Secretary are left to settle the tasks (the gate says who).
-        $unapproved = Task::query()->open()
-            ->whereNull('approved_at')
-            ->whereHas('project', fn ($query) => $query->where(fn ($where) => $where
-                ->whereIn('group_id', $managed->pluck('id'))
-                ->orWhereHas('group', fn ($group) => $group->whereNotNull('withdrawn_at'))))
-            ->with(['project.group.parent', 'addedBy'])
-            ->orderBy('created_at')
-            ->orderBy('id')
-            ->get()
-            ->filter(fn (Task $task) => $task->project->group->withdrawn_at === null
-                || Gate::forUser($user)->allows('manage-group-tasks', $task->project->group))
-            ->values();
 
         return view('workhours::tasks.index', [
             // Only groups with an open project get a card; a convenor starts a group's first project with the form above them.
@@ -52,7 +39,8 @@ class TaskListController extends Controller
             // A project hangs off a focus group or a team, never the committee itself (#371): ProjectController refuses it.
             'projectGroups' => $managed->reject(fn (Group $group) => $group->isCommittee())->values(),
             'managedIds' => $managed->pluck('id'),
-            'unapproved' => $unapproved,
+            // The same list as the home page's tasks to approve (#396).
+            'unapproved' => $toApprove->for($user, $managed),
             'canAdd' => $user->withdrawn_at === null && Gate::forUser($user)->allows('add-task'),
             // Declined tasks, for whoever may put one back (#199).
             'declined' => Gate::forUser($user)->allows('review-tasks')

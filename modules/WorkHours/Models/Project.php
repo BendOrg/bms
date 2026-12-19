@@ -2,6 +2,7 @@
 
 namespace Modules\WorkHours\Models;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,6 +13,10 @@ use Modules\Groups\Models\Group;
 use Modules\WorkHours\Database\Factories\ProjectFactory;
 use Modules\WorkHours\WorkHoursServiceProvider;
 
+/**
+ * @property CarbonInterface|null $completed_at
+ * @property CarbonInterface|null $withdrawn_at
+ */
 class Project extends Model
 {
     use HasFactory, NeverDeleted, RecordsAudit;

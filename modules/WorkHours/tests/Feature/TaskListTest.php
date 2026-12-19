@@ -104,7 +104,7 @@ it('shows the Work hours menu link to people with a person record only', functio
     $this->actingAs($neighbour)->get('/work-hours/tasks')->assertOk()->assertSee('Work hours');
     expect($this->get('/work-hours/tasks')->getContent())->toMatch('/<a href="\/work-hours"[^>]*data-current="true"/');
 
-    $this->actingAs(Contact::factory()->inGroup('bookkeepers')->create())->get('/')->assertDontSee('href="/work-hours/tasks"', false);
+    expect(Str::between($this->actingAs(Contact::factory()->inGroup('bookkeepers')->create())->get('/')->assertOk()->getContent(), 'aria-label="Pages">', '</nav>'))->not->toContain('href="/work-hours/tasks"');
 });
 
 it('lists a neighbour\'s new task at once, not yet approved', function () {
