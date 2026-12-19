@@ -4,6 +4,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -378,4 +379,18 @@ it('reads the periods and the policy version once when recording one line (#208)
 
     // The period worked in, the one before (a choice for carrying hours) and the version they run under, each read once.
     expect(count($log))->toBeLessThanOrEqual(3);
+});
+
+it('asks why an entry is withdrawn in a pop-up behind a Withdraw button, and reopens it when refused', function () {
+    [$user, $person] = rtResident();
+    $entry = Entry::factory()->create(['worker_contact_id' => $person->id, 'entered_by' => $user->id, 'work_date' => '2027-01-15']);
+    $id = "withdraw-entry-{$entry->id}";
+
+    $html = $this->actingAs($user)->get('/work-hours/record')->assertOk()->getContent();
+    expect($html)->toContain("data-dialog-open=\"{$id}\"")
+        ->and(Str::before($html, "<dialog id=\"{$id}\""))->not->toContain('name="reason"')
+        ->and(Str::between($html, "<dialog id=\"{$id}\"", '</dialog>'))->toContain('name="reason"');
+
+    $this->followingRedirects()->from('/work-hours/record')->post("/work-hours/entries/{$entry->id}/withdraw", ['reason' => ' ', 'dialog' => $id])
+        ->assertOk()->assertSee("<dialog id=\"{$id}\" data-open-on-load", false);
 });

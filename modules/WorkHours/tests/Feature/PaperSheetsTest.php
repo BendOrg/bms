@@ -4,6 +4,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicyVersion;
@@ -383,4 +384,23 @@ it('brings wh.paper_sheet_log_days into the existing versions blank, and seeds 7
         ->and(PolicySeeding::values('work-contributions')['wh.paper_sheet_log_days'])->toBe('7');
     $migration->up();
     expect(PolicyVersionSetting::query()->where('policy_version_id', $old->id)->where('setting_key', 'wh.paper_sheet_log_days')->count())->toBe(1);
+});
+
+it('asks why a sheet line is withdrawn in a pop-up behind a Withdraw button, and reopens it when refused', function () {
+    [, $person] = psNeighbour();
+    $treasurer = psStaff();
+    $task = Task::factory()->approved()->create();
+    $sheet = psLogged($treasurer, $person);
+    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-08', 'hours' => '2'])->assertSessionHasNoErrors();
+    $entry = Entry::query()->sole();
+    $id = "withdraw-entry-{$entry->id}";
+    $page = '/work-hours/paper/'.$sheet->id;
+
+    $html = $this->get($page)->assertOk()->getContent();
+    expect($html)->toContain("data-dialog-open=\"{$id}\"")
+        ->and(Str::before($html, "<dialog id=\"{$id}\""))->not->toContain('name="reason"')
+        ->and(Str::between($html, "<dialog id=\"{$id}\"", '</dialog>'))->toContain('name="reason"');
+
+    $this->followingRedirects()->from($page)->post("/work-hours/entries/{$entry->id}/withdraw", ['reason' => ' ', 'back' => $page, 'dialog' => $id])
+        ->assertOk()->assertSee("<dialog id=\"{$id}\" data-open-on-load", false);
 });

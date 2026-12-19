@@ -51,12 +51,17 @@
                             @if ($withdrawn)
                                 <x-badge>Withdrawn</x-badge> {{ $exemption->withdrawal_reason }}
                             @elsecan('manage-exemptions')
-                                <form method="POST" action="{{ route('wh.exemptions.withdraw', $exemption->id, false) }}" class="flex items-end gap-1">
-                                    @csrf
-                                    {{-- :error="null": Several forms on this page send this field, one for each row: a refused one's error shows at the top of the page, not in every row (#215). --}}
-                                    <x-field name="reason" personal-note required maxlength="255" label="What was wrong with the entry (no personal reasons)" :error="null" :old="false" />
-                                    <x-button variant="secondary" size="sm">Withdraw</x-button>
-                                </form>
+                                <x-dialog id="withdraw-exemption-{{ $exemption->id }}" title="Withdraw the exemption of {{ $exemption->contact->name }}" trigger="Withdraw" button>
+                                    <form method="POST" action="{{ route('wh.exemptions.withdraw', $exemption->id, false) }}" class="flex flex-col gap-3">
+                                        @csrf
+                                        <input type="hidden" name="dialog" value="withdraw-exemption-{{ $exemption->id }}">
+                                        <x-field name="reason" personal-note required maxlength="255" label="What was wrong with the entry (no personal reasons)" full :returned="old('dialog') === 'withdraw-exemption-'.$exemption->id" />
+                                        <x-form-actions>
+                                            <x-button size="sm">Withdraw</x-button>
+                                            <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                        </x-form-actions>
+                                    </form>
+                                </x-dialog>
                             @else
                                 Current
                             @endif

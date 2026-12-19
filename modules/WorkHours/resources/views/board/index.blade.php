@@ -33,12 +33,17 @@
                                     @csrf
                                     <x-button size="sm">Done</x-button>
                                 </form>
-                                <x-form-row as="form" tight method="POST" action="{{ route('wh.board.not-finished', $job->id, false) }}">
-                                    @csrf
-                                    {{-- :error="null": Several forms on this page send this field, one for each row: a refused one's error shows at the top of the page, not in every row (#215). --}}
-                                    <x-field name="note" personal-note label="What is still to do" required maxlength="255" :error="null" :old="false" />
-                                    <x-button variant="secondary" size="sm">Not finished yet</x-button>
-                                </x-form-row>
+                                <x-dialog id="not-finished-{{ $job->id }}" title="Not finished yet: {{ $job->task->name }}" trigger="Not finished yet" button>
+                                    <form method="POST" action="{{ route('wh.board.not-finished', $job->id, false) }}" class="flex flex-col gap-3">
+                                        @csrf
+                                        <input type="hidden" name="dialog" value="not-finished-{{ $job->id }}">
+                                        <x-field name="note" personal-note label="What is still to do" required maxlength="255" full :returned="old('dialog') === 'not-finished-'.$job->id" />
+                                        <x-form-actions>
+                                            <x-button size="sm">Send it back</x-button>
+                                            <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                        </x-form-actions>
+                                    </form>
+                                </x-dialog>
                             </div>
                         </td>
                     </tr>
@@ -75,11 +80,17 @@
                                         </form>
                                     @endif
                                     @if ($withdrawable->contains($job->id))
-                                        <form method="POST" action="{{ route('wh.board.withdraw', $job->id, false) }}" class="flex flex-wrap items-end gap-1">
-                                            @csrf
-                                            <x-field name="reason" personal-note required maxlength="255" label="Why it is withdrawn" aria-label="Why it is withdrawn: the job {{ $job->task->name }}" :error="null" :old="false" />
-                                            <x-button variant="secondary" size="sm">Withdraw</x-button>
-                                        </form>
+                                        <x-dialog id="withdraw-job-{{ $job->id }}" title="Withdraw the job “{{ $job->task->name }}”" trigger="Withdraw" button>
+                                            <form method="POST" action="{{ route('wh.board.withdraw', $job->id, false) }}" class="flex flex-col gap-3">
+                                                @csrf
+                                                <input type="hidden" name="dialog" value="withdraw-job-{{ $job->id }}">
+                                                <x-field name="reason" personal-note required maxlength="255" label="Why it is withdrawn" full :returned="old('dialog') === 'withdraw-job-'.$job->id" />
+                                                <x-form-actions>
+                                                    <x-button size="sm">Withdraw</x-button>
+                                                    <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                                </x-form-actions>
+                                            </form>
+                                        </x-dialog>
                                     @endif
                                 </div>
                             </td>

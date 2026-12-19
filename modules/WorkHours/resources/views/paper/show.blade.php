@@ -140,13 +140,18 @@
                             @if ($entry->withdrawn_at !== null)
                                 <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}
                             @elsecan('withdraw-entry', $entry)
-                                <form method="POST" action="{{ route('wh.entries.withdraw', $entry->id, false) }}" class="flex items-end gap-1">
-                                    @csrf
-                                    <input type="hidden" name="back" value="{{ route('wh.paper.show', $sheet->id, false) }}">
-                                    {{-- :error="null": Several forms on this page send this field, one for each row: a refused one's error shows at the top of the page, not in every row (#215). --}}
-                                    <x-field name="reason" personal-note required maxlength="255" label="Why" aria-label="Why withdraw this line" :error="null" :old="false" />
-                                    <x-button variant="secondary" size="sm">Withdraw</x-button>
-                                </form>
+                                <x-dialog id="withdraw-entry-{{ $entry->id }}" title="Withdraw the entry of {{ $entry->worker->name }}" trigger="Withdraw" button>
+                                    <form method="POST" action="{{ route('wh.entries.withdraw', $entry->id, false) }}" class="flex flex-col gap-3">
+                                        @csrf
+                                        <input type="hidden" name="back" value="{{ route('wh.paper.show', $sheet->id, false) }}">
+                                        <input type="hidden" name="dialog" value="withdraw-entry-{{ $entry->id }}">
+                                        <x-field name="reason" personal-note required maxlength="255" label="Why" full :returned="old('dialog') === 'withdraw-entry-'.$entry->id" />
+                                        <x-form-actions>
+                                            <x-button size="sm">Withdraw</x-button>
+                                            <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                        </x-form-actions>
+                                    </form>
+                                </x-dialog>
                             @endif
                         </td>
                     </tr>

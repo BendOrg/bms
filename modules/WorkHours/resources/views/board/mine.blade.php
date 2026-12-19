@@ -28,20 +28,27 @@
                 @if ($job->check_note !== null)
                     <x-flash warn>Not finished yet: {{ $job->check_note }}</x-flash>
                 @endif
-                <x-form-row as="form" method="POST" action="{{ route('wh.board.claim', $job->id, false) }}" data-submit-once enctype="multipart/form-data" class="mt-3">
-                    @csrf
-                    {{-- :error="null": Every job taken has its own claim form with these fields: a refused claim's error shows at the top of the page, not on every job (#215). --}}
-                    <x-field type="date" name="work_date" label="Date finished" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="$today->toDateString()" :error="null" />
-                    <x-field type="number" name="hours" label="Total hours" required step="0.01" min="0.01" :error="null" :old="false" />
-                    <x-field name="note" personal-note label="Note (optional)" maxlength="255" :error="null" :old="false" />
-                    <x-field type="file" name="photo" label="Photo (optional, up to 5 MB)" accept="image/jpeg,image/png,image/webp,image/heic" :error="null" />
-                    <x-button>Claim the job</x-button>
-                </x-form-row>
-                <x-help class="mt-1">{{ $claimLimit }}</x-help>
-                <form method="POST" action="{{ route('wh.board.give-back', $job->id, false) }}" class="mt-2">
-                    @csrf
-                    <x-button variant="secondary" size="sm">Give it back</x-button>
-                </form>
+                <div class="mt-3 flex flex-wrap items-center gap-2">
+                    <x-dialog id="claim-job-{{ $job->id }}" title="Claim the job “{{ $job->task->name }}”" trigger="Claim the job" button>
+                        <form method="POST" action="{{ route('wh.board.claim', $job->id, false) }}" data-submit-once enctype="multipart/form-data" class="flex flex-col gap-3">
+                            @csrf
+                            <input type="hidden" name="dialog" value="claim-job-{{ $job->id }}">
+                            <x-field type="date" name="work_date" label="Date finished" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="$today->toDateString()" full :returned="old('dialog') === 'claim-job-'.$job->id" />
+                            <x-field type="number" name="hours" label="Total hours" required step="0.01" min="0.01" full :returned="old('dialog') === 'claim-job-'.$job->id" />
+                            <x-field name="note" personal-note label="Note (optional)" maxlength="255" full :returned="old('dialog') === 'claim-job-'.$job->id" />
+                            <x-field type="file" name="photo" label="Photo (optional, up to 5 MB)" accept="image/jpeg,image/png,image/webp,image/heic" full :returned="old('dialog') === 'claim-job-'.$job->id" />
+                            <x-form-actions>
+                                <x-button size="sm">Claim the job</x-button>
+                                <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                            </x-form-actions>
+                        </form>
+                        <x-help class="mt-2">{{ $claimLimit }}</x-help>
+                    </x-dialog>
+                    <form method="POST" action="{{ route('wh.board.give-back', $job->id, false) }}">
+                        @csrf
+                        <x-button variant="secondary" size="sm">Give it back</x-button>
+                    </form>
+                </div>
             @elseif ($job->claimEntry !== null)
                 <p class="mt-2 text-sm">Claimed @hours($job->claimEntry->hours) hours @if ($job->overEstimate()) <x-badge kind="warn">Over estimate</x-badge> <span class="text-muted">(more hours claimed than estimated)</span> @endif, finished @date($job->claimEntry->work_date). The hours count already.</p>
             @endif

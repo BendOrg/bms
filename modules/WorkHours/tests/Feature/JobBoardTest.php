@@ -541,3 +541,32 @@ it('refuses a claim over the day\'s maximum, saying how many hours are left that
 
     expect($job->refresh()->state)->toBe(JobState::Taken)->and(Entry::query()->count())->toBe(1);
 });
+
+it('asks the board\'s reasons and the claim in pop-ups behind buttons, and reopens one that was refused', function () {
+    $convenor = jbConvenor($this->group);
+    [$taker] = jbResident(name: 'Made-up Taker');
+    [$poster] = jbResident(name: 'Made-up Poster');
+    $open = jbPost($poster, $this->group);
+    $claimed = jbClaimed($taker, $this->group);
+    $taken = jbTaken($taker, $this->group);
+
+    $html = $this->actingAs($poster)->get('/work-hours/board')->assertOk()->getContent();
+    expect($html)->toContain("data-dialog-open=\"withdraw-job-{$open->id}\"")
+        ->and(Str::before($html, "<dialog id=\"withdraw-job-{$open->id}\""))->not->toContain('name="reason"')
+        ->and(Str::between($html, "<dialog id=\"withdraw-job-{$open->id}\"", '</dialog>'))->toContain('name="reason"');
+    $html = $this->actingAs($convenor)->get('/work-hours/board')->assertOk()->getContent();
+    expect($html)->toContain("data-dialog-open=\"not-finished-{$claimed->id}\"")
+        ->and(Str::before($html, "<dialog id=\"not-finished-{$claimed->id}\""))->not->toContain('name="note"')
+        ->and(Str::between($html, "<dialog id=\"not-finished-{$claimed->id}\"", '</dialog>'))->toContain('name="note"');
+    $html = $this->actingAs($taker)->get('/work-hours/board/mine')->assertOk()->getContent();
+    expect($html)->toContain("data-dialog-open=\"claim-job-{$taken->id}\"")
+        ->and(Str::before($html, "<dialog id=\"claim-job-{$taken->id}\""))->not->toContain('name="work_date"')
+        ->and(Str::between($html, "<dialog id=\"claim-job-{$taken->id}\"", '</dialog>'))->toContain('name="work_date"');
+
+    $this->followingRedirects()->from('/work-hours/board')->actingAs($poster)->post("/work-hours/board/{$open->id}/withdraw", ['reason' => ' ', 'dialog' => "withdraw-job-{$open->id}"])
+        ->assertOk()->assertSee("<dialog id=\"withdraw-job-{$open->id}\" data-open-on-load", false);
+    $this->followingRedirects()->from('/work-hours/board')->actingAs($convenor)->post("/work-hours/board/{$claimed->id}/not-finished", ['note' => '', 'dialog' => "not-finished-{$claimed->id}"])
+        ->assertOk()->assertSee("<dialog id=\"not-finished-{$claimed->id}\" data-open-on-load", false);
+    $this->followingRedirects()->from('/work-hours/board/mine')->actingAs($taker)->post("/work-hours/board/{$taken->id}/claim", ['work_date' => '2027-01-18', 'hours' => '', 'dialog' => "claim-job-{$taken->id}"])
+        ->assertOk()->assertSee("<dialog id=\"claim-job-{$taken->id}\" data-open-on-load", false);
+});
