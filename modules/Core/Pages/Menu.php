@@ -65,17 +65,33 @@ class Menu
      */
     public function entries(Contact $user, ?string $routeName = null): array
     {
+        $visible = ['' => $this->visible('', $user)];
+        foreach (array_keys($this->folds) as $key) {
+            $visible[$key] = $this->visible($key, $user);
+        }
+        // One item lights up on a page: of those that match it, the one that fits it most closely.
+        $lit = null;
+        $closest = null;
+        foreach ($visible as $list) {
+            foreach ($list as [$item]) {
+                $closeness = $item->closeness($routeName);
+                if ($closeness !== null && ($closest === null || $closeness > $closest)) {
+                    [$lit, $closest] = [$item, $closeness];
+                }
+            }
+        }
+
         $entries = [];
-        foreach ($this->visible('', $user) as [$item, $href]) {
-            $entries[] = ['order' => $item->order, 'kind' => 'link', 'label' => $item->label, 'href' => $href, 'current' => $item->matches($routeName)];
+        foreach ($visible[''] as [$item, $href]) {
+            $entries[] = ['order' => $item->order, 'kind' => 'link', 'label' => $item->label, 'href' => $href, 'current' => $item === $lit];
         }
         foreach ($this->folds as $key => $fold) {
             $items = [];
             $badge = 0;
             $badgeParts = [];
-            foreach ($this->visible($key, $user) as [$item, $href]) {
+            foreach ($visible[$key] as [$item, $href]) {
                 $count = $item->count === null ? 0 : ($item->count)($user);
-                $items[] = ['label' => $item->label.($count > 0 ? " ({$count})" : ''), 'href' => $href, 'current' => $item->matches($routeName)];
+                $items[] = ['label' => $item->label.($count > 0 ? " ({$count})" : ''), 'href' => $href, 'current' => $item === $lit];
                 if ($count > 0) {
                     $badge += $count;
                     $badgeParts[] = $item->countLabel === null ? (string) $count : ($item->countLabel)($count);
