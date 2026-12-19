@@ -76,6 +76,10 @@
                                             <input type="hidden" name="contact_id" value="{{ $membership->contact_id }}">
                                             <input type="hidden" name="role" value="convenor">
                                             <x-field type="date" name="from" optional label="Convenor from" help="Today if blank" full :returned="old('dialog') === 'make-convenor-'.$membership->id" />
+                                            {{-- A group has one convenor (#389): say whose role this ends. --}}
+                                            @if ($convenors->whereNull('until_date')->isNotEmpty())
+                                                <p class="text-sm">This ends {{ $convenors->whereNull('until_date')->map(fn ($role) => $role->contact->name.'’s')->join(', ', ' and ') }} role as convenor, the day before the new one starts. They stay a member.</p>
+                                            @endif
                                             <x-form-actions>
                                                 <x-button size="sm">Make convenor</x-button>
                                                 <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>

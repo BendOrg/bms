@@ -2,6 +2,7 @@
 
 namespace Modules\Groups\Roles;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
@@ -14,8 +15,8 @@ use Modules\Groups\Models\GroupMembership;
 use Modules\Groups\Models\GroupRole;
 
 /**
- * Giving and ending roles (#367). A role may have any number of holders and a person any number of roles;
- * nothing is counted. Holding one needs a membership of the group, so giving a role to someone who is not a
+ * Giving and ending roles (#367). A person may hold any number of roles and a representative's role any number
+ * of holders, but a group has one convenor at a time (#389): giving the role hands it over. Holding one needs a membership of the group, so giving a role to someone who is not a
  * member adds the membership too, accepted by whoever gave the role, and accepts a request to join that is waiting.
  */
 class Roles
@@ -43,6 +44,9 @@ class Roles
                 ->lockForUpdate()->exists();
             if ($held) {
                 throw ValidationException::withMessages(['role' => 'They hold this role already.']);
+            }
+            if ($role === Role::Convenor) {
+                self::handOverConvenor($locked, $person, $from, $by);
             }
             if ($membership === null) {
                 $this->memberships->add($person, $locked, $by, $from);
@@ -104,6 +108,31 @@ class Roles
             self::leaveCommitteeWithLastRole($fresh, null);
             $role->setRawAttributes($fresh->getAttributes(), true);
         }, 3);
+    }
+
+    /**
+     * A group has one convenor (#389): the one in place, or due to stay past the new start, stops the day before
+     * $from. One who began on $from itself is withdrawn as replaced that day, so a pick can be corrected; one who
+     * began later is refused, as the new start would come before theirs. Their membership stays either way.
+     */
+    private static function handOverConvenor(Group $group, Contact $person, string $from, Contact $by): void
+    {
+        $dayBefore = CarbonImmutable::parse($from)->subDay()->toDateString();
+        $current = GroupRole::query()->whereNull('withdrawn_at')->where('group_id', $group->id)->where('role', Role::Convenor->value)
+            ->where('contact_id', '!=', $person->id)
+            ->where(fn ($q) => $q->whereNull('until_date')->orWhere('until_date', '>=', $from))
+            ->with('contact')->lockForUpdate()->get();
+        foreach ($current as $old) {
+            $began = $old->from_date->toDateString();
+            if ($began > $from) {
+                throw ValidationException::withMessages(['from' => "{$old->contact->getAttribute('name')} has been convenor since {$old->from_date->format('j M Y')}. The new convenor starts on that day or later."]);
+            }
+            if ($began === $from) {
+                $old->withdraw("Replaced as convenor by {$person->getAttribute('name')} on the day it began");
+            } else {
+                $old->endOn($dayBefore, $by->id);
+            }
+        }
     }
 
     /**

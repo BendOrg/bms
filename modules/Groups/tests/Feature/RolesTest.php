@@ -219,3 +219,53 @@ it('blocks removing the data of someone who holds a role, until another holds it
         ->and($blockers($tess)->get('treasurer')?->message)->toBe('Treasurer of Coordination Committee')
         ->and($blockers(GroupsFixture::member($orchard)))->toBeEmpty();
 });
+
+it('keeps one convenor: giving the role ends the old convenor\'s the day before the new one starts (#389)', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-01 10:00', 'Australia/Sydney'));
+    $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
+    $officer = GroupsFixture::officer();
+    $roles = app(Roles::class);
+    $this->travelTo(CarbonImmutable::parse('2027-01-05 10:00', 'Australia/Sydney'));
+    $old = $roles->give($ann = GroupsFixture::resident(), $team, Role::Convenor, $officer);
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
+
+    $new = $roles->give($ben = GroupsFixture::resident(), $team, Role::Convenor, $officer);
+
+    expect($old->fresh()->until_date->toDateString())->toBe('2027-01-19')
+        ->and($old->fresh()->ended_by)->toBe($officer->id)
+        ->and($new->from_date->toDateString())->toBe('2027-01-20')
+        ->and(app(Groups::class)->convenes($ann->id, $team))->toBeFalse()
+        ->and(app(Groups::class)->convenes($ben->id, $team))->toBeTrue()
+        // Ann stays a member of the team.
+        ->and(app(Groups::class)->isMember($ann->id, $team))->toBeTrue();
+});
+
+it('withdraws a convenor replaced on the day they began, and refuses a new one who would start earlier', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-01 10:00', 'Australia/Sydney'));
+    $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
+    $officer = GroupsFixture::officer();
+    $roles = app(Roles::class);
+    $this->travelTo(CarbonImmutable::parse('2027-01-10 10:00', 'Australia/Sydney'));
+    $old = $roles->give(GroupsFixture::resident(), $team, Role::Convenor, $officer);
+
+    // Back-dated to before the current convenor began: refused, nothing changes.
+    expect(rlRefusal(fn () => $roles->give(GroupsFixture::resident(), $team, Role::Convenor, $officer, '2027-01-08')))
+        ->toHaveKey('from')
+        ->and($old->fresh()->until_date)->toBeNull()
+        ->and($old->fresh()->withdrawn_at)->toBeNull();
+
+    // The same day, to correct the pick: the first is withdrawn, so it never counted.
+    $new = $roles->give($ben = GroupsFixture::resident(), $team, Role::Convenor, $officer);
+    expect($old->fresh()->withdrawn_at)->not->toBeNull()
+        ->and($new->fresh()->withdrawn_at)->toBeNull()
+        ->and(GroupRole::current()->where('group_id', $team->id)->where('role', Role::Convenor->value)->pluck('contact_id')->all())->toBe([$ben->id]);
+});
+
+it('says in the Make convenor pop-up whose role it ends', function () {
+    $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
+    GroupsFixture::convenor($team, Contact::factory()->create(['first_name' => 'Ann', 'last_name' => 'Old']));
+    GroupsFixture::member($team, Contact::factory()->create(['first_name' => 'Ben', 'last_name' => 'New']));
+
+    $this->actingAs(GroupsFixture::officer())->get("/groups/{$team->id}")->assertOk()
+        ->assertSee('This ends Ann Old’s role as convenor', false);
+});

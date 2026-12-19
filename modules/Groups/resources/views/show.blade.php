@@ -26,7 +26,7 @@
     {{-- The committee's members are its role holders, listed in the card above (#387). --}}
     @if ($canSeeMembers && ! $group->isCommittee())
         <x-card class="mb-6 max-w-3xl">
-            @include('groups::partials.members', ['group' => $group, 'memberships' => $memberships, 'held' => $held, 'canManageMembers' => $canManageMembers, 'canManageRoles' => $canManageRoles, 'people' => $people, 'requests' => $requests])
+            @include('groups::partials.members', ['group' => $group, 'memberships' => $memberships, 'held' => $held, 'canManageMembers' => $canManageMembers, 'canManageRoles' => $canManageRoles, 'people' => $people, 'requests' => $requests, 'convenors' => $group->isCommittee() ? collect() : $others])
         </x-card>
     @endif
 
