@@ -7,9 +7,9 @@ use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\Contact;
 use Modules\Core\Pages\PageSlots;
 use Modules\Core\Settings\MissingPolicySetting;
+use Modules\Groups\Api\Groups;
 use Modules\Groups\Models\Group;
-use Modules\WorkHours\Board\JobState;
-use Modules\WorkHours\Models\BoardJob;
+use Modules\WorkHours\Board\BoardLists;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\MyHoursFigures;
@@ -18,7 +18,6 @@ use Modules\WorkHours\Obligations\Owed;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Reports\HouseholdFigures;
-use Modules\WorkHours\Tasks\TaskStatus;
 use Modules\WorkHours\Tasks\TasksToApprove;
 use Modules\WorkHours\WorkHoursServiceProvider;
 use UnexpectedValueException;
@@ -44,11 +43,13 @@ final class HomeLines
                 return null;
             }
             $gate = Gate::forUser($viewer);
+            $board = $gate->allows('use-board');
 
             return [
                 'record' => $gate->allows('record-own-hours') || $gate->allows('record-for-others'),
-                'board' => $gate->allows('use-board'),
-                'jobs' => $this->figures->jobsNote($viewer, $this->current($viewer)['left'] ?? 0.0),
+                'board' => $board,
+                // The open jobs are counted only for someone the job board tile is shown to.
+                'jobs' => $board ? $this->figures->jobsNote($viewer, $this->current($viewer)['left'] ?? 0.0) : null,
                 'paper' => $gate->allows('manage-paper-sheets'),
             ];
         }, 10);
@@ -80,7 +81,7 @@ final class HomeLines
                 'sheets' => Gate::forUser($viewer)->allows('manage-paper-sheets')
                     ? PaperSheet::query()->where('status', 'to_enter')->whereNull('withdrawn_at')->count()
                     : 0,
-                'jobs' => $this->jobsToCheck($viewer),
+                'jobs' => BoardLists::toCheck($viewer)->count(),
             ];
 
             return $lines['tasks'] === [] && $lines['sheets'] === 0 && $lines['jobs'] === 0 ? null : $lines;
@@ -123,28 +124,17 @@ final class HomeLines
         }
     }
 
-    /** @return list<array{group: Group, count: int}> by the group's label */
+    /** @return list<array{group: Group, count: int}> in tree order, as the join requests are */
     private function tasksByGroup(Contact $viewer): array
     {
+        $tasks = $this->tasksToApprove->for($viewer)->groupBy(fn (Task $task) => $task->project->group_id);
+        $groups = $tasks->map(fn ($groupTasks) => $groupTasks->first()->project->group);
+
         $lines = [];
-        foreach ($this->tasksToApprove->for($viewer)->groupBy(fn (Task $task) => $task->project->group_id) as $tasks) {
-            $lines[] = ['group' => $tasks->first()->project->group, 'count' => $tasks->count()];
+        foreach (Groups::inTreeOrder($groups) as $group) {
+            $lines[] = ['group' => $group, 'count' => $tasks[$group->id]->count()];
         }
-        usort($lines, fn (array $a, array $b): int => strnatcasecmp($a['group']->label(), $b['group']->label()));
 
         return $lines;
-    }
-
-    /** The claimed board jobs the viewer may check, as the job board lists them: one gate check per claimed job. */
-    private function jobsToCheck(Contact $viewer): int
-    {
-        return BoardJob::query()
-            ->where('state', JobState::Claimed)
-            ->whereNull('withdrawn_at')
-            ->whereHas('task', fn ($task) => $task->whereNull('withdrawn_at')->where('status', TaskStatus::Listed))
-            ->with('task.project.group')
-            ->get()
-            ->filter(fn (BoardJob $job) => Gate::forUser($viewer)->allows('check-board-job', $job))
-            ->count();
     }
 }

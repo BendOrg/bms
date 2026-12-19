@@ -3,7 +3,6 @@
 namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -14,6 +13,7 @@ use Modules\Core\Support\BendDate;
 use Modules\Groups\Api\Groups;
 use Modules\Groups\Models\Group;
 use Modules\WorkHours\Board\BoardJobs;
+use Modules\WorkHours\Board\BoardLists;
 use Modules\WorkHours\Board\JobState;
 use Modules\WorkHours\Entries\DoubleCheck;
 use Modules\WorkHours\Entries\RecordingWindow;
@@ -22,7 +22,6 @@ use Modules\WorkHours\Http\Requests\PostBoardJobRequest;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Tasks\ProjectLists;
-use Modules\WorkHours\Tasks\TaskStatus;
 
 /**
  * The job board: open jobs to take, the form to post one, and the claimed jobs the user may check.
@@ -40,13 +39,9 @@ class BoardController extends Controller
         $groups = $this->groups->currentInTreeOrder()->reject(fn (Group $group) => $group->isCommittee())->values();
         $projects = ProjectLists::open($groups, withTasks: false);
 
-        $toCheck = $this->jobs(JobState::Claimed)
-            ->with('taker', 'claimEntry')
-            ->get()
-            ->filter(fn (BoardJob $job) => Gate::forUser($user)->allows('check-board-job', $job))
-            ->values();
+        $toCheck = BoardLists::toCheck($user, ['taker', 'claimEntry']);
 
-        $open = $this->jobs(JobState::Open)->live()->get();
+        $open = BoardLists::inState(JobState::Open)->live()->get();
         $withdrawable = $open->filter(fn (BoardJob $job) => Gate::forUser($user)->allows('withdraw-board-job', $job))->pluck('id');
 
         return view('workhours::board.index', [
@@ -147,24 +142,6 @@ class BoardController extends Controller
         $board->withdraw($request->user(), $job, is_string($reason) ? $reason : '');
 
         return redirect()->route('wh.board.index')->with('status', 'The job is withdrawn and has left the board.');
-    }
-
-    /**
-     * Jobs in one state, with their group, soonest needed first. Open jobs are narrowed to live ones;
-     * a claimed job stays to be checked even under a completed project or a withdrawn group.
-     *
-     * @return Builder<BoardJob>
-     */
-    private function jobs(JobState $state): Builder
-    {
-        return BoardJob::query()
-            ->where('state', $state)
-            ->whereNull('withdrawn_at')
-            ->whereHas('task', fn (Builder $task) => $task->whereNull('withdrawn_at')->where('status', TaskStatus::Listed))
-            ->with('task.project.group.parent')
-            ->orderByRaw('needed_by IS NULL')
-            ->orderBy('needed_by')
-            ->orderBy('id');
     }
 
     /**

@@ -184,6 +184,20 @@ it('lists tasks to approve per group, as the Task lists page does', function () 
         ->assertDontSee('For your groups and roles');
 });
 
+it('lists tasks to approve in tree order, as the join requests are', function () {
+    wdhRules();
+    $built = GroupsFixture::focusGroup('Built Environment');
+    $land = GroupsFixture::focusGroup('Land');
+    // Added out of order, and a committee team, which the tree puts first though its label sorts after Built Environment.
+    foreach ([$land, GroupsFixture::team('Technical', $built), $built, GroupsFixture::team('Finance Team', GroupsFixture::committee())] as $group) {
+        wdhUnapproved(Project::factory()->create(['group_id' => $group->id]), 'Made-up task');
+    }
+    $treasurer = Contact::factory()->inGroup('finance-team')->create(['details_confirmed_at' => now()]);
+
+    $this->actingAs($treasurer)->get('/')->assertOk()
+        ->assertSeeInOrder(['Finance Team · tasks to approve', 'Built Environment · tasks to approve', 'Technical · tasks to approve', 'Land · tasks to approve']);
+});
+
 it('lists paper sheets to enter and claimed board jobs to check, to those who may', function () {
     wdhRules();
     PaperSheet::factory()->create();
