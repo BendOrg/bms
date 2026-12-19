@@ -44,6 +44,7 @@ use Modules\Core\Http\Middleware\LeavingUserLimits;
 use Modules\Core\Http\Middleware\ModuleOn;
 use Modules\Core\Http\Middleware\RequireTwoStep;
 use Modules\Core\Http\Middleware\SecurityHeaders;
+use Modules\Core\Import\OldBmsImporters;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\IpBlock;
 use Modules\Core\Modules\DemoSeeders;
@@ -120,6 +121,7 @@ class CoreServiceProvider extends ModuleServiceProvider
         $this->app->singleton(PersonPages::class);
         $this->app->singleton(LeavingUserPages::class);
         $this->app->singleton(DemoSeeders::class);
+        $this->app->singleton(OldBmsImporters::class);
         // Nobody looks after anybody until a module that keeps carer links binds its own (Register does).
         $this->app->singletonIf(CarerLinks::class, NoCarerLinks::class);
     }

@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use LogicException;
 use Modules\Core\Access\AbilityRegistry;
+use Modules\Core\Import\OldBmsImporter;
+use Modules\Core\Import\OldBmsImporters;
 use Modules\Core\Policies\PolicyDefinition;
 use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Privacy\PersonalData;
@@ -82,6 +84,12 @@ abstract class ModuleServiceProvider extends ServiceProvider
         return null;
     }
 
+    /** @return class-string<OldBmsImporter>|null its part of the import of the old BMS, run by bms:import in the providers' order */
+    protected function oldBmsImporter(): ?string
+    {
+        return null;
+    }
+
     /** Container bindings of the module, after its config is merged. */
     protected function registerModule(): void {}
 
@@ -117,6 +125,10 @@ abstract class ModuleServiceProvider extends ServiceProvider
         $seeder = $this->demoSeeder();
         if ($seeder !== null) {
             $this->app->make(DemoSeeders::class)->add($seeder);
+        }
+        $importer = $this->oldBmsImporter();
+        if ($importer !== null) {
+            $this->app->make(OldBmsImporters::class)->add($importer);
         }
 
         $this->bootModule();
