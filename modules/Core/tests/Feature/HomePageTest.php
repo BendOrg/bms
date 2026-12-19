@@ -11,14 +11,17 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 09:00', 'Australia/Sydney'));
 });
 
-it('greets the viewer by first name and shows the You card with nothing to do', function () {
+it('greets the viewer by first name and leaves the You card out when nothing fills it', function () {
+    // No module adds a summary (work hours has no rules here, so no hours) and nothing is to do: the card is
+    // not shown. tests/Feature/HomePageTest.php has the card with work hours' summary in it.
     $resident = Contact::factory()->create(['first_name' => 'Zebedee', 'last_name' => 'Quux']);
 
     $this->actingAs($resident)->get('/')
         ->assertOk()
         ->assertSee('Good morning, Zebedee')
         ->assertSee('Wednesday 20 January')
-        ->assertSee('Nothing to do right now.')
+        ->assertDontSeeHtml('>You</h2>')
+        ->assertDontSee('Nothing to do right now.')
         ->assertDontSee('For your groups and roles');
 });
 
