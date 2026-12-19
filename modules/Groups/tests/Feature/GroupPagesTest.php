@@ -246,3 +246,20 @@ it('asks for a request\'s answer and a membership\'s last day in pop-ups behind 
     $this->followingRedirects()->from($page)->post(route('groups.requests.refuse', $request->id, false), ['note' => '', 'dialog' => "refuse-request-{$request->id}"])
         ->assertOk()->assertSee("<dialog id=\"refuse-request-{$request->id}\" data-open-on-load", false);
 });
+
+it('keeps the add, rename, move and withdraw forms behind buttons and opens one again when a save is refused', function () {
+    $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
+    $page = route('groups.show', $team, false);
+    $outside = fn (string $html): string => preg_replace('#<dialog.*?</dialog>#s', '', $html);
+
+    $html = $this->actingAs(GroupsFixture::officer())->get($page)->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="add-member"')->toContain('data-dialog-open="rename-group"')->toContain('data-dialog-open="move-team"')
+        ->and($outside($html))->not->toContain('name="contact_id"')->not->toContain('name="name"')->not->toContain('name="parent_id"')->not->toContain('name="reason"');
+
+    $this->followingRedirects()->from($page)->post("/groups/{$team->id}/members", ['contact_id' => '', 'dialog' => 'add-member'])
+        ->assertOk()->assertSee('<dialog id="add-member" data-open-on-load', false);
+    $this->followingRedirects()->from($page)->patch("/groups/{$team->id}", ['name' => '', 'dialog' => 'rename-group'])
+        ->assertOk()->assertSee('<dialog id="rename-group" data-open-on-load', false);
+    $this->followingRedirects()->from($page)->post("/groups/{$team->id}/move", ['dialog' => 'move-team'])
+        ->assertOk()->assertSee('<dialog id="move-team" data-open-on-load', false);
+});

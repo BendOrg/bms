@@ -41,6 +41,27 @@
     </x-table>
 @endif
 <x-section-heading id="members-heading">Members</x-section-heading>
+@if ($canManageMembers)
+    <div class="mb-3 flex flex-wrap gap-2">
+        <x-dialog id="add-member" title="Add a member" trigger="Add a member" button>
+            <form method="POST" action="{{ route('groups.members.store', $group->id, false) }}" class="flex flex-col gap-3">
+                @csrf
+                <input type="hidden" name="dialog" value="add-member">
+                <x-field type="select" label="Who" name="contact_id" required full :returned="old('dialog') === 'add-member'">
+                    <option value="">Choose a person</option>
+                    @foreach ($people as $person)
+                        <option value="{{ $person->id }}" @selected(old('dialog') === 'add-member' && (string) old('contact_id') === (string) $person->id)>{{ $person->name }}</option>
+                    @endforeach
+                </x-field>
+                <x-field type="date" label="From" name="from" optional help="Today if blank" full :returned="old('dialog') === 'add-member'" />
+                <x-form-actions>
+                    <x-button size="sm">Add the member</x-button>
+                    <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                </x-form-actions>
+            </form>
+        </x-dialog>
+    </div>
+@endif
 @if ($memberships->isEmpty())
     <x-help class="mb-3">Nobody belongs to this group yet. People ask to join on their own details.</x-help>
 @else
@@ -122,17 +143,4 @@
             @endforeach
         </tbody>
     </x-table>
-@endif
-@if ($canManageMembers)
-    <x-form-row as="form" tight method="POST" action="{{ route('groups.members.store', $group->id, false) }}">
-        @csrf
-        <x-field type="select" label="Add a member" name="contact_id" required :error="null" :old="false">
-            <option value="">Choose a person</option>
-            @foreach ($people as $person)
-                <option value="{{ $person->id }}">{{ $person->name }}</option>
-            @endforeach
-        </x-field>
-        <x-field type="date" label="From" name="from" optional help="Today if blank" :error="null" :old="false" />
-        <x-button size="sm">Add the member</x-button>
-    </x-form-row>
 @endif
