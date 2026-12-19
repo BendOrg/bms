@@ -73,7 +73,7 @@ class PaperSheetController extends Controller
 
         $entries = Entry::query()
             ->where('paper_sheet_id', $sheet->id)
-            ->with(['task.project.group.parent', 'creditTo'])
+            ->with(['task.project.group.parent', 'creditTo', 'worker'])
             ->orderBy('work_date')
             ->orderBy('id')
             ->get();

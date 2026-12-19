@@ -197,6 +197,11 @@ it('does not let a neighbour withdraw a line entered from their paper sheet', fu
     $sheet = psLogged($treasurer, $person);
     $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-08', 'hours' => '2'])->assertSessionHasNoErrors();
     $entry = Entry::query()->sole();
+    // The sheet's page names the worker in each line's Withdraw pop-up, so it loads them (#385). Lazy loading only
+    // fails among several models, so a second line is entered first.
+    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-09', 'hours' => '1'])->assertSessionHasNoErrors();
+    $this->actingAs($treasurer)->get('/work-hours/paper/'.$sheet->id)->assertOk()
+        ->assertSee('data-dialog-open="withdraw-entry-'.$entry->id.'"', false);
 
     $this->actingAs($neighbour)->post('/work-hours/entries/'.$entry->id.'/withdraw', ['reason' => 'Made-up'])->assertForbidden();
     $this->actingAs($treasurer)->post('/work-hours/entries/'.$entry->id.'/withdraw', ['reason' => 'Made-up typo', 'back' => '/work-hours/paper/'.$sheet->id])
