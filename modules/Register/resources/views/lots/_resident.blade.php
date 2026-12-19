@@ -74,18 +74,21 @@
                     <span class="text-muted">None given</span>
                 @endif
                 <x-slot:actions>
-                    <details data-print-closed class="inline-block text-left text-sm print:hidden">
-                        <summary class="cursor-pointer underline">Change the expected end</summary>
-                        <form method="POST" class="mt-1 flex flex-wrap items-end gap-1"
+                    {{-- One per stay, so it sits in a pop-up (#385); a refused date opens it again. --}}
+                    <x-dialog id="expected-end-{{ $occupancy->id }}" title="Expected end of {{ $occupancy->contact->name }}’s stay" trigger="Change the expected end">
+                        <form method="POST" class="flex flex-col gap-3"
                               action="{{ $officerMore ? route('register.occupancies.expected-until', $occupancy->id, false) : route('register.my-lots.stays.expected-until', ['lot' => $lot->id, 'occupancy' => $occupancy->id], false) }}">
                             @csrf
-                            {{-- :error="null": Several forms on this page send this field, one for each row: a refused one's error shows at the top of the page, not in every row (#215). --}}
+                            <input type="hidden" name="dialog" value="expected-end-{{ $occupancy->id }}">
                             <x-field label="Expected end" type="date" name="expected_until" required :value="$occupancy->expected_until?->toDateString()"
                                      min="{{ $officerMore ? $occupancy->moved_in->toDateString() : max($today, $occupancy->moved_in->toDateString()) }}"
-                                     aria-label="Expected end of the stay of {{ $occupancy->contact->name }}" :error="null" :old="false" />
-                            <x-button size="sm" variant="secondary">Save</x-button>
+                                     full :returned="old('dialog') === 'expected-end-'.$occupancy->id" />
+                            <x-form-actions>
+                                <x-button size="sm">Save</x-button>
+                                <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                            </x-form-actions>
                         </form>
-                    </details>
+                    </x-dialog>
                 </x-slot:actions>
             </x-fact>
         @endif

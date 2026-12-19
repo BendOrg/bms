@@ -91,3 +91,17 @@ it('refuses the expected end to anyone else', function () {
     $this->post("/my-lots/{$this->lot->id}/stays/{$this->stay->id}/expected-until", ['expected_until' => '2027-04-01'])->assertForbidden();
     expect($this->stay->fresh()->expected_until->toDateString())->toBe('2027-01-31');
 });
+
+it('asks for the expected end in a pop-up, and opens it again when the date is refused', function () {
+    $page = "/register/lots/{$this->lot->id}";
+    $dialog = "expected-end-{$this->stay->id}";
+
+    $this->actingAs(seOfficer())->get($page)->assertOk()
+        ->assertSee("data-dialog-open=\"{$dialog}\"", false)
+        ->assertSee("<dialog id=\"{$dialog}\"", false);
+
+    $this->followingRedirects()->from($page)
+        ->post("/register/occupancies/{$this->stay->id}/expected-until", ['expected_until' => '', 'dialog' => $dialog])
+        ->assertOk()
+        ->assertSee("<dialog id=\"{$dialog}\" data-open-on-load", false);
+});
