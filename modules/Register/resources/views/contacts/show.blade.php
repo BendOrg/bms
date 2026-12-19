@@ -176,18 +176,29 @@
                             <td>
                                 <x-form-row tight>
                                     @if ($link->to === null)
-                                        <form method="POST" action="{{ route('register.carer-links.end', $link->id, false) }}" class="flex items-center gap-1">
-                                            @csrf
-                                            <x-input type="date" name="to" :value="$today" min="{{ $link->from->toDateString() }}" required aria-label="First day no longer looking after them" />
-                                            <x-button variant="secondary">End</x-button>
-                                        </form>
+                                        <x-dialog id="end-carer-{{ $link->id }}" title="End {{ $link->carer->name }}'s care of {{ $contact->name }}" trigger="End" button>
+                                            <form method="POST" action="{{ route('register.carer-links.end', $link->id, false) }}" class="flex flex-col gap-3">
+                                                @csrf
+                                                <input type="hidden" name="dialog" value="end-carer-{{ $link->id }}">
+                                                <x-field type="date" name="to" :value="$today" min="{{ $link->from->toDateString() }}" required label="First day no longer looking after them" full :returned="old('dialog') === 'end-carer-'.$link->id" />
+                                                <x-form-actions>
+                                                    <x-button size="sm">End</x-button>
+                                                    <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                                </x-form-actions>
+                                            </form>
+                                        </x-dialog>
                                     @endif
-                                    <form method="POST" action="{{ route('register.carer-links.withdraw', $link->id, false) }}" class="flex items-end gap-1">
-                                        @csrf
-                                        {{-- :error="null": Several forms on this page send `reason`, one for each row: a refused one's error shows at the top of the page (#215). --}}
-                                        <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for withdrawing the link" :error="null" :old="false" />
-                                        <x-button variant="danger">Withdraw</x-button>
-                                    </form>
+                                    <x-dialog id="withdraw-carer-{{ $link->id }}" title="Withdraw the link to {{ $link->carer->name }}" trigger="Withdraw" button>
+                                        <form method="POST" action="{{ route('register.carer-links.withdraw', $link->id, false) }}" class="flex flex-col gap-3">
+                                            @csrf
+                                            <input type="hidden" name="dialog" value="withdraw-carer-{{ $link->id }}">
+                                            <x-field name="reason" personal-note required maxlength="200" label="Reason" full :returned="old('dialog') === 'withdraw-carer-'.$link->id" />
+                                            <x-form-actions>
+                                                <x-button variant="danger" size="sm">Withdraw</x-button>
+                                                <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                            </x-form-actions>
+                                        </form>
+                                    </x-dialog>
                                 </x-form-row>
                             </td>
                         </tr>

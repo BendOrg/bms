@@ -2,6 +2,7 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\CarerLink;
@@ -136,3 +137,20 @@ it('keeps the carer controls to the Secretary and Treasurer', function (string $
 
     expect(CarerLink::count())->toBe(1)->and($link->fresh()->to)->toBeNull()->and($link->fresh()->withdrawn_at)->toBeNull();
 })->with(['residents', 'bookkeepers', 'auditors', 'convenors']);
+
+it('asks the end date and the reason for a link in pop-ups behind buttons, and reopens one that was refused', function () {
+    clStaff();
+    $child = Contact::factory()->withoutLogin()->create();
+    $link = clLink($child, Contact::factory()->create(), ['from' => '2026-01-01']);
+
+    $html = $this->get("/contacts/{$child->id}")->assertOk()->getContent();
+    foreach (["end-carer-{$link->id}" => 'name="to"', "withdraw-carer-{$link->id}" => 'name="reason"'] as $id => $field) {
+        expect($html)->toContain("data-dialog-open=\"{$id}\"")
+            ->and(Str::between($html, "<dialog id=\"{$id}\"", '</dialog>'))->toContain($field);
+    }
+    expect(Str::before($html, "<dialog id=\"end-carer-{$link->id}\""))->not->toContain('name="to"');
+
+    $this->followingRedirects()->from("/contacts/{$child->id}")
+        ->post("/register/carer-links/{$link->id}/withdraw", ['reason' => ' ', 'dialog' => "withdraw-carer-{$link->id}"])
+        ->assertOk()->assertSee("<dialog id=\"withdraw-carer-{$link->id}\" data-open-on-load", false);
+});
