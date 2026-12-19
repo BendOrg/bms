@@ -517,3 +517,18 @@ it('offers a convenor no approve or decline on a task they added, in the list an
         ->assertOk()->assertSee('Approved')->assertDontSee("/work-hours/tasks/{$theirs->id}/approve", false)
         ->assertSee("/work-hours/tasks/{$theirs->id}/decline", false)->assertSee("/work-hours/tasks/{$theirs->id}/close", false);
 });
+
+it('shows no card for a group without an open project, not even to its convenor, who can still add one', function () {
+    $busy = Group::factory()->create(['name' => 'Made-up orchardists']);
+    $quiet = Group::factory()->create(['name' => 'Made-up beekeepers']);
+    Project::factory()->create(['group_id' => $busy->id, 'name' => 'Made-up orchard']);
+    $convenor = tlConvenor($quiet);
+
+    $this->actingAs($convenor)->get('/work-hours/tasks')
+        ->assertOk()
+        ->assertSee('id="group-'.$busy->id.'"', false)
+        ->assertDontSee('id="group-'.$quiet->id.'"', false)
+        ->assertDontSee('No projects yet')
+        // The new-project form still offers the group.
+        ->assertSee('<option value="'.$quiet->id.'"', false);
+});

@@ -47,9 +47,6 @@
         @endphp
         <x-collapsible-section id="group-{{ $group->id }}" :summary="$groupProjects->count().' '.Str::plural('project', $groupProjects->count()).', '.$taskCount.' open '.Str::plural('task', $taskCount)">
         <x-slot:heading>{{ $group->label() }}</x-slot:heading>
-        @if ($groupProjects->isEmpty())
-            <x-empty>No projects yet.</x-empty>
-        @endif
         @foreach ($groupProjects as $project)
             <x-card class="mb-4" padding="sm" id="project-{{ $project->id }}">
                 <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
