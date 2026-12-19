@@ -35,7 +35,7 @@
     @if ($chooses)
         @can('edit-register')
             <x-slot:actions>
-                <x-dialog :id="$dialog" title="Record a currency choice" trigger="Record">
+                <x-dialog :id="$dialog" title="Record a currency choice" trigger="Record" button>
                     <form method="POST" action="{{ route('wh.currency.store', $owner->id, false) }}" class="flex flex-col gap-3">
                         @csrf
                         <input type="hidden" name="dialog" value="{{ $dialog }}">

@@ -5,7 +5,7 @@
     $lot ??= null;
     $reopen = old('dialog') === $id && $errors->any();
 @endphp
-<x-dialog :id="$id" :title="$agency->organisation_name" trigger="Edit details">
+<x-dialog :id="$id" :title="$agency->organisation_name" trigger="Edit details" button>
     <form method="POST" action="{{ $action }}" class="flex flex-col gap-3">
         @csrf
         <input type="hidden" name="dialog" value="{{ $id }}">

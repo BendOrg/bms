@@ -387,3 +387,27 @@ it('draws the optional breadcrumb, heading and actions slots', function () {
     $plain = Blade::render("@extends('layouts.app')\n@section('content')<p>Body</p>@endsection");
     expect($plain)->not->toContain('Breadcrumb')->not->toContain('<h1');
 });
+
+// #385: every pop-up opens from a button, so the page shows buttons and never a row of links that open forms.
+it('opens every pop-up from a button', function () {
+    $root = base_path();
+    $files = array_merge(
+        glob($root.'/resources/views/{,*/}*.blade.php', GLOB_BRACE),
+        glob($root.'/modules/*/resources/views/{,*/,*/*/}*.blade.php', GLOB_BRACE),
+    );
+    // The styleguide shows the link variant the component still offers.
+    $allowed = ['modules/Core/resources/views/styleguide.blade.php' => 1];
+
+    $links = [];
+    foreach ($files as $file) {
+        $name = str_replace($root.'/', '', $file);
+        // A tag sits on one line; its values may hold "->", so read to the line's end and look for the bare flag.
+        preg_match_all('/<x-dialog\b.*$/m', file_get_contents($file), $found);
+        $byLink = array_filter($found[0], fn (string $tag) => preg_match('/\sbutton(?=[\s>]|$)/', $tag) !== 1);
+        if (count($byLink) > ($allowed[$name] ?? 0)) {
+            $links[] = $name;
+        }
+    }
+
+    expect($links)->toBe([]);
+});

@@ -75,7 +75,7 @@
                 @endif
                 <x-slot:actions>
                     {{-- One per stay, so it sits in a pop-up (#385); a refused date opens it again. --}}
-                    <x-dialog id="expected-end-{{ $occupancy->id }}" title="Expected end of {{ $occupancy->contact->name }}’s stay" trigger="Change the expected end">
+                    <x-dialog id="expected-end-{{ $occupancy->id }}" title="Expected end of {{ $occupancy->contact->name }}’s stay" trigger="Change the expected end" button>
                         <form method="POST" class="flex flex-col gap-3"
                               action="{{ $officerMore ? route('register.occupancies.expected-until', $occupancy->id, false) : route('register.my-lots.stays.expected-until', ['lot' => $lot->id, 'occupancy' => $occupancy->id], false) }}">
                             @csrf

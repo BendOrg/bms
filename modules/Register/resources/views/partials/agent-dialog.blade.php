@@ -12,7 +12,7 @@
     $unlisted = $current !== null && ! $agencies->contains('id', $current->id);
     $chosen = (string) $value('agency', $current === null ? '' : ($unlisted ? 'unlisted' : (string) $current->id));
 @endphp
-<x-dialog :id="$id" :title="$title" :trigger="$trigger ?? null" :bag="$errorBag ?? 'default'">
+<x-dialog :id="$id" :title="$title" :trigger="$trigger ?? null" :bag="$errorBag ?? 'default'" button>
     <form method="POST" action="{{ $action }}" class="flex flex-col gap-3">
         @csrf
         <input type="hidden" name="dialog" value="{{ $id }}">

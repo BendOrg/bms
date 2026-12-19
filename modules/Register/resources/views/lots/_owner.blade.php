@@ -30,7 +30,7 @@
             @if ($current)
                 @can('edit-register')
                     <x-slot:actions>
-                        <x-dialog id="owner-end-{{ $owner->id }}" title="Ownership ended">
+                        <x-dialog id="owner-end-{{ $owner->id }}" title="Ownership ended" button>
                             <form method="POST" action="{{ route('register.lot-owners.end', $owner->id, false) }}" class="flex flex-col gap-3">
                                 @csrf
                                 <input type="hidden" name="dialog" value="owner-end-{{ $owner->id }}">

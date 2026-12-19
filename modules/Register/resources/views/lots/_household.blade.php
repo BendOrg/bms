@@ -41,7 +41,7 @@
                 <span class="text-muted">None</span>
             @endforelse
             <x-slot:actions>
-                <x-dialog :id="$signDialog" title="Record a signature">
+                <x-dialog :id="$signDialog" title="Record a signature" button>
                     @if ($signable->isEmpty())
                         <x-help>There is no accepted version of the Electricity Agreement to sign yet.
                             An officer enters it under @can('see-policies')<a href="{{ route('core.policies.index', [], false) }}">Policies</a>@else Policies @endcan.</x-help>
@@ -115,7 +115,7 @@
                 <span class="text-muted">Not recorded</span>
             @endif
             <x-slot:actions>
-                <x-dialog :id="$packDialog" title="Info pack given" trigger="Record">
+                <x-dialog :id="$packDialog" title="Info pack given" trigger="Record" button>
                     <form method="POST" action="{{ route('register.households.info-pack', $household->id, false) }}" class="flex flex-col gap-3">
                         @csrf
                         <input type="hidden" name="dialog" value="{{ $packDialog }}">
