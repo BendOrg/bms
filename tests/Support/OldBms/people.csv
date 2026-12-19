@@ -1,0 +1,8 @@
+id,login,first_name,last_name,email,phone,mobile,is_active,is_group,is_deleted
+1,anna,Anna,Made,Anna.Made@Example.test,"02 5550 0101","0400 000 101",1,0,0
+2,ben,Ben,Made,ben.made@example.test,NULL,"0400 000 102",1,0,0
+3,cara,Cara,Tenant,cara.tenant@example.test,"02 5550 0103",NULL,1,0,0
+4,dan,Dan,Made,NULL,NULL,NULL,1,0,0
+5,eve,Eve,Gone,eve.gone@example.test,NULL,NULL,0,0,1
+6,trust,"Example Residents Trust",NULL,trust@example.test,NULL,NULL,1,1,0
+7,finn,Finn,Dormant,finn.dormant@example.test,NULL,NULL,0,0,0
