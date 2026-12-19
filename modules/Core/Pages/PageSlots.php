@@ -19,23 +19,26 @@ use Modules\Core\Modules\ModuleRegistry;
  *
  * A contribution shows only while its module is switched on. Its data closure gets the context and returns
  * the view's extra data, or null to show nothing (the viewer may not see it, or there is nothing to show);
- * the view gets the context and that data. Contributions show in the order they were added.
+ * the view gets the context and that data. Contributions show by their order (lower first, 100 when not given),
+ * those of equal order as they were added.
  */
 class PageSlots
 {
     public function __construct(private readonly ModuleRegistry $modules) {}
 
-    /** @var array<string, list<array{module: string, view: string, data: ?Closure}>> */
+    /** @var array<string, list<array{module: string, view: string, data: ?Closure, order: int}>> */
     private array $slots = [];
 
     /**
      * @param  string  $module  the key of a defined module, as its provider's KEY: a typo throws here, not when the page is drawn (#137)
      * @param  ?Closure(array<string, mixed>): ?array<string, mixed>  $data
      */
-    public function add(string $slot, string $module, string $view, ?Closure $data = null): void
+    public function add(string $slot, string $module, string $view, ?Closure $data = null, int $order = 100): void
     {
         $this->modules->mustHave($module, "A contribution to the page slot '{$slot}'");
-        $this->slots[$slot][] = ['module' => $module, 'view' => $view, 'data' => $data];
+        $this->slots[$slot][] = ['module' => $module, 'view' => $view, 'data' => $data, 'order' => $order];
+        // A stable sort: contributions of equal order keep the order they were added in.
+        usort($this->slots[$slot], fn (array $a, array $b) => $a['order'] <=> $b['order']);
     }
 
     /** Whether any module that is switched on adds to the slot. */
@@ -48,6 +51,19 @@ class PageSlots
         }
 
         return false;
+    }
+
+    /**
+     * Like render, but null when nothing shows: every contribution returned null, or its module is off, or there
+     * is none. For a card that should not appear empty.
+     *
+     * @param  array<string, mixed>  $context
+     */
+    public function renderIfAny(string $slot, array $context = []): ?HtmlString
+    {
+        $html = $this->render($slot, $context);
+
+        return trim((string) $html) === '' ? null : $html;
     }
 
     /** @param  array<string, mixed>  $context */

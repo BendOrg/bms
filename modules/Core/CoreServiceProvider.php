@@ -52,6 +52,8 @@ use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Modules\ModuleServiceProvider;
 use Modules\Core\Modules\ModuleStates;
 use Modules\Core\Pages\Format;
+use Modules\Core\Pages\HomeComposer;
+use Modules\Core\Pages\HomeLines;
 use Modules\Core\Pages\LayoutComposer;
 use Modules\Core\Pages\Menu;
 use Modules\Core\Pages\MenuItem;
@@ -216,6 +218,8 @@ class CoreServiceProvider extends ModuleServiceProvider
         });
         // The layout's and the two-step partials' facts come from view composers, not from the views (#220).
         View::composer('layouts.app', LayoutComposer::class);
+        View::composer('home', HomeComposer::class);
+        HomeLines::register($this->app->make(PageSlots::class));
         View::composer('core::two-step._status', TwoStepComposer::class.'@status');
         View::composer('core::two-step._my-details', TwoStepComposer::class.'@mine');
         View::composer(['core::two-step.codes', 'core::two-step.setup', 'core::me.email', 'core::me.email-confirm'], OwnPageComposer::class);

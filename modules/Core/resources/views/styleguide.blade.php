@@ -57,7 +57,7 @@
     </section>
 
     <section id="component-card">
-        <x-section-heading>card, card-title, stat, tile, action-tile, pill-select, fact</x-section-heading>
+        <x-section-heading>card, card-title, stat, tile, action-tile, pill-select, fact, todo-line, waiting-line</x-section-heading>
         <div class="mb-4 grid gap-4 sm:grid-cols-2">
             @foreach (['teal', 'orange', 'amber', 'leaf'] as $tone)
                 <x-card :tone="$tone">
@@ -102,6 +102,22 @@
                 </x-fact>
             </dl>
         </x-card>
+        <div class="grid gap-4 sm:grid-cols-2">
+            <x-card tone="teal">
+                <x-card-title>To-do lines (home page)</x-card-title>
+                <ul class="mt-2 space-y-1">
+                    <x-todo-line href="#">Your request to join Technical is waiting.</x-todo-line>
+                    <x-todo-line href="#">A second to-do line.</x-todo-line>
+                </ul>
+            </x-card>
+            <x-card tone="amber">
+                <x-card-title>Waiting lines (home page)</x-card-title>
+                <ul class="mt-2 space-y-1">
+                    <x-waiting-line href="#" :count="2">Join requests</x-waiting-line>
+                    <x-waiting-line href="#" :count="14">Paper sheets to enter</x-waiting-line>
+                </ul>
+            </x-card>
+        </div>
     </section>
 
     <section id="component-flash">
