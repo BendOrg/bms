@@ -69,14 +69,15 @@
         </x-collapsible-section>
     @endif
 
-    @if ($isPerson || $occupancies->isNotEmpty())
+    {{-- Where they live and the lots they own, in one card (#392). --}}
+    @if ($isPerson || $occupancies->isNotEmpty() || $owned->isNotEmpty())
     <x-collapsible-section tone="orange" id="homes">
-    <x-slot:heading id="homes-heading">Where they live or lived</x-slot:heading>
+    <x-slot:heading id="homes-heading">Lives at</x-slot:heading>
     <x-card tone="orange">
     <x-table labelledby="homes-heading">
-        <thead><tr><th>Household</th><th>As</th><th>Moved in</th><th>Moved out</th></tr></thead>
+        <thead><tr><th>Lot</th><th>As</th><th>From</th><th>To</th></tr></thead>
         <tbody>
-            @forelse ($occupancies as $occupancy)
+            @foreach ($occupancies as $occupancy)
                 @php([$lot, $past] = [$occupancy->household->lot, $occupancy->hasMovedOutBy($today)])
                 <tr @class(['text-muted' => $past]) @if ($past) data-past="true" @endif>
                     <td>
@@ -90,30 +91,28 @@
                     <td>@date($occupancy->moved_in)</td>
                     <td>@if ($past)@date($occupancy->moved_out)@else living here @endif</td>
                 </tr>
-            @empty
-                <x-empty colspan="4">Not living at Bend (owner or contact only).</x-empty>
-            @endforelse
+            @endforeach
+            @foreach ($owned as $owner)
+                <tr @class(['text-muted' => $owner->owned_to !== null && $owner->owned_to->lt($today)])>
+                    <td>
+                        @can('see-lot', $owner->lot)
+                            <a href="{{ route('register.lots.show', $owner->lot_id, false) }}">Lot {{ $owner->lot->lot_no }}</a>
+                        @else
+                            Lot {{ $owner->lot->lot_no }}
+                        @endcan
+                    </td>
+                    <td>Owns the lot</td>
+                    <td>@date($owner->owned_from)</td>
+                    <td>@date($owner->owned_to, 'now')</td>
+                </tr>
+            @endforeach
+            @if ($occupancies->isEmpty() && $owned->isEmpty())
+                <x-empty colspan="4">Not living at Bend (contact only).</x-empty>
+            @endif
         </tbody>
     </x-table>
     </x-card>
     </x-collapsible-section>
-    @endif
-
-    @if ($owned->isNotEmpty())
-        <x-collapsible-section tone="teal" id="owns">
-        <x-slot:heading>Owns</x-slot:heading>
-        <x-card tone="teal">
-        <ul class="list-disc pl-5 text-sm">
-            @foreach ($owned as $owner)
-                <li>
-                    @can('see-lot', $owner->lot)
-                        <a href="{{ route('register.lots.show', $owner->lot_id, false) }}">Lot {{ $owner->lot->lot_no }}</a>@else Lot {{ $owner->lot->lot_no }}@endcan,
-                    @date($owner->owned_from) to @date($owner->owned_to, 'now')
-                </li>
-            @endforeach
-        </ul>
-        </x-card>
-        </x-collapsible-section>
     @endif
 
     @if ($agentFor !== null && ($agentFor['owners']->isNotEmpty() || $agentFor['households']->isNotEmpty()))

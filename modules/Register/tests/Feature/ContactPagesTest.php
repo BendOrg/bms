@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Mail\ConfirmAdminLoginEmail;
@@ -942,4 +943,21 @@ it('gives the log-in panel forms a plain POST fallback with the token, which wor
     expect($target->fresh()->active)->toBeTrue();
     $this->post("/contacts/{$target->id}/login", ['login' => 'system_admin'])->assertRedirect("/contacts/{$target->id}");
     expect($target->fresh()->login)->toBe(LoginKind::SystemAdmin);
+});
+
+it('shows where a person lives and the lots they own in one Lives at card (#392)', function () {
+    contactStaff();
+    $person = Contact::factory()->withoutLogin()->create();
+    $home = Household::factory()->create(['lot_id' => Lot::factory()->create(['lot_no' => '7'])->id, 'label' => 'House 7']);
+    Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $home->id, 'role' => 'tenant', 'moved_in' => '2024-03-01', 'moved_out' => null]);
+    LotOwner::factory()->create(['contact_id' => $person->id, 'lot_id' => Lot::factory()->create(['lot_no' => '12'])->id, 'owned_from' => '2019-01-01', 'owned_to' => null]);
+
+    $html = $this->get("/contacts/{$person->id}")->assertOk()->getContent();
+    $card = Str::before(Str::after($html, 'id="homes-heading"'), '</table>');
+
+    expect($html)->toContain('>Lives at<')
+        ->not->toContain('Where they live or lived')
+        ->not->toContain('>Owns<')
+        ->and($card)->toContain('Lot 7, House 7')->toContain('living here')
+        ->toContain('Lot 12')->toContain('Owns the lot');
 });
