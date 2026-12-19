@@ -94,12 +94,16 @@ it('lets a plain member and a convenor of nothing add no member', function () {
     $this->actingAs($member)->post(route('groups.members.store', $team, false), ['contact_id' => GroupsFixture::resident()->id])->assertForbidden();
 });
 
-it('lets a holder of manage-any-group-members manage any group, the CC included', function () {
+it('lets a holder of manage-any-group-members add to any group but the CC, whose members hold its roles', function () {
+    $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
     $cc = GroupsFixture::committee();
     $person = GroupsFixture::resident();
+    $this->actingAs(GroupsFixture::officer());
 
-    $this->actingAs(GroupsFixture::officer())->post(route('groups.members.store', $cc, false), ['contact_id' => $person->id])->assertRedirect();
-    expect(app(Groups::class)->isMember($person->id, $cc))->toBeTrue();
+    $this->post(route('groups.members.store', $team, false), ['contact_id' => $person->id])->assertRedirect()->assertSessionHasNoErrors();
+    $this->post(route('groups.members.store', $cc, false), ['contact_id' => $person->id])->assertSessionHasErrors('contact_id');
+    expect(app(Groups::class)->isMember($person->id, $team))->toBeTrue()
+        ->and(app(Groups::class)->isMember($person->id, $cc))->toBeFalse();
 });
 
 it('offers names only in the add form, and shows it only to those who may add', function () {

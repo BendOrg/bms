@@ -66,7 +66,10 @@ class Roles
         }, 3);
     }
 
-    /** Ends the role on $until, its last day (today when none is given). The membership stays. */
+    /**
+     * Ends the role on $until, its last day (today when none is given). The membership stays, except on the
+     * committee, whose members are its role holders: the last of a person's roles there ends their membership too.
+     */
     public function end(GroupRole $role, Contact $by, ?string $until = null): void
     {
         DB::transaction(function () use ($role, $by, $until) {
@@ -78,12 +81,17 @@ class Roles
             if ($fresh->until_date !== null) {
                 throw ValidationException::withMessages(['role' => 'This role has already ended.']);
             }
-            $fresh->endOn(Dates::until($until, $fresh->from_date->toDateString()), $by->id);
+            $until = Dates::until($until, $fresh->from_date->toDateString());
+            $fresh->endOn($until, $by->id);
+            self::leaveCommitteeWithLastRole($fresh, $until);
             $role->setRawAttributes($fresh->getAttributes(), true);
         }, 3);
     }
 
-    /** Withdraws a role given by mistake, with a reason: it then never counted, on any day. The membership stays. */
+    /**
+     * Withdraws a role given by mistake, with a reason: it then never counted, on any day. The membership stays,
+     * except on the committee, where the last of a person's roles going ends their membership today.
+     */
     public function withdraw(GroupRole $role, string $reason): void
     {
         DB::transaction(function () use ($role, $reason) {
@@ -93,8 +101,33 @@ class Roles
                 throw ValidationException::withMessages(['role' => 'This role was withdrawn.']);
             }
             $fresh->withdraw($reason);
+            self::leaveCommitteeWithLastRole($fresh, null);
             $role->setRawAttributes($fresh->getAttributes(), true);
         }, 3);
+    }
+
+    /**
+     * On the committee a person is a member while they hold a role there (#387). Once $role ends on $until (or is
+     * withdrawn: today) and no other of their roles there runs past that day, their membership ends that day too.
+     * The group is locked by the caller's transaction.
+     */
+    private static function leaveCommitteeWithLastRole(GroupRole $role, ?string $until): void
+    {
+        if (Group::query()->whereKey($role->group_id)->where('kind', 'committee')->doesntExist()) {
+            return;
+        }
+        $membership = GroupMembership::open()->where('contact_id', $role->contact_id)->where('group_id', $role->group_id)
+            ->where('state', MembershipState::Current->value)->whereNull('until_date')->lockForUpdate()->first();
+        if ($membership === null) {
+            return;
+        }
+        $until ??= Dates::until(null, $membership->from_date->toDateString());
+        $stillHeld = GroupRole::query()->whereNull('withdrawn_at')->whereKeyNot($role->id)
+            ->where('contact_id', $role->contact_id)->where('group_id', $role->group_id)
+            ->where(fn ($q) => $q->whereNull('until_date')->orWhere('until_date', '>', $until))->exists();
+        if (! $stillHeld) {
+            $membership->endOn($until);
+        }
     }
 
     /** A representative speaks for one focus group or team, or one organisation; no other role speaks for anyone. */
