@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Modules\Core\Access\Access;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
@@ -281,4 +282,24 @@ it('puts the lock after the name of each member who uses two-step log-in', funct
 
     expect($row($on))->toContain('Uses two-step log-in')
         ->and($row($off))->not->toContain('Uses two-step log-in');
+});
+
+it('asks the reason for removing a member or taking an ability away in a pop-up, and reopens it when refused', function () {
+    $this->actingAs(Contact::factory()->systemAdmin()->create());
+    $member = Contact::factory()->inGroup('auditors')->create();
+
+    $html = $this->get('/access-groups/auditors')->assertOk()->getContent();
+    $remove = "remove-member-{$member->id}";
+    expect($html)->toContain("data-dialog-open=\"{$remove}\"")
+        ->and(Str::before($html, "<dialog id=\"{$remove}\""))->not->toContain('name="reason"')
+        ->and(Str::between($html, "<dialog id=\"{$remove}\"", '</dialog>'))->toContain('name="reason"')
+        ->and($html)->toContain('data-dialog-open="untick-view-audit"')
+        ->and(Str::between($html, '<dialog id="untick-view-audit"', '</dialog>'))->toContain('name="reason"');
+
+    $this->followingRedirects()->from('/access-groups/auditors')
+        ->post('/access-groups/auditors/members/remove', ['contact_id' => $member->id, 'reason' => '', 'dialog' => $remove])
+        ->assertOk()->assertSee("<dialog id=\"{$remove}\" data-open-on-load", false);
+    $this->followingRedirects()->from('/access-groups/auditors')
+        ->post('/access-groups/auditors/untick', ['ability' => 'view-audit', 'reason' => '', 'dialog' => 'untick-view-audit'])
+        ->assertOk()->assertSee('<dialog id="untick-view-audit" data-open-on-load', false);
 });

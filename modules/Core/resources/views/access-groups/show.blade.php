@@ -26,16 +26,18 @@
                                 @if ($canManage)
                                     <td>
                                         @if (in_array($member->contact_id, $removable, true))
-                                            <details data-print-closed class="print:hidden">
-                                                <summary class="cursor-pointer font-semibold text-link focus-visible:outline-2 focus-visible:outline-focus">Remove…</summary>
-                                                <form method="POST" action="{{ route('core.access-groups.members.remove', $group->key, false) }}" class="mt-1 flex items-end gap-1">
+                                            <x-dialog id="remove-member-{{ $member->contact_id }}" title="Remove {{ $member->contact->name }} from {{ $group->name }}" trigger="Remove" button>
+                                                <form method="POST" action="{{ route('core.access-groups.members.remove', $group->key, false) }}" class="flex flex-col gap-3">
                                                     @csrf
                                                     <input type="hidden" name="contact_id" value="{{ $member->contact_id }}">
-                                                    {{-- :error="null": Several forms on this page send `reason` and `contact_id`: a refused one's error shows at the top of the page (#215). --}}
-                                                    <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for removing {{ $member->contact->name }}" :error="null" :old="false" />
-                                                    <x-button variant="secondary" size="sm">Remove</x-button>
+                                                    <input type="hidden" name="dialog" value="remove-member-{{ $member->contact_id }}">
+                                                    <x-field name="reason" personal-note required maxlength="200" label="Reason" full :returned="old('dialog') === 'remove-member-'.$member->contact_id" />
+                                                    <x-form-actions>
+                                                        <x-button size="sm">Remove</x-button>
+                                                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                                    </x-form-actions>
                                                 </form>
-                                            </details>
+                                            </x-dialog>
                                         @endif
                                     </td>
                                 @endif
@@ -85,15 +87,18 @@
                             </div>
                             @if ($mayChange)
                                 @if ($has)
-                                    <details data-print-closed class="rounded-lg border border-divider bg-white/60 print:hidden">
-                                        <summary class="cursor-pointer px-2 py-1 font-semibold text-link focus-visible:outline-2 focus-visible:outline-focus">Untick…</summary>
-                                        <form method="POST" action="{{ route('core.access-groups.untick', $group->key, false) }}" class="flex items-end gap-1 px-2 pb-2">
+                                    <x-dialog id="untick-{{ $ability->key }}" title="Take away “{{ $ability->label }}”" trigger="Untick" button>
+                                        <form method="POST" action="{{ route('core.access-groups.untick', $group->key, false) }}" class="flex flex-col gap-3">
                                             @csrf
                                             <input type="hidden" name="ability" value="{{ $ability->key }}">
-                                            <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for taking away {{ $ability->label }}" :error="null" :old="false" />
-                                            <x-button variant="secondary" size="sm">Take away</x-button>
+                                            <input type="hidden" name="dialog" value="untick-{{ $ability->key }}">
+                                            <x-field name="reason" personal-note required maxlength="200" label="Reason" full :returned="old('dialog') === 'untick-'.$ability->key" />
+                                            <x-form-actions>
+                                                <x-button size="sm">Take away</x-button>
+                                                <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                            </x-form-actions>
                                         </form>
-                                    </details>
+                                    </x-dialog>
                                 @else
                                     <form method="POST" action="{{ route('core.access-groups.tick', $group->key, false) }}">
                                         @csrf

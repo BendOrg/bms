@@ -1,6 +1,7 @@
 <?php
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Privacy\PersonalDataRegistry;
@@ -179,4 +180,18 @@ it('lets officers remove the data of a withdrawn contact, and keeps others out',
     $this->actingAs($other)->post("/removals/{$request->id}/confirm")->assertRedirect();
 
     expect($request->fresh()->status)->toBe('done')->and($person->fresh()->isRemoved())->toBeTrue();
+});
+
+it('asks where the bills were settled in a pop-up that a button opens, and opens it again when refused', function () {
+    $request = RemovalFixture::request(rmPagePerson(), 'waiting');
+    $this->partialMock(PersonalDataRegistry::class, fn ($mock) => $mock->shouldReceive('needsBillsStatement')->andReturn(true));
+    $this->actingAs(Contact::factory()->inGroup('finance-team')->create());
+    $id = "bills-settled-{$request->id}";
+
+    $html = $this->get('/removals')->assertOk()->getContent();
+    expect($html)->toContain("data-dialog-open=\"{$id}\"")
+        ->and(Str::between($html, "<dialog id=\"{$id}\"", '</dialog>'))->toContain('name="bills_note"');
+
+    $this->followingRedirects()->from('/removals')->post("/removals/{$request->id}/bills-settled", ['bills_note' => '', 'dialog' => $id])
+        ->assertOk()->assertSee("<dialog id=\"{$id}\" data-open-on-load", false);
 });

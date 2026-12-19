@@ -23,12 +23,17 @@
                                 @if ($removal->bills_settled_at)
                                     <p class="mb-1 text-muted">Said on @localDate($removal->bills_settled_at), before the last bill was closed: say it again.</p>
                                 @endif
-                                <x-form-row as="form" tight method="POST" action="{{ route('core.removals.bills-settled', $removal->id, false) }}">
-                                    @csrf
-                                    {{-- :error="null": Several forms on this page send this field, one for each row: a refused one's error shows at the top of the page, not in every row (#215). --}}
-                                    <x-field name="bills_note" personal-note required maxlength="500" label="Where were the bills settled?" aria-label="Where were the bills settled? Request {{ $removal->id }}" :error="null" :old="false" />
-                                    <x-button size="sm">All bills settled</x-button>
-                                </x-form-row>
+                                <x-dialog id="bills-settled-{{ $removal->id }}" title="All bills settled for request #{{ $removal->id }}" trigger="All bills settled" button>
+                                    <form method="POST" action="{{ route('core.removals.bills-settled', $removal->id, false) }}" class="flex flex-col gap-3">
+                                        @csrf
+                                        <input type="hidden" name="dialog" value="bills-settled-{{ $removal->id }}">
+                                        <x-field name="bills_note" personal-note required maxlength="500" label="Where were the bills settled?" full :returned="old('dialog') === 'bills-settled-'.$removal->id" />
+                                        <x-form-actions>
+                                            <x-button size="sm">All bills settled</x-button>
+                                            <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                        </x-form-actions>
+                                    </form>
+                                </x-dialog>
                             @else
                                 <span class="text-muted">{{ isset($needsStatement[$removal->id]) ? 'Waiting for the bills statement' : ($removal->status === 'waiting' ? 'No bills' : 'Not yet') }}</span>
                             @endif

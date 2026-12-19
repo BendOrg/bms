@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Support\Str;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\ModuleSwitch;
 use Modules\Core\Modules\ModuleRegistry;
@@ -77,14 +78,15 @@ it('answers 404 for an unknown module key', function () {
     $this->post('/modules/nothing/switch', ['state' => 'off', 'note' => 'x'])->assertNotFound();
 });
 
-it("lists the module's owns items inside the switch-off fold", function () {
+it("lists the module's owns items inside the switch-off pop-up", function () {
     as_level('finance-team');
     $owns = app(ModuleRegistry::class)->all()['workhours']->owns;
 
     $html = $this->get('/modules')->assertOk()->getContent();
 
     expect($owns)->not->toBeEmpty();
-    expect(preg_match('/<details[^>]*data-switch-off[^>]*>(.*?)<\/details>/s', $html, $m))->toBe(1);
+    expect($html)->toContain('data-dialog-open="switch-off-workhours"');
+    expect(preg_match('/<dialog id="switch-off-workhours"[^>]*>(.*?)<\/dialog>/s', $html, $m))->toBe(1);
     expect($m[1])->toContain('Switch work hours off');
     foreach ($owns as $item) {
         expect($m[1])->toContain(e($item));
@@ -100,4 +102,16 @@ it('shows the switch history fifty to a page (#178)', function () {
 
     $this->get('/modules')->assertOk()->assertSee('On 26')->assertDontSee('Off 1<', false)->assertSee('page=2', false);
     $this->get('/modules?page=2')->assertOk()->assertSee('Off 1<', false);
+});
+
+it('asks why in a pop-up that a button opens, and opens it again when the note is refused', function () {
+    as_level('finance-team');
+
+    $html = $this->get('/modules')->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="switch-off-workhours"')
+        ->and(Str::before($html, '<dialog id="switch-off-workhours"'))->not->toContain('name="note"')
+        ->and(Str::after($html, '<dialog id="switch-off-workhours"'))->toContain('name="note"');
+
+    $this->followingRedirects()->from('/modules')->post('/modules/workhours/switch', ['state' => 'off', 'note' => '', 'module' => 'workhours', 'dialog' => 'switch-off-workhours'])
+        ->assertOk()->assertSee('<dialog id="switch-off-workhours" data-open-on-load', false);
 });
