@@ -27,13 +27,18 @@
                     <td>@date($account->raised_on)@if ($account->notes)<br><span class="whitespace-pre-line text-muted">{{ $account->notes }}</span>@endif</td>
                     <td>
                         @if ($canMark)
-                            <x-form-row as="form" tight method="POST" action="{{ route('register.final-accounts.done', $account->id, false) }}">
-                                @csrf
-                                @method('PATCH')
-                                {{-- :error="null": Several forms on this page send this field, one for each row: a refused one's error shows at the top of the page, not in every row (#215). --}}
-                                <x-field name="notes" personal-note maxlength="1000" label="Note" optional :error="null" :old="false" />
-                                <x-button size="sm">Done</x-button>
-                            </x-form-row>
+                            <x-dialog id="final-account-{{ $account->id }}" title="Final account done: {{ $account->occupancy->contact->name }}" trigger="Done" button>
+                                <form method="POST" action="{{ route('register.final-accounts.done', $account->id, false) }}" class="flex flex-col gap-3">
+                                    @csrf
+                                    @method('PATCH')
+                                    <input type="hidden" name="dialog" value="final-account-{{ $account->id }}">
+                                    <x-field name="notes" personal-note maxlength="1000" label="Note" optional full :returned="old('dialog') === 'final-account-'.$account->id" />
+                                    <x-form-actions>
+                                        <x-button size="sm">Done</x-button>
+                                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                    </x-form-actions>
+                                </form>
+                            </x-dialog>
                         @endif
                     </td>
                 </tr>

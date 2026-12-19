@@ -8,11 +8,61 @@
         <x-flash warn>Withdrawn on @localDate($group->withdrawn_at): {{ $group->withdrawal_reason }}. It gives its members nothing.</x-flash>
     @endif
 
+    @if ($mayChange)
+        <div class="mt-4 flex flex-wrap gap-2">
+            <x-dialog id="rename-group" title="Rename" trigger="Rename" button>
+                <form method="POST" action="{{ route('core.access-groups.update', $group->key, false) }}" class="flex flex-col gap-3">
+                    @csrf
+                    @method('PATCH')
+                    <input type="hidden" name="dialog" value="rename-group">
+                    <x-field name="name" label="Name" required maxlength="120" full :value="$group->name" :returned="old('dialog') === 'rename-group'" />
+                    <x-field name="description" type="textarea" label="What the group is for" optional maxlength="1000" rows="2" full :value="$group->description" :returned="old('dialog') === 'rename-group'"></x-field>
+                    <x-form-actions>
+                        <x-button size="sm">Save</x-button>
+                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                    </x-form-actions>
+                </form>
+            </x-dialog>
+            <x-dialog id="withdraw-group" title="Withdraw this group" trigger="Withdraw" button>
+                <form method="POST" action="{{ route('core.access-groups.withdraw', $group->key, false) }}" class="flex flex-col gap-3">
+                    @csrf
+                    <input type="hidden" name="dialog" value="withdraw-group">
+                    <p class="text-sm">Its {{ $members->count() }} {{ \Illuminate\Support\Str::plural('member', $members->count()) }} lose everything it gives them at once. The group, its key and its history stay.</p>
+                    <x-field name="reason" personal-note required maxlength="200" label="Why? (shown in the audit trail)" full :returned="old('dialog') === 'withdraw-group'" />
+                    <x-form-actions>
+                        <x-button variant="danger" size="sm">Withdraw {{ $group->name }}</x-button>
+                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                    </x-form-actions>
+                </form>
+            </x-dialog>
+        </div>
+    @endif
+
     <p class="mt-4 mb-3 text-sm print:hidden"><x-link data-sections-toggle>Open all</x-link></p>
 
     <x-collapsible-section tone="leaf" id="members" :summary="$members->count().' '.\Illuminate\Support\Str::plural('member', $members->count())">
         <x-slot:heading id="members-heading">Members</x-slot:heading>
         <x-card tone="leaf">
+            @if ($canManage)
+                <div class="mb-3 flex flex-wrap gap-2">
+                    <x-dialog id="add-member" title="Add a member" trigger="Add a member" button>
+                        <form method="POST" action="{{ route('core.access-groups.members.add', $group->key, false) }}" class="flex flex-col gap-3">
+                            @csrf
+                            <input type="hidden" name="dialog" value="add-member">
+                            <x-field name="contact_id" type="select" label="Who" required full :returned="old('dialog') === 'add-member'">
+                                <option value="">Pick someone with a log-in</option>
+                                @foreach ($candidates as $candidate)
+                                    <option value="{{ $candidate->id }}" @selected(old('dialog') === 'add-member' && (int) old('contact_id') === $candidate->id)>{{ $candidate->list_name }}</option>
+                                @endforeach
+                            </x-field>
+                            <x-form-actions>
+                                <x-button size="sm">Add</x-button>
+                                <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                            </x-form-actions>
+                        </form>
+                    </x-dialog>
+                </div>
+            @endif
             @if ($members->isEmpty())
                 <x-help class="mb-4">Nobody is in this group.</x-help>
             @else
@@ -26,16 +76,18 @@
                                 @if ($canManage)
                                     <td>
                                         @if (in_array($member->contact_id, $removable, true))
-                                            <details data-print-closed class="print:hidden">
-                                                <summary class="cursor-pointer font-semibold text-link focus-visible:outline-2 focus-visible:outline-focus">Remove…</summary>
-                                                <form method="POST" action="{{ route('core.access-groups.members.remove', $group->key, false) }}" class="mt-1 flex items-end gap-1">
+                                            <x-dialog id="remove-member-{{ $member->contact_id }}" title="Remove {{ $member->contact->name }} from {{ $group->name }}" trigger="Remove" button>
+                                                <form method="POST" action="{{ route('core.access-groups.members.remove', $group->key, false) }}" class="flex flex-col gap-3">
                                                     @csrf
                                                     <input type="hidden" name="contact_id" value="{{ $member->contact_id }}">
-                                                    {{-- :error="null": Several forms on this page send `reason` and `contact_id`: a refused one's error shows at the top of the page (#215). --}}
-                                                    <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for removing {{ $member->contact->name }}" :error="null" :old="false" />
-                                                    <x-button variant="secondary" size="sm">Remove</x-button>
+                                                    <input type="hidden" name="dialog" value="remove-member-{{ $member->contact_id }}">
+                                                    <x-field name="reason" personal-note required maxlength="200" label="Reason" full :returned="old('dialog') === 'remove-member-'.$member->contact_id" />
+                                                    <x-form-actions>
+                                                        <x-button size="sm">Remove</x-button>
+                                                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                                    </x-form-actions>
                                                 </form>
-                                            </details>
+                                            </x-dialog>
                                         @endif
                                     </td>
                                 @endif
@@ -45,18 +97,6 @@
                 </x-table>
             @endif
 
-            @if ($canManage)
-                <x-form-row as="form" tight method="POST" action="{{ route('core.access-groups.members.add', $group->key, false) }}">
-                    @csrf
-                    <x-field name="contact_id" type="select" label="Add a member" required :error="null">
-                        <option value="">Pick someone with a log-in</option>
-                        @foreach ($candidates as $candidate)
-                            <option value="{{ $candidate->id }}">{{ $candidate->list_name }}</option>
-                        @endforeach
-                    </x-field>
-                    <x-button size="sm">Add</x-button>
-                </x-form-row>
-            @endif
         </x-card>
     </x-collapsible-section>
 
@@ -85,15 +125,18 @@
                             </div>
                             @if ($mayChange)
                                 @if ($has)
-                                    <details data-print-closed class="rounded-lg border border-divider bg-white/60 print:hidden">
-                                        <summary class="cursor-pointer px-2 py-1 font-semibold text-link focus-visible:outline-2 focus-visible:outline-focus">Untick…</summary>
-                                        <form method="POST" action="{{ route('core.access-groups.untick', $group->key, false) }}" class="flex items-end gap-1 px-2 pb-2">
+                                    <x-dialog id="untick-{{ $ability->key }}" title="Take away “{{ $ability->label }}”" trigger="Untick" button>
+                                        <form method="POST" action="{{ route('core.access-groups.untick', $group->key, false) }}" class="flex flex-col gap-3">
                                             @csrf
                                             <input type="hidden" name="ability" value="{{ $ability->key }}">
-                                            <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for taking away {{ $ability->label }}" :error="null" :old="false" />
-                                            <x-button variant="secondary" size="sm">Take away</x-button>
+                                            <input type="hidden" name="dialog" value="untick-{{ $ability->key }}">
+                                            <x-field name="reason" personal-note required maxlength="200" label="Reason" full :returned="old('dialog') === 'untick-'.$ability->key" />
+                                            <x-form-actions>
+                                                <x-button size="sm">Take away</x-button>
+                                                <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                            </x-form-actions>
                                         </form>
-                                    </details>
+                                    </x-dialog>
                                 @else
                                     <form method="POST" action="{{ route('core.access-groups.tick', $group->key, false) }}">
                                         @csrf
@@ -108,31 +151,4 @@
             </x-card>
         </x-collapsible-section>
     @endforeach
-
-
-    @if ($mayChange)
-        <x-collapsible-section tone="amber" id="rename">
-            <x-slot:heading>Rename</x-slot:heading>
-            <x-card tone="amber">
-            <form method="POST" action="{{ route('core.access-groups.update', $group->key, false) }}" class="flex flex-col gap-3">
-                    @csrf
-                    @method('PATCH')
-                    <x-field name="name" label="Name" required maxlength="120" full :value="$group->name" />
-                    <x-field name="description" type="textarea" label="What the group is for" optional maxlength="1000" rows="2" full :value="$group->description"></x-field>
-                    <div><x-button size="sm">Save</x-button></div>
-                </form>
-            </x-card>
-        </x-collapsible-section>
-        <x-collapsible-section tone="amber" id="withdraw">
-            <x-slot:heading>Withdraw this group</x-slot:heading>
-            <x-card tone="amber">
-            <form method="POST" action="{{ route('core.access-groups.withdraw', $group->key, false) }}" class="flex flex-col gap-3">
-                    @csrf
-                    <p class="text-sm">Its {{ $members->count() }} {{ \Illuminate\Support\Str::plural('member', $members->count()) }} lose everything it gives them at once. The group, its key and its history stay.</p>
-                    <x-field name="reason" personal-note required maxlength="200" label="Why? (shown in the audit trail)" :error="null" :old="false" />
-                    <div><x-button variant="danger" size="sm">Withdraw {{ $group->name }}</x-button></div>
-                </form>
-            </x-card>
-        </x-collapsible-section>
-    @endif
 @endsection

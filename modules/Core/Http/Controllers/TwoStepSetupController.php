@@ -96,13 +96,13 @@ class TwoStepSetupController extends Controller
         $user = $request->user();
         $throttle = LoginThrottle::newRecoveryCodes($user, (string) $request->ip());
         if (($paused = $throttle->attempt()) !== null) {
-            return redirect()->to($this->pages->own())->withErrors(['code' => $paused]);
+            return redirect()->to($this->pages->own())->withInput($request->only('dialog'))->withErrors(['code' => $paused]);
         }
         if (! $login->acceptCode($data['code'])) {
             AuditTrail::record('core', 'two_step_failed', "Wrong two-step code from {contact:{$user->id}} when making new recovery codes.", $user);
             $throttle->fail();
 
-            return redirect()->to($this->pages->own())->withErrors(['code' => 'That code is not right. Use the current code from your app.']);
+            return redirect()->to($this->pages->own())->withInput($request->only('dialog'))->withErrors(['code' => 'That code is not right. Use the current code from your app.']);
         }
         $throttle->clear();
 

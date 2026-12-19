@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\AuditEntry;
 use Modules\Groups\Models\Group;
@@ -166,4 +167,21 @@ it('keeps the move to whoever may manage groups', function () {
 
     $this->actingAs(GroupsFixture::resident())->post("/groups/{$team->id}/move", ['parent_id' => $water->id])->assertForbidden();
     expect($team->fresh()->parent_id)->not->toBe($water->id);
+});
+
+it('adds focus groups and teams from buttons at the top of the list, and reopens a refused pop-up (#393)', function () {
+    $cc = GroupsFixture::committee();
+    GroupsFixture::focusGroup('Land');
+    $this->actingAs(GroupsFixture::officer());
+
+    $html = $this->get('/groups')->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="add-focus-group"')->toContain('data-dialog-open="add-team"')
+        // The buttons come before the list, and the fields sit only in the pop-ups.
+        ->and(strpos($html, 'data-dialog-open="add-team"'))->toBeLessThan(strpos($html, 'aria-label="Community groups"') ?: strpos($html, '<table'))
+        ->and(Str::before($html, '<dialog id="add-focus-group"'))->not->toContain('name="name"');
+
+    // A team with no name is refused: its pop-up opens again.
+    $this->followingRedirects()->from('/groups')
+        ->post('/groups', ['name' => '', 'kind' => 'team', 'parent_id' => $cc->id, 'dialog' => 'add-team'])
+        ->assertOk()->assertSee('<dialog id="add-team" data-open-on-load', false);
 });

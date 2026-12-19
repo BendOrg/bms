@@ -45,6 +45,29 @@ final class MenuItem
         return $routeName !== null && Str::is($this->patterns(), $routeName);
     }
 
+    /**
+     * How closely the item fits the page of this route name, for choosing the one item to light up: null when it
+     * does not match, its own route name named in full beats any pattern, and a longer pattern (`wh.periods.*`)
+     * beats a shorter one (`wh.*`).
+     */
+    public function closeness(?string $routeName): ?int
+    {
+        if (! $this->matches($routeName)) {
+            return null;
+        }
+        $best = 0;
+        foreach ($this->patterns() as $pattern) {
+            if ($pattern === $routeName) {
+                return PHP_INT_MAX;
+            }
+            if (Str::is($pattern, (string) $routeName)) {
+                $best = max($best, strlen(rtrim($pattern, '*')));
+            }
+        }
+
+        return $best;
+    }
+
     /** The item's address for the person, relative to the site; null hides the item. */
     public function href(Contact $user): ?string
     {

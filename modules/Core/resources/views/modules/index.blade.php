@@ -30,30 +30,39 @@
 
                 @can('switch-modules')
                     @if ($isOn)
-                        <details data-section data-switch-off @if ($failed) open @endif class="mt-3 rounded-lg border border-divider bg-white/60 print:hidden">
-                            <summary class="cursor-pointer px-3 py-2 text-sm font-semibold text-link focus-visible:outline-2 focus-visible:outline-focus">Switch off…</summary>
-                            <form method="POST" action="{{ route('core.modules.switch', $key, false) }}" @if ($failed) data-return-here @endif class="flex flex-col gap-3 px-3 pb-3">
+                        <x-dialog id="switch-off-{{ $key }}" title="Switch {{ $lower }} off" trigger="Switch off" button>
+                            <form method="POST" action="{{ route('core.modules.switch', $key, false) }}" class="flex flex-col gap-3">
                                 @csrf
                                 <input type="hidden" name="state" value="off">
                                 <input type="hidden" name="module" value="{{ $key }}">
+                                <input type="hidden" name="dialog" value="switch-off-{{ $key }}">
                                 <p class="text-sm">Switching {{ $lower }} off hides all of this for everyone:</p>
                                 <ul class="list-disc pl-6 text-sm">
                                     @foreach ($module->owns as $item)
                                         <li>{{ $item }}</li>
                                     @endforeach
                                 </ul>
-                                <x-field name="note" personal-note required maxlength="200" label="Why? (shown in the history)" value="" :returned="$failed" />
-                                <div><x-button variant="danger" size="sm">Switch {{ $lower }} off</x-button></div>
+                                <x-field name="note" personal-note required maxlength="200" label="Why? (shown in the history)" value="" full :returned="$failed" />
+                                <x-form-actions>
+                                    <x-button variant="danger" size="sm">Switch {{ $lower }} off</x-button>
+                                    <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                </x-form-actions>
                             </form>
-                        </details>
+                        </x-dialog>
                     @else
-                        <form method="POST" action="{{ route('core.modules.switch', $key, false) }}" @if ($failed) data-return-here @endif class="mt-3 flex flex-col gap-3 print:hidden">
-                            @csrf
-                            <input type="hidden" name="state" value="on">
-                            <input type="hidden" name="module" value="{{ $key }}">
-                            <x-field name="note" personal-note required maxlength="200" label="Why? (shown in the history)" value="" :returned="$failed" />
-                            <div><x-button size="sm">Switch {{ $lower }} on</x-button></div>
-                        </form>
+                        <x-dialog id="switch-on-{{ $key }}" title="Switch {{ $lower }} on" trigger="Switch on" button>
+                            <form method="POST" action="{{ route('core.modules.switch', $key, false) }}" class="flex flex-col gap-3">
+                                @csrf
+                                <input type="hidden" name="state" value="on">
+                                <input type="hidden" name="module" value="{{ $key }}">
+                                <input type="hidden" name="dialog" value="switch-on-{{ $key }}">
+                                <x-field name="note" personal-note required maxlength="200" label="Why? (shown in the history)" value="" full :returned="$failed" />
+                                <x-form-actions>
+                                    <x-button size="sm">Switch {{ $lower }} on</x-button>
+                                    <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                </x-form-actions>
+                            </form>
+                        </x-dialog>
                     @endif
                 @endcan
             </x-card>

@@ -1,10 +1,14 @@
-{{-- A small "Withdraw (a mistake)" control: $action is the withdraw URL, $what names the entry for screen readers. --}}
-<details data-print-closed class="inline-block text-left text-sm print:hidden">
-    <summary class="cursor-pointer text-muted underline">Withdraw (a mistake)</summary>
-    <form method="POST" action="{{ $action }}" class="mt-1 flex flex-wrap items-end gap-1">
+{{-- A "Withdraw" button for a record entered by mistake: $action is the withdraw URL, $what names it in the pop-up's title. --}}
+{{-- A pop-up behind a button, like every form a page repeats (#385). Its id comes from the withdraw URL, so each
+     record's pop-up is its own, and a refused reason opens the same one again. --}}
+<x-dialog id="withdraw-{{ substr(md5($action), 0, 12) }}" title="Withdraw {{ $what }}" trigger="Withdraw" button>
+    <form method="POST" action="{{ $action }}" class="flex flex-col gap-3">
         @csrf
-        {{-- :error="null": Several withdraw forms can sit on one page: a refused one's error shows at the top of the page (#215). --}}
-        <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for withdrawing {{ $what }}" :error="null" :old="false" />
-        <x-button variant="danger" size="sm">Withdraw</x-button>
+        <input type="hidden" name="dialog" value="withdraw-{{ substr(md5($action), 0, 12) }}">
+        <x-field name="reason" personal-note required maxlength="200" label="Reason" full :returned="old('dialog') === 'withdraw-'.substr(md5($action), 0, 12)" />
+        <x-form-actions>
+            <x-button variant="danger" size="sm">Withdraw</x-button>
+            <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+        </x-form-actions>
     </form>
-</details>
+</x-dialog>

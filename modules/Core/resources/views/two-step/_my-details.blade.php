@@ -10,11 +10,19 @@
             <p>On since @localDateLong($twoStep->confirmed_at)</p>
             <p>{{ $twoStep->codesLeft() }} recovery codes left</p>
             <p>If you lose your phone, ask a system admin to reset it.</p>
-            <x-form-row as="form" tight method="POST" action="{{ route('core.me.two-step.renew', [], false) }}">
-                @csrf
-                <x-field label="Code from your app, to make new recovery codes" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="20" :old="false" />
-                <x-button variant="secondary" size="sm">Make new recovery codes</x-button>
-            </x-form-row>
+            <div>
+                <x-dialog id="renew-recovery-codes" title="Make new recovery codes" trigger="Make new recovery codes" button>
+                    <form method="POST" action="{{ route('core.me.two-step.renew', [], false) }}" class="flex flex-col gap-3">
+                        @csrf
+                        <input type="hidden" name="dialog" value="renew-recovery-codes">
+                        <x-field label="Code from your app, to make new recovery codes" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="20" full :old="false" :returned="old('dialog') === 'renew-recovery-codes'" />
+                        <x-form-actions>
+                            <x-button size="sm">Make new recovery codes</x-button>
+                            <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                        </x-form-actions>
+                    </form>
+                </x-dialog>
+            </div>
         @endif
     </div>
 </x-card>

@@ -161,6 +161,22 @@ class PeriodMinter
         return new Period($start, $start->addMonthsNoOverflow($months)->subDay());
     }
 
+    /**
+     * The stored periods that start on or before a day, newest first. Nothing is minted.
+     *
+     * @return list<Period>
+     */
+    public function storedFrom(CarbonImmutable $day): array
+    {
+        return WhPeriod::query()
+            ->where('starts_on', '<=', $day->toDateString())
+            ->orderByDesc('starts_on')
+            ->get()
+            ->map(fn (WhPeriod $row): Period => $this->toPeriod($row))
+            ->values()
+            ->all();
+    }
+
     private function stored(CarbonImmutable $day): ?Period
     {
         $row = WhPeriod::query()

@@ -69,14 +69,15 @@
         </x-collapsible-section>
     @endif
 
-    @if ($isPerson || $occupancies->isNotEmpty())
+    {{-- Where they live and the lots they own, in one card (#392). --}}
+    @if ($isPerson || $occupancies->isNotEmpty() || $owned->isNotEmpty())
     <x-collapsible-section tone="orange" id="homes">
-    <x-slot:heading id="homes-heading">Where they live or lived</x-slot:heading>
+    <x-slot:heading id="homes-heading">Lives at</x-slot:heading>
     <x-card tone="orange">
     <x-table labelledby="homes-heading">
-        <thead><tr><th>Household</th><th>As</th><th>Moved in</th><th>Moved out</th></tr></thead>
+        <thead><tr><th>Lot</th><th>As</th><th>From</th><th>To</th></tr></thead>
         <tbody>
-            @forelse ($occupancies as $occupancy)
+            @foreach ($occupancies as $occupancy)
                 @php([$lot, $past] = [$occupancy->household->lot, $occupancy->hasMovedOutBy($today)])
                 <tr @class(['text-muted' => $past]) @if ($past) data-past="true" @endif>
                     <td>
@@ -90,30 +91,28 @@
                     <td>@date($occupancy->moved_in)</td>
                     <td>@if ($past)@date($occupancy->moved_out)@else living here @endif</td>
                 </tr>
-            @empty
-                <x-empty colspan="4">Not living at Bend (owner or contact only).</x-empty>
-            @endforelse
+            @endforeach
+            @foreach ($owned as $owner)
+                <tr @class(['text-muted' => $owner->owned_to !== null && $owner->owned_to->lt($today)])>
+                    <td>
+                        @can('see-lot', $owner->lot)
+                            <a href="{{ route('register.lots.show', $owner->lot_id, false) }}">Lot {{ $owner->lot->lot_no }}</a>
+                        @else
+                            Lot {{ $owner->lot->lot_no }}
+                        @endcan
+                    </td>
+                    <td>Owns the lot</td>
+                    <td>@date($owner->owned_from)</td>
+                    <td>@date($owner->owned_to, 'now')</td>
+                </tr>
+            @endforeach
+            @if ($occupancies->isEmpty() && $owned->isEmpty())
+                <x-empty colspan="4">Not living at Bend (contact only).</x-empty>
+            @endif
         </tbody>
     </x-table>
     </x-card>
     </x-collapsible-section>
-    @endif
-
-    @if ($owned->isNotEmpty())
-        <x-collapsible-section tone="teal" id="owns">
-        <x-slot:heading>Owns</x-slot:heading>
-        <x-card tone="teal">
-        <ul class="list-disc pl-5 text-sm">
-            @foreach ($owned as $owner)
-                <li>
-                    @can('see-lot', $owner->lot)
-                        <a href="{{ route('register.lots.show', $owner->lot_id, false) }}">Lot {{ $owner->lot->lot_no }}</a>@else Lot {{ $owner->lot->lot_no }}@endcan,
-                    @date($owner->owned_from) to @date($owner->owned_to, 'now')
-                </li>
-            @endforeach
-        </ul>
-        </x-card>
-        </x-collapsible-section>
     @endif
 
     @if ($agentFor !== null && ($agentFor['owners']->isNotEmpty() || $agentFor['households']->isNotEmpty()))
@@ -161,6 +160,27 @@
         <x-collapsible-section tone="teal" id="carers">
         <x-slot:heading id="carers-heading">Carers and parents</x-slot:heading>
         <x-card tone="teal">
+        @unless ($contact->isOrganisation())
+            <div class="mb-3 flex flex-wrap gap-2">
+                <x-dialog id="add-carer" title="Add a carer or parent" trigger="Add a carer or parent" button>
+                    <form method="POST" action="{{ route('register.contacts.carers.store', $contact->id, false) }}" class="flex flex-col gap-3">
+                        @csrf
+                        <input type="hidden" name="dialog" value="add-carer">
+                        <x-field label="Carer or parent" type="select" name="carer_contact_id" required full :returned="old('dialog') === 'add-carer'">
+                            <option value="">Pick someone</option>
+                            @foreach ($carerChoices as $choice)
+                                <option value="{{ $choice->id }}" @selected(old('dialog') === 'add-carer' && (string) old('carer_contact_id') === (string) $choice->id)>{{ $choice->last_name }}, {{ $choice->first_name }}</option>
+                            @endforeach
+                        </x-field>
+                        <x-field label="From" type="date" name="from" required full :value="$today" :returned="old('dialog') === 'add-carer'" />
+                        <x-form-actions>
+                            <x-button size="sm">Add a carer or parent</x-button>
+                            <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                        </x-form-actions>
+                    </form>
+                </x-dialog>
+            </div>
+        @endunless
         @if ($carerLinks->isEmpty())
             <x-help>Nobody looks after them.</x-help>
         @else
@@ -176,18 +196,29 @@
                             <td>
                                 <x-form-row tight>
                                     @if ($link->to === null)
-                                        <form method="POST" action="{{ route('register.carer-links.end', $link->id, false) }}" class="flex items-center gap-1">
-                                            @csrf
-                                            <x-input type="date" name="to" :value="$today" min="{{ $link->from->toDateString() }}" required aria-label="First day no longer looking after them" />
-                                            <x-button variant="secondary">End</x-button>
-                                        </form>
+                                        <x-dialog id="end-carer-{{ $link->id }}" title="End {{ $link->carer->name }}'s care of {{ $contact->name }}" trigger="End" button>
+                                            <form method="POST" action="{{ route('register.carer-links.end', $link->id, false) }}" class="flex flex-col gap-3">
+                                                @csrf
+                                                <input type="hidden" name="dialog" value="end-carer-{{ $link->id }}">
+                                                <x-field type="date" name="to" :value="$today" min="{{ $link->from->toDateString() }}" required label="First day no longer looking after them" full :returned="old('dialog') === 'end-carer-'.$link->id" />
+                                                <x-form-actions>
+                                                    <x-button size="sm">End</x-button>
+                                                    <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                                </x-form-actions>
+                                            </form>
+                                        </x-dialog>
                                     @endif
-                                    <form method="POST" action="{{ route('register.carer-links.withdraw', $link->id, false) }}" class="flex items-end gap-1">
-                                        @csrf
-                                        {{-- :error="null": Several forms on this page send `reason`, one for each row: a refused one's error shows at the top of the page (#215). --}}
-                                        <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for withdrawing the link" :error="null" :old="false" />
-                                        <x-button variant="danger">Withdraw</x-button>
-                                    </form>
+                                    <x-dialog id="withdraw-carer-{{ $link->id }}" title="Withdraw the link to {{ $link->carer->name }}" trigger="Withdraw" button>
+                                        <form method="POST" action="{{ route('register.carer-links.withdraw', $link->id, false) }}" class="flex flex-col gap-3">
+                                            @csrf
+                                            <input type="hidden" name="dialog" value="withdraw-carer-{{ $link->id }}">
+                                            <x-field name="reason" personal-note required maxlength="200" label="Reason" full :returned="old('dialog') === 'withdraw-carer-'.$link->id" />
+                                            <x-form-actions>
+                                                <x-button variant="danger" size="sm">Withdraw</x-button>
+                                                <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                            </x-form-actions>
+                                        </form>
+                                    </x-dialog>
                                 </x-form-row>
                             </td>
                         </tr>
@@ -197,20 +228,6 @@
         @endif
         @if ($contact->isOrganisation())
             <x-help class="mt-2">An organisation has no carers and looks after nobody.</x-help>
-        @else
-            <div class="mt-4 max-w-2xl border-t border-divider pt-4">
-                <x-form-row as="form" method="POST" action="{{ route('register.contacts.carers.store', $contact->id, false) }}">
-                    @csrf
-                    <x-field label="Carer or parent" type="select" name="carer_contact_id" required>
-                        <option value="">Pick someone</option>
-                        @foreach ($carerChoices as $choice)
-                            <option value="{{ $choice->id }}" @selected((string) old('carer_contact_id') === (string) $choice->id)>{{ $choice->last_name }}, {{ $choice->first_name }}</option>
-                        @endforeach
-                    </x-field>
-                    <x-field label="From" type="date" name="from" required :value="$today" />
-                    <x-button>Add a carer or parent</x-button>
-                </x-form-row>
-            </div>
         @endif
         </x-card>
         </x-collapsible-section>
@@ -224,12 +241,18 @@
                 @if ($withdrawNeedsAdmin)
                 <p class="text-sm">{{ $contact->name }} has a log-in, which withdrawing ends, so a system admin withdraws them.</p>
                 @else
-                <x-form-row as="form" method="POST" action="{{ route('register.contacts.withdraw', $contact->id, false) }}">
-                    @csrf
-                    @method('PATCH')
-                    <x-field label="Reason (the contact stays in the audit trail)" name="reason" personal-note required maxlength="200" :error="null" :old="false" />
-                    <x-button variant="danger">Withdraw this contact</x-button>
-                </x-form-row>
+                <x-dialog id="withdraw-contact" title="Withdraw {{ $contact->name }}" trigger="Withdraw" button>
+                    <form method="POST" action="{{ route('register.contacts.withdraw', $contact->id, false) }}" class="flex flex-col gap-3">
+                        @csrf
+                        @method('PATCH')
+                        <input type="hidden" name="dialog" value="withdraw-contact">
+                        <x-field label="Reason (the contact stays in the audit trail)" name="reason" personal-note required maxlength="200" full :error="null" :old="false" :returned="old('dialog') === 'withdraw-contact'" />
+                        <x-form-actions>
+                            <x-button variant="danger" size="sm">Withdraw this contact</x-button>
+                            <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                        </x-form-actions>
+                    </form>
+                </x-dialog>
                 @endif
             </x-card>
             </x-collapsible-section>

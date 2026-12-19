@@ -47,7 +47,13 @@ class RecordController extends Controller
             ? array_values(array_filter($carryOver->choices($thisPeriod), fn ($choice) => $choice->start >= $window->earliest($today)))
             : [];
 
+        // A resident sees only the groups they were a member of while the dates are open (#394). Someone recording
+        // for others picks the worker in the form, so they see every group and the save checks the worker's.
+        $theirs = $groups->memberGroupIds($user->id, $window->earliest($today), $today);
         $groups = $groups->currentInTreeOrder();
+        if (! $forOthers) {
+            $groups = $groups->filter(fn (Group $group) => in_array($group->id, $theirs, true))->values();
+        }
         $projects = ProjectLists::open($groups);
 
         $everyone = $forOthers

@@ -1,32 +1,42 @@
 @extends('layouts.app')
 @section('title', $heading)
 @section('content')
-    <x-page-heading>{{ $heading }}</x-page-heading>
+    <div class="flex max-w-3xl flex-wrap items-center justify-between gap-x-6">
+        <x-page-heading>{{ $heading }}</x-page-heading>
 
-        @if ($caredFor->isNotEmpty())
-            {{-- A carer switches between their own hours and those of each person they look after. --}}
-            <nav aria-label="Whose hours" class="mb-4 flex flex-wrap gap-2 text-sm">
-                <a href="{{ route('wh.my-hours', [], false) }}" @if ($own) aria-current="page" class="font-semibold" @endif>My hours</a>
-                @foreach ($caredFor as $other)
-                    <a href="{{ route('wh.my-hours', [], false) }}?person={{ $other->id }}" @if ($other->id === $person->id) aria-current="page" class="font-semibold" @endif>{{ $other->name }}</a>
+        {{-- Whose hours and which period: one form, so a change to either keeps the other. htmx loads the page on a
+             change; without scripting the Show button sends it (#381). --}}
+        <form method="GET" action="{{ route('wh.my-hours', [], false) }}" class="mb-4 flex flex-wrap items-center gap-2"
+            hx-get="{{ route('wh.my-hours', [], false) }}" hx-trigger="change" hx-target="#main" hx-select="#main" hx-swap="outerHTML" hx-push-url="true">
+            @if ($caredFor->isNotEmpty())
+                {{-- A carer switches between their own hours and those of each person they look after. --}}
+                <x-pill-select name="person" label="Whose hours" tone="teal">
+                    <option value="" @selected($own)>Me</option>
+                    @foreach ($caredFor as $other)
+                        <option value="{{ $other->id }}" @selected($other->id === $person->id)>{{ $other->name }}</option>
+                    @endforeach
+                </x-pill-select>
+            @endif
+            <x-pill-select name="period" label="Period" tone="orange">
+                @foreach ($periods as $choice)
+                    <option value="{{ $choice->key() }}" @selected($choice->key() === $period->key())>{{ $choice->label() }}</option>
                 @endforeach
-            </nav>
-        @endif
+            </x-pill-select>
+            <noscript><x-button variant="secondary" size="sm">Show</x-button></noscript>
+        </form>
+    </div>
 
-        <p class="mb-4 flex flex-wrap items-center gap-3 text-sm">
-            @if ($previous !== null)<x-back-link :href="route('wh.my-hours', [], false).'?'.$whose.'period='.$previous->key()">{{ $previous->label() }}</x-back-link>@endif
-            <b>{{ $period->label() }}</b>
-            @if ($next !== null)<x-next-link :href="route('wh.my-hours', [], false).'?'.$whose.'period='.$next->key()">{{ $next->label() }}</x-next-link>@endif
-            {{-- A leaving user reads their own hours and records none. --}}
-            @unless ($viewer->isLeavingUser())
-                <span class="flex gap-3">
-                    <a href="{{ route('wh.record', [], false) }}">Record time</a>
-                    <a href="{{ route('wh.tasks.index', [], false) }}">Task lists</a>
-                    <a href="{{ route('wh.board.index', [], false) }}">Job board</a>
-                    @if ($own)<a href="{{ route('wh.paper.print', [], false) }}?person={{ $person->id }}">Print a paper sheet</a>@endif
-                </span>
-            @endunless
-        </p>
+    {{-- A leaving user reads their own hours and records none. --}}
+    @unless ($viewer->isLeavingUser())
+        <nav aria-label="Work hours" class="mb-6 grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-4">
+            <x-action-tile :href="route('wh.record', [], false)" tone="orange" icon="plus" note="Add hours you did">Record time</x-action-tile>
+            <x-action-tile :href="route('wh.tasks.index', [], false)" tone="teal" icon="list" note="Every group’s tasks">Task lists</x-action-tile>
+            <x-action-tile :href="route('wh.board.index', [], false)" tone="amber" icon="board" :note="$jobs">Job board</x-action-tile>
+            @if ($own)
+                <x-action-tile :href="route('wh.paper.print', [], false).'?person='.$person->id" tone="leaf" icon="printer" note="Print to fill in by hand">Paper sheet</x-action-tile>
+            @endif
+        </nav>
+    @endunless
 
         <x-workhours::billed-changed :billed="$billed" :lots="$billedLots" :totals="false" />
 
@@ -50,38 +60,53 @@
             @endif
         </x-card>
 
-        @if ($jobs !== null)
-            <x-flash>@count($jobs['count'], 'job') on the job board{{ $jobs['about'] }}. Have a look if any suit you. <a href="{{ route('wh.board.index', [], false) }}">Open the job board</a></x-flash>
-        @endif
-
         @if ($households !== [])
-            <x-section-heading id="households-heading">Households</x-section-heading>
+            <x-section-heading id="households-heading">My household hours</x-section-heading>
+            @if (collect($households)->contains(fn ($household) => $household->people !== null))
+                {{-- Say how the total is worked out: the people's lines first, then their household's total under a rule,
+                     as on a bill (#381). Where the household shares its hours, Left is not the sum of the people's. --}}
+                <x-help class="mb-2 max-w-3xl">
+                    A household’s total adds up the hours of the people in it.
+                    @if ($sharesHours)
+                        Its people share their hours, so one person’s spare hours count towards what another has left.
+                    @endif
+                </x-help>
+            @endif
             <x-table labelledby="households-heading">
                 <thead>
                     <tr><th>Household</th><th>Owed</th><th>Done</th><th>Left</th></tr>
                 </thead>
-                <tbody>
-                    @foreach ($households as $household)
-                        <tr>
-                            <td>{{ $household->label }} <span class="text-muted">(Lot {{ $household->lotNo }})</span></td>
-                            <td class="whitespace-nowrap tabular-nums">{{ $household->owedHours() }}</td>
-                            <td class="whitespace-nowrap tabular-nums">{{ $household->doneHours() }}</td>
-                            <td class="whitespace-nowrap tabular-nums">{{ $household->leftHours() }}</td>
-                        </tr>
+                @foreach ($households as $household)
+                    <tbody>
                         @foreach ($household->people ?? [] as $member)
-                            <tr class="text-muted">
-                                <td class="pl-8">{{ $member->name }}</td>
+                            <tr>
+                                <td><span class="inline-block pl-4">{{ $member->name }}</span></td>
                                 <td class="whitespace-nowrap tabular-nums">{{ $member->owedHours() }}</td>
                                 <td class="whitespace-nowrap tabular-nums">{{ $member->doneHours() }}</td>
                                 <td class="whitespace-nowrap tabular-nums">{{ $member->leftHours() }}</td>
                             </tr>
                         @endforeach
-                    @endforeach
-                </tbody>
+                        @if ($household->people === null)
+                            <tr>
+                                <td>{{ $household->label }} <span class="text-muted">(Lot {{ $household->lotNo }})</span></td>
+                                <td class="whitespace-nowrap tabular-nums">{{ $household->owedHours() }}</td>
+                                <td class="whitespace-nowrap tabular-nums">{{ $household->doneHours() }}</td>
+                                <td class="whitespace-nowrap tabular-nums">{{ $household->leftHours() }}</td>
+                            </tr>
+                        @else
+                            <tr class="font-semibold">
+                                <td class="border-t-2 border-heading">{{ $household->label }} <span class="font-normal text-muted">(Lot {{ $household->lotNo }})</span> total</td>
+                                <td class="whitespace-nowrap tabular-nums border-t-2 border-heading">{{ $household->owedHours() }}</td>
+                                <td class="whitespace-nowrap tabular-nums border-t-2 border-heading">{{ $household->doneHours() }}</td>
+                                <td class="whitespace-nowrap tabular-nums border-t-2 border-heading">{{ $household->leftHours() }}</td>
+                            </tr>
+                        @endif
+                    </tbody>
+                @endforeach
             </x-table>
         @endif
 
-        <x-section-heading id="entries-heading">Entries this period</x-section-heading>
+        <x-section-heading id="entries-heading">{{ $own ? 'My entries' : $person->name.'’s entries' }}</x-section-heading>
         @if ($entries->isEmpty())
             <x-empty>No entries in this period.</x-empty>
         @else

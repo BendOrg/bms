@@ -1,6 +1,7 @@
 <?php
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Groups\Api\Groups;
@@ -89,7 +90,7 @@ it('offers the withdraw controls only to those who may use them', function () {
     $this->actingAs($convenor)->get(route('groups.show', $this->team, false))
         ->assertSee('groups/memberships/', false)->assertDontSee('groups/roles/', false);
     $this->actingAs(GroupsFixture::resident())->get(route('groups.show', $this->team, false))
-        ->assertDontSee('Withdraw (a mistake)');
+        ->assertDontSee('data-dialog-open="withdraw-', false);
 });
 
 it('gives an auditor and a resident a 403 on withdrawing a membership or a role', function (string $who) {
@@ -102,3 +103,23 @@ it('gives an auditor and a resident a 403 on withdrawing a membership or a role'
     $this->post(route('groups.roles.withdraw', $role, false), ['reason' => 'A mistake'])->assertForbidden();
     expect($membership->fresh()->withdrawn_at)->toBeNull()->and($role->fresh()->withdrawn_at)->toBeNull();
 })->with(['auditors', 'residents']);
+
+it('asks for the reason and the last day in pop-ups, and opens a refused one again', function () {
+    $officer = GroupsFixture::officer();
+    $pat = GroupsFixture::resident();
+    $role = app(Roles::class)->give($pat, $this->team, Role::Convenor, $officer);
+    $withdraw = 'withdraw-'.substr(md5(route('groups.roles.withdraw', $role, false)), 0, 12);
+    $page = route('groups.show', $this->team, false);
+
+    $html = $this->actingAs($officer)->get($page)->assertOk()->getContent();
+    expect($html)->toContain("data-dialog-open=\"end-role-{$role->id}\"")
+        ->and($html)->toContain("data-dialog-open=\"{$withdraw}\"")
+        ->and($html)->toContain('<dialog id="'.$withdraw.'"')
+        ->and(Str::before($html, '<dialog'))->not->toContain('name="until"');
+
+    $this->followingRedirects()->from($page)
+        ->post(route('groups.roles.withdraw', $role, false), ['reason' => '', 'dialog' => $withdraw])
+        ->assertOk()
+        ->assertSee("<dialog id=\"{$withdraw}\" data-open-on-load", false)
+        ->assertSee('Give a reason for withdrawing it.');
+});

@@ -63,7 +63,7 @@ it('refuses to withdraw a household while anything hangs off it, or the lot\'s o
         'the only household' => $first->withdraw('Made-up'),
     };
 
-    $this->actingAs(gwOfficer())->get("/register/households/{$household->id}/edit")->assertOk()->assertDontSee('Reason for withdrawing');
+    $this->actingAs(gwOfficer())->get("/register/households/{$household->id}/edit")->assertOk()->assertDontSee("/register/households/{$household->id}/withdraw", false);
     $this->post("/register/households/{$household->id}/withdraw", ['reason' => 'Mistake'])->assertSessionHasErrors('reason');
     expect($household->fresh()->withdrawn_at)->toBeNull();
 })->with(['a past stay', 'a current stay', 'a managing agent', 'an info pack date', 'a signature', 'the only household']);

@@ -4,6 +4,25 @@
     <x-page-heading>Access groups</x-page-heading>
     <x-help class="mb-6">Each access group says what its members may do in BMS. A person may be in several groups and may do everything each of them allows. System admins change the groups; nothing is deleted, and every change is kept in the audit trail.</x-help>
 
+    @if ($isAdmin)
+        <div class="mb-4 flex flex-wrap gap-2">
+            <x-dialog id="new-group" title="New access group" trigger="New access group" button>
+                <form method="POST" action="{{ route('core.access-groups.store', [], false) }}" class="flex flex-col gap-3">
+                    @csrf
+                    <input type="hidden" name="dialog" value="new-group">
+                    <x-help>The key is short and never changes; settings and the add-many list use it. Tick what the group may do on its page once it is made.</x-help>
+                    <x-field name="key" label="Key, such as garden-team" required maxlength="60" full :returned="old('dialog') === 'new-group'" />
+                    <x-field name="name" label="Name" required maxlength="120" full :returned="old('dialog') === 'new-group'" />
+                    <x-field name="description" type="textarea" label="What the group is for" optional maxlength="1000" rows="2" full :returned="old('dialog') === 'new-group'"></x-field>
+                    <x-form-actions>
+                        <x-button size="sm">Make the group</x-button>
+                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                    </x-form-actions>
+                </form>
+            </x-dialog>
+        </div>
+    @endif
+
     <div class="mb-8 flex flex-col gap-4">
         @forelse ($groups as $group)
             <x-card tone="teal" id="group-{{ $group->key }}">
@@ -25,20 +44,5 @@
                 <li><a href="{{ route('core.access-groups.show', $group->key, false) }}">{{ $group->name }}</a> <span class="text-muted">({{ $group->key }}): {{ $group->withdrawal_reason }}</span></li>
             @endforeach
         </ul>
-    @endif
-
-    @if ($isAdmin)
-        @php($failed = $errors->any())
-        <x-collapsible-section tone="amber" id="new-group" :open="$failed">
-            <x-slot:heading>New access group</x-slot:heading>
-            <x-help class="mb-3">The key is short and never changes; settings and the add-many list use it. Tick what the group may do on its page once it is made.</x-help>
-            <form method="POST" action="{{ route('core.access-groups.store', [], false) }}" @if ($failed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
-                @csrf
-                <x-field name="key" label="Key, such as garden-team" required maxlength="60" />
-                <x-field name="name" label="Name" required maxlength="120" full />
-                <x-field name="description" type="textarea" label="What the group is for" optional maxlength="1000" rows="2" full></x-field>
-                <div><x-button>Make the group</x-button></div>
-            </form>
-        </x-collapsible-section>
     @endif
 @endsection

@@ -54,17 +54,15 @@ class MyHoursController extends Controller
             ->whereIn('id', $entries->pluck('entered_by')->unique()->all())
             ->get()->mapWithKeys(fn (Contact $c) => [$c->id => $c->name]);
 
-        $jobs = null;
-        // A leaving user cannot take a job, so is not pointed at the board.
+        // The Job board tile counts the open jobs while hours are left; a leaving user gets no tiles at all.
+        $jobs = 'Jobs anyone can take';
         if ($left > 0 && ! $viewer->isLeavingUser()) {
             $open = BoardJob::query()->live()->where('state', JobState::Open)->get();
             if ($open->isNotEmpty()) {
                 $hours = Hours::sum($open->map(fn (BoardJob $job): Hours => Hours::fromFloat((float) $job->est_hours)))->toFloat();
-                $jobs = ['count' => $open->count(), 'hours' => $hours, 'about' => $hours > 0 ? ', about '.Format::count($hours, 'hour') : ''];
+                $jobs = Format::count($open->count(), 'job').' open'.($hours > 0 ? ', about '.Format::count($hours, 'hour') : '');
             }
         }
-
-        $next = $calendar->next($period);
 
         $own = $person->id === $viewer->id;
 
@@ -72,14 +70,11 @@ class MyHoursController extends Controller
             'person' => $person,
             'viewer' => $viewer,
             'own' => $own,
-            // Looking at someone one cares for keeps them in the period links.
-            'whose' => $own ? '' : 'person='.$person->id.'&',
             'heading' => $own ? 'My hours' : $person->name.'’s hours',
             // A leaving user sees only their own hours, so they get no switch.
             'caredFor' => $viewer->isLeavingUser() ? collect() : $viewer->caredFor(),
             'period' => $period,
-            'previous' => $calendar->previous($period),
-            'next' => $next->start <= $today ? $next : null,
+            'periods' => $calendar->choices($current, $period),
             'owed' => $owed,
             'done' => $done,
             'left' => $left,
@@ -92,6 +87,7 @@ class MyHoursController extends Controller
             'billedLots' => $this->lotsOf($facts, $person->id),
             // The viewer's own households only; not shown when looking at someone one cares for.
             'households' => $own ? $householdHours->fromFacts($rules, $facts, $viewer, ownOnly: true) : [],
+            'sharesHours' => $rules->householdOffset,
         ]);
     }
 

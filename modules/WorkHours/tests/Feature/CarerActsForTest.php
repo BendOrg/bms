@@ -61,6 +61,8 @@ it('shows a carer the hours of the person they look after', function () {
     $this->actingAs($carer)->get("/work-hours?person={$tenant->id}")
         ->assertOk()
         ->assertSee('Terry Tenant’s hours')
+        ->assertSee('Terry Tenant’s entries')
+        ->assertDontSee('My entries')
         ->assertSee('5 of 24')
         ->assertSee('19 hours to go')
         ->assertSee('Made-up weeding for Terry')
@@ -72,14 +74,14 @@ it('offers a switch between one\'s own hours and each person one looks after', f
 
     $this->actingAs($carer)->get('/work-hours')
         ->assertOk()
-        ->assertSee('My hours')
-        ->assertSee("/work-hours?person={$tenant->id}", false)
-        ->assertSee('Terry Tenant');
+        ->assertSee('aria-label="Whose hours"', false)
+        ->assertSeeInOrder(['value="" selected', 'Me', "value=\"{$tenant->id}\"", 'Terry Tenant'], false)
+        ->assertDontSee("value=\"{$tenant->id}\" selected", false);
 
-    // Moving between periods keeps to the same person.
+    // The person stays chosen in the same form as the period, so moving between periods keeps to them.
     $this->actingAs($carer)->get("/work-hours?person={$tenant->id}")
         ->assertOk()
-        ->assertSee("/work-hours?person={$tenant->id}&amp;period=", false);
+        ->assertSee("value=\"{$tenant->id}\" selected", false);
 });
 
 it('shows no switch to someone who looks after nobody', function () {
@@ -106,7 +108,7 @@ it('refuses the hours once the carer link has ended or was withdrawn', function 
     }
 
     $this->actingAs($carer)->get("/work-hours?person={$tenant->id}")->assertForbidden();
-    $this->actingAs($carer)->get('/work-hours')->assertOk()->assertDontSee("person={$tenant->id}", false);
+    $this->actingAs($carer)->get('/work-hours')->assertOk()->assertDontSee('aria-label="Whose hours"', false);
 })->with(['ended', 'withdrawn']);
 
 it('lets a leaving user see only their own hours', function () {
@@ -116,7 +118,7 @@ it('lets a leaving user see only their own hours', function () {
 
     $this->actingAs($carer)->get("/work-hours?person={$tenant->id}")->assertForbidden();
     $this->actingAs($carer)->get("/work-hours?person={$carer->id}")->assertOk();
-    $this->actingAs($carer)->get('/work-hours')->assertOk()->assertDontSee("person={$tenant->id}", false);
+    $this->actingAs($carer)->get('/work-hours')->assertOk()->assertDontSee('aria-label="Whose hours"', false);
 });
 
 it('offers the person one looks after on the record form', function () {

@@ -1,6 +1,7 @@
 <?php
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -143,4 +144,29 @@ it('accepts a share of 0.01 and of 1, and says what a share must be', function (
         ->assertSessionHasErrors(['share' => 'The share must be between 0.01 and 1, with at most two decimals.']);
 
     expect(Exemption::query()->orderBy('id')->pluck('share')->all())->toBe([0.01, 1.0]);
+});
+
+it('asks why an exemption is withdrawn in a pop-up behind a Withdraw button, and reopens it when refused', function () {
+    [, $person] = exTenant();
+    $treasurer = Contact::factory()->inGroup('finance-team')->create();
+    $exemption = Exemption::factory()->create(['contact_id' => $person->id]);
+    $id = "withdraw-exemption-{$exemption->id}";
+
+    $html = $this->actingAs($treasurer)->get('/work-hours/exemptions')->assertOk()->getContent();
+    expect($html)->toContain("data-dialog-open=\"{$id}\"")
+        ->and(Str::before($html, "<dialog id=\"{$id}\""))->not->toContain('name="reason"')
+        ->and(Str::between($html, "<dialog id=\"{$id}\"", '</dialog>'))->toContain('name="reason"');
+
+    $this->followingRedirects()->from('/work-hours/exemptions')->post("/work-hours/exemptions/{$exemption->id}/withdraw", ['reason' => '', 'dialog' => $id])
+        ->assertOk()->assertSee("<dialog id=\"{$id}\" data-open-on-load", false);
+});
+
+it('keeps the add an exemption form behind a button and opens it again when a save is refused', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+
+    $html = $this->get('/work-hours/exemptions')->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="add-exemption"')
+        ->and(Str::before($html, '<dialog id="add-exemption"'))->not->toContain('name="decision_ref"');
+    $this->followingRedirects()->from('/work-hours/exemptions')->post('/work-hours/exemptions', ['contact_id' => '', 'share' => '', 'dialog' => 'add-exemption'])
+        ->assertOk()->assertSee('<dialog id="add-exemption" data-open-on-load', false);
 });

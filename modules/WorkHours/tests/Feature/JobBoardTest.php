@@ -511,7 +511,7 @@ it('leaves a job under a completed project off the board and the nudge, and refu
     $this->get('/work-hours/board/mine'); // uses up the posting's flash message
 
     $this->actingAs($neighbour)->get('/work-hours/board')->assertSee('Made-up live job')->assertDontSee('Made-up dead job');
-    $this->actingAs($neighbour)->get('/work-hours')->assertSee('1 job on the job board, about 2 hours.');
+    $this->actingAs($neighbour)->get('/work-hours')->assertSee('1 job open, about 2 hours');
     $this->actingAs($neighbour)->post("/work-hours/board/{$dead->id}/take")
         ->assertSessionHasErrors(['job' => 'This job is withdrawn or no longer listed.']);
 
@@ -540,4 +540,43 @@ it('refuses a claim over the day\'s maximum, saying how many hours are left that
         ->assertSessionHasErrors(['hours' => 'At most 16 hours can be claimed for one day, and 11 are left for 18 January 2027. For a longer job, ask the group to split it into smaller jobs.']);
 
     expect($job->refresh()->state)->toBe(JobState::Taken)->and(Entry::query()->count())->toBe(1);
+});
+
+it('asks the board\'s reasons and the claim in pop-ups behind buttons, and reopens one that was refused', function () {
+    $convenor = jbConvenor($this->group);
+    [$taker] = jbResident(name: 'Made-up Taker');
+    [$poster] = jbResident(name: 'Made-up Poster');
+    $open = jbPost($poster, $this->group);
+    $claimed = jbClaimed($taker, $this->group);
+    $taken = jbTaken($taker, $this->group);
+
+    $html = $this->actingAs($poster)->get('/work-hours/board')->assertOk()->getContent();
+    expect($html)->toContain("data-dialog-open=\"withdraw-job-{$open->id}\"")
+        ->and(Str::before($html, "<dialog id=\"withdraw-job-{$open->id}\""))->not->toContain('name="reason"')
+        ->and(Str::between($html, "<dialog id=\"withdraw-job-{$open->id}\"", '</dialog>'))->toContain('name="reason"');
+    $html = $this->actingAs($convenor)->get('/work-hours/board')->assertOk()->getContent();
+    expect($html)->toContain("data-dialog-open=\"not-finished-{$claimed->id}\"")
+        ->and(Str::before($html, "<dialog id=\"not-finished-{$claimed->id}\""))->not->toContain('name="note"')
+        ->and(Str::between($html, "<dialog id=\"not-finished-{$claimed->id}\"", '</dialog>'))->toContain('name="note"');
+    $html = $this->actingAs($taker)->get('/work-hours/board/mine')->assertOk()->getContent();
+    expect($html)->toContain("data-dialog-open=\"claim-job-{$taken->id}\"")
+        ->and(Str::before($html, "<dialog id=\"claim-job-{$taken->id}\""))->not->toContain('name="work_date"')
+        ->and(Str::between($html, "<dialog id=\"claim-job-{$taken->id}\"", '</dialog>'))->toContain('name="work_date"');
+
+    $this->followingRedirects()->from('/work-hours/board')->actingAs($poster)->post("/work-hours/board/{$open->id}/withdraw", ['reason' => ' ', 'dialog' => "withdraw-job-{$open->id}"])
+        ->assertOk()->assertSee("<dialog id=\"withdraw-job-{$open->id}\" data-open-on-load", false);
+    $this->followingRedirects()->from('/work-hours/board')->actingAs($convenor)->post("/work-hours/board/{$claimed->id}/not-finished", ['note' => '', 'dialog' => "not-finished-{$claimed->id}"])
+        ->assertOk()->assertSee("<dialog id=\"not-finished-{$claimed->id}\" data-open-on-load", false);
+    $this->followingRedirects()->from('/work-hours/board/mine')->actingAs($taker)->post("/work-hours/board/{$taken->id}/claim", ['work_date' => '2027-01-18', 'hours' => '', 'dialog' => "claim-job-{$taken->id}"])
+        ->assertOk()->assertSee("<dialog id=\"claim-job-{$taken->id}\" data-open-on-load", false);
+});
+
+it('keeps the post a job form behind a button and opens it again when a save is refused', function () {
+    $this->actingAs(jbConvenor($this->group));
+
+    $html = $this->get('/work-hours/board')->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="post-job"')
+        ->and(Str::before($html, '<dialog id="post-job"'))->not->toContain('name="what"');
+    $this->followingRedirects()->from('/work-hours/board')->post('/work-hours/board', ['where' => 'group:'.$this->group->id, 'what' => '', 'dialog' => 'post-job'])
+        ->assertOk()->assertSee('<dialog id="post-job" data-open-on-load', false);
 });

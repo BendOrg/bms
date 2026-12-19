@@ -3,6 +3,7 @@
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\IpBlock;
@@ -250,4 +251,18 @@ it('lifts a block over SSH with a reason, and audits it', function () {
     expect(IpBlock::query()->sole()->withdrawal_reason)->toBe('Officers locked out');
     expect(AuditEntry::query()->where('action', 'withdraw')->where('subject_type', (new IpBlock)->getMorphClass())->count())->toBe(1);
     $this->withServerVariables(['REMOTE_ADDR' => HARDENING_IP])->get('/login')->assertOk();
+});
+
+it('asks why a block is lifted in a pop-up that a button opens, and opens it again when refused', function () {
+    lhFailFromIp($this, 10);
+    $block = IpBlock::query()->sole();
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    $id = "lift-block-{$block->id}";
+
+    $html = $this->get('/ip-blocks')->assertOk()->getContent();
+    expect($html)->toContain("data-dialog-open=\"{$id}\"")
+        ->and(Str::between($html, "<dialog id=\"{$id}\"", '</dialog>'))->toContain('name="reason"');
+
+    $this->followingRedirects()->from('/ip-blocks')->post("/ip-blocks/{$block->id}/lift", ['reason' => '', 'dialog' => $id])
+        ->assertOk()->assertSee("<dialog id=\"{$id}\" data-open-on-load", false);
 });

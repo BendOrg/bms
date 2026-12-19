@@ -24,6 +24,10 @@ class MemberController extends Controller
             'contact_id' => ['required', 'integer'],
             'from' => ['nullable', 'string', 'max:10'],
         ], ['contact_id.required' => 'Choose who joins the group.']);
+        if ($group->isCommittee()) {
+            // Its members are its role holders: giving a seat or a representative adds the membership (#387).
+            throw ValidationException::withMessages(['contact_id' => 'The Coordination Committee is joined by holding a seat on it.']);
+        }
         $person = Contact::offerable()->people()->find((int) $data['contact_id'])
             ?? throw ValidationException::withMessages(['contact_id' => 'Choose a person from the list.']);
 

@@ -45,7 +45,8 @@ class TaskListController extends Controller
             ->values();
 
         return view('workhours::tasks.index', [
-            'groups' => $groups->filter(fn (Group $group) => $projects->has($group->id) || $managed->contains('id', $group->id))->values(),
+            // Only groups with an open project get a card; a convenor starts a group's first project with the form above them.
+            'groups' => $groups->filter(fn (Group $group) => $projects->has($group->id))->values(),
             'projects' => $projects,
             'managed' => $managed,
             // A project hangs off a focus group or a team, never the committee itself (#371): ProjectController refuses it.

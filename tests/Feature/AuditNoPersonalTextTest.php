@@ -27,6 +27,7 @@ use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\PolicySignature;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
+use Tests\Support\GroupsFixture;
 use Tests\Support\WorkHoursRulesFixture;
 
 const ZQ_IP = '203.0.113.77';
@@ -63,6 +64,8 @@ it('writes no personal text into any entry', function () {
 
     // He acts himself, from his own address.
     $task = Task::factory()->approved()->create();
+    // Hours go on the worker's own groups only (#394).
+    GroupsFixture::member($task->project->group, $zq, '2020-01-01');
     $this->actingAs($zq->fresh())->withServerVariables(['REMOTE_ADDR' => ZQ_IP])
         ->post('/work-hours/record', ['task_id' => $task->id, 'work_date' => '2027-01-15', 'hours' => '2', 'note' => 'Made-up weeding']);
     PolicySignature::factory()->create(['contact_id' => $zq->id]);

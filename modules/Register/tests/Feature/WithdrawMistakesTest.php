@@ -106,13 +106,13 @@ it('shows the withdraw control on the lot page to editors only', function () {
 
     mistakeEditor();
     $this->get("/register/lots/{$household->lot_id}")->assertOk()
-        ->assertSee('Withdraw (a mistake)')
+        ->assertSee('data-dialog-open="withdraw-', false)
         ->assertSee("/register/occupancies/{$occupancy->id}/withdraw")
         ->assertSee("/register/lot-owners/{$owner->id}/withdraw")
         ->assertSee("/register/signatures/{$agreement->id}/withdraw");
 
     mistakeEditor('bookkeepers');
-    $this->get("/register/lots/{$household->lot_id}")->assertOk()->assertDontSee('Withdraw (a mistake)');
+    $this->get("/register/lots/{$household->lot_id}")->assertOk()->assertDontSee('data-dialog-open="withdraw-', false);
 });
 
 it('drops withdrawn entries from the lot page, the overview, the CSV and what a neighbour may see', function () {

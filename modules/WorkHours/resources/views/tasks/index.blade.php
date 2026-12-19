@@ -5,6 +5,27 @@
 
     <x-help class="mb-4 max-w-3xl">Each group keeps its projects and tasks here. Anyone can add a task: it is listed at once, hours can be recorded on it, and the group's convenors (or, with none, its members) are told so they can look at it. <a href="{{ route('wh.record', [], false) }}" class="font-semibold">Record time</a></x-help>
 
+    @if ($projectGroups->isNotEmpty())
+        <div class="mb-4 flex flex-wrap gap-2">
+            <x-dialog id="add-project" title="Add a project" trigger="Add a project" button>
+                <form method="POST" action="{{ route('wh.projects.store', [], false) }}" class="flex flex-col gap-3">
+                    @csrf
+                    <input type="hidden" name="dialog" value="add-project">
+                    <x-field type="select" name="group_id" label="Group" required full :returned="old('dialog') === 'add-project'">
+                        @foreach ($projectGroups as $group)
+                            <option value="{{ $group->id }}" @selected(old('dialog') === 'add-project' && (string) old('group_id') === (string) $group->id)>{{ $group->label() }}</option>
+                        @endforeach
+                    </x-field>
+                    <x-field name="name" label="New project" required maxlength="120" full :returned="old('dialog') === 'add-project'" />
+                    <x-form-actions>
+                        <x-button size="sm">Add the project</x-button>
+                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                    </x-form-actions>
+                </form>
+            </x-dialog>
+        </div>
+    @endif
+
     @if ($unapproved->isNotEmpty())
         <x-section-heading tone="amber" id="unapproved-heading">Not yet approved</x-section-heading>
         <x-help class="mb-2">Hours on these tasks count already. Approve a task to record that a convenor looked at it, decline it with a note if it is not the group's work, or close it when the work is done.</x-help>
@@ -20,22 +41,6 @@
         </x-table>
     @endif
 
-    @if ($projectGroups->isNotEmpty())
-        <x-card class="mt-6" tone="leaf">
-            <x-form-row as="form" method="POST" action="{{ route('wh.projects.store', [], false) }}">
-                @csrf
-                <x-field type="select" name="group_id" label="Group" required>
-                    @foreach ($projectGroups as $group)
-                        <option value="{{ $group->id }}" @selected((string) old('group_id') === (string) $group->id)>{{ $group->label() }}</option>
-                    @endforeach
-                </x-field>
-                {{-- :error="null": The new-project form and every add-a-task form send `name`: a refused one's error shows at the top of the page (#215). --}}
-                <x-field name="name" label="New project" required maxlength="120" :error="null" />
-                <x-button>Add the project</x-button>
-            </x-form-row>
-        </x-card>
-    @endif
-
     @if ($groups->count() > 1)
         <p class="mb-3 text-sm print:hidden"><x-link data-sections-toggle>Open all</x-link></p>
     @endif
@@ -47,19 +52,34 @@
         @endphp
         <x-collapsible-section id="group-{{ $group->id }}" :summary="$groupProjects->count().' '.Str::plural('project', $groupProjects->count()).', '.$taskCount.' open '.Str::plural('task', $taskCount)">
         <x-slot:heading>{{ $group->label() }}</x-slot:heading>
-        @if ($groupProjects->isEmpty())
-            <x-empty>No projects yet.</x-empty>
-        @endif
         @foreach ($groupProjects as $project)
             <x-card class="mb-4" padding="sm" id="project-{{ $project->id }}">
                 <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <x-card-title level="3" id="project-{{ $project->id }}-heading">{{ $project->name }}</x-card-title>
-                    @if ($managesGroup)
-                        <form method="POST" action="{{ route('wh.projects.complete', $project->id, false) }}">
-                            @csrf
-                            <x-button variant="secondary" size="sm">Complete the project</x-button>
-                        </form>
-                    @endif
+                    <div class="flex flex-wrap items-center gap-2">
+                        @if ($canAdd)
+                            {{-- A form each project would repeat sits behind a button, in a pop-up (#384). A refused task
+                                 opens its pop-up again, with what was typed and the error. --}}
+                            <x-dialog id="add-task-{{ $project->id }}" title="Add a task to “{{ $project->name }}”" trigger="Add a task" button>
+                                <form method="POST" action="{{ route('wh.projects.tasks.store', $project->id, false) }}" class="flex flex-col gap-3">
+                                    @csrf
+                                    <input type="hidden" name="dialog" value="add-task-{{ $project->id }}">
+                                    <x-field name="name" label="Task" required maxlength="160" full :returned="old('dialog') === 'add-task-'.$project->id" />
+                                    <x-field name="scope" label="Scope (optional)" maxlength="400" placeholder="For example: not the planted windbreak strip" full :returned="old('dialog') === 'add-task-'.$project->id" />
+                                    <x-form-actions>
+                                        <x-button size="sm">Add the task</x-button>
+                                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                    </x-form-actions>
+                                </form>
+                            </x-dialog>
+                        @endif
+                        @if ($managesGroup)
+                            <form method="POST" action="{{ route('wh.projects.complete', $project->id, false) }}">
+                                @csrf
+                                <x-button variant="secondary" size="sm">Complete the project</x-button>
+                            </form>
+                        @endif
+                    </div>
                 </div>
                 @if ($project->tasks->isEmpty())
                     <x-empty>No open tasks.</x-empty>
@@ -74,14 +94,6 @@
                             @endforeach
                         </tbody>
                     </x-table>
-                @endif
-                @if ($canAdd)
-                    <x-form-row as="form" method="POST" action="{{ route('wh.projects.tasks.store', $project->id, false) }}" class="mt-3">
-                        @csrf
-                        <x-field name="name" label="Add a task" required maxlength="160" :error="null" :old="false" />
-                        <x-field name="scope" label="Scope (optional)" maxlength="400" placeholder="For example: not the planted windbreak strip" wrapper="flex-1" full :error="null" :old="false" />
-                        <x-button variant="secondary">Add the task</x-button>
-                    </x-form-row>
                 @endif
             </x-card>
         @endforeach

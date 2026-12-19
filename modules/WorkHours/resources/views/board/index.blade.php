@@ -5,6 +5,37 @@
 
     <x-help class="mb-4 max-w-3xl">Jobs the groups would like done. Take one, do it, then claim it with the date you finished and the total hours: the hours count at once, and the group checks the job afterwards. <a href="{{ route('wh.board.mine', [], false) }}" class="font-semibold">My jobs</a></x-help>
 
+    @if ($canPost && $groups->isNotEmpty())
+        <div class="mb-4 flex flex-wrap gap-2">
+            <x-dialog id="post-job" title="Post a job" trigger="Post a job" button>
+                <form method="POST" action="{{ route('wh.board.store', [], false) }}" class="flex flex-col gap-3">
+                    @csrf
+                    <input type="hidden" name="dialog" value="post-job">
+                    <x-field type="select" name="where" label="Group, and project if you know it" required full :returned="old('dialog') === 'post-job'">
+                        @foreach ($groups as $group)
+                            <optgroup label="{{ $group->label() }}">
+                                <option value="group:{{ $group->id }}" @selected(old('dialog') === 'post-job' && old('where') === 'group:'.$group->id)>{{ $group->label() }}: General jobs</option>
+                                @foreach ($projects->get($group->id, collect())->where('name', '!=', $generalProject) as $project)
+                                    <option value="project:{{ $project->id }}" @selected(old('dialog') === 'post-job' && old('where') === 'project:'.$project->id)>{{ $group->label() }}: {{ $project->name }}</option>
+                                @endforeach
+                            </optgroup>
+                        @endforeach
+                    </x-field>
+                    <x-field name="what" label="The job" required maxlength="160" full :returned="old('dialog') === 'post-job'" />
+                    <x-field type="textarea" name="details" personal-note label="Details (optional)" maxlength="1000" rows="3" full :returned="old('dialog') === 'post-job'"></x-field>
+                    <div class="flex flex-wrap gap-3">
+                        <x-field type="number" name="est_hours" label="Estimated hours (optional)" step="0.25" min="0.25" full wrapper="flex-1" :returned="old('dialog') === 'post-job'" />
+                        <x-field type="date" name="needed_by" label="Needed by (optional)" min="{{ $today->toDateString() }}" full wrapper="flex-1" :returned="old('dialog') === 'post-job'" />
+                    </div>
+                    <x-form-actions>
+                        <x-button size="sm">Post the job</x-button>
+                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                    </x-form-actions>
+                </form>
+            </x-dialog>
+        </div>
+    @endif
+
     @if ($toCheck->isNotEmpty())
         <x-section-heading tone="amber" id="to-check-heading">To check</x-section-heading>
         <x-help class="mb-2">These jobs are claimed and the hours count already. Mark a job done, or say it is not finished yet with a note: that takes the hours back off and gives the job back to the person who took it.</x-help>
@@ -33,12 +64,17 @@
                                     @csrf
                                     <x-button size="sm">Done</x-button>
                                 </form>
-                                <x-form-row as="form" tight method="POST" action="{{ route('wh.board.not-finished', $job->id, false) }}">
-                                    @csrf
-                                    {{-- :error="null": Several forms on this page send this field, one for each row: a refused one's error shows at the top of the page, not in every row (#215). --}}
-                                    <x-field name="note" personal-note label="What is still to do" required maxlength="255" :error="null" :old="false" />
-                                    <x-button variant="secondary" size="sm">Not finished yet</x-button>
-                                </x-form-row>
+                                <x-dialog id="not-finished-{{ $job->id }}" title="Not finished yet: {{ $job->task->name }}" trigger="Not finished yet" button>
+                                    <form method="POST" action="{{ route('wh.board.not-finished', $job->id, false) }}" class="flex flex-col gap-3">
+                                        @csrf
+                                        <input type="hidden" name="dialog" value="not-finished-{{ $job->id }}">
+                                        <x-field name="note" personal-note label="What is still to do" required maxlength="255" full :returned="old('dialog') === 'not-finished-'.$job->id" />
+                                        <x-form-actions>
+                                            <x-button size="sm">Send it back</x-button>
+                                            <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                        </x-form-actions>
+                                    </form>
+                                </x-dialog>
                             </div>
                         </td>
                     </tr>
@@ -75,11 +111,17 @@
                                         </form>
                                     @endif
                                     @if ($withdrawable->contains($job->id))
-                                        <form method="POST" action="{{ route('wh.board.withdraw', $job->id, false) }}" class="flex flex-wrap items-end gap-1">
-                                            @csrf
-                                            <x-field name="reason" personal-note required maxlength="255" label="Why it is withdrawn" aria-label="Why it is withdrawn: the job {{ $job->task->name }}" :error="null" :old="false" />
-                                            <x-button variant="secondary" size="sm">Withdraw</x-button>
-                                        </form>
+                                        <x-dialog id="withdraw-job-{{ $job->id }}" title="Withdraw the job “{{ $job->task->name }}”" trigger="Withdraw" button>
+                                            <form method="POST" action="{{ route('wh.board.withdraw', $job->id, false) }}" class="flex flex-col gap-3">
+                                                @csrf
+                                                <input type="hidden" name="dialog" value="withdraw-job-{{ $job->id }}">
+                                                <x-field name="reason" personal-note required maxlength="255" label="Why it is withdrawn" full :returned="old('dialog') === 'withdraw-job-'.$job->id" />
+                                                <x-form-actions>
+                                                    <x-button size="sm">Withdraw</x-button>
+                                                    <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                                </x-form-actions>
+                                            </form>
+                                        </x-dialog>
                                     @endif
                                 </div>
                             </td>
@@ -88,31 +130,5 @@
                 @endforeach
             </tbody>
         </x-table>
-    @endif
-
-    @if ($canPost && $groups->isNotEmpty())
-        <x-section-heading>Post a job</x-section-heading>
-        <x-card tone="leaf" class="max-w-3xl">
-            <form method="POST" action="{{ route('wh.board.store', [], false) }}" class="flex flex-col gap-3">
-                @csrf
-                <x-field type="select" name="where" label="Group, and project if you know it" required>
-                    @foreach ($groups as $group)
-                        <optgroup label="{{ $group->label() }}">
-                            <option value="group:{{ $group->id }}" @selected(old('where') === 'group:'.$group->id)>{{ $group->label() }}: General jobs</option>
-                            @foreach ($projects->get($group->id, collect())->where('name', '!=', $generalProject) as $project)
-                                <option value="project:{{ $project->id }}" @selected(old('where') === 'project:'.$project->id)>{{ $group->label() }}: {{ $project->name }}</option>
-                            @endforeach
-                        </optgroup>
-                    @endforeach
-                </x-field>
-                <x-field name="what" label="The job" required maxlength="160" full />
-                <x-field type="textarea" name="details" personal-note label="Details (optional)" maxlength="1000" rows="3" full></x-field>
-                <div class="flex flex-wrap gap-3">
-                    <x-field type="number" name="est_hours" label="Estimated hours (optional)" step="0.25" min="0.25" />
-                    <x-field type="date" name="needed_by" label="Needed by (optional)" min="{{ $today->toDateString() }}" />
-                </div>
-                <div><x-button>Post the job</x-button></div>
-            </form>
-        </x-card>
     @endif
 @endsection

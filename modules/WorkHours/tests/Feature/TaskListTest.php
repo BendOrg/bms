@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Groups\Models\Group;
@@ -516,4 +517,71 @@ it('offers a convenor no approve or decline on a task they added, in the list an
     $this->actingAs($convenor)->withHeader('HX-Request', 'true')->post("/work-hours/tasks/{$theirs->id}/approve", ['row' => 'task'])
         ->assertOk()->assertSee('Approved')->assertDontSee("/work-hours/tasks/{$theirs->id}/approve", false)
         ->assertSee("/work-hours/tasks/{$theirs->id}/decline", false)->assertSee("/work-hours/tasks/{$theirs->id}/close", false);
+});
+
+it('shows no card for a group without an open project, not even to its convenor, who can still add one', function () {
+    $busy = Group::factory()->create(['name' => 'Made-up orchardists']);
+    $quiet = Group::factory()->create(['name' => 'Made-up beekeepers']);
+    Project::factory()->create(['group_id' => $busy->id, 'name' => 'Made-up orchard']);
+    $convenor = tlConvenor($quiet);
+
+    $this->actingAs($convenor)->get('/work-hours/tasks')
+        ->assertOk()
+        ->assertSee('id="group-'.$busy->id.'"', false)
+        ->assertDontSee('id="group-'.$quiet->id.'"', false)
+        ->assertDontSee('No projects yet')
+        // The new-project form still offers the group.
+        ->assertSee('<option value="'.$quiet->id.'"', false);
+});
+
+it('asks why a task is declined in a pop-up that a Decline button opens, not in the row', function () {
+    $group = Group::factory()->create();
+    $project = Project::factory()->create(['group_id' => $group->id]);
+    [$neighbour] = tlResident();
+    $task = tlUnapproved($project, $neighbour, ['name' => 'Made-up hedge']);
+
+    $html = $this->actingAs(tlConvenor($group))->get('/work-hours/tasks')->assertOk()->getContent();
+
+    $dialog = "decline-task-{$task->id}";
+    expect($html)->toContain("data-dialog-open=\"{$dialog}\"")
+        ->and($html)->toContain("<dialog id=\"{$dialog}\"")
+        ->and($html)->toContain('Decline “Made-up hedge”');
+    // The reason field sits in the pop-up only.
+    $row = Str::between($html, "<tr id=\"task-{$task->id}\"", '</tr>');
+    expect(Str::before($row, '<dialog'))->not->toContain('name="note"')
+        ->and(Str::after($row, '<dialog'))->toContain('name="note"');
+});
+
+it('adds a task through a pop-up that an Add a task button opens, and opens it again on a refused one', function () {
+    $group = Group::factory()->create();
+    $project = Project::factory()->create(['group_id' => $group->id, 'name' => 'Made-up orchard']);
+    [$neighbour] = tlResident();
+
+    $html = $this->actingAs($neighbour)->get('/work-hours/tasks')->assertOk()->getContent();
+
+    $dialog = "add-task-{$project->id}";
+    expect($html)->toContain("data-dialog-open=\"{$dialog}\"")
+        ->and($html)->toContain('Add a task to “Made-up orchard”');
+    // The task fields sit in the pop-up only.
+    $card = Str::between($html, "id=\"project-{$project->id}\"", '</dialog>');
+    expect(Str::before($card, '<dialog'))->not->toContain('name="scope"')
+        ->and(Str::after($card, '<dialog'))->toContain('name="scope"');
+
+    $this->followingRedirects()->from('/work-hours/tasks')
+        ->post("/work-hours/projects/{$project->id}/tasks", ['name' => '', 'scope' => 'Made-up typed scope', 'dialog' => $dialog])
+        ->assertOk()
+        ->assertSee("<dialog id=\"{$dialog}\" data-open-on-load", false)
+        ->assertSee('Give the task a name.')
+        ->assertSee('value="Made-up typed scope"', false);
+});
+
+it('keeps the add a project form behind a button and opens it again when a save is refused', function () {
+    $group = Group::factory()->create(['name' => 'Made-up gardeners']);
+    $this->actingAs(tlConvenor($group));
+
+    $html = $this->get('/work-hours/tasks')->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="add-project"')
+        ->and(Str::before($html, '<dialog id="add-project"'))->not->toContain('name="group_id"');
+    $this->followingRedirects()->from('/work-hours/tasks')->post('/work-hours/projects', ['group_id' => $group->id, 'name' => '', 'dialog' => 'add-project'])
+        ->assertOk()->assertSee('<dialog id="add-project" data-open-on-load', false);
 });

@@ -18,11 +18,17 @@
                         <td>@datetime($block->blocked_until)</td>
                         <td>{{ $block->failures }}</td>
                         <td>
-                            <x-form-row as="form" tight method="POST" action="{{ route('core.ip-blocks.lift', $block->id, false) }}">
-                                @csrf
-                                <x-field label="Reason" name="reason" personal-note required :old="false" />
-                                <x-button size="sm" variant="secondary">Lift the block</x-button>
-                            </x-form-row>
+                            <x-dialog id="lift-block-{{ $block->id }}" title="Lift the block on {{ $block->ip_address }}" trigger="Lift the block" button>
+                                <form method="POST" action="{{ route('core.ip-blocks.lift', $block->id, false) }}" class="flex flex-col gap-3">
+                                    @csrf
+                                    <input type="hidden" name="dialog" value="lift-block-{{ $block->id }}">
+                                    <x-field label="Reason" name="reason" personal-note required full :returned="old('dialog') === 'lift-block-'.$block->id" />
+                                    <x-form-actions>
+                                        <x-button size="sm">Lift the block</x-button>
+                                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                    </x-form-actions>
+                                </form>
+                            </x-dialog>
                         </td>
                     </tr>
                 @endforeach

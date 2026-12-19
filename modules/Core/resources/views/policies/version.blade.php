@@ -1,7 +1,6 @@
 @extends('layouts.app')
 @section('title', $policy->title.', version '.$version->number)
 @section('content')
-    @php($failed = $errors->any())
     <x-breadcrumb :trail="[['Policies', route('core.policies.index', [], false)], [$policy->title, route('core.policies.show', $policy->key, false)]]">Version {{ $version->number }}</x-breadcrumb>
     <x-page-heading>{{ $policy->title }}, version {{ $version->number }}</x-page-heading>
 
@@ -21,44 +20,45 @@
         </dl>
     </x-card>
 
-    @if ($canReview)
+    @if ($canReview || $canWithdraw)
         <div class="mb-4 flex flex-wrap items-start gap-3 print:hidden">
-            <form method="POST" action="{{ route('core.policies.versions.accept', ['key' => $policy->key, 'number' => $version->number], false) }}">
-                @csrf
-                <x-button>Accept</x-button>
-            </form>
+            @if ($canReview)
+                <form method="POST" action="{{ route('core.policies.versions.accept', ['key' => $policy->key, 'number' => $version->number], false) }}">
+                    @csrf
+                    <x-button>Accept</x-button>
+                </form>
+                <x-dialog id="reject-version" title="Reject" trigger="Reject" button>
+                    <form method="POST" action="{{ route('core.policies.versions.reject', ['key' => $policy->key, 'number' => $version->number], false) }}" class="flex flex-col gap-3">
+                        @csrf
+                        <input type="hidden" name="dialog" value="reject-version">
+                        <x-field name="reason" personal-note label="Why is it rejected?" required maxlength="255" full value="" :returned="old('dialog') === 'reject-version'" />
+                        <x-form-actions>
+                            <x-button variant="danger" size="sm">Reject</x-button>
+                            <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                        </x-form-actions>
+                    </form>
+                </x-dialog>
+            @endif
+            @if ($canWithdraw)
+                <x-dialog id="withdraw-version" title="{{ $version->status === 'draft' ? 'Withdraw draft' : 'Withdraw version' }}" trigger="Withdraw" button>
+                    <form method="POST" action="{{ route('core.policies.versions.withdraw', ['key' => $policy->key, 'number' => $version->number], false) }}" class="flex flex-col gap-3">
+                        @csrf
+                        <input type="hidden" name="dialog" value="withdraw-version">
+                        <x-field name="reason" personal-note label="Why is it withdrawn?" required maxlength="255" full value="" :returned="old('dialog') === 'withdraw-version'" />
+                        <x-form-actions>
+                            <x-button variant="danger" size="sm">{{ $version->status === 'draft' ? 'Withdraw draft' : 'Withdraw version' }}</x-button>
+                            <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                        </x-form-actions>
+                    </form>
+                </x-dialog>
+            @endif
         </div>
-    @elseif ($ownDraftToReview)
+    @endif
+    @if (! $canReview && $ownDraftToReview)
         <x-help class="mb-4">You entered this draft, so someone else must review it.</x-help>
     @endif
 
     <p class="mt-4 mb-3 text-sm print:hidden"><x-link data-sections-toggle>Open all</x-link></p>
-
-    @if ($canReview)
-        @php($rejectFailed = $failed && old('form') === 'reject')
-        <x-collapsible-section tone="orange" id="reject" :open="$rejectFailed">
-            <x-slot:heading>Reject</x-slot:heading>
-            <form method="POST" action="{{ route('core.policies.versions.reject', ['key' => $policy->key, 'number' => $version->number], false) }}" @if ($rejectFailed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
-                @csrf
-                <input type="hidden" name="form" value="reject">
-                <x-field name="reason" personal-note label="Why is it rejected?" required maxlength="255" full value="" :returned="$rejectFailed" />
-                <div><x-button variant="danger">Reject</x-button></div>
-            </form>
-        </x-collapsible-section>
-    @endif
-
-    @if ($canWithdraw)
-        @php($withdrawFailed = $failed && old('form') === 'withdraw')
-        <x-collapsible-section tone="amber" id="withdraw" :open="$withdrawFailed">
-            <x-slot:heading>{{ $version->status === 'draft' ? 'Withdraw draft' : 'Withdraw version' }}</x-slot:heading>
-            <form method="POST" action="{{ route('core.policies.versions.withdraw', ['key' => $policy->key, 'number' => $version->number], false) }}" @if ($withdrawFailed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
-                @csrf
-                <input type="hidden" name="form" value="withdraw">
-                <x-field name="reason" personal-note label="Why is it withdrawn?" required maxlength="255" full value="" :returned="$withdrawFailed" />
-                <div><x-button variant="danger">{{ $version->status === 'draft' ? 'Withdraw draft' : 'Withdraw version' }}</x-button></div>
-            </form>
-        </x-collapsible-section>
-    @endif
 
     @if ($policy->kind === 'settings')
         <x-collapsible-section tone="teal" id="values" :summary="count($values).' '.Str::plural('setting', count($values))">

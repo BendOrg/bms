@@ -4,6 +4,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -19,6 +20,7 @@ use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\BilledPeriods;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Tasks\TaskStatus;
+use Tests\Support\GroupsFixture;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
@@ -100,6 +102,7 @@ it('refuses to bill a period twice, a period not ended yet, and anyone without t
 it('refuses new hours, a withdrawal and a carry into a billed period', function () {
     $tenant = pbRegister();
     $task = Task::factory()->approved()->create();
+    GroupsFixture::member($task->project->group, $tenant, '2020-01-01');
     $entry = Entry::factory()->create(['worker_contact_id' => $tenant->id, 'credit_contact_id' => $tenant->id, 'task_id' => $task->id, 'work_date' => '2026-12-10', 'hours' => 2]);
     pbBill();
     $treasurer = pbTreasurer();
@@ -143,6 +146,7 @@ it('refuses to decline a task with hours in a billed period, even for someone wh
 it('withdraws the billing mark with a reason, and the period takes changes again', function () {
     $tenant = pbRegister();
     $task = Task::factory()->approved()->create();
+    GroupsFixture::member($task->project->group, $tenant, '2020-01-01');
     $bill = pbBill();
     $treasurer = pbTreasurer();
 
@@ -348,4 +352,16 @@ it('leaves a bill made before households were counted by days as it was billed (
     $kept = PeriodBillLine::query()->sole();
     expect([$kept->hours, $kept->amount, $kept->description])->toBe([40.0, 1000.0, 'all hours owed by 2 households, Jul 2026 – Dec 2026'])
         ->and([$bill->fresh()->hours, $bill->fresh()->amount])->toBe([40.0, 1000.0]);
+});
+
+it('keeps the withdraw the billing mark form behind a button and opens it again when refused', function () {
+    pbRegister();
+    $bill = pbBill();
+    $page = '/work-hours/periods/2026-07-01/shortfall';
+
+    $html = $this->actingAs(pbTreasurer())->get($page)->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="withdraw-billing-mark"')
+        ->and(Str::before($html, '<dialog id="withdraw-billing-mark"'))->not->toContain('name="reason"');
+    $this->followingRedirects()->from($page)->post("/work-hours/period-bills/{$bill->id}/withdraw", ['reason' => '', 'dialog' => 'withdraw-billing-mark'])
+        ->assertOk()->assertSee('<dialog id="withdraw-billing-mark" data-open-on-load', false);
 });

@@ -173,11 +173,13 @@ it('escapes markdown that people type into task names, scopes and notes', functi
 });
 
 it('sends no task mail when the entry it was added for fails to save', function () {
-    WorkHoursRulesFixture::save();
+    // A member of the group may add a task approved while the policy says "yes"; the mail goes only when a convenor must approve.
+    WorkHoursRulesFixture::save(['wh.member_tasks_approved' => 'no'], '2027-01-01');
     $this->travelTo('2027-01-20 10:00');
     $project = Project::factory()->create();
     teConvenor($project->group);
     [$neighbour] = teResident();
+    GroupsFixture::member($project->group, $neighbour, '2020-01-01');
     Entry::creating(fn () => throw new RuntimeException('Made-up failure after the task was added'));
     $this->withoutExceptionHandling();
 

@@ -2,12 +2,14 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Entries\DoubleCheck;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Task;
+use Tests\Support\GroupsFixture;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
@@ -92,6 +94,7 @@ it('refuses a line with a reason until "these are not doubles" is ticked, then s
     [$user, $person] = dblResident();
     $task = Task::factory()->create();
     dblEntry($person, $task, 2);
+    GroupsFixture::member($task->project->group, $person, '2020-01-01');
     $input = ['task_id' => $task->id, 'work_date' => '2027-01-15', 'hours' => '2', 'note' => 'Made-up second go'];
 
     $this->actingAs($user)->post('/work-hours/record', $input)->assertSessionHasErrors('doubles');
@@ -113,7 +116,9 @@ it('refuses a line with a reason until "these are not doubles" is ticked, then s
 it('refuses a day total above the maximum even with the tick', function () {
     [$user, $person] = dblResident();
     dblEntry($person, Task::factory()->create(), 10);
-    $input = ['task_id' => Task::factory()->create()->id, 'work_date' => '2027-01-15', 'hours' => '7', 'not_a_double' => '1'];
+    $task = Task::factory()->create();
+    GroupsFixture::member($task->project->group, $person, '2020-01-01');
+    $input = ['task_id' => $task->id, 'work_date' => '2027-01-15', 'hours' => '7', 'not_a_double' => '1'];
 
     $this->actingAs($user)->post('/work-hours/record', $input)->assertSessionHasErrors(['hours', 'doubles']);
     $this->actingAs($user)->from('/work-hours/record')->followingRedirects()->post('/work-hours/record', $input)
@@ -190,4 +195,22 @@ it('does not take a "back" address outside the doubles pages', function () {
 
     $this->actingAs($treasurer)->post("/work-hours/entries/{$entry->id}/withdraw", ['reason' => 'Made-up', 'back' => 'https://example.com/'])
         ->assertRedirect('/work-hours/record');
+});
+
+it('asks why a double is withdrawn in a pop-up behind a Withdraw button, and reopens it when refused', function () {
+    $treasurer = Contact::factory()->inGroup('finance-team')->create();
+    $person = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Twice']);
+    $task = Task::factory()->create();
+    $a = dblEntry($person, $task, 2);
+    dblEntry($person, $task, 2);
+    $id = "withdraw-entry-{$a->id}";
+    $page = '/work-hours/periods/2027-01-01/doubles';
+
+    $html = $this->actingAs($treasurer)->get($page)->assertOk()->getContent();
+    expect($html)->toContain("data-dialog-open=\"{$id}\"")
+        ->and(Str::before($html, "<dialog id=\"{$id}\""))->not->toContain('name="reason"')
+        ->and(Str::between($html, "<dialog id=\"{$id}\"", '</dialog>'))->toContain('name="reason"');
+
+    $this->followingRedirects()->from($page)->post("/work-hours/entries/{$a->id}/withdraw", ['reason' => ' ', 'back' => $page, 'dialog' => $id])
+        ->assertOk()->assertSee("<dialog id=\"{$id}\" data-open-on-load", false);
 });

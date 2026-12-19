@@ -3,6 +3,24 @@
 <x-collapsible-section tone="orange" id="removal" :summary="$request ? 'Request #'.$request->id.': '.$request->status : null" :open="$errors->has('removal') || $errors->has('reason')">
 <x-slot:heading>Remove this person's data</x-slot:heading>
 <x-card tone="orange">
+    @unless ($request)
+        <div class="mb-3 flex flex-wrap gap-2">
+            <x-dialog id="record-removal-request" title="Record a request" trigger="Record a request" button>
+                <form method="POST" action="{{ route('core.removals.ask-for', $person->id, false) }}" class="flex flex-col gap-3">
+                    @csrf
+                    <input type="hidden" name="dialog" value="record-removal-request">
+                    <x-field type="select" label="How was it asked?" name="asked_how" required full :returned="old('dialog') === 'record-removal-request'">
+                        <option value="email" @selected(old('dialog') === 'record-removal-request' && old('asked_how') === 'email')>By email</option>
+                        <option value="paper" @selected(old('dialog') === 'record-removal-request' && old('asked_how') === 'paper')>On paper</option>
+                    </x-field>
+                    <x-form-actions>
+                        <x-button size="sm">Record a request</x-button>
+                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                    </x-form-actions>
+                </form>
+            </x-dialog>
+        </div>
+    @endunless
     <div class="flex flex-col gap-3 text-sm">
         <p>BMS wipes the log-in, phones, notes and files at once. The name, email, address and address for service go when the bills are settled and the roll keeping period has passed; the roll data itself stays until then.
             @unless ($panel['waits'])They were never on the roll and had no bills, so confirming removes everything at once.@endunless</p>
@@ -32,21 +50,18 @@
                     <span class="text-muted">You prepared this request, so a different officer confirms it.</span>
                 @endif
                 @if (in_array($request->status, ['asked', 'prepared'], true))
-                    <x-form-row as="form" tight method="POST" action="{{ route('core.removals.withdraw', $request->id, false) }}">
-                        @csrf
-                        <x-field name="reason" personal-note label="Withdraw the request, saying why" required maxlength="200" :old="false" />
-                        <x-button variant="secondary">Withdraw</x-button>
-                    </x-form-row>
+                    <x-dialog id="withdraw-removal-request" title="Withdraw the request" trigger="Withdraw" button>
+                        <form method="POST" action="{{ route('core.removals.withdraw', $request->id, false) }}" class="flex flex-col gap-3">
+                            @csrf
+                            <input type="hidden" name="dialog" value="withdraw-removal-request">
+                            <x-field name="reason" personal-note label="Withdraw the request, saying why" required maxlength="200" full :old="false" :returned="old('dialog') === 'withdraw-removal-request'" />
+                            <x-form-actions>
+                                <x-button variant="danger" size="sm">Withdraw</x-button>
+                                <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                            </x-form-actions>
+                        </form>
+                    </x-dialog>
                 @endif
-            </x-form-row>
-        @else
-            <x-form-row as="form" tight method="POST" action="{{ route('core.removals.ask-for', $person->id, false) }}">
-                @csrf
-                <x-field type="select" label="How was it asked?" name="asked_how" required>
-                    <option value="email">By email</option>
-                    <option value="paper">On paper</option>
-                </x-field>
-                <x-button>Record a request</x-button>
             </x-form-row>
         @endif
     </div>

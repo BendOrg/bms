@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Modules\Core\Mail\TwoStepWasReset;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -20,7 +21,7 @@ it('shows the state on the contact page', function () {
     resetLoginFor($auditor);
 
     $this->actingAs($admin)->get("/contacts/{$auditor->id}")->assertOk()
-        ->assertSee('on since')->assertSee('Required because of:')->assertSee('Reset two-step log-in');
+        ->assertSee('on since')->assertSee('>Required</span>', false)->assertDontSee('Required because of')->assertSee('Reset two-step log-in');
 });
 
 it('says not set up when there is no two-step log-in', function () {
@@ -105,4 +106,26 @@ it('refuses the command for an unknown email and for a contact without a log-in'
     $c = Contact::factory()->withoutLogin()->create(['email' => 'nolog@example.test']);
     $this->artisan('bms:reset-two-step', ['email' => $c->email, 'reason' => 'x'])
         ->expectsOutputToContain('has no log-in')->assertFailed();
+});
+
+it('keeps the reset form behind a button', function () {
+    $admin = Contact::factory()->systemAdmin()->create();
+    $auditor = Contact::factory()->inGroup('auditors')->create();
+    resetLoginFor($auditor);
+
+    $html = $this->actingAs($admin)->get("/contacts/{$auditor->id}")->assertOk()->getContent();
+    expect($html)->toContain("data-dialog-open=\"reset-two-step-{$auditor->id}\"")
+        ->and(Str::before($html, "<dialog id=\"reset-two-step-{$auditor->id}\""))->not->toContain('aria-label="Reason for resetting');
+});
+
+it('keeps the new recovery codes form behind a button and opens it again when the code is refused', function () {
+    $person = Contact::factory()->inGroup('auditors')->create();
+    resetLoginFor($person);
+    $this->actingAs($person);
+
+    $html = $this->get('/me')->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="renew-recovery-codes"')
+        ->and(Str::before($html, '<dialog id="renew-recovery-codes"'))->not->toContain('name="code"');
+    $this->followingRedirects()->from('/me')->post('/me/two-step/codes', ['code' => '000000', 'dialog' => 'renew-recovery-codes'])
+        ->assertOk()->assertSee('<dialog id="renew-recovery-codes" data-open-on-load', false);
 });

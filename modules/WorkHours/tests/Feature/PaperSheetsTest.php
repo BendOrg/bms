@@ -4,6 +4,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\PolicyVersion;
@@ -16,6 +17,7 @@ use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Task;
+use Tests\Support\GroupsFixture;
 use Tests\Support\PolicyFixture;
 use Tests\Support\WorkHoursRulesFixture;
 
@@ -162,6 +164,7 @@ it('enters a line as the sheet\'s person, dated within the window of the day it 
     [, $person] = psNeighbour();
     $treasurer = psStaff();
     $task = Task::factory()->approved()->create(['name' => 'Made-up fence mending']);
+    GroupsFixture::member($task->project->group, $person, '2020-01-01');
     $sheet = psLogged($treasurer, $person, ['received_date' => '2027-01-15']);
 
     // Past the cut-off for the period ending 31 December 2026, which online entries can no longer reach.
@@ -193,9 +196,15 @@ it('does not let a neighbour withdraw a line entered from their paper sheet', fu
     [$neighbour, $person] = psNeighbour();
     $treasurer = psStaff();
     $task = Task::factory()->approved()->create();
+    GroupsFixture::member($task->project->group, $person, '2020-01-01');
     $sheet = psLogged($treasurer, $person);
     $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-08', 'hours' => '2'])->assertSessionHasNoErrors();
     $entry = Entry::query()->sole();
+    // The sheet's page names the worker in each line's Withdraw pop-up, so it loads them (#385). Lazy loading only
+    // fails among several models, so a second line is entered first.
+    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-09', 'hours' => '1'])->assertSessionHasNoErrors();
+    $this->actingAs($treasurer)->get('/work-hours/paper/'.$sheet->id)->assertOk()
+        ->assertSee('data-dialog-open="withdraw-entry-'.$entry->id.'"', false);
 
     $this->actingAs($neighbour)->post('/work-hours/entries/'.$entry->id.'/withdraw', ['reason' => 'Made-up'])->assertForbidden();
     $this->actingAs($treasurer)->post('/work-hours/entries/'.$entry->id.'/withdraw', ['reason' => 'Made-up typo', 'back' => '/work-hours/paper/'.$sheet->id])
@@ -207,6 +216,7 @@ it('checks the total: the same total marks it entered, a different one needs a r
     [, $person] = psNeighbour();
     $treasurer = psStaff();
     $task = Task::factory()->approved()->create();
+    GroupsFixture::member($task->project->group, $person, '2020-01-01');
     $sheet = psLogged($treasurer, $person, ['hours_on_sheet' => '5']);
     $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-08', 'hours' => '3'])->assertSessionHasNoErrors();
 
@@ -235,6 +245,7 @@ it('shows the neighbour which paper sheet a line came from', function () {
     [$neighbour, $person] = psNeighbour();
     $treasurer = psStaff();
     $task = Task::factory()->approved()->create();
+    GroupsFixture::member($task->project->group, $person, '2020-01-01');
     $sheet = psLogged($treasurer, $person);
     $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-08', 'hours' => '2'])->assertSessionHasNoErrors();
 
@@ -336,6 +347,7 @@ it('refuses to withdraw a sheet while it has lines that count, until they are wi
     [, $person] = psNeighbour();
     $treasurer = psStaff();
     $task = Task::factory()->approved()->create();
+    GroupsFixture::member($task->project->group, $person, '2020-01-01');
     $sheet = psLogged($treasurer, $person);
     $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-08', 'hours' => '2'])->assertSessionHasNoErrors();
 
@@ -383,4 +395,66 @@ it('brings wh.paper_sheet_log_days into the existing versions blank, and seeds 7
         ->and(PolicySeeding::values('work-contributions')['wh.paper_sheet_log_days'])->toBe('7');
     $migration->up();
     expect(PolicyVersionSetting::query()->where('policy_version_id', $old->id)->where('setting_key', 'wh.paper_sheet_log_days')->count())->toBe(1);
+});
+
+it('asks why a sheet line is withdrawn in a pop-up behind a Withdraw button, and reopens it when refused', function () {
+    [, $person] = psNeighbour();
+    $treasurer = psStaff();
+    $task = Task::factory()->approved()->create();
+    GroupsFixture::member($task->project->group, $person, '2020-01-01');
+    $sheet = psLogged($treasurer, $person);
+    $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-08', 'hours' => '2'])->assertSessionHasNoErrors();
+    $entry = Entry::query()->sole();
+    $id = "withdraw-entry-{$entry->id}";
+    $page = '/work-hours/paper/'.$sheet->id;
+
+    $html = $this->get($page)->assertOk()->getContent();
+    expect($html)->toContain("data-dialog-open=\"{$id}\"")
+        ->and(Str::before($html, "<dialog id=\"{$id}\""))->not->toContain('name="reason"')
+        ->and(Str::between($html, "<dialog id=\"{$id}\"", '</dialog>'))->toContain('name="reason"');
+
+    $this->followingRedirects()->from($page)->post("/work-hours/entries/{$entry->id}/withdraw", ['reason' => ' ', 'back' => $page, 'dialog' => $id])
+        ->assertOk()->assertSee("<dialog id=\"{$id}\" data-open-on-load", false);
+});
+
+it('keeps the log a sheet form behind a button and opens it again when a save is refused', function () {
+    $this->actingAs(psStaff());
+
+    $html = $this->get('/work-hours/paper')->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="log-sheet"')
+        ->and(Str::before($html, '<dialog id="log-sheet"'))->not->toContain('name="hours_on_sheet"');
+    $this->followingRedirects()->from('/work-hours/paper')->post('/work-hours/paper', ['contact_id' => '', 'dialog' => 'log-sheet'])
+        ->assertOk()->assertSee('<dialog id="log-sheet" data-open-on-load', false);
+});
+
+it('keeps the withdraw and mark entered forms of a sheet behind buttons', function () {
+    [, $person] = psNeighbour();
+    $sheet = psLogged(psStaff(), $person);
+    $page = '/work-hours/paper/'.$sheet->id;
+    $outside = fn (string $html): string => preg_replace('#<dialog.*?</dialog>#s', '', $html);
+
+    $html = $this->actingAs(psStaff())->get($page)->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="withdraw-sheet"')->toContain('data-dialog-open="mark-entered"')
+        ->and($outside($html))->not->toContain('name="reason"');
+    $this->followingRedirects()->from($page)->post($page.'/withdraw', ['reason' => '', 'dialog' => 'withdraw-sheet'])
+        ->assertOk()->assertSee('<dialog id="withdraw-sheet" data-open-on-load', false);
+});
+
+it('enters a line through a pop-up at the top of the lines, and reopens it with what was typed when refused (#393)', function () {
+    [, $person] = psNeighbour();
+    $treasurer = psStaff();
+    $sheet = psLogged($treasurer, $person);
+    $page = '/work-hours/paper/'.$sheet->id;
+
+    $html = $this->actingAs($treasurer)->get($page)->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="enter-line"')
+        ->and(Str::before($html, '<dialog id="enter-line"'))->not->toContain('name="work_date"')
+        ->and(strpos($html, 'data-dialog-open="enter-line"'))->toBeGreaterThan(strpos($html, 'id="lines-heading"'));
+
+    // No task picked: refused, the pop-up opens again with the hours still in it.
+    $this->followingRedirects()->from($page)
+        ->post($page.'/lines', ['work_date' => '2027-01-08', 'hours' => '2.5', 'dialog' => 'enter-line'])
+        ->assertOk()
+        ->assertSee('<dialog id="enter-line" data-open-on-load', false)
+        ->assertSee('value="2.5"', false);
 });

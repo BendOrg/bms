@@ -19,7 +19,10 @@
         </x-flash>
     @endif
 
-    <x-help class="mb-4 max-w-3xl">Record the hours you worked, one line per day and task. Dates from @dateLong($earliest) to today can be recorded, and at most {{ $maxHours }} hours for one day.</x-help>
+    <x-help class="mb-4 max-w-3xl">Record the hours you worked, one line per day and task. Dates from @dateLong($earliest) to today can be recorded, and at most {{ $maxHours }} hours for one day. The list shows the tasks of your own groups.</x-help>
+    @if (! $forOthers && $groups->isEmpty())
+        <x-help class="mb-4 max-w-3xl">You are not a member of any group yet, so there is no task to record on. Ask to join a group on <x-link href="{{ route('register.me', [], false) }}">My details</x-link>.</x-help>
+    @endif
 
     <x-card tone="leaf">
         <form method="POST" action="{{ route('wh.record.store', [], false) }}" data-submit-once class="flex flex-col gap-4">
@@ -131,12 +134,17 @@
                             @if ($entry->withdrawn_at !== null)
                                 <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}
                             @elsecan('withdraw-entry', $entry)
-                                <form method="POST" action="{{ route('wh.entries.withdraw', $entry->id, false) }}" class="flex items-end gap-1">
-                                    @csrf
-                                    {{-- :error="null": Several forms on this page send this field, one for each row: a refused one's error shows at the top of the page, not in every row (#215). --}}
-                                    <x-field name="reason" personal-note required maxlength="255" label="Why" aria-label="Why withdraw this entry" :error="null" :old="false" />
-                                    <x-button variant="secondary" size="sm">Withdraw</x-button>
-                                </form>
+                                <x-dialog id="withdraw-entry-{{ $entry->id }}" title="Withdraw the entry of {{ $entry->worker->name }}" trigger="Withdraw" button>
+                                    <form method="POST" action="{{ route('wh.entries.withdraw', $entry->id, false) }}" class="flex flex-col gap-3">
+                                        @csrf
+                                        <input type="hidden" name="dialog" value="withdraw-entry-{{ $entry->id }}">
+                                        <x-field name="reason" personal-note required maxlength="255" label="Why" full :returned="old('dialog') === 'withdraw-entry-'.$entry->id" />
+                                        <x-form-actions>
+                                            <x-button size="sm">Withdraw</x-button>
+                                            <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                        </x-form-actions>
+                                    </form>
+                                </x-dialog>
                             @endif
                         </td>
                     </tr>

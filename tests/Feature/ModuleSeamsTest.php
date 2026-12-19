@@ -207,3 +207,17 @@ it('refuses to seed a policy whose setting has no made-up value', function () {
 
     expect(fn () => PolicySeeding::values('made-up-test-policy'))->toThrow(RuntimeException::class, "No made-up value for the setting 'test.no_demo'");
 });
+
+it('lights up one menu item per page, the one whose pattern fits the page most closely', function () {
+    $user = Contact::factory()->inGroup('finance-team')->create();
+    $lit = fn (string $routeName) => collect(app(Menu::class)->entries($user, $routeName))
+        ->flatMap(fn (array $entry) => $entry['kind'] === 'fold' ? $entry['items'] : [$entry])
+        ->where('current', true)->pluck('label')->all();
+
+    expect($lit('wh.periods.show'))->toBe(['Hours periods'])
+        ->and($lit('wh.periods.summary'))->toBe(['GM reports'])
+        ->and($lit('wh.exemptions.index'))->toBe(['Exemptions'])
+        ->and($lit('wh.my-hours'))->toBe(['My hours'])
+        // A Work hours page with no item of its own falls to the widest one.
+        ->and($lit('wh.tasks.index'))->toBe(['My hours']);
+});

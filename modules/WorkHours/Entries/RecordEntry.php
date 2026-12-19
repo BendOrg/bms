@@ -12,6 +12,7 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Pages\Format;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Values\Hours;
+use Modules\Groups\Api\Groups;
 use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
@@ -23,6 +24,7 @@ use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\Tasks\AddTask;
 use Modules\WorkHours\Tasks\TaskStatus;
+use RuntimeException;
 
 /**
  * Saves one line of hours worked. Everything is checked before anything is saved,
@@ -38,6 +40,7 @@ class RecordEntry
         private readonly CarryOver $carryOver,
         private readonly BilledPeriods $billed,
         private readonly PeriodCalendar $calendar,
+        private readonly Groups $groups,
     ) {}
 
     /**
@@ -67,6 +70,12 @@ class RecordEntry
         } else {
             $task = $this->task($input['task_id'], $allowBoard);
             $newTask = null;
+        }
+
+        // Hours go on the tasks of the worker's own groups only, on the day of the work (#394). The job board
+        // is open to anyone, so a claim from it is not held to this.
+        if (! $allowBoard) {
+            $this->refuseOutsideTheirGroups($worker, (int) ($task !== null ? $task->project : $newTask[0])->getAttribute('group_id'), $date);
         }
 
         $tick = $input['not_a_double'] ?? null;
@@ -335,6 +344,15 @@ class RecordEntry
         }
 
         return $task;
+    }
+
+    /** Refuses a task whose group the worker was not a member of on the day of the work (#394). */
+    private function refuseOutsideTheirGroups(Contact $worker, int $groupId, CarbonImmutable $date): void
+    {
+        if (! $this->groups->isMemberOn($worker->id, $groupId, $date)) {
+            $group = $this->groups->find($groupId) ?? throw new RuntimeException("Group {$groupId} is missing.");
+            throw ValidationException::withMessages(['task_id' => "{$worker->getAttribute('name')} was not a member of {$group->label()} on that day. Pick a task of one of their groups, or add them to the group first."]);
+        }
     }
 
     /**

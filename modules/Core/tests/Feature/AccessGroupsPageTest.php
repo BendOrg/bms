@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Modules\Core\Access\Access;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
@@ -207,7 +208,7 @@ it('shows a group page with every section folded and Members first', function ()
 
     $html = $this->actingAs($admin)->get('/access-groups/residents')->assertOk()
         ->assertSee('Open all')
-        ->assertSeeInOrder(['id="members"', '1 member', 'What the group may do', 'id="module-core"', 'id="rename"', 'id="withdraw"'], false)
+        ->assertSeeInOrder(['id="members"', '1 member', 'What the group may do', 'id="module-core"'], false)
         ->getContent();
 
     expect(substr_count($html, '<details data-section'))->toBeGreaterThanOrEqual(5)
@@ -281,4 +282,46 @@ it('puts the lock after the name of each member who uses two-step log-in', funct
 
     expect($row($on))->toContain('Uses two-step log-in')
         ->and($row($off))->not->toContain('Uses two-step log-in');
+});
+
+it('asks the reason for removing a member or taking an ability away in a pop-up, and reopens it when refused', function () {
+    $this->actingAs(Contact::factory()->systemAdmin()->create());
+    $member = Contact::factory()->inGroup('auditors')->create();
+
+    $html = $this->get('/access-groups/auditors')->assertOk()->getContent();
+    $remove = "remove-member-{$member->id}";
+    expect($html)->toContain("data-dialog-open=\"{$remove}\"")
+        ->and(preg_replace('#<dialog.*?</dialog>#s', '', $html))->not->toContain('name="reason"')
+        ->and(Str::between($html, "<dialog id=\"{$remove}\"", '</dialog>'))->toContain('name="reason"')
+        ->and($html)->toContain('data-dialog-open="untick-view-audit"')
+        ->and(Str::between($html, '<dialog id="untick-view-audit"', '</dialog>'))->toContain('name="reason"');
+
+    $this->followingRedirects()->from('/access-groups/auditors')
+        ->post('/access-groups/auditors/members/remove', ['contact_id' => $member->id, 'reason' => '', 'dialog' => $remove])
+        ->assertOk()->assertSee("<dialog id=\"{$remove}\" data-open-on-load", false);
+    $this->followingRedirects()->from('/access-groups/auditors')
+        ->post('/access-groups/auditors/untick', ['ability' => 'view-audit', 'reason' => '', 'dialog' => 'untick-view-audit'])
+        ->assertOk()->assertSee('<dialog id="untick-view-audit" data-open-on-load', false);
+});
+
+it('keeps the access group forms behind buttons and opens one again when a save is refused', function () {
+    $admin = Contact::factory()->systemAdmin()->create();
+    $this->actingAs($admin);
+
+    $html = $this->get('/access-groups')->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="new-group"')
+        ->and(Str::before($html, '<dialog id="new-group"'))->not->toContain('name="key"');
+    $this->followingRedirects()->from('/access-groups')->post('/access-groups', ['key' => '', 'name' => '', 'dialog' => 'new-group'])
+        ->assertOk()->assertSee('<dialog id="new-group" data-open-on-load', false);
+
+    $page = '/access-groups/auditors';
+    $html = $this->get($page)->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="add-member"')->toContain('data-dialog-open="rename-group"')->toContain('data-dialog-open="withdraw-group"')
+        ->and(preg_replace('#<dialog.*?</dialog>#s', '', $html))->not->toContain('name="contact_id"')->not->toContain('name="description"')->not->toContain('name="reason"');
+    $this->followingRedirects()->from($page)->post($page.'/withdraw', ['reason' => '', 'dialog' => 'withdraw-group'])
+        ->assertOk()->assertSee('<dialog id="withdraw-group" data-open-on-load', false);
+    $this->followingRedirects()->from($page)->patch($page, ['name' => '', 'dialog' => 'rename-group'])
+        ->assertOk()->assertSee('<dialog id="rename-group" data-open-on-load', false);
+    $this->followingRedirects()->from($page)->post($page.'/members', ['contact_id' => '', 'dialog' => 'add-member'])
+        ->assertOk()->assertSee('<dialog id="add-member" data-open-on-load', false);
 });

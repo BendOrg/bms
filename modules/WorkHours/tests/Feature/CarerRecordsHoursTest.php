@@ -10,6 +10,7 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
+use Tests\Support\GroupsFixture;
 use Tests\Support\WorkHoursRulesFixture;
 
 // A carer records work hours for the person they look after (#142: moved from Register's CarerLinkTest).
@@ -45,6 +46,9 @@ it('lets each of two carers see and record for a child', function () {
     $child = Contact::factory()->child($mum)->create(['first_name' => 'Little', 'last_name' => 'One', 'phone' => '0400 999 999']);
     crhLink($child, $dad);
     $task = crhTask();
+    foreach ([$mum, $dad] as $carer) {
+        GroupsFixture::member($task->project->group, $carer, '2020-01-01');
+    }
 
     expect($child->carers()->pluck('id')->sort()->values()->all())->toBe([$mum->id, $dad->id])
         ->and($mum->caredFor()->pluck('id')->all())->toBe([$child->id])
@@ -68,6 +72,7 @@ it('lets a carer who lives off Bend act for the person', function () {
     Occupancy::factory()->create(['contact_id' => $tenant->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
     crhLink($tenant, $carer, ['from' => '2026-06-01']);
     $task = crhTask();
+    GroupsFixture::member($task->project->group, $carer, '2020-01-01');
 
     expect(Occupancy::query()->where('contact_id', $carer->id)->exists())->toBeFalse();
 

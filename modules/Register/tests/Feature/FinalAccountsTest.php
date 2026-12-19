@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Support\Str;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\FinalAccount;
@@ -118,4 +119,19 @@ it('names a withdrawn person without a link that would not open', function () {
         ->assertDontSee('/contacts/'.$done->occupancy->contact_id.'"', false)
         ->assertSee('/contacts/'.$kept->occupancy->contact_id.'"', false);
     $this->get('/contacts/'.$open->occupancy->contact_id)->assertNotFound();
+});
+
+it('asks the note for an account in a pop-up behind a Done button, and reopens it when refused', function () {
+    $user = Contact::factory()->inGroup('bookkeepers')->create();
+    $account = finalAccountFor('Mover');
+    $id = "final-account-{$account->id}";
+
+    $html = $this->actingAs($user)->get('/register/final-accounts')->assertOk()->getContent();
+    expect($html)->toContain("data-dialog-open=\"{$id}\"")
+        ->and(Str::before($html, "<dialog id=\"{$id}\""))->not->toContain('name="notes"')
+        ->and(Str::between($html, "<dialog id=\"{$id}\"", '</dialog>'))->toContain('name="notes"');
+
+    $this->followingRedirects()->from('/register/final-accounts')
+        ->patch("/register/final-accounts/{$account->id}/done", ['notes' => str_repeat('x', 1001), 'dialog' => $id])
+        ->assertOk()->assertSee("<dialog id=\"{$id}\" data-open-on-load", false);
 });

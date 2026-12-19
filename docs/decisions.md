@@ -8,6 +8,8 @@ Bend's own rules (hours owed, rates, keeping periods) are not recorded here. The
 
 | Date | Decision | Where |
 | --- | --- | --- |
+| 2026-12-19 | Hours go on the tasks of the worker's own groups only: the task lists show only those groups, and an entry on another group's task is refused, measured on the day of the work. The job board stays open to anyone. This replaces the design's "anyone may record hours on any group's task" (#394). | #394 |
+| 2026-12-19 | A focus group or team has one convenor at a time: giving the role to someone new ends the previous convenor's role the day before (or withdraws it when it began that same day). This replaces "any number of holders" for convenors; representatives are unchanged (#389). | #389 |
 | 2026-12-18 | Every action at officer level is an ability, which the Access groups page gives to any access group; holding an officer seat lets nobody do anything in BMS (#363). | #363 |
 | 2026-12-18 | `wh.member_tasks_approved`, a setting of the Work Contributions Policy, decides whether a task a group's member adds is approved as it is added or waits for another member to approve it (#363). | #363 |
 | 2026-12-18 | Coordination Committee special projects are kept as CC teams, groups under the Coordination Committee like any other team (#363). | #363 |

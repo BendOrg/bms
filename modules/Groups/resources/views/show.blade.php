@@ -5,62 +5,74 @@
     <x-page-heading>{{ $group->label() }}</x-page-heading>
     <x-help class="mb-4">{{ $group->kindLabel() }}</x-help>
 
-    <x-card class="mb-6 max-w-3xl">
-        @if ($group->isCommittee())
-            <x-section-heading id="seats-heading">Officer seats</x-section-heading>
-            @include('groups::partials.seats', ['seats' => $seats, 'canManageRoles' => $canManageRoles])
-        @endif
-        @include('groups::partials.roles', ['group' => $group, 'others' => $others, 'canManageRoles' => $canManageRoles, 'roleChoices' => $roleChoices, 'people' => $people, 'organisations' => $organisations, 'representable' => $representable])
-    </x-card>
-
-    @if ($canSeeMembers)
-        <x-card class="mb-6 max-w-3xl">
-            @include('groups::partials.members', ['group' => $group, 'memberships' => $memberships, 'held' => $held, 'canManageMembers' => $canManageMembers, 'canManageRoles' => $canManageRoles, 'people' => $people, 'requests' => $requests])
-        </x-card>
-    @endif
-
+    {{-- Rename, move and withdraw are buttons, each form in a pop-up (#393). --}}
     @if ($canManageGroups)
-    <x-card tone="teal" class="mb-6 max-w-2xl">
-        <x-section-heading>Rename</x-section-heading>
-        <x-form-row as="form" tight method="POST" action="{{ route('groups.rename', $group->id, false) }}">
-            @csrf
-            @method('PATCH')
-            <x-field label="Name" name="name" required maxlength="150" :value="$group->name" />
-            <x-button size="sm">Save the name</x-button>
-        </x-form-row>
-    </x-card>
-
-    @if ($group->kind === 'team')
-        <x-card tone="teal" class="mb-6 max-w-2xl">
-            <x-section-heading>Move</x-section-heading>
-            <x-help class="mb-2">A team can move to another focus group, or to the Coordination Committee. Its projects and tasks go with it.</x-help>
-            <x-form-row as="form" tight method="POST" action="{{ route('groups.move', $group->id, false) }}">
-                @csrf
-                <x-field type="select" label="Move to" name="parent_id" required>
-                    @foreach ($newParents as $parent)
-                        <option value="{{ $parent->id }}">{{ $parent->name }}</option>
-                    @endforeach
-                </x-field>
-                <x-button size="sm">Move the team</x-button>
-            </x-form-row>
-        </x-card>
+        <div class="mb-2 flex flex-wrap gap-2">
+            <x-dialog id="rename-group" title="Rename {{ $group->label() }}" trigger="Rename" button>
+                <form method="POST" action="{{ route('groups.rename', $group->id, false) }}" class="flex flex-col gap-3">
+                    @csrf
+                    @method('PATCH')
+                    <input type="hidden" name="dialog" value="rename-group">
+                    <x-field label="Name" name="name" required maxlength="150" full :value="$group->name" :returned="old('dialog') === 'rename-group'" />
+                    <x-form-actions>
+                        <x-button size="sm">Save the name</x-button>
+                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                    </x-form-actions>
+                </form>
+            </x-dialog>
+            @if ($group->kind === 'team')
+                <x-dialog id="move-team" title="Move {{ $group->label() }}" trigger="Move" button>
+                    <form method="POST" action="{{ route('groups.move', $group->id, false) }}" class="flex flex-col gap-3">
+                        @csrf
+                        <input type="hidden" name="dialog" value="move-team">
+                        <x-help>A team can move to another focus group, or to the Coordination Committee. Its projects and tasks go with it.</x-help>
+                        <x-field type="select" label="Move to" name="parent_id" required full :returned="old('dialog') === 'move-team'">
+                            @foreach ($newParents as $parent)
+                                <option value="{{ $parent->id }}" @selected(old('dialog') === 'move-team' && (string) old('parent_id') === (string) $parent->id)>{{ $parent->name }}</option>
+                            @endforeach
+                        </x-field>
+                        <x-form-actions>
+                            <x-button size="sm">Move the team</x-button>
+                            <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                        </x-form-actions>
+                    </form>
+                </x-dialog>
+            @endif
+            @if (! $group->isCommittee() && $children->isEmpty())
+                @include('groups::partials.withdraw', ['action' => route('groups.withdraw', $group->id, false), 'what' => $group->name])
+            @endif
+        </div>
+        @if ($group->isCommittee())
+            <x-help class="mb-4">The Coordination Committee is the top of the tree and cannot be withdrawn.</x-help>
+        @elseif ($children->isNotEmpty())
+            <x-help class="mb-4">Groups within this one are still current ({{ $children->pluck('name')->join(', ') }}). Withdraw them first.</x-help>
+        @else
+            <x-help class="mb-4">Withdraw is for a group added by mistake, or one that has stopped. Its memberships and roles end today; nothing is deleted.</x-help>
+        @endif
     @endif
 
     @if ($group->isCommittee())
-        <x-card class="max-w-2xl">
-            <x-section-heading>Withdraw</x-section-heading>
-            <x-help>The Coordination Committee is the top of the tree and cannot be withdrawn.</x-help>
+        <x-card class="mb-6 max-w-3xl">
+            <x-section-heading id="seats-heading">Officer seats</x-section-heading>
+            @include('groups::partials.seats', ['seats' => $seats, 'canManageRoles' => $canManageRoles])
+            @include('groups::partials.roles', ['group' => $group, 'others' => $others, 'canManageRoles' => $canManageRoles, 'roleChoices' => $roleChoices, 'people' => $people, 'organisations' => $organisations, 'representable' => $representable])
         </x-card>
     @else
-    <x-card class="max-w-2xl">
-        <x-section-heading>Withdraw</x-section-heading>
-        @if ($children->isNotEmpty())
-            <x-help>Groups within this one are still current ({{ $children->pluck('name')->join(', ') }}). Withdraw them first.</x-help>
-        @else
-            <x-help class="mb-2">For a group added by mistake, or one that has stopped. Its memberships and roles end today; nothing is deleted.</x-help>
-            @include('groups::partials.withdraw', ['action' => route('groups.withdraw', $group->id, false), 'what' => $group->name])
-        @endif
-    </x-card>
+        {{-- A focus group or team has one role, convenor: everyone reads who holds it here, and whoever gives roles
+             makes a member convenor in the member list below (#386). --}}
+        <p class="mb-6 max-w-3xl">
+            @if ($others->isEmpty())
+                Nobody convenes this group.
+            @else
+                Convened by {{ $others->map(fn ($role) => $role->contact->name.($role->until_date !== null ? ' (until '.$role->until_date->format('j M Y').')' : ''))->join(', ', ' and ') }}.
+            @endif
+        </p>
     @endif
+
+    {{-- The committee's members are its role holders, listed in the card above (#387). --}}
+    @if ($canSeeMembers && ! $group->isCommittee())
+        <x-card class="mb-6 max-w-3xl">
+            @include('groups::partials.members', ['group' => $group, 'memberships' => $memberships, 'held' => $held, 'canManageMembers' => $canManageMembers, 'canManageRoles' => $canManageRoles, 'people' => $people, 'requests' => $requests, 'convenors' => $group->isCommittee() ? collect() : $others])
+        </x-card>
     @endif
 @endsection

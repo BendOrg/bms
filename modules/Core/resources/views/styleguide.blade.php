@@ -57,7 +57,7 @@
     </section>
 
     <section id="component-card">
-        <x-section-heading>card, card-title, stat, tile, fact</x-section-heading>
+        <x-section-heading>card, card-title, stat, tile, action-tile, pill-select, fact</x-section-heading>
         <div class="mb-4 grid gap-4 sm:grid-cols-2">
             @foreach (['teal', 'orange', 'amber', 'leaf'] as $tone)
                 <x-card :tone="$tone">
@@ -81,6 +81,17 @@
             <x-tile label="Tile, tone leaf" tone="leaf">7</x-tile>
             <x-tile label="Tile, warn" warn>3</x-tile>
             <x-tile label="Tile, a link" href="#">9</x-tile>
+        </div>
+        <div class="mb-4 grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-4">
+            <x-action-tile href="#" tone="orange" icon="plus" note="Action tile, tone orange">Record</x-action-tile>
+            <x-action-tile href="#" tone="teal" icon="list" note="Action tile, tone teal">List</x-action-tile>
+            <x-action-tile href="#" tone="amber" icon="board" note="Action tile, tone amber">Board</x-action-tile>
+            <x-action-tile href="#" tone="leaf" icon="printer">No note, tone leaf</x-action-tile>
+        </div>
+        <div class="mb-4 flex flex-wrap gap-2">
+            @foreach (['teal', 'orange', 'amber', 'leaf'] as $tone)
+                <x-pill-select name="pill-{{ $tone }}" label="Pill select, tone {{ $tone }}" :tone="$tone"><option>Pill select, tone {{ $tone }}</option></x-pill-select>
+            @endforeach
         </div>
         <x-card>
             <dl class="divide-y divide-divider">

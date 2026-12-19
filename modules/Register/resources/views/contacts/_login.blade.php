@@ -57,13 +57,19 @@
                 @endunless
                 @if ($contact->active)
                     @unless ($isSelf)
-                        <form method="POST" action="{{ route('register.contacts.switch-off', $contact->id, false) }}" class="flex items-end gap-1" hx-patch="{{ route('register.contacts.switch-off', $contact->id, false) }}" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML" hx-disabled-elt="find button">
-                            @csrf
-                            @method('PATCH')
-                            {{-- :error="null": Several forms on the contact page send `reason`: a refused one's error shows at the top of the page (#215). --}}
-                            <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for switching off {{ $contact->name }}" :error="null" :old="false" />
-                            <x-button variant="secondary" size="sm">Switch off</x-button>
-                        </form>
+                        <x-dialog id="switch-off-{{ $contact->id }}" title="Switch off {{ $contact->name }}" trigger="Switch off" button>
+                            <form method="POST" action="{{ route('register.contacts.switch-off', $contact->id, false) }}" class="flex flex-col gap-3" hx-patch="{{ route('register.contacts.switch-off', $contact->id, false) }}" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML" hx-disabled-elt="find button">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="dialog" value="switch-off-{{ $contact->id }}">
+                                {{-- :error="null": Several forms on the contact page send `reason`: a refused one's error shows at the top of the page (#215). --}}
+                                <x-field name="reason" personal-note required maxlength="200" label="Reason" aria-label="Reason for switching off {{ $contact->name }}" full :error="null" :old="false" :returned="old('dialog') === 'switch-off-'.$contact->id" />
+                                <x-form-actions>
+                                    <x-button variant="secondary" size="sm">Switch off</x-button>
+                                    <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                </x-form-actions>
+                            </form>
+                        </x-dialog>
                     @endunless
                 @else
                     <form method="POST" action="{{ route('register.contacts.switch-on', $contact->id, false) }}" hx-patch="{{ route('register.contacts.switch-on', $contact->id, false) }}" hx-target="#login-{{ $contact->id }}" hx-swap="outerHTML" hx-disabled-elt="find button">
@@ -77,21 +83,29 @@
     @else
         <x-empty size="base">No log-in.@if ($contact->email === null) A log-in is by email, so add an email first.@endif</x-empty>
         @if ($isAdmin && ! $isSelf)
-            <form method="POST" action="{{ route('register.contacts.login.flag', $contact, false) }}" class="flex flex-col gap-2">
-                @csrf
-                <input type="hidden" name="login" value="user">
-                <x-fieldset legend="Access groups for the new log-in" :box="false" :stack="false" legend-class="mb-1" class="flex flex-wrap gap-x-4 gap-y-1">
-                    @foreach ($accessGroupChoices as $accessGroup)
-                        <x-checkbox name="groups[]" value="{{ $accessGroup->key }}" :checked="in_array($accessGroup->key, (array) old('groups', []), true)">{{ $accessGroup->name }}</x-checkbox>
-                    @endforeach
-                </x-fieldset>
-                @error('groups')<p class="text-danger">{{ $message }}</p>@enderror
-                @if ($confirmedElsewhere !== null)
-                    <p>They last confirmed {{ $confirmedElsewhere }} as their log-in email, and their email is now {{ $contact->email }}. Giving the log-in at {{ $contact->email }} needs a reason: it goes in the audit trail, and {{ $confirmedElsewhere }} gets a notice with it. Only do this if they can no longer read {{ $confirmedElsewhere }}; otherwise put that address back first.</p>
-                    <x-field name="reinstate_reason" personal-note maxlength="200" label="Reason for giving the log-in at the new address" aria-label="Reason for giving {{ $contact->name }}'s log-in at {{ $contact->email }}" :error="null" :old="false" />
-                @endif
-                <div><x-button variant="secondary">Give a log-in and send the invitation</x-button></div>
-            </form>
+            <div>
+                <x-dialog id="give-login" title="Give {{ $contact->name }} a log-in" trigger="Give a log-in" button>
+                    <form method="POST" action="{{ route('register.contacts.login.flag', $contact, false) }}" class="flex flex-col gap-3">
+                        @csrf
+                        <input type="hidden" name="dialog" value="give-login">
+                        <input type="hidden" name="login" value="user">
+                        <x-fieldset legend="Access groups for the new log-in" :box="false" :stack="false" legend-class="mb-1" class="flex flex-wrap gap-x-4 gap-y-1">
+                            @foreach ($accessGroupChoices as $accessGroup)
+                                <x-checkbox name="groups[]" value="{{ $accessGroup->key }}" :checked="old('dialog') === 'give-login' && in_array($accessGroup->key, (array) old('groups', []), true)">{{ $accessGroup->name }}</x-checkbox>
+                            @endforeach
+                        </x-fieldset>
+                        @if (old('dialog') === 'give-login')@error('groups')<p class="text-danger">{{ $message }}</p>@enderror @endif
+                        @if ($confirmedElsewhere !== null)
+                            <p>They last confirmed {{ $confirmedElsewhere }} as their log-in email, and their email is now {{ $contact->email }}. Giving the log-in at {{ $contact->email }} needs a reason: it goes in the audit trail, and {{ $confirmedElsewhere }} gets a notice with it. Only do this if they can no longer read {{ $confirmedElsewhere }}; otherwise put that address back first.</p>
+                            <x-field name="reinstate_reason" personal-note maxlength="200" label="Reason for giving the log-in at the new address" aria-label="Reason for giving {{ $contact->name }}'s log-in at {{ $contact->email }}" full :error="null" :old="false" :returned="old('dialog') === 'give-login'" />
+                        @endif
+                        <x-form-actions>
+                            <x-button size="sm">Give a log-in and send the invitation</x-button>
+                            <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                        </x-form-actions>
+                    </form>
+                </x-dialog>
+            </div>
         @endif
     @endif
     @if (! empty($error))<p role="alert" tabindex="-1" class="text-danger">{{ $error }}</p>@endif
