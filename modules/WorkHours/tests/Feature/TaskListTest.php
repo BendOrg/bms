@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Groups\Models\Group;
@@ -531,4 +532,22 @@ it('shows no card for a group without an open project, not even to its convenor,
         ->assertDontSee('No projects yet')
         // The new-project form still offers the group.
         ->assertSee('<option value="'.$quiet->id.'"', false);
+});
+
+it('asks why a task is declined in a pop-up that a Decline button opens, not in the row', function () {
+    $group = Group::factory()->create();
+    $project = Project::factory()->create(['group_id' => $group->id]);
+    [$neighbour] = tlResident();
+    $task = tlUnapproved($project, $neighbour, ['name' => 'Made-up hedge']);
+
+    $html = $this->actingAs(tlConvenor($group))->get('/work-hours/tasks')->assertOk()->getContent();
+
+    $dialog = "decline-task-{$task->id}";
+    expect($html)->toContain("data-dialog-open=\"{$dialog}\"")
+        ->and($html)->toContain("<dialog id=\"{$dialog}\"")
+        ->and($html)->toContain('Decline “Made-up hedge”');
+    // The reason field sits in the pop-up only.
+    $row = Str::between($html, "<tr id=\"task-{$task->id}\"", '</tr>');
+    expect(Str::before($row, '<dialog'))->not->toContain('name="note"')
+        ->and(Str::after($row, '<dialog'))->toContain('name="note"');
 });

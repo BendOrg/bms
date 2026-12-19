@@ -37,13 +37,21 @@
                         </form>
                     @endif
                     @if (! $own)
-                        <form method="POST" action="{{ route('wh.tasks.decline', $task->id, false) }}" class="flex items-end gap-1" hx-post="{{ route('wh.tasks.decline', $task->id, false) }}" hx-target="closest tr" hx-swap="outerHTML" hx-disabled-elt="find button">
-                            @csrf
-                            <input type="hidden" name="row" value="{{ $row }}">
-                            {{-- :error="null": Several forms on this page send this field, one for each row: a refused one's error shows at the top of the page, not in every row (#215). --}}
-                            <x-field name="note" personal-note required maxlength="255" label="Why it is declined" aria-label="Why it is declined: {{ $task->name }}" :error="null" :old="false" />
-                            <x-button variant="secondary" size="sm">Decline</x-button>
-                        </form>
+                        {{-- The reason is asked for in a pop-up, so the row stays three buttons (#383). The form inside still
+                             swaps the row it sits in, which takes the pop-up with it. --}}
+                        <x-dialog id="decline-{{ $row }}-{{ $task->id }}" title="Decline “{{ $task->name }}”" trigger="Decline" button>
+                            <form method="POST" action="{{ route('wh.tasks.decline', $task->id, false) }}" class="flex flex-col gap-3" hx-post="{{ route('wh.tasks.decline', $task->id, false) }}" hx-target="closest tr" hx-swap="outerHTML" hx-disabled-elt="find button">
+                                @csrf
+                                <input type="hidden" name="row" value="{{ $row }}">
+                                <input type="hidden" name="dialog" value="decline-{{ $row }}-{{ $task->id }}">
+                                {{-- :error="null": Several forms on this page send this field, one for each row: a refused one's error shows at the top of the page, not in every row (#215). --}}
+                                <x-field name="note" personal-note required maxlength="255" label="Why it is declined" full :error="null" :old="false" />
+                                <x-form-actions>
+                                    <x-button size="sm">Decline the task</x-button>
+                                    <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                </x-form-actions>
+                            </form>
+                        </x-dialog>
                     @endif
                     <form method="POST" action="{{ route('wh.tasks.close', $task->id, false) }}" hx-post="{{ route('wh.tasks.close', $task->id, false) }}" hx-target="closest tr" hx-swap="outerHTML" hx-disabled-elt="find button">
                         @csrf
