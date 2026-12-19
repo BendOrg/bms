@@ -66,7 +66,7 @@
                         @if ($canManageRoles && ! $group->isCommittee())
                             {{-- Convenor is the one role of a focus group or team: given and ended here (#386). --}}
                             @forelse ($held->where('contact_id', $membership->contact_id) as $role)
-                                @include('groups::partials.end-role', ['role' => $role])
+                                @include('groups::partials.end-role', ['role' => $role, 'withdraw' => false])
                             @empty
                                 @if ($membership->until_date === null)
                                     <x-dialog id="make-convenor-{{ $membership->id }}" title="Make {{ $membership->contact->name }} convenor of {{ $group->label() }}" trigger="Make convenor" button>
@@ -101,6 +101,12 @@
                             @else
                                 <span class="text-muted">Holds a role: end it first.</span>
                             @endif
+                        @endif
+                        {{-- Withdraw is always the last button (#385): the role's for a convenor, else the membership's. --}}
+                        @if ($canManageRoles && ! $group->isCommittee())
+                            @foreach ($held->where('contact_id', $membership->contact_id) as $role)
+                                @include('groups::partials.withdraw', ['action' => route('groups.roles.withdraw', $role->id, false), 'what' => $role->contact->name.' as '.$role->role->label()])
+                            @endforeach
                         @endif
                         @if ($held->where('contact_id', $membership->contact_id)->isEmpty())
                             @include('groups::partials.withdraw', ['action' => route('groups.memberships.withdraw', $membership->id, false), 'what' => 'the membership of '.$membership->contact->name])

@@ -1,6 +1,7 @@
 <?php
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Groups\Models\Group;
@@ -201,4 +202,18 @@ it('makes a member convenor with a button in the member list, and names the conv
 
     // A resident outside the group sees who convenes it, though not its members.
     $this->actingAs(GroupsFixture::resident())->get($page)->assertOk()->assertSee('Convened by Mia Member')->assertDontSee('make-convenor-', false);
+});
+
+it('puts Withdraw last in every member row, after End role and End membership', function () {
+    $group = Group::factory()->create(['name' => 'Garden']);
+    $mia = GroupsFixture::member($group, Contact::factory()->create(['first_name' => 'Mia', 'last_name' => 'Member']));
+    $cleo = GroupsFixture::member($group, Contact::factory()->create(['first_name' => 'Cleo', 'last_name' => 'Member']));
+    $this->actingAs(grOfficer())->post("/groups/{$group->id}/roles", ['contact_id' => $mia->id, 'role' => 'convenor'])->assertSessionHasNoErrors();
+
+    $html = $this->get("/groups/{$group->id}")->assertOk()->getContent();
+    $row = fn (string $name) => Str::before(Str::after($html, "<td>{$name}</td>"), '</tr>');
+    $triggers = fn (string $name) => preg_match_all('/data-dialog-open="([a-z]+(?:-[a-z]+)*)-[0-9a-f]+"/', $row($name), $m) ? $m[1] : [];
+
+    expect($triggers('Mia Member'))->toBe(['end-role', 'end-membership', 'withdraw'])
+        ->and($triggers('Cleo Member'))->toBe(['make-convenor', 'end-membership', 'withdraw']);
 });

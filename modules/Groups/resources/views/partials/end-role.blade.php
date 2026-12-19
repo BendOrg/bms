@@ -14,4 +14,7 @@
     </form>
 </x-dialog>
 @endif
+{{-- Withdraw comes last in a row (#385): a row with more buttons passes 'withdraw' => false and adds it itself. --}}
+@if ($withdraw ?? true)
 @include('groups::partials.withdraw', ['action' => route('groups.roles.withdraw', $role->id, false), 'what' => $role->contact->name.' as '.$role->role->label()])
+@endif
