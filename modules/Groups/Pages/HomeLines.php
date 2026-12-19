@@ -51,6 +51,6 @@ final class HomeLines
     /** @return Builder<GroupMembership> */
     private function waiting(): Builder
     {
-        return GroupMembership::query()->whereNull('withdrawn_at')->where('state', MembershipState::Requested->value);
+        return GroupMembership::open()->where('state', MembershipState::Requested->value);
     }
 }

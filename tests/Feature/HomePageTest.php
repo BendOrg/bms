@@ -67,7 +67,7 @@ it('stays under the query ceiling for a viewer who sees every line', function ()
         $queries++;
     });
     $this->actingAs($viewer)->get('/')->assertOk()
-        ->assertSee('Policy drafts waiting for a second person')
+        ->assertSee('Policy drafts to review')
         ->assertSee('Removal requests to prepare or confirm')
         ->assertSee('Land · join requests')
         ->assertSee('Final accounts to mark done')

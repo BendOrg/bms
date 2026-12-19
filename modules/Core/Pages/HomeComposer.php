@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
 
 /**
  * The home page's facts (#396): the greeting, the day's date in Bend, and the four slots the modules add to,
@@ -19,7 +20,7 @@ class HomeComposer
     public function compose(View $view): void
     {
         $viewer = $this->request->user();
-        $today = CarbonImmutable::now(config('app.timezone'));
+        $today = BendDate::now();
         $context = ['viewer' => $viewer];
 
         $view->with([

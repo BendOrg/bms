@@ -18,7 +18,7 @@ final class HomeLines
     {
         $slots->add('home.roles', CoreServiceProvider::KEY, 'core::home.policies', function (array $context) {
             $viewer = $context['viewer'];
-            if (! $viewer instanceof Contact || ! Gate::allows('review-policies')) {
+            if (! $viewer instanceof Contact || Gate::forUser($viewer)->denies('review-policies')) {
                 return null;
             }
             // A person may not review their own draft.
@@ -29,7 +29,7 @@ final class HomeLines
 
         $slots->add('home.roles', CoreServiceProvider::KEY, 'core::home.removals', function (array $context) {
             $viewer = $context['viewer'];
-            if (! $viewer instanceof Contact || ! Gate::allows('remove-personal-data')) {
+            if (! $viewer instanceof Contact || Gate::forUser($viewer)->denies('remove-personal-data')) {
                 return null;
             }
             // Asked and not yet prepared, or prepared by someone else (the preparer may not confirm).

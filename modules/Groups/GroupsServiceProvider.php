@@ -85,9 +85,9 @@ class GroupsServiceProvider extends ModuleServiceProvider
         // A contact withdrawn in Core leaves Bend's groups (domain events: docs/current-state.md).
         Event::listen(ContactWithdrawn::class, LeaveGroupsOnWithdrawal::class);
 
-        // Between My details (40) and Work hours (50).
         $this->app->make(HomeLines::class)->register($this->app->make(PageSlots::class));
 
+        // Between My details (40) and Work hours (50).
         $this->app->make(Menu::class)->add(null,
             new MenuItem(self::KEY, 'Groups', 'groups.index', 'view-groups', pattern: 'groups.*', order: 45),
         );

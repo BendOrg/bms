@@ -3,7 +3,7 @@
 @section('content')
     <div class="flex flex-wrap items-baseline justify-between gap-x-4">
         <x-page-heading>{{ $greeting }}</x-page-heading>
-        <p class="text-muted">{{ $today->format('l j F') }}</p>
+        <p class="text-muted">@weekdayDayMonth($today)</p>
     </div>
 
     @if ($actions !== null)

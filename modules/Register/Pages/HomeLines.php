@@ -17,7 +17,8 @@ final class HomeLines
         $slots->add('home.actions', RegisterServiceProvider::KEY, 'register::home.my-details', null, 90);
 
         $slots->add('home.roles', RegisterServiceProvider::KEY, 'register::home.final-accounts', function (array $context) {
-            if (! $context['viewer'] instanceof Contact || ! Gate::allows('mark-final-accounts')) {
+            $viewer = $context['viewer'];
+            if (! $viewer instanceof Contact || Gate::forUser($viewer)->denies('mark-final-accounts')) {
                 return null;
             }
             $count = FinalAccount::current()->whereNull('done_on')->count();

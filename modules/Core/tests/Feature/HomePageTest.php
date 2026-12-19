@@ -32,7 +32,7 @@ it('greets by the time of day in Bend', function () {
     $this->actingAs($resident)->get('/')->assertSee('Good evening, Zebedee');
 });
 
-it('lists policy drafts waiting for a second person, not one\'s own', function () {
+it('lists policy drafts to review, not one\'s own', function () {
     $author = Contact::factory()->inGroup('finance-team')->create();
     $reviewer = Contact::factory()->inGroup('admin-team')->create();
     app(PolicyDrafts::class)->draft(
@@ -45,9 +45,9 @@ it('lists policy drafts waiting for a second person, not one\'s own', function (
 
     $this->actingAs($reviewer)->get('/')
         ->assertSee('For your groups and roles')
-        ->assertSee('Policy drafts waiting for a second person')
+        ->assertSee('Policy drafts to review')
         ->assertSeeHtml('href="/policies"');
-    $this->actingAs($author)->get('/')->assertDontSee('Policy drafts waiting for a second person');
+    $this->actingAs($author)->get('/')->assertDontSee('Policy drafts to review');
 });
 
 it('lists removal requests asked, and prepared by someone else', function () {

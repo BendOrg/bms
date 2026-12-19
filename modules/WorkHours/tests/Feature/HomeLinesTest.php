@@ -83,7 +83,7 @@ it('shows hours left of owed and the due date, matching My hours', function (str
         ->assertSeeInOrder(['House 1', 'total', '48 h', '36 h', $household.' h']);
 
     $this->actingAs($viewer)->get('/')->assertOk()
-        ->assertSeeHtmlInOrder(['My details', 'href="/work-hours"', 'Hours left this period', '18 h left of 24 h · due 30 June', 'House 1: '.$household.' h left of 48']);
+        ->assertSeeHtmlInOrder(['My details', 'href="/work-hours"', 'Hours left this period', '18 h left of 24 h · due 30 June', 'House 1: '.$household.' h left of 48 h']);
 })->with([
     'shared hours' => ['yes', '12'],
     'own hours' => ['no', '18'],
