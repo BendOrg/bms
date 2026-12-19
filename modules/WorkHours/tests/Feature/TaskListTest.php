@@ -551,3 +551,26 @@ it('asks why a task is declined in a pop-up that a Decline button opens, not in 
     expect(Str::before($row, '<dialog'))->not->toContain('name="note"')
         ->and(Str::after($row, '<dialog'))->toContain('name="note"');
 });
+
+it('adds a task through a pop-up that an Add a task button opens, and opens it again on a refused one', function () {
+    $group = Group::factory()->create();
+    $project = Project::factory()->create(['group_id' => $group->id, 'name' => 'Made-up orchard']);
+    [$neighbour] = tlResident();
+
+    $html = $this->actingAs($neighbour)->get('/work-hours/tasks')->assertOk()->getContent();
+
+    $dialog = "add-task-{$project->id}";
+    expect($html)->toContain("data-dialog-open=\"{$dialog}\"")
+        ->and($html)->toContain('Add a task to “Made-up orchard”');
+    // The task fields sit in the pop-up only.
+    $card = Str::between($html, "id=\"project-{$project->id}\"", '</dialog>');
+    expect(Str::before($card, '<dialog'))->not->toContain('name="scope"')
+        ->and(Str::after($card, '<dialog'))->toContain('name="scope"');
+
+    $this->followingRedirects()->from('/work-hours/tasks')
+        ->post("/work-hours/projects/{$project->id}/tasks", ['name' => '', 'scope' => 'Made-up typed scope', 'dialog' => $dialog])
+        ->assertOk()
+        ->assertSee("<dialog id=\"{$dialog}\" data-open-on-load", false)
+        ->assertSee('Give the task a name.')
+        ->assertSee('value="Made-up typed scope"', false);
+});

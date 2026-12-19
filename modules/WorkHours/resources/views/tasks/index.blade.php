@@ -51,12 +51,30 @@
             <x-card class="mb-4" padding="sm" id="project-{{ $project->id }}">
                 <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <x-card-title level="3" id="project-{{ $project->id }}-heading">{{ $project->name }}</x-card-title>
-                    @if ($managesGroup)
-                        <form method="POST" action="{{ route('wh.projects.complete', $project->id, false) }}">
-                            @csrf
-                            <x-button variant="secondary" size="sm">Complete the project</x-button>
-                        </form>
-                    @endif
+                    <div class="flex flex-wrap items-center gap-2">
+                        @if ($canAdd)
+                            {{-- A form each project would repeat sits behind a button, in a pop-up (#384). A refused task
+                                 opens its pop-up again, with what was typed and the error. --}}
+                            <x-dialog id="add-task-{{ $project->id }}" title="Add a task to “{{ $project->name }}”" trigger="Add a task" button>
+                                <form method="POST" action="{{ route('wh.projects.tasks.store', $project->id, false) }}" class="flex flex-col gap-3">
+                                    @csrf
+                                    <input type="hidden" name="dialog" value="add-task-{{ $project->id }}">
+                                    <x-field name="name" label="Task" required maxlength="160" full :returned="old('dialog') === 'add-task-'.$project->id" />
+                                    <x-field name="scope" label="Scope (optional)" maxlength="400" placeholder="For example: not the planted windbreak strip" full :returned="old('dialog') === 'add-task-'.$project->id" />
+                                    <x-form-actions>
+                                        <x-button size="sm">Add the task</x-button>
+                                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                    </x-form-actions>
+                                </form>
+                            </x-dialog>
+                        @endif
+                        @if ($managesGroup)
+                            <form method="POST" action="{{ route('wh.projects.complete', $project->id, false) }}">
+                                @csrf
+                                <x-button variant="secondary" size="sm">Complete the project</x-button>
+                            </form>
+                        @endif
+                    </div>
                 </div>
                 @if ($project->tasks->isEmpty())
                     <x-empty>No open tasks.</x-empty>
@@ -71,14 +89,6 @@
                             @endforeach
                         </tbody>
                     </x-table>
-                @endif
-                @if ($canAdd)
-                    <x-form-row as="form" method="POST" action="{{ route('wh.projects.tasks.store', $project->id, false) }}" class="mt-3">
-                        @csrf
-                        <x-field name="name" label="Add a task" required maxlength="160" :error="null" :old="false" />
-                        <x-field name="scope" label="Scope (optional)" maxlength="400" placeholder="For example: not the planted windbreak strip" wrapper="flex-1" full :error="null" :old="false" />
-                        <x-button variant="secondary">Add the task</x-button>
-                    </x-form-row>
                 @endif
             </x-card>
         @endforeach
