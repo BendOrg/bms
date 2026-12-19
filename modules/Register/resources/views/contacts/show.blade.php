@@ -160,6 +160,27 @@
         <x-collapsible-section tone="teal" id="carers">
         <x-slot:heading id="carers-heading">Carers and parents</x-slot:heading>
         <x-card tone="teal">
+        @unless ($contact->isOrganisation())
+            <div class="mb-3 flex flex-wrap gap-2">
+                <x-dialog id="add-carer" title="Add a carer or parent" trigger="Add a carer or parent" button>
+                    <form method="POST" action="{{ route('register.contacts.carers.store', $contact->id, false) }}" class="flex flex-col gap-3">
+                        @csrf
+                        <input type="hidden" name="dialog" value="add-carer">
+                        <x-field label="Carer or parent" type="select" name="carer_contact_id" required full :returned="old('dialog') === 'add-carer'">
+                            <option value="">Pick someone</option>
+                            @foreach ($carerChoices as $choice)
+                                <option value="{{ $choice->id }}" @selected(old('dialog') === 'add-carer' && (string) old('carer_contact_id') === (string) $choice->id)>{{ $choice->last_name }}, {{ $choice->first_name }}</option>
+                            @endforeach
+                        </x-field>
+                        <x-field label="From" type="date" name="from" required full :value="$today" :returned="old('dialog') === 'add-carer'" />
+                        <x-form-actions>
+                            <x-button size="sm">Add a carer or parent</x-button>
+                            <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                        </x-form-actions>
+                    </form>
+                </x-dialog>
+            </div>
+        @endunless
         @if ($carerLinks->isEmpty())
             <x-help>Nobody looks after them.</x-help>
         @else
@@ -207,20 +228,6 @@
         @endif
         @if ($contact->isOrganisation())
             <x-help class="mt-2">An organisation has no carers and looks after nobody.</x-help>
-        @else
-            <div class="mt-4 max-w-2xl border-t border-divider pt-4">
-                <x-form-row as="form" method="POST" action="{{ route('register.contacts.carers.store', $contact->id, false) }}">
-                    @csrf
-                    <x-field label="Carer or parent" type="select" name="carer_contact_id" required>
-                        <option value="">Pick someone</option>
-                        @foreach ($carerChoices as $choice)
-                            <option value="{{ $choice->id }}" @selected((string) old('carer_contact_id') === (string) $choice->id)>{{ $choice->last_name }}, {{ $choice->first_name }}</option>
-                        @endforeach
-                    </x-field>
-                    <x-field label="From" type="date" name="from" required :value="$today" />
-                    <x-button>Add a carer or parent</x-button>
-                </x-form-row>
-            </div>
         @endif
         </x-card>
         </x-collapsible-section>
@@ -234,12 +241,18 @@
                 @if ($withdrawNeedsAdmin)
                 <p class="text-sm">{{ $contact->name }} has a log-in, which withdrawing ends, so a system admin withdraws them.</p>
                 @else
-                <x-form-row as="form" method="POST" action="{{ route('register.contacts.withdraw', $contact->id, false) }}">
-                    @csrf
-                    @method('PATCH')
-                    <x-field label="Reason (the contact stays in the audit trail)" name="reason" personal-note required maxlength="200" :error="null" :old="false" />
-                    <x-button variant="danger">Withdraw this contact</x-button>
-                </x-form-row>
+                <x-dialog id="withdraw-contact" title="Withdraw {{ $contact->name }}" trigger="Withdraw" button>
+                    <form method="POST" action="{{ route('register.contacts.withdraw', $contact->id, false) }}" class="flex flex-col gap-3">
+                        @csrf
+                        @method('PATCH')
+                        <input type="hidden" name="dialog" value="withdraw-contact">
+                        <x-field label="Reason (the contact stays in the audit trail)" name="reason" personal-note required maxlength="200" full :error="null" :old="false" :returned="old('dialog') === 'withdraw-contact'" />
+                        <x-form-actions>
+                            <x-button variant="danger" size="sm">Withdraw this contact</x-button>
+                            <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                        </x-form-actions>
+                    </form>
+                </x-dialog>
                 @endif
             </x-card>
             </x-collapsible-section>

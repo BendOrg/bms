@@ -1,6 +1,7 @@
 <?php
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -486,4 +487,16 @@ it('counts in a household\'s summary only those living there today (#220)', func
 
     $this->get("/register/lots/{$lot->id}")->assertOk()
         ->assertSee('1 living here')->assertSee('nobody living here');
+});
+
+it('keeps the add a household form behind a button and opens it again when the label is refused', function () {
+    lotUser('admin-team');
+    $lot = Lot::factory()->create();
+    $page = "/register/lots/{$lot->id}";
+
+    $html = $this->get($page)->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="add-household"')
+        ->and(Str::before($html, '<dialog id="add-household"'))->not->toContain('name="label"');
+    $this->followingRedirects()->from($page)->post("/register/lots/{$lot->id}/households", ['label' => '', 'dialog' => 'add-household'])
+        ->assertOk()->assertSee('<dialog id="add-household" data-open-on-load', false);
 });

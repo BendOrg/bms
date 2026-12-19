@@ -16,10 +16,23 @@
         <x-help class="mt-3">{{ $lot->notes }}</x-help>
     @endif
     @can('edit-register')
-        <p class="mt-3 flex flex-wrap gap-2">
+        <div class="mt-3 flex flex-wrap gap-2">
             <x-button :href="route('register.lots.edit', $lot->id, false)" variant="secondary" size="sm">Edit the lot</x-button>
             <x-button :href="route('register.lots.owners.create', $lot->id, false)" variant="secondary" size="sm">Change the owner</x-button>
-        </p>
+            <x-dialog id="add-household" title="Add a household" trigger="Add a household" button>
+                <form method="POST" action="{{ route('register.lots.households.store', $lot->id, false) }}" class="flex flex-col gap-3">
+                    @csrf
+                    <input type="hidden" name="dialog" value="add-household">
+                    <x-field label="Label (such as 4a)" name="label" required maxlength="60" full :old="false" :returned="old('dialog') === 'add-household'" />
+                    <input type="hidden" name="pays_electricity" value="0">
+                    <x-checkbox name="pays_electricity" value="1" checked class="text-sm">Pays electricity</x-checkbox>
+                    <x-form-actions>
+                        <x-button size="sm">Add</x-button>
+                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                    </x-form-actions>
+                </form>
+            </x-dialog>
+        </div>
     @endcan
     @if ($ownerControls && $households->isNotEmpty())
         <p class="mt-3 flex flex-wrap gap-2">
@@ -53,19 +66,4 @@
         </x-card>
         </x-collapsible-section>
     @endforeach
-
-    @can('edit-register')
-        <x-collapsible-section tone="amber" id="add-household">
-        <x-slot:heading>Add a household</x-slot:heading>
-        <x-card tone="amber" class="max-w-2xl">
-            <x-form-row as="form" method="POST" action="{{ route('register.lots.households.store', $lot->id, false) }}">
-                @csrf
-                <x-field label="Label (such as 4a)" name="label" required maxlength="60" :old="false" />
-                <input type="hidden" name="pays_electricity" value="0">
-                <x-checkbox name="pays_electricity" value="1" checked class="text-sm">Pays electricity</x-checkbox>
-                <x-button>Add</x-button>
-            </x-form-row>
-        </x-card>
-        </x-collapsible-section>
-    @endcan
 @endsection

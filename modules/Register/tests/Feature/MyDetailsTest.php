@@ -299,3 +299,16 @@ it('ends an "other" stay with no final account, as moving out does (ruling K)', 
     expect($stay->fresh()->moved_out->toDateString())->toBe(mdStayToday())
         ->and(FinalAccount::count())->toBe(0);
 });
+
+it('keeps the stay and removal forms behind buttons and opens the stay form again when a stay is refused', function () {
+    PolicyFixture::set('bms-application', ['register.stay_max_months' => '6', 'register.declared_stays_count' => 'at_once'], '2016-07-01');
+    [$user] = mdMyResident(person: ['details_confirmed_at' => now()]);
+    $this->actingAs($user);
+    $outside = fn (string $html): string => preg_replace('#<dialog.*?</dialog>#s', '', $html);
+
+    $html = $this->get('/me')->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="record-stay"')->toContain('data-dialog-open="ask-removal"')
+        ->and($outside($html))->not->toContain('name="household_id"')->not->toContain('name="expected_until"');
+    $this->followingRedirects()->from('/me')->post('/me/stays', ['household_id' => '', 'dialog' => 'record-stay'])
+        ->assertOk()->assertSee('<dialog id="record-stay" data-open-on-load', false);
+});

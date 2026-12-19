@@ -85,6 +85,33 @@
 
         <x-card tone="amber">
             <x-section-heading tone="orange">{{ $isSelf ? 'Where you live' : 'Where '.$person->name.' lives' }}</x-section-heading>
+            @if ($recordsStays)
+                <div class="mt-3 flex flex-wrap gap-2">
+                    <x-dialog id="record-stay" title="Staying at another house for a while?" trigger="Record a stay" button>
+                        <form method="POST" action="{{ route('register.me.stays.store', [], false) }}" class="flex flex-col gap-3">
+                            @csrf
+                            <input type="hidden" name="dialog" value="record-stay">
+                            <x-help>As a visitor, a house-sitter or something else. Your own home is not changed here. Whoever keeps the register sees each stay recorded here. To see that lot's page, ask its owner or whoever keeps the register to record your stay.</x-help>
+                            <x-field type="select" label="Which house?" name="household_id" required full :returned="old('dialog') === 'record-stay'">
+                                <option value="">Choose a house</option>
+                                @foreach ($stayHouseholds as $household)
+                                    <option value="{{ $household->id }}" @selected(old('dialog') === 'record-stay' && (int) old('household_id') === $household->id)>Lot {{ $household->lot->lot_no }}, {{ $household->label }}</option>
+                                @endforeach
+                            </x-field>
+                            <x-field type="select" label="How are you staying?" name="role" required full :returned="old('dialog') === 'record-stay'">
+                                @foreach ($stayRoles as $role => $roleLabel)
+                                    <option value="{{ $role }}" @selected((old('dialog') === 'record-stay' ? old('role') : 'house_sitter') === $role)>{{ $roleLabel }}</option>
+                                @endforeach
+                            </x-field>
+                            <x-field type="date" label="Until about" name="expected_until" required full :returned="old('dialog') === 'record-stay'" />
+                            <x-form-actions>
+                                <x-button size="sm">Record my stay</x-button>
+                                <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                            </x-form-actions>
+                        </form>
+                    </x-dialog>
+                </div>
+            @endif
             <ul class="my-3 flex flex-col gap-2">
                 @forelse ($homes as $home)
                     <li>
@@ -109,28 +136,6 @@
                 <x-help class="mb-3">If this is not right, ask whoever keeps the register, in person or by email. They change where {{ $person->first_name }} lives.</x-help>
             @endif
 
-            @if ($recordsStays)
-                <details data-print-closed class="mt-4 print:hidden" @if ($errors->has('household_id') || $errors->has('role') || $errors->has('expected_until')) open @endif>
-                    <summary class="w-fit cursor-pointer rounded-lg border border-link px-2 py-1 text-sm text-link">Staying at another house for a while?</summary>
-                    <form method="POST" action="{{ route('register.me.stays.store', [], false) }}" class="mt-2 flex flex-col gap-2">
-                        @csrf
-                        <x-help>As a visitor, a house-sitter or something else. Your own home is not changed here. Whoever keeps the register sees each stay recorded here. To see that lot's page, ask its owner or whoever keeps the register to record your stay.</x-help>
-                        <x-field type="select" label="Which house?" name="household_id" required full>
-                            <option value="">Choose a house</option>
-                            @foreach ($stayHouseholds as $household)
-                                <option value="{{ $household->id }}" @selected((int) old('household_id') === $household->id)>Lot {{ $household->lot->lot_no }}, {{ $household->label }}</option>
-                            @endforeach
-                        </x-field>
-                        <x-field type="select" label="How are you staying?" name="role" required full>
-                            @foreach ($stayRoles as $role => $roleLabel)
-                                <option value="{{ $role }}" @selected(old('role', 'house_sitter') === $role)>{{ $roleLabel }}</option>
-                            @endforeach
-                        </x-field>
-                        <x-field type="date" label="Until about" name="expected_until" required full />
-                        <div><x-button>Record my stay</x-button></div>
-                    </form>
-                </details>
-            @endif
         </x-card>
     </div>
 
@@ -147,19 +152,35 @@
                 @if ($removalRequest)
                     <p>{{ $isSelf ? 'Your' : 'The' }} request is number {{ $removalRequest->id }}. @if ($removalRequest->status === 'waiting') It is confirmed; the rest is wiped when the bills are settled and the roll keeping period has passed. @else An officer will deal with it. @endif</p>
                     @if ($mayWithdrawRemoval && in_array($removalRequest->status, ['asked', 'prepared'], true))
-                        <x-form-row as="form" tight method="POST" action="{{ route('core.removals.withdraw', $removalRequest->id, false) }}">
-                            @csrf
-                            <x-field name="reason" personal-note label="Changed your mind? Say why" required maxlength="200" :old="false" />
-                            <x-button variant="secondary">Withdraw the request</x-button>
-                        </x-form-row>
+                        <div>
+                            <x-dialog id="withdraw-removal-request" title="Withdraw the request" trigger="Withdraw the request" button>
+                                <form method="POST" action="{{ route('core.removals.withdraw', $removalRequest->id, false) }}" class="flex flex-col gap-3">
+                                    @csrf
+                                    <input type="hidden" name="dialog" value="withdraw-removal-request">
+                                    <x-field name="reason" personal-note label="Changed your mind? Say why" required maxlength="200" full :old="false" :returned="old('dialog') === 'withdraw-removal-request'" />
+                                    <x-form-actions>
+                                        <x-button variant="danger" size="sm">Withdraw the request</x-button>
+                                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                    </x-form-actions>
+                                </form>
+                            </x-dialog>
+                        </div>
                     @endif
                 @else
                     <p>If you ask, two officers of Bend check that nothing stops it and carry it out. Your log-in, phones and notes go at once. Your name, email, address and address for service go when every bill is settled, and once Bend has no duty to keep your roll data. Bend must keep the roll data (who lived and owned here, and when) for some years after you leave the NA Roll. Bills come first: anything you owe is settled before your data goes. It cannot be undone.</p>
-                    <x-form-row as="form" method="POST" action="{{ $isSelf ? route('core.removals.ask-self', [], false) : route('core.removals.ask-for', $person->id, false) }}">
-                        @csrf
-                        <x-checkbox required>I understand, and I want {{ $isSelf ? 'my' : $person->first_name."'s" }} data removed.</x-checkbox>
-                        <x-button variant="danger">Ask Bend to remove {{ $isSelf ? 'my' : $person->first_name."'s" }} data</x-button>
-                    </x-form-row>
+                    <div>
+                        <x-dialog id="ask-removal" title="Ask Bend to remove {{ $isSelf ? 'my' : 'their' }} data" trigger="Ask for removal" button>
+                            <form method="POST" action="{{ $isSelf ? route('core.removals.ask-self', [], false) : route('core.removals.ask-for', $person->id, false) }}" class="flex flex-col gap-3">
+                                @csrf
+                                <input type="hidden" name="dialog" value="ask-removal">
+                                <x-checkbox required>I understand, and I want {{ $isSelf ? 'my' : $person->first_name."'s" }} data removed.</x-checkbox>
+                                <x-form-actions>
+                                    <x-button variant="danger" size="sm">Ask Bend to remove {{ $isSelf ? 'my' : $person->first_name."'s" }} data</x-button>
+                                    <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                </x-form-actions>
+                            </form>
+                        </x-dialog>
+                    </div>
                 @endif
             </div>
         </x-card>

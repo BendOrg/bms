@@ -961,3 +961,22 @@ it('shows where a person lives and the lots they own in one Lives at card (#392)
         ->and($card)->toContain('Lot 7, House 7')->toContain('living here')
         ->toContain('Lot 12')->toContain('Owns the lot');
 });
+
+it('keeps the contact page forms behind buttons and opens one again when a save is refused', function () {
+    $admin = Contact::factory()->systemAdmin()->create();
+    $person = Contact::factory()->inGroup('residents')->create();
+    $page = "/contacts/{$person->id}";
+    $outside = fn (string $html): string => preg_replace('#<dialog.*?</dialog>#s', '', $html);
+
+    $html = $this->actingAs($admin)->get($page)->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="add-carer"')->toContain("data-dialog-open=\"switch-off-{$person->id}\"")->toContain('data-dialog-open="withdraw-contact"')
+        ->and($outside($html))->not->toContain('name="carer_contact_id"')->not->toContain('name="reason"');
+    $this->followingRedirects()->from($page)->post("/contacts/{$person->id}/carers", ['carer_contact_id' => '', 'dialog' => 'add-carer'])
+        ->assertOk()->assertSee('<dialog id="add-carer" data-open-on-load', false);
+    $this->followingRedirects()->from($page)->patch("/contacts/{$person->id}/withdraw", ['reason' => '', 'dialog' => 'withdraw-contact'])
+        ->assertOk()->assertSee('<dialog id="withdraw-contact" data-open-on-load', false);
+
+    $nobody = Contact::factory()->inNoGroup()->create(['login' => LoginKind::None]);
+    $html = $this->get("/contacts/{$nobody->id}")->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="give-login"')->and($outside($html))->not->toContain('name="groups[]"');
+});
