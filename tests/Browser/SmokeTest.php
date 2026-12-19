@@ -36,10 +36,10 @@ it('opens the log-in page without accessibility problems', function () {
 });
 
 it('opens the home page without accessibility problems', function () {
-    smokeLogIn('residents');
+    smokeLogIn('admin-team');
 
     visit('/')
-        ->assertSee('Welcome to Bend BMS')
+        ->assertSee('My details')
         ->assertNoJavaScriptErrors()
         ->assertNoAccessibilityIssues(3);
 });
