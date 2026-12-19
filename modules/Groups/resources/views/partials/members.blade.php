@@ -62,6 +62,29 @@
                         {{-- A role holder's membership is ended by whoever manages roles, which ends the roles with it; one
                              with a last day has ended already. One entered by mistake is withdrawn, once its roles are. --}}
                         <td>
+                        <div class="flex flex-wrap items-center gap-2">
+                        @if ($canManageRoles && ! $group->isCommittee())
+                            {{-- Convenor is the one role of a focus group or team: given and ended here (#386). --}}
+                            @forelse ($held->where('contact_id', $membership->contact_id) as $role)
+                                @include('groups::partials.end-role', ['role' => $role])
+                            @empty
+                                @if ($membership->until_date === null)
+                                    <x-dialog id="make-convenor-{{ $membership->id }}" title="Make {{ $membership->contact->name }} convenor of {{ $group->label() }}" trigger="Make convenor" button>
+                                        <form method="POST" action="{{ route('groups.roles.store', $group->id, false) }}" class="flex flex-col gap-3">
+                                            @csrf
+                                            <input type="hidden" name="dialog" value="make-convenor-{{ $membership->id }}">
+                                            <input type="hidden" name="contact_id" value="{{ $membership->contact_id }}">
+                                            <input type="hidden" name="role" value="convenor">
+                                            <x-field type="date" name="from" optional label="Convenor from" help="Today if blank" full :returned="old('dialog') === 'make-convenor-'.$membership->id" />
+                                            <x-form-actions>
+                                                <x-button size="sm">Make convenor</x-button>
+                                                <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                            </x-form-actions>
+                                        </form>
+                                    </x-dialog>
+                                @endif
+                            @endforelse
+                        @endif
                         @if ($membership->until_date === null)
                             @if ($canManageRoles || $held->where('contact_id', $membership->contact_id)->isEmpty())
                                 <x-dialog id="end-membership-{{ $membership->id }}" title="End {{ $membership->contact->name }}'s membership" trigger="End membership" button>
@@ -82,6 +105,7 @@
                         @if ($held->where('contact_id', $membership->contact_id)->isEmpty())
                             @include('groups::partials.withdraw', ['action' => route('groups.memberships.withdraw', $membership->id, false), 'what' => 'the membership of '.$membership->contact->name])
                         @endif
+                        </div>
                         </td>
                     @endif
                 </tr>

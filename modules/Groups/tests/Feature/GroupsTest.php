@@ -176,3 +176,29 @@ it('lets the Finance Team and a system admin manage groups', function () {
     $this->actingAs(grOfficer('finance-team'))->get('/groups')->assertOk();
     $this->actingAs(Contact::factory()->systemAdmin()->create(['details_confirmed_at' => now()]))->get('/groups')->assertOk();
 });
+
+it('makes a member convenor with a button in the member list, and names the convenors to everyone in one line', function () {
+    $group = Group::factory()->create(['name' => 'Garden']);
+    $mia = GroupsFixture::member($group, Contact::factory()->create(['first_name' => 'Mia', 'last_name' => 'Member']));
+    $membership = GroupMembership::query()->where('contact_id', $mia->id)->sole();
+    $page = "/groups/{$group->id}";
+    $this->actingAs(grOfficer());
+
+    $html = $this->get($page)->assertOk()->assertSee('Nobody convenes this group.')->getContent();
+    expect($html)->toContain("data-dialog-open=\"make-convenor-{$membership->id}\"")
+        ->and($html)->not->toContain('Give a role to')
+        ->and($html)->not->toContain('Give the role');
+
+    $this->followingRedirects()->from($page)
+        ->post("/groups/{$group->id}/roles", ['contact_id' => $mia->id, 'role' => 'convenor', 'from' => 'not a day', 'dialog' => "make-convenor-{$membership->id}"])
+        ->assertOk()->assertSee("<dialog id=\"make-convenor-{$membership->id}\" data-open-on-load", false);
+
+    $this->post("/groups/{$group->id}/roles", ['contact_id' => $mia->id, 'role' => 'convenor'])->assertSessionHasNoErrors();
+    $role = GroupRole::query()->where('group_id', $group->id)->sole();
+    $html = $this->get($page)->assertOk()->assertSee('Convened by Mia Member')->getContent();
+    expect($html)->toContain("data-dialog-open=\"end-role-{$role->id}\"")
+        ->and($html)->not->toContain("data-dialog-open=\"make-convenor-{$membership->id}\"");
+
+    // A resident outside the group sees who convenes it, though not its members.
+    $this->actingAs(GroupsFixture::resident())->get($page)->assertOk()->assertSee('Convened by Mia Member')->assertDontSee('make-convenor-', false);
+});

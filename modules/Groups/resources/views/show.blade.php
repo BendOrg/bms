@@ -5,13 +5,23 @@
     <x-page-heading>{{ $group->label() }}</x-page-heading>
     <x-help class="mb-4">{{ $group->kindLabel() }}</x-help>
 
-    <x-card class="mb-6 max-w-3xl">
-        @if ($group->isCommittee())
+    @if ($group->isCommittee())
+        <x-card class="mb-6 max-w-3xl">
             <x-section-heading id="seats-heading">Officer seats</x-section-heading>
             @include('groups::partials.seats', ['seats' => $seats, 'canManageRoles' => $canManageRoles])
-        @endif
-        @include('groups::partials.roles', ['group' => $group, 'others' => $others, 'canManageRoles' => $canManageRoles, 'roleChoices' => $roleChoices, 'people' => $people, 'organisations' => $organisations, 'representable' => $representable])
-    </x-card>
+            @include('groups::partials.roles', ['group' => $group, 'others' => $others, 'canManageRoles' => $canManageRoles, 'roleChoices' => $roleChoices, 'people' => $people, 'organisations' => $organisations, 'representable' => $representable])
+        </x-card>
+    @else
+        {{-- A focus group or team has one role, convenor: everyone reads who holds it here, and whoever gives roles
+             makes a member convenor in the member list below (#386). --}}
+        <p class="mb-6 max-w-3xl">
+            @if ($others->isEmpty())
+                Nobody convenes this group.
+            @else
+                Convened by {{ $others->map(fn ($role) => $role->contact->name.($role->until_date !== null ? ' (until '.$role->until_date->format('j M Y').')' : ''))->join(', ', ' and ') }}.
+            @endif
+        </p>
+    @endif
 
     @if ($canSeeMembers)
         <x-card class="mb-6 max-w-3xl">
