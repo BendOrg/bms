@@ -432,3 +432,22 @@ it('keeps the withdraw and mark entered forms of a sheet behind buttons', functi
     $this->followingRedirects()->from($page)->post($page.'/withdraw', ['reason' => '', 'dialog' => 'withdraw-sheet'])
         ->assertOk()->assertSee('<dialog id="withdraw-sheet" data-open-on-load', false);
 });
+
+it('enters a line through a pop-up at the top of the lines, and reopens it with what was typed when refused (#393)', function () {
+    [, $person] = psNeighbour();
+    $treasurer = psStaff();
+    $sheet = psLogged($treasurer, $person);
+    $page = '/work-hours/paper/'.$sheet->id;
+
+    $html = $this->actingAs($treasurer)->get($page)->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="enter-line"')
+        ->and(Str::before($html, '<dialog id="enter-line"'))->not->toContain('name="work_date"')
+        ->and(strpos($html, 'data-dialog-open="enter-line"'))->toBeGreaterThan(strpos($html, 'id="lines-heading"'));
+
+    // No task picked: refused, the pop-up opens again with the hours still in it.
+    $this->followingRedirects()->from($page)
+        ->post($page.'/lines', ['work_date' => '2027-01-08', 'hours' => '2.5', 'dialog' => 'enter-line'])
+        ->assertOk()
+        ->assertSee('<dialog id="enter-line" data-open-on-load', false)
+        ->assertSee('value="2.5"', false);
+});

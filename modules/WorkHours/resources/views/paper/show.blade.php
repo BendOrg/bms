@@ -60,71 +60,75 @@
         @endif
     </x-card>
 
+    <x-section-heading id="lines-heading">Lines on this sheet</x-section-heading>
+    {{-- Entering a line is a button at the top of the lines, its form in a pop-up (#393). A refused line, or one
+         that may be a double, opens the pop-up again with what was typed. --}}
     @if ($sheet->status === 'to_enter' && $sheet->withdrawn_at === null)
-        <x-section-heading>Enter a line</x-section-heading>
-        <x-help class="mb-2 max-w-3xl">One line per day and task, as written on the sheet. Dates from @dateLong($earliest) to @dateLong($received) (the day it was handed in) can be entered, and at most {{ $maxHours }} hours for one day. The task codes on the printed sheet are shown before each task.</x-help>
-        <x-card tone="leaf">
-            <form method="POST" action="{{ route('wh.paper.lines.store', $sheet->id, false) }}" data-submit-once class="flex flex-col gap-4">
-                @csrf
-                <x-form-row>
-                    <x-field type="date" name="work_date" label="Date" required min="{{ $earliest->toDateString() }}" max="{{ $received->toDateString() }}" />
-                    <x-field type="number" name="hours" label="Hours" required min="0.01" max="{{ $maxHours }}" step="0.01" />
-                    <x-field type="select" name="task_id" label="Task" required wrapper="min-w-0 flex-1" full class="min-w-0 max-w-full">
-                        <option value="">Pick a task</option>
-                        @foreach ($groups->reject(fn ($shown) => $shown->isCommittee()) as $group)
-                            @if ($projects->get($group->id, collect())->contains(fn ($project) => $project->tasks->isNotEmpty()))
-                                <optgroup label="{{ $group->label() }}">
-                                    @foreach ($projects->get($group->id, collect()) as $project)
-                                        @foreach ($project->tasks as $task)
-                                            <option value="{{ $task->id }}" @selected((string) old('task_id') === (string) $task->id)>T{{ $task->id }} {{ $group->label() }} › {{ $project->name }} › {{ $task->name }}</option>
-                                        @endforeach
-                                    @endforeach
-                                </optgroup>
-                            @endif
-                        @endforeach
-                        <option value="new" @selected(old('task_id') === 'new')>Something not on the list</option>
-                    </x-field>
-                </x-form-row>
-
-                <x-fieldset legend="Something not on the list" :stack="false">
-                    <x-help class="mb-2">Only when you picked "Something not on the list": choose the group's project and name the task. It is listed at once and the group's convenors are told.</x-help>
+        <div class="mb-3">
+            <x-dialog id="enter-line" title="Enter a line from sheet {{ $sheet->ref }}" trigger="Enter a line" button>
+                <x-help class="mb-2">One line per day and task, as written on the sheet. Dates from @dateLong($earliest) to @dateLong($received) (the day it was handed in) can be entered, and at most {{ $maxHours }} hours for one day. The task codes on the printed sheet are shown before each task.</x-help>
+                <form method="POST" action="{{ route('wh.paper.lines.store', $sheet->id, false) }}" data-submit-once class="flex flex-col gap-4">
+                    @csrf
+                    <input type="hidden" name="dialog" value="enter-line">
                     <x-form-row>
-                        <x-field type="select" name="project_id" label="Project" needed="for a new task" wrapper="min-w-0" class="min-w-0 max-w-full">
-                            <option value="">Pick a project</option>
+                        <x-field type="date" name="work_date" label="Date" required min="{{ $earliest->toDateString() }}" max="{{ $received->toDateString() }}" :returned="old('dialog') === 'enter-line'" />
+                        <x-field type="number" name="hours" label="Hours" required min="0.01" max="{{ $maxHours }}" step="0.01" :returned="old('dialog') === 'enter-line'" />
+                        <x-field type="select" name="task_id" label="Task" required wrapper="min-w-0 flex-1" full class="min-w-0 max-w-full" :returned="old('dialog') === 'enter-line'">
+                            <option value="">Pick a task</option>
                             @foreach ($groups->reject(fn ($shown) => $shown->isCommittee()) as $group)
-                                <optgroup label="{{ $group->label() }}">
-                                    @foreach ($projects->get($group->id, collect()) as $project)
-                                        <option value="{{ $project->id }}" @selected((string) old('project_id') === (string) $project->id)>{{ $project->name }}</option>
-                                    @endforeach
-                                </optgroup>
+                                @if ($projects->get($group->id, collect())->contains(fn ($project) => $project->tasks->isNotEmpty()))
+                                    <optgroup label="{{ $group->label() }}">
+                                        @foreach ($projects->get($group->id, collect()) as $project)
+                                            @foreach ($project->tasks as $task)
+                                                <option value="{{ $task->id }}" @selected(old('dialog') === 'enter-line' && (string) old('task_id') === (string) $task->id)>T{{ $task->id }} {{ $group->label() }} › {{ $project->name }} › {{ $task->name }}</option>
+                                            @endforeach
+                                        @endforeach
+                                    </optgroup>
+                                @endif
+                            @endforeach
+                            <option value="new" @selected(old('dialog') === 'enter-line' && old('task_id') === 'new')>Something not on the list</option>
+                        </x-field>
+                    </x-form-row>
+
+                    <x-fieldset legend="Something not on the list" :stack="false">
+                        <x-help class="mb-2">Only when you picked "Something not on the list": choose the group's project and name the task. It is listed at once and the group's convenors are told.</x-help>
+                        <x-form-row>
+                            <x-field type="select" name="project_id" label="Project" needed="for a new task" wrapper="min-w-0" class="min-w-0 max-w-full" :returned="old('dialog') === 'enter-line'">
+                                <option value="">Pick a project</option>
+                                @foreach ($groups->reject(fn ($shown) => $shown->isCommittee()) as $group)
+                                    <optgroup label="{{ $group->label() }}">
+                                        @foreach ($projects->get($group->id, collect()) as $project)
+                                            <option value="{{ $project->id }}" @selected(old('dialog') === 'enter-line' && (string) old('project_id') === (string) $project->id)>{{ $project->name }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endforeach
+                            </x-field>
+                            <x-field name="new_task_name" label="New task" needed="for a new task" maxlength="160" :returned="old('dialog') === 'enter-line'" />
+                            <x-field name="new_task_scope" label="Scope (optional)" maxlength="400" wrapper="flex-1" full :returned="old('dialog') === 'enter-line'" />
+                        </x-form-row>
+                    </x-fieldset>
+
+                        <x-field name="note" personal-note label="Note (optional)" maxlength="255" wrapper="flex-1" full :returned="old('dialog') === 'enter-line'" />
+                        <x-field type="select" name="credit_contact_id" label="These hours count for someone else" wrapper="min-w-0" class="min-w-0 max-w-full" :returned="old('dialog') === 'enter-line'">
+                            <option value="">No, they count for {{ $sheet->contact?->name }}</option>
+                            @foreach ($people as $other)
+                                @continue($other->id === $sheet->contact_id)
+                                <option value="{{ $other->id }}" @selected(old('dialog') === 'enter-line' && (string) old('credit_contact_id') === (string) $other->id)>{{ $other->name }}</option>
                             @endforeach
                         </x-field>
-                        <x-field name="new_task_name" label="New task" needed="for a new task" maxlength="160" />
-                        <x-field name="new_task_scope" label="Scope (optional)" maxlength="400" wrapper="flex-1" full />
-                    </x-form-row>
-                </x-fieldset>
 
-                <x-form-row>
-                    <x-field name="note" personal-note label="Note (optional)" maxlength="255" wrapper="flex-1" full />
-                    <x-field type="select" name="credit_contact_id" label="These hours count for someone else" wrapper="min-w-0" class="min-w-0 max-w-full">
-                        <option value="">No, they count for {{ $sheet->contact?->name }}</option>
-                        @foreach ($people as $other)
-                            @continue($other->id === $sheet->contact_id)
-                            <option value="{{ $other->id }}" @selected((string) old('credit_contact_id') === (string) $other->id)>{{ $other->name }}</option>
-                        @endforeach
-                    </x-field>
-                </x-form-row>
+                    @if ($errors->has('doubles') && ! $errors->has('hours'))
+                        <x-checkbox name="not_a_double" value="1" class="text-sm font-semibold">These are not doubles</x-checkbox>
+                    @endif
 
-                @if ($errors->has('doubles') && ! $errors->has('hours'))
-                    <x-checkbox name="not_a_double" value="1" class="text-sm font-semibold">These are not doubles</x-checkbox>
-                @endif
-
-                <div><x-button>Enter the line</x-button></div>
-            </form>
-        </x-card>
+                    <x-form-actions>
+                        <x-button size="sm">Enter the line</x-button>
+                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                    </x-form-actions>
+                </form>
+            </x-dialog>
+        </div>
     @endif
-
-    <x-section-heading id="lines-heading">Lines on this sheet</x-section-heading>
     @if ($entries->isEmpty())
         <x-empty>No lines entered yet.</x-empty>
     @else
