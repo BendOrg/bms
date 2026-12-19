@@ -3,6 +3,7 @@
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
@@ -300,4 +301,33 @@ it('lists the policies with the same number of queries however many versions the
     PolicyFixture::draft('bms-application', ['core.leaving_user_months' => '7'], '2031-01-01');
 
     expect($count())->toBe($few);
+});
+
+it('keeps the policy forms behind buttons and opens one again when a save is refused', function () {
+    $this->actingAs(policy_user('finance-team'));
+    $outside = fn (string $html): string => preg_replace('#<dialog.*?</dialog>#s', '', $html);
+
+    $html = $this->get('/policies')->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="new-policy"')->and($outside($html))->not->toContain('name="signed_by"');
+    $this->followingRedirects()->from('/policies')->post('/policies', ['title' => '', 'dialog' => 'new-policy'])
+        ->assertOk()->assertSee('<dialog id="new-policy" data-open-on-load', false);
+
+    $page = '/policies/bms-application';
+    $html = $this->get($page)->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="edit-policy"')->and(Str::between($html, '<dialog id="edit-policy"', '</dialog>'))->toContain('name="title"');
+    $this->followingRedirects()->from($page)->patch($page, ['title' => '', 'dialog' => 'edit-policy'])
+        ->assertOk()->assertSee('<dialog id="edit-policy" data-open-on-load', false);
+
+    $this->post('/policies/bms-application/drafts', policy_draft_post());
+    $page = '/policies/bms-application/versions/1';
+    $html = $this->get($page)->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="withdraw-version"')->and($outside($html))->not->toContain('name="reason"');
+    $this->followingRedirects()->from($page)->post($page.'/withdraw', ['reason' => '', 'dialog' => 'withdraw-version'])
+        ->assertOk()->assertSee('<dialog id="withdraw-version" data-open-on-load', false);
+
+    $this->actingAs(policy_user('admin-team'));
+    $html = $this->get($page)->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="reject-version"')->and($outside($html))->not->toContain('name="reason"');
+    $this->followingRedirects()->from($page)->post($page.'/reject', ['reason' => '', 'dialog' => 'reject-version'])
+        ->assertOk()->assertSee('<dialog id="reject-version" data-open-on-load', false);
 });

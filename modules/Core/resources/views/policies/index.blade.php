@@ -4,6 +4,29 @@
     <x-page-heading>Policies</x-page-heading>
     <x-help class="mb-6">Each policy is a numbered set of versions. A new version is entered as a draft, reviewed by someone else, and takes effect on its date. Nothing is edited or deleted: a wrong version is withdrawn with a reason.</x-help>
 
+    @can('draft-policies')
+        <div class="mb-4 flex flex-wrap gap-2">
+            <x-dialog id="new-policy" title="New policy" trigger="New policy" button>
+                <form method="POST" action="{{ route('core.policies.store', [], false) }}" class="flex flex-col gap-3">
+                    @csrf
+                    <input type="hidden" name="dialog" value="new-policy">
+                    <x-help>For a policy that is a document, such as the pet policy. Give it a title and say who signs it; its first version is entered as a draft with the file.</x-help>
+                    <x-field name="title" label="Title" required maxlength="80" full value="" :returned="old('dialog') === 'new-policy'" />
+                    <x-field name="description" type="textarea" label="Description" optional maxlength="1000" rows="3" full :returned="old('dialog') === 'new-policy'" />
+                    <x-field name="signed_by" type="select" label="Who signs it" required full :returned="old('dialog') === 'new-policy'">
+                        @foreach ($signedByChoices as $value => $label)
+                            <option value="{{ $value }}" @selected(old('dialog') === 'new-policy' && old('signed_by') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </x-field>
+                    <x-form-actions>
+                        <x-button size="sm">Create policy</x-button>
+                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                    </x-form-actions>
+                </form>
+            </x-dialog>
+        </div>
+    @endcan
+
     <div class="mb-8 flex flex-col gap-4">
         @foreach ($rows as $row)
             @php($policy = $row['policy'])
@@ -35,24 +58,4 @@
             </x-card>
         @endforeach
     </div>
-
-    @can('draft-policies')
-        @php($failed = $errors->any() && old('form') === 'new-policy')
-        <x-collapsible-section tone="amber" id="new-policy" :open="$failed">
-            <x-slot:heading>New policy</x-slot:heading>
-            <x-help class="mb-3">For a policy that is a document, such as the pet policy. Give it a title and say who signs it; its first version is entered as a draft with the file.</x-help>
-            <form method="POST" action="{{ route('core.policies.store', [], false) }}" @if ($failed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
-                @csrf
-                <input type="hidden" name="form" value="new-policy">
-                <x-field name="title" label="Title" required maxlength="80" full value="" :returned="$failed" />
-                <x-field name="description" type="textarea" label="Description" optional maxlength="1000" rows="3" full :returned="$failed" />
-                <x-field name="signed_by" type="select" label="Who signs it" required :returned="$failed">
-                    @foreach ($signedByChoices as $value => $label)
-                        <option value="{{ $value }}" @selected($failed && old('signed_by') === $value)>{{ $label }}</option>
-                    @endforeach
-                </x-field>
-                <div><x-button>Create policy</x-button></div>
-            </form>
-        </x-collapsible-section>
-    @endcan
 @endsection

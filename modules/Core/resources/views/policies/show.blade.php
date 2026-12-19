@@ -15,27 +15,31 @@
         @endif
     </p>
 
+    @can('draft-policies')
+        <div class="mb-3 flex flex-wrap gap-2 print:hidden">
+            <x-dialog id="edit-policy" title="Edit the policy" trigger="Edit" button>
+                <form method="POST" action="{{ route('core.policies.update', $policy->key, false) }}" class="flex flex-col gap-3">
+                    @csrf @method('PATCH')
+                    <input type="hidden" name="dialog" value="edit-policy">
+                    <x-field name="title" label="Title" required maxlength="80" full :value="$policy->title" :returned="old('dialog') === 'edit-policy'" />
+                    <x-field name="description" type="textarea" label="Description" optional maxlength="1000" rows="3" full :value="$policy->description" :returned="old('dialog') === 'edit-policy'" />
+                    <x-field name="signed_by" type="select" label="Who signs it" required full :returned="old('dialog') === 'edit-policy'">
+                        @foreach ($signedByChoices as $value => $label)
+                            <option value="{{ $value }}" @selected((old('dialog') === 'edit-policy' ? old('signed_by') : $policy->signed_by) === $value)>{{ $label }}</option>
+                        @endforeach
+                    </x-field>
+                    <x-form-actions>
+                        <x-button size="sm">Save</x-button>
+                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                    </x-form-actions>
+                </form>
+            </x-dialog>
+        </div>
+    @endcan
+
     <p class="mt-4 mb-3 text-sm print:hidden"><x-link data-sections-toggle>Open all</x-link></p>
 
     @can('draft-policies')
-        @php($editFailed = $errors->any() && old('form') === 'edit')
-        <x-collapsible-section tone="teal" id="edit-policy" :open="$editFailed">
-            <x-slot:heading>Edit</x-slot:heading>
-            <form method="POST" action="{{ route('core.policies.update', $policy->key, false) }}" @if ($editFailed) data-return-here @endif class="flex max-w-xl flex-col gap-3">
-                @csrf @method('PATCH')
-                <input type="hidden" name="form" value="edit">
-                <x-field name="title" label="Title" required maxlength="80" full :value="$policy->title" :returned="$editFailed" />
-                <x-field name="description" type="textarea" label="Description" optional maxlength="1000" rows="3" full :value="$policy->description" :returned="$editFailed" />
-                @php($signedNow = $editFailed ? old('signed_by') : $policy->signed_by)
-                    <x-field name="signed_by" type="select" label="Who signs it" required :returned="$editFailed">
-                        @foreach ($signedByChoices as $value => $label)
-                            <option value="{{ $value }}" @selected($signedNow === $value)>{{ $label }}</option>
-                        @endforeach
-                    </x-field>
-                <div><x-button>Save</x-button></div>
-            </form>
-        </x-collapsible-section>
-
         @php($draftFailed = $errors->any() && old('form') === 'draft')
         <x-collapsible-section tone="orange" id="new-draft" :open="$draftFailed">
             <x-slot:heading>New draft</x-slot:heading>

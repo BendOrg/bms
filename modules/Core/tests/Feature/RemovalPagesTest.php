@@ -195,3 +195,19 @@ it('asks where the bills were settled in a pop-up that a button opens, and opens
     $this->followingRedirects()->from('/removals')->post("/removals/{$request->id}/bills-settled", ['bills_note' => '', 'dialog' => $id])
         ->assertOk()->assertSee("<dialog id=\"{$id}\" data-open-on-load", false);
 });
+
+it('keeps the removal forms on a contact page behind buttons and opens one again when a save is refused', function () {
+    $person = rmPagePerson();
+    $this->actingAs(RemovalFixture::officer());
+    $page = "/contacts/{$person->id}";
+    $outside = fn (string $html): string => preg_replace('#<dialog.*?</dialog>#s', '', $html);
+
+    $html = $this->get($page)->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="record-removal-request"')->and($outside($html))->not->toContain('name="asked_how"');
+
+    $request = RemovalFixture::request($person);
+    $html = $this->get($page)->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="withdraw-removal-request"')->and($outside($html))->not->toContain('name="reason"');
+    $this->followingRedirects()->from($page)->post("/removals/{$request->id}/withdraw", ['reason' => '', 'dialog' => 'withdraw-removal-request'])
+        ->assertOk()->assertSee('<dialog id="withdraw-removal-request" data-open-on-load', false);
+});
