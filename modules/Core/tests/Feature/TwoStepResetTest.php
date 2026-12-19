@@ -20,7 +20,7 @@ it('shows the state on the contact page', function () {
     resetLoginFor($auditor);
 
     $this->actingAs($admin)->get("/contacts/{$auditor->id}")->assertOk()
-        ->assertSee('on since')->assertSee('Required because of:')->assertSee('Reset two-step log-in');
+        ->assertSee('on since')->assertSee('>Required</span>', false)->assertDontSee('Required because of')->assertSee('Reset two-step log-in');
 });
 
 it('says not set up when there is no two-step log-in', function () {
