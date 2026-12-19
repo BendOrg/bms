@@ -1,8 +1,10 @@
 <?php
 
+use Illuminate\Support\Str;
 use Modules\Core\Models\Contact;
 use Modules\Core\Support\BendDate;
 use Modules\Groups\Api\Groups;
+use Modules\Groups\Members\Memberships;
 use Modules\Groups\Models\GroupMembership;
 use Modules\Groups\Models\GroupRole;
 use Modules\Groups\Roles\Role;
@@ -219,3 +221,24 @@ it('gives an auditor and a resident a 403 on adding and ending members', functio
     $this->post(route('groups.members.end', $membership, false))->assertForbidden();
     expect($membership->fresh()->until_date)->toBeNull();
 })->with(['auditors', 'residents']);
+
+it('asks for a request\'s answer and a membership\'s last day in pop-ups behind buttons, and reopens one that was refused', function () {
+    $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
+    $convenor = GroupsFixture::convenor($team);
+    $member = GroupsFixture::member($team);
+    $asker = GroupsFixture::resident();
+    app(Memberships::class)->ask($asker, $team);
+    $request = GroupMembership::query()->where('contact_id', $asker->id)->sole();
+    $membership = GroupMembership::open()->where('contact_id', $member->id)->where('group_id', $team->id)->sole();
+    $page = route('groups.show', $team->id, false);
+
+    $html = $this->actingAs($convenor)->get($page)->assertOk()->getContent();
+    foreach (["accept-request-{$request->id}" => 'name="from"', "refuse-request-{$request->id}" => 'name="note"', "end-membership-{$membership->id}" => 'name="until"'] as $id => $field) {
+        expect($html)->toContain("data-dialog-open=\"{$id}\"")
+            ->and(Str::before($html, "<dialog id=\"{$id}\""))->not->toContain($field)
+            ->and(Str::between($html, "<dialog id=\"{$id}\"", '</dialog>'))->toContain($field);
+    }
+
+    $this->followingRedirects()->from($page)->post(route('groups.requests.refuse', $request->id, false), ['note' => '', 'dialog' => "refuse-request-{$request->id}"])
+        ->assertOk()->assertSee("<dialog id=\"refuse-request-{$request->id}\" data-open-on-load", false);
+});

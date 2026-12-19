@@ -11,16 +11,28 @@
                     <td>{{ $request->created_at->format('j M Y') }}</td>
                     <td>
                         <x-form-row tight>
-                            <x-form-row as="form" tight method="POST" action="{{ route('groups.requests.accept', $request->id, false) }}">
-                                @csrf
-                                <x-field type="date" name="from" optional label="From" help="Today if blank" :error="null" :old="false" aria-label="Start day for {{ $request->contact->name }}" />
-                                <x-button size="sm">Accept</x-button>
-                            </x-form-row>
-                            <x-form-row as="form" tight method="POST" action="{{ route('groups.requests.refuse', $request->id, false) }}">
-                                @csrf
-                                <x-field name="note" personal-note label="Why not" required maxlength="500" :error="null" :old="false" aria-label="Reason for refusing {{ $request->contact->name }}" />
-                                <x-button size="sm" variant="secondary">Refuse</x-button>
-                            </x-form-row>
+                            <x-dialog id="accept-request-{{ $request->id }}" title="Accept {{ $request->contact->name }}'s request" trigger="Accept" button>
+                                <form method="POST" action="{{ route('groups.requests.accept', $request->id, false) }}" class="flex flex-col gap-3">
+                                    @csrf
+                                    <input type="hidden" name="dialog" value="accept-request-{{ $request->id }}">
+                                    <x-field type="date" name="from" optional label="Start day" help="Today if blank" full :returned="old('dialog') === 'accept-request-'.$request->id" />
+                                    <x-form-actions>
+                                        <x-button size="sm">Accept</x-button>
+                                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                    </x-form-actions>
+                                </form>
+                            </x-dialog>
+                            <x-dialog id="refuse-request-{{ $request->id }}" title="Refuse {{ $request->contact->name }}'s request" trigger="Refuse" button>
+                                <form method="POST" action="{{ route('groups.requests.refuse', $request->id, false) }}" class="flex flex-col gap-3">
+                                    @csrf
+                                    <input type="hidden" name="dialog" value="refuse-request-{{ $request->id }}">
+                                    <x-field name="note" personal-note label="Why not" required maxlength="500" full :returned="old('dialog') === 'refuse-request-'.$request->id" />
+                                    <x-form-actions>
+                                        <x-button size="sm">Refuse</x-button>
+                                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                    </x-form-actions>
+                                </form>
+                            </x-dialog>
                         </x-form-row>
                     </td>
                 </tr>
@@ -52,12 +64,17 @@
                         <td>
                         @if ($membership->until_date === null)
                             @if ($canManageRoles || $held->where('contact_id', $membership->contact_id)->isEmpty())
-                                {{-- :error="null": a refused date's error shows at the top of the page (#215). --}}
-                                <x-form-row as="form" tight method="POST" action="{{ route('groups.members.end', $membership->id, false) }}">
-                                    @csrf
-                                    <x-field type="date" name="until" optional label="Last day" :error="null" :old="false" aria-label="Last day of {{ $membership->contact->name }}" />
-                                    <x-button size="sm" variant="secondary">End membership</x-button>
-                                </x-form-row>
+                                <x-dialog id="end-membership-{{ $membership->id }}" title="End {{ $membership->contact->name }}'s membership" trigger="End membership" button>
+                                    <form method="POST" action="{{ route('groups.members.end', $membership->id, false) }}" class="flex flex-col gap-3">
+                                        @csrf
+                                        <input type="hidden" name="dialog" value="end-membership-{{ $membership->id }}">
+                                        <x-field type="date" name="until" optional label="Last day" help="Today if blank" full :returned="old('dialog') === 'end-membership-'.$membership->id" />
+                                        <x-form-actions>
+                                            <x-button size="sm">End membership</x-button>
+                                            <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                        </x-form-actions>
+                                    </form>
+                                </x-dialog>
                             @else
                                 <span class="text-muted">Holds a role: end it first.</span>
                             @endif
