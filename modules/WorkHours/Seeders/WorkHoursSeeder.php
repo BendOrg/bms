@@ -7,7 +7,9 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\Contact;
 use Modules\Core\Seeders\PolicySeeding;
+use Modules\Groups\Members\MembershipState;
 use Modules\Groups\Models\Group;
+use Modules\Groups\Models\GroupMembership;
 use Modules\Register\Models\CarerLink;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Board\JobState;
@@ -26,6 +28,8 @@ class WorkHoursSeeder extends Seeder
     private Contact $treasurer;
 
     private Contact $secretary;
+
+    private CarbonImmutable $historyStart;
 
     public function run(): void
     {
@@ -73,6 +77,8 @@ class WorkHoursSeeder extends Seeder
         $previous = $calendar->previous($current);
 
         [$approved, $unapproved] = $this->projectsAndTasks($groups);
+        // Hours go on the worker's own groups only (#394), so each worker is a member of a group from the start of the history.
+        $this->historyStart = ($previous ?? $current)->start;
 
         // About half the adults record hours; the other half leave room for the exemption,
         // the paper sheet and the board job taker, and show a shortfall.
@@ -209,6 +215,7 @@ class WorkHoursSeeder extends Seeder
 
     private function entry(Contact $worker, Contact $credit, Task $task, CarbonImmutable $date, float $hours, ?PaperSheet $sheet = null): Entry
     {
+        $this->memberOf($worker, (int) $task->project->getAttribute('group_id'));
         $entry = new Entry;
         $entry->worker_contact_id = $worker->id;
         $entry->credit_contact_id = $credit->id;
@@ -220,6 +227,22 @@ class WorkHoursSeeder extends Seeder
         $entry->save();
 
         return $entry;
+    }
+
+    /** Makes the worker a member of the group from the start of the made-up history, unless they are one already. */
+    private function memberOf(Contact $worker, int $groupId): void
+    {
+        if (GroupMembership::open()->where('contact_id', $worker->id)->where('group_id', $groupId)->exists()) {
+            return;
+        }
+        $membership = new GroupMembership;
+        $membership->contact_id = $worker->id;
+        $membership->group_id = $groupId;
+        $membership->state = MembershipState::Current;
+        $membership->from_date = $this->historyStart->toDateString();
+        $membership->accepted_by = $this->secretary->id;
+        $membership->accepted_at = now();
+        $membership->save();
     }
 
     /** Another adult (not looked after by a carer) who lives in one of the person's current households. */

@@ -66,7 +66,10 @@
     @if ($sheet->status === 'to_enter' && $sheet->withdrawn_at === null)
         <div class="mb-3">
             <x-dialog id="enter-line" title="Enter a line from sheet {{ $sheet->ref }}" trigger="Enter a line" button>
-                <x-help class="mb-2">One line per day and task, as written on the sheet. Dates from @dateLong($earliest) to @dateLong($received) (the day it was handed in) can be entered, and at most {{ $maxHours }} hours for one day. The task codes on the printed sheet are shown before each task.</x-help>
+                <x-help class="mb-2">One line per day and task, as written on the sheet. Dates from @dateLong($earliest) to @dateLong($received) (the day it was handed in) can be entered, and at most {{ $maxHours }} hours for one day. The list shows the tasks of {{ $sheet->contact->name }}’s own groups; the task codes on the printed sheet are shown before each task.</x-help>
+                @if ($groups->isEmpty())
+                    <x-help class="mb-2">{{ $sheet->contact->name }} is not a member of any group, so there is no task to enter. Add them to the group they worked for first.</x-help>
+                @endif
                 <form method="POST" action="{{ route('wh.paper.lines.store', $sheet->id, false) }}" data-submit-once class="flex flex-col gap-4">
                     @csrf
                     <input type="hidden" name="dialog" value="enter-line">

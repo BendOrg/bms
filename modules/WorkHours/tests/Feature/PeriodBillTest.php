@@ -20,6 +20,7 @@ use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\BilledPeriods;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Tasks\TaskStatus;
+use Tests\Support\GroupsFixture;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
@@ -101,6 +102,7 @@ it('refuses to bill a period twice, a period not ended yet, and anyone without t
 it('refuses new hours, a withdrawal and a carry into a billed period', function () {
     $tenant = pbRegister();
     $task = Task::factory()->approved()->create();
+    GroupsFixture::member($task->project->group, $tenant, '2020-01-01');
     $entry = Entry::factory()->create(['worker_contact_id' => $tenant->id, 'credit_contact_id' => $tenant->id, 'task_id' => $task->id, 'work_date' => '2026-12-10', 'hours' => 2]);
     pbBill();
     $treasurer = pbTreasurer();
@@ -144,6 +146,7 @@ it('refuses to decline a task with hours in a billed period, even for someone wh
 it('withdraws the billing mark with a reason, and the period takes changes again', function () {
     $tenant = pbRegister();
     $task = Task::factory()->approved()->create();
+    GroupsFixture::member($task->project->group, $tenant, '2020-01-01');
     $bill = pbBill();
     $treasurer = pbTreasurer();
 

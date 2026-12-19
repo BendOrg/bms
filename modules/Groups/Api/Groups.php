@@ -142,6 +142,25 @@ class Groups
         return GroupMembership::currentOn(BendDate::today())->where('contact_id', $contactId)->where('group_id', $group->id)->exists();
     }
 
+    /** Whether the contact was a current member of the group on the day; a request waiting for a convenor is not. */
+    public function isMemberOn(int $contactId, int $groupId, CarbonImmutable $day): bool
+    {
+        return GroupMembership::currentOn($day)->where('contact_id', $contactId)->where('group_id', $groupId)->exists();
+    }
+
+    /**
+     * @return list<int> the groups the contact was a current member of on any day from $from to $to, such as the
+     *                   days an hours form may still take (#394)
+     */
+    public function memberGroupIds(int $contactId, CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        return GroupMembership::query()->whereNull('withdrawn_at')->where('state', MembershipState::Current->value)
+            ->where('contact_id', $contactId)
+            ->where('from_date', '<=', $to->toDateString())
+            ->where(fn ($q) => $q->whereNull('until_date')->orWhere('until_date', '>=', $from->toDateString()))
+            ->pluck('group_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
+    }
+
     /** @return list<int> the contacts who are current members of the group today, in the order they joined */
     public function memberIds(Group $group): array
     {

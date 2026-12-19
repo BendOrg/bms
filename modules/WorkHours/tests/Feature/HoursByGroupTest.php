@@ -154,10 +154,16 @@ it('lists the paper sheet\'s task codes and the record form\'s projects in tree 
     $cc = GroupsFixture::committee();
     $land = GroupsFixture::focusGroup('Land');
     $beta = GroupsFixture::focusGroup('Alpha focus');
-    hbHours(GroupsFixture::team('Gamma', $land), 1);
-    hbHours(GroupsFixture::team('Delta', $beta), 1);
-    hbHours(GroupsFixture::team('Zulu', $cc), 1);
+    $gamma = GroupsFixture::team('Gamma', $land);
+    $delta = GroupsFixture::team('Delta', $beta);
+    $zulu = GroupsFixture::team('Zulu', $cc);
+    hbHours($gamma, 1);
+    hbHours($delta, 1);
+    hbHours($zulu, 1);
     $resident = GroupsFixture::resident();
+    foreach ([$gamma, $delta, $zulu] as $team) {
+        GroupsFixture::member($team, $resident, '2020-01-01');
+    }
     $order = ['Coordination Committee › Zulu', 'Alpha focus › Delta', 'Land › Gamma'];
 
     $this->actingAs($resident)->get('/work-hours/paper/print')->assertOk()->assertSeeInOrder($order);
@@ -174,11 +180,18 @@ it('shows each task with its full path on the record form and the paper sheet, a
     $energy = Project::factory()->create(['group_id' => GroupsFixture::team('Energy Resilience', GroupsFixture::committee())->id, 'name' => 'Batteries']);
     Task::factory()->create(['project_id' => $energy->id, 'name' => 'Check the inverter']);
     $ccTeam = '<optgroup label="Coordination Committee › Energy Resilience">';
+    // The pickers list the tasks of the person's own groups.
+    $resident = GroupsFixture::resident();
+    $person = Contact::factory()->create();
+    foreach ([$team, $energy->group] as $group) {
+        GroupsFixture::member($group, $resident, '2020-01-01');
+        GroupsFixture::member($group, $person, '2020-01-01');
+    }
 
-    $this->actingAs(GroupsFixture::resident())->get('/work-hours/record')->assertOk()
+    $this->actingAs($resident)->get('/work-hours/record')->assertOk()
         ->assertSee($path)->assertSee($ccTeam, false)->assertDontSee('<optgroup label="Coordination Committee">', false);
 
-    $sheet = PaperSheet::factory()->create(['contact_id' => Contact::factory()->create()->id, 'received_date' => '2027-01-15']);
+    $sheet = PaperSheet::factory()->create(['contact_id' => $person->id, 'received_date' => '2027-01-15']);
     $this->actingAs(Contact::factory()->inGroup('admin-team')->create())->get('/work-hours/paper/'.$sheet->id)->assertOk()
         ->assertSee($path)->assertSee($ccTeam, false)->assertDontSee('<optgroup label="Coordination Committee">', false);
 });

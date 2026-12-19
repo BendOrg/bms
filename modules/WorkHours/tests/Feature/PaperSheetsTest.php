@@ -17,6 +17,7 @@ use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Task;
+use Tests\Support\GroupsFixture;
 use Tests\Support\PolicyFixture;
 use Tests\Support\WorkHoursRulesFixture;
 
@@ -163,6 +164,7 @@ it('enters a line as the sheet\'s person, dated within the window of the day it 
     [, $person] = psNeighbour();
     $treasurer = psStaff();
     $task = Task::factory()->approved()->create(['name' => 'Made-up fence mending']);
+    GroupsFixture::member($task->project->group, $person, '2020-01-01');
     $sheet = psLogged($treasurer, $person, ['received_date' => '2027-01-15']);
 
     // Past the cut-off for the period ending 31 December 2026, which online entries can no longer reach.
@@ -194,6 +196,7 @@ it('does not let a neighbour withdraw a line entered from their paper sheet', fu
     [$neighbour, $person] = psNeighbour();
     $treasurer = psStaff();
     $task = Task::factory()->approved()->create();
+    GroupsFixture::member($task->project->group, $person, '2020-01-01');
     $sheet = psLogged($treasurer, $person);
     $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-08', 'hours' => '2'])->assertSessionHasNoErrors();
     $entry = Entry::query()->sole();
@@ -213,6 +216,7 @@ it('checks the total: the same total marks it entered, a different one needs a r
     [, $person] = psNeighbour();
     $treasurer = psStaff();
     $task = Task::factory()->approved()->create();
+    GroupsFixture::member($task->project->group, $person, '2020-01-01');
     $sheet = psLogged($treasurer, $person, ['hours_on_sheet' => '5']);
     $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-08', 'hours' => '3'])->assertSessionHasNoErrors();
 
@@ -241,6 +245,7 @@ it('shows the neighbour which paper sheet a line came from', function () {
     [$neighbour, $person] = psNeighbour();
     $treasurer = psStaff();
     $task = Task::factory()->approved()->create();
+    GroupsFixture::member($task->project->group, $person, '2020-01-01');
     $sheet = psLogged($treasurer, $person);
     $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-08', 'hours' => '2'])->assertSessionHasNoErrors();
 
@@ -342,6 +347,7 @@ it('refuses to withdraw a sheet while it has lines that count, until they are wi
     [, $person] = psNeighbour();
     $treasurer = psStaff();
     $task = Task::factory()->approved()->create();
+    GroupsFixture::member($task->project->group, $person, '2020-01-01');
     $sheet = psLogged($treasurer, $person);
     $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-08', 'hours' => '2'])->assertSessionHasNoErrors();
 
@@ -395,6 +401,7 @@ it('asks why a sheet line is withdrawn in a pop-up behind a Withdraw button, and
     [, $person] = psNeighbour();
     $treasurer = psStaff();
     $task = Task::factory()->approved()->create();
+    GroupsFixture::member($task->project->group, $person, '2020-01-01');
     $sheet = psLogged($treasurer, $person);
     $this->actingAs($treasurer)->post('/work-hours/paper/'.$sheet->id.'/lines', ['task_id' => $task->id, 'work_date' => '2027-01-08', 'hours' => '2'])->assertSessionHasNoErrors();
     $entry = Entry::query()->sole();

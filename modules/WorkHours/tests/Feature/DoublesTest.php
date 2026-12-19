@@ -9,6 +9,7 @@ use Modules\WorkHours\Entries\DoubleCheck;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Task;
+use Tests\Support\GroupsFixture;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
@@ -93,6 +94,7 @@ it('refuses a line with a reason until "these are not doubles" is ticked, then s
     [$user, $person] = dblResident();
     $task = Task::factory()->create();
     dblEntry($person, $task, 2);
+    GroupsFixture::member($task->project->group, $person, '2020-01-01');
     $input = ['task_id' => $task->id, 'work_date' => '2027-01-15', 'hours' => '2', 'note' => 'Made-up second go'];
 
     $this->actingAs($user)->post('/work-hours/record', $input)->assertSessionHasErrors('doubles');
@@ -114,7 +116,9 @@ it('refuses a line with a reason until "these are not doubles" is ticked, then s
 it('refuses a day total above the maximum even with the tick', function () {
     [$user, $person] = dblResident();
     dblEntry($person, Task::factory()->create(), 10);
-    $input = ['task_id' => Task::factory()->create()->id, 'work_date' => '2027-01-15', 'hours' => '7', 'not_a_double' => '1'];
+    $task = Task::factory()->create();
+    GroupsFixture::member($task->project->group, $person, '2020-01-01');
+    $input = ['task_id' => $task->id, 'work_date' => '2027-01-15', 'hours' => '7', 'not_a_double' => '1'];
 
     $this->actingAs($user)->post('/work-hours/record', $input)->assertSessionHasErrors(['hours', 'doubles']);
     $this->actingAs($user)->from('/work-hours/record')->followingRedirects()->post('/work-hours/record', $input)

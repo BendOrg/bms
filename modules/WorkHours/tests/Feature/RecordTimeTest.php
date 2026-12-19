@@ -35,9 +35,14 @@ function rtResident(string $level = 'residents', array $person = []): array
     return [$user, $record];
 }
 
-function rtTask(array $attributes = []): Task
+function rtTask(array $attributes = [], ?Contact $worker = null): Task
 {
-    return Task::factory()->approved()->create($attributes);
+    $task = Task::factory()->approved()->create($attributes);
+    if ($worker) {
+        GroupsFixture::member($task->project->group, $worker, '2020-01-01');
+    }
+
+    return $task;
 }
 
 /** @return array<string, mixed> */
@@ -48,7 +53,7 @@ function rtInput(Task $task, array $overrides = []): array
 
 it('records a neighbour\'s hours on a listed task, credited to themselves', function () {
     [$user, $person] = rtResident();
-    $task = rtTask(['name' => 'Made-up weeding task']);
+    $task = rtTask(['name' => 'Made-up weeding task'], $user);
 
     $this->actingAs($user)->get('/work-hours/record')->assertOk()->assertSee('Record time')->assertSee('Made-up weeding task');
 
@@ -80,7 +85,7 @@ it('refuses a future date and a date before the recording window', function () {
 
 it('closes the previous period once the cut-off has passed', function () {
     [$user] = rtResident();
-    $task = rtTask();
+    $task = rtTask([], $user);
     $this->travelTo(CarbonImmutable::parse('2027-02-05 10:00'));
 
     $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['work_date' => '2026-12-31']))->assertSessionHasErrors('work_date');
@@ -91,7 +96,7 @@ it('closes the previous period once the cut-off has passed', function () {
 
 it('refuses hours of 0 or less, with more than two decimals, or above the day\'s maximum', function () {
     [$user] = rtResident();
-    $task = rtTask();
+    $task = rtTask([], $user);
 
     foreach (['0', '-1', '2.555', '17', 'lots', ''] as $hours) {
         $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['hours' => $hours]))->assertSessionHasErrors('hours');
@@ -104,7 +109,7 @@ it('refuses hours of 0 or less, with more than two decimals, or above the day\'s
 it('reads the day\'s maximum from the setting', function () {
     WorkHoursRulesFixture::save(['wh.max_hours_per_day' => '8'], '2027-01-01');
     [$user] = rtResident();
-    $task = rtTask();
+    $task = rtTask([], $user);
 
     $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['hours' => '9']))->assertSessionHasErrors('hours');
     $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['hours' => '9', 'work_date' => '2026-12-30']))->assertSessionHasNoErrors();
@@ -137,8 +142,11 @@ it('takes a board task only when the caller asks for board tasks', function () {
 });
 
 it('adds a new task while recording, not yet approved, and tells the convenors', function () {
+    // Their own group's members are trusted with approval while the policy says "yes"; here only a convenor approves.
+    WorkHoursRulesFixture::save(['wh.member_tasks_approved' => 'no'], '2027-01-01');
     [$user] = rtResident();
     $project = Project::factory()->create();
+    GroupsFixture::member($project->group, $user, '2020-01-01');
     [$convenor, $convenorPerson] = rtResident();
     GroupsFixture::convenor($project->group, $convenorPerson);
 
@@ -176,7 +184,7 @@ it('counts hours for a household member or someone they care for, and nobody els
     Occupancy::factory()->create(['contact_id' => $partner->id, 'household_id' => $household->id, 'role' => 'family']);
     $cared = Contact::factory()->caredForBy($person)->create(['first_name' => 'Madeup', 'last_name' => 'Cared']);
     $stranger = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Stranger']);
-    $task = rtTask();
+    $task = rtTask([], $person);
 
     $this->actingAs($user)->get('/work-hours/record')->assertSee('Madeup Partner')->assertSee('Madeup Cared')->assertDontSee('Madeup Stranger');
 
@@ -194,7 +202,7 @@ it('counts hours for a household member or someone they care for, and nobody els
 it('lets the Secretary record for another person', function () {
     $secretary = Contact::factory()->inGroup('admin-team')->create();
     $worker = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Worker']);
-    $task = rtTask();
+    $task = rtTask([], $worker);
 
     $this->actingAs($secretary)->get('/work-hours/record')->assertOk()->assertSee('Madeup Worker');
     $this->actingAs($secretary)->post('/work-hours/record', rtInput($task, ['worker_contact_id' => $worker->id]))->assertSessionHasNoErrors();
@@ -259,7 +267,7 @@ it('lets the Treasurer withdraw any entry at any time', function () {
 
 it('puts 31 December and 1 January entries in their own periods', function () {
     [$user] = rtResident();
-    $task = rtTask();
+    $task = rtTask([], $user);
 
     $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['work_date' => '2026-12-31']))->assertSessionHasNoErrors();
     $this->actingAs($user)->post('/work-hours/record', rtInput($task, ['work_date' => '2027-01-01']))->assertSessionHasNoErrors();
@@ -319,7 +327,7 @@ it('goes back only to a known page: a trailing newline or another host falls bac
 
 it('checks doubles and the day\'s maximum after locking the worker, inside the saving transaction (#203)', function () {
     [$user, $person] = rtResident();
-    $task = rtTask();
+    $task = rtTask([], $user);
 
     // A second submit waits on the lock on the worker's row, then sees the first line in its checks.
     $log = [];
@@ -349,7 +357,7 @@ it('checks doubles and the day\'s maximum after locking the worker, inside the s
 
 it('refuses the second of two identical submits, and its form is sent only once (#203)', function () {
     [$user] = rtResident();
-    $task = rtTask();
+    $task = rtTask([], $user);
 
     $this->actingAs($user)->get('/work-hours/record')->assertOk()->assertSee('action="/work-hours/record" data-submit-once', false);
 
@@ -361,7 +369,7 @@ it('refuses the second of two identical submits, and its form is sent only once 
 
 it('reads the periods and the policy version once when recording one line (#208)', function () {
     [$user] = rtResident();
-    $task = rtTask();
+    $task = rtTask([], $user);
     // The periods are minted once, on their first day; this measures an ordinary day after that.
     $calendar = app(PeriodCalendar::class);
     $calendar->previous($calendar->containing('2027-01-15'));

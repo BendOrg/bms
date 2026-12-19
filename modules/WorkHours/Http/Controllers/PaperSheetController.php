@@ -68,7 +68,10 @@ class PaperSheetController extends Controller
         $received = CarbonImmutable::parse($sheet->received_date->toDateString());
         $rules = WorkHoursRules::forPeriod($calendar->containing($received), $settings);
 
-        $groups = app(Groups::class)->currentInTreeOrder();
+        // Only the groups the sheet's person was a member of while the sheet's dates were open (#394).
+        $groupsApi = app(Groups::class);
+        $theirs = $groupsApi->memberGroupIds((int) $sheet->contact_id, $window->earliest($received), $received);
+        $groups = $groupsApi->currentInTreeOrder()->filter(fn (Group $group) => in_array($group->id, $theirs, true))->values();
         $projects = ProjectLists::open($groups);
 
         $entries = Entry::query()
