@@ -1,6 +1,7 @@
 <?php
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 use Modules\Core\Models\Contact;
 use Modules\Groups\Models\GroupMembership;
 use Modules\Groups\Roles\Role;
@@ -68,4 +69,21 @@ it('leaves a team membership alone when the convenor role ends', function () {
     app(Roles::class)->end($role, $this->officer);
 
     expect(GroupMembership::query()->where('contact_id', $pat->id)->where('group_id', $team->id)->sole()->until_date)->toBeNull();
+});
+
+it('gives a role through a pop-up behind a button, and opens it again with the choices when refused', function () {
+    $pat = GroupsFixture::resident();
+    $page = "/groups/{$this->cc->id}";
+
+    $html = $this->actingAs($this->officer)->get($page)->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="give-role"')
+        ->and(Str::before($html, '<dialog id="give-role"'))->not->toContain('name="represents_group_id"')
+        ->and(Str::after($html, '<dialog id="give-role"'))->toContain('name="represents_group_id"');
+
+    // A representative who speaks for nobody is refused: the pop-up opens again, the person still chosen.
+    $this->followingRedirects()->from($page)
+        ->post("/groups/{$this->cc->id}/roles", ['contact_id' => $pat->id, 'role' => 'representative', 'dialog' => 'give-role'])
+        ->assertOk()
+        ->assertSee('<dialog id="give-role" data-open-on-load', false)
+        ->assertSee('<option value="'.$pat->id.'" selected', false);
 });

@@ -19,35 +19,42 @@
     </x-table>
 @endif
 @if ($canManageRoles)
-    {{-- Names only: no contact details (#368). :error="null" on the fields the member form shares: errors show at the top. --}}
-    <x-form-row as="form" tight method="POST" action="{{ route('groups.roles.store', $group->id, false) }}" class="mb-2">
-        @csrf
-        <x-field type="select" label="Give a role to" name="contact_id" required :error="null" :old="false">
-            <option value="">Choose a person</option>
-            @foreach ($people as $person)
-                <option value="{{ $person->id }}">{{ $person->name }}</option>
-            @endforeach
-        </x-field>
-        <x-field type="select" label="Role" name="role" required :error="null" :old="false">
-            @foreach ($roleChoices as $choice)
-                <option value="{{ $choice->value }}">{{ $choice->label() }}</option>
-            @endforeach
-        </x-field>
-        @if ($group->isCommittee())
-            <x-field type="select" label="Speaks for a group" name="represents_group_id" help="A representative only" :error="null" :old="false">
-                <option value="">No group</option>
-                @foreach ($representable as $target)
-                    <option value="{{ $target->id }}">{{ $target->label() }}</option>
+    {{-- Behind a button, like every form on these pages (#388). Names only: no contact details (#368). A refused role
+         opens the pop-up again with what was chosen. --}}
+    <x-dialog id="give-role" title="Give a role on {{ $group->label() }}" trigger="Give a role" button>
+        <form method="POST" action="{{ route('groups.roles.store', $group->id, false) }}" class="flex flex-col gap-3">
+            @csrf
+            <input type="hidden" name="dialog" value="give-role">
+            <x-field type="select" label="Give a role to" name="contact_id" required full :returned="old('dialog') === 'give-role'">
+                <option value="">Choose a person</option>
+                @foreach ($people as $person)
+                    <option value="{{ $person->id }}" @selected(old('dialog') === 'give-role' && (string) old('contact_id') === (string) $person->id)>{{ $person->name }}</option>
                 @endforeach
             </x-field>
-            <x-field type="select" label="or an organisation" name="represents_contact_id" :error="null" :old="false">
-                <option value="">No organisation</option>
-                @foreach ($organisations as $organisation)
-                    <option value="{{ $organisation->id }}">{{ $organisation->name }}</option>
+            <x-field type="select" label="Role" name="role" required full :returned="old('dialog') === 'give-role'">
+                @foreach ($roleChoices as $choice)
+                    <option value="{{ $choice->value }}" @selected(old('dialog') === 'give-role' && old('role') === $choice->value)>{{ $choice->label() }}</option>
                 @endforeach
             </x-field>
-        @endif
-        <x-field type="date" label="From" name="from" optional help="Today if blank" :error="null" :old="false" />
-        <x-button size="sm">Give the role</x-button>
-    </x-form-row>
+            @if ($group->isCommittee())
+                <x-field type="select" label="Speaks for a group" name="represents_group_id" help="A representative only" full :returned="old('dialog') === 'give-role'">
+                    <option value="">No group</option>
+                    @foreach ($representable as $target)
+                        <option value="{{ $target->id }}" @selected(old('dialog') === 'give-role' && (string) old('represents_group_id') === (string) $target->id)>{{ $target->label() }}</option>
+                    @endforeach
+                </x-field>
+                <x-field type="select" label="or an organisation" name="represents_contact_id" full :returned="old('dialog') === 'give-role'">
+                    <option value="">No organisation</option>
+                    @foreach ($organisations as $organisation)
+                        <option value="{{ $organisation->id }}" @selected(old('dialog') === 'give-role' && (string) old('represents_contact_id') === (string) $organisation->id)>{{ $organisation->name }}</option>
+                    @endforeach
+                </x-field>
+            @endif
+            <x-field type="date" label="From" name="from" optional help="Today if blank" full :returned="old('dialog') === 'give-role'" />
+            <x-form-actions>
+                <x-button size="sm">Give the role</x-button>
+                <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+            </x-form-actions>
+        </form>
+    </x-dialog>
 @endif
