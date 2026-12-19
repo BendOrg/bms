@@ -422,7 +422,7 @@ it('keeps queries, controllers\' constants and label tables out of the modules\'
  * Each count may fall, never rise: when one falls, lower it here.
  */
 const VIEW_CODE_LIMITS = [
-    '@php' => 65,
+    '@php' => 58,
     'Modules\\' => 0,
     'Gate::' => 0,
     'auth()' => 0,
