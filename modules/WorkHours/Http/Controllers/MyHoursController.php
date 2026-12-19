@@ -7,24 +7,17 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
-use Modules\Core\Pages\Format;
-use Modules\Core\Settings\PolicySettings;
-use Modules\Core\Values\Hours;
-use Modules\WorkHours\Board\JobState;
-use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Obligations\BilledPeriods;
+use Modules\WorkHours\Obligations\MyHoursFigures;
 use Modules\WorkHours\Obligations\ObligationCalculator;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodFacts;
-use Modules\WorkHours\Obligations\PeriodFactsReader;
-use Modules\WorkHours\Obligations\WorkHoursRules;
-use Modules\WorkHours\Reports\HouseholdHours;
 use Modules\WorkHours\Reports\PeriodEntries;
 
 class MyHoursController extends Controller
 {
-    public function __invoke(Request $request, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, HouseholdHours $householdHours, BilledPeriods $billed): View
+    public function __invoke(Request $request, PeriodCalendar $calendar, MyHoursFigures $figures, BilledPeriods $billed): View
     {
         $viewer = $request->user();
         $person = $this->whose($request, $viewer);
@@ -34,13 +27,9 @@ class MyHoursController extends Controller
         $requested = $request->query('period');
         $period = is_string($requested) ? $calendar->fromKey($requested) : $current;
 
-        $rules = WorkHoursRules::forPeriod($period, $settings);
-        $facts = $reader->read($period, $calendar);
+        // The same figures as the home page's hours block (#396).
+        ['owed' => $owed, 'done' => $done, 'left' => $left, 'households' => $households, 'rules' => $rules, 'facts' => $facts] = $figures->for($person, $period);
         $calculator = new ObligationCalculator($rules);
-        $owed = $calculator->myHours($facts, $person->id);
-
-        $done = (float) ($facts->hoursDone[$person->id] ?? 0.0);
-        $left = Hours::fromFloat($owed->hours)->minus(Hours::fromFloat($done))->atLeastZero()->toFloat();
 
         // Withdrawn entries stay in the list, struck through.
         $entries = PeriodEntries::countsIn(Entry::query(), $period)
@@ -53,16 +42,6 @@ class MyHoursController extends Controller
         $enteredBy = Contact::query()
             ->whereIn('id', $entries->pluck('entered_by')->unique()->all())
             ->get()->mapWithKeys(fn (Contact $c) => [$c->id => $c->name]);
-
-        // The Job board tile counts the open jobs while hours are left; a leaving user gets no tiles at all.
-        $jobs = 'Jobs anyone can take';
-        if ($left > 0 && ! $viewer->isLeavingUser()) {
-            $open = BoardJob::query()->live()->where('state', JobState::Open)->get();
-            if ($open->isNotEmpty()) {
-                $hours = Hours::sum($open->map(fn (BoardJob $job): Hours => Hours::fromFloat((float) $job->est_hours)))->toFloat();
-                $jobs = Format::count($open->count(), 'job').' open'.($hours > 0 ? ', about '.Format::count($hours, 'hour') : '');
-            }
-        }
 
         $own = $person->id === $viewer->id;
 
@@ -81,12 +60,13 @@ class MyHoursController extends Controller
             'percent' => $owed->hours > 0 ? min(100, (int) round($done / $owed->hours * 100)) : 100,
             'entries' => $entries,
             'enteredBy' => $enteredBy,
-            'jobs' => $jobs,
+            // The Job board tile counts the open jobs while hours are left, as on the home page.
+            'jobs' => $figures->jobsNote($viewer, $left),
             // A billed period whose figures on the person's lots have changed since (#202).
             'billed' => $billed->figures($period, fn (): array => $calculator->shortfall($calculator->overview($facts))),
             'billedLots' => $this->lotsOf($facts, $person->id),
             // The viewer's own households only; not shown when looking at someone one cares for.
-            'households' => $own ? $householdHours->fromFacts($rules, $facts, $viewer, ownOnly: true) : [],
+            'households' => $own ? $households : [],
             'sharesHours' => $rules->householdOffset,
         ]);
     }

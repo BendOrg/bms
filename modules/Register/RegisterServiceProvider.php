@@ -18,6 +18,7 @@ use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleServiceProvider;
 use Modules\Core\Pages\Menu;
 use Modules\Core\Pages\MenuItem;
+use Modules\Core\Pages\PageSlots;
 use Modules\Core\Pages\PersonPages;
 use Modules\Core\Privacy\PersonalData;
 use Modules\Core\Settings\SettingDefinition;
@@ -30,6 +31,7 @@ use Modules\Register\Http\Middleware\WelcomeFirst;
 use Modules\Register\Models\OwnerChange;
 use Modules\Register\Occupancy\OwnStays;
 use Modules\Register\Occupancy\WhoLivesWhere;
+use Modules\Register\Pages\HomeLines;
 use Modules\Register\Pages\LoginPanelComposer;
 use Modules\Register\Privacy\RegisterPersonalData;
 use Modules\Register\Seeders\RegisterSeeder;
@@ -180,6 +182,8 @@ class RegisterServiceProvider extends ModuleServiceProvider
         $pages->contactPageIs(fn (int $id) => route('register.contacts.show', $id, false));
         // The log-in panel's facts come from a view composer, not from the view (#220).
         View::composer('register::contacts._login', LoginPanelComposer::class);
+
+        HomeLines::register($this->app->make(PageSlots::class));
 
         // Someone who has not yet checked their details sees the welcome first; after Core's own web middleware.
         $this->app->make(HttpKernel::class)->appendMiddlewareToGroup('web', WelcomeFirst::class);

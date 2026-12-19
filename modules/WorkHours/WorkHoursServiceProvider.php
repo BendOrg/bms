@@ -25,6 +25,7 @@ use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Obligations\NoPeriodBefore;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\RequestMemo;
+use Modules\WorkHours\Pages\HomeLines;
 use Modules\WorkHours\Pages\TaskRowComposer;
 use Modules\WorkHours\Privacy\WorkHoursPersonalData;
 use Modules\WorkHours\Register\RegisterPages;
@@ -139,6 +140,8 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
     {
         // Work hours' parts of the register's pages, its check before a move-in, and before a group is withdrawn.
         RegisterPages::register($this->app->make(PageSlots::class), $this->app->make(MoveInChecks::class), $this->app->make(GroupWithdrawalChecks::class));
+        // Its tiles, the viewer's hours and the jobs waiting for their roles on the home page (#396).
+        $this->app->make(HomeLines::class)->register($this->app->make(PageSlots::class));
         // What a task row may offer is worked out here, not in the view (#220).
         View::composer('workhours::tasks._row', TaskRowComposer::class);
 

@@ -52,6 +52,8 @@ use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Modules\ModuleServiceProvider;
 use Modules\Core\Modules\ModuleStates;
 use Modules\Core\Pages\Format;
+use Modules\Core\Pages\HomeComposer;
+use Modules\Core\Pages\HomeLines;
 use Modules\Core\Pages\LayoutComposer;
 use Modules\Core\Pages\Menu;
 use Modules\Core\Pages\MenuItem;
@@ -216,6 +218,8 @@ class CoreServiceProvider extends ModuleServiceProvider
         });
         // The layout's and the two-step partials' facts come from view composers, not from the views (#220).
         View::composer('layouts.app', LayoutComposer::class);
+        View::composer('home', HomeComposer::class);
+        HomeLines::register($this->app->make(PageSlots::class));
         View::composer('core::two-step._status', TwoStepComposer::class.'@status');
         View::composer('core::two-step._my-details', TwoStepComposer::class.'@mine');
         View::composer(['core::two-step.codes', 'core::two-step.setup', 'core::me.email', 'core::me.email-confirm'], OwnPageComposer::class);
@@ -223,9 +227,9 @@ class CoreServiceProvider extends ModuleServiceProvider
         Blade::if('module', fn (string $key) => app(ModuleRegistry::class)->isOn($key));
         // @pageSlot('slot.name', [context]): what the switched-on modules add to the page here (PageSlots).
         Blade::directive('pageSlot', fn (string $expression) => '<?php echo app(\\'.PageSlots::class.'::class)->render('.$expression.'); ?>');
-        // @date, @dateLong, @localDate, @localDateLong, @datetime, @hours, @number, @count, @money: the house formats
+        // @date, @dateLong, @dayMonth, @weekdayDayMonth, @localDate, @localDateLong, @datetime, @hours, @number, @count, @money: the house formats
         // (#226), see Format. @date($to, 'now') writes "now" for no date; @localDate($moment) the day of a timestamp in Bend.
-        foreach (['date' => 'date', 'dateLong' => 'dateLong', 'localDate' => 'localDate', 'localDateLong' => 'localDateLong', 'datetime' => 'dateTime', 'hours' => 'hours', 'number' => 'number', 'count' => 'count', 'money' => 'money'] as $directive => $method) {
+        foreach (['date' => 'date', 'dateLong' => 'dateLong', 'dayMonth' => 'dayMonth', 'weekdayDayMonth' => 'weekdayDayMonth', 'localDate' => 'localDate', 'localDateLong' => 'localDateLong', 'datetime' => 'dateTime', 'hours' => 'hours', 'number' => 'number', 'count' => 'count', 'money' => 'money'] as $directive => $method) {
             Blade::directive($directive, fn (string $expression) => '<?php echo e(\\'.Format::class.'::'.$method.'('.$expression.')); ?>');
         }
         Route::aliasMiddleware('module', ModuleOn::class);

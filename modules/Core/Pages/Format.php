@@ -10,9 +10,9 @@ use Modules\Core\Values\Money;
 
 /**
  * How dates, hours and money are written for people to read, in one place (#226). Views use the Blade
- * directives (@date, @dateLong, @datetime, @hours, @number, @money); PHP code calls these methods.
- * A null value gives null, which a view prints as nothing and `?? 'text'` can replace. Hours and money may be
- * given as the Hours and Money value objects (#206) or as plain numbers.
+ * directives (@date, @dateLong, @dayMonth, @weekdayDayMonth, @datetime, @hours, @number, @money); PHP code calls
+ * these methods. A null value gives null, which a view prints as nothing and `?? 'text'` can replace. Hours and
+ * money may be given as the Hours and Money value objects (#206) or as plain numbers.
  */
 final class Format
 {
@@ -30,6 +30,18 @@ final class Format
     public static function dateLong(?CarbonInterface $value, ?string $none = null): ?string
     {
         return $value?->format('j F Y') ?? $none;
+    }
+
+    /** A day within the year in view, without the year: 3 March. */
+    public static function dayMonth(?CarbonInterface $value): ?string
+    {
+        return $value?->format('j F');
+    }
+
+    /** A day with its weekday, without the year, as a page heading gives today: Wednesday 3 March. */
+    public static function weekdayDayMonth(?CarbonInterface $value): ?string
+    {
+        return $value?->format('l j F');
     }
 
     /** The day of a moment (a timestamp), as it is in Bend. */

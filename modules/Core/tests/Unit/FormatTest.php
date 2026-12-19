@@ -12,6 +12,9 @@ it('writes dates the house way', function () {
 
     expect(Format::date($day))->toBe('3 Mar 2027')
         ->and(Format::dateLong($day))->toBe('3 March 2027')
+        ->and(Format::dayMonth($day))->toBe('3 March')
+        ->and(Format::weekdayDayMonth($day))->toBe('Wednesday 3 March')
+        ->and(Format::dayMonth(null))->toBeNull()
         ->and(Format::date(null))->toBeNull()
         ->and(Format::dateLong(null))->toBeNull();
 });
@@ -40,8 +43,8 @@ it('writes hours, numbers, counts and money', function () {
 it('offers the formats as Blade directives', function () {
     $day = CarbonImmutable::parse('2027-03-03 14:05', config('app.timezone'));
 
-    expect(Blade::render('@date($d)|@dateLong($d)|@datetime($d)|@date(null)|@hours(2.5)|@number(0.25)|@money(12)', ['d' => $day]))
-        ->toBe('3 Mar 2027|3 March 2027|3 Mar 2027, 2:05 pm||2.5|0.25|$12.00');
+    expect(Blade::render('@date($d)|@dateLong($d)|@dayMonth($d)|@weekdayDayMonth($d)|@datetime($d)|@date(null)|@hours(2.5)|@number(0.25)|@money(12)', ['d' => $day]))
+        ->toBe('3 Mar 2027|3 March 2027|3 March|Wednesday 3 March|3 Mar 2027, 2:05 pm||2.5|0.25|$12.00');
 });
 
 it('writes an open end and the day of a moment in Bend', function () {

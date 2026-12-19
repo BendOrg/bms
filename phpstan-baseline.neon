@@ -769,12 +769,6 @@ parameters:
 			path: modules/WorkHours/Board/BoardJobs.php
 
 		-
-			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\Project\:\:\$withdrawn_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Board/BoardJobs.php
-
-		-
 			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:withdraw\(\)\.$#'
 			identifier: method.notFound
 			count: 1
@@ -799,31 +793,7 @@ parameters:
 			path: modules/WorkHours/Entries/DoubleCheck.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$completed_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Entries/RecordEntry.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$group\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Entries/RecordEntry.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$withdrawn_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Entries/RecordEntry.php
-
-		-
 			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\PaperSheet\:\:\$withdrawn_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Entries/RecordEntry.php
-
-		-
-			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\Project\:\:\$withdrawn_at\.$#'
 			identifier: property.notFound
 			count: 1
 			path: modules/WorkHours/Entries/RecordEntry.php
@@ -883,18 +853,6 @@ parameters:
 			path: modules/WorkHours/Http/Controllers/MyHoursController.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$group\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Http/Controllers/PaperSheetController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Http/Controllers/PaperSheetController.php
-
-		-
 			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
 			identifier: property.notFound
 			count: 1
@@ -931,22 +889,10 @@ parameters:
 			path: modules/WorkHours/Http/Controllers/PeriodBillController.php
 
 		-
-			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\Project\:\:\$withdrawn_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Http/Controllers/ProjectController.php
-
-		-
 			message: '#^Cannot call method format\(\) on string\.$#'
 			identifier: method.nonObject
 			count: 1
 			path: modules/WorkHours/Http/Controllers/RecordController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$group\.$#'
-			identifier: property.notFound
-			count: 2
-			path: modules/WorkHours/Http/Controllers/TaskListController.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$hours\.$#'
@@ -979,12 +925,6 @@ parameters:
 			path: modules/WorkHours/Mail/BoardJobClaimed.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$group\.$#'
-			identifier: property.notFound
-			count: 2
-			path: modules/WorkHours/Mail/TaskAdded.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
 			identifier: property.notFound
 			count: 1
@@ -993,7 +933,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
 			identifier: property.notFound
-			count: 2
+			count: 1
 			path: modules/WorkHours/Mail/TaskAdded.php
 
 		-
@@ -1001,18 +941,6 @@ parameters:
 			identifier: nullsafe.neverNull
 			count: 1
 			path: modules/WorkHours/Mail/TaskAdded.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$group\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Mail/TaskDeclined.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Mail/TaskDeclined.php
 
 		-
 			message: '#^Access to an undefined property Modules\\Core\\Models\\Contact\:\:\$name\.$#'
@@ -1195,18 +1123,6 @@ parameters:
 			path: modules/WorkHours/Reports/UnapprovedTasks.php
 
 		-
-			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\Project\:\:\$withdrawn_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Tasks/AddTask.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$group\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Tasks/ReviewTask.php
-
-		-
 			message: '#^Access to an undefined property Modules\\WorkHours\\Models\\Task\:\:\$withdrawn_at\.$#'
 			identifier: property.notFound
 			count: 3
@@ -1214,12 +1130,6 @@ parameters:
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$credit_contact_id\.$#'
-			identifier: property.notFound
-			count: 1
-			path: modules/WorkHours/Tasks/TaskNotifier.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$group\.$#'
 			identifier: property.notFound
 			count: 1
 			path: modules/WorkHours/Tasks/TaskNotifier.php
