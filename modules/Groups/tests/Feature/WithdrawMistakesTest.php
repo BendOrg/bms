@@ -90,7 +90,7 @@ it('offers the withdraw controls only to those who may use them', function () {
     $this->actingAs($convenor)->get(route('groups.show', $this->team, false))
         ->assertSee('groups/memberships/', false)->assertDontSee('groups/roles/', false);
     $this->actingAs(GroupsFixture::resident())->get(route('groups.show', $this->team, false))
-        ->assertDontSee('Withdraw (a mistake)');
+        ->assertDontSee('data-dialog-open="withdraw-', false);
 });
 
 it('gives an auditor and a resident a 403 on withdrawing a membership or a role', function (string $who) {

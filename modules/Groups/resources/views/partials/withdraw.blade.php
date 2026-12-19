@@ -1,7 +1,7 @@
-{{-- A small "Withdraw (a mistake)" control: $action is the withdraw URL, $what names it in the pop-up's title. Groups' own copy of the register's, as Groups sits below the register. --}}
-{{-- A pop-up behind a quiet link, like every form a page repeats (#385). Its id comes from the withdraw URL, so each
+{{-- A "Withdraw" button for a record entered by mistake: $action is the withdraw URL, $what names it in the pop-up's title. Groups' own copy of the register's, as Groups sits below the register. --}}
+{{-- A pop-up behind a button, like every form a page repeats (#385). Its id comes from the withdraw URL, so each
      record's pop-up is its own, and a refused reason opens the same one again. --}}
-<x-dialog id="withdraw-{{ substr(md5($action), 0, 12) }}" title="Withdraw {{ $what }}" trigger="Withdraw (a mistake)">
+<x-dialog id="withdraw-{{ substr(md5($action), 0, 12) }}" title="Withdraw {{ $what }}" trigger="Withdraw" button>
     <form method="POST" action="{{ $action }}" class="flex flex-col gap-3">
         @csrf
         <input type="hidden" name="dialog" value="withdraw-{{ substr(md5($action), 0, 12) }}">
