@@ -2,8 +2,6 @@
 
 namespace Modules\Core\Import;
 
-use SplFileObject;
-
 /** The CSV files of the old BMS export in one folder: comma-separated, header row, UTF-8, NULL for empty. */
 class OldBmsData
 {
@@ -12,35 +10,20 @@ class OldBmsData
 
     public function __construct(private readonly string $folder) {}
 
-    /** @return list<array<string, ?string>> the rows keyed by the header; NULL is null */
+    /** @return list<array<string, ?string>> the rows keyed by the header; NULL is null (require() tells whether the file is sound) */
     public function rows(string $file): array
     {
         if (isset($this->cache[$file])) {
             return $this->cache[$file];
         }
-        $path = $this->path($file);
-        if (! is_file($path) || ! is_readable($path)) {
+        $content = $this->content($file);
+        if ($content === null) {
             return $this->cache[$file] = [];
         }
 
+        [$header, $records] = $this->parse($content);
         $rows = [];
-        $header = null;
-        $csv = new SplFileObject($path, 'r');
-        while (! $csv->eof()) {
-            $line = $csv->fgets();
-            if (trim($line, "\r\n") === '') {
-                continue;
-            }
-            // A quoted value may run over several lines: read on until the quotes balance.
-            while (substr_count($line, '"') % 2 === 1 && ! $csv->eof()) {
-                $line .= $csv->fgets();
-            }
-            $fields = str_getcsv(rtrim($line, "\r\n"), ',', '"', '');
-            if ($header === null) {
-                $header = array_map(fn ($name) => ltrim((string) $name, "\xEF\xBB\xBF"), $fields);
-
-                continue;
-            }
+        foreach ($records as [, $fields]) {
             $row = [];
             foreach ($header as $i => $name) {
                 $value = $fields[$i] ?? null;
@@ -54,33 +37,28 @@ class OldBmsData
 
     /**
      * @param  list<string>  $columns
-     * @return bool true when the file can be read, is UTF-8 and has every column
+     * @return bool true when the file can be read, is UTF-8, has every column and every row has as many fields as the header
      */
     public function require(string $file, array $columns, ImportReport $report): bool
     {
-        $path = $this->path($file);
-        if (! is_file($path) || ! is_readable($path)) {
+        $content = $this->content($file);
+        if ($content === null) {
             $report->problem("{$file} is missing or cannot be read.");
 
             return false;
         }
 
-        $csv = new SplFileObject($path, 'r');
-        $number = 0;
-        $header = null;
         $ok = true;
-        while (! $csv->eof()) {
-            $line = $csv->fgets();
-            $number++;
+        // The UTF-8 check runs over the physical lines, so a line number is the line in the file.
+        foreach (preg_split('/\n/', $content) ?: [] as $i => $line) {
             if (! mb_check_encoding($line, 'UTF-8')) {
-                $report->problem("{$file} line {$number} is not UTF-8");
+                $report->problem("{$file} line ".($i + 1).' is not UTF-8');
                 $ok = false;
             }
-            if ($header === null && trim($line, "\r\n") !== '') {
-                $header = array_map(fn ($name) => ltrim((string) $name, "\xEF\xBB\xBF"), str_getcsv(rtrim($line, "\r\n"), ',', '"', ''));
-            }
         }
-        if ($header === null) {
+
+        [$header, $records, $unterminatedAt] = $this->parse($content);
+        if ($header === []) {
             $report->problem("{$file} is empty.");
 
             return false;
@@ -91,12 +69,74 @@ class OldBmsData
                 $ok = false;
             }
         }
+        foreach ($records as [$line, $fields]) {
+            if (count($fields) !== count($header)) {
+                $report->problem("{$file} line {$line} has ".count($fields).' fields, expected '.count($header));
+                $ok = false;
+            }
+        }
+        if ($unterminatedAt !== null) {
+            $report->problem("{$file} line {$unterminatedAt} has a quote that is never closed");
+            $ok = false;
+        }
 
         return $ok;
     }
 
-    private function path(string $file): string
+    /** The file without its byte order mark, or null when it is missing or unreadable. */
+    private function content(string $file): ?string
     {
-        return rtrim($this->folder, '/').'/'.(str_ends_with($file, '.csv') ? $file : $file.'.csv');
+        $path = rtrim($this->folder, '/').'/'.(str_ends_with($file, '.csv') ? $file : $file.'.csv');
+        if (! is_file($path) || ! is_readable($path)) {
+            return null;
+        }
+        $content = file_get_contents($path);
+        if ($content === false) {
+            return null;
+        }
+
+        return str_starts_with($content, "\xEF\xBB\xBF") ? substr($content, 3) : $content;
+    }
+
+    /**
+     * @return array{0: list<string>, 1: list<array{0: int, 1: list<string|null>}>, 2: int|null} the header, the records with the line each starts on, and the line of a quote left open at the end
+     */
+    private function parse(string $content): array
+    {
+        $stream = fopen('php://temp', 'r+');
+        if ($stream === false) {
+            return [[], [], null];
+        }
+        fwrite($stream, $content);
+        rewind($stream);
+
+        $header = [];
+        $records = [];
+        $unterminatedAt = null;
+        $line = 1;
+        $offset = 0;
+        while (($fields = fgetcsv($stream, null, ',', '"', '')) !== false) {
+            $end = (int) ftell($stream);
+            $raw = substr($content, $offset, $end - $offset);
+            $start = $line;
+            $line += substr_count($raw, "\n");
+            $offset = $end;
+
+            if ($fields === [null]) { // a blank line
+                continue;
+            }
+            if (feof($stream) && substr_count(rtrim($raw, "\r\n"), "\n") > 0 && substr_count($raw, '"') % 2 === 1) {
+                $unterminatedAt = $start;
+            }
+            if ($header === []) {
+                $header = array_map(fn ($name) => (string) $name, $fields);
+
+                continue;
+            }
+            $records[] = [$start, $fields];
+        }
+        fclose($stream);
+
+        return [$header, $records, $unterminatedAt];
     }
 }

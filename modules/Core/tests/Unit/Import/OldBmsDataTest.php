@@ -56,3 +56,57 @@ it('reports a Latin-1 line with file and line number', function () {
 
     expect($ok)->toBeFalse()->and($report->problems())->toBe(['people line 3 is not UTF-8']);
 });
+
+it('reads a quoted field with a comma, an embedded newline and a doubled quote', function () {
+    $data = new OldBmsData(obdFolder(['t' => "id,note,x\n1,\"a, b\",NULL\n2,\"two\nlines \"\"q\"\"\",y\n"]));
+    $report = new ImportReport;
+
+    expect($data->require('t', ['id'], $report))->toBeTrue()
+        ->and($data->rows('t'))->toBe([
+            ['id' => '1', 'note' => 'a, b', 'x' => null],
+            ['id' => '2', 'note' => "two\nlines \"q\"", 'x' => 'y'],
+        ]);
+});
+
+it('reads a header after a byte order mark, quoted or not', function () {
+    foreach (["\xEF\xBB\xBF\"id\",\"x\"\n1,2\n", "\xEF\xBB\xBFid,x\n1,2\n"] as $csv) {
+        $data = new OldBmsData(obdFolder(['t' => $csv]));
+        $report = new ImportReport;
+
+        expect($data->require('t', ['id', 'x'], $report))->toBeTrue()
+            ->and($data->rows('t'))->toBe([['id' => '1', 'x' => '2']]);
+    }
+});
+
+it('reports a row with too few or too many fields by file and line', function () {
+    $report = new ImportReport;
+    $ok = (new OldBmsData(obdFolder(['t' => "id,a,b\n1,2,3\n2,3\n3,4,5,6\n"])))->require('t', ['id'], $report);
+
+    expect($ok)->toBeFalse()->and($report->problems())->toBe([
+        't line 3 has 2 fields, expected 3',
+        't line 4 has 4 fields, expected 3',
+    ]);
+});
+
+it('keeps a stray quote inside an unquoted value in its own row', function () {
+    $report = new ImportReport;
+    $data = new OldBmsData(obdFolder(['t' => "id,a\n1,12\" pipe\n2,x\n3,y\n"]));
+    $ok = $data->require('t', ['id'], $report);
+
+    expect($ok)->toBeTrue()->and($report->hasProblems())->toBeFalse()
+        ->and($data->rows('t'))->toHaveCount(3);
+});
+
+it('reports a quote that is never closed', function () {
+    $report = new ImportReport;
+    $ok = (new OldBmsData(obdFolder(['t' => "id,a\n1,\"open\n2,x\n"])))->require('t', ['id'], $report);
+
+    expect($ok)->toBeFalse()->and($report->problems()[0])->toContain('t line 2');
+});
+
+it('reports an empty file', function () {
+    $report = new ImportReport;
+    $ok = (new OldBmsData(obdFolder(['t' => ''])))->require('t', ['id'], $report);
+
+    expect($ok)->toBeFalse()->and($report->problems())->toBe(['t is empty.']);
+});
