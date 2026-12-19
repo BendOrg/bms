@@ -18,11 +18,19 @@
         </details>
     @endif
     @if ($mayBill)
-        <x-form-row as="form" method="POST" action="{{ route('wh.period-bills.withdraw', $bill->id, false) }}" class="mb-4 print:hidden">
-            @csrf
-            <x-field name="reason" personal-note label="Reason for withdrawing the billing mark" maxlength="255" required :old="false" />
-            <x-button variant="secondary">Withdraw the billing mark</x-button>
-        </x-form-row>
+        <div class="mb-4 flex flex-wrap gap-2 print:hidden">
+            <x-dialog id="withdraw-billing-mark" title="Withdraw the billing mark" trigger="Withdraw the billing mark" button>
+                <form method="POST" action="{{ route('wh.period-bills.withdraw', $bill->id, false) }}" class="flex flex-col gap-3">
+                    @csrf
+                    <input type="hidden" name="dialog" value="withdraw-billing-mark">
+                    <x-field name="reason" personal-note label="Reason for withdrawing the billing mark" maxlength="255" required full :old="false" :returned="old('dialog') === 'withdraw-billing-mark'" />
+                    <x-form-actions>
+                        <x-button variant="danger" size="sm">Withdraw the billing mark</x-button>
+                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                    </x-form-actions>
+                </form>
+            </x-dialog>
+        </div>
     @endif
 @elseif ($mayBill && $billingOn && $ended)
     <form method="POST" action="{{ route('wh.periods.bill', $period->key(), false) }}" class="mb-4 flex flex-wrap items-center gap-3 print:hidden">

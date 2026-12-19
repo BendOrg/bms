@@ -6,26 +6,28 @@
     <x-help class="mb-4 max-w-3xl">For neighbours who do not use the web. Print a sheet for them, log it when it is handed in, enter its lines, then check that they add up to the total written on it. The lines can be dated as far back as was open on the day the sheet was handed in.</x-help>
     <p class="mb-4 text-sm"><a href="{{ route('wh.paper.print', [], false) }}">Print a sheet</a></p>
 
-    <x-card tone="leaf">
-        <x-heading size="base" colour="body" class="mb-2">Log a handed-in sheet</x-heading>
-        <form method="POST" action="{{ route('wh.paper.store', [], false) }}" enctype="multipart/form-data" class="flex flex-col gap-3">
-            @csrf
-            <x-form-row>
-                <x-field type="select" name="contact_id" label="Whose sheet" required>
+    <x-section-heading id="sheets-heading">Sheets</x-section-heading>
+    <div class="mb-3 flex flex-wrap gap-2">
+        <x-dialog id="log-sheet" title="Log a handed-in sheet" trigger="Log a sheet" button>
+            <form method="POST" action="{{ route('wh.paper.store', [], false) }}" enctype="multipart/form-data" class="flex flex-col gap-3">
+                @csrf
+                <input type="hidden" name="dialog" value="log-sheet">
+                <x-field type="select" name="contact_id" label="Whose sheet" required full :returned="old('dialog') === 'log-sheet'">
                     <option value="">Pick a person</option>
                     @foreach ($people as $person)
-                        <option value="{{ $person->id }}" @selected((string) old('contact_id') === (string) $person->id)>{{ $person->name }}</option>
+                        <option value="{{ $person->id }}" @selected(old('dialog') === 'log-sheet' && (string) old('contact_id') === (string) $person->id)>{{ $person->name }}</option>
                     @endforeach
                 </x-field>
-                <x-field type="date" name="received_date" label="Handed in on" required max="{{ $today->toDateString() }}" :value="$today->toDateString()" />
-                <x-field type="number" name="hours_on_sheet" label="Total hours written on it" required min="0" step="0.01" />
-                <x-field type="file" name="scan" label="Scan or photo (optional, up to 5 MB)" accept="image/jpeg,image/png,image/webp,image/heic" />
-            </x-form-row>
-            <div><x-button>Log the sheet</x-button></div>
-        </form>
-    </x-card>
-
-    <x-section-heading id="sheets-heading">Sheets</x-section-heading>
+                <x-field type="date" name="received_date" label="Handed in on" required max="{{ $today->toDateString() }}" full :value="$today->toDateString()" :returned="old('dialog') === 'log-sheet'" />
+                <x-field type="number" name="hours_on_sheet" label="Total hours written on it" required min="0" step="0.01" full :returned="old('dialog') === 'log-sheet'" />
+                <x-field type="file" name="scan" label="Scan or photo (optional, up to 5 MB)" accept="image/jpeg,image/png,image/webp,image/heic" full :returned="old('dialog') === 'log-sheet'" />
+                <x-form-actions>
+                    <x-button size="sm">Log the sheet</x-button>
+                    <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                </x-form-actions>
+            </form>
+        </x-dialog>
+    </div>
     @if ($sheets->isEmpty())
         <x-empty>No sheets logged yet.</x-empty>
     @else

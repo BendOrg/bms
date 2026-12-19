@@ -44,11 +44,19 @@
             </dd>
         </dl>
         @if ($mayWithdraw)
-            <x-form-row as="form" tight method="POST" action="{{ route('wh.paper.withdraw', $sheet->id, false) }}" class="mt-3 border-t border-divider pt-3">
-                @csrf
-                <x-field name="reason" personal-note label="Logged by mistake? Withdraw the sheet, saying why" required maxlength="255" wrapper="min-w-0 flex-1" full :old="false" />
-                <x-button variant="secondary" size="sm">Withdraw the sheet</x-button>
-            </x-form-row>
+            <div class="mt-3 flex flex-wrap gap-2 border-t border-divider pt-3 print:hidden">
+                <x-dialog id="withdraw-sheet" title="Withdraw the sheet" trigger="Withdraw the sheet" button>
+                    <form method="POST" action="{{ route('wh.paper.withdraw', $sheet->id, false) }}" class="flex flex-col gap-3">
+                        @csrf
+                        <input type="hidden" name="dialog" value="withdraw-sheet">
+                        <x-field name="reason" personal-note label="Logged by mistake? Withdraw the sheet, saying why" required maxlength="255" full :old="false" :returned="old('dialog') === 'withdraw-sheet'" />
+                        <x-form-actions>
+                            <x-button variant="danger" size="sm">Withdraw the sheet</x-button>
+                            <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                        </x-form-actions>
+                    </form>
+                </x-dialog>
+            </div>
         @endif
     </x-card>
 
@@ -171,13 +179,21 @@
                     They match.
                 @endif
             </p>
-            <x-form-row as="form" method="POST" action="{{ route('wh.paper.check', $sheet->id, false) }}">
-                @csrf
-                @if ($totalsDiffer)
-                    <x-field name="difference_reason" personal-note label="Why the total differs" required maxlength="255" wrapper="flex-1" full />
-                @endif
-                <x-button>Mark the sheet entered</x-button>
-            </x-form-row>
+            <x-dialog id="mark-entered" title="Mark the sheet entered" trigger="Mark the sheet entered" button>
+                <form method="POST" action="{{ route('wh.paper.check', $sheet->id, false) }}" class="flex flex-col gap-3">
+                    @csrf
+                    <input type="hidden" name="dialog" value="mark-entered">
+                    @if ($totalsDiffer)
+                        <x-field name="difference_reason" personal-note label="Why the total differs" required maxlength="255" full :returned="old('dialog') === 'mark-entered'" />
+                    @else
+                        <p class="text-sm">The lines match the total on the sheet.</p>
+                    @endif
+                    <x-form-actions>
+                        <x-button size="sm">Mark the sheet entered</x-button>
+                        <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                    </x-form-actions>
+                </form>
+            </x-dialog>
         </x-card>
     @endif
 @endsection

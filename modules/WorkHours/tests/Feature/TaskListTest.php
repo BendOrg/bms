@@ -574,3 +574,14 @@ it('adds a task through a pop-up that an Add a task button opens, and opens it a
         ->assertSee('Give the task a name.')
         ->assertSee('value="Made-up typed scope"', false);
 });
+
+it('keeps the add a project form behind a button and opens it again when a save is refused', function () {
+    $group = Group::factory()->create(['name' => 'Made-up gardeners']);
+    $this->actingAs(tlConvenor($group));
+
+    $html = $this->get('/work-hours/tasks')->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="add-project"')
+        ->and(Str::before($html, '<dialog id="add-project"'))->not->toContain('name="group_id"');
+    $this->followingRedirects()->from('/work-hours/tasks')->post('/work-hours/projects', ['group_id' => $group->id, 'name' => '', 'dialog' => 'add-project'])
+        ->assertOk()->assertSee('<dialog id="add-project" data-open-on-load', false);
+});

@@ -4,6 +4,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
@@ -348,4 +349,16 @@ it('leaves a bill made before households were counted by days as it was billed (
     $kept = PeriodBillLine::query()->sole();
     expect([$kept->hours, $kept->amount, $kept->description])->toBe([40.0, 1000.0, 'all hours owed by 2 households, Jul 2026 – Dec 2026'])
         ->and([$bill->fresh()->hours, $bill->fresh()->amount])->toBe([40.0, 1000.0]);
+});
+
+it('keeps the withdraw the billing mark form behind a button and opens it again when refused', function () {
+    pbRegister();
+    $bill = pbBill();
+    $page = '/work-hours/periods/2026-07-01/shortfall';
+
+    $html = $this->actingAs(pbTreasurer())->get($page)->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="withdraw-billing-mark"')
+        ->and(Str::before($html, '<dialog id="withdraw-billing-mark"'))->not->toContain('name="reason"');
+    $this->followingRedirects()->from($page)->post("/work-hours/period-bills/{$bill->id}/withdraw", ['reason' => '', 'dialog' => 'withdraw-billing-mark'])
+        ->assertOk()->assertSee('<dialog id="withdraw-billing-mark" data-open-on-load', false);
 });

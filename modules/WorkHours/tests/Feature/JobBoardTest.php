@@ -570,3 +570,13 @@ it('asks the board\'s reasons and the claim in pop-ups behind buttons, and reope
     $this->followingRedirects()->from('/work-hours/board/mine')->actingAs($taker)->post("/work-hours/board/{$taken->id}/claim", ['work_date' => '2027-01-18', 'hours' => '', 'dialog' => "claim-job-{$taken->id}"])
         ->assertOk()->assertSee("<dialog id=\"claim-job-{$taken->id}\" data-open-on-load", false);
 });
+
+it('keeps the post a job form behind a button and opens it again when a save is refused', function () {
+    $this->actingAs(jbConvenor($this->group));
+
+    $html = $this->get('/work-hours/board')->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="post-job"')
+        ->and(Str::before($html, '<dialog id="post-job"'))->not->toContain('name="what"');
+    $this->followingRedirects()->from('/work-hours/board')->post('/work-hours/board', ['where' => 'group:'.$this->group->id, 'what' => '', 'dialog' => 'post-job'])
+        ->assertOk()->assertSee('<dialog id="post-job" data-open-on-load', false);
+});

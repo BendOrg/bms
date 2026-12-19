@@ -404,3 +404,26 @@ it('asks why a sheet line is withdrawn in a pop-up behind a Withdraw button, and
     $this->followingRedirects()->from($page)->post("/work-hours/entries/{$entry->id}/withdraw", ['reason' => ' ', 'back' => $page, 'dialog' => $id])
         ->assertOk()->assertSee("<dialog id=\"{$id}\" data-open-on-load", false);
 });
+
+it('keeps the log a sheet form behind a button and opens it again when a save is refused', function () {
+    $this->actingAs(psStaff());
+
+    $html = $this->get('/work-hours/paper')->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="log-sheet"')
+        ->and(Str::before($html, '<dialog id="log-sheet"'))->not->toContain('name="hours_on_sheet"');
+    $this->followingRedirects()->from('/work-hours/paper')->post('/work-hours/paper', ['contact_id' => '', 'dialog' => 'log-sheet'])
+        ->assertOk()->assertSee('<dialog id="log-sheet" data-open-on-load', false);
+});
+
+it('keeps the withdraw and mark entered forms of a sheet behind buttons', function () {
+    [, $person] = psNeighbour();
+    $sheet = psLogged(psStaff(), $person);
+    $page = '/work-hours/paper/'.$sheet->id;
+    $outside = fn (string $html): string => preg_replace('#<dialog.*?</dialog>#s', '', $html);
+
+    $html = $this->actingAs(psStaff())->get($page)->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="withdraw-sheet"')->toContain('data-dialog-open="mark-entered"')
+        ->and($outside($html))->not->toContain('name="reason"');
+    $this->followingRedirects()->from($page)->post($page.'/withdraw', ['reason' => '', 'dialog' => 'withdraw-sheet'])
+        ->assertOk()->assertSee('<dialog id="withdraw-sheet" data-open-on-load', false);
+});

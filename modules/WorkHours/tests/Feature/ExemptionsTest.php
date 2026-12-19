@@ -160,3 +160,13 @@ it('asks why an exemption is withdrawn in a pop-up behind a Withdraw button, and
     $this->followingRedirects()->from('/work-hours/exemptions')->post("/work-hours/exemptions/{$exemption->id}/withdraw", ['reason' => '', 'dialog' => $id])
         ->assertOk()->assertSee("<dialog id=\"{$id}\" data-open-on-load", false);
 });
+
+it('keeps the add an exemption form behind a button and opens it again when a save is refused', function () {
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+
+    $html = $this->get('/work-hours/exemptions')->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="add-exemption"')
+        ->and(Str::before($html, '<dialog id="add-exemption"'))->not->toContain('name="decision_ref"');
+    $this->followingRedirects()->from('/work-hours/exemptions')->post('/work-hours/exemptions', ['contact_id' => '', 'share' => '', 'dialog' => 'add-exemption'])
+        ->assertOk()->assertSee('<dialog id="add-exemption" data-open-on-load', false);
+});
