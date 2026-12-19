@@ -11,6 +11,7 @@ use Modules\Core\Modules\ModuleDefinition;
 use Modules\Core\Modules\ModuleServiceProvider;
 use Modules\Core\Pages\Menu;
 use Modules\Core\Pages\MenuItem;
+use Modules\Core\Pages\PageSlots;
 use Modules\Core\Privacy\PersonalData;
 use Modules\Groups\Access\GroupsAbilities;
 use Modules\Groups\Api\GroupWithdrawalChecks;
@@ -18,6 +19,7 @@ use Modules\Groups\Members\GroupMemberships;
 use Modules\Groups\Members\JoinNotifier;
 use Modules\Groups\Members\LeaveGroupsOnWithdrawal;
 use Modules\Groups\Members\Memberships;
+use Modules\Groups\Pages\HomeLines;
 use Modules\Groups\Privacy\GroupsPersonalData;
 use Modules\Groups\Seeders\GroupsSeeder;
 
@@ -84,6 +86,8 @@ class GroupsServiceProvider extends ModuleServiceProvider
         Event::listen(ContactWithdrawn::class, LeaveGroupsOnWithdrawal::class);
 
         // Between My details (40) and Work hours (50).
+        $this->app->make(HomeLines::class)->register($this->app->make(PageSlots::class));
+
         $this->app->make(Menu::class)->add(null,
             new MenuItem(self::KEY, 'Groups', 'groups.index', 'view-groups', pattern: 'groups.*', order: 45),
         );
