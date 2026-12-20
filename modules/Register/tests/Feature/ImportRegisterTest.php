@@ -229,6 +229,34 @@ it('adds an owner note only when its lines are not already in the notes', functi
         ->and($anna->fresh()->notes)->toBe("Plays the cello\nJoint owner");
 });
 
+it('leaves the log-in and groups of a resident already in a read-only group alone, and warns', function () {
+    $auditors = StarterGroups::ensure(StarterGroups::AUDITORS);
+    $anna = Contact::factory()->inGroup(StarterGroups::AUDITORS)->create(['first_name' => 'Anna', 'last_name' => 'Made', 'email' => 'anna.made@example.test']);
+    $ben = Contact::factory()->withoutLogin()->inGroup(StarterGroups::AUDITORS)->create(['first_name' => 'Ben', 'last_name' => 'Made', 'email' => 'ben.made@example.test']);
+    $check = irgCheck();
+
+    expect($check->problems())->toBe([])
+        ->and($check->warnings())->toContain('people.csv user 1 is Anna Made, who is in Auditors, which only reads: the import leaves their log-in and access groups as they are.')
+        ->and($check->warnings())->toContain('people.csv user 2 is Ben Made, who is in Auditors, which only reads: the import leaves their log-in and access groups as they are.');
+
+    [$run, $report] = irgWrite();
+    $residents = StarterGroups::ensure(StarterGroups::RESIDENTS);
+
+    expect($run->find('user', 1)->is($anna))->toBeTrue()
+        ->and($anna->fresh()->login)->toBe(LoginKind::User)
+        ->and($ben->fresh()->login)->toBe(LoginKind::None)
+        ->and($residents->members()->whereIn('contact_id', [$anna->id, $ben->id])->exists())->toBeFalse()
+        ->and($auditors->members()->whereIn('contact_id', [$anna->id, $ben->id])->count())->toBe(2)
+        ->and($report->warnings())->toContain('Anna Made is in Auditors, which only reads: their log-in and access groups were left as they are.')
+        ->and($report->counts()['log-ins'])->toBe(1); // Cara only
+});
+
+it('does not warn about a read-only member who will get no log-in', function () {
+    Contact::factory()->inGroup(StarterGroups::AUDITORS)->create(['email' => 'finn.dormant@example.test']); // Finn's old user is inactive
+
+    expect(implode(' ', irgCheck()->warnings()))->not->toContain('only reads');
+});
+
 it('adds nobody twice to the access group', function () {
     $ben = Contact::factory()->create(['email' => 'ben.made@example.test']); // a user in Residents already
     [, $report] = irgWrite();

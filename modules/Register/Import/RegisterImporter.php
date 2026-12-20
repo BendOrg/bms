@@ -8,6 +8,7 @@ use Modules\Core\Import\ImportRun;
 use Modules\Core\Import\OldBmsData;
 use Modules\Core\Import\OldBmsImporter;
 use Modules\Core\Import\PeopleImporter;
+use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
 use Modules\Core\Support\BendDate;
 use Modules\Register\Models\Household;
@@ -62,12 +63,14 @@ class RegisterImporter implements OldBmsImporter
         $today = BendDate::todayString();
         $currentOwners = [];
         $openOwners = [];
+        $onToday = [];
         foreach ($data->rows('lot_owners') as $row) {
             $what = "lot_owners.csv owner {$row['id']}";
             $this->checkReference($what, $row['lot_id'], 'lot', $lots, 'lots.csv', $report);
             $this->checkUser($what, $row, $people, $report);
             if ($this->checkDates($what, $row, $report) && $this->wasOn($row, $today)) {
                 $currentOwners[$row['lot_id']] = ($currentOwners[$row['lot_id']] ?? 0) + 1;
+                $onToday[trim((string) $row['user_id'])] = true;
                 if (trim((string) $row['d_end']) === '') {
                     $openOwners[$row['lot_id']] = true;
                 }
@@ -93,7 +96,9 @@ class RegisterImporter implements OldBmsImporter
             $what = "occupants.csv occupant {$row['id']}";
             $this->checkReference($what, $row['household_id'], 'household', $households, 'households.csv', $report);
             $this->checkUser($what, $row, $people, $report);
-            $this->checkDates($what, $row, $report);
+            if ($this->checkDates($what, $row, $report) && $this->wasOn($row, $today)) {
+                $onToday[trim((string) $row['user_id'])] = true;
+            }
             if (isset($groupUsers[(string) $row['user_id']])) {
                 $report->warning("{$what} is group user {$row['user_id']}: an organisation will be recorded as living in a household.");
             }
@@ -107,6 +112,31 @@ class RegisterImporter implements OldBmsImporter
             // Only an ownership without an end receives the invoices when it is saved (LotOwner's saving hook).
             if ($count > 0 && ! isset($openOwners[$row['id']])) {
                 $report->warning("lots.csv lot {$row['lot_number']} (id {$row['id']}) has current owners, but every ownership has an end date: nobody will receive its invoices until one is ticked by hand.");
+            }
+        }
+
+        $this->checkReadOnly($data, $onToday, $report);
+    }
+
+    /**
+     * Who would get a log-in and the access group, but is already in a read-only group (the auditors'): rule 8
+     * keeps those apart, so the write leaves their log-in and groups as they are (giveLogIns). Said in advance.
+     *
+     * @param  array<string, true>  $onToday  old user ids that own or live on a lot today
+     */
+    private function checkReadOnly(OldBmsData $data, array $onToday, ImportReport $report): void
+    {
+        if (! $data->require('people', ['id', 'email', 'is_active', 'is_group', 'is_deleted'], new ImportReport)) {
+            return;
+        }
+        foreach ($data->rows('people') as $row) {
+            if (! isset($onToday[trim((string) $row['id'])]) || ! PeopleImporter::mayLogIn($row)) {
+                continue;
+            }
+            $contact = PeopleImporter::existingPerson($row['email']);
+            $reader = $contact === null ? null : AccessGroup::readOnlyGroupOf($contact);
+            if ($reader !== null) {
+                $report->warning("people.csv user {$row['id']} is {$contact->getAttribute('name')}, who is in {$reader->name}, which only reads: the import leaves their log-in and access groups as they are.");
             }
         }
     }
@@ -203,6 +233,14 @@ class RegisterImporter implements OldBmsImporter
                 return;
             }
 
+            // Rule 8: a member of a read-only group joins no group that changes things. Their log-in and groups
+            // stay as they are, for a system admin to settle (checkReadOnly warned of them in advance).
+            $reader = AccessGroup::readOnlyGroupOf($contact);
+            if ($reader !== null) {
+                $report->warning("{$contact->getAttribute('name')} is in {$reader->name}, which only reads: their log-in and access groups were left as they are.");
+
+                return;
+            }
             if (! $contact->hasLogin()) {
                 $contact->forceFill(['login' => LoginKind::User->value, 'active' => true])->save();
                 $report->made('log-ins', 1);
