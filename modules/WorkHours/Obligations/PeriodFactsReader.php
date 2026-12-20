@@ -27,7 +27,7 @@ use Modules\WorkHours\Reports\PeriodEntries;
  */
 final class PeriodFactsReader
 {
-    public function __construct(private readonly RegisterReader $register) {}
+    public function __construct(private readonly RegisterReader $register, private readonly OrgDeals $deals) {}
 
     /**
      * @param  ?Collection<int, Entry>  $entries  the period's entries when the caller has read them already
@@ -157,7 +157,14 @@ final class PeriodFactsReader
         }
         $hoursDone = array_map(fn (Hours $hours): float => $hours->toFloat(), $hoursDone);
 
-        return new PeriodFacts($p, $lotFacts, $personFacts, $stays, $ownerships, $exemptionFacts, $hoursDone);
+        // The organisations among the owners whose deal says pooled hours, in force on the period's first day (#408).
+        $organisationIds = array_values(array_unique(array_map(
+            fn (OwnershipFact $o): int => $o->contactId,
+            array_filter($ownerships, fn (OwnershipFact $o): bool => $o->isOrganisation),
+        )));
+        $pooling = $this->deals->poolingOn($p->start, $organisationIds);
+
+        return new PeriodFacts($p, $lotFacts, $personFacts, $stays, $ownerships, $exemptionFacts, $hoursDone, $pooling);
     }
 
     /** @return ($date is null ? null : CarbonImmutable) */

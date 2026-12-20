@@ -10,6 +10,7 @@ use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\CurrencyChoice;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Exemption;
+use Modules\WorkHours\Models\OrgDeal;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\Facts\ExemptionFact;
 use Modules\WorkHours\Obligations\Facts\OwnershipFact;
@@ -312,4 +313,48 @@ it('bills an organisation-owned lot to its contact', function () {
     expect($lines)->toHaveCount(1)
         ->and($lines[0]->payer)->toBe('Made-up Housing Co-op (Jane Smith)')
         ->and($lines[0]->hours)->toBe(48.0);
+});
+
+function pfrOrgWithLot(): Contact
+{
+    PolicyFixture::set('work-contributions', ['wh.period_months' => '6', 'wh.period_starts' => '1,7']);
+    $lot = Lot::factory()->create(['lot_no' => '10']);
+    $org = Contact::factory()->organisation('Made-up Housing Co-op')->create();
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $org->id, 'owned_from' => '2010-01-01']);
+
+    return $org;
+}
+
+it('says which organisations pool, with the date their deal took effect (#408)', function () {
+    $org = pfrOrgWithLot();
+    OrgDeal::factory()->create(['contact_id' => $org->id, 'from_date' => '2026-07-01', 'pools' => true]);
+
+    $calendar = app(PeriodCalendar::class);
+    $facts = app(PeriodFactsReader::class)->read($calendar->containing('2026-08-15'), $calendar);
+
+    expect(array_keys($facts->pooling))->toBe([$org->id])
+        ->and($facts->pooling[$org->id]->toDateString())->toBe('2026-07-01');
+});
+
+it('leaves out an organisation whose deal starts after the period began (#408)', function () {
+    $org = pfrOrgWithLot();
+    OrgDeal::factory()->create(['contact_id' => $org->id, 'from_date' => '2026-07-02', 'pools' => true]);
+
+    $calendar = app(PeriodCalendar::class);
+    $facts = app(PeriodFactsReader::class)->read($calendar->containing('2026-08-15'), $calendar);
+
+    expect($facts->pooling)->toBe([]);
+});
+
+it('never reads a deal row of a person (#408)', function () {
+    PolicyFixture::set('work-contributions', ['wh.period_months' => '6', 'wh.period_starts' => '1,7']);
+    $lot = Lot::factory()->create(['lot_no' => '11']);
+    $person = pfrPerson('Solo');
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $person->id, 'owned_from' => '2010-01-01']);
+    OrgDeal::factory()->create(['contact_id' => $person->id, 'from_date' => '2026-07-01', 'pools' => true]);
+
+    $calendar = app(PeriodCalendar::class);
+    $facts = app(PeriodFactsReader::class)->read($calendar->containing('2026-08-15'), $calendar);
+
+    expect($facts->pooling)->toBe([]);
 });
