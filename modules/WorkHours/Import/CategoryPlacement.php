@@ -66,7 +66,7 @@ final class CategoryPlacement
     public function taskFor(?int $id): TaskPath
     {
         if ($id === null) {
-            return new TaskPath('Old BMS', null, 'Uncategorised', 'General');
+            return new TaskPath('Uncategorised', null, 'General', 'General');
         }
 
         $node = $this->nodeFor($id);

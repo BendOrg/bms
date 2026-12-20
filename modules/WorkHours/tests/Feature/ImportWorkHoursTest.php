@@ -92,7 +92,7 @@ it('builds the tree under the committee with General tasks where entries need th
     $maintenance = iwhGroup('Maintenance', $committee);
     $gardens = iwhGroup('Gardens', $maintenance);
     $meetings = iwhGroup('Meetings', $committee);
-    $old = iwhGroup('Old BMS', $committee);
+    $old = iwhGroup('Uncategorised', $committee);
     expect([$maintenance->kind, $gardens->kind, $meetings->kind, $old->kind])->toBe(['focus_group', 'team', 'focus_group', 'focus_group']);
 
     $pruning = iwhTask($gardens, 'Orchard', 'Pruning');
@@ -103,7 +103,7 @@ it('builds the tree under the committee with General tasks where entries need th
         ->and($pruning->is_board)->toBeFalse();
 
     // A General task wherever an entry sits above task level: on a project, a team, a focus group, or no category.
-    foreach ([[$gardens, 'Orchard'], [$gardens, 'General'], [$maintenance, 'General'], [$meetings, 'General'], [$old, 'Uncategorised']] as [$group, $project]) {
+    foreach ([[$gardens, 'Orchard'], [$gardens, 'General'], [$maintenance, 'General'], [$meetings, 'General'], [$old, 'General']] as [$group, $project]) {
         expect(iwhTask($group, $project, 'General')->approved_by)->toBe($run->by->id);
     }
     expect(Project::query()->count())->toBe(5)
@@ -253,7 +253,7 @@ it('imports entries with worker, credit, task, entered-by and cut notes', functi
     $helped = Entry::query()->where('note', 'Helped a neighbour')->sole();
     expect($helped->worker_contact_id)->toBe($cara->id)->and($helped->credit_contact_id)->toBe($cara->id);
     expect(Entry::query()->where('note', 'Pruning roses')->sole()->task_id)->toBe(iwhTask($gardens, 'Orchard', 'Pruning')->id)
-        ->and(Entry::query()->where('note', 'Odd job')->sole()->task_id)->toBe(iwhTask(iwhGroup('Old BMS', $committee), 'Uncategorised', 'General')->id)
+        ->and(Entry::query()->where('note', 'Odd job')->sole()->task_id)->toBe(iwhTask(iwhGroup('Uncategorised', $committee), 'General', 'General')->id)
         ->and(Entry::query()->where('note', 'Committee meeting')->where('worker_contact_id', $ben->id)->sole()->task_id)
         ->toBe(iwhTask(iwhGroup('Meetings', $committee), 'General', 'General')->id);
 
