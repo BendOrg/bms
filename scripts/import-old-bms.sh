@@ -8,8 +8,9 @@
 # Both run the check first (bms:import --check), and write only after a check with no problems and a
 # "y" to the question. A local run copies the CSVs to storage/app/private/import/ (git-ignored) and runs
 # as IMPORT_ADMIN_EMAIL from .env; with --fresh it first rebuilds the local database and runs
-# ImportPreparationSeeder. A production run copies the CSVs over SSH into a new private folder under
-# the shared storage/ and removes it again whatever happens. It needs BMS_PRODUCTION_SSH (the SSH
+# ImportPreparationSeeder. A production run first checks the server's PHP and that its .env says
+# APP_ENV=production, then copies the CSVs over SSH into a new private folder under the shared
+# storage/ and removes it again whatever happens. It needs BMS_PRODUCTION_SSH (the SSH
 # target); BMS_PRODUCTION_PHP (default /usr/local/bin/php) and BMS_PRODUCTION_ROOT (default
 # ~/bms-production.bend.org.au) override the server's PHP and app root. Staging holds made-up data
 # only, so the import never runs there.
@@ -102,6 +103,21 @@ if [ "$target" = production ] && [ -z "${BMS_PRODUCTION_SSH:-}" ]; then
   fail "BMS_PRODUCTION_SSH is not set. Set it to the SSH target of the production host (user@host, or a Host from ~/.ssh/config)."
 fi
 
+# The value of KEY in a .env read from stdin, as Laravel reads it: the last KEY= line wins, "export" and
+# spaces around = are allowed, quotes are optional, and an unquoted value ends at " #" (a comment).
+env_value() {
+  local line value
+  line=$(grep -E "^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=" | tail -n 1 || true)
+  value=${line#*=}
+  value=$(printf '%s' "$value" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+  case "$value" in
+    \"*) value=${value#\"}; value=${value%%\"*} ;;
+    \'*) value=${value#\'}; value=${value%%\'*} ;;
+    *) value=$(printf '%s' "${value%%[[:space:]]#*}" | sed -e 's/[[:space:]]*$//') ;;
+  esac
+  printf '%s' "$value"
+}
+
 ask_group() {
   if [ -z "$group" ]; then
     read -r -p "Key of the access group the imported log-ins join (residents is the one meant): " group || true
@@ -122,28 +138,32 @@ run_local() {
   local repo admin storage
   repo=$(cd "$(dirname "$0")/.." && pwd -P)
   cd "$repo"
+
+  # A local run empties storage/app/private/import/ before it copies, so the CSV folder must not be
+  # that folder or inside it: the files would be deleted before they were copied.
+  storage="$repo/storage/app/private/import"
+  if [ -d "$storage" ]; then
+    storage=$(cd "$storage" && pwd -P)
+  fi
+  case "$folder/" in
+    "$storage"/*) fail "The CSV folder $folder is in storage/app/private/import/, which a local run empties before it copies the files there. Keep the CSV files in a folder outside the repository and give that folder." ;;
+  esac
+
   [ -x ./vendor/bin/sail ] || fail "There is no ./vendor/bin/sail in $repo."
   [ -f .env ] || fail "There is no .env in $repo."
 
-  admin=$(sed -n 's/^IMPORT_ADMIN_EMAIL=//p' .env | tail -n 1 | tr -d '\r')
-  admin="${admin#\"}"
-  admin="${admin%\"}"
-  admin="${admin#\'}"
-  admin="${admin%\'}"
+  admin=$(env_value IMPORT_ADMIN_EMAIL <.env)
   [ -n "$admin" ] || fail "IMPORT_ADMIN_EMAIL is empty in .env. Set it (and IMPORT_ADMIN_FIRST_NAME, IMPORT_ADMIN_LAST_NAME) to the system admin who runs the import."
 
   ask_group
 
-  # Empty the import folder and copy the eight files in, unless the files are already there.
-  mkdir -p storage/app/private/import
-  storage=$(cd storage/app/private/import && pwd -P)
-  if [ "$folder" != "$storage" ]; then
-    rm -rf -- storage/app/private/import
-    mkdir -m 700 storage/app/private/import
-    for name in "${FILES[@]}"; do
-      cp -- "$folder/$name.csv" "storage/app/private/import/$name.csv"
-    done
-  fi
+  # Empty the import folder and copy the eight files in.
+  mkdir -p storage/app/private
+  rm -rf -- storage/app/private/import
+  mkdir -m 700 storage/app/private/import
+  for name in "${FILES[@]}"; do
+    cp -- "$folder/$name.csv" "storage/app/private/import/$name.csv"
+  done
   echo "The CSV files are in storage/app/private/import/."
 
   if [ "$fresh" -eq 1 ]; then
@@ -171,7 +191,7 @@ remote_root=""
 
 remove_remote_folder() {
   if [ -n "$remote_folder" ]; then
-    if ssh "$BMS_PRODUCTION_SSH" "cd $remote_root && rm -rf -- $(printf '%q' "$remote_folder")"; then
+    if ssh -n "$BMS_PRODUCTION_SSH" "cd $remote_root && rm -rf -- $(printf '%q' "$remote_folder")"; then
       echo "Removed the CSV files from the server."
     else
       echo "Could not remove $remote_root/$remote_folder from the server. Remove it by hand: it holds personal data." >&2
@@ -180,7 +200,7 @@ remove_remote_folder() {
 }
 
 run_production() {
-  local php root version stamp php_q folder_q
+  local php root version app_env stamp php_q folder_q
   php="${BMS_PRODUCTION_PHP:-/usr/local/bin/php}"
   root="${BMS_PRODUCTION_ROOT:-~/bms-production.bend.org.au}"
   # An SSH command starts in the account's home folder, so ~/ is dropped and the path used from there.
@@ -190,8 +210,13 @@ run_production() {
 
   ask_group
 
-  version=$(ssh "$BMS_PRODUCTION_SSH" "$php_q -r 'echo PHP_MAJOR_VERSION.\".\".PHP_MINOR_VERSION;'" | tr -d '\r') || version=""
+  # Every ssh call but the copies gets -n, so it never reads the answers meant for the questions below.
+  version=$(ssh -n "$BMS_PRODUCTION_SSH" "$php_q -r 'echo PHP_MAJOR_VERSION.\".\".PHP_MINOR_VERSION;'" | tr -d '\r') || version=""
   [ "$version" = "8.3" ] || fail "$php on the server reports PHP '${version}', not 8.3. Set BMS_PRODUCTION_PHP to the server's PHP 8.3."
+
+  # Real personal data never goes to a server that is not production, not even for a moment.
+  app_env=$(ssh -n "$BMS_PRODUCTION_SSH" "grep -E '^[[:space:]]*(export[[:space:]]+)?APP_ENV[[:space:]]*=' $remote_root/.env" | env_value APP_ENV) || app_env=""
+  [ "$app_env" = "production" ] || fail "The .env in $root on the server says APP_ENV is '${app_env}', not production, so nothing was copied there. Check BMS_PRODUCTION_SSH and BMS_PRODUCTION_ROOT."
 
   stamp=$(date -u +%Y%m%dT%H%M%SZ)
   remote_folder="storage/app/private/import-$stamp"
@@ -199,24 +224,26 @@ run_production() {
   # From here on the folder is removed whatever happens, an interrupted run included.
   trap remove_remote_folder EXIT
   trap 'exit 130' INT TERM HUP
-  ssh "$BMS_PRODUCTION_SSH" "cd $remote_root && mkdir -p storage/app/private && mkdir -m 700 $folder_q"
-  local sources=()
+  ssh -n "$BMS_PRODUCTION_SSH" "cd $remote_root && mkdir -p storage/app/private && mkdir -m 700 $folder_q"
+  # Each file goes through ssh's stdin rather than scp, so every path is quoted once, for the remote
+  # shell: scp quotes a remote path one way in its SFTP mode and another in its legacy mode.
   for name in "${FILES[@]}"; do
-    sources+=("$folder/$name.csv")
+    ssh "$BMS_PRODUCTION_SSH" "cd $remote_root && umask 077 && cat > $folder_q/$name.csv" <"$folder/$name.csv"
   done
-  scp -q -- "${sources[@]}" "$BMS_PRODUCTION_SSH:$root/$remote_folder/"
   echo "The CSV files are on the server in $root/$remote_folder/."
 
   local import
   import="cd $remote_root && $php_q current/artisan bms:import $folder_q --as=$(printf '%q' "$as") --access-group=$(printf '%q' "$group")"
-  if ! ssh "$BMS_PRODUCTION_SSH" "$import --check"; then
+  if ! ssh -n "$BMS_PRODUCTION_SSH" "$import --check"; then
     fail "The check did not pass, so nothing was written to production."
   fi
   if ! ask_write; then
     echo "Nothing was written."
     exit 0
   fi
-  if ! ssh "$BMS_PRODUCTION_SSH" "$import"; then
+  # No -t: Ctrl-C here ends the local ssh, but the import may go on running on the server
+  # (docs/operations.md, "If the write stops part way").
+  if ! ssh -n "$BMS_PRODUCTION_SSH" "$import"; then
     fail "The import on production stopped. If it says it stopped part way, production's database holds part of the import and must be rebuilt before trying again (docs/operations.md, \"Importing the old BMS\")."
   fi
   echo "The import on production finished."

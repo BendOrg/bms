@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Tests scripts/import-old-bms.sh without Sail and without a server: the refusals (no arguments,
-# staging, an unknown target, production without BMS_PRODUCTION_SSH, a folder missing a file), and the
-# production run against stand-ins for ssh and scp, which record what they were asked to do, so we can
-# see that the server folder is removed whatever happens. Never reaches the local database.
+# staging, an unknown target, production without BMS_PRODUCTION_SSH, a folder missing a file, a CSV
+# folder inside the local import folder, a server that is not production), the local run in a made-up
+# repository with a stand-in for Sail, and the production run against a stand-in for ssh. The stand-ins
+# record what they were asked to do, so we can see that the server folder is removed whatever happens.
+# Never touches this repository's storage or database.
 # CI runs it in the test job.
 # Usage: bash scripts/test-import-old-bms.sh
 set -euo pipefail
@@ -13,16 +15,27 @@ fixture=$(cd "$here/../tests/Support/OldBms" && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-# Stand-ins for ssh and scp: each call is one line in a log. ssh answers the PHP version question
-# with FAKE_PHP_VERSION, and the check and the write with FAKE_CHECK_RC and FAKE_WRITE_RC.
+# A stand-in for ssh: each call is one line in a log, starting with "-n" when it was given. Like the
+# real ssh it reads its stdin unless given -n (into a file, so the copies can be compared). It answers
+# the PHP version question with FAKE_PHP_VERSION, the APP_ENV question with FAKE_APP_ENV, and the check
+# and the write with FAKE_CHECK_RC and FAKE_WRITE_RC. scp must not be used at all.
 mkdir -p "$tmp/bin"
 cat >"$tmp/bin/ssh" <<'SH'
 #!/usr/bin/env bash
+flag="  "
+if [ "${1:-}" = "-n" ]; then
+  flag="-n"
+  shift
+fi
 host="$1"
 shift
-echo "$host :: $*" >>"$FAKE_LOG/ssh.log"
+echo "$flag $host :: $*" >>"$FAKE_LOG/ssh.log"
+if [ "$flag" != "-n" ]; then
+  cat >>"$FAKE_LOG/stdin"
+fi
 case "$*" in
   *PHP_MAJOR_VERSION*) echo "${FAKE_PHP_VERSION:-8.3}" ;;
+  *APP_ENV*) echo "  export APP_ENV = \"${FAKE_APP_ENV-production}\"  # set by hand" ;;
   *bms:import*--check*) echo "check output"; exit "${FAKE_CHECK_RC:-0}" ;;
   *bms:import*) echo "write output"; exit "${FAKE_WRITE_RC:-0}" ;;
 esac
@@ -33,6 +46,21 @@ cat >"$tmp/bin/scp" <<'SH'
 echo "$*" >>"$FAKE_LOG/scp.log"
 SH
 chmod +x "$tmp/bin/ssh" "$tmp/bin/scp"
+
+# A made-up repository for the local runs: a copy of the script, a .env and a stand-in for Sail,
+# which logs each call and answers the check with FAKE_CHECK_RC.
+repo="$tmp/repo"
+mkdir -p "$repo/scripts" "$repo/vendor/bin" "$repo/storage/app/private/import"
+cp "$script" "$repo/scripts/import-old-bms.sh"
+cat >"$repo/vendor/bin/sail" <<'SH'
+#!/usr/bin/env bash
+echo "$*" >>"$FAKE_LOG/sail.log"
+case "$*" in
+  *bms:import*--check*) exit "${FAKE_CHECK_RC:-0}" ;;
+esac
+exit 0
+SH
+chmod +x "$repo/vendor/bin/sail"
 
 failures=0
 expect() { # description, condition result (0 = true)
@@ -48,13 +76,14 @@ has() { # text, needle -> 0 when the text holds the needle
   grep -qF -- "$2" <<<"$1" && echo 0 || echo 1
 }
 
+under_test="$script"
 run() { # stdin, arguments... -> sets out and rc; resets the stand-ins' logs
   local input="$1"
   shift
-  rm -f "$tmp/ssh.log" "$tmp/scp.log"
-  touch "$tmp/ssh.log" "$tmp/scp.log"
+  rm -f "$tmp/ssh.log" "$tmp/scp.log" "$tmp/sail.log" "$tmp/stdin"
+  touch "$tmp/ssh.log" "$tmp/scp.log" "$tmp/sail.log" "$tmp/stdin"
   rc=0
-  out=$(printf '%s' "$input" | PATH="$tmp/bin:$PATH" FAKE_LOG="$tmp" bash "$script" "$@" 2>&1) || rc=$?
+  out=$(printf '%s' "$input" | PATH="$tmp/bin:$PATH" FAKE_LOG="$tmp" bash "$under_test" "$@" 2>&1) || rc=$?
 }
 
 expect "the script parses (bash -n)" "$(bash -n "$script" && echo 0 || echo 1)"
@@ -96,6 +125,57 @@ run "" local "$fixture" --as admin@example.test
 expect "a local run refuses --as (rc=$rc)" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
 expect "a local run says where its admin comes from" "$(has "$out" 'IMPORT_ADMIN_EMAIL from .env')"
 
+# Local runs, in the made-up repository.
+under_test="$repo/scripts/import-old-bms.sh"
+import_dir="$repo/storage/app/private/import"
+printf 'APP_NAME=BMS\nIMPORT_ADMIN_EMAIL=old@example.test\n  export IMPORT_ADMIN_EMAIL = admin@example.test   # the admin for local runs\n' >"$repo/.env"
+
+# A CSV folder inside the import folder would be emptied before it is copied: refused, nothing removed.
+mkdir -p "$import_dir/batch"
+cp "$fixture"/*.csv "$import_dir/batch/"
+echo "kept" >"$import_dir/earlier.txt"
+run $'y\n' local "$import_dir/batch" --access-group residents
+expect "a CSV folder inside the import folder exits 1 (rc=$rc)" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
+expect "a CSV folder inside the import folder is explained" "$(has "$out" 'which a local run empties before it copies the files there')"
+expect "a CSV folder inside the import folder is not removed" "$([ -f "$import_dir/batch/lots.csv" ] && [ -f "$import_dir/earlier.txt" ] && echo 0 || echo 1)"
+expect "a CSV folder inside the import folder runs nothing" "$([ ! -s "$tmp/sail.log" ] && echo 0 || echo 1)"
+rm -rf "$import_dir/batch"
+cp "$fixture"/*.csv "$import_dir/"
+run $'y\n' local "$import_dir" --access-group residents
+expect "the import folder itself as the CSV folder exits 1 (rc=$rc)" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
+expect "the import folder itself is not emptied" "$([ -f "$import_dir/lots.csv" ] && [ -f "$import_dir/earlier.txt" ] && echo 0 || echo 1)"
+
+# A fresh local run: the import folder emptied and filled, the database rebuilt and prepared, the
+# check, then the write, as the admin from .env (export, spaces and a comment allowed).
+run $'y\n' local "$fixture" --fresh --access-group residents
+expect "a fresh local run exits 0 (rc=$rc)" "$([ "$rc" -eq 0 ] && echo 0 || echo 1)"
+expect "the import folder is emptied first" "$([ ! -e "$import_dir/earlier.txt" ] && echo 0 || echo 1)"
+expect "the import folder holds the eight files as they are" "$(diff -r "$fixture" "$import_dir" >/dev/null && echo 0 || echo 1)"
+expect "the import folder is private" "$(ls -ld "$import_dir" | grep -q '^drwx------' && echo 0 || echo 1)"
+expected_sail="artisan migrate:fresh --force
+artisan db:seed --class=Modules\WorkHours\Seeders\ImportPreparationSeeder --force
+artisan bms:import storage/app/private/import --as=admin@example.test --access-group=residents --check
+artisan bms:import storage/app/private/import --as=admin@example.test --access-group=residents"
+expect "a fresh local run rebuilds, prepares, checks and writes, in that order" "$([ "$(cat "$tmp/sail.log")" = "$expected_sail" ] && echo 0 || echo 1)"
+
+# Without --fresh, answering n: the check only. A quoted address with a comment is read without either.
+printf 'IMPORT_ADMIN_EMAIL="quoted@example.test" # the admin\n' >"$repo/.env"
+run $'n\n' local "$fixture" --access-group residents
+expect "a local run answered n exits 0 (rc=$rc)" "$([ "$rc" -eq 0 ] && echo 0 || echo 1)"
+expect "a local run answered n only checks" "$([ "$(cat "$tmp/sail.log")" = "artisan bms:import storage/app/private/import --as=quoted@example.test --access-group=residents --check" ] && echo 0 || echo 1)"
+
+# A check with problems: nothing is written.
+FAKE_CHECK_RC=1 run $'y\n' local "$fixture" --access-group residents
+expect "a failed local check exits 1 (rc=$rc)" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
+expect "a failed local check writes nothing" "$([ "$(grep -c 'bms:import' "$tmp/sail.log")" -eq 1 ] && echo 0 || echo 1)"
+
+printf 'IMPORT_ADMIN_EMAIL=\n' >"$repo/.env"
+run $'y\n' local "$fixture" --access-group residents
+expect "an empty IMPORT_ADMIN_EMAIL exits 1 (rc=$rc)" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
+expect "an empty IMPORT_ADMIN_EMAIL is named" "$(has "$out" 'IMPORT_ADMIN_EMAIL is empty in .env')"
+expect "an empty IMPORT_ADMIN_EMAIL runs nothing" "$([ ! -s "$tmp/sail.log" ] && echo 0 || echo 1)"
+under_test="$script"
+
 export BMS_PRODUCTION_SSH=import-test-host
 run "" production "$fixture" --as admin@example.test --fresh
 expect "production refuses --fresh (rc=$rc)" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
@@ -112,7 +192,17 @@ expect "a PHP that is not 8.3 exits 1 (rc=$rc)" "$([ "$rc" -eq 1 ] && echo 0 || 
 expect "a PHP that is not 8.3 is named" "$(has "$out" "reports PHP '8.1', not 8.3")"
 expect "a PHP that is not 8.3 makes no folder" "$([ "$(has "$(cat "$tmp/ssh.log")" 'mkdir')" -eq 1 ] && echo 0 || echo 1)"
 expect "the default PHP is /usr/local/bin/php" "$(has "$(cat "$tmp/ssh.log")" '/usr/local/bin/php -r')"
-expect "a PHP that is not 8.3 copies nothing" "$([ ! -s "$tmp/scp.log" ] && echo 0 || echo 1)"
+expect "a PHP that is not 8.3 copies nothing" "$([ ! -s "$tmp/stdin" ] && echo 0 || echo 1)"
+
+# The server's .env does not say production (a staging host, say): nothing is copied.
+FAKE_APP_ENV=staging run $'y\n' production "$fixture" --as admin@example.test --access-group residents
+expect "a server that is not production exits 1 (rc=$rc)" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
+expect "a server that is not production is named" "$(has "$out" "says APP_ENV is 'staging', not production")"
+expect "a server that is not production gets no folder" "$([ "$(has "$(cat "$tmp/ssh.log")" 'mkdir')" -eq 1 ] && echo 0 || echo 1)"
+expect "a server that is not production gets no file" "$([ ! -s "$tmp/stdin" ] && echo 0 || echo 1)"
+expect "APP_ENV is read from the app root's .env" "$(has "$(cat "$tmp/ssh.log")" "APP_ENV[[:space:]]*=' bms-production.bend.org.au/.env")"
+FAKE_APP_ENV= run $'y\n' production "$fixture" --as admin@example.test --access-group residents
+expect "a server .env with no APP_ENV is refused (rc=$rc)" "$([ "$rc" -eq 1 ] && [ ! -s "$tmp/stdin" ] && echo 0 || echo 1)"
 
 folder_of() { # the server folder named in the mkdir call
   sed -n 's/.*mkdir -m 700 \(storage\/app\/private\/import-[0-9TZ]*\).*/\1/p' "$tmp/ssh.log" | head -n 1
@@ -120,14 +210,20 @@ folder_of() { # the server folder named in the mkdir call
 removed() { # 0 when the last ssh call removed that folder
   tail -n 1 "$tmp/ssh.log" | grep -qF -- "rm -rf -- $1" && echo 0 || echo 1
 }
+only_copies_read_stdin() { # 0 when every ssh call but the eight copies had -n
+  [ "$(grep -v '^-n ' "$tmp/ssh.log" | grep -c ' && umask 077 && cat > ')" -eq 8 ] \
+    && [ "$(grep -vc '^-n ' "$tmp/ssh.log")" -eq 8 ] && echo 0 || echo 1
+}
 
 # A check with problems: no write, and the folder goes.
 FAKE_CHECK_RC=1 run $'y\n' production "$fixture" --as admin@example.test --access-group residents
 made=$(folder_of)
 expect "a failed check exits 1 (rc=$rc)" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
 expect "the folder is made under the app root, private" "$(has "$(cat "$tmp/ssh.log")" "cd bms-production.bend.org.au && mkdir -p storage/app/private && mkdir -m 700 $made")"
-expect "the eight files are copied into it" "$(has "$(cat "$tmp/scp.log")" "lots.csv $fixture/lot_owners.csv")"
-expect "the copy goes to that folder" "$(has "$(cat "$tmp/scp.log")" "import-test-host:bms-production.bend.org.au/$made/")"
+expect "the eight files are copied into it as they are" "$(cat "$fixture"/{people,lots,lot_owners,households,occupants,work_categories,work_periods,work_entries}.csv | cmp -s - "$tmp/stdin" && echo 0 || echo 1)"
+expect "the copy goes to that folder, readable by the account only" "$(has "$(cat "$tmp/ssh.log")" "cd bms-production.bend.org.au && umask 077 && cat > $made/lots.csv")"
+expect "scp is not used" "$([ ! -s "$tmp/scp.log" ] && echo 0 || echo 1)"
+expect "every ssh call but the copies leaves stdin alone (-n)" "$(only_copies_read_stdin)"
 expect "the check runs the live release with the server's PHP" "$(has "$(cat "$tmp/ssh.log")" "cd bms-production.bend.org.au && /usr/local/bin/php current/artisan bms:import $made --as=admin@example.test --access-group=residents --check")"
 expect "a failed check writes nothing" "$(grep -c 'bms:import' "$tmp/ssh.log" | grep -qx 1 && echo 0 || echo 1)"
 expect "a failed check removes the folder" "$(removed "$made")"
@@ -147,11 +243,14 @@ expect "a failed write exits 1 (rc=$rc)" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)
 expect "a failed write points to rebuilding" "$(has "$out" 'must be rebuilt before trying again')"
 expect "a failed write removes the folder" "$(removed "$made")"
 
-# A clean run, with the access group read from the question (no --access-group) and overrides for the PHP and the app root.
-BMS_PRODUCTION_PHP=/opt/php83/bin/php BMS_PRODUCTION_ROOT='~/bms-other' run $'residents\ny\n' production "$fixture" --as admin@example.test
+# A clean run, with the access group read from the question (no --access-group) and overrides for the
+# PHP and the app root, which has a space in it.
+BMS_PRODUCTION_PHP=/opt/php83/bin/php BMS_PRODUCTION_ROOT='~/bms other' run $'residents\ny\n' production "$fixture" --as admin@example.test
 made=$(folder_of)
 expect "a clean run exits 0 (rc=$rc)" "$([ "$rc" -eq 0 ] && echo 0 || echo 1)"
-expect "a clean run writes with the same options" "$(has "$(cat "$tmp/ssh.log")" "cd bms-other && /opt/php83/bin/php current/artisan bms:import $made --as=admin@example.test --access-group=residents")"
+expect "a clean run copies into a root with a space, quoted" "$(has "$(cat "$tmp/ssh.log")" "cd bms\\ other && umask 077 && cat > $made/people.csv")"
+expect "a clean run writes with the same options" "$(has "$(cat "$tmp/ssh.log")" "cd bms\\ other && /opt/php83/bin/php current/artisan bms:import $made --as=admin@example.test --access-group=residents")"
+expect "a clean run gives the answers to the questions, not to ssh" "$(only_copies_read_stdin)"
 expect "a clean run says it finished" "$(has "$out" 'The import on production finished.')"
 expect "a clean run removes the folder last" "$(removed "$made")"
 
