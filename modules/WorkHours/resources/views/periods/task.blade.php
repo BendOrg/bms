@@ -18,7 +18,7 @@
     @else
         <x-table label="Entries on this task">
             <thead>
-                <tr><th>Date</th><th>Who did the work</th><th>Counts for</th><th class="text-right">Hours</th><th>Source</th><th>Withdrawn</th>@if ($mayMove)<th></th>@endif</tr>
+                <tr><th>Date</th><th>Who did the work</th><th>Counts for</th><th class="text-right">Hours</th><th>Note</th><th>Source</th><th>Withdrawn</th>@if ($mayMove)<th></th>@endif</tr>
             </thead>
             <tbody>
                 @foreach ($entries as $entry)
@@ -28,6 +28,7 @@
                         <x-struck :when="$struck">{{ $entry->worker->name }}</x-struck>
                         <x-struck :when="$struck">{{ $entry->creditTo->name }}</x-struck>
                         <x-struck :when="$struck" class="text-right tabular-nums">@hours($entry->hours)</x-struck>
+                        <x-struck :when="$struck" class="min-w-48">{{ $entry->note }}</x-struck>
                         <x-struck :when="$struck">{{ $entry->source() }}</x-struck>
                         <td>
                             @if ($struck)
@@ -41,6 +42,9 @@
                                         <form method="POST" action="{{ route('wh.entries.move', $entry->id, false) }}" class="flex flex-col gap-3">
                                             @csrf
                                             <input type="hidden" name="dialog" value="move-entry-{{ $entry->id }}">
+                                            @if (filled($entry->note))
+                                                <x-help>Note: {{ $entry->note }}</x-help>
+                                            @endif
                                             @if (old('dialog') === 'move-entry-'.$entry->id && $errors->has('task_id'))
                                                 <p role="alert" class="text-sm font-semibold text-danger">{{ $errors->first('task_id') }}</p>
                                             @endif

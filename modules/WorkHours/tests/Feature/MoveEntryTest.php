@@ -209,3 +209,20 @@ it('opens the pop-up again on a refusal', function () {
         ->assertSessionHasErrors('task_id')
         ->assertSessionHasInput('dialog', 'move-entry-'.$entry->id);
 });
+
+it('shows each entry\'s note on the page and in its Move pop-up, so the right task can be picked', function () {
+    $group = Group::factory()->create(['name' => 'Gardens']);
+    $project = Project::factory()->create(['group_id' => $group->id, 'name' => 'Trees']);
+    $prune = Task::factory()->create(['name' => 'Prune', 'project_id' => $project->id]);
+    $person = Contact::factory()->create();
+    $entry = Entry::factory()->create(['task_id' => $prune->id, 'worker_contact_id' => $person->id, 'credit_contact_id' => $person->id,
+        'hours' => 2, 'work_date' => '2027-01-10', 'note' => 'Made-up: weeded the veggie beds']);
+    Entry::factory()->create(['task_id' => $prune->id, 'hours' => 1, 'work_date' => '2027-01-11', 'note' => null]);
+
+    $html = $this->actingAs(meFinance())->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertOk()
+        ->assertSeeInOrder(['<th', 'Note', '</th>'], false)
+        ->getContent();
+    preg_match('#<dialog[^>]*id="move-entry-'.$entry->id.'".*?</dialog>#s', $html, $dialog);
+    expect(substr_count($html, 'Made-up: weeded the veggie beds'))->toBe(2)
+        ->and($dialog[0] ?? '')->toContain('Made-up: weeded the veggie beds');
+});
