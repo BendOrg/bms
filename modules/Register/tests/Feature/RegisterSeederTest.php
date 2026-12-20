@@ -76,7 +76,7 @@ it('puts the house-sitter in as a house-sitter', function () {
 it('seeds the lots, owners, agreements and open work', function () {
     $this->seed(RegisterSeeder::class);
 
-    expect(Lot::count())->toBe(12)
+    expect(Lot::count())->toBe(13)
         ->and(Lot::whereIn('id', Household::query()->select('lot_id')->groupBy('lot_id')->havingRaw('count(*) > 1'))->count())->toBe(1)
         ->and(Contact::where('organisation_name', 'Made-up Housing Co-op')->where('login', 'none')->whereIn('id', LotOwner::query()->select('contact_id'))->count())->toBe(1)
         ->and(PolicySignature::count())->toBeGreaterThan(Household::count() / 2)

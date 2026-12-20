@@ -33,6 +33,9 @@ final class ObligationWords
                 ? 'no household lived in during the period, so 0 h'
                 : self::householdsLivedIn($note->householdDays, (int) $note->days).': '.Format::hours($note->hours).' h a household for the whole period, so '
                     .Format::hours($note->totalHours).' h at $'.Format::number($note->money),
+            NoteKind::OrganisationPooled => "Pooled under the organisation's deal (from ".Format::dateLong($note->since).'): '
+                .self::lots($note->lotNos).' owed '.Format::hours($note->owed).' h and did '.Format::hours($note->done).' h, '
+                .Format::hours($note->totalHours).' h short in all; this lot carries '.Format::hours($note->hours).' h.',
             NoteKind::PassOn => 'pass on '.Format::money($note->money).' to '.$note->ref,
         };
     }
@@ -80,6 +83,9 @@ final class ObligationWords
         if ($reason->kind === ShortfallKind::AllHoursOwed) {
             return 'all hours owed for '.self::householdsLivedIn($reason->householdDays, (int) $reason->periodDays).", {$reason->periodLabel}";
         }
+        if ($reason->kind === ShortfallKind::PooledShort) {
+            return "work hours short, {$reason->periodLabel}, pooled with ".self::lots($reason->lotNos)." under the organisation's deal";
+        }
         $whose = array_map(fn (BilledPart $p): string => self::billedName($p).' '.Format::hours($p->hours).' h', $reason->parts);
 
         return "work hours short, {$reason->periodLabel}".($whose === [] ? '' : ': '.implode(', ', $whose));
@@ -102,6 +108,21 @@ final class ObligationWords
         $list = $days === [] ? $last : implode(', ', $days).' and '.$last;
 
         return "{$households}, lived in for {$list} ".($count === 1 && $last === '1' ? 'day' : 'days')." of {$periodDays}";
+    }
+
+    /**
+     * Lots named in a sentence: "lot 3", "lots 3 and 4", "lots 3, 4 and 6".
+     *
+     * @param  list<string>  $lotNos
+     */
+    private static function lots(array $lotNos): string
+    {
+        if (count($lotNos) < 2) {
+            return 'lot '.implode('', $lotNos);
+        }
+        $last = array_pop($lotNos);
+
+        return 'lots '.implode(', ', $lotNos).' and '.$last;
     }
 
     /** How a person appears on the invoice: their name, or "vacant lot", naming the owner when several owe it. */

@@ -211,6 +211,10 @@ jobs:
       - name: Test the smoke test
         run: bash scripts/test-smoke-test.sh
 
+      # The old-BMS import script's refusals, and its production run against stand-ins for ssh and scp (#407).
+      - name: Test the import script
+        run: bash scripts/test-import-old-bms.sh
+
       # The check that the list of frozen migrations only grows, and that a rebaselined one is frozen again once merged (#364).
       - name: Test the released-migrations check
         run: bash scripts/test-check-migration-list.sh

@@ -2,6 +2,7 @@
 
 namespace Modules\WorkHours\Obligations;
 
+use Carbon\CarbonImmutable;
 use Modules\WorkHours\Obligations\Facts\ExemptionFact;
 use Modules\WorkHours\Obligations\Facts\LotFact;
 use Modules\WorkHours\Obligations\Facts\OwnershipFact;
@@ -20,6 +21,8 @@ final readonly class PeriodFacts
      * @param  list<OwnershipFact>  $ownerships
      * @param  list<ExemptionFact>  $exemptions
      * @param  array<int, float>  $hoursDone  counted hours credited per person id in the period
+     * @param  array<int, CarbonImmutable>  $pooling  organisation contact id => the day its deal took effect, for the
+     *                                                organisations whose lots pool their hours in the period (#408)
      */
     public function __construct(
         public Period $period,
@@ -29,5 +32,6 @@ final readonly class PeriodFacts
         public array $ownerships,
         public array $exemptions,
         public array $hoursDone,
+        public array $pooling = [],
     ) {}
 }

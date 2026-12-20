@@ -2,6 +2,7 @@
 
 namespace Modules\WorkHours\Register;
 
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -15,6 +16,7 @@ use Modules\Groups\Models\Group;
 use Modules\Register\Api\MoveInChecks;
 use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Models\CurrencyChoice;
+use Modules\WorkHours\Models\OrgDeal;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\WorkHoursServiceProvider;
 
@@ -78,6 +80,19 @@ final class RegisterPages
                 'labels' => $choices->mapWithKeys(fn (CurrencyChoice $choice) => [$choice->id => CurrencyChoice::label($choice->currency, $altName)])->all(),
                 'withdrawWhat' => $choices->mapWithKeys(fn (CurrencyChoice $choice) => [$choice->id => 'the currency choice from '.Format::date($choice->getAttribute('effective_from'))])->all(),
             ];
+        });
+        // The contact page. Context: contact (Core's Contact). An organisation's deal to pool its lots' hours (#412).
+        $slots->add('register.contact', WorkHoursServiceProvider::KEY, 'workhours::register.org-deal', function (array $c): ?array {
+            if (! $c['contact']->isOrganisation() || ! Gate::allows('view-wh-periods')) {
+                return null;
+            }
+            $deals = OrgDeal::query()->current()->where('contact_id', $c['contact']->id)
+                ->orderByDesc('from_date')->orderByDesc('id')->get();
+            // The row in force today: the latest from_date on or before today (ties: the higher id).
+            $today = BendDate::todayString();
+            $inForce = $deals->first(fn (OrgDeal $deal) => CarbonImmutable::parse($deal->from_date)->toDateString() <= $today);
+
+            return ['organisation' => $c['contact'], 'deals' => $deals, 'inForce' => $inForce, 'mayManage' => Gate::allows('manage-wh-org-deals')];
         });
         // The (i) help and the "no work hours" note follow the policy setting; without one they are left out.
         $slots->add('register.lot.resident.role', WorkHoursServiceProvider::KEY, 'workhours::register.role-badge', function (array $c): ?array {

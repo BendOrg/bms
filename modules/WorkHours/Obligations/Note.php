@@ -2,6 +2,7 @@
 
 namespace Modules\WorkHours\Obligations;
 
+use Carbon\CarbonImmutable;
 use Modules\Core\Values\Hours;
 use Modules\Core\Values\Money;
 
@@ -11,7 +12,10 @@ use Modules\Core\Values\Money;
  */
 final readonly class Note
 {
-    /** @param  list<int>  $householdDays */
+    /**
+     * @param  list<int>  $householdDays
+     * @param  list<string>  $lotNos
+     */
     private function __construct(
         public NoteKind $kind,
         public ?int $days = null,
@@ -23,6 +27,12 @@ final readonly class Note
         public ?Hours $hours = null,
         public ?Hours $totalHours = null,
         public ?Money $money = null,
+        /** The day an organisation's deal took effect (#411). */
+        public ?CarbonImmutable $since = null,
+        /** The lots pooled together, by lot id (#411). */
+        public array $lotNos = [],
+        public ?Hours $owed = null,
+        public ?Hours $done = null,
     ) {}
 
     /** The note in words, for a page. */
@@ -81,6 +91,17 @@ final readonly class Note
     public static function organisationAllHours(array $householdDays, int $periodDays, Hours $perHousehold, Hours $total, Money $rate): self
     {
         return new self(NoteKind::OrganisationAllHours, days: $periodDays, householdDays: $householdDays, hours: $perHousehold, totalHours: $total, money: $rate);
+    }
+
+    /**
+     * An organisation's lot pooled under its deal from $since (#411): the lots $lotNos together owed $owed and
+     * did $done, $short short in all; this lot carries $carried of it.
+     *
+     * @param  list<string>  $lotNos
+     */
+    public static function organisationPooled(CarbonImmutable $since, array $lotNos, Hours $owed, Hours $done, Hours $short, Hours $carried): self
+    {
+        return new self(NoteKind::OrganisationPooled, hours: $carried, totalHours: $short, since: $since, lotNos: $lotNos, owed: $owed, done: $done);
     }
 
     public static function passOn(Money $amount, string $to): self

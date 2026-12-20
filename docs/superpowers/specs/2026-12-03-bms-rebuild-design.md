@@ -1,6 +1,6 @@
 # BMS rebuild (Project Phoenix): design
 
-Where this stands (16 December 2026): Built in parts. The eight access levels below were replaced by access groups (`2026-12-13-access-groups-design.md`), and the separate log-ins and people by contacts (`2026-12-07-contacts-design.md`). The goals, milestones and rules still hold. This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
+Where this stands (20 December 2026): Built in parts. The eight access levels below were replaced by access groups (`2026-12-13-access-groups-design.md`), and the separate log-ins and people by contacts (`2026-12-07-contacts-design.md`). The register and the work hours are now imported from the old BMS instead of typed in and started clean ("Where does the data come from?", `2026-12-20-old-bms-import-design.md`). The goals, milestones and rules still hold. This is a dated snapshot; `docs/current-state.md` lists the documents that are current.
 
 Status: draft for review, 3 December 2026.
 
@@ -43,9 +43,9 @@ Bend stays on MYOB until the cut-over to Xero on 1 May 2027. Until then the BMS 
 
 ## Where does the data come from?
 
-The new system starts clean on 1 January 2027. There are about 30 residents, so the register is typed in by hand on production in the last days of December, and we build no import tool for it. This makes the register's entry screens a must-have for go-live.
+We first planned a clean start on 1 January 2027: with about 30 residents, the register would be typed in by hand on production in the last days of December, and no hours would be imported. On 20 December 2026 we changed our minds on both (`2026-12-20-old-bms-import-design.md`). Typing in the residents, their lots, owners and households is slow and easy to get wrong, and a resident who finds ten years of their hours gone will think something has broken. So before go-live we import, once, the people, lots, owners, households, who lived where and when, the old work categories, the old periods and every work entry from the old BMS, with one script that runs on the developer's machine. The register's entry screens are still a must-have for go-live, for every change after the import.
 
-Work hours start with the January to June 2027 period. The old process finishes the July to December 2026 period, so no hours are imported.
+The periods the old BMS had closed come across marked billed. July to December 2026 comes across open, with its entries, and the Treasurer bills it in the new BMS.
 
 Electricity starts from one last reading per meter (about a dozen meters) and any credit each household carries, both entered by hand. The first quarter calculated and billed from the BMS is the one read in early 2027.
 

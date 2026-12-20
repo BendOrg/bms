@@ -58,6 +58,7 @@
     @endunless
     </x-card>
     </x-collapsible-section>
+    @pageSlot('register.contact', ['contact' => $contact])
 
     {{-- $isPerson: a card still shows when it already holds something, so nothing is left without a way to change it. --}}
     @if ($showStaff && ($isPerson || $contact->hasLogin()))

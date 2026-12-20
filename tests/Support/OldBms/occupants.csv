@@ -1,0 +1,6 @@
+id,household_id,user_id,d_start,d_end,pays_electricity,does_workhours
+1,1,1,2016-07-01,NULL,1,1
+2,1,2,2016-07-01,NULL,0,1
+3,1,4,2016-07-01,NULL,0,0
+4,2,5,2016-07-01,2018-05-31,1,1
+5,3,3,2020-03-01,NULL,1,1

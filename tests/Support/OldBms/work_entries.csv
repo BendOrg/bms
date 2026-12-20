@@ -1,0 +1,21 @@
+id,workperiod_id,user_id,attributed_user_id,household_id,d_date,hours,description,category_id,creator_id
+1,1,1,1,1,2016-07-10,3.5,"Weeding the front beds",2,1
+2,1,2,2,1,2016-07-17,4.0,Mulching,2,2
+3,1,5,5,2,2016-08-02,2.0,"Pruning plums",4,5
+4,1,5,5,2,2016-09-14,5.5,"Orchard netting",3,5
+5,1,1,1,1,2016-10-05,1.5,"Committee meeting",5,1
+6,1,2,2,1,2016-11-20,6.0,"Path repairs",1,2
+7,1,5,5,2,2016-12-10,2.5,"Compost bays",2,5
+8,2,1,1,1,2017-01-15,3.0,"Fence mending",1,1
+9,2,2,2,1,2017-02-11,2.0,Planting,2,2
+10,2,5,5,2,2017-03-18,4.5,"Winter pruning",4,5
+11,2,1,1,1,2017-04-22,1.0,"General meeting",5,1
+12,2,5,5,2,2017-05-06,3.0,Weeding,2,5
+13,2,2,2,1,2017-06-24,2.5,"Gutter clearing",1,2
+14,3,1,1,1,2026-07-12,3.0,"Pruning roses",4,1
+15,3,2,2,1,2026-08-09,2.0,"Committee meeting",5,2
+16,3,3,3,3,2026-09-05,4.0,"Orchard mulching",3,3
+17,3,3,NULL,3,2026-10-17,1.5,"Helped a neighbour",2,3
+18,3,1,1,1,2026-11-01,2.0,"Long description of the work done. Long description of the work done. Long description of the work done. Long description of the work done. Long description of the work done. Long description of the work done. Long description of the work done. Long description of the work done. Long description of.",1,1
+19,3,2,2,1,2026-11-14,2.0,"Odd job",NULL,2
+20,2,1,1,1,2016-08-10,1.0,"Filed under the wrong period",2,1

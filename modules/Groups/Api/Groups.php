@@ -15,6 +15,7 @@ use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
 use Modules\Groups\Models\GroupRole;
 use Modules\Groups\Roles\Role;
+use Modules\Groups\Tree\GroupTree;
 
 /**
  * What other modules read about Bend's groups: the current groups, their members and convenors, and the end of
@@ -99,6 +100,27 @@ class Groups
     public function find(int $id): ?Group
     {
         return self::onlyCurrent(Group::query())->find($id);
+    }
+
+    /**
+     * The current group with that name directly under the parent (null: at the top), or null. Names are compared
+     * as GroupTree and the groups table's unique key compare them, by the database's collation (case and accents
+     * ignored), so a module that looks before it adds finds the group the tree would refuse to add twice.
+     */
+    public function childNamed(?int $parentId, string $name): ?Group
+    {
+        return self::onlyCurrent(Group::query())->where('name', trim($name))
+            ->when($parentId === null, fn ($q) => $q->whereNull('parent_id'), fn ($q) => $q->where('parent_id', $parentId))
+            ->orderBy('id')->first();
+    }
+
+    /**
+     * Adds a group to the tree, under the tree's rules on where each kind may sit and on names (GroupTree), for
+     * a module that builds groups of its own, such as the old BMS import (#405).
+     */
+    public function add(string $kind, string $name, ?int $parentId): Group
+    {
+        return (new GroupTree)->add($kind, $name, $parentId);
     }
 
     /**

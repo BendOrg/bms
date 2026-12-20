@@ -7,6 +7,7 @@ use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\CurrencyChoice;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Exemption;
+use Modules\WorkHours\Models\OrgDeal;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\PeriodBill;
 use Modules\WorkHours\Models\Project;
@@ -31,6 +32,7 @@ final class SweepRecords implements SweepFixtures
             'job' => BoardJob::factory()->create(['posted_by' => $actor->id])->id,
             'entry' => Entry::factory()->create(['worker_contact_id' => $actor->id, 'credit_contact_id' => $actor->id, 'entered_by' => $actor->id])->id,
             'exemption' => Exemption::factory()->create()->id,
+            'deal' => OrgDeal::factory()->create()->id,
             'sheet' => PaperSheet::factory()->create()->id,
             'project' => $project->id,
             'task' => $task->id,

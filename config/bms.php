@@ -24,6 +24,8 @@ return [
     // Cloudflare Turnstile on the log-in and password pages. Both are required; .env.example has Cloudflare's test keys, which production refuses (#159).
     'turnstile_site_key' => env('TURNSTILE_SITE_KEY'),
     'turnstile_secret_key' => env('TURNSTILE_SECRET_KEY'),
+    // A local copy only: true stops sending anyone to two-step set-up. Ignored unless APP_ENV is local (#380).
+    'two_step_off' => (bool) env('BMS_TWO_STEP_OFF', false),
     'password_link_hours' => 24,
     // How long the link that confirms a new log-in email works (#155).
     'email_change_link_hours' => 24,
@@ -59,6 +61,10 @@ return [
     'two_step_window' => 1,
     // Shared password for the made-up log-ins. Set in .env; the seeder refuses when empty.
     'seed_password' => env('SEED_PASSWORD'),
+    // The system admin a local import trial runs as (ImportPreparationSeeder, scripts/import-old-bms.sh).
+    'import_admin_email' => env('IMPORT_ADMIN_EMAIL'),
+    'import_admin_first_name' => env('IMPORT_ADMIN_FIRST_NAME'),
+    'import_admin_last_name' => env('IMPORT_ADMIN_LAST_NAME'),
     // Strict-Transport-Security is sent only in these APP_ENV values, which are served over HTTPS (#234).
     // A day to start with, so a certificate problem cannot lock browsers out for long; raise it to a
     // year (31536000) once HTTPS has run without trouble.

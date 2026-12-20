@@ -125,11 +125,11 @@ The deploy is done by `scripts/cron-deploy.sh`, run by cron on the server. Every
 Cron uses the command-line PHP, which on cPanel is often not the version the domain uses. Over SSH, find the 8.3 binary:
 
 ```bash
-ls /usr/local/bin/ea-php83 /opt/cpanel/ea-php83/root/usr/bin/php 2>/dev/null
-/usr/local/bin/ea-php83 -v
+ls /usr/local/bin/php /usr/local/bin/ea-php83 /opt/cpanel/ea-php83/root/usr/bin/php 2>/dev/null
+/usr/local/bin/php -v
 ```
 
-Use the path that reports 8.3 in both cron jobs below.
+On Bend's host `/usr/local/bin/php` is the one, which we checked on 20 December 2026, and the cron jobs below use it. On another host, run `-v` on each path the `ls` found and use the one that reports 8.3 in both cron jobs.
 
 ## 9. Add the two cron jobs
 
@@ -138,13 +138,13 @@ In cPanel, Cron Jobs, add two jobs per environment, both every minute (`* * * * 
 The deploy job finds releases and staging resets in `deploy-queue/` and carries them out:
 
 ```
-* * * * * PHP_BIN=/usr/local/bin/ea-php83 bash /home/<user>/bms-staging.bend.org.au/scripts/cron-deploy.sh /home/<user>/bms-staging.bend.org.au
+* * * * * PHP_BIN=/usr/local/bin/php bash /home/<user>/bms-staging.bend.org.au/scripts/cron-deploy.sh /home/<user>/bms-staging.bend.org.au
 ```
 
 The scheduler job runs Laravel's scheduled tasks: the leavers job at 01:10 (`register:leavers`), the job that finishes data removals at 01:30 (`core:finish-removals`), and the nightly backup at 04:30 (`bms:backup`); a failure in any of them mails `BMS_OPS_EMAIL`. Every minute it also works the mail queue, which sends the "Forgot your password?" mails, so without it nobody can get a first or a new password:
 
 ```
-* * * * * cd /home/<user>/bms-staging.bend.org.au/current && /usr/local/bin/ea-php83 artisan schedule:run >> /dev/null 2>&1
+* * * * * cd /home/<user>/bms-staging.bend.org.au/current && /usr/local/bin/php artisan schedule:run >> /dev/null 2>&1
 ```
 
 For production, replace `bms-staging` with `bms-production` in both lines.

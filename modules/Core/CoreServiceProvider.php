@@ -29,6 +29,7 @@ use Modules\Core\Console\CheckAuditTrail;
 use Modules\Core\Console\CheckConfig;
 use Modules\Core\Console\FinishRemovals;
 use Modules\Core\Console\FirstLogin;
+use Modules\Core\Console\ImportOldBms;
 use Modules\Core\Console\LiftIpBlock;
 use Modules\Core\Console\MakeModule;
 use Modules\Core\Console\MakeSystemAdmin;
@@ -44,6 +45,8 @@ use Modules\Core\Http\Middleware\LeavingUserLimits;
 use Modules\Core\Http\Middleware\ModuleOn;
 use Modules\Core\Http\Middleware\RequireTwoStep;
 use Modules\Core\Http\Middleware\SecurityHeaders;
+use Modules\Core\Import\OldBmsImporters;
+use Modules\Core\Import\PeopleImporter;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\IpBlock;
 use Modules\Core\Modules\DemoSeeders;
@@ -120,8 +123,14 @@ class CoreServiceProvider extends ModuleServiceProvider
         $this->app->singleton(PersonPages::class);
         $this->app->singleton(LeavingUserPages::class);
         $this->app->singleton(DemoSeeders::class);
+        $this->app->singleton(OldBmsImporters::class);
         // Nobody looks after anybody until a module that keeps carer links binds its own (Register does).
         $this->app->singletonIf(CarerLinks::class, NoCarerLinks::class);
+    }
+
+    protected function oldBmsImporter(): ?string
+    {
+        return PeopleImporter::class;
     }
 
     protected function abilities(AbilityRegistry $abilities): void
@@ -164,7 +173,7 @@ class CoreServiceProvider extends ModuleServiceProvider
 
     protected function consoleCommands(): array
     {
-        return [CheckAuditTrail::class, CheckConfig::class, Backup::class, FinishRemovals::class, FirstLogin::class, LiftIpBlock::class, MakeModule::class, MakeSystemAdmin::class, ResetTwoStepCommand::class, UnheldAbilities::class];
+        return [CheckAuditTrail::class, CheckConfig::class, Backup::class, FinishRemovals::class, FirstLogin::class, ImportOldBms::class, LiftIpBlock::class, MakeModule::class, MakeSystemAdmin::class, ResetTwoStepCommand::class, UnheldAbilities::class];
     }
 
     protected function schedule(Schedule $schedule): void

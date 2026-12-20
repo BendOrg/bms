@@ -22,7 +22,7 @@ use Modules\Register\Signatures\PolicySignatures;
 use RuntimeException;
 
 /**
- * A made-up register: 12 lots, about 30 contacts, households, current and past
+ * A made-up register: 13 lots, about 30 contacts, households, current and past
  * occupancies, agreements and one open final account. It adds 20 made-up resident log-ins and gives them and some of
  * Core's seeded log-ins a phone and a home, so every starter access group can be tried.
  * It also adds a tenant with no email and an off-site carer, an organisation sharing its contact person's email, two agencies
@@ -67,10 +67,10 @@ class RegisterSeeder extends Seeder
         }
         $users = Contact::query()->orderBy('id')->get()->keyBy('email');
 
-        // Lots: numbers 1 to 24, odd ones only. 19 has two households,
-        // 21 belongs to a housing co-op and 23 stands empty.
+        // Lots: odd numbers 1 to 25. 19 has two households,
+        // 21 and 25 belong to a housing co-op and 23 stands empty.
         $lots = [];
-        foreach (['1', '3', '5', '7', '9', '11', '13', '15', '17', '19', '21', '23'] as $n) {
+        foreach (['1', '3', '5', '7', '9', '11', '13', '15', '17', '19', '21', '23', '25'] as $n) {
             $lot = new Lot;
             $lot->lot_no = $n;
             $lot->unit_entitlement = 10 + ((int) $n % 5);
@@ -89,7 +89,7 @@ class RegisterSeeder extends Seeder
         }
 
         // Residents with log-ins, spread over ten households (lots 1 to 19).
-        $homes = array_values(array_filter($households, fn (Household $h) => ! in_array($h->lot->lot_no, ['21', '23'], true)));
+        $homes = array_values(array_filter($households, fn (Household $h) => ! in_array($h->lot->lot_no, ['21', '23', '25'], true)));
         $linked = [];
         $linked[] = $this->resident($users['finance-team@example.test'], true);
         $linked[] = $this->resident($users['admin-team@example.test'], true);
@@ -138,7 +138,11 @@ class RegisterSeeder extends Seeder
         $org->save();
         $coopTenant = $this->made('Coop', 'Placeholder');
         $this->occupy($coopTenant, $households['21Main'], 'tenant', '2025-01-10');
+        // A second co-op lot, so the co-op has hours to pool (#408).
+        $coopSecondTenant = $this->made('Coop', 'Second');
+        $this->occupy($coopSecondTenant, $households['25Main'], 'tenant', '2025-03-01');
         $this->owns($lots['21'], $org, '2020-01-01');
+        $this->owns($lots['25'], $org, '2020-01-01');
 
         // Two made-up agencies: one manages the co-op's tenancy, one receives notices for the co-op as owner.
         $managing = $this->agency('Made-up Realty', 'Jo', 'Example', '2 Example St, Bellingen NSW 2454');

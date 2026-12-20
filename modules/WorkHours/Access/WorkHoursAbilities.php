@@ -31,6 +31,7 @@ class WorkHoursAbilities
             new AbilityDefinition('view-any-board-photo', WorkHoursServiceProvider::KEY, 'See every board photo', 'See the photo sent with any claimed board job.', false),
             new AbilityDefinition('view-wh-periods', WorkHoursServiceProvider::KEY, 'See hours periods', 'See each period\'s hours, the shortfall list and possible doubles.', false),
             new AbilityDefinition('bill-wh-periods', WorkHoursServiceProvider::KEY, 'Mark periods billed', 'Mark an ended period billed once its invoices are entered, which stores the shortfall list and stops its figures changing, and withdraw that mark.', true, requires: ['view-wh-periods']),
+            new AbilityDefinition('manage-wh-org-deals', WorkHoursServiceProvider::KEY, 'Manage organisations\' work hours deals', 'Record and withdraw an organisation\'s deal to pool its lots\' work hours, on its contact page.', true, requires: ['view-wh-periods']),
             new AbilityDefinition('keep-doubles', WorkHoursServiceProvider::KEY, 'Keep possible doubles', 'Mark possible double entries as looked at and kept.', true, requires: ['view-wh-periods']),
             new AbilityDefinition('view-wh-reports', WorkHoursServiceProvider::KEY, 'See GM reports', 'See the work-hours reports for the general meeting.', false),
             new AbilityDefinition('view-exemptions', WorkHoursServiceProvider::KEY, 'See exemptions', 'See who is exempt from work hours, and why.', false),
