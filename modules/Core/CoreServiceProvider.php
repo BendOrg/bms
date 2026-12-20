@@ -29,6 +29,7 @@ use Modules\Core\Console\CheckAuditTrail;
 use Modules\Core\Console\CheckConfig;
 use Modules\Core\Console\FinishRemovals;
 use Modules\Core\Console\FirstLogin;
+use Modules\Core\Console\ImportOldBms;
 use Modules\Core\Console\LiftIpBlock;
 use Modules\Core\Console\MakeModule;
 use Modules\Core\Console\MakeSystemAdmin;
@@ -166,7 +167,7 @@ class CoreServiceProvider extends ModuleServiceProvider
 
     protected function consoleCommands(): array
     {
-        return [CheckAuditTrail::class, CheckConfig::class, Backup::class, FinishRemovals::class, FirstLogin::class, LiftIpBlock::class, MakeModule::class, MakeSystemAdmin::class, ResetTwoStepCommand::class, UnheldAbilities::class];
+        return [CheckAuditTrail::class, CheckConfig::class, Backup::class, FinishRemovals::class, FirstLogin::class, ImportOldBms::class, LiftIpBlock::class, MakeModule::class, MakeSystemAdmin::class, ResetTwoStepCommand::class, UnheldAbilities::class];
     }
 
     protected function schedule(Schedule $schedule): void
