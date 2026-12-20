@@ -47,7 +47,7 @@
                                             {{-- The task list is loaded when the Move button is pressed (or at once when this pop-up reopens): one list per click, not one per row. --}}
                                             <div hx-get="{{ route('wh.entries.move-form', $entry->id, false) }}" hx-swap="innerHTML"
                                                 hx-trigger="{{ old('dialog') === 'move-entry-'.$entry->id ? 'load' : "click from:[data-dialog-open='move-entry-".$entry->id."'] once" }}" aria-live="polite">
-                                                <p class="text-sm text-muted">Loading the tasks&hellip;</p>
+                                                <x-help>Loading the tasks&hellip;</x-help>
                                             </div>
                                             <x-form-actions>
                                                 <x-button size="sm">Move</x-button>
