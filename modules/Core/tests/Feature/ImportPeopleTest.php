@@ -45,7 +45,7 @@ it('imports each person once', function () {
 });
 
 it('reuses the existing admin by email in any case and fills only blanks', function () {
-    $admin = Contact::factory()->create(['first_name' => 'Boss', 'last_name' => 'Person', 'email' => 'anna.made@example.test', 'phone' => null, 'mobile' => '0411 111 111']);
+    $admin = Contact::factory()->create(['first_name' => 'Boss', 'last_name' => 'Person', 'email' => ' Anna.MADE@Example.test ', 'phone' => null, 'mobile' => '0411 111 111']);
     $before = Contact::count();
     $data = new OldBmsData(OldBmsFixture::folder());
     $run = new ImportRun(Contact::factory()->systemAdmin()->create(), AccessGroup::factory()->create());
@@ -110,4 +110,22 @@ it('gives nobody a log-in or invited_at here', function () {
             ->and($contact->invited_at)->toBeNull()
             ->and($contact->password)->toBeNull();
     }
+});
+
+it('never turns an existing contact into an organisation', function () {
+    $person = Contact::factory()->systemAdmin()->create(['first_name' => 'Tru', 'email' => 'trust@example.test']);
+    [$run, $report] = peopleWrite();
+
+    $trust = $run->find('user', 6);
+    expect($trust->is($person))->toBeFalse()
+        ->and($trust->isOrganisation())->toBeTrue()
+        ->and($person->fresh()->isOrganisation())->toBeFalse()
+        ->and($person->fresh()->first_name)->toBe('Tru');
+});
+
+it('shows the group-user warning on the check and counts reused contacts', function () {
+    expect(collect(peopleCheck()->warnings())->contains(fn ($w) => str_contains($w, 'trust')))->toBeTrue();
+    Contact::factory()->create(['email' => 'ben.made@example.test']);
+    [, $report] = peopleWrite();
+    expect($report->counts()['contacts reused'])->toBe(1)->and($report->counts()['contacts'])->toBe(6);
 });

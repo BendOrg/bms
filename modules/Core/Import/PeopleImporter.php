@@ -17,6 +17,7 @@ class PeopleImporter implements OldBmsImporter
 
         $first = [];
         foreach ($data->rows('people') as $row) {
+            $this->warnIfGroup($row, $report);
             if (! $this->isActivePerson($row)) {
                 continue;
             }
@@ -37,14 +38,13 @@ class PeopleImporter implements OldBmsImporter
     {
         $rows = $data->rows('people');
         foreach ($rows as $row) {
-            if ($this->isGroup($row)) {
-                $report->warning("people.csv user {$row['id']} ({$row['login']}) is a group user: imported as an organisation.");
-            }
+            $this->warnIfGroup($row, $report);
         }
 
         $run->inBatches($rows, function (array $row) use ($report, $run) {
             $email = $this->email($row);
-            $existing = $email === null ? null : Contact::query()
+            // A group user is always a new organisation: it never takes over a person's contact.
+            $existing = ($email === null || $this->isGroup($row)) ? null : Contact::query()
                 ->whereNull('withdrawn_at')
                 ->whereRaw('LOWER(TRIM(email)) = ?', [$email])
                 ->orderBy('id')
@@ -53,6 +53,7 @@ class PeopleImporter implements OldBmsImporter
             if ($existing !== null) {
                 $this->fillBlanks($existing, $row);
                 $contact = $existing;
+                $report->made('contacts reused', 1);
             } else {
                 $contact = new Contact;
                 $contact->forceFill($this->values($row));
@@ -61,6 +62,14 @@ class PeopleImporter implements OldBmsImporter
             }
             $run->remember('user', (int) $row['id'], $contact);
         });
+    }
+
+    /** @param array<string, ?string> $row */
+    private function warnIfGroup(array $row, ImportReport $report): void
+    {
+        if ($this->isGroup($row)) {
+            $report->warning("people.csv user {$row['id']} ({$row['login']}) is a group user: imported as an organisation.");
+        }
     }
 
     /** @param array<string, ?string> $row */
