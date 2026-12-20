@@ -7,7 +7,6 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Models\Policy;
 use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Models\PolicyVersionSetting;
-use Modules\Core\Policies\PolicyRegistry;
 use Modules\WorkHours\Seeders\ImportPreparationSeeder;
 
 beforeEach(function () {
@@ -43,7 +42,7 @@ function ipsPeriods(): void
 test('seeds only the admin, residents and the policies from the earliest period', function () {
     ipsPeriods();
 
-    (new ImportPreparationSeeder)->run(app(PolicyRegistry::class));
+    app(ImportPreparationSeeder::class)->run();
 
     expect(Contact::query()->count())->toBe(1);
     $admin = Contact::query()->first();
@@ -67,7 +66,7 @@ test('seeds only the admin, residents and the policies from the earliest period'
 test('sets wh.carry_over to none', function () {
     ipsPeriods();
 
-    (new ImportPreparationSeeder)->run(app(PolicyRegistry::class));
+    app(ImportPreparationSeeder::class)->run();
 
     expect(PolicyVersionSetting::query()->where('setting_key', 'wh.carry_over')->value('value'))->toBe('none')
         ->and(PolicyVersionSetting::query()->where('setting_key', 'wh.rate_per_hour')->exists())->toBeTrue();
@@ -77,12 +76,12 @@ test('stops naming IMPORT_ADMIN_EMAIL when it is empty', function () {
     ipsPeriods();
     config(['bms.import_admin_email' => '']);
 
-    expect(fn () => (new ImportPreparationSeeder)->run(app(PolicyRegistry::class)))->toThrow(RuntimeException::class, 'IMPORT_ADMIN_EMAIL');
+    expect(fn () => app(ImportPreparationSeeder::class)->run())->toThrow(RuntimeException::class, 'IMPORT_ADMIN_EMAIL');
     expect(Contact::query()->count())->toBe(0);
 });
 
 test('stops when work_periods.csv is missing', function () {
-    expect(fn () => (new ImportPreparationSeeder)->run(app(PolicyRegistry::class)))->toThrow(RuntimeException::class, 'work_periods');
+    expect(fn () => app(ImportPreparationSeeder::class)->run())->toThrow(RuntimeException::class, 'work_periods');
     expect(Contact::query()->count())->toBe(0);
 });
 
@@ -90,6 +89,6 @@ test('refuses production', function () {
     ipsPeriods();
     app()->detectEnvironment(fn () => 'production');
 
-    expect(fn () => (new ImportPreparationSeeder)->run(app(PolicyRegistry::class)))->toThrow(RuntimeException::class, 'production');
+    expect(fn () => app(ImportPreparationSeeder::class)->run())->toThrow(RuntimeException::class, 'production');
     expect(Contact::query()->count())->toBe(0);
 });

@@ -23,7 +23,11 @@ use Throwable;
  */
 class ImportPreparationSeeder extends Seeder
 {
-    public function run(PolicyRegistry $policies): void
+    // The registry comes through the constructor, so run() takes no argument, as every seeder's does
+    // (SeederGuardTest calls run() on each one; db:seed builds the seeder through the container).
+    public function __construct(private readonly PolicyRegistry $policies) {}
+
+    public function run(): void
     {
         SeedGuard::refuseProduction();
 
@@ -36,7 +40,7 @@ class ImportPreparationSeeder extends Seeder
         CoreSeeder::makeUser($first, $last, $email, LoginKind::SystemAdmin, $password);
         StarterGroups::ensure(StarterGroups::RESIDENTS);
 
-        foreach (array_keys($policies->all()) as $policyKey) {
+        foreach (array_keys($this->policies->all()) as $policyKey) {
             $values = PolicySeeding::values($policyKey);
             if (array_key_exists('wh.carry_over', $values)) {
                 $values['wh.carry_over'] = 'none';

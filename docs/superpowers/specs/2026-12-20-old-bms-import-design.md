@@ -1,6 +1,6 @@
 # Importing the old BMS
 
-Design, 20 December 2026. Not yet approved.
+Design, 20 December 2026. Approved 20 December 2026, and built the same week (#398). Where the build settled something this design left open or changed it, the text below says so; how to run the import is in "Importing the old BMS" in `docs/operations.md`.
 
 ## What problem does this solve?
 
@@ -82,9 +82,9 @@ Each row of `people.csv` becomes a contact. If a contact with the same email (co
 
 An active old user with an email who lives on or owns a lot on the day of the import gets `login = user` and no password. That is all "Forgot your password?" needs: it looks for a working log-in by email (`Modules\Core\Logins\WorkingLogin`), and sends the link to choose a password. Nobody is invited, and `invited_at` stays empty. Everyone else gets `login = none`, and a system admin can give them a log-in later. We leave out former residents on purpose (builder's call): the nightly `register:leavers` job would otherwise turn each of them into a leaving user on the first night and switch them off in the same run (`modules/Register/Console/Leavers.php`), with an audit entry each.
 
-A log-in with no access group can do almost nothing; recording hours, for one, needs `record-own-hours`, which only membership of an access group gives. So every imported log-in joins one access group, named by the person running the import (`--access-group=<key>`, which the script asks for), and Carsten moves people into other groups later in the new system. Rule 8 keeps the code from naming a group itself, so the key comes from the person running the import, never from the code. The starter group `residents` is the one intended. The check run reports a key that names no current access group as a problem.
+A log-in with no access group can do almost nothing; recording hours, for one, needs `record-own-hours`, which only membership of an access group gives. So every imported log-in joins one access group, named by the person running the import (`--access-group=<key>`, which the script asks for), and Carsten moves people into other groups later in the new system. The system admin running the import is the one exception: they are never added, even when they are also a resident in `people.csv`, because nobody changes their own group memberships (rule 8). Rule 8 keeps the code from naming a group itself, so the key comes from the person running the import, never from the code. The starter group `residents` is the one intended. The check run reports a key that names no current access group as a problem.
 
-A deleted old user becomes a contact with no log-in. A group user that the `bend_*` rows refer to, such as an organisation that owns a lot, becomes an organisation contact (`organisation_name`), and the check run lists them as a warning.
+A deleted old user becomes a contact with no log-in. A group user that the `bend_*` rows refer to, such as an organisation that owns a lot, becomes an organisation contact (`organisation_name`), and the check run lists them as a warning. A group user always becomes an organisation contact of its own, and a person never reuses an organisation's contact, even when the two share an email: the matching by email above is between people only, since an organisation's contact cannot be given a log-in, and a person matched to one would stop the write part way.
 
 An owner's postal address from `lot_owners.csv` goes into the contact's `address` when the contact has none; their notes are added to the contact's notes.
 
@@ -106,7 +106,7 @@ The old `does_workhours = 0` (most often a child) has no column in the new syste
 
 ### Work categories
 
-In the new system a focus group sits under the Coordination Committee (`modules/Groups/Tree/GroupTree.php`), and a fresh database has no committee. So the importer adds one, named "Coordination Committee", when none exists, and the check run says it will (builder's call). Groups are added through `GroupTree`, so the usual rules about where a group may sit apply.
+In the new system a focus group sits under the Coordination Committee (`modules/Groups/Tree/GroupTree.php`), and a fresh database has no committee. So the importer adds one, named "Coordination Committee", when none exists, and the check run says it will (builder's call). Groups are added through the Groups module's API, `Modules\Groups\Api\Groups::add()`, which was added for the import and hands the work to `GroupTree`, so the usual rules about where a group may sit apply.
 
 The old categories form a tree of any depth, and they map onto the new one by depth: a top-level category becomes a focus group, its children teams, their children projects, and the level below that tasks. A category deeper than that becomes a task under the nearest project, named with its path ("Fences / North side"). An existing group with the same name under the same parent is used instead of a new one, so groups set up by hand before the import are kept.
 
@@ -143,7 +143,8 @@ The check run reads every CSV, matches every old id it needs, and prints two lis
 7. a closed old period under a version with billing off;
 8. an access-group key that names no current access group;
 9. a register that is not empty;
-10. an environment that is not `local` or `production`.
+10. an environment that is not `local` or `production` (the test suite's `testing` aside);
+11. any value that would otherwise stop the write part way, so that a write that starts also finishes: a date that is not a date, an end before its start, a lot or street number too long for its column, a unit entitlement that is not a number or too large, hours that are not a number or more than an entry holds, and a period to be marked billed that has not ended yet.
 
 Warnings are: lots with several current owners, `is_chl` households, organisation contacts made from group users, old periods that are not one new period, periods whose hours differ from the policy, entries filed under a period that does not hold their date, cut notes, and a Coordination Committee about to be added.
 
@@ -161,7 +162,7 @@ Carsten tests the import locally first and looks through the result in the brows
 
 1. It copies the CSVs into `storage/app/private/import/`, which git ignores.
 2. It rebuilds the local database with `migrate:fresh` (no `--seed`).
-3. It runs the preparation seeder, `Modules\Core\Seeders\ImportPreparationSeeder`, which refuses production like every seeder. The seeder adds the system admin who will run the import, the `residents` access group (no other), and an accepted first version of each settings policy (BMS Application and Work Contributions), in effect from the start of the earliest period in `storage/app/private/import/work_periods.csv`, with `wh.carry_over` set to `none` and the other values as `PolicySeeding` seeds them today. The admin's email, first name and last name come from the local `.env` (`IMPORT_ADMIN_EMAIL`, `IMPORT_ADMIN_FIRST_NAME`, `IMPORT_ADMIN_LAST_NAME`, read through `config/bms.php`), so no real name or address is committed, and the admin's password is the local `SEED_PASSWORD`, so they can log in at once without a mail. A missing value stops the seeder with a message naming it.
+3. It runs the preparation seeder, `Modules\WorkHours\Seeders\ImportPreparationSeeder`, which refuses production like every seeder. It lives in Work hours, not Core as first written here, because it names a Work hours setting (`wh.carry_over`), which Core may not. The seeder adds the system admin who will run the import, the `residents` access group (no other), and an accepted first version of each settings policy (BMS Application and Work Contributions), in effect from the start of the earliest period in `storage/app/private/import/work_periods.csv`, with `wh.carry_over` set to `none` and the other values as `PolicySeeding` seeds them today. The admin's email, first name and last name come from the local `.env` (`IMPORT_ADMIN_EMAIL`, `IMPORT_ADMIN_FIRST_NAME`, `IMPORT_ADMIN_LAST_NAME`, read through `config/bms.php`), so no real name or address is committed, and the admin's password is the local `SEED_PASSWORD`, so they can log in at once without a mail. A missing value stops the seeder with a message naming it.
 4. It runs the check as that admin, with the access group `residents`.
 5. If the check found no problems, it asks whether to write, and writes.
 

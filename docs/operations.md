@@ -2,7 +2,7 @@
 
 The runbook for the BMS servers: what an operator does, by task. Setting up a new hosting account from nothing is in `docs/new-cpanel-account.md`. One-off steps that belonged to a particular release, and the history behind some choices here, are in `docs/release-notes.md`.
 
-Over SSH, the examples use `APP_ROOT` for the app root (`~/bms-staging.bend.org.au` or `~/bms-production.bend.org.au`) and `PHP` for the command-line PHP (`/usr/local/bin/ea-php83`), and run from the app root unless they say otherwise.
+Over SSH, the examples use `APP_ROOT` for the app root (`~/bms-staging.bend.org.au` or `~/bms-production.bend.org.au`) and `PHP` for the command-line PHP (`/usr/local/bin/php`), and run from the app root unless they say otherwise.
 
 ## Hosting facts
 
@@ -39,16 +39,17 @@ People and policies:
 12. There is a second system admin.
 13. The first versions of the BMS Application Policy and the Work Contributions Policy are accepted, with the three leaving settings and `core.roll_keep_years` filled in (see "The first log-in on production" and "Removing a person's data").
 14. The Electricity Agreement document policy is entered and accepted, if signatures are to be recorded from day one (see "The electricity agreement and signatures").
+15. The old BMS is imported, and the warnings of its check have been looked at in the new system (see "Importing the old BMS").
 
 Groups (production is not set up yet, so these are notes for when it is; see "Groups before go-live"):
 
-15. The tree of Bend's groups is built on the Groups page, and the three Coordination Committee seats (Facilitator, Secretary, Treasurer) and the convenors are filled.
-16. A version of the Work Contributions Policy that sets `wh.member_tasks_approved` is accepted and in effect.
+16. The tree of Bend's groups is built on the Groups page, and the three Coordination Committee seats (Facilitator, Secretary, Treasurer) and the convenors are filled.
+17. A version of the Work Contributions Policy that sets `wh.member_tasks_approved` is accepted and in effect.
 
 After the first weeks:
 
-17. Raise `bms.hsts_max_age` to a year, and switch the content security policy from report-only to enforced (see "HTTPS and security headers").
-18. Delete `public.pre-release-<timestamp>`, the folder cPanel made that the first deploy moved aside, once you have checked it holds nothing of cPanel's you still need (`.well-known/` or `cgi-bin/`, say).
+18. Raise `bms.hsts_max_age` to a year, and switch the content security policy from report-only to enforced (see "HTTPS and security headers").
+19. Delete `public.pre-release-<timestamp>`, the folder cPanel made that the first deploy moved aside, once you have checked it holds nothing of cPanel's you still need (`.well-known/` or `cgi-bin/`, say).
 
 ## Deploys
 
@@ -107,7 +108,7 @@ The previous releases stay in `releases/`, so going back is a link switch over S
 
 ```bash
 cd ~/bms-staging.bend.org.au || exit
-PHP=/usr/local/bin/ea-php83
+PHP=/usr/local/bin/php
 ls -lt releases/                          # newest first; current is the top one
 $PHP current/artisan down --retry=60
 $PHP current/artisan migrate:status       # count the migrations to undo: N
@@ -152,7 +153,7 @@ The site does not read `.env` on each request. Every deploy runs `artisan optimi
 
 ```
 cd ~/bms-staging.bend.org.au      # or the production app root
-/usr/local/bin/ea-php83 current/artisan optimize
+/usr/local/bin/php current/artisan optimize
 chmod 600 current/bootstrap/cache/config.php
 ```
 
@@ -190,13 +191,13 @@ $PHP current/artisan tinker --execute="Mail::raw('Mail test', fn (\$m) => \$m->t
 The scheduler needs one more cron job per environment, every minute, in cPanel's Cron Jobs. Use the same PHP binary as the deploy cron job (step 7 of "Setting up a new environment"). Staging:
 
 ```
-* * * * * cd ~/bms-staging.bend.org.au/current && /usr/local/bin/ea-php83 artisan schedule:run >> /dev/null 2>&1
+* * * * * cd ~/bms-staging.bend.org.au/current && /usr/local/bin/php artisan schedule:run >> /dev/null 2>&1
 ```
 
 Production:
 
 ```
-* * * * * cd ~/bms-production.bend.org.au/current && /usr/local/bin/ea-php83 artisan schedule:run >> /dev/null 2>&1
+* * * * * cd ~/bms-production.bend.org.au/current && /usr/local/bin/php artisan schedule:run >> /dev/null 2>&1
 ```
 
 The nightly jobs run at 00:15 (`wh:mint-periods`), 01:10 (`register:leavers`), 01:30 (`core:finish-removals`) and 04:30 (`bms:backup`), Sydney time. We keep them out of 02:00 to 03:59: the night daylight saving ends, 02:00 to 03:00 happens twice, and the night it starts that hour is skipped, so a job there may run twice or late. A new nightly job goes outside those hours too, and must do no harm if it runs twice. Each module schedules its own jobs from its service provider with `NightlyJobs::add()`, which adds the lock, the failure mail and the module switch: a switched-off module's jobs do not run. Each one holds a lock for up to two hours, so it never runs twice at once. At 00:45 `queue:prune-failed` drops failed queue jobs older than a week (`failed_jobs_keep_hours`), so a forgot mail that could not be sent does not keep its address for long.
@@ -248,7 +249,7 @@ Staging holds made-up data only and needs no off-site copy.
 
 ### Restore drill on staging
 
-Do one restore on staging before go-live, and again after any change to the backup or the database layout, and write down how it went. On the staging server, over SSH (`APP_ROOT=~/bms-staging.bend.org.au`, `PHP=/usr/local/bin/ea-php83`):
+Do one restore on staging before go-live, and again after any change to the backup or the database layout, and write down how it went. On the staging server, over SSH (`APP_ROOT=~/bms-staging.bend.org.au`, `PHP=/usr/local/bin/php`):
 
 1. Note the time. Run `$PHP current/artisan bms:backup` and note the two file names it prints.
 2. Make a visible change, for example add a made-up contact, so you can tell the restore worked.
@@ -331,7 +332,7 @@ Production has no reset workflow, and every seeder refuses to run there, so noth
 
    The register can be entered before or after then: a move-in dated before the first version (a resident who moved in years ago) is checked against that version's roles. The system admin first gives a second person a log-in on the Contacts page and adds them to a group that can draft or review, so that two people can do the drafting and the reviewing. A system admin passes every check that a group can grant, but a policy's reviewer is still never its author.
 5. Make a second system admin: open their contact's page and set the log-in flag to system admin. BMS should always have at least two, so that nobody is locked out; while there is only one, every system admin sees a warning at the top of the Admin pages. A system admin who forgets their password uses "Forgot your password?" on the log-in page, like everyone else, so a lone system admin is not stuck either. Two are still wise, because a second one can fix a mistake in the first one's log-in. The last system admin cannot be removed or made an ordinary user.
-6. Then the officers add the contacts and give the other log-ins on the Contacts page, and add people to access groups.
+6. Then the old BMS is imported (see "Importing the old BMS"), which brings the contacts, the register and the work hours, and gives a log-in to everyone who lives on or owns a lot. The officers add whoever is missing on the Contacts page, give the other log-ins there, and move people into other access groups.
 
 ### If every system admin is gone
 
@@ -342,6 +343,61 @@ The same command is the way in when the only system admin has lost access to the
 Someone who had no log-in for a while and has lost both their password and the mailbox they last confirmed (the address a password was last set from) cannot get back in by "Forgot your password?". A system admin changes their email on the contact page and gives the log-in on the same page, typing a reason in the box that then appears. The address they last confirmed gets a notice with the reason, the audit trail records it as `login_reinstated_elsewhere`, and the invitation goes to the new address; once they set a password from there, that address is the confirmed one. Without a reason BMS refuses, and nobody can do this for their own log-in (#344).
 
 A system admin who has lost their phone and their recovery codes asks another system admin to reset their two-step log-in on their contact page. Nobody can reset their own. If there is no other system admin, someone with SSH runs, in the current release's folder, `php artisan bms:reset-two-step <email> "<reason>"`. The same command works for anyone when no system admin can do it. Like `bms:make-system-admin`, it writes an audit entry saying it was done from the server, and it mails the person, as a reset on the page does. At their next log-in the person sets up two-step log-in again.
+
+## Importing the old BMS
+
+Before go-live we bring the register and ten years of work hours across from the old BMS, so that a resident who logs in finds their hours where they left them. We import once, into production's new database: people, lots, owners, households, who lived where and when, the old work categories (as groups, projects and tasks), the old periods and every work entry. Electricity is not imported; the old BMS never held data for it. The design is `docs/superpowers/specs/2026-12-20-old-bms-import-design.md`.
+
+Everything is done from your own machine with one script, `scripts/import-old-bms.sh`, so nobody types an artisan command. The script never goes to the server itself (`scripts/` stays out of the release). It always runs the check first, which reads the files and writes nothing, not even an audit entry, and it writes only after a check with no problems and a `y` to "Write the import now? [y/N]". Nothing in a check or a write sends mail (no invitations, no notices), so the import can be tried as often as needed.
+
+### Exporting the CSV files
+
+The old BMS's data leaves as eight CSV files: `people.csv`, `lots.csv`, `lot_owners.csv`, `households.csv`, `occupants.csv`, `work_categories.csv`, `work_periods.csv` and `work_entries.csv`. `scripts/old-bms-export/` holds the SQL for each, and its `README.txt` says how to export them from phpMyAdmin as UTF-8, with `NULL` for an empty value. `lots.csv` comes with an empty `unit_entitlement` column, which we fill in from the strata plan, because the old BMS never stored it.
+
+The files hold real personal data. Keep them in a folder outside the repository, never commit them, never put them on staging, and delete your copies once production is imported.
+
+### Trying it locally
+
+We try each export on our own machine first and look through the result in the browser, because a local run takes a minute and a run on the server is a much longer round trip. A local run needs four values in your own `.env`: `IMPORT_ADMIN_EMAIL`, `IMPORT_ADMIN_FIRST_NAME` and `IMPORT_ADMIN_LAST_NAME` for the system admin who runs the import, and `SEED_PASSWORD`, which becomes that admin's password. They stay in `.env`, so no real name or address goes into the repository. Then, with Sail running:
+
+```bash
+scripts/import-old-bms.sh local <csv-folder> --fresh --access-group residents
+```
+
+The script copies the eight files into `storage/app/private/import/`, which git ignores, emptying it first. `--fresh` then rebuilds the local database with `migrate:fresh`, which deletes everything in it, and runs `Modules\WorkHours\Seeders\ImportPreparationSeeder`. The seeder leaves only what the import needs: the admin from `.env`, the `residents` access group, and an accepted first version of the BMS Application Policy and the Work Contributions Policy, in effect from the first day of the earliest period in `work_periods.csv`, with `wh.carry_over` set to `none` and the other settings as the usual seeders make them. None of the made-up log-ins or demo data is there, so what you see afterwards is the old data and nothing else. (The seeder lives in Work hours, not Core, because it names a Work hours setting, which Core may not.) Then the script runs the check as the admin and asks whether to write. Log in as the admin with `SEED_PASSWORD` and look at a few lots, the task lists and the work-hours periods.
+
+Without `--fresh` the script imports into the local database as it is, which the check refuses unless its register and work hours are empty. Without `--access-group` it asks for the key.
+
+### What the check reports
+
+The check prints problems, which stop a write, and warnings, which do not. The problems are a missing file or column, a line that is not UTF-8, a reference to an id that is not in its file, two active people with one email, an owner or occupant with no start date, an entry dated before the first Work Contributions Policy version, a closed old period whose new period has billing off or has not ended yet, an access-group key that names no current access group, a register or work hours that already holds data, and a `--as` who is not an active system admin. The check also reports, as problems, values that would otherwise stop the write part way: a blank or impossible unit entitlement, a date that is not a date, an end before its start, a lot or street number too long to keep, and hours that are not a number or more than an entry holds.
+
+The warnings list what to look at in the new system afterwards: lots with several current owners (the longest-standing one receives the invoices), `is_chl` households to set up as organisation lots by hand, organisation contacts made from the old group users, old periods that are not exactly one new period, old hours that differ from what the policy owes, entries filed under a period that does not hold their date (they count in the period of their date), notes cut to 255 characters, entries of no hours left out, and a Coordination Committee about to be added.
+
+### Who gets a log-in
+
+An imported person gets a log-in only if the old user was active, not deleted and not a group user, has an email, and owns or lives on a lot on the day of the import. Nobody gets a password or an invitation: each person uses "Forgot your password?" on the log-in page with their usual email, in any case. Every imported log-in joins the access group named with `--access-group`; `residents` is the one meant, and officers move people into other groups afterwards. The system admin running the import is never added to it, because nobody changes their own group memberships (rule 8 in `CLAUDE.md`).
+
+An old group user, such as an organisation that owns a lot, always becomes an organisation contact of its own, and a person is never put into an organisation's contact, even when the two share an email. A person whose email matches a contact already there (often the admin running the import) is matched to that contact, which keeps its own details and gets only the blanks filled in.
+
+### Importing into production
+
+Production is imported once, into a fresh database, before go-live. First make the starting point as in "The first log-in on production": the migrations, `bms:first-login` (answering yes to the starter access groups, which brings `residents`), and the first versions of the two policies entered and accepted, with the Work Contributions version in effect from the first day of the earliest old period and `wh.carry_over` set to `none`. Groups built by hand on the Groups page before the import are kept: the import uses a group of the same name under the same parent instead of adding one.
+
+Then, from your own machine (the host accepts SSH only from allow-listed addresses):
+
+```bash
+export BMS_PRODUCTION_SSH=<user>@<host>     # or a Host from ~/.ssh/config; never commit it
+scripts/import-old-bms.sh production <csv-folder> --as <system admin's email> --access-group residents
+```
+
+The script checks that the server's PHP, `/usr/local/bin/php`, reports version 8.3. It makes a folder `storage/app/private/import-<UTC time>` in the shared `storage/` under the app root, readable only by the account, copies the eight files into it with `scp`, and runs the check and then the write there with the live release: `cd ~/bms-production.bend.org.au && /usr/local/bin/php current/artisan bms:import …`. When it ends it removes the folder, whether the import finished, failed or was interrupted with Ctrl-C. If it cannot reach the server to do that, it says so, and you remove the folder by hand. `BMS_PRODUCTION_PHP` and `BMS_PRODUCTION_ROOT` override the PHP and the app root. Every row the import writes has its audit entry like any other change, made by the `--as` admin, and the run adds one entry of its own at the start and one at the end, with the counts.
+
+The script refuses `staging`, because staging holds made-up data only, and any other target it does not know.
+
+### If the write stops part way
+
+The write saves in transactions of 200 rows, so that the rest of the site never waits long for the audit trail, which means that a failure leaves behind what was already committed. A second run on top would double everything, so the check refuses it: the register is no longer empty. BMS never deletes, so the only way back is an empty database. Locally that is the next run with `--fresh`. On production, before go-live, drop the database and create it again in cPanel as in step 1 of "The first log-in on production", then make the first log-in and accept the two policies again before the next try. After go-live the import is never run again.
 
 ## Blocked addresses
 
@@ -476,17 +532,17 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
    Then run `$PHP current/artisan bms:check-config` once a release is deployed (before that, the first deploy runs it); see "The configuration check".
 5. Put `scripts/cron-deploy.sh` from the repository into `$APP_ROOT/scripts/` by hand (cPanel file manager or `scp` from your machine). Later deploys keep it up to date.
 6. In cPanel's MultiPHP Manager, check that the subdomain runs PHP 8.3, preferably with PHP-FPM enabled. Then look at `$APP_ROOT/public/.htaccess` and `$APP_ROOT/public/.user.ini`, if they exist: if `.htaccess` has a `# php -- BEGIN cPanel-generated handler` block or `.user.ini` has settings the site needs, they must go into the repository's `public/` before the first deploy, because that deploy replaces the folder (see "The PHP version and the document root's `.htaccess`" above).
-7. Check the CLI PHP version: `php -v` must report 8.3. On cPanel hosts the CLI PHP can differ from the PHP set for the domain. Find the right binary, for example `/usr/local/bin/ea-php83` or `/opt/cpanel/ea-php83/root/usr/bin/php`.
+7. Check the CLI PHP version: `php -v` must report 8.3. On cPanel hosts the CLI PHP can differ from the PHP set for the domain. Find the right binary. On Bend's host it is `/usr/local/bin/php`, which we checked on 20 December 2026; on another cPanel host it may be `/opt/cpanel/ea-php83/root/usr/bin/php`.
 8. Add the cron job in cPanel, Cron Jobs, every minute (`* * * * *`). Use the PHP path from step 7 as `PHP_BIN` (it defaults to `php`). Staging:
 
    ```
-   * * * * * PHP_BIN=/usr/local/bin/ea-php83 bash /home/<user>/bms-staging.bend.org.au/scripts/cron-deploy.sh /home/<user>/bms-staging.bend.org.au
+   * * * * * PHP_BIN=/usr/local/bin/php bash /home/<user>/bms-staging.bend.org.au/scripts/cron-deploy.sh /home/<user>/bms-staging.bend.org.au
    ```
 
    Production:
 
    ```
-   * * * * * PHP_BIN=/usr/local/bin/ea-php83 bash /home/<user>/bms-production.bend.org.au/scripts/cron-deploy.sh /home/<user>/bms-production.bend.org.au
+   * * * * * PHP_BIN=/usr/local/bin/php bash /home/<user>/bms-production.bend.org.au/scripts/cron-deploy.sh /home/<user>/bms-production.bend.org.au
    ```
 
    Replace `<user>` with the cPanel account name and use absolute paths.
