@@ -66,7 +66,8 @@ class ReportController extends Controller
             'totals' => $overview->totals(),
             'billed' => $billed->figures($period, fn (): array => $calculator->shortfall($overview)),
             'lotsShort' => count(array_filter($overview->lots, fn ($line) => $line->short > 0)),
-            'groups' => HoursByGroup::for($period),
+            'groups' => $groups = HoursByGroup::for($period),
+            'groupBlocks' => HoursByGroup::blocks($groups),
         ]);
     }
 }

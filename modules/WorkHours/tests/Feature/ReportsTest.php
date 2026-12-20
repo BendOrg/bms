@@ -214,3 +214,31 @@ it('lets the Treasurer follow an unapproved task to its entries in the period, f
     $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertForbidden();
     $this->actingAs(rpUser('residents'))->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertForbidden();
 });
+
+it('shows each focus group as a header with its total and folds its teams into a roll-down card (#415)', function () {
+    $land = Group::factory()->create(['name' => 'Land', 'kind' => 'focus_group']);
+    $zone = Group::factory()->create(['name' => 'Conservation Zone', 'kind' => 'team', 'parent_id' => $land->id]);
+    $gardens = Group::factory()->create(['name' => 'Gardens', 'kind' => 'focus_group']);
+    $ann = rpPerson('Annabel', 'Zzquux');
+    rpHours(Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $land->id])->id]), $ann, 2.5);
+    rpHours(Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $zone->id])->id]), $ann, 4);
+    rpHours(Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $gardens->id])->id]), $ann, 6);
+
+    $html = $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')->assertOk()->getContent();
+
+    // On screen: Land's card has its total in the summary, and its own hours and its team inside the fold.
+    expect($html)->toMatch('/<details[^>]*>\s*<summary[^>]*>.*?Land.*?6\.5.*?<\/summary>.*?On the group itself.*?2\.5.*?Conservation Zone.*?4.*?<\/details>/s')
+        // A group with no teams has nothing to roll down: it is a header line with its total.
+        ->and($html)->toMatch('/<div class="flex items-baseline[^"]*">\s*<span[^>]*>Gardens<\/span>\s*<span[^>]*>6 h<\/span>/');
+    preg_match_all('/<details.*?<\/details>/s', $html, $folds);
+    expect(array_filter($folds[0], fn (string $fold): bool => str_contains($fold, 'Gardens')))->toBe([]);
+    // Printed: the full table, every group and team on its own row.
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')
+        ->assertSeeInOrder(['hidden max-w-2xl print:block', 'Land', '2.5', '6.5', 'Land › Conservation Zone', '4'], false);
+});
+
+it('lets each big figure shrink to fit its card (#415)', function () {
+    $html = $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')->assertOk()->getContent();
+
+    expect($html)->toContain('@container')->toContain('cqi');
+});

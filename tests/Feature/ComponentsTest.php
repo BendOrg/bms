@@ -79,7 +79,7 @@ it('shows a figure on a card in two sizes', function () {
     $lg = Blade::render('<x-stat tone="amber" label="Hours short">12</x-stat>');
     $md = Blade::render('<x-stat label="Hours owed" size="md">600</x-stat>');
 
-    expect($lg)->toContain('border-t-bend-amber')->toContain('min-w-0')->toContain('<p class="text-lg text-muted">Hours short</p>')->toContain('lg:text-6xl')
+    expect($lg)->toContain('border-t-bend-amber')->toContain('min-w-0')->toContain('<p class="text-lg text-muted">Hours short</p>')->toContain('@container')->toContain('15cqi')
         ->and($md)->toContain('border-t-bend-teal')->toContain('<p class="text-sm text-muted">Hours owed</p>')->toContain('<p class="text-3xl font-bold tabular-nums">600</p>');
 });
 

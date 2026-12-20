@@ -14,8 +14,8 @@ use Modules\WorkHours\Obligations\Period;
 final class HoursByGroup
 {
     /**
-     * @return list<array{group: string, depth: int, own: Hours, total: Hours}> in tree order; a group appears when
-     *                                                                          it or one of its teams has hours
+     * @return list<array{group: string, name: string, team: bool, depth: int, own: Hours, total: Hours}> in tree order;
+     *                                                                                                    a group appears when it or one of its teams has hours
      */
     public static function for(Period $p): array
     {
@@ -50,6 +50,8 @@ final class HoursByGroup
             }
             $rows[] = [
                 'group' => $group->label(),
+                'name' => $group->name,
+                'team' => $group->kind === 'team',
                 'depth' => $depth,
                 'own' => $own[$group->id] ?? Hours::zero(),
                 'total' => $total[$group->id],
@@ -57,5 +59,26 @@ final class HoursByGroup
         }
 
         return $rows;
+    }
+
+    /**
+     * The rows as the screen shows them (#415): each committee or focus group heads a block, and the teams that
+     * follow it in tree order sit in that block.
+     *
+     * @param  list<array{group: string, name: string, team: bool, depth: int, own: Hours, total: Hours}>  $rows
+     * @return list<array{head: array{group: string, name: string, team: bool, depth: int, own: Hours, total: Hours}, teams: list<array{group: string, name: string, team: bool, depth: int, own: Hours, total: Hours}>}>
+     */
+    public static function blocks(array $rows): array
+    {
+        $blocks = [];
+        foreach ($rows as $row) {
+            if ($row['team'] && $blocks !== []) {
+                $blocks[array_key_last($blocks)]['teams'][] = $row;
+            } else {
+                $blocks[] = ['head' => $row, 'teams' => []];
+            }
+        }
+
+        return $blocks;
     }
 }
