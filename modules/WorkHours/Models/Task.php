@@ -87,6 +87,13 @@ class Task extends Model
     }
 
     /** Hours on this task count when it is listed or closed and not withdrawn. */
+    /** Where an entry may be moved to (#417): open, and approved by a reviewer. One rule for the service and the picker. */
+    public function scopeMoveTarget(Builder $query): void
+    {
+        $this->scopeOpen($query);
+        $query->whereNotNull('approved_at');
+    }
+
     public function isDeclined(): bool
     {
         return $this->status === TaskStatus::Declined;

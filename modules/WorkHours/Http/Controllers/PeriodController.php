@@ -143,11 +143,12 @@ class PeriodController extends Controller
     {
         $shown = $groups->currentInTreeOrder();
         $projects = ProjectLists::open($shown);
+        $allowed = Task::query()->moveTarget()->whereIn('id', $projects->flatten(1)->flatMap(fn ($project) => $project->tasks->pluck('id')))->pluck('id')->all();
         $targets = [];
         foreach ($shown->reject(fn (Group $group) => $group->isCommittee()) as $group) {
             $tasks = [];
             foreach ($projects->get($group->id, collect()) as $project) {
-                foreach ($project->tasks as $open) {
+                foreach ($project->tasks->whereIn('id', $allowed) as $open) {
                     $tasks[] = ['id' => $open->id, 'text' => $group->label().' › '.$project->name.' › '.$open->name];
                 }
             }

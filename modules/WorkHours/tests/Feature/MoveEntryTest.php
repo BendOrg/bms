@@ -60,28 +60,34 @@ it('refuses a billed period', function () {
 
     $this->actingAs($finance)->from('/back')->post('/work-hours/entries/'.$entry->id.'/move', ['task_id' => $paint->id])
         ->assertSessionHasErrors('task_id');
-    expect($entry->fresh()->task_id)->not->toBe($paint->id);
+    expect(session('errors')->first('task_id'))->toContain('which was marked billed')
+        ->and($entry->fresh()->task_id)->not->toBe($paint->id);
 });
 
 it('refuses a withdrawn entry', function () {
-    [$entry, , $paint] = meScene();
+    [$entry, $prune, $paint] = meScene();
     $entry->withdraw('Mistake');
 
     $this->actingAs(meFinance())->post('/work-hours/entries/'.$entry->id.'/move', ['task_id' => $paint->id])
         ->assertSessionHasErrors(['task_id' => 'This entry was withdrawn.']);
+    expect($entry->fresh()->task_id)->toBe($prune->id);
 });
 
 it('refuses the same task', function () {
     [$entry, $prune] = meScene();
+    $finance = meFinance();
+    $mine = fn () => AuditEntry::query()->where('subject_type', $entry->getMorphClass())->where('subject_id', $entry->id)->count();
+    $count = $mine();
 
-    $this->actingAs(meFinance())->post('/work-hours/entries/'.$entry->id.'/move', ['task_id' => $prune->id])
+    $this->actingAs($finance)->post('/work-hours/entries/'.$entry->id.'/move', ['task_id' => $prune->id])
         ->assertSessionHasErrors(['task_id' => 'The entry is already on that task.']);
+    expect($mine())->toBe($count);
 });
 
 it('refuses an unapproved, declined, closed or withdrawn task or one in a completed project', function (string $kind) {
     [$entry, , $paint] = meScene();
     $target = match ($kind) {
-        'unapproved' => Task::factory()->state(['approved_by' => null, 'approved_at' => null])->create(['project_id' => $paint->project_id, 'status' => 'declined']),
+        'unapproved' => Task::factory()->state(['approved_by' => null, 'approved_at' => null])->create(['project_id' => $paint->project_id, 'status' => 'listed']),
         'declined' => Task::factory()->declined()->create(['project_id' => $paint->project_id]),
         'closed' => Task::factory()->closed()->create(['project_id' => $paint->project_id]),
         'withdrawn' => Task::factory()->create(['project_id' => $paint->project_id, 'withdrawn_at' => now()]),
@@ -108,6 +114,7 @@ it('lets only those who may move entries see the button and post', function () {
 
 it('shows the Move pop-up per current entry, Withdraw-free, none on a withdrawn entry', function () {
     [$entry, $prune, $paint] = meScene();
+    Task::factory()->state(['approved_by' => null, 'approved_at' => null])->create(['name' => 'Sweep', 'project_id' => $paint->project_id]);
     $other = Entry::factory()->create(['task_id' => $prune->id, 'work_date' => '2027-01-11', 'hours' => 1]);
     $other->withdraw('Mistake');
 
@@ -116,7 +123,8 @@ it('shows the Move pop-up per current entry, Withdraw-free, none on a withdrawn 
         ->assertSee('id="move-entry-'.$entry->id.'"', false)
         ->assertDontSee('id="move-entry-'.$other->id.'"', false)
         ->assertDontSee('Withdraw</button>', false)
-        ->assertSee('Gardens › Trees › Paint');
+        ->assertSee('Gardens › Trees › Paint')
+        ->assertDontSee('Gardens › Trees › Sweep');
 });
 
 it('opens the pop-up again on a refusal', function () {

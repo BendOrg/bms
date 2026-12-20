@@ -4,7 +4,6 @@ namespace Modules\WorkHours\Entries;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Modules\Core\Models\Contact;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\BilledPeriods;
@@ -18,7 +17,7 @@ final class MoveEntry
 {
     public function __construct(private readonly BilledPeriods $billed) {}
 
-    public function move(Entry $entry, Task $to, Contact $by): Entry
+    public function move(Entry $entry, Task $to): Entry
     {
         return DB::transaction(function () use ($entry, $to): Entry {
             $current = Entry::query()->lockForUpdate()->findOrFail($entry->id);
@@ -29,8 +28,8 @@ final class MoveEntry
             if ($current->task_id === $to->id) {
                 throw $this->refused('The entry is already on that task.');
             }
-            // The same rule as the Record time list: a listed task of a project still going (Task::scopeOpen).
-            if (! Task::query()->open()->whereKey($to->id)->exists()) {
+            // Approved and open (Task::scopeMoveTarget), the same rule as the Move picker.
+            if (! Task::query()->moveTarget()->whereKey($to->id)->exists()) {
                 throw $this->refused('Pick an approved task that is still open.');
             }
             $bill = $this->billed->billedForEntry($current);

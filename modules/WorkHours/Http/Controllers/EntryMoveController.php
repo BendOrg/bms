@@ -30,7 +30,7 @@ class EntryMoveController extends Controller
         $to = Task::query()->with('project.group.parent')->findOrFail((int) $data['task_id']);
 
         try {
-            $move->move($entry, $to, $request->user());
+            $move->move($entry, $to);
         } catch (ValidationException $refused) {
             return back()->withErrors($refused->errors())->withInput($request->only('task_id', 'dialog'));
         }
