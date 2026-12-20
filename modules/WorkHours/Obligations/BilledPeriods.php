@@ -7,6 +7,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
+use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Values\Hours;
 use Modules\Core\Values\Money;
 use Modules\WorkHours\Models\Entry;
@@ -23,6 +24,12 @@ use Modules\WorkHours\Reports\PeriodEntries;
  */
 class BilledPeriods
 {
+    public function __construct(
+        private readonly PeriodCalendar $calendar,
+        private readonly PeriodFactsReader $reader,
+        private readonly PolicySettings $settings,
+    ) {}
+
     /** The current billing mark of the period, if any. */
     public function current(Period $period): ?PeriodBill
     {
@@ -65,6 +72,19 @@ class BilledPeriods
             // (current_period_start) stopped the second (#330).
             throw $this->alreadyBilled();
         }
+    }
+
+    /**
+     * Marks an ended period billed with its shortfall lines as the engine works them out now, under the rules
+     * of the version the period runs under: what the "Mark billed" button does, and the old BMS import (#405).
+     */
+    public function markWithLiveFigures(Contact $by, Period $period): PeriodBill
+    {
+        $rules = WorkHoursRules::forPeriod($period, $this->settings);
+        $calculator = new ObligationCalculator($rules);
+        $lines = fn (): array => $calculator->shortfall($calculator->overview($this->reader->read($period, $this->calendar)));
+
+        return $this->mark($by, $period, $lines, $rules->billingOn);
     }
 
     /** @param  callable(): list<ShortfallLine>  $workOut */

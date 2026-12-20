@@ -1,0 +1,285 @@
+<?php
+
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
+use Modules\Core\Access\StarterGroups;
+use Modules\Core\Import\ImportReport;
+use Modules\Core\Import\ImportRun;
+use Modules\Core\Import\OldBmsData;
+use Modules\Core\Import\PeopleImporter;
+use Modules\Core\Models\Contact;
+use Modules\Groups\Models\Group;
+use Modules\Register\Import\RegisterImporter;
+use Modules\WorkHours\Import\WorkHoursImporter;
+use Modules\WorkHours\Models\Entry;
+use Modules\WorkHours\Models\Exemption;
+use Modules\WorkHours\Models\PeriodBill;
+use Modules\WorkHours\Models\Project;
+use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Tasks\TaskStatus;
+use Tests\Support\GroupsFixture;
+use Tests\Support\OldBmsFixture;
+use Tests\Support\WorkHoursRulesFixture;
+
+beforeEach(function () {
+    // The import runs after the old BMS closed its last full half-year: July to December 2026 is still open.
+    $this->travelTo('2026-12-28 10:00:00');
+});
+
+/** The rules from 1 July 2016, the start of the earliest old period, with billing on unless said. */
+function iwhRules(string $billing = 'yes'): void
+{
+    WorkHoursRulesFixture::save(['wh.billing_on' => $billing], '2016-07-01');
+}
+
+/** People, register and work hours checked, as the command checks them before a write. */
+function iwhCheck(array $edits = []): ImportReport
+{
+    $data = new OldBmsData(OldBmsFixture::folder($edits));
+    $report = new ImportReport;
+    (new PeopleImporter)->check($data, $report);
+    (new RegisterImporter)->check($data, $report);
+    app(WorkHoursImporter::class)->check($data, $report);
+
+    return $report;
+}
+
+/**
+ * People, register and work hours: checked first, written only when the check found no problem.
+ *
+ * @return array{0: ImportRun, 1: ImportReport, 2: ImportReport}
+ */
+function iwhWrite(array $edits = []): array
+{
+    $data = new OldBmsData(OldBmsFixture::folder($edits));
+    $check = new ImportReport;
+    (new PeopleImporter)->check($data, $check);
+    (new RegisterImporter)->check($data, $check);
+    app(WorkHoursImporter::class)->check($data, $check);
+    expect($check->problems())->toBe([]);
+
+    $run = new ImportRun(Contact::factory()->systemAdmin()->create(['email' => 'admin@example.test']), StarterGroups::ensure(StarterGroups::RESIDENTS));
+    $report = new ImportReport;
+    (new PeopleImporter)->write($data, $report, $run);
+    (new RegisterImporter)->write($data, $report, $run);
+    app(WorkHoursImporter::class)->write($data, $report, $run);
+
+    return [$run, $report, $check];
+}
+
+/** The current group of that name under that parent (null: the top). */
+function iwhGroup(string $name, ?Group $parent): Group
+{
+    return Group::query()->whereNull('withdrawn_at')->where('name', $name)
+        ->where('parent_id', $parent?->id)->sole();
+}
+
+function iwhTask(Group $group, string $project, string $task): Task
+{
+    $project = Project::query()->where('group_id', $group->id)->where('name', $project)->sole();
+
+    return Task::query()->where('project_id', $project->id)->where('name', $task)->sole();
+}
+
+it('builds the tree under the committee with General tasks where entries need them', function () {
+    iwhRules();
+    [$run, $report, $check] = iwhWrite();
+
+    expect($check->warnings())->toContain('There is no Coordination Committee yet: the import adds one, named "Coordination Committee", and puts the focus groups under it.');
+
+    $committee = Group::query()->where('kind', 'committee')->sole();
+    expect($committee->name)->toBe('Coordination Committee');
+    $maintenance = iwhGroup('Maintenance', $committee);
+    $gardens = iwhGroup('Gardens', $maintenance);
+    $meetings = iwhGroup('Meetings', $committee);
+    $old = iwhGroup('Old BMS', $committee);
+    expect([$maintenance->kind, $gardens->kind, $meetings->kind, $old->kind])->toBe(['focus_group', 'team', 'focus_group', 'focus_group']);
+
+    $pruning = iwhTask($gardens, 'Orchard', 'Pruning');
+    expect($pruning->status)->toBe(TaskStatus::Listed)
+        ->and($pruning->added_by)->toBe($run->by->id)
+        ->and($pruning->approved_by)->toBe($run->by->id)
+        ->and($pruning->approved_at)->not->toBeNull()
+        ->and($pruning->is_board)->toBeFalse();
+
+    // A General task wherever an entry sits above task level: on a project, a team, a focus group, or no category.
+    foreach ([[$gardens, 'Orchard'], [$gardens, 'General'], [$maintenance, 'General'], [$meetings, 'General'], [$old, 'Uncategorised']] as [$group, $project]) {
+        expect(iwhTask($group, $project, 'General')->approved_by)->toBe($run->by->id);
+    }
+    expect(Project::query()->count())->toBe(5)
+        ->and(Task::query()->count())->toBe(6)
+        ->and(Project::query()->whereNotNull('completed_at')->exists())->toBeFalse();
+    expect($report->counts())->toMatchArray(['groups' => 5, 'projects' => 5, 'tasks' => 6]);
+});
+
+it('reuses a group of the same name already there', function () {
+    iwhRules();
+    $maintenance = GroupsFixture::focusGroup('Maintenance');
+
+    [, $report, $check] = iwhWrite();
+
+    expect(implode(' ', $check->warnings()))->not->toContain('Coordination Committee yet');
+    expect(Group::query()->where('name', 'Maintenance')->count())->toBe(1)
+        ->and(iwhGroup('Gardens', $maintenance)->kind)->toBe('team')
+        ->and(Group::query()->where('kind', 'committee')->count())->toBe(1);
+    expect($report->counts())->toMatchArray(['groups' => 3]);
+});
+
+it('refuses a top-level category whose name a team under the committee already has', function () {
+    iwhRules();
+    GroupsFixture::team('Meetings', GroupsFixture::committee());
+
+    expect(iwhCheck()->problems())->toContain('work_categories.csv category 5 "Meetings" would be a focus group under the Coordination Committee, but a team there already has that name. Rename one of them first.');
+});
+
+it('imports entries with worker, credit, task, entered-by and cut notes', function () {
+    iwhRules();
+    [$run, $report, $check] = iwhWrite([
+        'work_entries' => function (array $rows) {
+            $rows[1]['creator_id'] = '99';
+            $rows[] = ['id' => '21', 'workperiod_id' => '3', 'user_id' => '1', 'attributed_user_id' => '1', 'household_id' => '1', 'd_date' => '2026-12-01', 'hours' => '0', 'description' => 'Nothing', 'category_id' => '2', 'creator_id' => '1'];
+
+            return $rows;
+        },
+    ]);
+
+    $anna = $run->find('user', 1);
+    $ben = $run->find('user', 2);
+    $cara = $run->find('user', 3);
+    $committee = Group::query()->where('kind', 'committee')->sole();
+    $maintenance = iwhGroup('Maintenance', $committee);
+    $gardens = iwhGroup('Gardens', $maintenance);
+
+    expect(Entry::query()->count())->toBe(20)
+        ->and($report->counts())->toMatchArray(['work entries' => 20]);
+
+    $first = Entry::query()->where('note', 'Weeding the front beds')->sole();
+    expect($first->worker_contact_id)->toBe($anna->id)
+        ->and($first->credit_contact_id)->toBe($anna->id)
+        ->and($first->task_id)->toBe(iwhTask($gardens, 'General', 'General')->id)
+        ->and($first->work_date->toDateString())->toBe('2016-07-10')
+        ->and($first->hours)->toBe(3.5)
+        ->and($first->entered_by)->toBe($anna->id)
+        ->and($first->count_in_period)->toBeNull();
+
+    // The creator was not imported: the person running the import entered it.
+    expect(Entry::query()->where('note', 'Mulching')->sole()->entered_by)->toBe($run->by->id);
+    // No attributed user: the worker is credited.
+    $helped = Entry::query()->where('note', 'Helped a neighbour')->sole();
+    expect($helped->worker_contact_id)->toBe($cara->id)->and($helped->credit_contact_id)->toBe($cara->id);
+    expect(Entry::query()->where('note', 'Pruning roses')->sole()->task_id)->toBe(iwhTask($gardens, 'Orchard', 'Pruning')->id)
+        ->and(Entry::query()->where('note', 'Odd job')->sole()->task_id)->toBe(iwhTask(iwhGroup('Old BMS', $committee), 'Uncategorised', 'General')->id)
+        ->and(Entry::query()->where('note', 'Committee meeting')->where('worker_contact_id', $ben->id)->sole()->task_id)
+        ->toBe(iwhTask(iwhGroup('Meetings', $committee), 'General', 'General')->id);
+
+    $long = Entry::query()->where('note', 'like', 'Long description%')->sole();
+    expect(mb_strlen($long->note))->toBe(255)->and($long->note)->toEndWith('…');
+
+    expect($check->warnings())->toContain('1 entry in work_entries.csv is filed under an old period that does not hold its date: it counts in the period of its date.')
+        ->toContain('1 note in work_entries.csv is longer than 255 characters and is cut.')
+        ->toContain('1 entry in work_entries.csv has hours of 0 or less and is left out.');
+});
+
+it('a child gets an Old BMS exemption for their stay', function () {
+    iwhRules();
+    [$run, $report] = iwhWrite();
+
+    // Dan (does_workhours 0) lives in household 1 from 1 July 2016 with no end; nobody else is exempt.
+    $exemption = Exemption::query()->sole();
+    expect($exemption->contact_id)->toBe($run->find('user', 4)->id)
+        ->and($exemption->share)->toBe(1.0)
+        ->and($exemption->decision_ref)->toBe('Old BMS')
+        ->and($exemption->from_date->toDateString())->toBe('2016-07-01')
+        ->and($exemption->to_date)->toBeNull();
+    expect($report->counts())->toMatchArray(['exemptions' => 1]);
+});
+
+it('an exemption ends on the last day of the stay', function () {
+    iwhRules();
+    [$run] = iwhWrite([
+        'occupants' => function (array $rows) {
+            $rows[3]['does_workhours'] = '0';
+
+            return $rows;
+        },
+    ]);
+
+    // The old end is the last day, and so is an exemption's: copied as it is (the stay's moved_out gains a day).
+    $eve = Exemption::query()->where('contact_id', $run->find('user', 5)->id)->sole();
+    expect($eve->from_date->toDateString())->toBe('2016-07-01')
+        ->and($eve->to_date->toDateString())->toBe('2018-05-31');
+});
+
+it('marks the two closed half-years billed and leaves July to December 2026 open', function () {
+    iwhRules();
+    Mail::fake();
+    Queue::fake();
+    [$run, $report] = iwhWrite();
+
+    $bills = PeriodBill::query()->current()->orderBy('period_start')->get();
+    expect($bills->map(fn (PeriodBill $b) => [$b->period_start->toDateString(), $b->period_end->toDateString()])->all())
+        ->toBe([['2016-07-01', '2016-12-31'], ['2017-01-01', '2017-06-30']])
+        ->and($bills->pluck('billed_by')->unique()->all())->toBe([$run->by->id])
+        ->and($report->counts())->toMatchArray(['periods marked billed' => 2]);
+    Mail::assertNothingOutgoing();
+    Queue::assertNothingPushed();
+});
+
+it('warns of an old period that is not one new period and of hours that differ from the policy', function () {
+    iwhRules();
+    $report = iwhCheck([
+        'work_periods' => function (array $rows) {
+            $rows[0]['d_end'] = '2016-09-30';
+
+            return $rows;
+        },
+    ]);
+
+    expect($report->problems())->toBe([])
+        ->and($report->warnings())->toContain('work_periods.csv period 1 (2016-07-01 to 2016-09-30) is not exactly one new period: its entries count in the new periods that hold their dates.')
+        ->toContain('work_periods.csv period 2 (2017-01-01 to 2017-06-30) owed 4 hours a month, 24 a period, but the policy owes 20 a period: the new figures for Jan 2017 – Jun 2017 differ from the old BMS.');
+});
+
+it('an entry before the first policy version is a problem', function () {
+    iwhRules();
+    $report = iwhCheck([
+        'work_entries' => function (array $rows) {
+            $rows[0]['d_date'] = '2016-06-15';
+
+            return $rows;
+        },
+    ]);
+
+    expect($report->problems())->toContain('1 entry in work_entries.csv is dated before the first Work Contributions Policy version (the earliest on 2016-06-15). Give the first version an earlier "in effect from" date.');
+});
+
+it('billing switched off is a problem when a period would be marked', function () {
+    iwhRules('no');
+
+    expect(iwhCheck()->problems())->toBe([
+        'Billing is switched off for the period Jul 2016 – Dec 2016, which the closed old periods would mark billed. Switch billing on for it in the Work Contributions Policy first.',
+        'Billing is switched off for the period Jan 2017 – Jun 2017, which the closed old periods would mark billed. Switch billing on for it in the Work Contributions Policy first.',
+    ]);
+});
+
+it('refuses entries already in work hours and references that are not in their files', function () {
+    iwhRules();
+    Entry::factory()->create();
+
+    $problems = iwhCheck([
+        'work_entries' => function (array $rows) {
+            $rows[0]['user_id'] = '98';
+            $rows[1]['attributed_user_id'] = '97';
+            $rows[2]['category_id'] = '96';
+            $rows[3]['workperiod_id'] = '95';
+
+            return $rows;
+        },
+    ])->problems();
+
+    expect($problems)->toContain('Work hours already holds entries. The import needs a work hours with no entries.')
+        ->toContain('work_entries.csv entry 1 names user 98, who is not in people.csv.')
+        ->toContain('work_entries.csv entry 2 names attributed user 97, who is not in people.csv.')
+        ->toContain('work_entries.csv entry 3 names category 96, which is not in work_categories.csv.')
+        ->toContain('work_entries.csv entry 4 names work period 95, which is not in work_periods.csv.');
+});

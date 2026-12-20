@@ -22,6 +22,7 @@ use Modules\Register\Api\MoveInChecks;
 use Modules\WorkHours\Access\WorkHoursAbilities;
 use Modules\WorkHours\Console\MintPeriods;
 use Modules\WorkHours\Entries\RecordingWindow;
+use Modules\WorkHours\Import\WorkHoursImporter;
 use Modules\WorkHours\Obligations\NoPeriodBefore;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\RequestMemo;
@@ -124,6 +125,11 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
     protected function demoSeeder(): string
     {
         return WorkHoursSeeder::class;
+    }
+
+    protected function oldBmsImporter(): ?string
+    {
+        return WorkHoursImporter::class;
     }
 
     protected function consoleCommands(): array
