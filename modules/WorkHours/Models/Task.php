@@ -86,7 +86,6 @@ class Task extends Model
                 ->whereNull('withdrawn_at'));
     }
 
-    /** Hours on this task count when it is listed or closed and not withdrawn. */
     /** Where an entry may be moved to (#417): open, and approved by a reviewer. One rule for the service and the picker. */
     public function scopeMoveTarget(Builder $query): void
     {
@@ -99,6 +98,7 @@ class Task extends Model
         return $this->status === TaskStatus::Declined;
     }
 
+    /** Hours on this task count when it is listed or closed and not withdrawn. */
     public function counts(): bool
     {
         return in_array($this->status, [TaskStatus::Listed, TaskStatus::Closed], true) && $this->withdrawn_at === null;

@@ -1,6 +1,6 @@
 # Moving an entry to another task
 
-Design, 20 December 2026. A small change, awaiting approval.
+Design, 20 December 2026. A small change, built (#417).
 
 ## Why do we need it?
 
@@ -24,7 +24,7 @@ We considered three ways, and the owner chose the first:
 
 ## How it works
 
-The period's task page (`/work-hours/periods/{start}/tasks/{task}`) gets a "Move" button on each current entry, for someone holding the new ability `move-wh-entries` ("Move entries to another task"; granted to the Finance Team and Admin starter groups, the groups that may already withdraw any entry; it requires `view-wh-periods`). The button opens a pop-up (`<x-dialog ... button>`) with the same focus group, project and task choice that Record time uses, listing only approved, open tasks. Saving moves the entry and returns to the same page, where the entry is gone from the list. A refused save opens the pop-up again with its message.
+The period's task page (`/work-hours/periods/{start}/tasks/{task}`) gets a "Move" button on each current entry, for someone holding the new ability `move-wh-entries` ("Move entries to another task"; granted to the Finance Team starter group only, because the Admin group cannot see the period pages; it requires `view-wh-periods`). The button opens a pop-up (`<x-dialog ... button>`) with the same focus group, project and task choice that Record time uses, listing only approved, open tasks. Saving moves the entry and returns to the same page, where the entry is gone from the list. A refused save opens the pop-up again with its message.
 
 The move is one audited save of the entry through its model, which writes the audit entry with the old and new task. No mail goes to anyone.
 
