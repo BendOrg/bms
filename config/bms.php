@@ -62,6 +62,9 @@ return [
     // Strict-Transport-Security is sent only in these APP_ENV values, which are served over HTTPS (#234).
     // A day to start with, so a certificate problem cannot lock browsers out for long; raise it to a
     // year (31536000) once HTTPS has run without trouble.
+    'import_admin_email' => env('IMPORT_ADMIN_EMAIL'),
+    'import_admin_first_name' => env('IMPORT_ADMIN_FIRST_NAME'),
+    'import_admin_last_name' => env('IMPORT_ADMIN_LAST_NAME'),
     'hsts_environments' => ['production', 'staging'],
     'hsts_max_age' => 86400,
     // Content security policy reports (#234): posts one address may send a minute, and the largest post read.

@@ -37,13 +37,13 @@ final class PolicySeeding
     }
 
     /** Accepts the made-up version of one settings policy, from values(). */
-    public static function seed(string $policyKey): void
+    public static function seed(string $policyKey, string $from = self::FROM): void
     {
-        self::acceptOnce($policyKey, self::values($policyKey));
+        self::acceptOnce($policyKey, self::values($policyKey), $from);
     }
 
     /** @param array<string, string> $values */
-    public static function acceptOnce(string $policyKey, array $values): void
+    public static function acceptOnce(string $policyKey, array $values, string $from = self::FROM): void
     {
         SeedGuard::refuseProduction();
 
@@ -56,10 +56,10 @@ final class PolicySeeding
         $version->policy_id = $policy->id;
         $version->number = 1;
         $version->status = PolicyVersion::ACCEPTED;
-        $version->adopted_on = self::FROM;
+        $version->adopted_on = $from;
         $version->adopted_by = 'Made-up seed data';
-        $version->accepted_on = self::FROM;
-        $version->in_effect_from = self::FROM;
+        $version->accepted_on = $from;
+        $version->in_effect_from = $from;
         $version->note = 'Made-up seed data';
         $version->save();
 
