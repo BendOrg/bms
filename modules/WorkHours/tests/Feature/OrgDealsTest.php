@@ -180,3 +180,18 @@ it('refuses to withdraw a deal that starts on or before the end of a billed peri
 
     expect($errors)->toHaveKey('from_date')->and($deal->refresh()->withdrawn_at)->toBeNull();
 });
+
+it('refuses to withdraw a deal twice, keeping the first withdrawal', function () {
+    $deal = odealDeal(odealOrg(), '2027-01-01', true);
+    $first = Contact::factory()->create();
+    app(OrgDeals::class)->withdraw($first, $deal, 'Entered by mistake');
+
+    // A stale copy of the page still holds the deal as it was before the first withdrawal.
+    $stale = OrgDeal::query()->find($deal->id);
+    $stale->withdrawn_at = null;
+    $errors = odealErrors(fn () => app(OrgDeals::class)->withdraw(Contact::factory()->create(), $stale, 'Second click'));
+
+    expect($errors['reason'][0])->toBe('This change was already withdrawn.');
+    $deal->refresh();
+    expect($deal->withdrawn_by)->toBe($first->id)->and($deal->withdrawal_reason)->toBe('Entered by mistake');
+});

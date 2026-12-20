@@ -75,6 +75,11 @@ class OrgDeals
         $this->refuseBilled(CarbonImmutable::parse($deal->from_date)->startOfDay(), 'from_date', 'Withdrawing this deal');
 
         DB::transaction(function () use ($by, $deal, $reason): void {
+            // Read the row again under a lock: a second click or a stale page must not overwrite the first withdrawal.
+            $fresh = OrgDeal::query()->lockForUpdate()->findOrFail($deal->id);
+            if ($fresh->withdrawn_at !== null) {
+                throw ValidationException::withMessages(['reason' => 'This change was already withdrawn.']);
+            }
             $deal->withdrawn_at = CarbonImmutable::now();
             $deal->withdrawn_by = $by->id;
             $deal->withdrawal_reason = trim($reason);
