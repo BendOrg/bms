@@ -18,7 +18,7 @@
                     @csrf
                     <input type="hidden" name="dialog" value="add-org-deal">
                     <input type="hidden" name="contact_id" value="{{ $organisation->id }}">
-                    <x-field label="From" type="date" name="from_date" required full :returned="old('dialog') === 'add-org-deal'" />
+                    <x-field label="From" type="date" name="from_date" required full help="A change applies from the first period that starts on or after this date." :returned="old('dialog') === 'add-org-deal'" />
                     <x-field label="Pools its lots' hours" type="select" name="pools" required full :returned="old('dialog') === 'add-org-deal'">
                         <option value="1" @selected(old('dialog') === 'add-org-deal' && old('pools') === '1')>Yes</option>
                         <option value="0" @selected(old('dialog') === 'add-org-deal' && old('pools') === '0')>No</option>

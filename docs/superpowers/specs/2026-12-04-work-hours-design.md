@@ -64,7 +64,7 @@ We follow two of Carsten's decisions where the prototype differs. Hours are set 
 | `wh.carry_over` | choice: none, vacant_nonresident, everyone | vacant_nonresident |
 | `wh.household_offset` | yes/no | no |
 | `wh.bill_to` | choice: lot_owner, person, household | lot_owner |
-| `wh.org_billing` | choice: all_hours (each household by the days someone lived in it, #202), shortfall, residents, none | all_hours |
+| `wh.org_billing` | choice: all_hours (each household by the days someone lived in it, #202), shortfall, residents, none | shortfall |
 | `wh.alt_currency_name` | text | Sapphs |
 | `wh.org_rate` | money or empty (empty = the normal rate) | empty |
 | `wh.org_passon` | choice: worked, received, none | worked |

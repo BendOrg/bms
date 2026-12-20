@@ -8,6 +8,7 @@ Bend's own rules (hours owed, rates, keeping periods) are not recorded here. The
 
 | Date | Decision | Where |
 | --- | --- | --- |
+| 2026-12-20 | The made-up seed data bills organisations by their shortfall (`wh.org_billing` = `shortfall`), so the demo co-op's lots pool and the pooled note shows on a test site; production's value is typed in with its decision (#408). | `docs/superpowers/specs/2026-12-04-work-hours-design.md`, "Settings" |
 | 2026-12-20 | An organisation's residents who owe nothing (fully exempt, or in a role that owes no hours) still bring all their done hours to the pool, whether `wh.household_offset` is on or off: the deal is the organisation's, and it pays for what its residents together did not work (#408). | `docs/superpowers/specs/2026-12-20-org-pooled-hours-design.md` |
 | 2026-12-20 | The pooled shortfall is spread back over the organisation's lots in proportion to each lot's own shortfall, rounded to the hundredth, with the leftover hundredth on the short lot with the lowest lot id, so the lots add up to the pooled figure exactly (#408). | `docs/superpowers/specs/2026-12-20-org-pooled-hours-design.md` |
 | 2026-12-20 | The deal is kept as a dated record on the organisation's contact, with the decision behind it, and the choice in force on a period's first day applies to the whole period. A change on or before the last day of a billed period is refused, so a bill already made never moves (#408). | `docs/superpowers/specs/2026-12-20-org-pooled-hours-design.md` |

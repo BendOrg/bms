@@ -291,3 +291,40 @@ it('counts the hours of a resident who owes nothing, with the household offset o
         ->and($calc->myHours($f->build(), 5))->toEqual($calc->myHours(plOrgLots(50, 38, 44, pools: false)->person(5)->stay(5, 4, 'tenant', '2020-01-01', null, 5)
         ->exemption(5, '2020-01-01', null, 1.0, 'Made-up minute')->done(5, 10)->build(), 5));
 })->with(['offset off' => false, 'offset on' => true]);
+
+it('counts once the spare hours a resident spends on a vacant lot of their own inside the pool', function () {
+    // Person 1 lives on lot 3 and has co-owned lot 6 since 2010; the organisation joins them as its owner
+    // on 1 October and receives the invoice. Lot 6 stands empty until person 3 moves in on 1 October, so
+    // person 1 owes 12 h × 92/184 = 6 h for it, and 6 of their 12 spare hours cover it. Owed
+    // 48 + 48 + 24 + 6 = 126, done (60 − 6) + 38 + 20 + 6 = 118: 8 h short, lot 4 carries 8 × 10/14 and lot 6 8 × 4/14.
+    $f = FactsBuilder::halfYear()->person(1)->person(2)->person(3)
+        ->stay(1, 3, 'tenant', '2020-01-01')->stay(2, 4, 'tenant', '2020-01-01')->stay(3, 6, 'tenant', '2026-10-01')
+        ->owner(3, 100, '2010-01-01', null, true)->owner(4, 100, '2010-01-01', null, true)
+        ->owner(6, 1, '2010-01-01', null, false, false)->owner(6, 100, '2026-10-01', null, true)
+        ->done(1, 60)->done(2, 38)->done(3, 20)
+        ->pools(100, '2026-07-01');
+    $o = plCalculator()->overview($f->build());
+
+    $vacant = array_values(array_filter(plLot($o, 6)->people, fn ($p): bool => $p->vacantOwner));
+    expect($vacant)->toHaveCount(1)
+        ->and([$vacant[0]->personId, $vacant[0]->owed, $vacant[0]->done])->toBe([1, 6.0, 6.0])
+        ->and([plLot($o, 3)->short, plLot($o, 4)->short, plLot($o, 6)->short])->toBe([0.0, 5.71, 2.29])
+        ->and(plNote(plLot($o, 6), NoteKind::OrganisationPooled)?->words())->toContain('owed 126 h and did 118 h, 8 h short in all');
+});
+
+it('spreads a tiny pool so the shares add up to it exactly', function () {
+    // Lots 3, 4, 6 and 7 each 1 h short, lot 8 3.98 h over: 0.02 h short in all. A quarter each rounds to
+    // 0.01, four times 0.01 is 0.04, and no short lot can take the 0.02 too many on its own: the largest
+    // shares give it back a hundredth at a time, the lowest lot ids first.
+    $f = plOrgLots(47, 47, 47)->person(4)->person(5)
+        ->stay(4, 7, 'tenant', '2020-01-01')->stay(5, 8, 'tenant', '2020-01-01')
+        ->owner(7, 100, '2010-01-01', null, true)->owner(8, 100, '2010-01-01', null, true)
+        ->done(4, 47)->done(5, 51.98);
+    $o = plCalculator()->overview($f->build());
+    $shares = array_map(fn (int $lot): float => plLot($o, $lot)->short, [3, 4, 6, 7, 8]);
+
+    expect(plNote(plLot($o, 3), NoteKind::OrganisationPooled)?->words())->toContain('0.02 h short in all')
+        ->and(round(array_sum($shares), 2))->toBe(0.02)
+        ->and(min($shares))->toBe(0.0)
+        ->and($shares)->toBe([0.0, 0.0, 0.01, 0.01, 0.0]);
+});

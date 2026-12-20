@@ -178,7 +178,10 @@ it('refuses to withdraw a deal that starts on or before the end of a billed peri
 
     $errors = odealErrors(fn () => app(OrgDeals::class)->withdraw(Contact::factory()->create(), $deal, 'Mistake'));
 
-    expect($errors)->toHaveKey('from_date')->and($deal->refresh()->withdrawn_at)->toBeNull();
+    // Keyed to the reason, the one field of the withdraw pop-up, so the reopened pop-up shows it.
+    expect($errors)->toHaveKey('reason')->not->toHaveKey('from_date')
+        ->and($errors['reason'][0])->toStartWith('Withdrawing this deal would change the period 1 July 2026 to 31 December 2026')
+        ->and($deal->refresh()->withdrawn_at)->toBeNull();
 });
 
 it('refuses to withdraw a deal twice, keeping the first withdrawal', function () {

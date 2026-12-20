@@ -72,7 +72,8 @@ class OrgDeals
         if (trim($reason) === '') {
             throw ValidationException::withMessages(['reason' => 'Give a reason for withdrawing the deal.']);
         }
-        $this->refuseBilled(CarbonImmutable::parse($deal->from_date)->startOfDay(), 'from_date', 'Withdrawing this deal');
+        // Keyed to the reason, the withdraw pop-up's one field, so the reopened pop-up shows the refusal.
+        $this->refuseBilled(CarbonImmutable::parse($deal->from_date)->startOfDay(), 'reason', 'Withdrawing this deal');
 
         DB::transaction(function () use ($by, $deal, $reason): void {
             // Read the row again under a lock: a second click or a stale page must not overwrite the first withdrawal.

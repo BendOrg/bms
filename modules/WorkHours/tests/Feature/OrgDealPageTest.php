@@ -1,6 +1,7 @@
 <?php
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Models\OrgDeal;
 use Modules\WorkHours\Models\PeriodBill;
@@ -63,7 +64,8 @@ it('shows the buttons only with manage-wh-org-deals, Withdraw last in its row', 
 
     odpAs('finance-team');
     $html = odpPage($org);
-    expect($html)->toContain('Add a change')->toContain('data-dialog-open="withdraw-org-deal-');
+    expect($html)->toContain('Add a change')->toContain('data-dialog-open="withdraw-org-deal-')
+        ->and(Str::between($html, '<dialog id="add-org-deal"', '</dialog>'))->toContain('A change applies from the first period that starts on or after this date.');
 });
 
 it('refuses the store route without the ability and records a row with it', function () {
@@ -127,6 +129,27 @@ it('withdraws a row with a reason, and refuses without one or twice', function (
         ->assertRedirect(route('register.contacts.show', $org->id, false))->assertSessionHas('status');
     expect($deal->fresh()->withdrawn_at)->not->toBeNull()->and($deal->fresh()->withdrawal_reason)->toBe('Typed the wrong date');
     $this->post(route('wh.org-deals.withdraw', $deal->id, false), ['reason' => 'Again'])->assertSessionHasErrors('reason');
+});
+
+it('reopens the withdraw pop-up with the error when the deal starts in a billed period', function () {
+    $org = odpOrg();
+    $deal = OrgDeal::factory()->create(['contact_id' => $org->id, 'from_date' => '2026-12-01']);
+    $bill = new PeriodBill;
+    $bill->period_start = '2026-07-01';
+    $bill->period_end = '2026-12-31';
+    $bill->hours = 0;
+    $bill->amount = 0;
+    $bill->billed_by = Contact::factory()->create()->id;
+    $bill->save();
+    odpAs('finance-team');
+
+    $id = 'withdraw-org-deal-'.$deal->id;
+    $html = $this->followingRedirects()->from(route('register.contacts.show', $org->id, false))
+        ->post(route('wh.org-deals.withdraw', $deal->id, false), ['reason' => 'Typed the wrong date', 'dialog' => $id])
+        ->assertOk()->assertSee("<dialog id=\"{$id}\" data-open-on-load", false)->getContent();
+
+    expect(Str::between($html, "<dialog id=\"{$id}\"", '</dialog>'))->toContain('Withdrawing this deal would change the period 1 July 2026 to 31 December 2026')
+        ->and($deal->fresh()->withdrawn_at)->toBeNull();
 });
 
 it('gives manage-wh-org-deals to the starter groups that bill periods, never the Auditors', function () {

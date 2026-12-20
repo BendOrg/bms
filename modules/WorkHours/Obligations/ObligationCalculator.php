@@ -803,9 +803,10 @@ final class ObligationCalculator
      * short together by their people's hours owed less their hours done, never below zero, counting
      * every person but an owner who sold during the period (billed apart, #209), and whether or not the
      * household offset is on: someone who owes nothing brings all their hours, on the lot they lived on
-     * last. A person's done hours count once (#197): what they spent on a vacant lot
-     * of their own outside the pool is taken out of what they bring to it, in proportion to the part
-     * of their hours they bring. The pool is never more than the lots' own shorts added up.
+     * last. A person's done hours count once (#197): what they spent on a vacant lot of their own,
+     * in this pool or not, is taken out of what they bring to it as a resident, in proportion to the
+     * part of their hours they bring; a vacant lot in the pool brings those hours on its own line.
+     * The pool is never more than the lots' own shorts added up.
      *
      * The pooled shortfall is spread over the lots in proportion to each lot's own short (spread()).
      * A lot's share is its short (with the bills of owners who sold), its amount at wh.org_rate and
@@ -823,13 +824,13 @@ final class ObligationCalculator
                 $pools[$line->payerContactId][$i] = $line->lot->id;
             }
         }
-        $inPool = array_replace([], ...array_values($pools));
 
-        // Hours each person spent on a vacant lot of their own outside the pools.
+        // Hours each person spent on a vacant lot of their own, in a pool or not: their spare hours,
+        // which a pool counts on the vacant lot's line and so never again on the person's home lot.
         $spent = [];
-        foreach ($lines as $i => $line) {
+        foreach ($lines as $line) {
             foreach ($line->people as $p) {
-                if ($p->vacantOwner && ($p->formerOwner || ! isset($inPool[$i]))) {
+                if ($p->vacantOwner) {
                     $spent[$p->personId] = ($spent[$p->personId] ?? Hours::zero())->plus(self::h($p->done));
                 }
             }
@@ -867,6 +868,8 @@ final class ObligationCalculator
                 $spentHere = isset($spent[$personId]) && $all->isPositive() ? $spent[$personId]->share($hours->hundredths, $all->hundredths) : Hours::zero();
                 $done = $done->plus($hours->minus($spentHere)->atLeastZero());
             }
+            // The cap is only a guard: with every person's hours counted once the pool is never more
+            // than the lots' own shorts added up, so it is never expected to bind.
             $short = $owed->minus($done)->atLeastZero()->min(Hours::sum($own));
 
             $lotNos = array_map(fn (int $i): string => $lines[$i]->lot->lotNo, array_keys($lots));
@@ -882,8 +885,8 @@ final class ObligationCalculator
     /**
      * A pooled shortfall spread over the lots in proportion to each lot's own short, each share rounded
      * to the hundredth; the short lot with the lowest lot id takes the leftover hundredth (the next one
-     * if that would take it below zero), so the shares add up to the pool exactly. A lot that was not
-     * short carries nothing.
+     * if that would take it below zero; failing every one, the largest shares a hundredth at a time),
+     * so the shares add up to the pool exactly. A lot that was not short carries nothing.
      *
      * @param  array<int, Hours>  $own  line index => the lot's own short, by lot id
      * @return array<int, Hours>
@@ -902,6 +905,19 @@ final class ObligationCalculator
                 $shares[$i] = $settled;
                 $left = Hours::zero();
             }
+        }
+        // Failing that (a tiny pool, every share rounded up), the largest share takes the leftover a
+        // hundredth at a time, the lowest lot id first among equals, so no share goes below zero.
+        $step = Hours::of($left->isPositive() ? 1 : -1);
+        while (! $left->isZero()) {
+            $taker = array_key_first($shares);
+            foreach ($shares as $i => $share) {
+                if ($share->greaterThan($shares[$taker])) {
+                    $taker = $i;
+                }
+            }
+            $shares[$taker] = $shares[$taker]->plus($step);
+            $left = $left->minus($step);
         }
 
         return $shares;
