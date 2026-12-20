@@ -112,6 +112,59 @@ it('builds the tree under the committee with General tasks where entries need th
     expect($report->counts())->toMatchArray(['groups' => 5, 'projects' => 5, 'tasks' => 6]);
 });
 
+/** A top-level category named as the committee, with a team and a project under it, and an entry on each end. */
+function iwhCommitteeCategory(string $title): array
+{
+    return [
+        'work_categories' => function (array $rows) use ($title) {
+            $rows[] = ['id' => '6', 'parent_id' => null, 'title' => $title, 'description' => null];
+            $rows[] = ['id' => '7', 'parent_id' => '6', 'title' => 'Secretarial Duties', 'description' => null];
+            $rows[] = ['id' => '8', 'parent_id' => '7', 'title' => 'Minutes', 'description' => null];
+
+            return $rows;
+        },
+        'work_entries' => function (array $rows) {
+            $rows[0]['category_id'] = '6';
+            $rows[1]['category_id'] = '8';
+
+            return $rows;
+        },
+    ];
+}
+
+it('takes a top-level category named as the committee for the committee itself', function () {
+    iwhRules();
+    [, , $check] = iwhWrite(iwhCommitteeCategory('Coordination Committee'));
+
+    $committee = Group::query()->where('kind', 'committee')->sole();
+    expect(Group::query()->where('kind', 'focus_group')->where('name', 'Coordination Committee')->exists())->toBeFalse();
+
+    // Its sub-categories are teams directly under the committee.
+    $secretarial = iwhGroup('Secretarial Duties', $committee);
+    expect($secretarial->kind)->toBe('team')
+        ->and(Entry::query()->where('note', 'Mulching')->sole()->task_id)->toBe(iwhTask($secretarial, 'Minutes', 'General')->id);
+
+    // The committee holds no projects: what was filed on it goes to its team General.
+    $general = iwhGroup('General', $committee);
+    expect($general->kind)->toBe('team')
+        ->and(Entry::query()->where('note', 'Weeding the front beds')->sole()->task_id)->toBe(iwhTask($general, 'General', 'General')->id)
+        ->and(Project::query()->where('group_id', $committee->id)->exists())->toBeFalse();
+
+    expect($check->warnings())->toContain('work_categories.csv category 6 "Coordination Committee" is the Coordination Committee itself: its sub-categories become teams under it, and what was filed on it goes to its team "General".');
+});
+
+it('takes a top-level category for the committee already there, in any case', function () {
+    iwhRules();
+    $committee = GroupsFixture::committee();
+    [, , $check] = iwhWrite(iwhCommitteeCategory('coordination committee'));
+
+    expect(Group::query()->where('kind', 'committee')->sole()->is($committee))->toBeTrue()
+        ->and(iwhGroup('Secretarial Duties', $committee)->kind)->toBe('team')
+        ->and(Group::query()->where('kind', 'focus_group')->where('name', 'coordination committee')->exists())->toBeFalse()
+        ->and($check->problems())->toBe([])
+        ->and($check->warnings())->toContain('work_categories.csv category 6 "coordination committee" is the Coordination Committee itself: its sub-categories become teams under it, and what was filed on it goes to its team "General".');
+});
+
 it('reuses a group of the same name already there', function () {
     iwhRules();
     $maintenance = GroupsFixture::focusGroup('Maintenance');

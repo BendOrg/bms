@@ -20,6 +20,9 @@ final class TaskPaths
 {
     public const COMMITTEE = 'Coordination Committee';
 
+    /** The committee's team for what was filed on the committee itself: the committee holds no projects. */
+    public const COMMITTEE_TEAM = 'General';
+
     /** @var array<string, Group|Project|Task> by TaskPath::key() */
     private array $made = [];
 
@@ -54,6 +57,9 @@ final class TaskPaths
         }
         if ($path->project !== null) {
             $owner = $this->group(new TaskPath($path->focusGroup, $path->team));
+            if ($owner->isCommittee()) {
+                $owner = $this->group(new TaskPath($path->focusGroup, self::COMMITTEE_TEAM));
+            }
 
             return Project::query()->whereNull('withdrawn_at')->where('group_id', $owner->id)
                 ->where('name', trim($path->project))->orderBy('id')->first()
@@ -63,7 +69,26 @@ final class TaskPaths
             return $this->child('team', $path->team, $this->group(new TaskPath($path->focusGroup)));
         }
 
-        return $this->child('focus_group', $path->focusGroup, $this->committee());
+        // A top-level category named as the committee is the committee itself, never a focus group under it.
+        $committee = $this->committee();
+        if (self::namesCommittee($this->groups, $path->focusGroup, $committee)) {
+            return $committee;
+        }
+
+        return $this->child('focus_group', $path->focusGroup, $committee);
+    }
+
+    /**
+     * Whether a top-level category of this name is the committee: the committee's own name as the groups tree
+     * compares names (Groups::childNamed), or, before there is a committee, the name the import gives it.
+     */
+    public static function namesCommittee(Groups $groups, string $name, ?Group $committee): bool
+    {
+        if ($committee === null) {
+            return mb_strtolower(trim($name)) === mb_strtolower(self::COMMITTEE);
+        }
+
+        return $groups->childNamed(null, $name)?->is($committee) === true;
     }
 
     private function group(TaskPath $path): Group

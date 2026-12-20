@@ -162,18 +162,29 @@ class WorkHoursImporter implements OldBmsImporter
     }
 
     /**
-     * The Coordination Committee the focus groups go under: added when there is none. A focus group is used again
-     * when one of its name is there; a team directly under the committee with that name would stop the write.
+     * The Coordination Committee the focus groups go under: added when there is none, and a top-level category with
+     * its name is the committee itself. A focus group is used again when one of its name is there; a team directly
+     * under the committee with that name would stop the write.
      */
     private function checkTree(OldBmsData $data, CategoryPlacement $placement, ImportReport $report): void
     {
         $committee = $this->groups->current()->first(fn (Group $group): bool => $group->isCommittee());
         if ($committee === null) {
             $report->warning('There is no Coordination Committee yet: the import adds one, named "'.TaskPaths::COMMITTEE.'", and puts the focus groups under it.');
-
-            return;
         }
         if ($placement->problems() !== []) {
+            return;
+        }
+
+        $isCommittee = [];
+        foreach ($data->rows('work_categories') as $row) {
+            $title = trim((string) $row['title']);
+            if (trim((string) $row['parent_id']) === '' && TaskPaths::namesCommittee($this->groups, $placement->nodeFor((int) $row['id'])->focusGroup, $committee)) {
+                $isCommittee[$row['id']] = true;
+                $report->warning("work_categories.csv category {$row['id']} \"{$title}\" is the Coordination Committee itself: its sub-categories become teams under it, and what was filed on it goes to its team \"".TaskPaths::COMMITTEE_TEAM.'".');
+            }
+        }
+        if ($committee === null) {
             return;
         }
 
@@ -185,7 +196,7 @@ class WorkHoursImporter implements OldBmsImporter
         };
 
         foreach ($data->rows('work_categories') as $row) {
-            if (trim((string) $row['parent_id']) === '' && $teamThere($placement->nodeFor((int) $row['id'])->focusGroup)) {
+            if (trim((string) $row['parent_id']) === '' && ! isset($isCommittee[$row['id']]) && $teamThere($placement->nodeFor((int) $row['id'])->focusGroup)) {
                 $report->problem("work_categories.csv category {$row['id']} \"".trim((string) $row['title']).'" would be a focus group under the Coordination Committee, but a team there already has that name. Rename one of them first.');
             }
         }
