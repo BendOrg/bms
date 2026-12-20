@@ -47,6 +47,7 @@ class ReportController extends Controller
 
         return view('workhours::reports.unapproved', [
             'period' => $period,
+            'periods' => $calendar->choicesFor($period),
             'settingsInForce' => SettingsInForce::for($rules),
             'total' => $report['total'],
             'taskCount' => count($report['tasks']),
@@ -67,7 +68,7 @@ class ReportController extends Controller
             'settingsInForce' => SettingsInForce::for($rules),
             'totals' => $overview->totals(),
             'billed' => $billed->figures($period, fn (): array => $calculator->shortfall($overview)),
-            'periods' => $calendar->choices($calendar->containing(CarbonImmutable::now()->startOfDay()), $period),
+            'periods' => $calendar->choicesFor($period),
             'groups' => $groups = HoursByGroup::for($period),
             'groupBlocks' => $blocks = HoursByGroup::blocks($groups),
             'groupPie' => PieChart::slices(array_map(

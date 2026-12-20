@@ -41,7 +41,8 @@ class PeriodController extends Controller
     /** The period picker's target: opens the chosen period on the page it names. That page checks its own ability. */
     public function go(Request $request, PeriodCalendar $calendar): RedirectResponse
     {
-        $pages = ['overview' => 'wh.periods.show', 'summary' => 'wh.periods.summary', 'tasks' => 'wh.periods.tasks', 'task' => 'wh.periods.task'];
+        $pages = ['overview' => 'wh.periods.show', 'summary' => 'wh.periods.summary', 'tasks' => 'wh.periods.tasks', 'task' => 'wh.periods.task',
+            'unapproved' => 'wh.periods.unapproved', 'shortfall' => 'wh.periods.shortfall', 'doubles' => 'wh.periods.doubles'];
         $to = $request->query('to');
         $chosen = $request->query('period');
         if (! is_string($to) || ! isset($pages[$to]) || ! is_string($chosen)) {
@@ -67,7 +68,7 @@ class PeriodController extends Controller
 
         return view('workhours::periods.overview', [
             'period' => $period,
-            'periods' => $calendar->choices($calendar->containing(CarbonImmutable::now()->startOfDay()), $period),
+            'periods' => $calendar->choicesFor($period),
             // The version the period runs under; for one not started yet, the one that will be in force on its start.
             'version' => $period->versionId !== null
                 ? PolicyVersion::query()->find($period->versionId)
@@ -91,6 +92,7 @@ class PeriodController extends Controller
 
         return view('workhours::periods.shortfall', [
             'period' => $period,
+            'periods' => $calendar->choicesFor($period),
             'billingOn' => $rules->billingOn,
             'lines' => $lines,
             'hours' => Hours::sum(array_map(fn ($line) => Hours::fromFloat($line->hours), $lines))->toFloat(),
@@ -111,7 +113,7 @@ class PeriodController extends Controller
 
         return view('workhours::periods.tasks', [
             'period' => $period,
-            'periods' => $calendar->choices($calendar->containing(CarbonImmutable::now()->startOfDay()), $period),
+            'periods' => $calendar->choicesFor($period),
             'heads' => PeriodTasks::for($period),
         ]);
     }
@@ -126,7 +128,7 @@ class PeriodController extends Controller
 
         return view('workhours::periods.task', [
             'period' => $period,
-            'periods' => $calendar->choices($calendar->containing(CarbonImmutable::now()->startOfDay()), $period),
+            'periods' => $calendar->choicesFor($period),
             'mayMove' => $mayMoveEntries && ! $isBilled,
             'isBilled' => $isBilled,
             'task' => $task->load('project.group.parent'),

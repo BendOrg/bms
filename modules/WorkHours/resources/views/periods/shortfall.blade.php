@@ -1,7 +1,10 @@
 @extends('layouts.app')
 @section('title', 'Shortfall list '.$period->label())
 @section('content')
-    <x-page-heading :sub="$period->label()">Shortfall list</x-page-heading>
+    <div class="flex flex-wrap items-center justify-between gap-x-6">
+        <x-page-heading :sub="$period->label()">Shortfall list</x-page-heading>
+        <div class="print:hidden"><x-workhours::period-picker :periods="$periods" :period="$period" to="shortfall" /></div>
+    </div>
     <x-print-header>Period {{ $period->label() }} (@date($period->start) to @date($period->end)).</x-print-header>
 
     <div class="mb-4 flex flex-wrap items-center gap-2 print:hidden">

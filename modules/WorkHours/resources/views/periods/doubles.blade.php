@@ -5,7 +5,10 @@
         $back = route('wh.periods.doubles', $period->key(), false);
     @endphp
 
-    <x-page-heading :sub="$period->label()">Possible doubles</x-page-heading>
+    <div class="flex flex-wrap items-center justify-between gap-x-6">
+        <x-page-heading :sub="$period->label()">Possible doubles</x-page-heading>
+        <div class="print:hidden"><x-workhours::period-picker :periods="$periods" :period="$period" to="doubles" /></div>
+    </div>
 
     <div class="mb-4 flex flex-wrap items-center gap-2 print:hidden">
         <x-back-link href="{{ route('wh.periods.show', $period->key(), false) }}">Overview</x-back-link>

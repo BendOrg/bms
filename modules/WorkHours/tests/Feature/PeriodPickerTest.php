@@ -26,7 +26,7 @@ it('opens the chosen period\'s page', function () {
 it('refuses a page or period it does not know', function () {
     $user = Contact::factory()->inGroup('admin-team')->create();
 
-    $this->actingAs($user)->get('/work-hours/periods/go?period=2026-07-01&to=shortfall')->assertNotFound();
+    $this->actingAs($user)->get('/work-hours/periods/go?period=2026-07-01&to=lots')->assertNotFound();
     $this->actingAs($user)->get('/work-hours/periods/go?period=2026-07-01&to=https://evil.example')->assertNotFound();
     $this->actingAs($user)->get('/work-hours/periods/go?period=2026-07-02&to=summary')->assertNotFound();
     $this->actingAs($user)->get('/work-hours/periods/go?to=summary')->assertNotFound();
@@ -63,3 +63,17 @@ it('heads a task\'s entries page with the task\'s full path and gives it the pic
         ->assertSee('name="task" value="'.$task->id.'"', false)
         ->assertSee('<option value="2027-01-01" selected>', false);
 });
+
+it('gives every period page the picker, and opens each of them (#417)', function (string $to, string $path) {
+    $user = Contact::factory()->inGroup('finance-team')->create();
+
+    $this->actingAs($user)->get('/work-hours/periods/2027-01-01'.$path)->assertOk()
+        ->assertSee('name="to" value="'.$to.'"', false)
+        ->assertSee('<option value="2027-01-01" selected>', false);
+    $this->actingAs($user)->get('/work-hours/periods/go?period=2026-07-01&to='.$to)
+        ->assertRedirect('/work-hours/periods/2026-07-01'.$path);
+})->with([
+    'unapproved' => ['unapproved', '/unapproved'],
+    'shortfall' => ['shortfall', '/shortfall'],
+    'doubles' => ['doubles', '/doubles'],
+]);

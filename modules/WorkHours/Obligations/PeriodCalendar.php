@@ -63,6 +63,16 @@ class PeriodCalendar
         return array_values($periods);
     }
 
+    /**
+     * The period picker's choices for a period page: today's period is the current one (#417).
+     *
+     * @return list<Period>
+     */
+    public function choicesFor(Period $chosen): array
+    {
+        return $this->choices($this->containing(CarbonImmutable::now()->startOfDay()), $chosen);
+    }
+
     public function next(Period $period): Period
     {
         return $this->containing($period->end->addDay());
