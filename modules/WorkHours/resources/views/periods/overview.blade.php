@@ -31,7 +31,6 @@
         <x-print-button class="ml-auto" />
     </div>
 
-
     <x-workhours::billed-changed :billed="$billed" />
 
     @unless ($billingOn)

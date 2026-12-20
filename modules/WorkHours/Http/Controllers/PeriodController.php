@@ -96,7 +96,6 @@ class PeriodController extends Controller
         ]);
     }
 
-    /** One task's entries that count in the period, withdrawn ones struck through: the staff's way behind the GM reports. */
     /** Every task the period's hours were done on, each with its total. */
     public function tasks(string $start, PeriodCalendar $calendar): View
     {
