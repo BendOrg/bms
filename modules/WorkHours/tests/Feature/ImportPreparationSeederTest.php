@@ -63,12 +63,13 @@ test('seeds only the admin, residents and the policies from the earliest period'
     }
 });
 
-test('sets wh.carry_over to none', function () {
+test('sets Bend\'s rules: no carry-over, and hours offset within a household', function () {
     ipsPeriods();
 
     app(ImportPreparationSeeder::class)->run();
 
     expect(PolicyVersionSetting::query()->where('setting_key', 'wh.carry_over')->value('value'))->toBe('none')
+        ->and(PolicyVersionSetting::query()->where('setting_key', 'wh.household_offset')->value('value'))->toBe('yes')
         ->and(PolicyVersionSetting::query()->where('setting_key', 'wh.rate_per_hour')->exists())->toBeTrue();
 });
 

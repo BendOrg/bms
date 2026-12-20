@@ -18,11 +18,18 @@ use Throwable;
 /**
  * For a local trial run of the old-BMS import: leaves only what the import needs. The admin (the only
  * contact, a system admin, named in IMPORT_ADMIN_*), the residents access group, and version 1 of every
- * settings policy, in effect from the first day of the earliest old work period. It lives in Work hours
- * because it names a Work hours setting (wh.carry_over); Core may not.
+ * settings policy, in effect from the first day of the earliest old work period, with Bend's own rules where
+ * the made-up values differ (BEND_RULES). It lives in Work hours because it names Work hours settings; Core
+ * may not.
  */
 class ImportPreparationSeeder extends Seeder
 {
+    /**
+     * Bend's rules, where the made-up values of PolicySeeding differ: extra hours never carry over to another
+     * period, and one adult's extra hours cover another's shortfall in the same household.
+     */
+    private const BEND_RULES = ['wh.carry_over' => 'none', 'wh.household_offset' => 'yes'];
+
     // The registry comes through the constructor, so run() takes no argument, as every seeder's does
     // (SeederGuardTest calls run() on each one; db:seed builds the seeder through the container).
     public function __construct(private readonly PolicyRegistry $policies) {}
@@ -42,8 +49,10 @@ class ImportPreparationSeeder extends Seeder
 
         foreach (array_keys($this->policies->all()) as $policyKey) {
             $values = PolicySeeding::values($policyKey);
-            if (array_key_exists('wh.carry_over', $values)) {
-                $values['wh.carry_over'] = 'none';
+            foreach (self::BEND_RULES as $key => $value) {
+                if (array_key_exists($key, $values)) {
+                    $values[$key] = $value;
+                }
             }
             PolicySeeding::acceptOnce($policyKey, $values, $from);
         }
