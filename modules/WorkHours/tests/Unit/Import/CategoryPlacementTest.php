@@ -31,7 +31,7 @@ it('joins deeper titles into one task name', function () {
 it('sends entries on a focus group or team to General / General', function () {
     $p = placementTree();
 
-    expect($p->taskFor(1))->toEqual(new TaskPath('Garden', 'Garden', 'General', 'General'))
+    expect($p->taskFor(1))->toEqual(new TaskPath('Garden', null, 'General', 'General'))
         ->and($p->taskFor(2))->toEqual(new TaskPath('Garden', 'Orchard', 'General', 'General'));
 });
 

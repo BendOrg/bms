@@ -72,7 +72,7 @@ final class CategoryPlacement
         $node = $this->nodeFor($id);
 
         return match (true) {
-            $node->project === null => new TaskPath($node->focusGroup, $node->team ?? $node->focusGroup, 'General', 'General'),
+            $node->project === null => new TaskPath($node->focusGroup, $node->team, 'General', 'General'),
             $node->task === null => new TaskPath($node->focusGroup, $node->team, $node->project, 'General'),
             default => $node,
         };
