@@ -9,6 +9,10 @@
     </p>
     <x-help class="mb-4 max-w-3xl">{{ $task->project->group->label() }}: {{ $task->project->name }}. The entries that count in this period, and the withdrawn ones struck through. This page is for staff only; the GM reports name nobody.</x-help>
 
+    @if ($isBilled)
+        <x-help class="mb-4 max-w-3xl">This period is billed. Withdraw its billing mark to move entries.</x-help>
+    @endif
+
     @if ($entries->isEmpty())
         <x-empty>No hours on this task count in this period.</x-empty>
     @else
@@ -33,22 +37,18 @@
                         @if ($mayMove)
                             <td>
                                 @unless ($struck)
-                                    <x-dialog id="move-entry-{{ $entry->id }}" title="Move the entry of {{ $entry->worker->name }} to another task" trigger="Move" button>
+                                    <x-dialog id="move-entry-{{ $entry->id }}" :title="$entry->moveTitle()" trigger="Move" button>
                                         <form method="POST" action="{{ route('wh.entries.move', $entry->id, false) }}" class="flex flex-col gap-3">
                                             @csrf
                                             <input type="hidden" name="dialog" value="move-entry-{{ $entry->id }}">
-                                            <x-field type="select" name="task_id" label="Move to" required full :returned="old('dialog') === 'move-entry-'.$entry->id">
-                                                <option value="">Pick a task</option>
-                                                @foreach ($targets as $target)
-                                                    <optgroup label="{{ $target['label'] }}">
-                                                        @foreach ($target['tasks'] as $option)
-                                                            @if ($option['id'] !== $entry->task_id)
-                                                                <option value="{{ $option['id'] }}">{{ $option['text'] }}</option>
-                                                            @endif
-                                                        @endforeach
-                                                    </optgroup>
-                                                @endforeach
-                                            </x-field>
+                                            @if (old('dialog') === 'move-entry-'.$entry->id && $errors->has('task_id'))
+                                                <p role="alert" class="text-sm font-semibold text-danger">{{ $errors->first('task_id') }}</p>
+                                            @endif
+                                            {{-- The task list is loaded when the Move button is pressed (or at once when this pop-up reopens): one list per click, not one per row. --}}
+                                            <div hx-get="{{ route('wh.entries.move-form', $entry->id, false) }}" hx-swap="innerHTML"
+                                                hx-trigger="{{ old('dialog') === 'move-entry-'.$entry->id ? 'load' : "click from:[data-dialog-open='move-entry-".$entry->id."'] once" }}" aria-live="polite">
+                                                <p class="text-sm text-muted">Loading the tasks&hellip;</p>
+                                            </div>
                                             <x-form-actions>
                                                 <x-button size="sm">Move</x-button>
                                                 <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>

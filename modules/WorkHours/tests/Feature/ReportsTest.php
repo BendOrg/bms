@@ -167,7 +167,7 @@ it('puts the unapproved link and total on the overview for those who may see rep
     $this->actingAs(rpUser('bookkeepers'))->get('/work-hours/periods/2027-01-01')
         ->assertOk()
         ->assertSee('/work-hours/periods/2027-01-01/unapproved', false)
-        ->assertSeeInOrder(['Unapproved tasks', '53'])
+        ->assertSeeInOrder(['Unapproved tasks', '53 h'])
         ->assertSee('data-print', false);
 
     $this->actingAs(rpUser('auditors'))->get('/work-hours/periods/2027-01-01')->assertOk()->assertSee('/unapproved', false);

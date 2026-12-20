@@ -68,3 +68,21 @@ it('chooses the period with the picker and has no previous or next links', funct
     expect($html)->not->toContain('<a href="/work-hours/periods/2026-07-01"')
         ->and($html)->not->toContain('href="/work-hours/periods/2027-07-01"');
 });
+
+it('shows the unapproved tasks badge in hours', function () {
+    $task = Task::factory()->state(['approved_by' => null, 'approved_at' => null])->create();
+    Entry::factory()->create(['task_id' => $task->id, 'hours' => 5, 'work_date' => '2027-01-10']);
+
+    $this->actingAs(Contact::factory()->inGroup('finance-team')->create())->get('/work-hours/periods/2027-01-01')
+        ->assertOk()
+        ->assertSeeInOrder(['Unapproved tasks', '5 h']);
+});
+
+it('marks the current period as selected in the picker on the overview and the tasks page', function () {
+    $finance = Contact::factory()->inGroup('finance-team')->create();
+
+    foreach (['/work-hours/periods/2027-01-01', '/work-hours/periods/2027-01-01/tasks'] as $page) {
+        $html = $this->actingAs($finance)->get($page)->assertOk()->getContent();
+        expect(preg_match('~<option value="2027-01-01"\s+selected~', $html))->toBe(1, $page);
+    }
+});

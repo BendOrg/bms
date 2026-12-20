@@ -13,8 +13,6 @@ use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Values\Hours;
 use Modules\Core\Values\Money;
-use Modules\Groups\Api\Groups;
-use Modules\Groups\Models\Group;
 use Modules\WorkHours\Entries\DoubleCheck;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
@@ -27,7 +25,6 @@ use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\Reports\PeriodEntries;
 use Modules\WorkHours\Reports\PeriodTasks;
 use Modules\WorkHours\Reports\UnapprovedTasks;
-use Modules\WorkHours\Tasks\ProjectLists;
 
 /**
  * The Treasurer's and Bookkeeper's pages for one period: the overview per lot, the shortfall list and a task's entries.
@@ -113,16 +110,17 @@ class PeriodController extends Controller
     }
 
     /** One task's entries that count in the period, withdrawn ones struck through: the staff's way behind the GM reports. */
-    public function task(string $start, Task $task, PeriodCalendar $calendar, Groups $groups): View
+    public function task(string $start, Task $task, PeriodCalendar $calendar, BilledPeriods $billed): View
     {
         Gate::authorize('view-wh-periods');
         $period = $calendar->fromKey($start);
-        $mayMove = Gate::allows('move-wh-entries');
+        $mayMoveEntries = Gate::allows('move-wh-entries') && $task->counts();
+        $isBilled = $mayMoveEntries && $billed->current($period) !== null;
 
         return view('workhours::periods.task', [
             'period' => $period,
-            'mayMove' => $mayMove,
-            'targets' => $mayMove ? $this->moveTargets($groups) : [],
+            'mayMove' => $mayMoveEntries && ! $isBilled,
+            'isBilled' => $isBilled,
             'task' => $task->load('project.group.parent'),
             'entries' => PeriodEntries::countsIn(Entry::query(), $period)
                 ->where('task_id', $task->id)
@@ -131,33 +129,6 @@ class PeriodController extends Controller
                 ->orderBy('id')
                 ->get(),
         ]);
-    }
-
-    /**
-     * The tasks an entry may move to, as the Record time list shows them: per group (the committee left out),
-     * every open task as "group › project › task" (#417).
-     *
-     * @return list<array{label: string, tasks: list<array{id: int, text: string}>}>
-     */
-    private function moveTargets(Groups $groups): array
-    {
-        $shown = $groups->currentInTreeOrder();
-        $projects = ProjectLists::open($shown);
-        $allowed = Task::query()->moveTarget()->whereIn('id', $projects->flatten(1)->flatMap(fn ($project) => $project->tasks->pluck('id')))->pluck('id')->all();
-        $targets = [];
-        foreach ($shown->reject(fn (Group $group) => $group->isCommittee()) as $group) {
-            $tasks = [];
-            foreach ($projects->get($group->id, collect()) as $project) {
-                foreach ($project->tasks->whereIn('id', $allowed) as $open) {
-                    $tasks[] = ['id' => $open->id, 'text' => $group->label().' › '.$project->name.' › '.$open->name];
-                }
-            }
-            if ($tasks !== []) {
-                $targets[] = ['label' => $group->label(), 'tasks' => $tasks];
-            }
-        }
-
-        return $targets;
     }
 
     /** @param  ?Collection<int, Entry>  $entries  the period's entries, when read already */

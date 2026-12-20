@@ -3,7 +3,7 @@
 @section('content')
     <div class="flex flex-wrap items-center justify-between gap-x-6">
         <x-page-heading>Tasks this period: {{ $period->label() }}</x-page-heading>
-        <x-workhours::period-picker :periods="$periods" :period="$period" to="tasks" />
+        <div class="print:hidden"><x-workhours::period-picker :periods="$periods" :period="$period" to="tasks" /></div>
     </div>
     <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
         <x-back-link href="{{ route('wh.periods.show', $period->key(), false) }}">Period overview</x-back-link>

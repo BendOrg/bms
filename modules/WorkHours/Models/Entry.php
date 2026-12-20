@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
+use Modules\Core\Pages\Format;
 use Modules\Core\Values\Hours;
 use Modules\WorkHours\Database\Factories\EntryFactory;
 use Modules\WorkHours\WorkHoursServiceProvider;
@@ -40,6 +41,12 @@ class Entry extends Model
     }
 
     /** Where the line came from: "online", or the paper sheet it was entered from. */
+    /** The Move pop-up's title: whose hours, how many, which day (the worker is loaded). */
+    public function moveTitle(): string
+    {
+        return 'Move '.$this->worker->getAttribute('name')."'s ".Format::hours($this->hoursValue()).' h on '.Format::date($this->asDateTime($this->getAttribute('work_date')));
+    }
+
     public function source(): string
     {
         return $this->paper_sheet_id === null ? 'online' : 'paper sheet '.$this->paperSheet?->getAttribute('ref');
@@ -56,6 +63,7 @@ class Entry extends Model
         return $this->belongsTo(Task::class);
     }
 
+    /** @return BelongsTo<Contact, $this> */
     public function worker(): BelongsTo
     {
         return $this->belongsTo(Contact::class, 'worker_contact_id');

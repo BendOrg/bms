@@ -49,6 +49,7 @@ it('moves an entry to another approved task and keeps everything else', function
         ->and(AuditEntry::query()->where('subject_type', $entry->getMorphClass())->where('subject_id', $entry->id)->count())->toBe($count + 1);
     $audit = AuditEntry::query()->where('subject_type', $entry->getMorphClass())->where('subject_id', $entry->id)->latest('id')->first();
     expect(json_encode($audit->getAttributes()))->toContain('task_id');
+    expect($audit->before_values['task_id'])->toBe($prune->id)->and($audit->after_values['task_id'])->toBe($paint->id);
     Mail::assertNothingSent();
     Mail::assertNothingQueued();
 });
@@ -92,12 +93,14 @@ it('refuses an unapproved, declined, closed or withdrawn task or one in a comple
         'closed' => Task::factory()->closed()->create(['project_id' => $paint->project_id]),
         'withdrawn' => Task::factory()->create(['project_id' => $paint->project_id, 'withdrawn_at' => now()]),
         'completed' => Task::factory()->create(['project_id' => Project::factory()->create(['completed_at' => now()])->id]),
+        'board' => Task::factory()->create(['project_id' => $paint->project_id, 'is_board' => true]),
+        'withdrawn group' => Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => Group::factory()->create(['withdrawn_at' => now()])->id])->id]),
     };
 
     $this->actingAs(meFinance())->post('/work-hours/entries/'.$entry->id.'/move', ['task_id' => $target->id])
         ->assertSessionHasErrors(['task_id' => 'Pick an approved task that is still open.']);
     expect($entry->fresh()->task_id)->not->toBe($target->id);
-})->with(['unapproved', 'declined', 'closed', 'withdrawn', 'completed']);
+})->with(['unapproved', 'declined', 'closed', 'withdrawn', 'completed', 'board', 'withdrawn group']);
 
 it('lets only those who may move entries see the button and post', function () {
     [$entry, $prune, $paint] = meScene();
@@ -109,6 +112,8 @@ it('lets only those who may move entries see the button and post', function () {
 
     $finance = meFinance();
     $this->actingAs($finance)->get($page)->assertOk()->assertSee('data-dialog-open="move-entry-'.$entry->id.'"', false);
+    $this->actingAs($finance)->get('/work-hours/entries/'.$entry->id.'/move')->assertOk();
+    $this->actingAs($bookkeeper)->get('/work-hours/entries/'.$entry->id.'/move')->assertForbidden();
     $this->actingAs($finance)->post('/work-hours/entries/'.$entry->id.'/move', ['task_id' => $paint->id])->assertRedirect();
 });
 
@@ -123,8 +128,70 @@ it('shows the Move pop-up per current entry, Withdraw-free, none on a withdrawn 
         ->assertSee('id="move-entry-'.$entry->id.'"', false)
         ->assertDontSee('id="move-entry-'.$other->id.'"', false)
         ->assertDontSee('Withdraw</button>', false)
+        ->assertSee('Move '.$entry->worker->name."'s 3 h on 10 Jan 2027")
+        ->assertDontSee('Gardens › Trees › Paint');
+});
+
+it('loads the target list on demand, once per entry, without the current task or unapproved ones', function () {
+    [$entry, $prune, $paint] = meScene();
+    Task::factory()->state(['approved_by' => null, 'approved_at' => null])->create(['name' => 'Sweep', 'project_id' => $paint->project_id]);
+
+    $this->actingAs(meFinance())->get('/work-hours/entries/'.$entry->id.'/move')
+        ->assertOk()
         ->assertSee('Gardens › Trees › Paint')
-        ->assertDontSee('Gardens › Trees › Sweep');
+        ->assertDontSee('Gardens › Trees › Prune')
+        ->assertDontSee('Gardens › Trees › Sweep')
+        ->assertSee('name="task_id"', false);
+});
+
+it('refuses to load the target list for a withdrawn entry', function () {
+    [$entry] = meScene();
+    $entry->withdraw('Mistake');
+
+    $this->actingAs(meFinance())->get('/work-hours/entries/'.$entry->id.'/move')->assertNotFound();
+});
+
+it('refuses moving an entry off a task whose hours do not count', function (string $how) {
+    [$entry, $prune, $paint] = meScene();
+    $how === 'declined' ? $prune->forceFill(['status' => 'declined', 'declined_at' => now()])->save() : $prune->forceFill(['withdrawn_at' => now()])->save();
+
+    $this->actingAs(meFinance())->post('/work-hours/entries/'.$entry->id.'/move', ['task_id' => $paint->id])
+        ->assertSessionHasErrors(['task_id' => "This entry's task was declined or withdrawn, so its hours do not count. Reinstate the task first."]);
+    expect($entry->fresh()->task_id)->toBe($prune->id);
+
+    $html = $this->actingAs(meFinance())->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertOk()->getContent();
+    expect($html)->not->toContain('data-dialog-open="move-entry-');
+})->with(['declined', 'withdrawn']);
+
+it('refuses moving a job-board claim', function () {
+    [$entry, $prune, $paint] = meScene();
+    $prune->forceFill(['is_board' => true])->save();
+
+    $this->actingAs(meFinance())->post('/work-hours/entries/'.$entry->id.'/move', ['task_id' => $paint->id])
+        ->assertSessionHasErrors(['task_id' => 'This entry is a job-board claim, so it stays on its job.']);
+    expect($entry->fresh()->task_id)->toBe($prune->id);
+});
+
+it('refuses an entry carried into a billed period though its work date is not in it', function () {
+    [$entry, , $paint] = meScene('2027-01-10');
+    $entry->forceFill(['count_in_period' => '2026-12-10'])->save();
+    $finance = meFinance();
+    $this->actingAs($finance)->post('/work-hours/periods/2026-07-01/bill')->assertRedirect();
+
+    $this->actingAs($finance)->from('/back')->post('/work-hours/entries/'.$entry->id.'/move', ['task_id' => $paint->id])
+        ->assertSessionHasErrors('task_id');
+    expect(session('errors')->first('task_id'))->toContain('which was marked billed');
+});
+
+it('shows no Move buttons on a billed period\'s task page, but says why', function () {
+    [$entry, $prune] = meScene('2026-12-10');
+    $finance = meFinance();
+    $this->actingAs($finance)->post('/work-hours/periods/2026-07-01/bill')->assertRedirect();
+
+    $this->actingAs($finance)->get('/work-hours/periods/2026-07-01/tasks/'.$prune->id)
+        ->assertOk()
+        ->assertSee('This period is billed. Withdraw its billing mark to move entries.')
+        ->assertDontSee('data-dialog-open="move-entry-', false);
 });
 
 it('opens the pop-up again on a refusal', function () {

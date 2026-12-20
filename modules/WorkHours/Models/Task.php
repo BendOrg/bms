@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
+use Modules\Groups\Api\Groups;
 use Modules\WorkHours\Database\Factories\TaskFactory;
 use Modules\WorkHours\Tasks\TaskStatus;
 use Modules\WorkHours\WorkHoursServiceProvider;
@@ -86,11 +87,18 @@ class Task extends Model
                 ->whereNull('withdrawn_at'));
     }
 
-    /** Where an entry may be moved to (#417): open, and approved by a reviewer. One rule for the service and the picker. */
+    /** Where an entry may be moved to (#417): open, approved by a reviewer, in a group that is not withdrawn. One rule for the service and the picker. */
     public function scopeMoveTarget(Builder $query): void
     {
         $this->scopeOpen($query);
-        $query->whereNotNull('approved_at');
+        $query->whereNotNull('approved_at')
+            ->whereHas('project.group', Groups::onlyCurrent(...));
+    }
+
+    /** "Group › project › task": how pages name a task. Needs the project and its group loaded to stay cheap. */
+    public function path(): string
+    {
+        return $this->project->group->label().' › '.$this->project->name.' › '.$this->name;
     }
 
     public function isDeclined(): bool

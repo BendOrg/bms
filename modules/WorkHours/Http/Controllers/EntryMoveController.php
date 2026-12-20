@@ -35,9 +35,7 @@ class EntryMoveController extends Controller
             return back()->withErrors($refused->errors())->withInput($request->only('task_id', 'dialog'));
         }
 
-        $path = $to->project->group->label().' › '.$to->project->name.' › '.$to->name;
-
         return redirect()->route('wh.periods.task', ['start' => $period->key(), 'task' => $from])
-            ->with('status', 'The entry is moved to '.$path.'.');
+            ->with('status', 'The entry is moved to '.$to->path().'.');
     }
 }

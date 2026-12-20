@@ -5,6 +5,7 @@ use Modules\WorkHours\Http\Controllers\BoardController;
 use Modules\WorkHours\Http\Controllers\CurrencyChoiceController;
 use Modules\WorkHours\Http\Controllers\DoublesController;
 use Modules\WorkHours\Http\Controllers\EntryMoveController;
+use Modules\WorkHours\Http\Controllers\EntryMoveFormController;
 use Modules\WorkHours\Http\Controllers\EntryWithdrawController;
 use Modules\WorkHours\Http\Controllers\ExemptionController;
 use Modules\WorkHours\Http\Controllers\MyHoursController;
@@ -45,6 +46,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/work-hours/periods/{start}/doubles', [DoublesController::class, 'index'])->name('wh.periods.doubles');
     Route::get('/work-hours/periods/{start}/tasks', [PeriodController::class, 'tasks'])->name('wh.periods.tasks');
     Route::get('/work-hours/periods/{start}/tasks/{task}', [PeriodController::class, 'task'])->whereNumber('task')->name('wh.periods.task');
+    Route::get('/work-hours/entries/{entry}/move', EntryMoveFormController::class)->whereNumber('entry')->name('wh.entries.move-form');
     Route::post('/work-hours/entries/{entry}/move', EntryMoveController::class)->whereNumber('entry')->name('wh.entries.move');
     Route::post('/work-hours/doubles/keep', [DoublesController::class, 'keep'])->name('wh.doubles.keep');
     Route::get('/work-hours/reports', [ReportController::class, 'current'])->name('wh.reports.current');

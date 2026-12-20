@@ -15,8 +15,10 @@ use Modules\WorkHours\Obligations\Period;
 final class PeriodTasks
 {
     /**
+     * The heads (a team's parent group, else the group itself) with their tasks: heads most hours first (tree
+     * order between equals), tasks in a head most hours first, then by name.
+     *
      * @return list<array{head: string, total: Hours, tasks: list<array{task: Task, path: string, hours: Hours, entries: int}>}>
-     *                                                                                                                           heads most hours first (tree order between equals), tasks in a head most hours first, then by name
      */
     public static function for(Period $p): array
     {
@@ -44,7 +46,7 @@ final class PeriodTasks
             $totals[$head->id] = ($totals[$head->id] ?? Hours::zero())->plus($hoursByTask[$id]);
             $tasks[$head->id][] = [
                 'task' => $task,
-                'path' => $group->label().' › '.$task->project->name.' › '.$task->name,
+                'path' => $task->path(),
                 'hours' => $hoursByTask[$id],
                 'entries' => $countByTask[$id],
             ];
