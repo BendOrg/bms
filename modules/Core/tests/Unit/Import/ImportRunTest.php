@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Modules\Core\Import\ImportReport;
 use Modules\Core\Import\ImportRun;
@@ -37,6 +38,24 @@ it('commits every 200 items in its own transaction', function () {
     });
 
     expect($seen)->toBe(450)->and($begun)->toBe(3);
+});
+
+it('never retries a batch: a retry would save its changes twice or lose them', function () {
+    // A deadlock retry would run the batch again on models the rollback left looking saved (so their changes
+    // are lost) and count its rows twice in the finished entry. A stop is loud, and the runbook says what to do.
+    $attempts = [];
+    DB::partialMock()->shouldReceive('transaction')->andReturnUsing(function (callable $work, int $tries = 1) use (&$attempts) {
+        $attempts[] = $tries;
+
+        return $work();
+    });
+    $seen = 0;
+
+    (new ImportRun(new Contact, new AccessGroup))->inBatches(range(1, 250), function () use (&$seen) {
+        $seen++;
+    });
+
+    expect($attempts)->toBe([1, 1])->and($seen)->toBe(250);
 });
 
 it('has the modules importers in a singleton registry', function () {

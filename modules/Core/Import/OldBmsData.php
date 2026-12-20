@@ -5,6 +5,12 @@ namespace Modules\Core\Import;
 /** The CSV files of the old BMS export in one folder: comma-separated, header row, UTF-8, NULL for empty. */
 class OldBmsData
 {
+    /**
+     * UTF-8 read as Latin-1 and saved as UTF-8 again, as a latin1 column holding UTF-8 exports: "ë" turns into
+     * "Ã«", "’" into "â€™". Valid UTF-8, so only a warning: a real name could hold such a pair.
+     */
+    private const ENCODED_TWICE = '/Ã[\x{80}-\x{BF}]|Â[\x{80}-\x{BF}]|â€/u';
+
     /** @var array<string, list<array<string, ?string>>> */
     private array $cache = [];
 
@@ -50,11 +56,19 @@ class OldBmsData
 
         $ok = true;
         // The UTF-8 check runs over the physical lines, so a line number is the line in the file.
+        $twice = 0;
+        $firstTwice = null;
         foreach (preg_split('/\n/', $content) ?: [] as $i => $line) {
             if (! mb_check_encoding($line, 'UTF-8')) {
                 $report->problem("{$file} line ".($i + 1).' is not UTF-8');
                 $ok = false;
+            } elseif (preg_match(self::ENCODED_TWICE, $line) === 1) {
+                $twice++;
+                $firstTwice ??= $i + 1;
             }
+        }
+        if ($twice > 0) {
+            $report->warning("{$file} has {$twice} ".($twice === 1 ? 'line' : 'lines')." with text that looks encoded twice (such as \"Ã«\" for \"ë\"), the first on line {$firstTwice}. Export it again as utf-8 and look at those names before the write.");
         }
 
         [$header, $records, $unterminatedAt] = $this->parse($content);

@@ -57,6 +57,22 @@ it('reports a Latin-1 line with file and line number', function () {
     expect($ok)->toBeFalse()->and($report->problems())->toBe(['people line 3 is not UTF-8']);
 });
 
+it('warns of text that was encoded twice, with a count and the first line', function () {
+    $report = new ImportReport;
+    $ok = (new OldBmsData(obdFolder(['people' => "id,first_name\n1,Anna\n2,Zo\u{00C3}\u{00AB}\n3,Bob\u{00E2}\u{20AC}\u{2122}s\n4,Zoë\n"])))->require('people', ['id'], $report);
+
+    expect($ok)->toBeTrue()
+        ->and($report->problems())->toBe([])
+        ->and($report->warnings())->toBe(['people has 2 lines with text that looks encoded twice (such as "Ã«" for "ë"), the first on line 3. Export it again as utf-8 and look at those names before the write.']);
+});
+
+it('does not warn of plain accented text', function () {
+    $report = new ImportReport;
+    (new OldBmsData(obdFolder(['people' => "id,first_name\n1,Zoë\n2,Ãlvaro\n3,Renée\n"])))->require('people', ['id'], $report);
+
+    expect($report->warnings())->toBe([]);
+});
+
 it('reads a quoted field with a comma, an embedded newline and a doubled quote', function () {
     $data = new OldBmsData(obdFolder(['t' => "id,note,x\n1,\"a, b\",NULL\n2,\"two\nlines \"\"q\"\"\",y\n"]));
     $report = new ImportReport;

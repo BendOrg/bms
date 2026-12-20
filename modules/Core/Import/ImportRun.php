@@ -48,13 +48,20 @@ class ImportRun
         }
     }
 
-    /** @param list<mixed> $batch */
+    /**
+     * One attempt only, unlike rule 14's usual three. A batch also changes contacts saved before it and adds to
+     * the report's counts; a deadlock retry would run it again on models the rollback left looking saved, so
+     * their changes would be lost without a word, and count its rows twice in the append-only finished entry.
+     * A deadlock stops the import instead, loudly, and the runbook says to rebuild the database and run it again.
+     *
+     * @param  list<mixed>  $batch
+     */
     private function commit(array $batch, callable $save): void
     {
         DB::transaction(function () use ($batch, $save) {
             foreach ($batch as $item) {
                 $save($item);
             }
-        }, 3);
+        }, 1);
     }
 }
