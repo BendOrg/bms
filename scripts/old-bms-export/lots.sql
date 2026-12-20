@@ -1,4 +1,5 @@
--- lots.csv: unit_entitlement is empty on purpose; fill it in from the strata plan before importing.
+-- lots.csv: unit_entitlement is empty on purpose (the old BMS never stored it). Fill it in from the strata
+-- plan, or leave it blank: a blank is imported as 0 and set on the lot page afterwards.
 -- households_count counts the households that are not deleted (bend_lot.occupancy, "the number of
 -- possible households", is not the same thing).
 SELECT

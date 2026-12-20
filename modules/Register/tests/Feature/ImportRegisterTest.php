@@ -264,18 +264,27 @@ it('adds nobody twice to the access group', function () {
     expect($report->counts()['log-ins'])->toBe(2);
 });
 
-it('a blank unit entitlement is a problem', function () {
-    $report = irgCheck(['lots' => function (array $rows) {
+it('imports a blank unit entitlement as 0, with one warning, and refuses one that is not a number', function () {
+    $blank = ['lots' => function (array $rows) {
+        $rows[0]['unit_entitlement'] = '';
         $rows[1]['unit_entitlement'] = null;
+
+        return $rows;
+    }];
+    $report = irgCheck(['lots' => function (array $rows) {
         $rows[2]['unit_entitlement'] = 'eight';
 
         return $rows;
     }]);
+    expect($report->problems())->toBe(['lots.csv lot 3 (id 3) has a unit entitlement that is not a number: eight.']);
 
-    expect($report->problems())->toBe([
-        'lots.csv lot 2 (id 2) has no unit entitlement.',
-        'lots.csv lot 3 (id 3) has a unit entitlement that is not a number: eight.',
-    ]);
+    $report = irgCheck($blank);
+    expect($report->problems())->toBe([])
+        ->and($report->warnings())->toContain('lots.csv has 2 lots with no unit entitlement: they are imported with 0. Set each on its lot page afterwards.');
+
+    [$run] = irgWrite($blank);
+    expect((string) $run->find('bend_lot', 1)->fresh()->unit_entitlement)->toBe('0.00')
+        ->and((string) $run->find('bend_lot', 2)->fresh()->unit_entitlement)->toBe('0.00');
 });
 
 it('a negative or too large unit entitlement says so', function () {

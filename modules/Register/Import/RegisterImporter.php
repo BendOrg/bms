@@ -55,9 +55,17 @@ class RegisterImporter implements OldBmsImporter
         $households = $this->ids($data->rows('households'));
         $lotNumbers = [];
 
+        $noEntitlement = 0;
         foreach ($data->rows('lots') as $row) {
             $lotNumbers[$row['id']] = $row['lot_number'];
             $this->checkLot($row, $report);
+            if (trim((string) $row['unit_entitlement']) === '') {
+                $noEntitlement++;
+            }
+        }
+        if ($noEntitlement > 0) {
+            $report->warning('lots.csv has '.($noEntitlement === 1 ? '1 lot' : "{$noEntitlement} lots")
+                .' with no unit entitlement: '.($noEntitlement === 1 ? 'it is' : 'they are').' imported with 0. Set each on its lot page afterwards.');
         }
 
         $today = BendDate::todayString();
@@ -145,7 +153,8 @@ class RegisterImporter implements OldBmsImporter
             $lot->forceFill([
                 'lot_no' => trim((string) $row['lot_number']),
                 'households_count' => (int) $row['households_count'],
-                'unit_entitlement' => trim((string) $row['unit_entitlement']),
+                // The old BMS never kept it: a blank comes in as 0, set on the lot page afterwards.
+                'unit_entitlement' => trim((string) $row['unit_entitlement']) ?: '0',
             ])->save();
             $run->remember('bend_lot', (int) $row['id'], $lot);
             $report->made('lots', 1);
@@ -304,7 +313,7 @@ class RegisterImporter implements OldBmsImporter
 
         $entitlement = trim((string) $row['unit_entitlement']);
         if ($entitlement === '') {
-            $report->problem("{$what} has no unit entitlement.");
+            // Imported as 0; the check counts these in one warning.
         } elseif (! is_numeric($entitlement)) {
             $report->problem("{$what} has a unit entitlement that is not a number: {$entitlement}.");
         } elseif ((float) $entitlement < 0) {

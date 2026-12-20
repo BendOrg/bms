@@ -92,7 +92,7 @@ Two old users with the same email would break the unique log-in email, so the ch
 
 ### Lots, owners and households
 
-A lot keeps its number (`lot_no`), its number of households (`households_count`, from `occupancy`) and the unit entitlement from the added column. A blank unit entitlement is a problem the check run reports.
+A lot keeps its number (`lot_no`), its number of households (`households_count`, from `occupancy`) and the unit entitlement from the added column. A blank unit entitlement is imported as 0 and set on the lot page afterwards (owner's ruling, 20 December 2026); the check run counts them in one warning.
 
 An owner becomes a `lot_owners` row with `owned_from` and `owned_to` from the old dates. On each lot, the owner who has owned it longest among the current owners is marked "receives invoice"; the check run lists every lot with more than one current owner, so Carsten can check that choice in the new system afterwards. An owner with no start date is a problem.
 
@@ -135,7 +135,7 @@ The rules that guard entries made through the web, such as the recording window 
 The check run reads every CSV, matches every old id it needs, and prints two lists: problems, which stop a write run, and warnings, which do not. It writes nothing, not even an audit entry. Problems are:
 
 1. a missing or unreadable file, or a missing column;
-2. a blank unit entitlement;
+2. a unit entitlement that is negative (a blank one is imported as 0);
 3. a reference to an id that is not in its file;
 4. two people with one email;
 5. an occupant or owner without a start date;
