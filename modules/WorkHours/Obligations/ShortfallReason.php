@@ -12,6 +12,7 @@ final readonly class ShortfallReason
      * @param  list<BilledPart>  $parts  whose hours, when they are listed
      * @param  list<int>  $householdDays  for ShortfallKind::AllHoursOwed: the days lived in, one per household someone lived in, most first (#202)
      * @param  ?int  $periodDays  for ShortfallKind::AllHoursOwed: the days in the period
+     * @param  list<string>  $lotNos  for ShortfallKind::PooledShort: the lots pooled together, by lot id (#411)
      */
     public function __construct(
         public ShortfallKind $kind,
@@ -19,5 +20,6 @@ final readonly class ShortfallReason
         public array $parts = [],
         public array $householdDays = [],
         public ?int $periodDays = null,
+        public array $lotNos = [],
     ) {}
 }

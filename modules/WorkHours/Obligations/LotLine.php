@@ -21,6 +21,7 @@ final readonly class LotLine
      * @param  ?string  $payerCurrency  the currency the billed owner pays in (Dollars, the alternative's name or 'not recorded'); null when residents are billed
      * @param  ?int  $payerContactId  the contact billed when $mode is BillMode::Payer, an organisation included; otherwise null (#191)
      * @param  array<int, ?int>  $householdPayerIds  the contacts of $householdPayers, by household id (#191)
+     * @param  bool  $pooled  an organisation's lot whose short is its share of the organisation's pooled shortfall (#411)
      */
     public function __construct(
         public LotFact $lot,
@@ -40,6 +41,7 @@ final readonly class LotLine
         public ?string $payerCurrency = null,
         public ?int $payerContactId = null,
         public array $householdPayerIds = [],
+        public bool $pooled = false,
     ) {
         $this->billTo = ObligationWords::billTo($mode, $payerName);
     }

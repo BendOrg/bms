@@ -30,6 +30,11 @@ enum NoteKind: string
     case OrganisationBilling = 'organisation_billing';
     /** An organisation paying all hours: $hours a household for the share of $days each was lived in ($householdDays), $totalHours at $money an hour (#202). */
     case OrganisationAllHours = 'organisation_all_hours';
+    /**
+     * An organisation's lot pooled under its deal from $since (#411): the lots $lotNos owed $owed and did $done,
+     * $totalHours short in all, of which this lot carries $hours.
+     */
+    case OrganisationPooled = 'organisation_pooled';
     /** $money passed on to $ref for the work done. */
     case PassOn = 'pass_on';
 }
