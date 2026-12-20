@@ -338,7 +338,7 @@ class RegisterImporter implements OldBmsImporter
         if ($id === '') {
             $report->problem("{$what} has no {$noun}.");
         } elseif (! isset($ids[$id])) {
-            $report->problem("{$what} names {$noun} {$id}, which is not in {$file}.");
+            $report->problem("{$what} names {$noun} id {$id}, which is not in {$file}.");
         }
     }
 

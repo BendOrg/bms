@@ -363,10 +363,10 @@ it('a reference to an id not in its file is a problem', function () {
     ]);
 
     expect($report->problems())->toBe([
-        'lot_owners.csv owner 1 names lot 99, which is not in lots.csv.',
+        'lot_owners.csv owner 1 names lot id 99, which is not in lots.csv.',
         'lot_owners.csv owner 2 names user 98, who is not in people.csv.',
-        'households.csv household 1 (id 1) names lot 97, which is not in lots.csv.',
-        'occupants.csv occupant 1 names household 96, which is not in households.csv.',
+        'households.csv household 1 (id 1) names lot id 97, which is not in lots.csv.',
+        'occupants.csv occupant 1 names household id 96, which is not in households.csv.',
         'occupants.csv occupant 2 names user 95, who is not in people.csv.',
     ]);
 });
