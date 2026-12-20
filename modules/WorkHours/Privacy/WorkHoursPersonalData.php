@@ -20,7 +20,7 @@ use RuntimeException;
 class WorkHoursPersonalData extends BasePersonalData
 {
     /** Tables that record who withdrew a row; currency_choices keeps the name it had in the register (#130). */
-    private const WITHDRAWABLE = ['wh_projects', 'wh_tasks', 'wh_paper_sheets', 'wh_entries', 'wh_exemptions', 'wh_board_jobs', 'wh_period_bills', 'currency_choices'];
+    private const WITHDRAWABLE = ['wh_projects', 'wh_tasks', 'wh_paper_sheets', 'wh_entries', 'wh_exemptions', 'wh_board_jobs', 'wh_period_bills', 'wh_org_deals', 'currency_choices'];
 
     public function module(): string
     {
@@ -31,7 +31,7 @@ class WorkHoursPersonalData extends BasePersonalData
     {
         $kept = [
             ['wh_paper_sheets', 'contact_id'], ['wh_entries', 'worker_contact_id'], ['wh_entries', 'credit_contact_id'],
-            ['wh_board_jobs', 'taken_by_contact_id'], ['wh_exemptions', 'contact_id'],
+            ['wh_board_jobs', 'taken_by_contact_id'], ['wh_exemptions', 'contact_id'], ['wh_org_deals', 'contact_id'],
             // Who received a bill when it was made (#191); kept, like the payer's name beside it (#202).
             ['wh_period_bill_lines', 'payer_contact_id'],
         ];
@@ -39,7 +39,7 @@ class WorkHoursPersonalData extends BasePersonalData
             ['wh_paper_sheets', 'received_by'], ['wh_paper_sheets', 'checked_by'], ['wh_entries', 'entered_by'],
             ['wh_entries', 'double_confirmed_by'], ['wh_entries', 'double_kept_by'], ['wh_board_jobs', 'posted_by'],
             ['wh_board_jobs', 'checked_by'], ['wh_tasks', 'added_by'], ['wh_tasks', 'approved_by'],
-            ['wh_tasks', 'declined_by'], ['wh_tasks', 'closed_by'], ['wh_projects', 'completed_by'], ['wh_period_bills', 'billed_by'],
+            ['wh_tasks', 'declined_by'], ['wh_tasks', 'closed_by'], ['wh_projects', 'completed_by'], ['wh_period_bills', 'billed_by'], ['wh_org_deals', 'created_by'],
         ];
         foreach (self::WITHDRAWABLE as $table) {
             $actor[] = [$table, 'withdrawn_by'];

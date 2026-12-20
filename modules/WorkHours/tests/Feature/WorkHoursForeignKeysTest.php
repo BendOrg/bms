@@ -10,7 +10,7 @@ use Modules\WorkHours\Models\Exemption;
  */
 
 it('points every column of work hours that names a contact or row at its table', function () {
-    $tables = ['wh_projects', 'wh_tasks', 'wh_paper_sheets', 'wh_entries', 'wh_exemptions', 'wh_board_jobs', 'wh_periods', 'wh_period_bills', 'wh_period_bill_lines'];
+    $tables = ['wh_projects', 'wh_tasks', 'wh_paper_sheets', 'wh_entries', 'wh_exemptions', 'wh_board_jobs', 'wh_periods', 'wh_period_bills', 'wh_period_bill_lines', 'wh_org_deals'];
     $missing = [];
     foreach ($tables as $table) {
         $keyed = collect(Schema::getForeignKeys($table))->map(fn (array $key) => $key['columns'])->all();
