@@ -133,8 +133,8 @@ it('shows a summary that matches the overview totals, with hours per group', fun
 
     $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')
         ->assertOk()
-        ->assertSeeInOrder(['Hours owed', '20', 'Hours done', '6', 'Hours short', '14', 'Lots short', '1'])
-        ->assertDontSee('To invoice')
+        ->assertSeeInOrder(['Hours owed', '20', 'Hours done', '6', 'Hours short', '14'])
+        ->assertDontSee('To invoice')->assertDontSee('Lots short')
         ->assertSeeInOrder(['Hours done by group', 'Gardens', '6'])
         ->assertSee('Settings in force')
         ->assertSee('Dollars per hour not worked')
@@ -227,15 +227,16 @@ it('shows each focus group as a header with its total and folds its teams into a
 
     $html = $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')->assertOk()->getContent();
 
-    // On screen: Land's card has its total in the summary, and its own hours and its team inside the fold.
-    expect($html)->toMatch('/<details[^>]*>\s*<summary[^>]*>.*?Land.*?6\.5.*?<\/summary>.*?On the group itself.*?2\.5.*?Conservation Zone.*?4.*?<\/details>/s')
+    // On screen: Land's card has its total in the summary, and its own hours and its team inside the fold,
+    // in whole hours: 6.5 is 7, 2.5 is 3.
+    expect($html)->toMatch('/<details[^>]*>\s*<summary[^>]*>.*?Land.*?7 h.*?<\/summary>.*?On the group itself.*?3.*?Conservation Zone.*?4.*?<\/details>/s')
         // A group with no teams has nothing to roll down: it is a header line with its total.
         ->and($html)->toMatch('/<div class="flex items-baseline[^"]*">\s*<span[^>]*>Gardens<\/span>\s*<span[^>]*>6 h<\/span>/');
     preg_match_all('/<details.*?<\/details>/s', $html, $folds);
     expect(array_filter($folds[0], fn (string $fold): bool => str_contains($fold, 'Gardens')))->toBe([]);
     // Printed: the full table, every group and team on its own row.
     $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')
-        ->assertSeeInOrder(['hidden max-w-2xl print:block', 'Land', '2.5', '6.5', 'Land › Conservation Zone', '4'], false);
+        ->assertSeeInOrder(['hidden max-w-2xl print:block', 'Land', '3', '7', 'Land › Conservation Zone', '4'], false);
 });
 
 it('lets each big figure shrink to fit its card (#415)', function () {
@@ -257,4 +258,32 @@ it('shows a pie of the hours by focus group, each with its name, hours and share
         // The pie counts a focus group with its teams; the teams have no slice of their own.
         ->assertSeeInOrder(['<svg', '<title>Land: 6 h (75%)</title>', '<title>Gardens: 2 h (25%)</title>', '</svg>'], false)
         ->assertSeeInOrder(['Land', '6 h', '75%', 'Gardens', '2 h', '25%']);
+});
+
+it('sorts the focus group cards by their hours, most first, and shows every figure in whole hours (#415)', function () {
+    $land = Group::factory()->create(['name' => 'Land', 'kind' => 'focus_group']);
+    $zone = Group::factory()->create(['name' => 'Conservation Zone', 'kind' => 'team', 'parent_id' => $land->id]);
+    $arts = Group::factory()->create(['name' => 'Arts', 'kind' => 'focus_group']);
+    $ann = rpPerson('Annabel', 'Zzquux');
+    rpHours(Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $zone->id])->id]), $ann, 6.5);
+    rpHours(Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $arts->id])->id]), $ann, 2.25);
+
+    $html = $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')->assertOk()->getContent();
+
+    // Land (6.5 h, shown as 7) comes before Arts (2.25 h, shown as 2), though Arts comes first in the tree.
+    preg_match('/<div class="flex max-w-2xl flex-col gap-2 print:hidden">.*?<\/div>\s*<x-table|<div class="flex max-w-2xl flex-col gap-2 print:hidden">.*$/s', $html, $cards);
+    expect($cards[0])->toMatch('/Land.*?7 h.*?Arts.*?2 h/s')
+        ->and($html)->not->toContain('6.5')->not->toContain('2.25');
+});
+
+it('switches between periods from a picker that opens the chosen period\'s summary (#415)', function () {
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')->assertOk()
+        ->assertSee('name="period"', false)
+        ->assertSee('<option value="2027-01-01" selected>', false)
+        ->assertSee('<option value="2026-07-01"', false);
+
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/reports?period=2026-07-01')
+        ->assertRedirect('/work-hours/periods/2026-07-01/summary');
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/reports?period=2026-07-02')->assertNotFound();
+    $this->actingAs(rpUser('residents'))->get('/work-hours/reports?period=2026-07-01')->assertForbidden();
 });

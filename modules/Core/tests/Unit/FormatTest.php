@@ -3,6 +3,7 @@
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Blade;
 use Modules\Core\Pages\Format;
+use Modules\Core\Values\Hours;
 use Tests\TestCase;
 
 uses(TestCase::class);
@@ -56,4 +57,14 @@ it('writes an open end and the day of a moment in Bend', function () {
         ->and(Format::localDate(null))->toBeNull()
         ->and(Blade::render("@date(null, 'now')|@localDate(\$m)|@localDateLong(\$m)|@count(2, 'hour')", ['m' => $utc]))
         ->toBe('now|4 Mar 2027|4 March 2027|2 hours');
+});
+
+it('rounds hours to whole hours the commercial way, a half going up (#415)', function () {
+    expect(Format::wholeHours(Hours::of(28475)))->toBe('285')
+        ->and(Format::wholeHours(Hours::of(250)))->toBe('3')
+        ->and(Format::wholeHours(Hours::of(249)))->toBe('2')
+        ->and(Format::wholeHours(Hours::of(-250)))->toBe('-3')
+        ->and(Format::wholeHours(106475.0 / 100))->toBe('1065')
+        ->and(Format::wholeHours(0.0))->toBe('0')
+        ->and(Format::wholeHours(null))->toBeNull();
 });

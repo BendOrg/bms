@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\View\PieChart;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Modules\Core\Settings\PolicySettings;
@@ -24,11 +25,17 @@ use Modules\WorkHours\Reports\UnapprovedTasks;
 class ReportController extends Controller
 {
     /** The GM reports for the period today is in, for those who may read the reports but not the period pages. */
-    public function current(PeriodCalendar $calendar): RedirectResponse
+    public function current(Request $request, PeriodCalendar $calendar): RedirectResponse
     {
         Gate::authorize('view-wh-reports');
 
-        return redirect()->route('wh.periods.summary', $calendar->containing(CarbonImmutable::now()->startOfDay())->key());
+        // The summary's period picker sends the period it wants here (#415); without one, today's.
+        $chosen = $request->query('period');
+        $period = is_string($chosen)
+            ? $calendar->fromKey($chosen)
+            : $calendar->containing(CarbonImmutable::now()->startOfDay());
+
+        return redirect()->route('wh.periods.summary', $period->key());
     }
 
     public function unapproved(string $start, PeriodCalendar $calendar, PolicySettings $settings): View
@@ -63,14 +70,14 @@ class ReportController extends Controller
         return view('workhours::reports.summary', [
             'period' => $period,
             'settingsInForce' => SettingsInForce::for($rules),
-            'billingOn' => $rules->billingOn,
             'totals' => $overview->totals(),
             'billed' => $billed->figures($period, fn (): array => $calculator->shortfall($overview)),
-            'lotsShort' => count(array_filter($overview->lots, fn ($line) => $line->short > 0)),
+            'periods' => $calendar->choices($calendar->containing(CarbonImmutable::now()->startOfDay()), $period),
             'groups' => $groups = HoursByGroup::for($period),
             'groupBlocks' => $blocks = HoursByGroup::blocks($groups),
             'groupPie' => PieChart::slices(array_map(
-                fn (array $block): array => ['label' => $block['head']['group'], 'value' => $block['head']['total']->toFloat()],
+                // Whole hours, as the page shows them, so the shares match the figures beside them.
+                fn (array $block): array => ['label' => $block['head']['group'], 'value' => round($block['head']['total']->toFloat(), 0, PHP_ROUND_HALF_UP)],
                 $blocks,
             )),
         ]);

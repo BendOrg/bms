@@ -238,7 +238,7 @@ class CoreServiceProvider extends ModuleServiceProvider
         Blade::directive('pageSlot', fn (string $expression) => '<?php echo app(\\'.PageSlots::class.'::class)->render('.$expression.'); ?>');
         // @date, @dateLong, @dayMonth, @weekdayDayMonth, @localDate, @localDateLong, @datetime, @hours, @number, @count, @money: the house formats
         // (#226), see Format. @date($to, 'now') writes "now" for no date; @localDate($moment) the day of a timestamp in Bend.
-        foreach (['date' => 'date', 'dateLong' => 'dateLong', 'dayMonth' => 'dayMonth', 'weekdayDayMonth' => 'weekdayDayMonth', 'localDate' => 'localDate', 'localDateLong' => 'localDateLong', 'datetime' => 'dateTime', 'hours' => 'hours', 'number' => 'number', 'count' => 'count', 'money' => 'money'] as $directive => $method) {
+        foreach (['date' => 'date', 'dateLong' => 'dateLong', 'dayMonth' => 'dayMonth', 'weekdayDayMonth' => 'weekdayDayMonth', 'localDate' => 'localDate', 'localDateLong' => 'localDateLong', 'datetime' => 'dateTime', 'hours' => 'hours', 'wholeHours' => 'wholeHours', 'number' => 'number', 'count' => 'count', 'money' => 'money'] as $directive => $method) {
             Blade::directive($directive, fn (string $expression) => '<?php echo e(\\'.Format::class.'::'.$method.'('.$expression.')); ?>');
         }
         Route::aliasMiddleware('module', ModuleOn::class);

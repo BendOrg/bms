@@ -63,7 +63,7 @@ final class HoursByGroup
 
     /**
      * The rows as the screen shows them (#415): each committee or focus group heads a block, and the teams that
-     * follow it in tree order sit in that block.
+     * follow it in tree order sit in that block. The blocks go most hours first, tree order between equals.
      *
      * @param  list<array{group: string, name: string, team: bool, depth: int, own: Hours, total: Hours}>  $rows
      * @return list<array{head: array{group: string, name: string, team: bool, depth: int, own: Hours, total: Hours}, teams: list<array{group: string, name: string, team: bool, depth: int, own: Hours, total: Hours}>}>
@@ -79,6 +79,9 @@ final class HoursByGroup
             }
         }
 
-        return $blocks;
+        $order = array_keys($blocks);
+        usort($order, fn (int $a, int $b): int => [$blocks[$b]['head']['total']->hundredths, $a] <=> [$blocks[$a]['head']['total']->hundredths, $b]);
+
+        return array_map(fn (int $i): array => $blocks[$i], $order);
     }
 }
