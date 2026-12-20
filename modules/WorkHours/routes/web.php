@@ -7,6 +7,7 @@ use Modules\WorkHours\Http\Controllers\DoublesController;
 use Modules\WorkHours\Http\Controllers\EntryWithdrawController;
 use Modules\WorkHours\Http\Controllers\ExemptionController;
 use Modules\WorkHours\Http\Controllers\MyHoursController;
+use Modules\WorkHours\Http\Controllers\OrgDealController;
 use Modules\WorkHours\Http\Controllers\PaperSheetController;
 use Modules\WorkHours\Http\Controllers\PeriodBillController;
 use Modules\WorkHours\Http\Controllers\PeriodController;
@@ -67,5 +68,7 @@ Route::middleware('auth')->group(function () {
 // Work hours' parts of the register's pages (shown there through page slots), at the register's addresses.
 Route::middleware('auth')->group(function () {
     Route::post('/register/lot-owners/{owner}/currency', [CurrencyChoiceController::class, 'store'])->whereNumber('owner')->name('wh.currency.store');
+    Route::post('/work-hours/org-deals', [OrgDealController::class, 'store'])->name('wh.org-deals.store');
+    Route::post('/work-hours/org-deals/{deal}/withdraw', [OrgDealController::class, 'withdraw'])->whereNumber('deal')->name('wh.org-deals.withdraw');
     Route::post('/register/currency-choices/{choice}/withdraw', [CurrencyChoiceController::class, 'withdraw'])->whereNumber('choice')->name('wh.currency-choices.withdraw');
 });
