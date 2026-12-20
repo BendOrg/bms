@@ -59,12 +59,13 @@ return [
     'two_step_window' => 1,
     // Shared password for the made-up log-ins. Set in .env; the seeder refuses when empty.
     'seed_password' => env('SEED_PASSWORD'),
-    // Strict-Transport-Security is sent only in these APP_ENV values, which are served over HTTPS (#234).
-    // A day to start with, so a certificate problem cannot lock browsers out for long; raise it to a
-    // year (31536000) once HTTPS has run without trouble.
+    // The system admin a local import trial runs as (ImportPreparationSeeder, scripts/import-old-bms.sh).
     'import_admin_email' => env('IMPORT_ADMIN_EMAIL'),
     'import_admin_first_name' => env('IMPORT_ADMIN_FIRST_NAME'),
     'import_admin_last_name' => env('IMPORT_ADMIN_LAST_NAME'),
+    // Strict-Transport-Security is sent only in these APP_ENV values, which are served over HTTPS (#234).
+    // A day to start with, so a certificate problem cannot lock browsers out for long; raise it to a
+    // year (31536000) once HTTPS has run without trouble.
     'hsts_environments' => ['production', 'staging'],
     'hsts_max_age' => 86400,
     // Content security policy reports (#234): posts one address may send a minute, and the largest post read.
