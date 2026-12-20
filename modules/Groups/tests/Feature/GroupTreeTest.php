@@ -147,7 +147,7 @@ it('adds, moves and withdraws through the pages, and shows the tree', function (
     $team = Group::query()->where('name', 'Greywater')->sole();
 
     $this->post('/groups', ['name' => 'Second', 'kind' => 'committee'])->assertSessionHasErrors('parent_id');
-    $this->get('/groups')->assertOk()->assertSee('Add a focus group')->assertSee('Land › Greywater')->assertDontSee('Add the Coordination Committee');
+    $this->get('/groups')->assertOk()->assertSee('Add a focus group')->assertSeeInOrder(['Land', 'Greywater'])->assertDontSee('Add the Coordination Committee');
 
     $this->get("/groups/{$team->id}")->assertOk()->assertSee('Move the team');
     $this->get("/groups/{$land->id}")->assertOk()->assertDontSee('Move the team');
@@ -184,4 +184,28 @@ it('adds focus groups and teams from buttons at the top of the list, and reopens
     $this->followingRedirects()->from('/groups')
         ->post('/groups', ['name' => '', 'kind' => 'team', 'parent_id' => $cc->id, 'dialog' => 'add-team'])
         ->assertOk()->assertSee('<dialog id="add-team" data-open-on-load', false);
+});
+
+it('shows the committee and each focus group as a card that folds open on its teams, named without their parent (#417)', function () {
+    $cc = GroupsFixture::committee();
+    GroupsFixture::team('Secretarial Duties', $cc);
+    $land = GroupsFixture::focusGroup('Land');
+    GroupsFixture::team('Greywater', $land);
+    GroupsFixture::team('Compost', $land);
+    GroupsFixture::focusGroup('Water');
+    $this->actingAs(GroupsFixture::officer());
+
+    $html = $this->get('/groups')->assertOk()
+        ->assertSeeInOrder(['Coordination Committee', 'Secretarial Duties', 'Land', 'Compost', 'Greywater', 'Water'])
+        ->assertSee('Open all')
+        ->getContent();
+
+    // One folded card per head, with the head's name in its summary line and its teams inside.
+    expect(preg_match_all('/<details[^>]*data-section/', $html))->toBe(3)
+        ->and($html)->toMatch('/<summary[^>]*>.*?Land.*?2 teams.*?<\/summary>/s')
+        ->and($html)->toMatch('/<summary[^>]*>.*?Water.*?no teams.*?<\/summary>/s')
+        // A team is named on its own inside its card: the card already names the group.
+        ->and($html)->not->toContain('Land › Greywater')->not->toContain('Coordination Committee › Secretarial Duties')
+        // Each card opens its group's page with a button.
+        ->and($html)->toContain('href="/groups/'.$land->id.'"');
 });

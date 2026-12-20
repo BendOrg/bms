@@ -57,27 +57,61 @@
         </div>
     @endif
 
-    @if ($groups->isEmpty())
+    @if (! $hasGroups)
         <x-empty class="mb-6">No groups yet.</x-empty>
     @else
-        <x-table class="mb-6" label="Community groups">
-            <thead><tr><th>Group</th><th>Kind</th>@if ($counts !== null)<th>Members</th>@endif<th>Convenors and representatives</th></tr></thead>
-            <tbody>
-                @foreach ($groups as $group)
-                    <tr>
-                        <td><a href="{{ route('groups.show', $group->id, false) }}">{{ $group->label() }}</a></td>
-                        <td>{{ $group->kindLabel() }}</td>
-                        @if ($counts !== null)<td class="tabular-nums">{{ $counts[$group->id] ?? 0 }}</td>@endif
-                        <td>
-                            @forelse ($holders[$group->id] ?? [] as $role)
-                                {{ $role->contact->name }}@if ($role->represents_group_id !== null || $role->represents_contact_id !== null) <span class="text-muted">(represents {{ $role->representsGroup?->label() ?? $role->representsContact?->name }})</span>@endif{{ $loop->last ? '' : ',' }}
-                            @empty
-                                @unless ($group->isCommittee())<x-badge kind="warn">no convenor</x-badge>@endunless
-                            @endforelse
-                        </td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </x-table>
+        {{-- One card per head, folded: its teams roll down inside (#417). --}}
+        <p class="mb-3 print:hidden"><x-button type="button" variant="secondary" size="sm" data-sections-toggle>Open all</x-button></p>
+        <section aria-label="Community groups" class="mb-6 flex flex-col gap-3">
+            @foreach ($cards as $card)
+                <x-fold-card data-section>
+                    <x-slot:summary>
+                        <span class="flex flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                            <span class="text-lg font-semibold">{{ $card['head']->name }}</span>
+                            <span class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                                <span class="text-muted">{{ $card['teams']->isEmpty() ? 'no teams' : trans_choice(':count team|:count teams', $card['teams']->count()) }}</span>
+                                @if ($counts !== null)<span class="text-muted tabular-nums">{{ trans_choice(':count member|:count members', $counts[$card['head']->id] ?? 0) }}</span>@endif
+                                @if (! $card['head']->isCommittee() && ($holders[$card['head']->id] ?? collect())->isEmpty())<x-badge kind="warn">no convenor</x-badge>@endif
+                                @if ($card['teamsWithoutConvenor'] > 0)<x-badge kind="warn">{{ trans_choice(':count team without a convenor|:count teams without a convenor', $card['teamsWithoutConvenor']) }}</x-badge>@endif
+                            </span>
+                        </span>
+                    </x-slot:summary>
+                    <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+                        <p class="text-sm">@include('groups::partials.holders', ['group' => $card['head']])</p>
+                        <x-button variant="secondary" size="sm" :href="route('groups.show', $card['head']->id, false)">Open the group</x-button>
+                    </div>
+                    @if ($card['teams']->isNotEmpty())
+                        <x-table :label="'Teams of '.$card['head']->name">
+                            <thead><tr><th>Team</th>@if ($counts !== null)<th>Members</th>@endif<th>Convenors and representatives</th></tr></thead>
+                            <tbody>
+                                @foreach ($card['teams'] as $team)
+                                    <tr>
+                                        <td><a href="{{ route('groups.show', $team->id, false) }}">{{ $team->name }}</a></td>
+                                        @if ($counts !== null)<td class="tabular-nums">{{ $counts[$team->id] ?? 0 }}</td>@endif
+                                        <td>@include('groups::partials.holders', ['group' => $team])</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </x-table>
+                    @endif
+                </x-fold-card>
+            @endforeach
+        </section>
+
+        @if ($others->isNotEmpty())
+            <x-table class="mb-6" label="Other groups">
+                <thead><tr><th>Group</th><th>Kind</th>@if ($counts !== null)<th>Members</th>@endif<th>Convenors and representatives</th></tr></thead>
+                <tbody>
+                    @foreach ($others as $group)
+                        <tr>
+                            <td><a href="{{ route('groups.show', $group->id, false) }}">{{ $group->label() }}</a></td>
+                            <td>{{ $group->kindLabel() }}</td>
+                            @if ($counts !== null)<td class="tabular-nums">{{ $counts[$group->id] ?? 0 }}</td>@endif
+                            <td>@include('groups::partials.holders', ['group' => $group])</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </x-table>
+        @endif
     @endif
 @endsection
