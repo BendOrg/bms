@@ -8,6 +8,7 @@ use Modules\Core\Import\ImportReport;
 use Modules\Core\Import\ImportRun;
 use Modules\Core\Import\OldBmsData;
 use Modules\Core\Import\OldBmsImporter;
+use Modules\Core\Import\PeopleImporter;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Values\Hours;
@@ -236,7 +237,10 @@ class WorkHoursImporter implements OldBmsImporter
     private function checkEntries(OldBmsData $data, array $old, ImportReport $report): void
     {
         // people.csv is PeopleImporter's to report on; its ids are checked here only when it can be read.
-        $people = $data->require('people', ['id'], new ImportReport) ? $this->ids($data->rows('people')) : null;
+        $peopleSound = $data->require('people', ['id', 'is_group'], new ImportReport);
+        $people = $peopleSound ? $this->ids($data->rows('people')) : null;
+        $groupUsers = $peopleSound ? $this->ids(array_filter($data->rows('people'), PeopleImporter::isGroupUser(...))) : [];
+        $groupNote = ' which the import leaves out (in the old BMS it was an access group).';
         $categories = $this->ids($data->rows('work_categories'));
         $periodIds = $this->ids($data->rows('work_periods'));
 
@@ -253,11 +257,15 @@ class WorkHoursImporter implements OldBmsImporter
             $user = trim((string) $row['user_id']);
             if ($user === '') {
                 $report->problem("{$what} has no user.");
+            } elseif (isset($groupUsers[$user])) {
+                $report->problem("{$what} names group user {$user},{$groupNote}");
             } elseif ($people !== null && ! isset($people[$user])) {
                 $report->problem("{$what} names user {$user}, who is not in people.csv.");
             }
             $attributed = trim((string) $row['attributed_user_id']);
-            if ($attributed !== '' && $people !== null && ! isset($people[$attributed])) {
+            if (isset($groupUsers[$attributed])) {
+                $report->problem("{$what} names attributed group user {$attributed},{$groupNote}");
+            } elseif ($attributed !== '' && $people !== null && ! isset($people[$attributed])) {
                 $report->problem("{$what} names attributed user {$attributed}, who is not in people.csv.");
             }
             $category = trim((string) $row['category_id']);

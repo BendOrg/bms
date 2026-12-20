@@ -50,7 +50,7 @@ class RegisterImporter implements OldBmsImporter
         // people.csv is PeopleImporter's to report on; its ids are checked here only when it can be read.
         $peopleSound = $data->require('people', ['id', 'is_group'], new ImportReport);
         $people = $peopleSound ? $this->ids($data->rows('people')) : null;
-        $groupUsers = $peopleSound ? $this->ids(array_filter($data->rows('people'), fn (array $row) => $row['is_group'] === '1')) : [];
+        $groupUsers = $peopleSound ? $this->ids(array_filter($data->rows('people'), PeopleImporter::isGroupUser(...))) : [];
         $lots = $this->ids($data->rows('lots'));
         $households = $this->ids($data->rows('households'));
         $lotNumbers = [];
@@ -67,7 +67,7 @@ class RegisterImporter implements OldBmsImporter
         foreach ($data->rows('lot_owners') as $row) {
             $what = "lot_owners.csv owner {$row['id']}";
             $this->checkReference($what, $row['lot_id'], 'lot', $lots, 'lots.csv', $report);
-            $this->checkUser($what, $row, $people, $report);
+            $this->checkUser($what, $row, $people, $groupUsers, $report);
             if ($this->checkDates($what, $row, $report) && $this->wasOn($row, $today)) {
                 $currentOwners[$row['lot_id']] = ($currentOwners[$row['lot_id']] ?? 0) + 1;
                 $onToday[trim((string) $row['user_id'])] = true;
@@ -95,12 +95,9 @@ class RegisterImporter implements OldBmsImporter
         foreach ($data->rows('occupants') as $row) {
             $what = "occupants.csv occupant {$row['id']}";
             $this->checkReference($what, $row['household_id'], 'household', $households, 'households.csv', $report);
-            $this->checkUser($what, $row, $people, $report);
+            $this->checkUser($what, $row, $people, $groupUsers, $report);
             if ($this->checkDates($what, $row, $report) && $this->wasOn($row, $today)) {
                 $onToday[trim((string) $row['user_id'])] = true;
-            }
-            if (isset($groupUsers[(string) $row['user_id']])) {
-                $report->warning("{$what} is group user {$row['user_id']}: an organisation will be recorded as living in a household.");
             }
         }
 
@@ -320,12 +317,15 @@ class RegisterImporter implements OldBmsImporter
     /**
      * @param  array<string, ?string>  $row
      * @param  array<string, true>|null  $people  null when people.csv cannot be read
+     * @param  array<string, true>  $groupUsers  the group users, which the import leaves out
      */
-    private function checkUser(string $what, array $row, ?array $people, ImportReport $report): void
+    private function checkUser(string $what, array $row, ?array $people, array $groupUsers, ImportReport $report): void
     {
         $id = trim((string) $row['user_id']);
         if ($id === '') {
             $report->problem("{$what} has no user.");
+        } elseif (isset($groupUsers[$id])) {
+            $report->problem("{$what} names group user {$id}, which the import leaves out (in the old BMS it was an access group).");
         } elseif ($people !== null && ! isset($people[$id])) {
             $report->problem("{$what} names user {$id}, who is not in people.csv.");
         }

@@ -325,3 +325,19 @@ it('refuses entries already in work hours and references that are not in their f
         ->toContain('work_entries.csv entry 3 names category 96, which is not in work_categories.csv.')
         ->toContain('work_entries.csv entry 4 names work period 95, which is not in work_periods.csv.');
 });
+
+it('an entry of a group user, which the import leaves out, is a problem', function () {
+    iwhRules();
+
+    $problems = iwhCheck([
+        'work_entries' => function (array $rows) {
+            $rows[0]['user_id'] = '6';
+            $rows[1]['attributed_user_id'] = '6';
+
+            return $rows;
+        },
+    ])->problems();
+
+    expect($problems)->toContain('work_entries.csv entry 1 names group user 6, which the import leaves out (in the old BMS it was an access group).')
+        ->toContain('work_entries.csv entry 2 names attributed group user 6, which the import leaves out (in the old BMS it was an access group).');
+});

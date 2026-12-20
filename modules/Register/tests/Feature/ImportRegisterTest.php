@@ -70,7 +70,7 @@ it('imports lots, owners, households and occupancies with exclusive end dates', 
         ->and($eveOwned->owned_to->toDateString())->toBe('2018-07-01');
     $finnOwns = LotOwner::query()->where('contact_id', $run->find('user', 7)->id)->sole();
     expect($finnOwns->owned_to)->toBeNull();
-    expect(LotOwner::query()->where('contact_id', $run->find('user', 6)->id)->sole()->lot_id)->toBe($run->find('bend_lot', 3)->id);
+    expect(LotOwner::query()->where('contact_id', $run->find('user', 4)->id)->sole()->lot_id)->toBe($run->find('bend_lot', 3)->id);
 
     $house1A = $run->find('bend_household', 2);
     expect($house1A)->toBeInstanceOf(Household::class)
@@ -156,8 +156,9 @@ it('only current residents and owners get a log-in, in the named access group, w
             ->and($contact->password)->toBeNull()
             ->and($residents->members()->where('contact_id', $contact->id)->count())->toBe(1);
     }
-    // Dan has no email, Eve is deleted and gone, the trust is a group user, Finn's user is inactive.
-    foreach ([4, 5, 6, 7] as $old) {
+    // Dan has no email, Eve is deleted and gone, Finn's user is inactive. The trust, a group user, is left out.
+    expect($run->find('user', 6))->toBeNull();
+    foreach ([4, 5, 7] as $old) {
         $contact = $run->find('user', $old)->fresh();
         expect($contact->login)->toBe(LoginKind::None)
             ->and($residents->members()->where('contact_id', $contact->id)->exists())->toBeFalse();
@@ -190,7 +191,7 @@ it('leaves the log-in and groups of the admin running the import alone', functio
         ->and(StarterGroups::ensure(StarterGroups::RESIDENTS)->members()->where('contact_id', $admin->id)->exists())->toBeFalse();
 });
 
-it('gives a person who shares an email with an earlier group user their own contact and log-in', function () {
+it('gives a person who shares an email with a group user their own contact and log-in', function () {
     [$run, $report] = irgWrite([
         'people' => function (array $rows) {
             $rows[] = ['id' => '8', 'login' => 'gus', 'first_name' => 'Gus', 'last_name' => 'Trustee', 'email' => 'Trust@Example.test',
@@ -205,11 +206,8 @@ it('gives a person who shares an email with an earlier group user their own cont
         },
     ]);
 
-    $trust = $run->find('user', 6)->fresh();
     $gus = $run->find('user', 8)->fresh();
-    expect($gus->is($trust))->toBeFalse()
-        ->and($trust->isOrganisation())->toBeTrue()
-        ->and($trust->login)->toBe(LoginKind::None)
+    expect($run->find('user', 6))->toBeNull()
         ->and($gus->isOrganisation())->toBeFalse()
         ->and($gus->login)->toBe(LoginKind::User)
         ->and($run->find('bend_household_occupant', 6)->contact_id)->toBe($gus->id)
@@ -322,10 +320,10 @@ it('a blank reference is a problem of its own', function () {
     ]);
 });
 
-it('warns about a lot whose current owners all have an end date, and a group user living in a household', function () {
-    $warnings = irgCheck([
+it('a stay or an ownership of a group user, which the import leaves out, is a problem', function () {
+    $problems = irgCheck([
         'lot_owners' => function (array $rows) {
-            $rows[3]['d_end'] = '2027-06-30'; // Finn sells lot 2 next year
+            $rows[0]['user_id'] = '6';
 
             return $rows;
         },
@@ -334,10 +332,22 @@ it('warns about a lot whose current owners all have an end date, and a group use
 
             return $rows;
         },
+    ])->problems();
+
+    expect($problems)->toContain('lot_owners.csv owner 1 names group user 6, which the import leaves out (in the old BMS it was an access group).')
+        ->toContain('occupants.csv occupant 5 names group user 6, which the import leaves out (in the old BMS it was an access group).');
+});
+
+it('warns about a lot whose current owners all have an end date', function () {
+    $warnings = irgCheck([
+        'lot_owners' => function (array $rows) {
+            $rows[3]['d_end'] = '2027-06-30'; // Finn sells lot 2 next year
+
+            return $rows;
+        },
     ])->warnings();
 
     expect($warnings)->toContain('lots.csv lot 2 (id 2) has current owners, but every ownership has an end date: nobody will receive its invoices until one is ticked by hand.')
-        ->toContain('occupants.csv occupant 5 is group user 6: an organisation will be recorded as living in a household.')
         ->not->toContain('lots.csv lot 1 (id 1) has current owners, but every ownership has an end date: nobody will receive its invoices until one is ticked by hand.');
 });
 

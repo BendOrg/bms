@@ -29,7 +29,7 @@ function peopleCheck(array $edits = []): ImportReport
 it('imports each person once', function () {
     [$run, $report] = peopleWrite();
 
-    foreach (range(1, 7) as $id) {
+    foreach ([1, 2, 3, 4, 5, 7] as $id) {
         expect($run->find('user', $id))->toBeInstanceOf(Contact::class);
     }
     $anna = $run->find('user', 1);
@@ -41,7 +41,7 @@ it('imports each person once', function () {
     expect($run->find('user', 4)->email)->toBeNull();
     expect($run->find('user', 5)->first_name)->toBe('Eve');
     expect(Contact::where('first_name', 'Anna')->count())->toBe(1)
-        ->and($report->counts()['contacts'])->toBe(7);
+        ->and($report->counts()['contacts'])->toBe(6); // seven users, less the group user
 });
 
 it('reuses the existing admin by email in any case and fills only blanks', function () {
@@ -56,17 +56,15 @@ it('reuses the existing admin by email in any case and fills only blanks', funct
     expect($admin->first_name)->toBe('Boss')
         ->and($admin->mobile)->toBe('0411 111 111')
         ->and($admin->phone)->toBe('02 5550 0101');
-    expect(Contact::count())->toBe($before + 1 + 6); // the run's admin and the six other people
+    expect(Contact::count())->toBe($before + 1 + 5); // the run's admin and the five other people (the group user is left out)
 });
 
-it('makes an organisation contact from a group user and warns', function () {
+it('leaves out a group user, an access group in the old BMS, and says so', function () {
     [$run, $report] = peopleWrite();
 
-    $trust = $run->find('user', 6);
-    expect($trust->organisation_name)->toBe('Example Residents Trust')
-        ->and($trust->isOrganisation())->toBeTrue()
-        ->and($trust->first_name)->toBeNull();
-    expect(collect($report->warnings())->contains(fn ($w) => str_contains($w, 'trust')))->toBeTrue();
+    expect($run->find('user', 6))->toBeNull()
+        ->and(Contact::query()->where('email', 'trust@example.test')->exists())->toBeFalse()
+        ->and($report->warnings())->toContain('people.csv user 6 (trust) is a group user, an access group in the old BMS: left out.');
 });
 
 it('two active people with one email are a problem', function () {
@@ -131,7 +129,7 @@ it('reports a value too long for its column, naming the user', function () {
         $rows[2]['phone'] = str_repeat('1', 51);
         $rows[3]['mobile'] = str_repeat('1', 51);
         $rows[4]['email'] = str_repeat('e', 250).'@example.test';
-        $rows[5]['first_name'] = str_repeat('T', 121); // a group user: the organisation's name
+        $rows[5]['first_name'] = str_repeat('T', 121); // a group user, left out: its length does not matter
 
         return $rows;
     }]);
@@ -142,7 +140,6 @@ it('reports a value too long for its column, naming the user', function () {
         'people.csv user 3 has a phone number longer than 50 characters.',
         'people.csv user 4 has a mobile number longer than 50 characters.',
         'people.csv user 5 has an email longer than 255 characters.',
-        'people.csv user 6 has an organisation name (its first and last name, or its login) longer than 120 characters.',
     ]);
 });
 
@@ -169,7 +166,7 @@ it('needs the columns of people.csv', function () {
 it('gives nobody a log-in or invited_at here', function () {
     [$run] = peopleWrite();
 
-    foreach (range(1, 7) as $id) {
+    foreach ([1, 2, 3, 4, 5, 7] as $id) {
         $contact = $run->find('user', $id)->fresh();
         expect($contact->login->value)->toBe('none')
             ->and($contact->invited_at)->toBeNull()
@@ -177,20 +174,18 @@ it('gives nobody a log-in or invited_at here', function () {
     }
 });
 
-it('never turns an existing contact into an organisation', function () {
+it('leaves an existing contact with a group user\'s email alone', function () {
     $person = Contact::factory()->systemAdmin()->create(['first_name' => 'Tru', 'email' => 'trust@example.test']);
-    [$run, $report] = peopleWrite();
+    [$run] = peopleWrite();
 
-    $trust = $run->find('user', 6);
-    expect($trust->is($person))->toBeFalse()
-        ->and($trust->isOrganisation())->toBeTrue()
-        ->and($person->fresh()->isOrganisation())->toBeFalse()
-        ->and($person->fresh()->first_name)->toBe('Tru');
+    expect($run->find('user', 6))->toBeNull()
+        ->and($person->fresh()->first_name)->toBe('Tru')
+        ->and($person->fresh()->last_name)->not->toBe('Example Residents Trust');
 });
 
 it('shows the group-user warning on the check and counts reused contacts', function () {
     expect(collect(peopleCheck()->warnings())->contains(fn ($w) => str_contains($w, 'trust')))->toBeTrue();
     Contact::factory()->create(['email' => 'ben.made@example.test']);
     [, $report] = peopleWrite();
-    expect($report->counts()['contacts reused'])->toBe(1)->and($report->counts()['contacts'])->toBe(6);
+    expect($report->counts()['contacts reused'])->toBe(1)->and($report->counts()['contacts'])->toBe(5);
 });

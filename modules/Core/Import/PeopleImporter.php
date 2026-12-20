@@ -4,7 +4,10 @@ namespace Modules\Core\Import;
 
 use Modules\Core\Models\Contact;
 
-/** people.csv of the old BMS into contacts. Nobody gets a log-in here: the register decides that later. */
+/**
+ * people.csv of the old BMS into contacts. Nobody gets a log-in here: the register decides that later. A group
+ * user is left out: in the old BMS it was an access group, never a person or an organisation.
+ */
 class PeopleImporter implements OldBmsImporter
 {
     private const COLUMNS = ['id', 'login', 'first_name', 'last_name', 'email', 'phone', 'mobile', 'is_active', 'is_group', 'is_deleted'];
@@ -13,7 +16,6 @@ class PeopleImporter implements OldBmsImporter
     private const LENGTHS = [
         'first_name' => ['a first name', 100],
         'last_name' => ['a last name', 100],
-        'organisation_name' => ['an organisation name (its first and last name, or its login)', 120],
         'email' => ['an email', 255],
         'phone' => ['a phone number', 50],
         'mobile' => ['a mobile number', 50],
@@ -26,13 +28,17 @@ class PeopleImporter implements OldBmsImporter
         }
 
         // Every person row counts, deleted and inactive ones too: the write would give two rows with one
-        // email one contact, merging two people's occupancies and hours. Group users never share a contact.
+        // email one contact, merging two people's occupancies and hours. Group users are left out.
         $byEmail = [];
         foreach ($data->rows('people') as $row) {
-            $this->warnIfGroup($row, $report);
+            if (self::isGroupUser($row)) {
+                $this->sayLeftOut($row, $report);
+
+                continue;
+            }
             $this->checkLengths($row, $report);
             $email = $this->email($row);
-            if ($email !== null && ! $this->isGroup($row)) {
+            if ($email !== null) {
                 $byEmail[$email][] = (string) $row['id'];
             }
         }
@@ -80,17 +86,18 @@ class PeopleImporter implements OldBmsImporter
 
     public function write(OldBmsData $data, ImportReport $report, ImportRun $run): void
     {
-        $rows = $data->rows('people');
-        foreach ($rows as $row) {
-            $this->warnIfGroup($row, $report);
+        $rows = [];
+        foreach ($data->rows('people') as $row) {
+            if (self::isGroupUser($row)) {
+                $this->sayLeftOut($row, $report);
+            } else {
+                $rows[] = $row;
+            }
         }
 
         $run->inBatches($rows, function (array $row) use ($report, $run) {
-            $email = $this->email($row);
-            // A group user is always a new organisation: it never takes over a person's contact. A person
-            // never takes over an organisation's contact either, such as one made from a group user earlier
-            // in this run with the same email: an organisation cannot have a log-in.
-            $existing = $this->isGroup($row) ? null : self::existingPerson($email);
+            // A person never takes over an organisation's contact: an organisation cannot have a log-in.
+            $existing = self::existingPerson($this->email($row));
 
             if ($existing !== null) {
                 $this->fillBlanks($existing, $row);
@@ -107,17 +114,20 @@ class PeopleImporter implements OldBmsImporter
     }
 
     /** @param array<string, ?string> $row */
-    private function warnIfGroup(array $row, ImportReport $report): void
+    private function sayLeftOut(array $row, ImportReport $report): void
     {
-        if ($this->isGroup($row)) {
-            $report->warning("people.csv user {$row['id']} ({$row['login']}) is a group user: imported as an organisation.");
-        }
+        $report->warning("people.csv user {$row['id']} ({$row['login']}) is a group user, an access group in the old BMS: left out.");
     }
 
-    /** @param array<string, ?string> $row */
-    private function isGroup(array $row): bool
+    /**
+     * A group user of the old BMS: an access group, which the import leaves out. A row of another file that
+     * names one is a problem for that file's importer to report.
+     *
+     * @param  array<string, ?string>  $row
+     */
+    public static function isGroupUser(array $row): bool
     {
-        return $row['is_group'] === '1';
+        return trim((string) ($row['is_group'] ?? '')) === '1';
     }
 
     /**
@@ -138,7 +148,7 @@ class PeopleImporter implements OldBmsImporter
      */
     private static function isActivePerson(array $row): bool
     {
-        return $row['is_active'] === '1' && $row['is_deleted'] !== '1' && $row['is_group'] !== '1';
+        return $row['is_active'] === '1' && $row['is_deleted'] !== '1' && ! self::isGroupUser($row);
     }
 
     /** @param array<string, ?string> $row */
@@ -162,22 +172,13 @@ class PeopleImporter implements OldBmsImporter
      */
     private function values(array $row): array
     {
-        $values = [
+        return [
             'first_name' => $this->text($row['first_name']),
             'last_name' => $this->text($row['last_name']),
-            'organisation_name' => null,
             'email' => $this->email($row),
             'phone' => $this->text($row['phone']),
             'mobile' => $this->text($row['mobile']),
         ];
-        if ($this->isGroup($row)) {
-            $name = trim(trim((string) $row['first_name']).' '.trim((string) $row['last_name']));
-            $values['organisation_name'] = $name !== '' ? $name : (string) $row['login'];
-            $values['first_name'] = null;
-            $values['last_name'] = null;
-        }
-
-        return $values;
     }
 
     /** @param array<string, ?string> $row */

@@ -3,4 +3,4 @@ id,lot_id,user_id,d_start,d_end,address1,address2,town,postcode,state,country,no
 2,1,2,2016-07-01,NULL,"1 Example Lane",NULL,Bendtown,2999,NSW,Australia,"Joint owner"
 3,2,5,2016-07-01,2018-06-30,"2 Example Lane",NULL,Bendtown,2999,NSW,Australia,NULL
 4,2,7,2018-07-01,NULL,"PO Box 5","Dormant Street",Elsewhere,3000,VIC,Australia,NULL
-5,3,6,2016-07-01,NULL,"3 Example Lane",NULL,Bendtown,2999,NSW,Australia,NULL
+5,3,4,2016-07-01,NULL,"3 Example Lane",NULL,Bendtown,2999,NSW,Australia,NULL
