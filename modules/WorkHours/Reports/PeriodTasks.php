@@ -46,7 +46,8 @@ final class PeriodTasks
             $totals[$head->id] = ($totals[$head->id] ?? Hours::zero())->plus($hoursByTask[$id]);
             $tasks[$head->id][] = [
                 'task' => $task,
-                'path' => $task->path(),
+                // Below its heading: the team (if any), the project and the task; the heading names the group (#417).
+                'path' => implode(' › ', [...($group->is($head) ? [] : [$group->name]), $task->project->name, $task->name]),
                 'hours' => $hoursByTask[$id],
                 'entries' => $countByTask[$id],
             ];
