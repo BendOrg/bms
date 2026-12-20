@@ -23,6 +23,7 @@ use Modules\WorkHours\Obligations\PeriodFactsReader;
 use Modules\WorkHours\Obligations\PeriodMinter;
 use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\Reports\PeriodEntries;
+use Modules\WorkHours\Reports\PeriodTasks;
 use Modules\WorkHours\Reports\UnapprovedTasks;
 
 /**
@@ -97,6 +98,18 @@ class PeriodController extends Controller
     }
 
     /** One task's entries that count in the period, withdrawn ones struck through: the staff's way behind the GM reports. */
+    public function tasks(string $start, PeriodCalendar $calendar): View
+    {
+        Gate::authorize('view-wh-periods');
+        $period = $calendar->fromKey($start);
+
+        return view('workhours::periods.tasks', [
+            'period' => $period,
+            'periods' => $calendar->choices($calendar->containing(CarbonImmutable::now()->startOfDay()), $period),
+            'heads' => PeriodTasks::for($period),
+        ]);
+    }
+
     public function task(string $start, Task $task, PeriodCalendar $calendar): View
     {
         Gate::authorize('view-wh-periods');

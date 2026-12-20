@@ -16,6 +16,8 @@ it('opens the chosen period\'s page', function () {
         ->assertRedirect('/work-hours/periods/2026-07-01/summary');
     $this->actingAs($user)->get('/work-hours/periods/go?period=2026-07-01&to=overview')
         ->assertRedirect('/work-hours/periods/2026-07-01');
+    $this->actingAs($user)->get('/work-hours/periods/go?period=2026-07-01&to=tasks')
+        ->assertRedirect('/work-hours/periods/2026-07-01/tasks');
 });
 
 it('refuses a page or period it does not know', function () {

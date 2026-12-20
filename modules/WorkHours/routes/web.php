@@ -42,6 +42,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/work-hours/periods/{start}/bill', [PeriodBillController::class, 'store'])->name('wh.periods.bill');
     Route::post('/work-hours/period-bills/{bill}/withdraw', [PeriodBillController::class, 'withdraw'])->whereNumber('bill')->name('wh.period-bills.withdraw');
     Route::get('/work-hours/periods/{start}/doubles', [DoublesController::class, 'index'])->name('wh.periods.doubles');
+    Route::get('/work-hours/periods/{start}/tasks', [PeriodController::class, 'tasks'])->name('wh.periods.tasks');
     Route::get('/work-hours/periods/{start}/tasks/{task}', [PeriodController::class, 'task'])->whereNumber('task')->name('wh.periods.task');
     Route::post('/work-hours/doubles/keep', [DoublesController::class, 'keep'])->name('wh.doubles.keep');
     Route::get('/work-hours/reports', [ReportController::class, 'current'])->name('wh.reports.current');

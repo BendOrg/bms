@@ -1,0 +1,69 @@
+<?php
+
+namespace Modules\WorkHours\Reports;
+
+use Modules\Core\Values\Hours;
+use Modules\Groups\Api\Groups;
+use Modules\Groups\Models\Group;
+use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Obligations\Period;
+
+/**
+ * Every task a period's hours were done on, under the committee or focus group it belongs to (a team's parent).
+ * Staff read it to find an entry and move it; it names nobody.
+ */
+final class PeriodTasks
+{
+    /**
+     * @return list<array{head: string, total: Hours, tasks: list<array{task: Task, path: string, hours: Hours, entries: int}>}>
+     *                                                                                                                           heads most hours first (tree order between equals), tasks in a head most hours first, then by name
+     */
+    public static function for(Period $p): array
+    {
+        /** @var array<int, Hours> $hoursByTask */
+        $hoursByTask = [];
+        /** @var array<int, int> $countByTask */
+        $countByTask = [];
+        foreach (PeriodEntries::query($p)->get(['id', 'task_id', 'hours']) as $entry) {
+            $hoursByTask[$entry->task_id] = ($hoursByTask[$entry->task_id] ?? Hours::zero())->plus($entry->hoursValue());
+            $countByTask[$entry->task_id] = ($countByTask[$entry->task_id] ?? 0) + 1;
+        }
+        /** @var array<int, Task> $taskById */
+        $taskById = Task::query()->with('project.group.parent.parent')->findMany(array_keys($hoursByTask))->keyBy('id')->all();
+
+        /** @var array<int, Group> $heads */
+        $heads = [];
+        /** @var array<int, list<array{task: Task, path: string, hours: Hours, entries: int}>> $tasks */
+        $tasks = [];
+        /** @var array<int, Hours> $totals */
+        $totals = [];
+        foreach ($taskById as $id => $task) {
+            $group = $task->project->group;
+            $head = $group->kind === 'team' && $group->parent !== null ? $group->parent : $group;
+            $heads[$head->id] = $head;
+            $totals[$head->id] = ($totals[$head->id] ?? Hours::zero())->plus($hoursByTask[$id]);
+            $tasks[$head->id][] = [
+                'task' => $task,
+                'path' => $group->label().' › '.$task->project->name.' › '.$task->name,
+                'hours' => $hoursByTask[$id],
+                'entries' => $countByTask[$id],
+            ];
+        }
+
+        $order = [];
+        foreach (Groups::inTreeOrder($heads) as $i => $head) {
+            $order[$head->id] = $i;
+        }
+        $ids = array_keys($heads);
+        usort($ids, fn (int $a, int $b): int => [$totals[$b]->hundredths, $order[$a]] <=> [$totals[$a]->hundredths, $order[$b]]);
+
+        $rows = [];
+        foreach ($ids as $id) {
+            $list = $tasks[$id];
+            usort($list, fn (array $a, array $b): int => [$b['hours']->hundredths, $a['task']->name, $a['task']->id] <=> [$a['hours']->hundredths, $b['task']->name, $b['task']->id]);
+            $rows[] = ['head' => $heads[$id]->label(), 'total' => $totals[$id], 'tasks' => $list];
+        }
+
+        return $rows;
+    }
+}
