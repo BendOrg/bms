@@ -38,6 +38,9 @@ Before importing:
 
   * lots.csv has an empty unit_entitlement column. Fill it in for every lot from the strata plan.
     The old BMS never stored it and the new register needs it.
+  * lot_owners.csv has every owner's notes as NULL, because lot_owners.sql exports NULL AS notes.
+    If SHOW COLUMNS FROM bend_lot_owner; lists a notes column, switch the query to o.notes AS notes
+    (the comment at the top of lot_owners.sql says so) so the notes come across.
   * Check each file opens as UTF-8 (a name like "Zoe" with a diaeresis must not turn into
     odd characters). The old tables are latin1; if the export is not UTF-8, export it again with the
     character set set to utf-8.
