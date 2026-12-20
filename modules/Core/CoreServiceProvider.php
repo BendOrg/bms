@@ -46,6 +46,7 @@ use Modules\Core\Http\Middleware\ModuleOn;
 use Modules\Core\Http\Middleware\RequireTwoStep;
 use Modules\Core\Http\Middleware\SecurityHeaders;
 use Modules\Core\Import\OldBmsImporters;
+use Modules\Core\Import\PeopleImporter;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\IpBlock;
 use Modules\Core\Modules\DemoSeeders;
@@ -125,6 +126,11 @@ class CoreServiceProvider extends ModuleServiceProvider
         $this->app->singleton(OldBmsImporters::class);
         // Nobody looks after anybody until a module that keeps carer links binds its own (Register does).
         $this->app->singletonIf(CarerLinks::class, NoCarerLinks::class);
+    }
+
+    protected function oldBmsImporter(): ?string
+    {
+        return PeopleImporter::class;
     }
 
     protected function abilities(AbilityRegistry $abilities): void

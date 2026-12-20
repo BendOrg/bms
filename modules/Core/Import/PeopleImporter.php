@@ -1,0 +1,130 @@
+<?php
+
+namespace Modules\Core\Import;
+
+use Modules\Core\Models\Contact;
+
+/** people.csv of the old BMS into contacts. Nobody gets a log-in here: the register decides that later. */
+class PeopleImporter implements OldBmsImporter
+{
+    private const COLUMNS = ['id', 'login', 'first_name', 'last_name', 'email', 'phone', 'mobile', 'is_active', 'is_group', 'is_deleted'];
+
+    public function check(OldBmsData $data, ImportReport $report): void
+    {
+        if (! $data->require('people', self::COLUMNS, $report)) {
+            return;
+        }
+
+        $first = [];
+        foreach ($data->rows('people') as $row) {
+            if (! $this->isActivePerson($row)) {
+                continue;
+            }
+            $email = $this->email($row);
+            if ($email === null) {
+                continue;
+            }
+            if (isset($first[$email])) {
+                $report->problem("people.csv users {$first[$email]} and {$row['id']} are both active and share the email {$email}.");
+
+                continue;
+            }
+            $first[$email] = $row['id'];
+        }
+    }
+
+    public function write(OldBmsData $data, ImportReport $report, ImportRun $run): void
+    {
+        $rows = $data->rows('people');
+        foreach ($rows as $row) {
+            if ($this->isGroup($row)) {
+                $report->warning("people.csv user {$row['id']} ({$row['login']}) is a group user: imported as an organisation.");
+            }
+        }
+
+        $run->inBatches($rows, function (array $row) use ($report, $run) {
+            $email = $this->email($row);
+            $existing = $email === null ? null : Contact::query()
+                ->whereNull('withdrawn_at')
+                ->whereRaw('LOWER(TRIM(email)) = ?', [$email])
+                ->orderBy('id')
+                ->first();
+
+            if ($existing !== null) {
+                $this->fillBlanks($existing, $row);
+                $contact = $existing;
+            } else {
+                $contact = new Contact;
+                $contact->forceFill($this->values($row));
+                $contact->save();
+                $report->made('contacts', 1);
+            }
+            $run->remember('user', (int) $row['id'], $contact);
+        });
+    }
+
+    /** @param array<string, ?string> $row */
+    private function isGroup(array $row): bool
+    {
+        return $row['is_group'] === '1';
+    }
+
+    /** @param array<string, ?string> $row */
+    private function isActivePerson(array $row): bool
+    {
+        return $row['is_active'] === '1' && $row['is_deleted'] !== '1' && ! $this->isGroup($row);
+    }
+
+    /** @param array<string, ?string> $row */
+    private function email(array $row): ?string
+    {
+        $email = mb_strtolower(trim((string) $row['email']));
+
+        return $email === '' ? null : $email;
+    }
+
+    private function text(?string $value): ?string
+    {
+        $value = trim((string) $value);
+
+        return $value === '' ? null : $value;
+    }
+
+    /**
+     * @param  array<string, ?string>  $row
+     * @return array<string, ?string>
+     */
+    private function values(array $row): array
+    {
+        $values = [
+            'first_name' => $this->text($row['first_name']),
+            'last_name' => $this->text($row['last_name']),
+            'organisation_name' => null,
+            'email' => $this->email($row),
+            'phone' => $this->text($row['phone']),
+            'mobile' => $this->text($row['mobile']),
+        ];
+        if ($this->isGroup($row)) {
+            $name = trim(trim((string) $row['first_name']).' '.trim((string) $row['last_name']));
+            $values['organisation_name'] = $name !== '' ? $name : (string) $row['login'];
+            $values['first_name'] = null;
+            $values['last_name'] = null;
+        }
+
+        return $values;
+    }
+
+    /** @param array<string, ?string> $row */
+    private function fillBlanks(Contact $contact, array $row): void
+    {
+        $fill = [];
+        foreach ($this->values($row) as $column => $value) {
+            if ($value !== null && trim((string) $contact->getAttribute($column)) === '') {
+                $fill[$column] = $value;
+            }
+        }
+        if ($fill !== []) {
+            $contact->forceFill($fill)->save();
+        }
+    }
+}
