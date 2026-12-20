@@ -38,6 +38,7 @@ class WorkHoursAbilities
             new AbilityDefinition('manage-exemptions', WorkHoursServiceProvider::KEY, 'Manage exemptions', 'Add and withdraw exemptions from work hours.', true, requires: ['view-exemptions']),
             new AbilityDefinition('manage-paper-sheets', WorkHoursServiceProvider::KEY, 'Enter paper sheets', 'Enter, check and withdraw handed-in paper sheets, and print anyone\'s sheet.', true),
             new AbilityDefinition('withdraw-any-entry', WorkHoursServiceProvider::KEY, 'Withdraw any entry', 'Withdraw anyone\'s hours entry, whenever it was worked.', true),
+            new AbilityDefinition('move-wh-entries', WorkHoursServiceProvider::KEY, 'Move hours to another task', 'Move an hours entry to another approved task, in a period not marked billed.', true, requires: ['view-wh-periods']),
             new AbilityDefinition('manage-group-tasks', WorkHoursServiceProvider::KEY, 'Manage a group\'s tasks', 'Every group\'s tasks, or those of a current group one is a member of.', true, objectRule: true),
             new AbilityDefinition('withdraw-entry', WorkHoursServiceProvider::KEY, 'Withdraw an entry', 'Any current entry, or one\'s own online entry while its date can still be recorded.', true, objectRule: true),
             new AbilityDefinition('check-board-job', WorkHoursServiceProvider::KEY, 'Check a board job', 'The group\'s managers, never the person who did the job.', true, objectRule: true),

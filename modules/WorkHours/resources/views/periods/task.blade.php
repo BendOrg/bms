@@ -14,7 +14,7 @@
     @else
         <x-table label="Entries on this task">
             <thead>
-                <tr><th>Date</th><th>Who did the work</th><th>Counts for</th><th class="text-right">Hours</th><th>Source</th><th>Withdrawn</th></tr>
+                <tr><th>Date</th><th>Who did the work</th><th>Counts for</th><th class="text-right">Hours</th><th>Source</th><th>Withdrawn</th>@if ($mayMove)<th></th>@endif</tr>
             </thead>
             <tbody>
                 @foreach ($entries as $entry)
@@ -30,6 +30,34 @@
                                 <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}
                             @endif
                         </td>
+                        @if ($mayMove)
+                            <td>
+                                @unless ($struck)
+                                    <x-dialog id="move-entry-{{ $entry->id }}" title="Move the entry of {{ $entry->worker->name }} to another task" trigger="Move" button>
+                                        <form method="POST" action="{{ route('wh.entries.move', $entry->id, false) }}" class="flex flex-col gap-3">
+                                            @csrf
+                                            <input type="hidden" name="dialog" value="move-entry-{{ $entry->id }}">
+                                            <x-field type="select" name="task_id" label="Move to" required full :returned="old('dialog') === 'move-entry-'.$entry->id">
+                                                <option value="">Pick a task</option>
+                                                @foreach ($targets as $target)
+                                                    <optgroup label="{{ $target['label'] }}">
+                                                        @foreach ($target['tasks'] as $option)
+                                                            @if ($option['id'] !== $entry->task_id)
+                                                                <option value="{{ $option['id'] }}">{{ $option['text'] }}</option>
+                                                            @endif
+                                                        @endforeach
+                                                    </optgroup>
+                                                @endforeach
+                                            </x-field>
+                                            <x-form-actions>
+                                                <x-button size="sm">Move</x-button>
+                                                <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                            </x-form-actions>
+                                        </form>
+                                    </x-dialog>
+                                @endunless
+                            </td>
+                        @endif
                     </tr>
                 @endforeach
             </tbody>

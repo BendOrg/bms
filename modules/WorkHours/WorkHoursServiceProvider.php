@@ -83,6 +83,7 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
             'view-exemptions' => [StarterGroups::FINANCE, StarterGroups::ADMIN, StarterGroups::AUDITORS],
             'manage-paper-sheets' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::ADMIN],
             'withdraw-any-entry' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
+            'move-wh-entries' => [StarterGroups::FINANCE],
             'record-own-hours' => StarterGroups::TAKING_PART,
             'add-task' => StarterGroups::TAKING_PART,
             'use-board' => StarterGroups::TAKING_PART,
