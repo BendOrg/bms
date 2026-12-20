@@ -41,14 +41,21 @@ class PeriodController extends Controller
     /** The period picker's target: opens the chosen period on the page it names. That page checks its own ability. */
     public function go(Request $request, PeriodCalendar $calendar): RedirectResponse
     {
-        $pages = ['overview' => 'wh.periods.show', 'summary' => 'wh.periods.summary', 'tasks' => 'wh.periods.tasks'];
+        $pages = ['overview' => 'wh.periods.show', 'summary' => 'wh.periods.summary', 'tasks' => 'wh.periods.tasks', 'task' => 'wh.periods.task'];
         $to = $request->query('to');
         $chosen = $request->query('period');
         if (! is_string($to) || ! isset($pages[$to]) || ! is_string($chosen)) {
             abort(404);
         }
+        $start = $calendar->fromKey($chosen)->key();
+        if ($to !== 'task') {
+            return redirect()->route($pages[$to], $start);
+        }
+        // One task's entries: the task stays, the period changes. The page itself checks the ability and that the task exists.
+        $task = $request->query('task');
+        abort_unless(is_string($task) && ctype_digit($task), 404);
 
-        return redirect()->route($pages[$to], $calendar->fromKey($chosen)->key());
+        return redirect()->route($pages[$to], [$start, (int) $task]);
     }
 
     public function overview(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, DoubleCheck $doubles, BilledPeriods $billed): View
@@ -119,6 +126,7 @@ class PeriodController extends Controller
 
         return view('workhours::periods.task', [
             'period' => $period,
+            'periods' => $calendar->choices($calendar->containing(CarbonImmutable::now()->startOfDay()), $period),
             'mayMove' => $mayMoveEntries && ! $isBilled,
             'isBilled' => $isBilled,
             'task' => $task->load('project.group.parent'),
