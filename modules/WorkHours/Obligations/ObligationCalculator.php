@@ -802,7 +802,8 @@ final class ObligationCalculator
      * The lots of each organisation (those whose payer, as payer() finds it, is the organisation) are
      * short together by their people's hours owed less their hours done, never below zero, counting
      * every person but an owner who sold during the period (billed apart, #209), and whether or not the
-     * household offset is on. A person's done hours count once (#197): what they spent on a vacant lot
+     * household offset is on: someone who owes nothing brings all their hours, on the lot they lived on
+     * last. A person's done hours count once (#197): what they spent on a vacant lot
      * of their own outside the pool is taken out of what they bring to it, in proportion to the part
      * of their hours they bring. The pool is never more than the lots' own shorts added up.
      *
@@ -849,6 +850,15 @@ final class ObligationCalculator
                         $done = $done->plus(self::h($p->done));
                     } else {
                         $residentDone[$p->personId] = ($residentDone[$p->personId] ?? Hours::zero())->plus(self::h($p->done));
+                    }
+                }
+            }
+            // Someone who owes nothing brings all their hours, once, on the lot they lived on last, as the
+            // household offset already counts them (residentRows()); with the offset off their line shows none.
+            if (! $this->rules->householdOffset) {
+                foreach (array_keys($residentDone) as $personId) {
+                    if (! $this->owe($f, $personId)[0]->isPositive() && in_array($this->lastLot($f, $personId), $lots, true)) {
+                        $residentDone[$personId] = $this->doneBy($f, $personId);
                     }
                 }
             }

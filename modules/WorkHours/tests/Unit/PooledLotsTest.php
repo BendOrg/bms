@@ -277,3 +277,17 @@ it('says on each pooled lot what was pooled', function () {
         ->and($note?->words())->toBe('Pooled under the organisation\'s deal (from 1 January 2027): lots 3, 4 and 6 owed 144 h and did 140 h, 4 h short in all; this lot carries 2.86 h.')
         ->and(plNote(plLot($o, 3), NoteKind::OrganisationPooled)?->words())->toEndWith('this lot carries 0 h.');
 });
+
+it('counts the hours of a resident who owes nothing, with the household offset off too', function (bool $offset) {
+    // Person 5 lives on lot 4, exempt all period, and works 10 h. Owed 144, done 50 + 38 + 44 + 10 = 142:
+    // 2 h short, lot 4 carries 2 × 10/14 and lot 6 2 × 4/14.
+    $f = plOrgLots(50, 38, 44)->person(5)->stay(5, 4, 'tenant', '2020-01-01', null, 5)
+        ->exemption(5, '2020-01-01', null, 1.0, 'Made-up minute')->done(5, 10);
+    $calc = plCalculator(['householdOffset' => $offset]);
+    $o = $calc->overview($f->build());
+
+    expect([plLot($o, 4)->short, plLot($o, 6)->short])->toBe([1.43, 0.57])
+        ->and(plNote(plLot($o, 4), NoteKind::OrganisationPooled)?->words())->toContain('owed 144 h and did 142 h')
+        ->and($calc->myHours($f->build(), 5))->toEqual($calc->myHours(plOrgLots(50, 38, 44, pools: false)->person(5)->stay(5, 4, 'tenant', '2020-01-01', null, 5)
+        ->exemption(5, '2020-01-01', null, 1.0, 'Made-up minute')->done(5, 10)->build(), 5));
+})->with(['offset off' => false, 'offset on' => true]);
