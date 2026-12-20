@@ -9,29 +9,73 @@ class PeopleImporter implements OldBmsImporter
 {
     private const COLUMNS = ['id', 'login', 'first_name', 'last_name', 'email', 'phone', 'mobile', 'is_active', 'is_group', 'is_deleted'];
 
+    /** The contacts table's column sizes (create_contacts_tables), with the words the check uses for each. */
+    private const LENGTHS = [
+        'first_name' => ['a first name', 100],
+        'last_name' => ['a last name', 100],
+        'organisation_name' => ['an organisation name (its first and last name, or its login)', 120],
+        'email' => ['an email', 255],
+        'phone' => ['a phone number', 50],
+        'mobile' => ['a mobile number', 50],
+    ];
+
     public function check(OldBmsData $data, ImportReport $report): void
     {
         if (! $data->require('people', self::COLUMNS, $report)) {
             return;
         }
 
-        $first = [];
+        // Every person row counts, deleted and inactive ones too: the write would give two rows with one
+        // email one contact, merging two people's occupancies and hours. Group users never share a contact.
+        $byEmail = [];
         foreach ($data->rows('people') as $row) {
             $this->warnIfGroup($row, $report);
-            if (! self::isActivePerson($row)) {
-                continue;
-            }
+            $this->checkLengths($row, $report);
             $email = $this->email($row);
-            if ($email === null) {
-                continue;
+            if ($email !== null && ! $this->isGroup($row)) {
+                $byEmail[$email][] = (string) $row['id'];
             }
-            if (isset($first[$email])) {
-                $report->problem("people.csv users {$first[$email]} and {$row['id']} are both active and share the email {$email}.");
-
-                continue;
-            }
-            $first[$email] = $row['id'];
         }
+        foreach ($byEmail as $email => $ids) {
+            if (count($ids) > 1) {
+                $last = array_pop($ids);
+                $report->problem('people.csv users '.implode(', ', $ids)." and {$last} share the email {$email}: the import would make them one contact. Give each their own email in the CSV, or leave it empty.");
+            }
+        }
+    }
+
+    /**
+     * An old value too long for its new column would stop the write part way with a database error.
+     *
+     * @param  array<string, ?string>  $row
+     */
+    private function checkLengths(array $row, ImportReport $report): void
+    {
+        $values = $this->values($row);
+        foreach (self::LENGTHS as $column => [$label, $limit]) {
+            if (mb_strlen((string) $values[$column]) > $limit) {
+                $report->problem("people.csv user {$row['id']} has {$label} longer than {$limit} characters.");
+            }
+        }
+    }
+
+    /**
+     * The person's contact from before the import with this email (compared in lower case), if any: never
+     * an organisation's contact, which cannot have a log-in.
+     */
+    public static function existingPerson(?string $email): ?Contact
+    {
+        $email = mb_strtolower(trim((string) $email));
+        if ($email === '') {
+            return null;
+        }
+
+        return Contact::query()
+            ->whereNull('withdrawn_at')
+            ->whereRaw("TRIM(COALESCE(organisation_name, '')) = ''")
+            ->whereRaw('LOWER(TRIM(email)) = ?', [$email])
+            ->orderBy('id')
+            ->first();
     }
 
     public function write(OldBmsData $data, ImportReport $report, ImportRun $run): void
@@ -46,12 +90,7 @@ class PeopleImporter implements OldBmsImporter
             // A group user is always a new organisation: it never takes over a person's contact. A person
             // never takes over an organisation's contact either, such as one made from a group user earlier
             // in this run with the same email: an organisation cannot have a log-in.
-            $existing = ($email === null || $this->isGroup($row)) ? null : Contact::query()
-                ->whereNull('withdrawn_at')
-                ->whereRaw("TRIM(COALESCE(organisation_name, '')) = ''")
-                ->whereRaw('LOWER(TRIM(email)) = ?', [$email])
-                ->orderBy('id')
-                ->first();
+            $existing = $this->isGroup($row) ? null : self::existingPerson($email);
 
             if ($existing !== null) {
                 $this->fillBlanks($existing, $row);
@@ -93,7 +132,7 @@ class PeopleImporter implements OldBmsImporter
     }
 
     /**
-     * Active, not deleted and not a group user: the people whose emails must not clash.
+     * Active, not deleted and not a group user.
      *
      * @param  array<string, ?string>  $row
      */

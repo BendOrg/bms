@@ -80,11 +80,76 @@ it('two active people with one email are a problem', function () {
         ->and($report->problems()[0])->toContain('1')->toContain('2')->toContain('anna.made@example.test');
 });
 
-it('does not count inactive, deleted or group users as duplicates', function () {
+it('reports a deleted user who shares an active user\'s email', function () {
     $report = peopleCheck(['people' => function (array $rows) {
-        $rows[4]['email'] = $rows[0]['email']; // deleted
+        $rows[4]['email'] = 'Cara.Tenant@example.test'; // Eve, deleted
+
+        return $rows;
+    }]);
+
+    expect($report->problems())->toHaveCount(1)
+        ->and($report->problems()[0])->toContain('users 3 and 5')->toContain('cara.tenant@example.test');
+});
+
+it('reports an inactive user who shares an active user\'s email', function () {
+    $report = peopleCheck(['people' => function (array $rows) {
+        $rows[6]['email'] = $rows[0]['email']; // Finn, inactive
+
+        return $rows;
+    }]);
+
+    expect($report->problems())->toHaveCount(1)
+        ->and($report->problems()[0])->toContain('users 1 and 7')->toContain('anna.made@example.test');
+});
+
+it('names every user who shares one email in one problem', function () {
+    $report = peopleCheck(['people' => function (array $rows) {
+        $rows[4]['email'] = $rows[0]['email'];
+        $rows[6]['email'] = $rows[0]['email'];
+
+        return $rows;
+    }]);
+
+    expect($report->problems())->toHaveCount(1)
+        ->and($report->problems()[0])->toContain('users 1, 5 and 7');
+});
+
+it('does not count a group user as a duplicate', function () {
+    $report = peopleCheck(['people' => function (array $rows) {
         $rows[5]['email'] = $rows[0]['email']; // group
-        $rows[6]['email'] = $rows[0]['email']; // inactive
+
+        return $rows;
+    }]);
+
+    expect($report->problems())->toBe([]);
+});
+
+it('reports a value too long for its column, naming the user', function () {
+    $report = peopleCheck(['people' => function (array $rows) {
+        $rows[0]['first_name'] = str_repeat('é', 101);
+        $rows[1]['last_name'] = str_repeat('x', 101);
+        $rows[2]['phone'] = str_repeat('1', 51);
+        $rows[3]['mobile'] = str_repeat('1', 51);
+        $rows[4]['email'] = str_repeat('e', 250).'@example.test';
+        $rows[5]['first_name'] = str_repeat('T', 121); // a group user: the organisation's name
+
+        return $rows;
+    }]);
+
+    expect($report->problems())->toBe([
+        'people.csv user 1 has a first name longer than 100 characters.',
+        'people.csv user 2 has a last name longer than 100 characters.',
+        'people.csv user 3 has a phone number longer than 50 characters.',
+        'people.csv user 4 has a mobile number longer than 50 characters.',
+        'people.csv user 5 has an email longer than 255 characters.',
+        'people.csv user 6 has an organisation name (its first and last name, or its login) longer than 120 characters.',
+    ]);
+});
+
+it('takes values that just fit their columns', function () {
+    $report = peopleCheck(['people' => function (array $rows) {
+        $rows[0]['first_name'] = str_repeat('é', 100);
+        $rows[2]['phone'] = str_repeat('1', 50);
 
         return $rows;
     }]);
