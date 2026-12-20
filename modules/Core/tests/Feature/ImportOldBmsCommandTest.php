@@ -92,6 +92,17 @@ it('refuses an unknown access group key', function () {
         ->assertFailed();
 });
 
+it('refuses a read-only access group, whose members can change nothing', function () {
+    $readers = AccessGroup::factory()->create(['key' => 'readers', 'name' => 'Readers']);
+    $readers->markReadOnly();
+
+    $this->artisan('bms:import', importCommandOptions(['--access-group' => 'readers', '--check' => true]))
+        ->expectsOutputToContain("The access group 'readers' (Readers) only reads")
+        ->assertFailed();
+
+    expect(ImportCommandTestImporter::$written)->toBe([]);
+});
+
 it('writes nothing when a check finds a problem', function () {
     ImportCommandTestImporter::$problem = true;
 

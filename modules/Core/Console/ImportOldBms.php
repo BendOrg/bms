@@ -173,6 +173,15 @@ class ImportOldBms extends Command
         $group = $key === '' ? null : AccessGroup::query()->whereNull('withdrawn_at')->where('key', $key)->first();
         if ($group === null) {
             $report->problem("No current access group has the key '{$key}'.");
+
+            return null;
+        }
+        // Rule 8: a read-only group's members are in no group that changes things, and no system admin joins one.
+        // The import would stop part way at the first resident it could not add.
+        if ($group->read_only) {
+            $report->problem("The access group '{$key}' ({$group->name}) only reads, so the imported residents cannot join it. Give the key of the group residents are meant to be in.");
+
+            return null;
         }
 
         return $group;
