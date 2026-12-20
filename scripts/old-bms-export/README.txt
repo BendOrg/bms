@@ -3,7 +3,8 @@ Exporting the old BMS for the import
 
 The old BMS's data leaves as eight CSV files, one per SQL file in this folder. The files hold real
 personal data: never commit them, never put them on the staging site, and delete your copies when
-the import is finished. Locally they go in storage/app/private/import/ (git-ignored).
+the import is finished. Keep them in a folder outside the repository, such as ~/old-bms-csvs; the
+import script copies them into storage/app/private/import/ itself, and refuses a folder there.
 
 The eight files, and the name each CSV must have:
 
