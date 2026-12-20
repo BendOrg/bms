@@ -42,6 +42,9 @@ final class FactsBuilder
     /** @var array<int, float> */
     private array $hoursDone = [];
 
+    /** @var array<int, CarbonImmutable> */
+    private array $pooling = [];
+
     private function __construct(private readonly Period $period) {}
 
     public static function period(string $start, string $end): self
@@ -153,9 +156,17 @@ final class FactsBuilder
         return $this;
     }
 
+    /** The organisation's deal says its lots pool their hours, in effect from that day. */
+    public function pools(int $contactId, string $from): self
+    {
+        $this->pooling[$contactId] = self::day($from);
+
+        return $this;
+    }
+
     public function build(): PeriodFacts
     {
-        return new PeriodFacts($this->period, $this->lots, $this->people, $this->stays, $this->ownerships, $this->exemptions, $this->hoursDone);
+        return new PeriodFacts($this->period, $this->lots, $this->people, $this->stays, $this->ownerships, $this->exemptions, $this->hoursDone, $this->pooling);
     }
 
     private static function day(string $date): CarbonImmutable

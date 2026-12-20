@@ -14,6 +14,7 @@ use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Exemption;
+use Modules\WorkHours\Models\OrgDeal;
 use Modules\WorkHours\Models\PeriodBill;
 use Modules\WorkHours\Models\PeriodBillLine;
 use Modules\WorkHours\Models\Task;
@@ -364,4 +365,30 @@ it('keeps the withdraw the billing mark form behind a button and opens it again 
         ->and(Str::before($html, '<dialog id="withdraw-billing-mark"'))->not->toContain('name="reason"');
     $this->followingRedirects()->from($page)->post("/work-hours/period-bills/{$bill->id}/withdraw", ['reason' => '', 'dialog' => 'withdraw-billing-mark'])
         ->assertOk()->assertSee('<dialog id="withdraw-billing-mark" data-open-on-load', false);
+});
+
+it('bills each lot of an organisation with the deal its share of the pooled shortfall (#411)', function () {
+    // Lots 3, 4 and 6 of one organisation, a tenant on each owing 20 h; they do 25, 15 and 18. On their own
+    // lots 4 and 6 are 5 and 2 h short; pooled, 60 owed and 58 done: 2 h, 2 × 5/7 and 2 × 2/7 at $25.
+    WorkHoursRulesFixture::save(['wh.billing_on' => 'yes', 'wh.org_billing' => 'shortfall']);
+    $org = Contact::factory()->organisation('Made-up Housing Co-op')->create();
+    $task = Task::factory()->approved()->create();
+    foreach (['3' => [10, 10, 5], '4' => [10, 5], '6' => [10, 8]] as $lotNo => $entries) {
+        $lot = Lot::factory()->create(['lot_no' => (string) $lotNo]);
+        LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $org->id, 'owned_from' => '2010-01-01', 'receives_invoice' => true]);
+        $tenant = Contact::factory()->create(['first_name' => 'Tenant', 'last_name' => "Lot{$lotNo}"]);
+        Occupancy::factory()->create(['contact_id' => $tenant->id, 'household_id' => Household::factory()->create(['lot_id' => $lot->id])->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+        foreach ($entries as $day => $hours) {
+            Entry::factory()->create(['worker_contact_id' => $tenant->id, 'credit_contact_id' => $tenant->id, 'task_id' => $task->id, 'work_date' => '2026-11-0'.($day + 1), 'hours' => $hours]);
+        }
+    }
+    OrgDeal::factory()->create(['contact_id' => $org->id, 'from_date' => '2026-07-01', 'pools' => true]);
+
+    $bill = pbBill();
+
+    $lines = PeriodBillLine::query()->orderBy('lot_no')->get();
+    expect($lines->map(fn (PeriodBillLine $l): array => [$l->lot_no, $l->hours, $l->amount])->all())->toBe([['4', 1.43, 35.75], ['6', 0.57, 14.25]])
+        ->and($lines[0]->description)->toBe('work hours short, Jul 2026 – Dec 2026, pooled with lots 3, 4 and 6 under the organisation\'s deal')
+        ->and($lines[0]->payer_contact_id)->toBe($org->id)
+        ->and([$bill->hours, $bill->amount])->toBe([2.0, 50.0]);
 });

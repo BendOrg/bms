@@ -1,0 +1,160 @@
+<?php
+
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
+use Modules\Core\Models\Contact;
+use Modules\WorkHours\Models\OrgDeal;
+use Modules\WorkHours\Models\PeriodBill;
+
+beforeEach(function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
+});
+
+function odpOrg(): Contact
+{
+    return Contact::factory()->organisation()->create();
+}
+
+function odpAs(string $group): Contact
+{
+    $user = Contact::factory()->inGroup($group)->create();
+    test()->actingAs($user);
+
+    return $user;
+}
+
+function odpPage(Contact $contact): string
+{
+    return test()->get(route('register.contacts.show', $contact->id, false))->assertOk()->getContent();
+}
+
+it('shows an organisation\'s deal section to a holder of view-wh-periods, newest first', function () {
+    odpAs('auditors');
+    $org = odpOrg();
+    OrgDeal::factory()->create(['contact_id' => $org->id, 'from_date' => '2027-01-01', 'pools' => true, 'decision_ref' => 'Made-up first']);
+    OrgDeal::factory()->create(['contact_id' => $org->id, 'from_date' => '2026-07-01', 'pools' => false, 'decision_ref' => 'Made-up older']);
+
+    $html = odpPage($org);
+    expect($html)->toContain('Work hours deal')->and($html)->toContain("Pools its lots' hours since")
+        ->and(strpos($html, 'Made-up first'))->toBeLessThan(strpos($html, 'Made-up older'));
+});
+
+it('says not pooling when no row says yes', function () {
+    odpAs('auditors');
+    $org = odpOrg();
+
+    expect(odpPage($org))->toContain('Work hours deal')->toContain('Not pooling');
+});
+
+it('never shows the section on a person\'s page, or to a viewer without view-wh-periods', function () {
+    odpAs('finance-team');
+    expect(odpPage(Contact::factory()->create()))->not->toContain('Work hours deal');
+
+    $org = odpOrg();
+    odpAs('admin-team');
+    expect(odpPage($org))->not->toContain('Work hours deal');
+});
+
+it('shows the buttons only with manage-wh-org-deals, Withdraw last in its row', function () {
+    $org = odpOrg();
+    OrgDeal::factory()->create(['contact_id' => $org->id, 'decision_ref' => 'Made-up one']);
+
+    odpAs('auditors');
+    expect(odpPage($org))->not->toContain('Add a change')->not->toContain('data-dialog-open="withdraw-org-deal');
+
+    odpAs('finance-team');
+    $html = odpPage($org);
+    expect($html)->toContain('Add a change')->toContain('data-dialog-open="withdraw-org-deal-')
+        ->and(Str::between($html, '<dialog id="add-org-deal"', '</dialog>'))->toContain('A change applies from the first period that starts on or after this date.');
+});
+
+it('refuses the store route without the ability and records a row with it', function () {
+    $org = odpOrg();
+    $payload = ['contact_id' => $org->id, 'from_date' => '2027-07-01', 'pools' => '1', 'decision_ref' => 'CC 3 Mar 2027', 'notes' => 'Made-up note'];
+
+    odpAs('auditors');
+    $this->post(route('wh.org-deals.store', [], false), $payload)->assertForbidden();
+
+    $user = odpAs('finance-team');
+    $this->post(route('wh.org-deals.store', [], false), $payload)
+        ->assertRedirect(route('register.contacts.show', $org->id, false))->assertSessionHas('status');
+
+    $deal = OrgDeal::query()->sole();
+    expect($deal->contact_id)->toBe($org->id)->and($deal->pools)->toBeTrue()->and($deal->created_by)->toBe($user->id)
+        ->and($deal->decision_ref)->toBe('CC 3 Mar 2027');
+});
+
+it('returns a refused save with errors and the dialog name', function () {
+    $org = odpOrg();
+    odpAs('finance-team');
+
+    $this->from(route('register.contacts.show', $org->id, false))
+        ->post(route('wh.org-deals.store', [], false), ['contact_id' => $org->id, 'from_date' => '2027-07-01', 'pools' => '1', 'decision_ref' => '', 'dialog' => 'add-org-deal'])
+        ->assertRedirect(route('register.contacts.show', $org->id, false))
+        ->assertSessionHasErrors('decision_ref')->assertSessionHasInput('dialog', 'add-org-deal');
+
+    $bill = new PeriodBill;
+    $bill->period_start = '2026-07-01';
+    $bill->period_end = '2026-12-31';
+    $bill->hours = 0;
+    $bill->amount = 0;
+    $bill->billed_by = Contact::factory()->create()->id;
+    $bill->save();
+
+    $this->from(route('register.contacts.show', $org->id, false))
+        ->post(route('wh.org-deals.store', [], false), ['contact_id' => $org->id, 'from_date' => '2026-12-01', 'pools' => '1', 'decision_ref' => 'CC 1', 'dialog' => 'add-org-deal'])
+        ->assertSessionHasErrors('from_date');
+    expect(OrgDeal::query()->count())->toBe(0);
+});
+
+it('checks the lengths of the decision, the note and the reason', function () {
+    $org = odpOrg();
+    odpAs('finance-team');
+    $this->post(route('wh.org-deals.store', [], false), ['contact_id' => $org->id, 'from_date' => '2027-07-01', 'pools' => '1', 'decision_ref' => str_repeat('a', 81), 'notes' => str_repeat('b', 501)])
+        ->assertSessionHasErrors(['decision_ref', 'notes']);
+    $deal = OrgDeal::factory()->create(['contact_id' => $org->id]);
+    $this->post(route('wh.org-deals.withdraw', $deal->id, false), ['reason' => str_repeat('c', 256)])->assertSessionHasErrors('reason');
+});
+
+it('withdraws a row with a reason, and refuses without one or twice', function () {
+    $org = odpOrg();
+    $deal = OrgDeal::factory()->create(['contact_id' => $org->id, 'from_date' => '2027-07-01']);
+
+    odpAs('auditors');
+    $this->post(route('wh.org-deals.withdraw', $deal->id, false), ['reason' => 'Typo'])->assertForbidden();
+
+    odpAs('finance-team');
+    $this->post(route('wh.org-deals.withdraw', $deal->id, false), ['reason' => ''])->assertSessionHasErrors('reason');
+    $this->post(route('wh.org-deals.withdraw', $deal->id, false), ['reason' => 'Typed the wrong date', 'dialog' => 'x'])
+        ->assertRedirect(route('register.contacts.show', $org->id, false))->assertSessionHas('status');
+    expect($deal->fresh()->withdrawn_at)->not->toBeNull()->and($deal->fresh()->withdrawal_reason)->toBe('Typed the wrong date');
+    $this->post(route('wh.org-deals.withdraw', $deal->id, false), ['reason' => 'Again'])->assertSessionHasErrors('reason');
+});
+
+it('reopens the withdraw pop-up with the error when the deal starts in a billed period', function () {
+    $org = odpOrg();
+    $deal = OrgDeal::factory()->create(['contact_id' => $org->id, 'from_date' => '2026-12-01']);
+    $bill = new PeriodBill;
+    $bill->period_start = '2026-07-01';
+    $bill->period_end = '2026-12-31';
+    $bill->hours = 0;
+    $bill->amount = 0;
+    $bill->billed_by = Contact::factory()->create()->id;
+    $bill->save();
+    odpAs('finance-team');
+
+    $id = 'withdraw-org-deal-'.$deal->id;
+    $html = $this->followingRedirects()->from(route('register.contacts.show', $org->id, false))
+        ->post(route('wh.org-deals.withdraw', $deal->id, false), ['reason' => 'Typed the wrong date', 'dialog' => $id])
+        ->assertOk()->assertSee("<dialog id=\"{$id}\" data-open-on-load", false)->getContent();
+
+    expect(Str::between($html, "<dialog id=\"{$id}\"", '</dialog>'))->toContain('Withdrawing this deal would change the period 1 July 2026 to 31 December 2026')
+        ->and($deal->fresh()->withdrawn_at)->toBeNull();
+});
+
+it('gives manage-wh-org-deals to the starter groups that bill periods, never the Auditors', function () {
+    foreach (['finance-team', 'bookkeepers'] as $group) {
+        expect(Contact::factory()->inGroup($group)->create()->can('manage-wh-org-deals'))->toBeTrue();
+    }
+    expect(Contact::factory()->inGroup('auditors')->create()->can('manage-wh-org-deals'))->toBeFalse();
+});

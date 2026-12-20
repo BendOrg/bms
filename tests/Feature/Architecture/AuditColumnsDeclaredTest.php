@@ -101,6 +101,7 @@ const REVIEWED_SAFE_TEXT = [
     'Contact.login' => 'the kind of log-in, a code',
     'ElectricityAgreement.version' => 'a version code',
     'Exemption.decision_ref' => 'a reference to a minuted decision',
+    'OrgDeal.decision_ref' => 'a reference to a minuted decision',
     'Group.name' => 'the name of a register group',
     'Group.current_name_key' => 'the name of a top-level group, folded for the unique key (#193)',
     'Lot.lot_no' => 'a lot number',

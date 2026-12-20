@@ -19,6 +19,7 @@ use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Obligations\OrgDeals;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Tasks\TaskStatus;
 use RuntimeException;
@@ -69,6 +70,7 @@ class WorkHoursSeeder extends Seeder
         });
 
         $this->settings();
+        $this->coopDeal();
 
         $today = CarbonImmutable::now()->startOfDay();
         $calendar = app(PeriodCalendar::class);
@@ -99,6 +101,16 @@ class WorkHoursSeeder extends Seeder
     private function settings(): void
     {
         PolicySeeding::seed('work-contributions');
+    }
+
+    /** The made-up housing co-op pools its two lots from the policy's first day (#408). */
+    private function coopDeal(): void
+    {
+        $org = Contact::query()->where('organisation_name', 'Made-up Housing Co-op')->first();
+        if ($org === null) {
+            return;
+        }
+        $this->container->make(OrgDeals::class)->add($this->treasurer, $org, CarbonImmutable::parse(PolicySeeding::FROM), true, 'CC 1 Jul 2016', 'Made-up seed data.');
     }
 
     /** Current residents without a full exemption running today. */
