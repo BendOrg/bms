@@ -110,7 +110,7 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
             'wh.hours_per_period' => '24', 'wh.hours_per_vacant_lot_period' => '24', 'wh.vacant_lot_owners_owing' => 'one', 'wh.rate_per_hour' => '25',
             'wh.roles_owing' => 'owner,tenant,family',
             'wh.cutoff_days' => '', 'wh.max_hours_per_day' => '16', 'wh.paper_sheet_log_days' => '7', 'wh.carry_over' => 'vacant_nonresident',
-            'wh.household_offset' => 'no', 'wh.bill_to' => 'lot_owner', 'wh.org_billing' => 'all_hours',
+            'wh.household_offset' => 'no', 'wh.bill_to' => 'lot_owner', 'wh.org_billing' => 'shortfall',
             'wh.org_rate' => '', 'wh.org_passon' => 'worked', 'wh.org_passon_to' => 'BENCH',
             'wh.billing_on' => 'yes', 'wh.member_tasks_approved' => 'yes',
             'wh.alt_currency_name' => 'Sapphs',

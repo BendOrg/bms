@@ -56,7 +56,7 @@ it('builds the made-up register and work hours on request', function () {
 
     // The Residents' seeded log-in, the 20 made-up residents and the off-site carer.
     expect(AccessGroup::query()->where('key', 'residents')->sole()->members()->count())->toBe(22);
-    expect(Lot::count())->toBe(12);
+    expect(Lot::count())->toBe(13);
     expect(Project::count())->toBeGreaterThan(0);
 });
 
@@ -64,10 +64,10 @@ it('builds the made-up contacts on request', function () {
     $this->seed(DatabaseSeeder::class);
     $this->seed(DemoSeeder::class);
 
-    // An organisation owns a lot, and shares its email with its contact person.
+    // An organisation owns two lots, and shares its email with its contact person.
     $org = Contact::where('organisation_name', 'Made-up Housing Co-op')->firstOrFail();
     $person = Contact::whereNull('organisation_name')->where('first_name', 'Made-up Contact')->firstOrFail();
-    expect(LotOwner::where('contact_id', $org->id)->count())->toBe(1)
+    expect(LotOwner::where('contact_id', $org->id)->count())->toBe(2)
         ->and($org->email)->toBe($person->email)
         ->and($org->login)->toBe(LoginKind::None);
 

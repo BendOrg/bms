@@ -1,6 +1,6 @@
 # Pooled hours for an organisation's lots
 
-Status: approved approach (A, a deal record per organisation), 20 December 2026. Design for review.
+Status: built (approved approach A, a deal record per organisation), 20 December 2026.
 
 Bend has a special deal with some organisations that own lots: the hours their residents work in one household may make up a shortfall in any other household the organisation owns, on any of its lots. Today BMS cannot show this. An organisation lot billed for its shortfall is worked out on its own (`ObligationCalculator::lotLine`), so if the organisation's residents on lot 3 work 10 hours more than they owe and those on lot 4 work 10 hours less, the organisation pays for 10 hours, although under the deal it owes nothing. The Treasurer then has to correct the bill by hand, every period.
 

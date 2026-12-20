@@ -9,15 +9,21 @@ use Modules\Core\Settings\PolicySettings;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Seeders\GroupsSeeder;
 use Modules\Register\Models\CarerLink;
+use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Seeders\RegisterSeeder;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Exemption;
+use Modules\WorkHours\Models\OrgDeal;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Obligations\NoteKind;
+use Modules\WorkHours\Obligations\ObligationCalculator;
 use Modules\WorkHours\Obligations\PeriodCalendar;
+use Modules\WorkHours\Obligations\PeriodFactsReader;
+use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\Reports\UnapprovedTasks;
 use Modules\WorkHours\Seeders\WorkHoursSeeder;
 
@@ -123,4 +129,23 @@ it('exempts every current resident a current carer looks after, and never counts
         ->and(Exemption::where('decision_ref', 'Child')->where('share', 1)->whereNull('to_date')->pluck('contact_id')->sort()->values()->all())
         ->toBe($children->sort()->values()->all())
         ->and(Entry::whereIn('worker_contact_id', $children)->count())->toBe(0);
+});
+
+it('has the made-up housing co-op pool its two lots from the policy\'s first day, and the overview says so', function () {
+    $this->seed(WorkHoursSeeder::class);
+
+    $org = Contact::where('organisation_name', 'Made-up Housing Co-op')->firstOrFail();
+    $deal = OrgDeal::current()->where('contact_id', $org->id)->sole();
+    expect($deal->pools)->toBeTrue()
+        ->and($deal->from_date->toDateString())->toBe('2016-07-01')
+        ->and($deal->decision_ref)->not->toBe('');
+    expect(LotOwner::query()->where('contact_id', $org->id)->count())->toBe(2);
+
+    $calendar = app(PeriodCalendar::class);
+    $period = $calendar->containing('2026-12-05');
+    $rules = WorkHoursRules::forPeriod($period, app(PolicySettings::class));
+    $overview = (new ObligationCalculator($rules))->overview(app(PeriodFactsReader::class)->read($period, $calendar));
+
+    $pooled = collect($overview->lots)->filter(fn ($line) => collect($line->notes)->contains(fn ($n) => $n->kind === NoteKind::OrganisationPooled));
+    expect($pooled)->toHaveCount(2);
 });
