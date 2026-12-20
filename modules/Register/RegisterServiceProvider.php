@@ -28,6 +28,7 @@ use Modules\Register\Console\Leavers;
 use Modules\Register\Contacts\RegisterCarerLinks;
 use Modules\Register\Database\Factories\CarerStates;
 use Modules\Register\Http\Middleware\WelcomeFirst;
+use Modules\Register\Import\RegisterImporter;
 use Modules\Register\Models\OwnerChange;
 use Modules\Register\Occupancy\OwnStays;
 use Modules\Register\Occupancy\WhoLivesWhere;
@@ -155,6 +156,11 @@ class RegisterServiceProvider extends ModuleServiceProvider
     protected function demoSeeder(): string
     {
         return RegisterSeeder::class;
+    }
+
+    protected function oldBmsImporter(): ?string
+    {
+        return RegisterImporter::class;
     }
 
     protected function consoleCommands(): array

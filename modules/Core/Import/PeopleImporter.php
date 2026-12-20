@@ -78,6 +78,18 @@ class PeopleImporter implements OldBmsImporter
         return $row['is_group'] === '1';
     }
 
+    /**
+     * Whether the old user may get a log-in at all: active, not deleted, not a group user, with an email.
+     * The register decides the rest (owning or living on a lot on the import day).
+     *
+     * @param  array<string, ?string>  $row
+     */
+    public static function mayLogIn(array $row): bool
+    {
+        return $row['is_active'] === '1' && $row['is_deleted'] !== '1' && $row['is_group'] !== '1'
+            && trim((string) $row['email']) !== '';
+    }
+
     /** @param array<string, ?string> $row */
     private function isActivePerson(array $row): bool
     {
