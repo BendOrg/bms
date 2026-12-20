@@ -84,6 +84,22 @@ it('reads a quoted field with a comma, an embedded newline and a doubled quote',
         ]);
 });
 
+it('reads lines ended by a carriage return alone, as phpMyAdmin may export them', function () {
+    $data = new OldBmsData(obdFolder(['t' => "id,x\r1,\"a\rb\"\r2,c\r"]));
+    $report = new ImportReport;
+
+    expect($data->require('t', ['id', 'x'], $report))->toBeTrue()
+        ->and($data->rows('t'))->toBe([['id' => '1', 'x' => "a\nb"], ['id' => '2', 'x' => 'c']]);
+});
+
+it('reports a short row on its line in a file ended by carriage returns', function () {
+    $data = new OldBmsData(obdFolder(['t' => "id,x\r1,2\r3\r"]));
+    $report = new ImportReport;
+    $data->require('t', ['id', 'x'], $report);
+
+    expect(implode(' ', $report->problems()))->toContain('line 3');
+});
+
 it('reads a header after a byte order mark, quoted or not', function () {
     foreach (["\xEF\xBB\xBF\"id\",\"x\"\n1,2\n", "\xEF\xBB\xBFid,x\n1,2\n"] as $csv) {
         $data = new OldBmsData(obdFolder(['t' => $csv]));

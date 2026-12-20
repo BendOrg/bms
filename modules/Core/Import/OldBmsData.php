@@ -97,7 +97,11 @@ class OldBmsData
         return $ok;
     }
 
-    /** The file without its byte order mark, or null when it is missing or unreadable. */
+    /**
+     * The file without its byte order mark, with a carriage return that ends a line on its own
+     * (old Mac line endings, which phpMyAdmin may export and fgetcsv does not split on) made a
+     * line feed; or null when it is missing or unreadable.
+     */
     private function content(string $file): ?string
     {
         $path = rtrim($this->folder, '/').'/'.(str_ends_with($file, '.csv') ? $file : $file.'.csv');
@@ -109,7 +113,9 @@ class OldBmsData
             return null;
         }
 
-        return str_starts_with($content, "\xEF\xBB\xBF") ? substr($content, 3) : $content;
+        $content = str_starts_with($content, "\xEF\xBB\xBF") ? substr($content, 3) : $content;
+
+        return (string) preg_replace('/\r(?!\n)/', "\n", $content);
     }
 
     /**
