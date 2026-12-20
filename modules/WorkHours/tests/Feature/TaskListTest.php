@@ -50,7 +50,8 @@ function tlUnapproved(Project $project, Contact $addedBy, array $attributes = []
 it('gives each work-hours ability to exactly the starter groups the map names, and every one to a system admin', function () {
     $matrix = [
         'record-for-others' => ['finance-team', 'bookkeepers', 'admin-team'],
-        'view-wh-periods' => ['finance-team', 'bookkeepers', 'auditors'],
+        'view-wh-periods' => ['finance-team', 'bookkeepers', 'admin-team', 'auditors'],
+        'move-wh-entries' => ['finance-team', 'admin-team'],
         'view-wh-reports' => ['finance-team', 'bookkeepers', 'admin-team', 'auditors'],
         'manage-exemptions' => ['finance-team', 'admin-team'],
         'view-exemptions' => ['finance-team', 'admin-team', 'auditors'],

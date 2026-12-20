@@ -182,7 +182,7 @@ it('lets the auditor look but not keep, and keeps out everyone else', function (
 
     $this->actingAs($auditor)->get('/work-hours/periods/2027-01-01/doubles')->assertOk()->assertSee('Madeup Twice')->assertDontSee('Keep all');
     $this->actingAs($auditor)->post('/work-hours/doubles/keep', ['entry_ids' => [$a->id]])->assertForbidden();
-    $this->actingAs(Contact::factory()->inGroup('admin-team')->create())->get('/work-hours/periods/2027-01-01/doubles')->assertForbidden();
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create())->get('/work-hours/periods/2027-01-01/doubles')->assertOk();
     [$neighbour] = dblResident();
     $this->actingAs($neighbour)->post('/work-hours/doubles/keep', ['entry_ids' => [$a->id]])->assertForbidden();
 

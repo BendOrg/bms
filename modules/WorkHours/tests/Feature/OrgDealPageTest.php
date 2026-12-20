@@ -2,6 +2,8 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
+use Modules\Core\Models\AccessGroup;
+use Modules\Core\Models\AccessGroupAbility;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Models\OrgDeal;
 use Modules\WorkHours\Models\PeriodBill;
@@ -50,8 +52,13 @@ it('never shows the section on a person\'s page, or to a viewer without view-wh-
     odpAs('finance-team');
     expect(odpPage(Contact::factory()->create()))->not->toContain('Work hours deal');
 
+    // Every starter group that sees contacts also sees the period pages (#417): use a group that sees the register and contacts only.
     $org = odpOrg();
-    odpAs('admin-team');
+    $group = AccessGroup::factory()->create();
+    foreach (['view-register', 'view-contacts'] as $ability) {
+        AccessGroupAbility::factory()->create(['access_group_id' => $group->id, 'ability' => $ability]);
+    }
+    odpAs($group->key);
     expect(odpPage($org))->not->toContain('Work hours deal');
 });
 

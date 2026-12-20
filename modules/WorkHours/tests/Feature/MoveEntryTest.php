@@ -115,6 +115,12 @@ it('lets only those who may move entries see the button and post', function () {
     $this->actingAs($finance)->get('/work-hours/entries/'.$entry->id.'/move')->assertOk();
     $this->actingAs($bookkeeper)->get('/work-hours/entries/'.$entry->id.'/move')->assertForbidden();
     $this->actingAs($finance)->post('/work-hours/entries/'.$entry->id.'/move', ['task_id' => $paint->id])->assertRedirect();
+
+    // The Admin team starts with the move too, and with the period pages it needs.
+    $admin = Contact::factory()->inGroup('admin-team')->create();
+    $this->actingAs($admin)->get($page)->assertOk();
+    $this->actingAs($admin)->post('/work-hours/entries/'.$entry->id.'/move', ['task_id' => $prune->id])->assertRedirect();
+    expect($entry->fresh()->task_id)->toBe($prune->id);
 });
 
 it('shows the Move pop-up per current entry, Withdraw-free, none on a withdrawn entry', function () {

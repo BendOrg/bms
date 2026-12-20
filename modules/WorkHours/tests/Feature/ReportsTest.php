@@ -200,8 +200,9 @@ it('lets the Treasurer follow an unapproved task to its entries in the period, f
 
     $report = $this->actingAs($treasurer)->get('/work-hours/periods/2027-01-01/unapproved')->assertOk()->getContent();
     expect($report)->toMatch('#<a href="/work-hours/periods/2027-01-01/tasks/'.$prune->id.'" class="print:hidden[^"]*">Prune the trees</a>#');
+    // The Admin team sees the period pages too (#417), so it gets the link as well.
     $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/unapproved')
-        ->assertDontSee('/work-hours/periods/2027-01-01/tasks/', false);
+        ->assertSee('/work-hours/periods/2027-01-01/tasks/'.$prune->id, false);
 
     $this->actingAs($treasurer)->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)
         ->assertOk()
@@ -212,7 +213,7 @@ it('lets the Treasurer follow an unapproved task to its entries in the period, f
         ->assertDontSee('10 Dec 2026');
 
     $this->actingAs(rpUser('auditors'))->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertOk();
-    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertForbidden();
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertOk();
     $this->actingAs(rpUser('residents'))->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertForbidden();
 });
 
