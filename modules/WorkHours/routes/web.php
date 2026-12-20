@@ -36,6 +36,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/work-hours/exemptions', [ExemptionController::class, 'store'])->name('wh.exemptions.store');
     Route::post('/work-hours/exemptions/{exemption}/withdraw', [ExemptionController::class, 'withdraw'])->name('wh.exemptions.withdraw');
     Route::get('/work-hours/periods', [PeriodController::class, 'current'])->name('wh.periods.current');
+    Route::get('/work-hours/periods/go', [PeriodController::class, 'go'])->name('wh.periods.go');
     Route::get('/work-hours/periods/{start}', [PeriodController::class, 'overview'])->name('wh.periods.show');
     Route::get('/work-hours/periods/{start}/shortfall', [PeriodController::class, 'shortfall'])->name('wh.periods.shortfall');
     Route::post('/work-hours/periods/{start}/bill', [PeriodBillController::class, 'store'])->name('wh.periods.bill');

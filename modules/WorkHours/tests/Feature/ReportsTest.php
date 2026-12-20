@@ -283,10 +283,11 @@ it('switches between periods from a picker that opens the chosen period\'s summa
         ->assertSee('<option value="2027-01-01" selected>', false)
         ->assertSee('<option value="2026-07-01"', false);
 
-    $this->actingAs(rpUser('admin-team'))->get('/work-hours/reports?period=2026-07-01')
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/go?period=2026-07-01&to=summary')
         ->assertRedirect('/work-hours/periods/2026-07-01/summary');
-    $this->actingAs(rpUser('admin-team'))->get('/work-hours/reports?period=2026-07-02')->assertNotFound();
-    $this->actingAs(rpUser('residents'))->get('/work-hours/reports?period=2026-07-01')->assertForbidden();
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/go?period=2026-07-02&to=summary')->assertNotFound();
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/reports')
+        ->assertRedirect('/work-hours/periods/2027-01-01/summary');
 });
 
 it('sorts the breakdown inside a focus group card by hours, most first (#415)', function () {

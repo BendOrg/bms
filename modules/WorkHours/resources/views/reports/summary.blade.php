@@ -6,16 +6,7 @@
     <div class="print:hidden">
         <div class="flex flex-wrap items-center justify-between gap-x-6">
             <x-page-heading>Work-hours summary: {{ $period->label() }}</x-page-heading>
-            {{-- Another period's summary: htmx loads it on a change; without scripting the Show button sends it. --}}
-            <form method="GET" action="{{ route('wh.reports.current', [], false) }}" class="mb-4 flex items-center gap-2"
-                hx-get="{{ route('wh.reports.current', [], false) }}" hx-trigger="change" hx-target="#main" hx-select="#main" hx-swap="outerHTML" hx-push-url="true">
-                <x-pill-select name="period" label="Period" tone="orange">
-                    @foreach ($periods as $choice)
-                        <option value="{{ $choice->key() }}" @selected($choice->key() === $period->key())>{{ $choice->label() }}</option>
-                    @endforeach
-                </x-pill-select>
-                <noscript><x-button variant="secondary" size="sm">Show</x-button></noscript>
-            </form>
+            <x-workhours::period-picker :periods="$periods" :period="$period" to="summary" />
         </div>
         <p class="mb-4 flex flex-wrap items-center gap-3 text-sm">
             <a href="{{ route('wh.periods.unapproved', $period->key(), false) }}">Hours on unapproved tasks</a>

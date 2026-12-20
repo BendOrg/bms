@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Modules\Core\Models\PolicyVersion;
@@ -34,6 +35,19 @@ class PeriodController extends Controller
         Gate::authorize('view-wh-periods');
 
         return redirect()->route('wh.periods.show', $calendar->containing(CarbonImmutable::now()->startOfDay())->key());
+    }
+
+    /** The period picker's target: opens the chosen period on the page it names. That page checks its own ability. */
+    public function go(Request $request, PeriodCalendar $calendar): RedirectResponse
+    {
+        $pages = ['overview' => 'wh.periods.show', 'summary' => 'wh.periods.summary', 'tasks' => 'wh.periods.tasks'];
+        $to = $request->query('to');
+        $chosen = $request->query('period');
+        if (! is_string($to) || ! isset($pages[$to]) || ! is_string($chosen)) {
+            abort(404);
+        }
+
+        return redirect()->route($pages[$to], $calendar->fromKey($chosen)->key());
     }
 
     public function overview(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, DoubleCheck $doubles, BilledPeriods $billed): View

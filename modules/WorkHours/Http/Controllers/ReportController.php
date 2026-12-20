@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\View\PieChart;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Modules\Core\Settings\PolicySettings;
@@ -25,15 +24,11 @@ use Modules\WorkHours\Reports\UnapprovedTasks;
 class ReportController extends Controller
 {
     /** The GM reports for the period today is in, for those who may read the reports but not the period pages. */
-    public function current(Request $request, PeriodCalendar $calendar): RedirectResponse
+    public function current(PeriodCalendar $calendar): RedirectResponse
     {
         Gate::authorize('view-wh-reports');
 
-        // The summary's period picker sends the period it wants here (#415); without one, today's.
-        $chosen = $request->query('period');
-        $period = is_string($chosen)
-            ? $calendar->fromKey($chosen)
-            : $calendar->containing(CarbonImmutable::now()->startOfDay());
+        $period = $calendar->containing(CarbonImmutable::now()->startOfDay());
 
         return redirect()->route('wh.periods.summary', $period->key());
     }
