@@ -60,8 +60,7 @@ class PeriodController extends Controller
 
         return view('workhours::periods.overview', [
             'period' => $period,
-            'previous' => $calendar->previous($period),
-            'next' => $calendar->next($period),
+            'periods' => $calendar->choices($calendar->containing(CarbonImmutable::now()->startOfDay()), $period),
             // The version the period runs under; for one not started yet, the one that will be in force on its start.
             'version' => $period->versionId !== null
                 ? PolicyVersion::query()->find($period->versionId)
@@ -98,6 +97,7 @@ class PeriodController extends Controller
     }
 
     /** One task's entries that count in the period, withdrawn ones struck through: the staff's way behind the GM reports. */
+    /** Every task the period's hours were done on, each with its total. */
     public function tasks(string $start, PeriodCalendar $calendar): View
     {
         Gate::authorize('view-wh-periods');
@@ -110,6 +110,7 @@ class PeriodController extends Controller
         ]);
     }
 
+    /** One task's entries that count in the period, withdrawn ones struck through: the staff's way behind the GM reports. */
     public function task(string $start, Task $task, PeriodCalendar $calendar): View
     {
         Gate::authorize('view-wh-periods');

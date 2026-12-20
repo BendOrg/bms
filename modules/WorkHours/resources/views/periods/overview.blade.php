@@ -1,7 +1,10 @@
 @extends('layouts.app')
 @section('title', 'Work hours '.$period->label())
 @section('content')
-    <x-page-heading>Work hours: {{ $period->label() }}</x-page-heading>
+    <div class="flex flex-wrap items-center justify-between gap-x-6">
+        <x-page-heading>Work hours: {{ $period->label() }}</x-page-heading>
+        <div class="print:hidden"><x-workhours::period-picker :periods="$periods" :period="$period" to="overview" /></div>
+    </div>
     <x-print-header>Period {{ $period->label() }} (@date($period->start) to @date($period->end)).</x-print-header>
 
     @if ($version !== null)
@@ -15,17 +18,19 @@
         </x-help>
     @endif
 
-    <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
-        @if ($previous !== null)<x-back-link href="{{ route('wh.periods.show', $previous->key(), false) }}">{{ $previous->label() }}</x-back-link>@endif
-        <x-next-link href="{{ route('wh.periods.show', $next->key(), false) }}">{{ $next->label() }}</x-next-link>
-        @if ($billingOn)<a href="{{ route('wh.periods.shortfall', $period->key(), false) }}" class="font-semibold">Shortfall list</a>@endif
+    <div class="mb-4 flex flex-wrap items-center gap-2 print:hidden">
+        @if ($billingOn)<x-button variant="secondary" size="sm" href="{{ route('wh.periods.shortfall', $period->key(), false) }}">Shortfall list</x-button>@endif
+        <x-button variant="secondary" size="sm" href="{{ route('wh.periods.tasks', $period->key(), false) }}">Tasks this period</x-button>
         @can('view-wh-reports')
-            <a href="{{ route('wh.periods.unapproved', $period->key(), false) }}">Hours on unapproved tasks: <span class="font-semibold tabular-nums">@hours($unapprovedTotal)</span></a>
-            <a href="{{ route('wh.periods.summary', $period->key(), false) }}">GM summary</a>
+            <x-button variant="secondary" size="sm" href="{{ route('wh.periods.unapproved', $period->key(), false) }}">Unapproved tasks <x-badge :kind="$unapprovedTotal > 0 ? 'warn' : 'muted'">@hours($unapprovedTotal)</x-badge></x-button>
         @endcan
-        <a href="{{ route('wh.periods.doubles', $period->key(), false) }}">Possible doubles: <span class="font-semibold tabular-nums">{{ $doublesWaiting }}</span></a>
-        <x-print-button />
-    </p>
+        <x-button variant="secondary" size="sm" href="{{ route('wh.periods.doubles', $period->key(), false) }}">Possible doubles <x-badge :kind="$doublesWaiting > 0 ? 'warn' : 'muted'">{{ $doublesWaiting }}</x-badge></x-button>
+        @can('view-wh-reports')
+            <x-button variant="secondary" size="sm" href="{{ route('wh.periods.summary', $period->key(), false) }}">GM summary</x-button>
+        @endcan
+        <x-print-button class="ml-auto" />
+    </div>
+
 
     <x-workhours::billed-changed :billed="$billed" />
 

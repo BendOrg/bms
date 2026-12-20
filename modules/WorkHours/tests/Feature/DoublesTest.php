@@ -136,7 +136,7 @@ it('lists a pair on the doubles page, and "keep all" takes it off the list', fun
     $b = dblEntry($person, $task, 3);
     dblEntry(Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Once']), $task, 2);
 
-    $this->actingAs($bookkeeper)->get('/work-hours/periods/2027-01-01')->assertSeeText('Possible doubles: 1')
+    $this->actingAs($bookkeeper)->get('/work-hours/periods/2027-01-01')->assertSeeText('Possible doubles 1')
         ->assertSee('/work-hours/periods/2027-01-01/doubles', false);
     $this->actingAs($bookkeeper)->get('/work-hours/periods/2027-01-01/doubles')
         ->assertOk()->assertSee('Madeup Twice')->assertSee('Made-up mulching')->assertSee('Keep all')->assertDontSee('Madeup Once');
@@ -150,7 +150,7 @@ it('lists a pair on the doubles page, and "keep all" takes it off the list', fun
         ->and(AuditEntry::query()->where('subject_type', Entry::class)->where('subject_id', $a->id)->where('action', 'update')->exists())->toBeTrue();
 
     $this->actingAs($bookkeeper)->get('/work-hours/periods/2027-01-01/doubles')->assertDontSee('Madeup Twice');
-    $this->actingAs($bookkeeper)->get('/work-hours/periods/2027-01-01')->assertSeeText('Possible doubles: 0');
+    $this->actingAs($bookkeeper)->get('/work-hours/periods/2027-01-01')->assertSeeText('Possible doubles 0');
 });
 
 it('takes a pair off the list once one line is withdrawn, and lists days over the maximum', function () {
