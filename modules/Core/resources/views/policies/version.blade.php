@@ -58,7 +58,7 @@
         <x-help class="mb-4">You entered this draft, so someone else must review it.</x-help>
     @endif
 
-    <p class="mt-4 mb-3 text-sm print:hidden"><x-link data-sections-toggle>Open all</x-link></p>
+    <p class="mt-4 mb-3 print:hidden"><x-button type="button" variant="secondary" size="sm" data-sections-toggle>Open all</x-button></p>
 
     @if ($policy->kind === 'settings')
         <x-collapsible-section tone="teal" id="values" :summary="count($values).' '.Str::plural('setting', count($values))">

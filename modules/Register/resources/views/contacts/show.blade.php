@@ -32,7 +32,7 @@
         </p>
     @endcan
 
-    <p class="mt-7 mb-3 text-sm print:hidden"><x-link data-sections-toggle>Open all</x-link></p>
+    <p class="mt-7 mb-3 print:hidden"><x-button type="button" variant="secondary" size="sm" data-sections-toggle>Open all</x-button></p>
     <x-collapsible-section tone="leaf" id="details">
     <x-slot:heading>Details</x-slot:heading>
     <x-card tone="leaf">

@@ -235,9 +235,17 @@ it('strikes a withdrawn cell or row through, and leaves a current one alone', fu
         ->toBe('<tr class="line-through text-muted" data-movement="data-movement"><td>3</td></tr>');
 });
 
-it('draws a link back and a link on with their arrows', function () {
-    expect(componentsRender('<x-back-link href="/up">Overview</x-back-link>'))->toBe('<a href="/up">&larr; Overview</a>')
-        ->and(componentsRender('<x-next-link href="/on">July</x-next-link>'))->toBe('<a href="/on">July &rarr;</a>');
+it('draws a way back and a way on as buttons with their arrows (#417)', function () {
+    $back = componentsRender('<x-back-link href="/up">Overview</x-back-link>');
+    $on = componentsRender('<x-next-link href="/on">July</x-next-link>');
+
+    expect($back)->toStartWith('<a href="/up"')->toContain('inline-flex')->toContain('border-link')->toEndWith('>&larr; Overview</a>')
+        ->and($on)->toStartWith('<a href="/on"')->toContain('inline-flex')->toEndWith('>July &rarr;</a>');
+});
+
+it('puts a page heading\'s second line under it, read as one heading (#417)', function () {
+    expect(componentsRender('<x-page-heading sub="Jan 2027 – Jun 2027">Tasks this period</x-page-heading>'))
+        ->toContain('Tasks this period<span class="sr-only">:</span> <span class="block text-xl font-semibold">Jan 2027 – Jun 2027</span></h1>');
 });
 
 it('draws a fieldset with no box, its legend styled by the page', function () {

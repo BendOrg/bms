@@ -5,13 +5,13 @@
 
     <div class="print:hidden">
         <div class="flex flex-wrap items-center justify-between gap-x-6">
-            <x-page-heading>Work-hours summary: {{ $period->label() }}</x-page-heading>
+            <x-page-heading :sub="$period->label()">Work-hours summary</x-page-heading>
             <x-workhours::period-picker :periods="$periods" :period="$period" to="summary" />
         </div>
-        <p class="mb-4 flex flex-wrap items-center gap-3 text-sm">
-            <a href="{{ route('wh.periods.unapproved', $period->key(), false) }}">Hours on unapproved tasks</a>
+        <div class="mb-4 flex flex-wrap items-center gap-2">
+            <x-button variant="secondary" size="sm" :href="route('wh.periods.unapproved', $period->key(), false)">Hours on unapproved tasks</x-button>
             <x-print-button />
-        </p>
+        </div>
     </div>
 
     <x-workhours::billed-changed :billed="$billed" />

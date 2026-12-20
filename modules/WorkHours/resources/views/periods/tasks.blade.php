@@ -2,12 +2,12 @@
 @section('title', 'Tasks '.$period->label())
 @section('content')
     <div class="flex flex-wrap items-center justify-between gap-x-6">
-        <x-page-heading>Tasks this period: {{ $period->label() }}</x-page-heading>
+        <x-page-heading :sub="$period->label()">Tasks this period</x-page-heading>
         <div class="print:hidden"><x-workhours::period-picker :periods="$periods" :period="$period" to="tasks" /></div>
     </div>
-    <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
+    <div class="mb-4 flex flex-wrap items-center gap-2 print:hidden">
         <x-back-link href="{{ route('wh.periods.show', $period->key(), false) }}">Period overview</x-back-link>
-    </p>
+    </div>
     <x-help class="mb-4 max-w-3xl">Every task this period's hours were done on, under its focus group. Open a task to see its entries. This page is for staff only; the GM reports name nobody.</x-help>
 
     @forelse ($heads as $head)

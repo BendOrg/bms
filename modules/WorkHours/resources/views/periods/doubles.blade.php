@@ -5,11 +5,11 @@
         $back = route('wh.periods.doubles', $period->key(), false);
     @endphp
 
-    <x-page-heading>Possible doubles: {{ $period->label() }}</x-page-heading>
+    <x-page-heading :sub="$period->label()">Possible doubles</x-page-heading>
 
-    <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
+    <div class="mb-4 flex flex-wrap items-center gap-2 print:hidden">
         <x-back-link href="{{ route('wh.periods.show', $period->key(), false) }}">Overview</x-back-link>
-    </p>
+    </div>
 
     <x-help class="mb-4 max-w-3xl">Look at these before billing. Each group is either one person's lines for the same task and day, or one person's day with more hours than allowed. Withdraw the wrong line, or keep all of them if they are right. A group leaves this list once it has one line, or all its lines are kept.</x-help>
 

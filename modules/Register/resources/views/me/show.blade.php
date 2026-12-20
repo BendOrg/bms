@@ -6,7 +6,8 @@
 
     @php $action = $isSelf ? '' : '?person='.$person->id; @endphp
     @if (! $isSelf)
-        <x-help class="mb-4">You look after {{ $person->name }}. <a href="{{ route('register.me', [], false) }}">Back to my details</a></x-help>
+        <x-help class="mb-2">You look after {{ $person->name }}.</x-help>
+        <p class="mb-4"><x-back-link :href="route('register.me', [], false)">Back to my details</x-back-link></p>
     @endif
 
     <div class="grid items-start gap-4 md:grid-cols-2">

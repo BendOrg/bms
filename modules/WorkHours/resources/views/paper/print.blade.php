@@ -17,8 +17,8 @@
                     <x-button variant="secondary">Show</x-button>
                 </form>
             @else
-                @if ($mine !== null)<a href="{{ route('wh.paper.print', [], false) }}?person={{ $mine->id }}">My sheet</a>@endif
-                <a href="{{ route('wh.paper.print', [], false) }}">Blank sheet</a>
+                @if ($mine !== null)<x-button variant="secondary" size="sm" :href="route('wh.paper.print', [], false).'?person='.$mine->id">My sheet</x-button>@endif
+                <x-button variant="secondary" size="sm" :href="route('wh.paper.print', [], false)">Blank sheet</x-button>
             @endif
             <x-print-button />
         </div>

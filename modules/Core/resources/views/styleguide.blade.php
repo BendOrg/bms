@@ -10,6 +10,7 @@
     <section id="component-page-heading">
         <x-section-heading>page-heading, section-heading, heading, help</x-section-heading>
         <x-page-heading>A page heading</x-page-heading>
+        <x-page-heading sub="Jan 2027 – Jun 2027">A page heading with a second line</x-page-heading>
         @foreach (['orange', 'teal', 'amber', 'leaf'] as $tone)
             <x-section-heading :tone="$tone">Section heading, tone {{ $tone }}</x-section-heading>
         @endforeach

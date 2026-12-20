@@ -16,7 +16,7 @@
                 @endif
                 <div><x-button>Send the link</x-button></div>
             </form>
-            <p class="text-sm"><a href="{{ $ownPage }}">Back to my details</a></p>
+            <p><x-back-link :href="$ownPage">Back to my details</x-back-link></p>
         </div>
     </x-card>
 @endsection

@@ -15,7 +15,7 @@
                 <x-field label="Your current password" type="password" name="current_password" required autocomplete="current-password" />
                 <x-button>Turn on two-step log-in</x-button>
             </x-form-row>
-            <p class="text-sm"><a href="{{ $ownPage }}">Back to my details</a></p>
+            <p><x-back-link :href="$ownPage">Back to my details</x-back-link></p>
         </div>
     </x-card>
 @endsection

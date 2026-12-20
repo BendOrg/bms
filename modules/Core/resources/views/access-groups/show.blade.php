@@ -38,7 +38,7 @@
         </div>
     @endif
 
-    <p class="mt-4 mb-3 text-sm print:hidden"><x-link data-sections-toggle>Open all</x-link></p>
+    <p class="mt-4 mb-3 print:hidden"><x-button type="button" variant="secondary" size="sm" data-sections-toggle>Open all</x-button></p>
 
     <x-collapsible-section tone="leaf" id="members" :summary="$members->count().' '.\Illuminate\Support\Str::plural('member', $members->count())">
         <x-slot:heading id="members-heading">Members</x-slot:heading>

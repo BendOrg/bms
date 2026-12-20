@@ -9,5 +9,5 @@
         @include('core::auth.turnstile')
         <x-button class="w-full">Send me a link</x-button>
     </form>
-    <p class="mt-4 text-center text-sm"><a href="{{ route('core.login', [], false) }}">Back to log in</a></p>
+    <p class="mt-4 text-center"><x-back-link :href="route('core.login', [], false)">Back to log in</x-back-link></p>
 @endsection

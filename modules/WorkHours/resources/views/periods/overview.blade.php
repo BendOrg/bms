@@ -2,7 +2,7 @@
 @section('title', 'Work hours '.$period->label())
 @section('content')
     <div class="flex flex-wrap items-center justify-between gap-x-6">
-        <x-page-heading>Work hours: {{ $period->label() }}</x-page-heading>
+        <x-page-heading :sub="$period->label()">Work hours</x-page-heading>
         <div class="print:hidden"><x-workhours::period-picker :periods="$periods" :period="$period" to="overview" /></div>
     </div>
     <x-print-header>Period {{ $period->label() }} (@date($period->start) to @date($period->end)).</x-print-header>

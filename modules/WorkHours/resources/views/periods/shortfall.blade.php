@@ -1,13 +1,13 @@
 @extends('layouts.app')
 @section('title', 'Shortfall list '.$period->label())
 @section('content')
-    <x-page-heading>Shortfall list: {{ $period->label() }}</x-page-heading>
+    <x-page-heading :sub="$period->label()">Shortfall list</x-page-heading>
     <x-print-header>Period {{ $period->label() }} (@date($period->start) to @date($period->end)).</x-print-header>
 
-    <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
+    <div class="mb-4 flex flex-wrap items-center gap-2 print:hidden">
         <x-back-link href="{{ route('wh.periods.show', $period->key(), false) }}">Overview</x-back-link>
         <x-print-button />
-    </p>
+    </div>
 
     @include('workhours::periods._billed')
 

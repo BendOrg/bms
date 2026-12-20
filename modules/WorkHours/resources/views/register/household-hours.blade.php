@@ -7,6 +7,6 @@
         @endforeach
     @endif
     <x-slot:actions>
-        <a href="{{ route('wh.my-hours', [], false) }}" class="text-sm">Earlier periods on My hours</a>
+        <x-button variant="secondary" size="sm" :href="route('wh.my-hours', [], false)">Earlier periods on My hours</x-button>
     </x-slot:actions>
 </x-fact>

@@ -3,7 +3,7 @@
 @section('flash-except', 'doubles')
 @section('content')
     <x-page-heading>Paper sheet {{ $sheet->ref }}</x-page-heading>
-    <p class="mb-4 text-sm"><x-back-link href="{{ route('wh.paper.index', [], false) }}">All paper sheets</x-back-link></p>
+    <div class="mb-4 print:hidden"><x-back-link href="{{ route('wh.paper.index', [], false) }}">All paper sheets</x-back-link></div>
     @if ($errors->has('doubles'))
         <x-flash kind="error">
             <p class="font-semibold">This line may already be recorded:</p>

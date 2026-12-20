@@ -42,7 +42,7 @@
     @endif
 
     @if ($groups->count() > 1)
-        <p class="mb-3 text-sm print:hidden"><x-link data-sections-toggle>Open all</x-link></p>
+        <p class="mb-3 print:hidden"><x-button type="button" variant="secondary" size="sm" data-sections-toggle>Open all</x-button></p>
     @endif
     @forelse ($groups as $group)
         @php

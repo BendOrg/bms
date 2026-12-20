@@ -50,16 +50,16 @@
             @if (! $past && $occupancy->moved_out === null)
                 @if ($officerMore)
                     <x-slot:actions>
-                        <a href="{{ route('register.occupancies.move-out', $occupancy->id, false) }}" class="text-sm">Moving out</a>
+                        <x-button variant="secondary" size="sm" :href="route('register.occupancies.move-out', $occupancy->id, false)">Moving out</x-button>
                     </x-slot:actions>
                 @elseif ($ownerMore && ! $upcoming)
                     <x-slot:actions>
-                        <a href="{{ route('register.my-lots.stays.move-out', ['lot' => $lot->id, 'occupancy' => $occupancy->id], false) }}" class="text-sm">Move out</a>
+                        <x-button variant="secondary" size="sm" :href="route('register.my-lots.stays.move-out', ['lot' => $lot->id, 'occupancy' => $occupancy->id], false)">Move out</x-button>
                     </x-slot:actions>
                 @elseif (! $upcoming)
                     @can('move-out-self', $occupancy)
                         <x-slot:actions>
-                            <a href="{{ route('register.me.move-out', $occupancy->id, false) }}" class="text-sm">Move out</a>
+                            <x-button variant="secondary" size="sm" :href="route('register.me.move-out', $occupancy->id, false)">Move out</x-button>
                         </x-slot:actions>
                     @endcan
                 @endif

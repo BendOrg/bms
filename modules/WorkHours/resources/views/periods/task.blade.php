@@ -2,14 +2,14 @@
 @section('title', $task->path().' '.$period->label())
 @section('content')
     <div class="flex flex-wrap items-center justify-between gap-x-6">
-        <x-page-heading>{{ $task->path() }}: {{ $period->label() }}</x-page-heading>
+        <x-page-heading :sub="$period->label()">{{ $task->path() }}</x-page-heading>
         <div class="print:hidden"><x-workhours::period-picker :periods="$periods" :period="$period" to="task" :task="$task->id" /></div>
     </div>
 
-    <p class="mb-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
+    <div class="mb-4 flex flex-wrap items-center gap-2 print:hidden">
         <x-back-link href="{{ route('wh.periods.tasks', $period->key(), false) }}">Tasks this period</x-back-link>
         <x-back-link href="{{ route('wh.periods.unapproved', $period->key(), false) }}">Hours on unapproved tasks</x-back-link>
-    </p>
+    </div>
     <x-help class="mb-4 max-w-3xl">The entries on this task that count in this period, and the withdrawn ones struck through. This page is for staff only; the GM reports name nobody.</x-help>
 
     @if ($isBilled)

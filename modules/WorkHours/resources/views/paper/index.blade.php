@@ -4,7 +4,7 @@
     <x-page-heading>Paper sheets</x-page-heading>
 
     <x-help class="mb-4 max-w-3xl">For neighbours who do not use the web. Print a sheet for them, log it when it is handed in, enter its lines, then check that they add up to the total written on it. The lines can be dated as far back as was open on the day the sheet was handed in.</x-help>
-    <p class="mb-4 text-sm"><a href="{{ route('wh.paper.print', [], false) }}">Print a sheet</a></p>
+    <p class="mb-4"><x-button variant="secondary" size="sm" :href="route('wh.paper.print', [], false)">Print a sheet</x-button></p>
 
     <x-section-heading id="sheets-heading">Sheets</x-section-heading>
     <div class="mb-3 flex flex-wrap gap-2">

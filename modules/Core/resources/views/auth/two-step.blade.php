@@ -13,12 +13,12 @@
         @endif
         <x-button class="w-full">Log in</x-button>
     </form>
-    <p class="mt-4 text-center text-sm">
+    <p class="mt-4 flex flex-wrap justify-center gap-2">
         @if ($recovery)
-            <a href="{{ route('core.login.two-step', [], false) }}">Use the code from your app instead</a>
+            <x-button variant="secondary" size="sm" :href="route('core.login.two-step', [], false)">Use the code from your app instead</x-button>
         @else
-            <a href="{{ route('core.login.two-step', [], false) }}?recovery=1">Use a recovery code instead</a>
+            <x-button variant="secondary" size="sm" :href="route('core.login.two-step', [], false).'?recovery=1'">Use a recovery code instead</x-button>
         @endif
+        <x-back-link :href="route('core.login', [], false)">Back to log in</x-back-link>
     </p>
-    <p class="mt-2 text-center text-sm"><a href="{{ route('core.login', [], false) }}">Back to log in</a></p>
 @endsection
