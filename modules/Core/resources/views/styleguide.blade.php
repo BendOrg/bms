@@ -74,6 +74,7 @@
             <x-stat label="Stat, size md" tone="amber" size="md">42.5</x-stat>
             <x-stat label="Stat, tone leaf" tone="leaf" size="md">7</x-stat>
         </div>
+        <x-pie-chart class="mb-4" label="Pie chart, four parts" unit=" h" :slices="\App\View\PieChart::slices([['label' => 'Land', 'value' => 72.75], ['label' => 'Social', 'value' => 37.5], ['label' => 'Built Environment', 'value' => 21.5], ['label' => 'Coordination Committee', 'value' => 89.75]])" />
         <div class="mb-4 flex flex-wrap gap-3">
             <x-tile label="Tile, cycling tone">12</x-tile>
             <x-tile label="Tile, cycling tone">34</x-tile>

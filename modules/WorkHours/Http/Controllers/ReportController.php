@@ -3,6 +3,7 @@
 namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\View\PieChart;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -67,7 +68,11 @@ class ReportController extends Controller
             'billed' => $billed->figures($period, fn (): array => $calculator->shortfall($overview)),
             'lotsShort' => count(array_filter($overview->lots, fn ($line) => $line->short > 0)),
             'groups' => $groups = HoursByGroup::for($period),
-            'groupBlocks' => HoursByGroup::blocks($groups),
+            'groupBlocks' => $blocks = HoursByGroup::blocks($groups),
+            'groupPie' => PieChart::slices(array_map(
+                fn (array $block): array => ['label' => $block['head']['group'], 'value' => $block['head']['total']->toFloat()],
+                $blocks,
+            )),
         ]);
     }
 }

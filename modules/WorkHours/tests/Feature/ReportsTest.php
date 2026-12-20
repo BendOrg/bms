@@ -133,7 +133,8 @@ it('shows a summary that matches the overview totals, with hours per group', fun
 
     $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')
         ->assertOk()
-        ->assertSeeInOrder(['Hours owed', '20', 'Hours done', '6', 'Hours short', '14', 'Lots short', '1', 'To invoice', '$350.00'])
+        ->assertSeeInOrder(['Hours owed', '20', 'Hours done', '6', 'Hours short', '14', 'Lots short', '1'])
+        ->assertDontSee('To invoice')
         ->assertSeeInOrder(['Hours done by group', 'Gardens', '6'])
         ->assertSee('Settings in force')
         ->assertSee('Dollars per hour not worked')
@@ -241,4 +242,19 @@ it('lets each big figure shrink to fit its card (#415)', function () {
     $html = $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')->assertOk()->getContent();
 
     expect($html)->toContain('@container')->toContain('cqi');
+});
+
+it('shows a pie of the hours by focus group, each with its name, hours and share (#415)', function () {
+    $land = Group::factory()->create(['name' => 'Land', 'kind' => 'focus_group']);
+    $zone = Group::factory()->create(['name' => 'Conservation Zone', 'kind' => 'team', 'parent_id' => $land->id]);
+    $gardens = Group::factory()->create(['name' => 'Gardens', 'kind' => 'focus_group']);
+    $ann = rpPerson('Annabel', 'Zzquux');
+    rpHours(Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $zone->id])->id]), $ann, 6);
+    rpHours(Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $gardens->id])->id]), $ann, 2);
+
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')->assertOk()
+        ->assertSee('aria-label="Hours done by focus group"', false)
+        // The pie counts a focus group with its teams; the teams have no slice of their own.
+        ->assertSeeInOrder(['<svg', '<title>Land: 6 h (75%)</title>', '<title>Gardens: 2 h (25%)</title>', '</svg>'], false)
+        ->assertSeeInOrder(['Land', '6 h', '75%', 'Gardens', '2 h', '25%']);
 });

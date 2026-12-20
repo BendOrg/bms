@@ -13,13 +13,12 @@
 
     <x-workhours::billed-changed :billed="$billed" />
 
-    <div class="mb-8 grid gap-4 sm:grid-cols-2 {{ $billingOn ? 'lg:grid-cols-5' : 'lg:grid-cols-3' }} print:grid-cols-3">
+    <div class="mb-8 grid gap-4 sm:grid-cols-2 {{ $billingOn ? 'lg:grid-cols-4 print:grid-cols-4' : 'lg:grid-cols-3 print:grid-cols-3' }}">
         <x-stat tone="teal" label="Hours owed">@hours($totals['owed'])</x-stat>
         <x-stat tone="leaf" label="Hours done">@hours($totals['done'])</x-stat>
         <x-stat tone="amber" label="Hours short">@hours($totals['short'])</x-stat>
         @if ($billingOn)
             <x-stat tone="amber" label="Lots short">{{ $lotsShort }}</x-stat>
-            <x-stat tone="orange" label="To invoice">@money($totals['amount'])</x-stat>
         @endif
     </div>
 
@@ -29,6 +28,7 @@
     @else
         {{-- On screen each focus group, and the committee, is a header with its total, its teams folded beneath it;
              the printed copy keeps the full table (#415). A team belongs to the group header above it. --}}
+        <x-pie-chart class="mb-6" :slices="$groupPie" label="Hours done by focus group" unit=" h" />
         <div class="flex max-w-2xl flex-col gap-2 print:hidden">
             @foreach ($groupBlocks as $block)
                 @if ($block['teams'] === [])
