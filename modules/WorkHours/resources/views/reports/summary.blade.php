@@ -56,11 +56,8 @@
                         <table class="w-full text-sm">
                             <caption class="sr-only">Hours of {{ $block['head']['group'] }} and its teams</caption>
                             <tbody>
-                                @if ($block['head']['own']->toFloat() > 0)
-                                    <tr><td class="py-1 text-muted">On the group itself</td><td class="py-1 text-right tabular-nums">@wholeHours($block['head']['own'])</td></tr>
-                                @endif
-                                @foreach ($block['teams'] as $team)
-                                    <tr><td class="py-1">{{ $team['name'] }}</td><td class="py-1 text-right tabular-nums">@wholeHours($team['total'])</td></tr>
+                                @foreach ($block['parts'] as $part)
+                                    <tr><td @class(['py-1', 'text-muted' => $part['own']])>{{ $part['name'] }}</td><td class="py-1 text-right tabular-nums">@wholeHours($part['hours'])</td></tr>
                                 @endforeach
                             </tbody>
                         </table>

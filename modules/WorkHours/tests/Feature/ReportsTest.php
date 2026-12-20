@@ -229,7 +229,8 @@ it('shows each focus group as a header with its total and folds its teams into a
 
     // On screen: Land's card has its total in the summary, and its own hours and its team inside the fold,
     // in whole hours: 6.5 is 7, 2.5 is 3.
-    expect($html)->toMatch('/<details[^>]*>\s*<summary[^>]*>.*?Land.*?7 h.*?<\/summary>.*?On the group itself.*?3.*?Conservation Zone.*?4.*?<\/details>/s')
+    // The breakdown goes most hours first, so the team (4) comes before the group's own hours (3).
+    expect($html)->toMatch('/<details[^>]*>\s*<summary[^>]*>.*?Land.*?7 h.*?<\/summary>.*?Conservation Zone.*?4.*?On the group itself.*?3.*?<\/details>/s')
         // A group with no teams has nothing to roll down: it is a header line with its total.
         ->and($html)->toMatch('/<div class="flex items-baseline[^"]*">\s*<span[^>]*>Gardens<\/span>\s*<span[^>]*>6 h<\/span>/');
     preg_match_all('/<details.*?<\/details>/s', $html, $folds);
@@ -286,4 +287,19 @@ it('switches between periods from a picker that opens the chosen period\'s summa
         ->assertRedirect('/work-hours/periods/2026-07-01/summary');
     $this->actingAs(rpUser('admin-team'))->get('/work-hours/reports?period=2026-07-02')->assertNotFound();
     $this->actingAs(rpUser('residents'))->get('/work-hours/reports?period=2026-07-01')->assertForbidden();
+});
+
+it('sorts the breakdown inside a focus group card by hours, most first (#415)', function () {
+    $built = Group::factory()->create(['name' => 'Built', 'kind' => 'focus_group']);
+    $ann = rpPerson('Annabel', 'Zzquux');
+    foreach (['Building' => 5, 'Care of Grounds' => 14, 'Fire' => 1.5] as $name => $hours) {
+        $team = Group::factory()->create(['name' => $name, 'kind' => 'team', 'parent_id' => $built->id]);
+        rpHours(Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $team->id])->id]), $ann, $hours);
+    }
+    rpHours(Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $built->id])->id]), $ann, 9);
+
+    $html = $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')->assertOk()->getContent();
+
+    preg_match('/<details class="group\/fold.*?<\/details>/s', $html, $card);
+    expect($card[0])->toMatch('/Care of Grounds.*?14.*?On the group itself.*?9.*?Building.*?5.*?Fire.*?2/s');
 });
