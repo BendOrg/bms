@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Tests scripts/import-old-bms.sh without Sail and without a server: the refusals (no arguments,
 # staging, an unknown target, production without BMS_PRODUCTION_SSH, a folder missing a file, a CSV
-# folder inside the local import folder, a server that is not production), the local run in a made-up
+# folder inside the local import folder or inside the repository where git does not ignore it, a server
+# that is not production), the local run in a made-up
 # repository with a stand-in for Sail, and the production run against a stand-in for ssh. The stand-ins
-# record what they were asked to do, so we can see that the server folder is removed whatever happens.
+# record what they were asked to do, so we can see that the server folder is removed whatever happens,
+# a second Ctrl-C during the clean-up included.
 # Never touches this repository's storage or database.
 # CI runs it in the test job.
 # Usage: bash scripts/test-import-old-bms.sh
@@ -11,9 +13,14 @@ set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 script="$here/import-old-bms.sh"
-fixture=$(cd "$here/../tests/Support/OldBms" && pwd)
+tracked_fixture=$(cd "$here/../tests/Support/OldBms" && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+# The made-up CSVs, copied out of the repository: the script refuses a folder inside it that git does
+# not ignore, and tests/Support/OldBms is tracked.
+mkdir "$tmp/csv"
+cp "$tracked_fixture"/*.csv "$tmp/csv/"
+fixture="$tmp/csv"
 
 # A stand-in for ssh: each call is one line in a log, starting with "-n" when it was given. Like the
 # real ssh it reads its stdin unless given -n (into a file, so the copies can be compared). It answers
@@ -34,6 +41,13 @@ if [ "$flag" != "-n" ]; then
   cat >>"$FAKE_LOG/stdin"
 fi
 case "$*" in
+  *"rm -rf"*)
+    # A second Ctrl-C while the clean-up runs: the signal reaches the script, not this stand-in.
+    if [ -n "${FAKE_INT_ON_RM:-}" ]; then
+      kill -INT "$PPID"
+      sleep 0.3
+    fi
+    ;;
   *PHP_MAJOR_VERSION*) echo "${FAKE_PHP_VERSION:-8.3}" ;;
   *APP_ENV*) echo "  export APP_ENV = \"${FAKE_APP_ENV-production}\"  # set by hand" ;;
   *bms:import*--check*) echo "check output"; exit "${FAKE_CHECK_RC:-0}" ;;
@@ -125,10 +139,30 @@ run "" local "$fixture" --as admin@example.test
 expect "a local run refuses --as (rc=$rc)" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
 expect "a local run says where its admin comes from" "$(has "$out" 'IMPORT_ADMIN_EMAIL from .env')"
 
+BMS_PRODUCTION_SSH=import-test-host run $'y\n' production "$tracked_fixture" --as admin@example.test --access-group residents
+expect "a CSV folder tracked in the repository exits 1 (rc=$rc)" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
+expect "a CSV folder tracked in the repository is explained" "$(has "$out" 'is inside the repository, and git does not ignore people.csv there')"
+expect "a CSV folder tracked in the repository never reaches the server" "$([ ! -s "$tmp/ssh.log" ] && echo 0 || echo 1)"
+
 # Local runs, in the made-up repository.
 under_test="$repo/scripts/import-old-bms.sh"
 import_dir="$repo/storage/app/private/import"
 printf 'APP_NAME=BMS\nIMPORT_ADMIN_EMAIL=old@example.test\n  export IMPORT_ADMIN_EMAIL = admin@example.test   # the admin for local runs\n' >"$repo/.env"
+
+# A CSV folder inside the repository is taken only when git ignores its files. The made-up repository
+# becomes a git repository for these two runs, and stops being one after.
+git init -q "$repo"
+printf '/ignored/\n' >"$repo/.gitignore"
+mkdir -p "$repo/csv" "$repo/ignored/csv"
+cp "$fixture"/*.csv "$repo/csv/"
+cp "$fixture"/*.csv "$repo/ignored/csv/"
+run $'n\n' local "$repo/csv" --access-group residents
+expect "a CSV folder in the repository that git does not ignore exits 1 (rc=$rc)" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
+expect "a CSV folder in the repository that git does not ignore is explained" "$(has "$out" 'is inside the repository, and git does not ignore people.csv there')"
+expect "a CSV folder in the repository that git does not ignore runs nothing" "$([ ! -s "$tmp/sail.log" ] && echo 0 || echo 1)"
+run $'n\n' local "$repo/ignored/csv" --access-group residents
+expect "a CSV folder that git ignores is taken (rc=$rc)" "$([ "$rc" -eq 0 ] && grep -q 'bms:import' "$tmp/sail.log" && echo 0 || echo 1)"
+rm -rf "$repo/.git" "$repo/.gitignore" "$repo/csv" "$repo/ignored"
 
 # A CSV folder inside the import folder would be emptied before it is copied: refused, nothing removed.
 mkdir -p "$import_dir/batch"
@@ -253,6 +287,14 @@ expect "a clean run writes with the same options" "$(has "$(cat "$tmp/ssh.log")"
 expect "a clean run gives the answers to the questions, not to ssh" "$(only_copies_read_stdin)"
 expect "a clean run says it finished" "$(has "$out" 'The import on production finished.')"
 expect "a clean run removes the folder last" "$(removed "$made")"
+expect "a clean run says it removes the files" "$(has "$out" 'Removing the CSV files from the server ...')"
+
+# A second Ctrl-C while the folder is being removed: the clean-up carries on and says so.
+FAKE_INT_ON_RM=1 run $'y\n' production "$fixture" --as admin@example.test --access-group residents
+made=$(folder_of)
+expect "a Ctrl-C during the clean-up does not stop it (rc=$rc)" "$([ "$rc" -eq 0 ] && echo 0 || echo 1)"
+expect "a Ctrl-C during the clean-up still removes the folder" "$(removed "$made")"
+expect "a Ctrl-C during the clean-up still reports it" "$(has "$out" 'Removed the CSV files from the server.')"
 
 if [ "$failures" -ne 0 ]; then
   echo "$out"

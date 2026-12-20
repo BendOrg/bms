@@ -13,7 +13,8 @@
 # storage/ and removes it again whatever happens. It needs BMS_PRODUCTION_SSH (the SSH
 # target); BMS_PRODUCTION_PHP (default /usr/local/bin/php) and BMS_PRODUCTION_ROOT (default
 # ~/bms-production.bend.org.au) override the server's PHP and app root. Staging holds made-up data
-# only, so the import never runs there.
+# only, so the import never runs there. Both refuse a CSV folder inside the repository unless git
+# ignores its files, so real personal data cannot slip into a commit.
 set -euo pipefail
 
 FILES=(people lots lot_owners households occupants work_categories work_periods work_entries)
@@ -99,6 +100,31 @@ for name in "${FILES[@]}"; do
 done
 [ "$missing" -eq 0 ] || fail "The import needs all eight CSV files: ${FILES[*]/%/.csv}."
 
+repo=$(cd "$(dirname "$0")/.." && pwd -P)
+
+# A local run empties storage/app/private/import/ before it copies, so the CSV folder must not be
+# that folder or inside it: the files would be deleted before they were copied.
+if [ "$target" = local ]; then
+  storage="$repo/storage/app/private/import"
+  if [ -d "$storage" ]; then
+    storage=$(cd "$storage" && pwd -P)
+  fi
+  case "$folder/" in
+    "$storage"/*) fail "The CSV folder $folder is in storage/app/private/import/, which a local run empties before it copies the files there. Keep the CSV files in a folder outside the repository and give that folder." ;;
+  esac
+fi
+
+# The CSVs hold real personal data, so they must never end up in a commit: a folder inside the
+# repository is refused unless git ignores every one of the eight files (and none is tracked).
+case "$folder/" in
+  "$repo"/*)
+    for name in "${FILES[@]}"; do
+      git -C "$repo" check-ignore -q -- "$folder/$name.csv" 2>/dev/null \
+        || fail "The CSV folder $folder is inside the repository, and git does not ignore $name.csv there, so the files could be committed. Keep the CSV files in a folder outside the repository and give that folder."
+    done
+    ;;
+esac
+
 if [ "$target" = production ] && [ -z "${BMS_PRODUCTION_SSH:-}" ]; then
   fail "BMS_PRODUCTION_SSH is not set. Set it to the SSH target of the production host (user@host, or a Host from ~/.ssh/config)."
 fi
@@ -135,19 +161,8 @@ ask_write() {
 }
 
 run_local() {
-  local repo admin storage
-  repo=$(cd "$(dirname "$0")/.." && pwd -P)
+  local admin
   cd "$repo"
-
-  # A local run empties storage/app/private/import/ before it copies, so the CSV folder must not be
-  # that folder or inside it: the files would be deleted before they were copied.
-  storage="$repo/storage/app/private/import"
-  if [ -d "$storage" ]; then
-    storage=$(cd "$storage" && pwd -P)
-  fi
-  case "$folder/" in
-    "$storage"/*) fail "The CSV folder $folder is in storage/app/private/import/, which a local run empties before it copies the files there. Keep the CSV files in a folder outside the repository and give that folder." ;;
-  esac
 
   [ -x ./vendor/bin/sail ] || fail "There is no ./vendor/bin/sail in $repo."
   [ -f .env ] || fail "There is no .env in $repo."
@@ -190,7 +205,10 @@ remote_folder=""
 remote_root=""
 
 remove_remote_folder() {
+  # Another Ctrl-C must not cut the clean-up short and leave personal data on the server unremarked.
+  trap '' INT TERM HUP
   if [ -n "$remote_folder" ]; then
+    echo "Removing the CSV files from the server ..."
     if ssh -n "$BMS_PRODUCTION_SSH" "cd $remote_root && rm -rf -- $(printf '%q' "$remote_folder")"; then
       echo "Removed the CSV files from the server."
     else
