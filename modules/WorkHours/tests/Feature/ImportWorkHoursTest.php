@@ -132,6 +132,38 @@ it('refuses a top-level category whose name a team under the committee already h
     expect(iwhCheck()->problems())->toContain('work_categories.csv category 5 "Meetings" would be a focus group under the Coordination Committee, but a team there already has that name. Rename one of them first.');
 });
 
+it('reuses a focus group whose name differs only in accents, as the database compares names', function () {
+    iwhRules();
+    $meetings = GroupsFixture::focusGroup('Méetings');
+
+    [, $report] = iwhWrite();
+
+    expect(Group::query()->whereNull('withdrawn_at')->where('parent_id', $meetings->parent_id)->where('kind', 'focus_group')->pluck('name')->all())
+        ->toContain('Méetings')->not->toContain('Meetings')
+        ->and(iwhTask($meetings, 'General', 'General'))->toBeInstanceOf(Task::class);
+    expect($report->counts())->toMatchArray(['groups' => 3]);
+});
+
+it('refuses a top-level category whose name differs only in accents from a team under the committee', function () {
+    iwhRules();
+    GroupsFixture::team('Méetings', GroupsFixture::committee());
+
+    expect(iwhCheck()->problems())->toContain('work_categories.csv category 5 "Meetings" would be a focus group under the Coordination Committee, but a team there already has that name. Rename one of them first.');
+});
+
+it('places two categories whose names differ only in accents under one group', function () {
+    iwhRules();
+    [, $report] = iwhWrite(['work_categories' => function (array $rows) {
+        $rows[] = ['id' => '6', 'parent_id' => null, 'title' => 'Méetings', 'description' => null];
+
+        return $rows;
+    }]);
+
+    $committee = Group::query()->where('kind', 'committee')->sole();
+    expect(Group::query()->whereNull('withdrawn_at')->where('parent_id', $committee->id)->where('kind', 'focus_group')->count())->toBe(3);
+    expect($report->counts())->toMatchArray(['groups' => 5]);
+});
+
 it('imports entries with worker, credit, task, entered-by and cut notes', function () {
     iwhRules();
     [$run, $report, $check] = iwhWrite([
@@ -223,6 +255,16 @@ it('marks the two closed half-years billed and leaves July to December 2026 open
         ->and($report->counts())->toMatchArray(['periods marked billed' => 2]);
     Mail::assertNothingOutgoing();
     Queue::assertNothingPushed();
+});
+
+it('lists on the check each period it will mark billed', function () {
+    iwhRules();
+    $warnings = iwhCheck()->warnings();
+
+    expect(array_values(array_filter($warnings, fn (string $w) => str_contains($w, 'marked billed'))))->toBe([
+        'The period Jul 2016 – Dec 2016 will be marked billed, as the old periods in it are closed.',
+        'The period Jan 2017 – Jun 2017 will be marked billed, as the old periods in it are closed.',
+    ]);
 });
 
 it('warns of an old period that is not one new period and of hours that differ from the policy', function () {

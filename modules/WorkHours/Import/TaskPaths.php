@@ -98,11 +98,13 @@ final class TaskPaths
         return $groups->current()->first(fn (Group $group): bool => $group->isCommittee());
     }
 
-    /** The current group of that name under the parent, or a new one of the kind. */
+    /**
+     * The current group of that name under the parent, or a new one of the kind. The name is compared as the
+     * groups tree compares it (Groups::childNamed), so a name the tree would refuse is found, never added.
+     */
     private function child(string $kind, string $name, Group $parent): Group
     {
-        $found = $this->groups->current()->first(fn (Group $group): bool => (int) $group->parent_id === $parent->id
-            && mb_strtolower(trim($group->name)) === mb_strtolower(trim($name)));
+        $found = $this->groups->childNamed($parent->id, $name);
         if ($found !== null) {
             return $found;
         }

@@ -176,8 +176,12 @@ class WorkHoursImporter implements OldBmsImporter
             return;
         }
 
-        $teamThere = fn (string $name): bool => $this->groups->current()->contains(fn (Group $group): bool => (int) $group->parent_id === $committee->id
-            && $group->kind !== 'focus_group' && mb_strtolower(trim($group->name)) === mb_strtolower(trim($name)));
+        // Compared as the write finds and adds groups (Groups::childNamed): by the database, case and accents ignored.
+        $teamThere = function (string $name) use ($committee): bool {
+            $found = $this->groups->childNamed($committee->id, $name);
+
+            return $found !== null && $found->kind !== 'focus_group';
+        };
 
         foreach ($data->rows('work_categories') as $row) {
             if (trim((string) $row['parent_id']) === '' && $teamThere($placement->nodeFor((int) $row['id'])->focusGroup)) {
@@ -347,6 +351,8 @@ class WorkHoursImporter implements OldBmsImporter
     private function checkPeriods(array $old, ImportReport $report): void
     {
         foreach ($this->toMark($old, $report) as $period) {
+            // Said for each period, so an import run later than meant cannot bill one nobody expected.
+            $report->warning("The period {$period->label()} will be marked billed, as the old periods in it are closed.");
             if (CarbonImmutable::now()->startOfDay() <= $period->end) {
                 $report->problem("The period {$period->label()} has not ended yet, but the old periods in it are all closed. It cannot be marked billed before it ends: reopen the old period, or import after it ends.");
             }
