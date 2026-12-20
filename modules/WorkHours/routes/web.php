@@ -29,6 +29,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/work-hours/tasks', [TaskListController::class, 'index'])->name('wh.tasks.index');
     Route::post('/work-hours/projects', [ProjectController::class, 'store'])->name('wh.projects.store');
     Route::post('/work-hours/projects/{project}/complete', [ProjectController::class, 'complete'])->name('wh.projects.complete');
+    Route::post('/work-hours/projects/{project}/rename', [ProjectController::class, 'rename'])->name('wh.projects.rename');
     Route::post('/work-hours/projects/{project}/tasks', [TaskListController::class, 'store'])->name('wh.projects.tasks.store');
     Route::post('/work-hours/tasks/{task}/approve', [TaskListController::class, 'approve'])->name('wh.tasks.approve');
     Route::post('/work-hours/tasks/{task}/decline', [TaskListController::class, 'decline'])->name('wh.tasks.decline');

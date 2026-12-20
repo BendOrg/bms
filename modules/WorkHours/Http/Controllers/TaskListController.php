@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Modules\Groups\Api\Groups;
 use Modules\Groups\Models\Group;
+use Modules\WorkHours\Groups\GroupPages;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Tasks\AddTask;
@@ -59,7 +60,7 @@ class TaskListController extends Controller
 
         $task = $addTask->handle($request->user(), $project, $data['name'], $data['scope'] ?? null);
 
-        return redirect()->to(route('wh.tasks.index')."#project-{$project->id}")->with('status', $task->approved_at !== null
+        return redirect()->to(GroupPages::wayBack($request, $project->group_id, "project-{$project->id}", "project-{$project->id}"))->with('status', $task->approved_at !== null
             ? "The task \"{$task->name}\" is on the list."
             : "The task \"{$task->name}\" is on the list. The group's convenors have been told about it.");
     }

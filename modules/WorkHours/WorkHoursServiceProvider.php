@@ -22,6 +22,7 @@ use Modules\Register\Api\MoveInChecks;
 use Modules\WorkHours\Access\WorkHoursAbilities;
 use Modules\WorkHours\Console\MintPeriods;
 use Modules\WorkHours\Entries\RecordingWindow;
+use Modules\WorkHours\Groups\GroupPages;
 use Modules\WorkHours\Import\WorkHoursImporter;
 use Modules\WorkHours\Obligations\NoPeriodBefore;
 use Modules\WorkHours\Obligations\PeriodCalendar;
@@ -148,6 +149,8 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
     {
         // Work hours' parts of the register's pages, its check before a move-in, and before a group is withdrawn.
         RegisterPages::register($this->app->make(PageSlots::class), $this->app->make(MoveInChecks::class), $this->app->make(GroupWithdrawalChecks::class));
+        // A group's open projects on the group's own page (#417).
+        GroupPages::register($this->app->make(PageSlots::class));
         // Its tiles, the viewer's hours and the jobs waiting for their roles on the home page (#396).
         $this->app->make(HomeLines::class)->register($this->app->make(PageSlots::class));
         // What a task row may offer is worked out here, not in the view (#220).
