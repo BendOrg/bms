@@ -18,7 +18,7 @@ class PeopleImporter implements OldBmsImporter
         $first = [];
         foreach ($data->rows('people') as $row) {
             $this->warnIfGroup($row, $report);
-            if (! $this->isActivePerson($row)) {
+            if (! self::isActivePerson($row)) {
                 continue;
             }
             $email = $this->email($row);
@@ -43,9 +43,12 @@ class PeopleImporter implements OldBmsImporter
 
         $run->inBatches($rows, function (array $row) use ($report, $run) {
             $email = $this->email($row);
-            // A group user is always a new organisation: it never takes over a person's contact.
+            // A group user is always a new organisation: it never takes over a person's contact. A person
+            // never takes over an organisation's contact either, such as one made from a group user earlier
+            // in this run with the same email: an organisation cannot have a log-in.
             $existing = ($email === null || $this->isGroup($row)) ? null : Contact::query()
                 ->whereNull('withdrawn_at')
+                ->whereRaw("TRIM(COALESCE(organisation_name, '')) = ''")
                 ->whereRaw('LOWER(TRIM(email)) = ?', [$email])
                 ->orderBy('id')
                 ->first();
@@ -86,14 +89,17 @@ class PeopleImporter implements OldBmsImporter
      */
     public static function mayLogIn(array $row): bool
     {
-        return $row['is_active'] === '1' && $row['is_deleted'] !== '1' && $row['is_group'] !== '1'
-            && trim((string) $row['email']) !== '';
+        return self::isActivePerson($row) && trim((string) $row['email']) !== '';
     }
 
-    /** @param array<string, ?string> $row */
-    private function isActivePerson(array $row): bool
+    /**
+     * Active, not deleted and not a group user: the people whose emails must not clash.
+     *
+     * @param  array<string, ?string>  $row
+     */
+    private static function isActivePerson(array $row): bool
     {
-        return $row['is_active'] === '1' && $row['is_deleted'] !== '1' && ! $this->isGroup($row);
+        return $row['is_active'] === '1' && $row['is_deleted'] !== '1' && $row['is_group'] !== '1';
     }
 
     /** @param array<string, ?string> $row */

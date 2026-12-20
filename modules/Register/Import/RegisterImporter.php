@@ -47,7 +47,9 @@ class RegisterImporter implements OldBmsImporter
         }
 
         // people.csv is PeopleImporter's to report on; its ids are checked here only when it can be read.
-        $people = $data->require('people', ['id'], new ImportReport) ? $this->ids($data->rows('people')) : null;
+        $peopleSound = $data->require('people', ['id', 'is_group'], new ImportReport);
+        $people = $peopleSound ? $this->ids($data->rows('people')) : null;
+        $groupUsers = $peopleSound ? $this->ids(array_filter($data->rows('people'), fn (array $row) => $row['is_group'] === '1')) : [];
         $lots = $this->ids($data->rows('lots'));
         $households = $this->ids($data->rows('households'));
         $lotNumbers = [];
@@ -59,22 +61,22 @@ class RegisterImporter implements OldBmsImporter
 
         $today = BendDate::todayString();
         $currentOwners = [];
+        $openOwners = [];
         foreach ($data->rows('lot_owners') as $row) {
             $what = "lot_owners.csv owner {$row['id']}";
-            if (! isset($lots[$row['lot_id']])) {
-                $report->problem("{$what} names lot {$row['lot_id']}, which is not in lots.csv.");
-            }
+            $this->checkReference($what, $row['lot_id'], 'lot', $lots, 'lots.csv', $report);
             $this->checkUser($what, $row, $people, $report);
             if ($this->checkDates($what, $row, $report) && $this->wasOn($row, $today)) {
                 $currentOwners[$row['lot_id']] = ($currentOwners[$row['lot_id']] ?? 0) + 1;
+                if (trim((string) $row['d_end']) === '') {
+                    $openOwners[$row['lot_id']] = true;
+                }
             }
         }
 
         foreach ($data->rows('households') as $row) {
             $what = "households.csv household {$row['streetnumber']} (id {$row['id']})";
-            if (! isset($lots[$row['lot_id']])) {
-                $report->problem("{$what} names lot {$row['lot_id']}, which is not in lots.csv.");
-            }
+            $this->checkReference($what, $row['lot_id'], 'lot', $lots, 'lots.csv', $report);
             $label = trim((string) $row['streetnumber']);
             if ($label === '') {
                 $report->problem("households.csv household {$row['id']} has no street number.");
@@ -89,17 +91,22 @@ class RegisterImporter implements OldBmsImporter
 
         foreach ($data->rows('occupants') as $row) {
             $what = "occupants.csv occupant {$row['id']}";
-            if (! isset($households[$row['household_id']])) {
-                $report->problem("{$what} names household {$row['household_id']}, which is not in households.csv.");
-            }
+            $this->checkReference($what, $row['household_id'], 'household', $households, 'households.csv', $report);
             $this->checkUser($what, $row, $people, $report);
             $this->checkDates($what, $row, $report);
+            if (isset($groupUsers[(string) $row['user_id']])) {
+                $report->warning("{$what} is group user {$row['user_id']}: an organisation will be recorded as living in a household.");
+            }
         }
 
         foreach ($data->rows('lots') as $row) {
             $count = $currentOwners[$row['id']] ?? 0;
             if ($count > 1) {
                 $report->warning("lots.csv lot {$row['lot_number']} (id {$row['id']}) has {$count} current owners: the longest-standing (the lowest id on a tie) will receive the invoices.");
+            }
+            // Only an ownership without an end receives the invoices when it is saved (LotOwner's saving hook).
+            if ($count > 0 && ! isset($openOwners[$row['id']])) {
+                $report->warning("lots.csv lot {$row['lot_number']} (id {$row['id']}) has current owners, but every ownership has an end date: nobody will receive its invoices until one is ticked by hand.");
             }
         }
     }
@@ -171,7 +178,8 @@ class RegisterImporter implements OldBmsImporter
     /**
      * A log-in for each person who may have one and owns or lives on a lot today: no password and no
      * invitation, so they choose a password through "Forgot your password?". An existing log-in, such as
-     * the system admin's, is never changed, and nobody joins the access group twice.
+     * the system admin's, is never changed, and nobody joins the access group twice. The person running
+     * the import is left alone altogether: nobody changes their own log-in or group memberships (rule 8).
      */
     private function giveLogIns(OldBmsData $data, ImportReport $report, ImportRun $run): void
     {
@@ -185,6 +193,10 @@ class RegisterImporter implements OldBmsImporter
 
         $today = BendDate::todayString();
         $run->inBatches(array_values($contacts), function (Contact $contact) use ($report, $run, $today) {
+            // An organisation never has a log-in; PeopleImporter never gives a person an organisation's contact.
+            if ($contact->is($run->by) || $contact->isOrganisation()) {
+                return;
+            }
             $owns = LotOwner::query()->current()->where('contact_id', $contact->id)->owningOn($today)->exists();
             $lives = Occupancy::query()->current()->where('contact_id', $contact->id)->livingOn($today)->exists();
             if (! $owns && ! $lives) {
@@ -217,13 +229,26 @@ class RegisterImporter implements OldBmsImporter
 
         $note = trim((string) $row['notes']);
         $notes = trim((string) $contact->notes);
-        if ($note !== '' && ! str_contains($notes, $note)) {
+        if ($note !== '' && ! $this->hasLines($notes, $note)) {
             $contact->notes = $notes === '' ? $note : $notes."\n".$note;
         }
 
         if ($contact->isDirty()) {
             $contact->save();
         }
+    }
+
+    /** Whether every line of $note is already a whole line of $notes. */
+    private function hasLines(string $notes, string $note): bool
+    {
+        $lines = array_map('trim', preg_split('/\R/u', $notes) ?: []);
+        foreach (preg_split('/\R/u', $note) ?: [] as $line) {
+            if (! in_array(trim($line), $lines, true)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** @param array<string, ?string> $row */
@@ -245,8 +270,12 @@ class RegisterImporter implements OldBmsImporter
         $entitlement = trim((string) $row['unit_entitlement']);
         if ($entitlement === '') {
             $report->problem("{$what} has no unit entitlement.");
-        } elseif (! is_numeric($entitlement) || (float) $entitlement < 0 || (float) $entitlement >= 1000000) {
+        } elseif (! is_numeric($entitlement)) {
             $report->problem("{$what} has a unit entitlement that is not a number: {$entitlement}.");
+        } elseif ((float) $entitlement < 0) {
+            $report->problem("{$what} has a negative unit entitlement: {$entitlement}.");
+        } elseif ((float) $entitlement >= 1000000) {
+            $report->problem("{$what} has a unit entitlement too large to keep (at most 999999.99): {$entitlement}.");
         }
     }
 
@@ -256,8 +285,22 @@ class RegisterImporter implements OldBmsImporter
      */
     private function checkUser(string $what, array $row, ?array $people, ImportReport $report): void
     {
-        if ($people !== null && ! isset($people[$row['user_id']])) {
-            $report->problem("{$what} names user {$row['user_id']}, who is not in people.csv.");
+        $id = trim((string) $row['user_id']);
+        if ($id === '') {
+            $report->problem("{$what} has no user.");
+        } elseif ($people !== null && ! isset($people[$id])) {
+            $report->problem("{$what} names user {$id}, who is not in people.csv.");
+        }
+    }
+
+    /** @param array<string, true> $ids */
+    private function checkReference(string $what, ?string $value, string $noun, array $ids, string $file, ImportReport $report): void
+    {
+        $id = trim((string) $value);
+        if ($id === '') {
+            $report->problem("{$what} has no {$noun}.");
+        } elseif (! isset($ids[$id])) {
+            $report->problem("{$what} names {$noun} {$id}, which is not in {$file}.");
         }
     }
 

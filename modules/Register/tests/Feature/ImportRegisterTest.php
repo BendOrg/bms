@@ -180,13 +180,53 @@ it('gives a log-in to who lives there today and not to who moved out yesterday',
         ->and($run->find('user', 2)->fresh()->login)->toBe(LoginKind::None);
 });
 
-it('never downgrades the log-in of the admin running the import', function () {
+it('leaves the log-in and groups of the admin running the import alone', function () {
     $admin = Contact::factory()->systemAdmin()->create(['email' => 'anna.made@example.test']);
     [$run] = irgWrite(by: $admin);
 
+    // Nobody changes their own log-in or group memberships (rule 8), not even through the import.
     expect($run->find('user', 1)->is($admin))->toBeTrue()
         ->and($admin->fresh()->login)->toBe(LoginKind::SystemAdmin)
-        ->and(StarterGroups::ensure(StarterGroups::RESIDENTS)->members()->where('contact_id', $admin->id)->count())->toBe(1);
+        ->and(StarterGroups::ensure(StarterGroups::RESIDENTS)->members()->where('contact_id', $admin->id)->exists())->toBeFalse();
+});
+
+it('gives a person who shares an email with an earlier group user their own contact and log-in', function () {
+    [$run, $report] = irgWrite([
+        'people' => function (array $rows) {
+            $rows[] = ['id' => '8', 'login' => 'gus', 'first_name' => 'Gus', 'last_name' => 'Trustee', 'email' => 'Trust@Example.test',
+                'phone' => null, 'mobile' => null, 'is_active' => '1', 'is_group' => '0', 'is_deleted' => '0'];
+
+            return $rows;
+        },
+        'occupants' => function (array $rows) {
+            $rows[] = ['id' => '6', 'household_id' => '4', 'user_id' => '8', 'd_start' => '2020-01-01', 'd_end' => null, 'pays_electricity' => '0', 'does_workhours' => '1'];
+
+            return $rows;
+        },
+    ]);
+
+    $trust = $run->find('user', 6)->fresh();
+    $gus = $run->find('user', 8)->fresh();
+    expect($gus->is($trust))->toBeFalse()
+        ->and($trust->isOrganisation())->toBeTrue()
+        ->and($trust->login)->toBe(LoginKind::None)
+        ->and($gus->isOrganisation())->toBeFalse()
+        ->and($gus->login)->toBe(LoginKind::User)
+        ->and($run->find('bend_household_occupant', 6)->contact_id)->toBe($gus->id)
+        ->and($report->counts()['log-ins'])->toBe(4);
+});
+
+it('adds an owner note only when its lines are not already in the notes', function () {
+    $ben = Contact::factory()->withoutLogin()->create(['email' => 'ben.made@example.test', 'notes' => 'Joint owner of lot 9']);
+    $anna = Contact::factory()->withoutLogin()->create(['email' => 'anna.made@example.test', 'notes' => "Plays the cello\nJoint owner"]);
+    irgWrite(['lot_owners' => function (array $rows) {
+        $rows[0]['notes'] = 'Joint owner';
+
+        return $rows;
+    }]);
+
+    expect($ben->fresh()->notes)->toBe("Joint owner of lot 9\nJoint owner")
+        ->and($anna->fresh()->notes)->toBe("Plays the cello\nJoint owner");
 });
 
 it('adds nobody twice to the access group', function () {
@@ -210,6 +250,67 @@ it('a blank unit entitlement is a problem', function () {
         'lots.csv lot 2 (id 2) has no unit entitlement.',
         'lots.csv lot 3 (id 3) has a unit entitlement that is not a number: eight.',
     ]);
+});
+
+it('a negative or too large unit entitlement says so', function () {
+    $report = irgCheck(['lots' => function (array $rows) {
+        $rows[1]['unit_entitlement'] = '-1';
+        $rows[2]['unit_entitlement'] = '1000000';
+
+        return $rows;
+    }]);
+
+    expect($report->problems())->toBe([
+        'lots.csv lot 2 (id 2) has a negative unit entitlement: -1.',
+        'lots.csv lot 3 (id 3) has a unit entitlement too large to keep (at most 999999.99): 1000000.',
+    ]);
+});
+
+it('a blank reference is a problem of its own', function () {
+    $report = irgCheck([
+        'lot_owners' => function (array $rows) {
+            $rows[0]['lot_id'] = null;
+            $rows[1]['user_id'] = null;
+
+            return $rows;
+        },
+        'households' => function (array $rows) {
+            $rows[0]['lot_id'] = null;
+
+            return $rows;
+        },
+        'occupants' => function (array $rows) {
+            $rows[0]['household_id'] = null;
+
+            return $rows;
+        },
+    ]);
+
+    expect($report->problems())->toBe([
+        'lot_owners.csv owner 1 has no lot.',
+        'lot_owners.csv owner 2 has no user.',
+        'households.csv household 1 (id 1) has no lot.',
+        'occupants.csv occupant 1 has no household.',
+    ]);
+});
+
+it('warns about a lot whose current owners all have an end date, and a group user living in a household', function () {
+    $warnings = irgCheck([
+        'lot_owners' => function (array $rows) {
+            $rows[3]['d_end'] = '2027-06-30'; // Finn sells lot 2 next year
+
+            return $rows;
+        },
+        'occupants' => function (array $rows) {
+            $rows[4]['user_id'] = '6'; // the trust lives in house 2
+
+            return $rows;
+        },
+    ])->warnings();
+
+    expect($warnings)->toContain('lots.csv lot 2 (id 2) has current owners, but every ownership has an end date: nobody will receive its invoices until one is ticked by hand.')
+        ->toContain('occupants.csv occupant 5 is group user 6: an organisation will be recorded as living in a household.')
+        ->not->toContain('lots.csv lot 1 (id 1) has current owners, but every ownership has an end date: nobody will receive its invoices until one is ticked by hand.');
 });
 
 it('a reference to an id not in its file is a problem', function () {
