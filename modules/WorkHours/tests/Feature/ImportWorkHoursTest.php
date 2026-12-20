@@ -212,6 +212,32 @@ it('imports entries with worker, credit, task, entered-by and cut notes', functi
         ->toContain('1 entry in work_entries.csv has hours of 0 or less and is left out.');
 });
 
+it('leaves out an entry with no date, with one warning, and refuses a date that is not a date', function () {
+    iwhRules();
+    $noDate = ['work_entries' => function (array $rows) {
+        $rows[0]['d_date'] = null;
+        $rows[1]['d_date'] = '';
+        $rows[1]['workperiod_id'] = null;
+
+        return $rows;
+    }];
+
+    $report = iwhCheck(['work_entries' => function (array $rows) {
+        $rows[0]['d_date'] = '2016-13-45';
+
+        return $rows;
+    }]);
+    expect($report->problems())->toContain('work_entries.csv entry 1 has a date that is not a date: 2016-13-45.');
+
+    $report = iwhCheck($noDate);
+    expect($report->problems())->toBe([])
+        ->and($report->warnings())->toContain('2 entries in work_entries.csv have no date and are left out.');
+
+    iwhWrite($noDate);
+    expect(Entry::query()->whereIn('note', ['Weeding the front beds', 'Mulching'])->exists())->toBeFalse()
+        ->and(Entry::query()->where('note', 'Helped a neighbour')->exists())->toBeTrue();
+});
+
 it('a child gets an Old BMS exemption for their stay', function () {
     iwhRules();
     [$run, $report] = iwhWrite();

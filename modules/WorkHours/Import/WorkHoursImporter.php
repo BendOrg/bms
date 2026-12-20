@@ -249,6 +249,7 @@ class WorkHoursImporter implements OldBmsImporter
         $misfiled = 0;
         $cut = 0;
         $leftOut = 0;
+        $noDate = 0;
         /** @var array<string, string|null> $periodOf the error of each day looked up, null when it has a period */
         $periodOf = [];
 
@@ -277,6 +278,13 @@ class WorkHoursImporter implements OldBmsImporter
                 $report->problem("{$what} names work period {$period}, which is not in work_periods.csv.");
             }
 
+            // An entry the old BMS kept without a date counted towards no period: it is left out.
+            if (! $this->hasDate($row)) {
+                $noDate++;
+
+                continue;
+            }
+
             $hours = trim((string) $row['hours']);
             if (! is_numeric($hours)) {
                 $report->problem("{$what} has hours that are not a number: {$hours}.");
@@ -296,7 +304,7 @@ class WorkHoursImporter implements OldBmsImporter
 
             $date = $this->day($row['d_date']);
             if (! is_string($date)) {
-                $report->problem("{$what} has no date, or one that is not a date: {$row['d_date']}.");
+                $report->problem("{$what} has a date that is not a date: {$row['d_date']}.");
 
                 continue;
             }
@@ -329,6 +337,10 @@ class WorkHoursImporter implements OldBmsImporter
         if ($cut > 0) {
             $report->warning($cut.' '.($cut === 1 ? 'note' : 'notes').' in work_entries.csv '.($cut === 1 ? 'is' : 'are')
                 .' longer than '.self::NOTE_LENGTH.' characters and '.($cut === 1 ? 'is' : 'are').' cut.');
+        }
+        if ($noDate > 0) {
+            $report->warning($this->entries($noDate).' in work_entries.csv '.($noDate === 1 ? 'has' : 'have')
+                .' no date and '.($noDate === 1 ? 'is' : 'are').' left out.');
         }
         if ($leftOut > 0) {
             $report->warning($this->entries($leftOut).' in work_entries.csv '.($leftOut === 1 ? 'has' : 'have')
@@ -450,13 +462,19 @@ class WorkHoursImporter implements OldBmsImporter
     }
 
     /**
-     * Whether the entry is imported: hours above 0 (the check counts the rest as left out).
+     * Whether the entry is imported: a date and hours above 0 (the check counts the rest as left out).
      *
      * @param  array<string, ?string>  $row
      */
     private function counts(array $row): bool
     {
-        return is_numeric(trim((string) $row['hours'])) && (float) $row['hours'] > 0;
+        return $this->hasDate($row) && is_numeric(trim((string) $row['hours'])) && (float) $row['hours'] > 0;
+    }
+
+    /** @param array<string, ?string> $row */
+    private function hasDate(array $row): bool
+    {
+        return trim((string) $row['d_date']) !== '';
     }
 
     /** The description as the note: blank is none, longer than the column is cut with an ellipsis. */
