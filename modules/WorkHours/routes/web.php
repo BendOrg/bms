@@ -25,6 +25,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/work-hours', MyHoursController::class)->name('wh.my-hours');
     Route::get('/work-hours/record', [RecordController::class, 'create'])->name('wh.record');
     Route::post('/work-hours/record', [RecordController::class, 'store'])->name('wh.record.store');
+    Route::get('/work-hours/record/counts-for', [RecordController::class, 'countsFor'])->name('wh.record.counts-for');
     Route::post('/work-hours/entries/{entry}/withdraw', EntryWithdrawController::class)->name('wh.entries.withdraw');
     Route::get('/work-hours/tasks', [TaskListController::class, 'index'])->name('wh.tasks.index');
     Route::post('/work-hours/projects', [ProjectController::class, 'store'])->name('wh.projects.store');

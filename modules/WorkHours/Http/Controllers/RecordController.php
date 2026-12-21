@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
@@ -13,6 +14,7 @@ use Modules\Core\Pages\Format;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Groups\Api\Groups;
 use Modules\Groups\Models\Group;
+use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Entries\CarryOver;
 use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Entries\RecordingWindow;
@@ -29,7 +31,7 @@ class RecordController extends Controller
     /** The last step's choice for a task not on the list yet. */
     private const NEW_TASK = 'Something not on the list';
 
-    public function create(Request $request, RecordingWindow $window, PolicySettings $settings, CarryOver $carryOver, PeriodCalendar $calendar, Groups $groups): View
+    public function create(Request $request, RecordingWindow $window, PolicySettings $settings, CarryOver $carryOver, PeriodCalendar $calendar, Groups $groups, RegisterReader $register): View
     {
         $user = $request->user();
         $forOthers = Gate::forUser($user)->allows('record-for-others');
@@ -102,7 +104,9 @@ class RecordController extends Controller
             'projects' => $projects,
             'forOthers' => $forOthers,
             'person' => $person,
-            'countsFor' => $forOthers ? $everyone : RecordEntry::countsFor($person),
+            // Whom the hours may count for depends on the work date; the date field reloads the list (#417).
+            'countsFor' => self::countsForOn($register, $person, $forOthers, self::dayOr(old('work_date'), $today)),
+            'chosen' => (string) old('credit_contact_id', ''),
             'workers' => $everyone,
             'entries' => $entries,
             'carryChoices' => $carryChoices,
@@ -115,5 +119,39 @@ class RecordController extends Controller
         $entry = $record->handle($request->user(), $request->entryInput());
 
         return redirect()->route('wh.record')->with('status', 'Recorded '.Format::hours($entry->hours).' hours on '.$entry->work_date->format('j F Y').'.');
+    }
+
+    /** The list of whom the hours may count for, for the work date the form now shows (#417). */
+    public function countsFor(Request $request, RegisterReader $register): View
+    {
+        $user = $request->user();
+        $forOthers = Gate::forUser($user)->allows('record-for-others');
+        abort_unless($forOthers || Gate::forUser($user)->allows('record-own-hours'), 403);
+        $on = self::dayOr($request->query('work_date'), CarbonImmutable::now()->startOfDay());
+
+        return view('workhours::record._counts-for', [
+            'forOthers' => $forOthers,
+            'countsFor' => self::countsForOn($register, $user, $forOthers, $on),
+            'chosen' => (string) $request->query('credit_contact_id', ''),
+        ]);
+    }
+
+    /** @return Collection<int, Contact> */
+    private static function countsForOn(RegisterReader $register, Contact $person, bool $forOthers, CarbonImmutable $on): Collection
+    {
+        return $forOthers
+            ? RecordEntry::owingOn($register, $on)->orderBy('first_name')->orderBy('last_name')->get()
+            : RecordEntry::countsFor($person, $on);
+    }
+
+    /** The day given as Y-m-d, or the fallback for anything else. */
+    private static function dayOr(mixed $given, CarbonImmutable $fallback): CarbonImmutable
+    {
+        if (! is_string($given) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $given) !== 1) {
+            return $fallback;
+        }
+        $day = CarbonImmutable::createFromFormat('!Y-m-d', $given);
+
+        return $day !== null && $day->format('Y-m-d') === $given ? $day : $fallback;
     }
 }

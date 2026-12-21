@@ -68,7 +68,8 @@
             </x-fieldset>
 
             <x-form-row>
-                <x-field type="date" name="work_date" label="Date" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="$today->toDateString()" />
+                <x-field type="date" name="work_date" label="Date" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="$today->toDateString()"
+                    hx-get="{{ route('wh.record.counts-for', [], false) }}" hx-trigger="change" hx-target="#counts-for" hx-swap="outerHTML" hx-include="[name='credit_contact_id']" />
                 <x-field type="number" name="hours" label="Hours" required min="0.01" max="{{ $maxHours }}" step="0.01" />
                 <x-field name="note" personal-note label="Note (optional)" maxlength="255" wrapper="min-w-0 flex-1" full />
             </x-form-row>
@@ -82,14 +83,7 @@
                         @endforeach
                     </x-field>
                 @endif
-                @if ($countsFor->isNotEmpty())
-                    <x-field type="select" name="credit_contact_id" label="These hours count for someone else" wrapper="min-w-0" class="min-w-0 max-w-full">
-                        <option value="">No, they count for {{ $forOthers ? 'the person who did the work' : 'me' }}</option>
-                        @foreach ($countsFor as $other)
-                            <option value="{{ $other->id }}" @selected((string) old('credit_contact_id') === (string) $other->id)>{{ $other->name }}</option>
-                        @endforeach
-                    </x-field>
-                @endif
+                @include('workhours::record._counts-for')
             </x-form-row>
 
             @if ($carryChoices !== [])

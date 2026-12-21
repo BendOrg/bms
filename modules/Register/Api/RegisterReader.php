@@ -146,6 +146,23 @@ class RegisterReader
         return $rows->pluck('contact_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
     }
 
+    /**
+     * Everyone who lived at Bend on the day: a home that ran then (a visit or a house-sit is not one). A home
+     * someone declared themselves counts only as housemateIds() says such a stay counts (#180, #417).
+     *
+     * @return list<int>
+     */
+    public function residentIds(CarbonInterface $on): array
+    {
+        $day = $on->toDateString();
+        $rows = Occupancy::current()->homes()->livingBetween($day, $day)->get(['contact_id', 'self_declared']);
+        if ($rows->contains('self_declared', true) && ! OwnStays::declaredCountOn($this->settings, $day)) {
+            $rows = $rows->where('self_declared', false);
+        }
+
+        return $rows->pluck('contact_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
+    }
+
     /** @internal The record of a lot, for Register's own page slots; other modules read through the methods above. */
     public static function lotOf(Lot $l): LotRecord
     {

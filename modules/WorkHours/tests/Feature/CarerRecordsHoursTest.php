@@ -44,6 +44,8 @@ it('lets each of two carers see and record for a child', function () {
     $mum = Contact::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Mum']);
     $dad = Contact::factory()->create(['first_name' => 'Made-up', 'last_name' => 'Dad']);
     $child = Contact::factory()->child($mum)->create(['first_name' => 'Little', 'last_name' => 'One', 'phone' => '0400 999 999']);
+    // Hours count only for someone who lived at Bend on the day (#417).
+    Occupancy::factory()->create(['contact_id' => $child->id, 'role' => 'family']);
     crhLink($child, $dad);
     $task = crhTask();
     foreach ([$mum, $dad] as $carer) {
