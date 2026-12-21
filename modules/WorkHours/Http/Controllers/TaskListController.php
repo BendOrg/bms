@@ -32,10 +32,22 @@ class TaskListController extends Controller
 
         $projects = ProjectLists::open($groups);
 
+        // One box per head (the committee or a focus group), in tree order, with a fold inside for each of its
+        // groups that has an open project: its own projects first, then its teams (#417). Only groups with an open
+        // project show; a convenor starts a group's first project with the form above them.
+        $heads = [];
+        foreach ($groups->filter(fn (Group $group) => $projects->has($group->id)) as $group) {
+            $head = $group->kind === 'team' && $group->parent !== null ? $group->parent : $group;
+            $groupProjects = $projects->get($group->id);
+            $taskCount = $groupProjects->sum(fn ($project) => $project->tasks->count());
+            $heads[$head->id] ??= ['head' => $head, 'projectCount' => 0, 'taskCount' => 0, 'groups' => []];
+            $heads[$head->id]['projectCount'] += $groupProjects->count();
+            $heads[$head->id]['taskCount'] += $taskCount;
+            $heads[$head->id]['groups'][] = ['group' => $group, 'own' => $group->is($head), 'projects' => $groupProjects, 'taskCount' => $taskCount, 'manages' => $managed->contains('id', $group->id)];
+        }
+
         return view('workhours::tasks.index', [
-            // Only groups with an open project get a card; a convenor starts a group's first project with the form above them.
-            'groups' => $groups->filter(fn (Group $group) => $projects->has($group->id))->values(),
-            'projects' => $projects,
+            'heads' => array_values($heads),
             'managed' => $managed,
             // A project hangs off a focus group or a team, never the committee itself (#371): ProjectController refuses it.
             'projectGroups' => $managed->reject(fn (Group $group) => $group->isCommittee())->values(),
