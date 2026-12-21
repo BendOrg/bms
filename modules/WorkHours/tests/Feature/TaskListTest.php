@@ -100,12 +100,13 @@ it('lets the group\'s current members (convenors too), the Treasurer and the Sec
         ->and(Gate::forUser(Contact::factory()->inGroup('bookkeepers')->create())->allows('manage-group-tasks', $other))->toBeFalse();
 });
 
-it('shows the Work hours menu link to people with a person record only', function () {
+it('gives Task lists its own Work hours menu item, for those who take part only (#417)', function () {
     [$neighbour] = tlResident();
     $this->actingAs($neighbour)->get('/work-hours/tasks')->assertOk()->assertSee('Work hours');
-    expect($this->get('/work-hours/tasks')->getContent())->toMatch('/<a href="\/work-hours"[^>]*data-current="true"/');
+    expect($this->get('/work-hours/tasks')->getContent())->toMatch('/<a href="\/work-hours\/tasks"[^>]*data-current="true"/');
 
-    expect(Str::between($this->actingAs(Contact::factory()->inGroup('bookkeepers')->create())->get('/')->assertOk()->getContent(), 'aria-label="Pages">', '</nav>'))->not->toContain('href="/work-hours/tasks"');
+    expect(Str::between($this->actingAs(Contact::factory()->inGroup('auditors')->create())->get('/')->assertOk()->getContent(), 'aria-label="Pages">', '</nav>'))
+        ->not->toContain('href="/work-hours/tasks"')->not->toContain('href="/work-hours/board"');
 });
 
 it('lists a neighbour\'s new task at once, not yet approved', function () {

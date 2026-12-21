@@ -160,6 +160,9 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
         $menu->fold(self::KEY, 'Work hours', 50);
         $menu->add(self::KEY,
             new MenuItem(self::KEY, 'My hours', 'wh.my-hours', pattern: 'wh.*', order: 10),
+            // The same two pages as My hours' tiles, for those who take part in work hours (#417).
+            new MenuItem(self::KEY, 'Task lists', 'wh.tasks.index', 'record-own-hours', pattern: 'wh.tasks.*', order: 12),
+            new MenuItem(self::KEY, 'Job board', 'wh.board.index', 'use-board', pattern: 'wh.board.*', order: 14),
             new MenuItem(self::KEY, 'Hours periods', 'wh.periods.current', 'view-wh-periods', pattern: 'wh.periods.*', order: 20),
             new MenuItem(self::KEY, 'GM reports', 'wh.reports.current', 'view-wh-reports', pattern: 'wh.periods.summary', order: 30),
             new MenuItem(self::KEY, 'Exemptions', 'wh.exemptions.index', 'view-exemptions', pattern: 'wh.exemptions.*', order: 40),
