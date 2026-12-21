@@ -370,9 +370,8 @@ it('never offers board tasks in the record form, and the task review refuses the
 
     // The claim shows in the taker's own entries, so look at the form as someone else.
     $this->actingAs($convenor)->get('/work-hours/record')->assertOk()->assertSee('Made-up ordinary task')->assertDontSee('Made-up gutter clearing')
-        // The task and the new task's project are picked a step at a time (#417).
-        ->assertSee('data-picker="Group|Team|Task"', false)->assertSee('data-picker="Group|Team|Project"', false)
-        ->assertSee('data-steps="'.e(PickerSteps::alone('Something not on the list')).'"', false);
+        // The task is picked a step at a time, a new one under its project (#417).
+        ->assertSee('data-picker="Group|Team|Project|Task"', false);
 
     foreach (['approve' => [], 'decline' => ['note' => 'No'], 'close' => []] as $step => $body) {
         $this->actingAs($convenor)->post("/work-hours/tasks/{$job->task_id}/{$step}", $body)->assertSessionHasErrors('task');

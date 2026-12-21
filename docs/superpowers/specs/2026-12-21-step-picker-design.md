@@ -8,8 +8,8 @@ Posting a job, recording time and moving an entry each start with one long selec
 
 ## What changes
 
-1. **Three forms get a step picker:** Post a job (Group, Team, Project), Record time's task (Group, Team, Task) and its project for a new task (Group, Team, Project), and the Move pop-up's task (Group, Team, Task).
-2. **The steps** are the Coordination Committee or a focus group; then "On the group itself" or one of its teams; then the project, "General jobs", or the task, written "Project › Task". Record time's "Something not on the list" is a choice in the first step.
+1. **Three forms get a step picker:** Post a job (Group, Team, Project), Record time's task (Group, Team, Project, Task) and the Move pop-up's task (Group, Team, Task).
+2. **The steps** are the Coordination Committee or a focus group; then "On the group itself" or one of its teams; then the project, "General jobs", or the task ("Project › Task" in the Move pop-up). On Record time the last step lists the project's tasks and "Something not on the list"; picking that shows the fields for the new task's name and scope, and the separate project field is not shown, since the steps already chose the project. The form sends it as `new:<project>`, which the request turns into "new" on that project (owner's correction, 2026-12-21).
 3. **A step with only one choice is picked by itself**, so a focus group without teams goes straight to its projects.
 4. **After a refused save** the pop-up or page comes back with all the steps set as they were.
 5. **Without JavaScript** the page keeps today's single long select, so nothing breaks.

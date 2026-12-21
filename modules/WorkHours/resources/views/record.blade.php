@@ -30,7 +30,7 @@
             <x-form-row>
                 <x-field type="date" name="work_date" label="Date" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="$today->toDateString()" />
                 <x-field type="number" name="hours" label="Hours" required min="0.01" max="{{ $maxHours }}" step="0.01" />
-                <x-field type="select" name="task_id" label="Task" required wrapper="min-w-0 flex-1" full class="min-w-0 max-w-full" data-picker="Group|Team|Task">
+                <x-field type="select" id="task_id" name="task_id" label="Task" required wrapper="min-w-0 flex-1" full class="min-w-0 max-w-full" data-picker="Group|Team|Project|Task" :data-picker-extra="$newTasks" :data-picker-value="$pickedTask">
                     <option value="">Pick a task</option>
                     @foreach ($groups->reject(fn ($shown) => $shown->isCommittee()) as $group)
                         @if ($projects->get($group->id, collect())->contains(fn ($project) => $project->tasks->isNotEmpty()))
@@ -43,23 +43,26 @@
                             </optgroup>
                         @endif
                     @endforeach
-                    <option value="new" data-steps="{{ $newTaskStep }}" @selected(old('task_id') === 'new')>Something not on the list</option>
+                    <option value="new" @selected(old('task_id') === 'new')>Something not on the list</option>
                 </x-field>
             </x-form-row>
 
-            <x-fieldset legend="Something not on the list" :stack="false">
-                <x-help class="mb-2">Only when you picked "Something not on the list": choose the group's project and name the task. It is listed at once and the group's convenors are told.</x-help>
+            {{-- With the script, the project is picked in the task steps and this shows only for a new task (#417). --}}
+            <x-fieldset legend="Something not on the list" :stack="false" data-reveal-for="task_id" data-reveal-prefix="new">
+                <x-help class="mb-2">Only for "Something not on the list": name the task. It is listed at once and the group's convenors are told.</x-help>
                 <x-form-row>
-                    <x-field type="select" name="project_id" label="Project" needed="for a new task" wrapper="min-w-0" class="min-w-0 max-w-full" data-picker="Group|Team|Project">
+                    <div class="min-w-0" data-hidden-with-picker="task_id">
+                    <x-field type="select" name="project_id" label="Project" needed="for a new task" wrapper="min-w-0" class="min-w-0 max-w-full">
                         <option value="">Pick a project</option>
                         @foreach ($groups->reject(fn ($shown) => $shown->isCommittee()) as $group)
                             <optgroup label="{{ $group->label() }}">
                                 @foreach ($projects->get($group->id, collect()) as $project)
-                                    <option value="{{ $project->id }}" data-steps="{{ $projectSteps[$project->id] }}" @selected((string) old('project_id') === (string) $project->id)>{{ $project->name }}</option>
+                                    <option value="{{ $project->id }}" @selected((string) old('project_id') === (string) $project->id)>{{ $project->name }}</option>
                                 @endforeach
                             </optgroup>
                         @endforeach
                     </x-field>
+                    </div>
                     <x-field name="new_task_name" label="New task" needed="for a new task" maxlength="160" />
                     <x-field name="new_task_scope" label="Scope (optional)" maxlength="400" wrapper="flex-1" full />
                 </x-form-row>

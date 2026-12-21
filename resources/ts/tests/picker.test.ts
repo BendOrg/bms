@@ -117,3 +117,53 @@ describe('a step picker', () => {
         expect(real('later').hidden).toBe(true);
     });
 });
+
+describe('extra choices, a starting value and what shows with them', () => {
+    function page(id: string, start = ''): string {
+        const steps = (task: string): string => JSON.stringify(['Land', 'Greywater', 'Reed beds', task]);
+        const extra = JSON.stringify([
+            { value: 'new:7', steps: ['Land', 'Greywater', 'Reed beds', 'Something not on the list'] },
+        ]);
+        return `
+            <label for="${id}">Task</label>
+            <select id="${id}" name="task_id" data-picker="Group|Team|Project|Task" data-picker-extra='${extra}' data-picker-value="${start}">
+                <option value="">Pick a task</option>
+                <option value="8" data-steps='${steps('Clear')}'>Clear</option>
+                <option value="new">Something not on the list</option>
+            </select>
+            <fieldset id="${id}-new" data-reveal-for="${id}" data-reveal-prefix="new"><div id="${id}-project" data-hidden-with-picker="${id}"></div></fieldset>`;
+    }
+
+    it('offers the extra choice in the last step, shows the new-task fields only for it, and hides the project field', () => {
+        const holder = document.createElement('div');
+        holder.innerHTML = page('extra');
+        document.body.append(holder);
+        holder.dispatchEvent(new CustomEvent('htmx:load', { bubbles: true }));
+
+        expect(document.getElementById('extra-project')!.hidden).toBe(true);
+        expect(document.getElementById('extra-new')!.hidden).toBe(true);
+        const task = steps('extra')[3]!;
+        // One group, team and project: each is picked by itself, up to the task.
+        expect(Array.from(task.options).map((o) => o.textContent)).toEqual([
+            'Pick one',
+            'Clear',
+            'Something not on the list',
+        ]);
+        choose(task, 'Something not on the list');
+        expect(real('extra').value).toBe('new:7');
+        expect(document.getElementById('extra-new')!.hidden).toBe(false);
+        choose(task, 'Clear');
+        expect(document.getElementById('extra-new')!.hidden).toBe(true);
+    });
+
+    it('starts from data-picker-value, as after a refused save', () => {
+        const holder = document.createElement('div');
+        holder.innerHTML = page('again', 'new:7');
+        document.body.append(holder);
+        holder.dispatchEvent(new CustomEvent('htmx:load', { bubbles: true }));
+
+        expect(real('again').value).toBe('new:7');
+        expect(steps('again')[3]!.selectedOptions[0]!.textContent).toBe('Something not on the list');
+        expect(document.getElementById('again-new')!.hidden).toBe(false);
+    });
+});

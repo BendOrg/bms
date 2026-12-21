@@ -26,6 +26,9 @@ use Modules\WorkHours\Tasks\ProjectLists;
 
 class RecordController extends Controller
 {
+    /** The last step's choice for a task not on the list yet. */
+    private const NEW_TASK = 'Something not on the list';
+
     public function create(Request $request, RecordingWindow $window, PolicySettings $settings, CarryOver $carryOver, PeriodCalendar $calendar, Groups $groups): View
     {
         $user = $request->user();
@@ -73,22 +76,25 @@ class RecordController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        // The task and the new task's project are picked a step at a time (#417): each choice's steps, by its id.
+        // The task is picked a step at a time: group, team, project, then a task or a new one under that project,
+        // sent as "new:<project>" (#417). Each listed task's steps by its id; the new ones go to the script only.
         $taskSteps = [];
-        $projectSteps = [];
-        foreach ($groups as $group) {
+        $newTasks = [];
+        foreach ($groups->reject(fn (Group $shown) => $shown->isCommittee()) as $group) {
             foreach ($projects->get($group->id, collect()) as $project) {
-                $projectSteps[$project->id] = PickerSteps::of($group, $project->name);
                 foreach ($project->tasks as $task) {
-                    $taskSteps[$task->id] = PickerSteps::of($group, $project->name.' › '.$task->name);
+                    $taskSteps[$task->id] = PickerSteps::of($group, $project->name, $task->name);
                 }
+                $newTasks[] = ['value' => 'new:'.$project->id, 'steps' => PickerSteps::list($group, $project->name, self::NEW_TASK)];
             }
         }
+        // After a refused save the steps come back to what was picked, a new task included.
+        $picked = old('task_id') === 'new' && old('project_id') ? 'new:'.old('project_id') : (string) old('task_id', '');
 
         return view('workhours::record', [
             'taskSteps' => $taskSteps,
-            'projectSteps' => $projectSteps,
-            'newTaskStep' => PickerSteps::alone('Something not on the list'),
+            'newTasks' => PickerSteps::extra($newTasks),
+            'pickedTask' => $picked,
             'today' => $today,
             'earliest' => $window->earliest($today),
             'maxHours' => Format::hours($rules->maxHoursPerDay),

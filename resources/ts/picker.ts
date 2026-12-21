@@ -1,12 +1,21 @@
 // A long <select> becomes one short select per step (#417): <select data-picker="Group|Team|Project"> whose
 // options carry data-steps='["Land","Greywater","Reed beds"]'. The real select stays the field the form sends;
 // it is hidden, and the steps fill it in. Without this script the page keeps the one long select.
+//
+// Also: data-picker-extra='[{"value":"new:5","steps":[...]}]' adds choices only the steps offer (a new task under
+// each project), data-picker-value names the choice to start from (after a refused save), elements with
+// data-reveal-for="<select id>" show only while its value starts with data-reveal-prefix, and elements with
+// data-hidden-with-picker="<select id>" are hidden, since the steps take their place.
 
 const PICK = 'Pick one';
 
 interface Choice {
     value: string;
     steps: string[];
+}
+
+function isSteps(steps: unknown): steps is string[] {
+    return Array.isArray(steps) && steps.length > 0 && steps.every((step) => typeof step === 'string');
 }
 
 function choicesOf(select: HTMLSelectElement): Choice[] {
@@ -17,8 +26,23 @@ function choicesOf(select: HTMLSelectElement): Choice[] {
             continue;
         }
         const steps: unknown = JSON.parse(raw);
-        if (Array.isArray(steps) && steps.length > 0 && steps.every((step) => typeof step === 'string')) {
+        if (isSteps(steps)) {
             choices.push({ value: option.value, steps });
+        }
+    }
+    // The extra choices become options of the real select, so it can take their value.
+    const extra: unknown = JSON.parse(select.dataset['pickerExtra'] ?? '[]');
+    for (const item of Array.isArray(extra) ? (extra as unknown[]) : []) {
+        if (typeof item !== 'object' || item === null) {
+            continue;
+        }
+        const { value, steps } = item as { value?: unknown; steps?: unknown };
+        if (typeof value === 'string' && isSteps(steps)) {
+            const option = document.createElement('option');
+            option.value = value;
+            option.textContent = steps.join(' › ');
+            select.append(option);
+            choices.push({ value, steps });
         }
     }
     return choices;
@@ -88,11 +112,18 @@ function build(real: HTMLSelectElement): void {
     real.required = false;
     real.after(holder);
 
+    function reveal(): void {
+        document.querySelectorAll<HTMLElement>(`[data-reveal-for="${CSS.escape(key)}"]`).forEach((element) => {
+            element.hidden = !real.value.startsWith(element.dataset['revealPrefix'] ?? '');
+        });
+    }
+
     function setReal(value: string): void {
         if (real.value !== value) {
             real.value = value;
             real.dispatchEvent(new Event('change', { bubbles: true }));
         }
+        reveal();
     }
 
     // Show the steps up to `level` (filled for the path so far), hide the rest, and fill in the real select.
@@ -129,16 +160,26 @@ function build(real: HTMLSelectElement): void {
     }
 
     // A choice already made (after a refused save) sets every step along its path; read it before the steps start.
-    const chosen = choices.find((choice) => choice.value !== '' && choice.value === real.value);
-    fill(steps[0]!, [...new Set(choices.map((choice) => choice.steps[0]!))]);
+    const start = real.dataset['pickerValue'] || real.value;
+    const chosen = choices.find((choice) => choice.value !== '' && choice.value === start);
+    document.querySelectorAll<HTMLElement>(`[data-hidden-with-picker="${CSS.escape(key)}"]`).forEach((element) => {
+        element.hidden = true;
+    });
+    const first = [...new Set(choices.map((choice) => choice.steps[0]!))];
+    fill(steps[0]!, first);
     steps[0]!.required = required;
     steps.forEach((step, i) => step.addEventListener('change', () => update(i)));
-    update(0);
     if (chosen) {
         chosen.steps.forEach((name, i) => {
             steps[i]!.value = name;
             update(i);
         });
+    } else {
+        // Like every other step, a first step with one choice is picked by itself.
+        if (first.length === 1) {
+            steps[0]!.value = first[0]!;
+        }
+        update(0);
     }
 }
 

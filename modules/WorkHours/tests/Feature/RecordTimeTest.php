@@ -402,3 +402,34 @@ it('asks why an entry is withdrawn in a pop-up behind a Withdraw button, and reo
     $this->followingRedirects()->from('/work-hours/record')->post("/work-hours/entries/{$entry->id}/withdraw", ['reason' => ' ', 'dialog' => $id])
         ->assertOk()->assertSee("<dialog id=\"{$id}\" data-open-on-load", false);
 });
+
+it('takes a new task picked under its project in the task steps, as "new:<project>" (#417)', function () {
+    [$user] = rtResident();
+    $project = Project::factory()->create();
+    GroupsFixture::member($project->group, $user, '2020-01-01');
+
+    $this->actingAs($user)->post('/work-hours/record', [
+        'task_id' => 'new:'.$project->id, 'project_id' => '', 'new_task_name' => 'Made-up new job',
+        'work_date' => '2027-01-15', 'hours' => '3',
+    ])->assertSessionHasNoErrors();
+
+    expect(Task::query()->where('name', 'Made-up new job')->sole()->project_id)->toBe($project->id);
+});
+
+it('offers a new task under every project in the task steps, and comes back to it after a refused save (#417)', function () {
+    [$user] = rtResident();
+    $project = Project::factory()->create(['name' => 'Made-up empty project']);
+    GroupsFixture::member($project->group, $user, '2020-01-01');
+    $this->actingAs($user);
+
+    $html = $this->get('/work-hours/record')->assertOk()->getContent();
+    expect($html)->toContain('data-picker="Group|Team|Project|Task"')
+        ->and($html)->toContain('&quot;value&quot;:&quot;new:'.$project->id.'&quot;')
+        // The project is picked in the task steps, so its own field is only for a page without the script.
+        ->and($html)->toContain('data-hidden-with-picker="task_id"')
+        ->and($html)->toContain('data-reveal-for="task_id"');
+
+    $this->followingRedirects()->from('/work-hours/record')->post('/work-hours/record', [
+        'task_id' => 'new:'.$project->id, 'new_task_name' => '', 'work_date' => '2027-01-15', 'hours' => '3',
+    ])->assertOk()->assertSee('data-picker-value="new:'.$project->id.'"', false);
+});

@@ -13,16 +13,31 @@ final class PickerSteps
 {
     public const OWN = 'On the group itself';
 
-    public static function of(Group $group, string ...$rest): string
+    /** @return list<string> */
+    public static function list(Group $group, string ...$rest): array
     {
         $head = $group->kind === 'team' && $group->parent !== null ? $group->parent : $group;
 
-        return json_encode([$head->name, $group->is($head) ? self::OWN : $group->name, ...$rest], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        return [$head->name, $group->is($head) ? self::OWN : $group->name, ...array_values($rest)];
     }
 
-    /** A choice that stands on its own in the first step, such as "Something not on the list". */
-    public static function alone(string $name): string
+    public static function of(Group $group, string ...$rest): string
     {
-        return json_encode([$name], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        return self::json(self::list($group, ...$rest));
+    }
+
+    /**
+     * Choices the script adds to the real select, for a page with the script only (data-picker-extra).
+     *
+     * @param  list<array{value: string, steps: list<string>}>  $choices
+     */
+    public static function extra(array $choices): string
+    {
+        return self::json($choices);
+    }
+
+    private static function json(mixed $value): string
+    {
+        return json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
     }
 }
