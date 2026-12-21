@@ -8,6 +8,7 @@ use Modules\Groups\Models\Group;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Tasks\PickerSteps;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
@@ -147,7 +148,10 @@ it('loads the target list on demand, once per entry, without the current task or
         ->assertSee('Gardens › Trees › Paint')
         ->assertDontSee('Gardens › Trees › Prune')
         ->assertDontSee('Gardens › Trees › Sweep')
-        ->assertSee('name="task_id"', false);
+        ->assertSee('name="task_id"', false)
+        // Picked a step at a time: group, team, then "project › task" (#417).
+        ->assertSee('data-picker="Group|Team|Task"', false)
+        ->assertSee('data-steps="'.e(PickerSteps::of($paint->project->group, 'Trees › Paint')).'"', false);
 });
 
 it('refuses to load the target list for a withdrawn entry', function () {

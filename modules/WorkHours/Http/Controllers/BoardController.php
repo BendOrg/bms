@@ -21,6 +21,7 @@ use Modules\WorkHours\Http\Requests\ClaimBoardJobRequest;
 use Modules\WorkHours\Http\Requests\PostBoardJobRequest;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Project;
+use Modules\WorkHours\Tasks\PickerSteps;
 use Modules\WorkHours\Tasks\ProjectLists;
 
 /**
@@ -44,7 +45,17 @@ class BoardController extends Controller
         $open = BoardLists::inState(JobState::Open)->live()->get();
         $withdrawable = $open->filter(fn (BoardJob $job) => Gate::forUser($user)->allows('withdraw-board-job', $job))->pluck('id');
 
+        // Where to post, picked a step at a time (#417): each choice's steps, by its value.
+        $steps = [];
+        foreach ($groups as $group) {
+            $steps['group:'.$group->id] = PickerSteps::of($group, 'General jobs');
+            foreach ($projects->get($group->id, collect()) as $project) {
+                $steps['project:'.$project->id] = PickerSteps::of($group, $project->name);
+            }
+        }
+
         return view('workhours::board.index', [
+            'steps' => $steps,
             'open' => $open,
             'withdrawable' => $withdrawable,
             'toCheck' => $toCheck,

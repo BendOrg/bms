@@ -18,6 +18,7 @@ use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Tasks\PickerSteps;
 use Modules\WorkHours\Tasks\TaskStatus;
 use Tests\Support\GroupsFixture;
 use Tests\Support\WorkHoursRulesFixture;
@@ -368,7 +369,10 @@ it('never offers board tasks in the record form, and the task review refuses the
     Task::factory()->approved()->create(['name' => 'Made-up ordinary task', 'project_id' => $job->task->project_id]);
 
     // The claim shows in the taker's own entries, so look at the form as someone else.
-    $this->actingAs($convenor)->get('/work-hours/record')->assertOk()->assertSee('Made-up ordinary task')->assertDontSee('Made-up gutter clearing');
+    $this->actingAs($convenor)->get('/work-hours/record')->assertOk()->assertSee('Made-up ordinary task')->assertDontSee('Made-up gutter clearing')
+        // The task and the new task's project are picked a step at a time (#417).
+        ->assertSee('data-picker="Group|Team|Task"', false)->assertSee('data-picker="Group|Team|Project"', false)
+        ->assertSee('data-steps="'.e(PickerSteps::alone('Something not on the list')).'"', false);
 
     foreach (['approve' => [], 'decline' => ['note' => 'No'], 'close' => []] as $step => $body) {
         $this->actingAs($convenor)->post("/work-hours/tasks/{$job->task_id}/{$step}", $body)->assertSessionHasErrors('task');
@@ -576,7 +580,10 @@ it('keeps the post a job form behind a button and opens it again when a save is 
 
     $html = $this->get('/work-hours/board')->assertOk()->getContent();
     expect($html)->toContain('data-dialog-open="post-job"')
-        ->and(Str::before($html, '<dialog id="post-job"'))->not->toContain('name="what"');
+        ->and(Str::before($html, '<dialog id="post-job"'))->not->toContain('name="what"')
+        // Where to post is picked a step at a time: group, team, project (#417).
+        ->and($html)->toContain('data-picker="Group|Team|Project"')
+        ->and($html)->toContain('data-steps="'.e(PickerSteps::of($this->group, 'General jobs')).'"');
     $this->followingRedirects()->from('/work-hours/board')->post('/work-hours/board', ['where' => 'group:'.$this->group->id, 'what' => '', 'dialog' => 'post-job'])
         ->assertOk()->assertSee('<dialog id="post-job" data-open-on-load', false);
 });

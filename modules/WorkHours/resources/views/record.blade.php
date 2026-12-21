@@ -30,32 +30,32 @@
             <x-form-row>
                 <x-field type="date" name="work_date" label="Date" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="$today->toDateString()" />
                 <x-field type="number" name="hours" label="Hours" required min="0.01" max="{{ $maxHours }}" step="0.01" />
-                <x-field type="select" name="task_id" label="Task" required wrapper="min-w-0 flex-1" full class="min-w-0 max-w-full">
+                <x-field type="select" name="task_id" label="Task" required wrapper="min-w-0 flex-1" full class="min-w-0 max-w-full" data-picker="Group|Team|Task">
                     <option value="">Pick a task</option>
                     @foreach ($groups->reject(fn ($shown) => $shown->isCommittee()) as $group)
                         @if ($projects->get($group->id, collect())->contains(fn ($project) => $project->tasks->isNotEmpty()))
                             <optgroup label="{{ $group->label() }}">
                                 @foreach ($projects->get($group->id, collect()) as $project)
                                     @foreach ($project->tasks as $task)
-                                        <option value="{{ $task->id }}" @selected((string) old('task_id') === (string) $task->id)>{{ $group->label() }} › {{ $project->name }} › {{ $task->name }}</option>
+                                        <option value="{{ $task->id }}" data-steps="{{ $taskSteps[$task->id] }}" @selected((string) old('task_id') === (string) $task->id)>{{ $group->label() }} › {{ $project->name }} › {{ $task->name }}</option>
                                     @endforeach
                                 @endforeach
                             </optgroup>
                         @endif
                     @endforeach
-                    <option value="new" @selected(old('task_id') === 'new')>Something not on the list</option>
+                    <option value="new" data-steps="{{ $newTaskStep }}" @selected(old('task_id') === 'new')>Something not on the list</option>
                 </x-field>
             </x-form-row>
 
             <x-fieldset legend="Something not on the list" :stack="false">
                 <x-help class="mb-2">Only when you picked "Something not on the list": choose the group's project and name the task. It is listed at once and the group's convenors are told.</x-help>
                 <x-form-row>
-                    <x-field type="select" name="project_id" label="Project" needed="for a new task" wrapper="min-w-0" class="min-w-0 max-w-full">
+                    <x-field type="select" name="project_id" label="Project" needed="for a new task" wrapper="min-w-0" class="min-w-0 max-w-full" data-picker="Group|Team|Project">
                         <option value="">Pick a project</option>
                         @foreach ($groups->reject(fn ($shown) => $shown->isCommittee()) as $group)
                             <optgroup label="{{ $group->label() }}">
                                 @foreach ($projects->get($group->id, collect()) as $project)
-                                    <option value="{{ $project->id }}" @selected((string) old('project_id') === (string) $project->id)>{{ $project->name }}</option>
+                                    <option value="{{ $project->id }}" data-steps="{{ $projectSteps[$project->id] }}" @selected((string) old('project_id') === (string) $project->id)>{{ $project->name }}</option>
                                 @endforeach
                             </optgroup>
                         @endforeach

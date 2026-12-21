@@ -21,6 +21,7 @@ use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Obligations\CarryOverRule;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\WorkHoursRules;
+use Modules\WorkHours\Tasks\PickerSteps;
 use Modules\WorkHours\Tasks\ProjectLists;
 
 class RecordController extends Controller
@@ -72,7 +73,22 @@ class RecordController extends Controller
             ->orderByDesc('id')
             ->get();
 
+        // The task and the new task's project are picked a step at a time (#417): each choice's steps, by its id.
+        $taskSteps = [];
+        $projectSteps = [];
+        foreach ($groups as $group) {
+            foreach ($projects->get($group->id, collect()) as $project) {
+                $projectSteps[$project->id] = PickerSteps::of($group, $project->name);
+                foreach ($project->tasks as $task) {
+                    $taskSteps[$task->id] = PickerSteps::of($group, $project->name.' › '.$task->name);
+                }
+            }
+        }
+
         return view('workhours::record', [
+            'taskSteps' => $taskSteps,
+            'projectSteps' => $projectSteps,
+            'newTaskStep' => PickerSteps::alone('Something not on the list'),
             'today' => $today,
             'earliest' => $window->earliest($today),
             'maxHours' => Format::hours($rules->maxHoursPerDay),

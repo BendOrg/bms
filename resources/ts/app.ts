@@ -2,6 +2,7 @@ import htmx from 'htmx.org';
 import './dialogs';
 import './forms';
 import './menu';
+import './picker';
 import './print';
 import './sections';
 import './tables';
