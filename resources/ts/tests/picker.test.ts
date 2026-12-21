@@ -62,6 +62,14 @@ describe('a step picker', () => {
         expect(document.querySelector('#form-fresh label')!.textContent).toContain('Group');
     });
 
+    it('shows every step from the start, the later ones disabled, and marks each as required', () => {
+        const [, team, task] = steps('fresh');
+        expect(steps('fresh').every((step) => !step.closest<HTMLElement>('[data-picker-step]')!.hidden)).toBe(true);
+        expect(team!.disabled).toBe(true);
+        expect(task!.disabled).toBe(true);
+        expect(document.querySelector(`label[for="${team!.id}"]`)!.textContent).toBe('Team *');
+    });
+
     it('offers only what is under the step before, and fills in the real select at the last step', () => {
         const [group, team, task] = steps('fresh');
         choose(group!, 'Land');

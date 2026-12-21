@@ -27,9 +27,8 @@
     <x-card tone="leaf">
         <form method="POST" action="{{ route('wh.record.store', [], false) }}" data-submit-once class="flex flex-col gap-4">
             @csrf
+            {{-- What the hours were for comes first, its steps always in view; then the day, the hours and the note (#417). --}}
             <x-form-row>
-                <x-field type="date" name="work_date" label="Date" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="$today->toDateString()" />
-                <x-field type="number" name="hours" label="Hours" required min="0.01" max="{{ $maxHours }}" step="0.01" />
                 <x-field type="select" id="task_id" name="task_id" label="Task" required wrapper="min-w-0 flex-1" full class="min-w-0 max-w-full" data-picker="Group|Team|Project|Task" :data-picker-extra="$newTasks" :data-picker-value="$pickedTask">
                     <option value="">Pick a task</option>
                     @foreach ($groups->reject(fn ($shown) => $shown->isCommittee()) as $group)
@@ -68,7 +67,11 @@
                 </x-form-row>
             </x-fieldset>
 
-            <x-field name="note" personal-note label="Note (optional)" maxlength="255" full />
+            <x-form-row>
+                <x-field type="date" name="work_date" label="Date" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="$today->toDateString()" />
+                <x-field type="number" name="hours" label="Hours" required min="0.01" max="{{ $maxHours }}" step="0.01" />
+                <x-field name="note" personal-note label="Note (optional)" maxlength="255" wrapper="min-w-0 flex-1" full />
+            </x-form-row>
 
             <x-form-row>
                 @if ($forOthers)

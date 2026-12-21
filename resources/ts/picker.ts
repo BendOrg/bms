@@ -100,7 +100,15 @@ function build(real: HTMLSelectElement): void {
         } else {
             const own = document.createElement('label');
             own.htmlFor = select.id;
-            own.textContent = names[i] ?? '';
+            own.textContent = `${names[i] ?? ''} `;
+            if (required) {
+                // Every step must be picked, so each is marked as the field's own label marks it.
+                const mark = document.createElement('span');
+                mark.className = 'text-danger';
+                mark.setAttribute('aria-hidden', 'true');
+                mark.textContent = '*';
+                own.append(mark);
+            }
             row.append(own);
         }
         row.append(select);
@@ -126,15 +134,16 @@ function build(real: HTMLSelectElement): void {
         reveal();
     }
 
-    // Show the steps up to `level` (filled for the path so far), hide the rest, and fill in the real select.
+    // Fill the step after `level` for the path so far and fill in the real select. Every step stays in view, the
+    // ones still to come disabled, unless the path already ends (a choice of fewer steps): then they are hidden.
     function update(level: number): void {
         const path = steps.slice(0, level + 1).map((s) => s.value);
         const leaf = choices.find((choice) => choice.steps.length === level + 1 && startsWith(choice.steps, path));
         for (let i = level + 1; i < depth; i++) {
-            rows[i]!.hidden = true;
+            rows[i]!.hidden = leaf !== undefined;
             steps[i]!.disabled = true;
             steps[i]!.required = false;
-            steps[i]!.replaceChildren();
+            fill(steps[i]!, []);
         }
         if (path[level] === '' || leaf) {
             setReal(leaf ? leaf.value : '');
