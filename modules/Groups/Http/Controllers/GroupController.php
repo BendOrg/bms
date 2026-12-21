@@ -4,12 +4,14 @@ namespace Modules\Groups\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Support\BendDate;
 use Modules\Groups\Api\Groups;
 use Modules\Groups\Http\Requests\GroupRequest;
+use Modules\Groups\Members\GroupMemberships;
 use Modules\Groups\Members\MembershipState;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
@@ -24,8 +26,9 @@ use Modules\Groups\Tree\GroupTree;
  */
 class GroupController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $user = $request->user();
         $current = Group::current()->get();
         $committee = $current->first(fn (Group $g) => $g->isCommittee());
         $focusGroups = $current->where('kind', 'focus_group')->sortBy('name')->values();
@@ -56,6 +59,11 @@ class GroupController extends Controller
                 ? GroupMembership::currentOn(BendDate::today())->selectRaw('group_id, count(*) as total')->groupBy('group_id')->pluck('total', 'group_id')
                 : null,
             'canManage' => Gate::allows('manage-groups'),
+            // Joining moved here from My details (#417): the same buttons, for the user only. A leaving user and
+            // the read-only auditor ask for nothing.
+            'join' => $user !== null && Gate::allows('edit-my-details') && ! $user->isLeavingUser() && $user->withdrawn_at === null
+                ? ['memberOf' => GroupMemberships::groupIds($user), 'waiting' => GroupMemberships::waiting($user)]
+                : null,
         ]);
     }
 

@@ -21,7 +21,7 @@
 
     <x-help class="mb-4 max-w-3xl">Record the hours you worked, one line per day and task. Dates from @dateLong($earliest) to today can be recorded, and at most {{ $maxHours }} hours for one day. The list shows the tasks of your own groups.</x-help>
     @if (! $forOthers && $groups->isEmpty())
-        <x-help class="mb-4 max-w-3xl">You are not a member of any group yet, so there is no task to record on. Ask to join a group on <x-link href="{{ route('register.me', [], false) }}">My details</x-link>.</x-help>
+        <x-help class="mb-4 max-w-3xl">You are not a member of any group yet, so there is no task to record on. Ask to join a group on the <x-link href="{{ route('groups.index', [], false) }}">groups list</x-link>.</x-help>
     @endif
 
     <x-card tone="leaf">
