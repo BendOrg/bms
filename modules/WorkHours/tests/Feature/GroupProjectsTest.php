@@ -1,10 +1,10 @@
 <?php
 
+use Illuminate\Support\Facades\Mail;
 use Modules\Core\Models\AuditEntry;
 use Modules\Groups\Models\Group;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
-use Illuminate\Support\Facades\Mail;
 use Tests\Support\GroupsFixture;
 use Tests\Support\WorkHoursRulesFixture;
 
