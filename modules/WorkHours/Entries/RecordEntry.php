@@ -57,10 +57,10 @@ class RecordEntry
     public function handle(Contact $by, array $input, bool $allowBoard = false): Entry
     {
         $sheet = $this->paperSheet($by, $input['paper_sheet_id'] ?? null);
-        $worker = $sheet !== null ? $this->sheetPerson($sheet) : $this->worker($by, $input['worker_contact_id'] ?? null);
         // The form rules (date, hours, note, a new task's name) are stated once, in EntryRules (#207).
         $input = EntryRules::check($input);
         $date = $this->workDate((string) $input['work_date'], $sheet);
+        $worker = $sheet !== null ? $this->sheetPerson($sheet) : $this->worker($by, $input['worker_contact_id'] ?? null, $date);
         $credit = $this->credit($by, $worker, $input['credit_contact_id'] ?? null, $date);
         $hours = $this->hours((float) $input['hours'], $date, $allowBoard ? $worker : null);
         $note = is_string($input['note'] ?? null) && $input['note'] !== '' ? $input['note'] : null;
@@ -144,14 +144,27 @@ class RecordEntry
      *
      * @return Builder<Contact>
      */
-    public static function owingOn(RegisterReader $register, CarbonImmutable $on): Builder
+    public static function owingOn(RegisterReader $register, CarbonImmutable $on, ?CarbonImmutable $to = null): Builder
     {
-        $owners = array_map(fn ($owning) => $owning->contactId, $register->ownershipsBetween($on, $on));
+        $owners = array_map(fn ($owning) => $owning->contactId, $register->ownershipsBetween($on, $to ?? $on));
 
-        return Contact::offerable()->people()->whereIn('id', array_unique([...$register->residentIds($on), ...$owners]));
+        return Contact::offerable()->people()->whereIn('id', array_unique([...$register->residentIds($on, $to), ...$owners]));
     }
 
-    private function worker(Contact $by, mixed $workerId): Contact
+    /**
+     * The people $by may count $worker's hours on the day for, as credit() checks them: anyone owing hours that
+     * day for someone who records for others, otherwise the worker's household and those they care for (#417).
+     *
+     * @return Collection<int, Contact>
+     */
+    public static function creditChoices(RegisterReader $register, Contact $by, Contact $worker, CarbonImmutable $on): Collection
+    {
+        return Gate::forUser($by)->allows('record-for-others')
+            ? self::owingOn($register, $on)->orderBy('first_name')->orderBy('last_name')->get()
+            : self::countsFor($worker, $on);
+    }
+
+    private function worker(Contact $by, mixed $workerId, CarbonImmutable $on): Contact
     {
         if ($workerId !== null && $workerId !== '') {
             if (! Gate::forUser($by)->allows('record-for-others')) {
@@ -163,6 +176,10 @@ class RecordEntry
             }
             if ($worker->isOrganisation()) {
                 throw ValidationException::withMessages(['worker_contact_id' => 'An organisation cannot work hours. Pick the person who did the work.']);
+            }
+            // Picked for work on a day, they lived at Bend or owned a lot there that day (#417).
+            if (! self::owingOn($this->register, $on)->whereKey($worker->id)->exists()) {
+                throw ValidationException::withMessages(['worker_contact_id' => 'Pick someone who lived at Bend or owned a lot there on that day.']);
             }
 
             return $worker;

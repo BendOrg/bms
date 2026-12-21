@@ -12,13 +12,9 @@
             <form method="POST" action="{{ route('wh.paper.store', [], false) }}" enctype="multipart/form-data" class="flex flex-col gap-3">
                 @csrf
                 <input type="hidden" name="dialog" value="log-sheet">
-                <x-field type="select" name="contact_id" label="Whose sheet" required full :returned="old('dialog') === 'log-sheet'">
-                    <option value="">Pick a person</option>
-                    @foreach ($people as $person)
-                        <option value="{{ $person->id }}" @selected(old('dialog') === 'log-sheet' && (string) old('contact_id') === (string) $person->id)>{{ $person->name }}</option>
-                    @endforeach
-                </x-field>
-                <x-field type="date" name="received_date" label="Handed in on" required max="{{ $today->toDateString() }}" full :value="$today->toDateString()" :returned="old('dialog') === 'log-sheet'" />
+                @include('workhours::paper._whose')
+                <x-field type="date" name="received_date" label="Handed in on" required max="{{ $today->toDateString() }}" full :value="$today->toDateString()" :returned="old('dialog') === 'log-sheet'"
+                    hx-get="{{ route('wh.paper.people', [], false) }}" hx-trigger="change" hx-target="#sheet-people" hx-swap="outerHTML" hx-include="[name='contact_id']" />
                 <x-field type="number" name="hours_on_sheet" label="Total hours written on it" required min="0" step="0.01" full :returned="old('dialog') === 'log-sheet'" />
                 <x-field type="file" name="scan" label="Scan or photo (optional, up to 5 MB)" accept="image/jpeg,image/png,image/webp,image/heic" full :returned="old('dialog') === 'log-sheet'" />
                 <x-form-actions>

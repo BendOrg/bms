@@ -458,3 +458,35 @@ it('enters a line through a pop-up at the top of the lines, and reopens it with 
         ->assertSee('<dialog id="enter-line" data-open-on-load', false)
         ->assertSee('value="2.5"', false);
 });
+
+it('offers a sheet only to people who lived at Bend or owned a lot there while its dates were open, and refuses anyone else (#417)', function () {
+    $treasurer = psStaff();
+    [, $here] = psNeighbour();
+    $gone = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Gone']);
+    Occupancy::factory()->create(['contact_id' => $gone->id, 'moved_in' => '2010-01-01', 'moved_out' => '2020-01-01']);
+    $this->actingAs($treasurer);
+
+    $this->get('/work-hours/paper')->assertOk()
+        ->assertSee('hx-get="/work-hours/paper/people"', false)->assertSee($here->name)->assertDontSee('Madeup Gone');
+    $this->get('/work-hours/paper/people?received_date=2019-06-01')->assertOk()->assertSee('Madeup Gone');
+
+    $this->post('/work-hours/paper', psSheet($gone))
+        ->assertSessionHasErrors(['contact_id' => "Pick someone who lived at Bend or owned a lot there while the sheet's dates were open."]);
+    expect(PaperSheet::query()->count())->toBe(0);
+});
+
+it('lists whom a line counts for by the line\'s date (#417)', function () {
+    $treasurer = psStaff();
+    [, $person] = psNeighbour();
+    Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Outsider']);
+    $leaver = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Leaver']);
+    Occupancy::factory()->create(['contact_id' => $leaver->id, 'moved_in' => '2020-01-01', 'moved_out' => '2027-01-10']);
+    $sheet = psLogged($treasurer, $person);
+
+    $html = $this->actingAs($treasurer)->get('/work-hours/paper/'.$sheet->id)->assertOk()->getContent();
+    preg_match('/<select name="credit_contact_id".*?<\/select>/s', $html, $list);
+    expect($html)->toContain('hx-get="/work-hours/paper/'.$sheet->id.'/counts-for"')
+        ->and($list[0])->not->toContain('Madeup Leaver')->not->toContain('Madeup Outsider');
+    $this->get('/work-hours/paper/'.$sheet->id.'/counts-for?work_date=2027-01-05')->assertOk()
+        ->assertSee('Madeup Leaver')->assertDontSee('Madeup Outsider');
+});

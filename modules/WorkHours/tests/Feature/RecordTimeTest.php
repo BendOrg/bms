@@ -204,7 +204,7 @@ it('counts hours for a household member or someone they care for, and nobody els
 
 it('lets the Secretary record for another person', function () {
     $secretary = Contact::factory()->inGroup('admin-team')->create();
-    $worker = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Worker']);
+    $worker = rtLivesHere('Worker');
     $task = rtTask([], $worker);
 
     $this->actingAs($secretary)->get('/work-hours/record')->assertOk()->assertSee('Madeup Worker');
@@ -460,13 +460,13 @@ it('offers the hours only to people who lived at Bend on the work date, as the d
 
     // The form opens on today's date, 20 January 2027; the date field reloads the list.
     $html = $this->get('/work-hours/record')->assertOk()->getContent();
-    preg_match('/<div id="counts-for".*?<\/select>/s', $html, $list);
-    expect($html)->toContain('hx-get="/work-hours/record/counts-for"')
+    preg_match('/<select name="credit_contact_id".*?<\/select>/s', $html, $list);
+    expect($html)->toContain('hx-get="/work-hours/record/people"')
         ->and($list[0])->toContain('Madeup Newcomer')->toContain('Madeup Owner')->toContain('Madeup Stayer')
         ->not->toContain('Madeup Leaver')->not->toContain('Madeup Visitor')->not->toContain('Madeup Outsider');
 
     // A date back in November: the leaver still lived here, the newcomer not yet.
-    $this->get('/work-hours/record/counts-for?work_date=2026-11-15')->assertOk()
+    $this->get('/work-hours/record/people?work_date=2026-11-15')->assertOk()
         ->assertSee('Madeup Leaver')->assertSee('Madeup Stayer')
         ->assertDontSee('Madeup Newcomer')->assertDontSee('Madeup Outsider')->assertDontSee('Madeup Visitor');
 });
@@ -494,8 +494,30 @@ it('offers a neighbour only the household members who lived with them on the wor
     $task = rtTask([], $person);
     $this->actingAs($user);
 
-    $this->get('/work-hours/record/counts-for?work_date=2027-01-15')->assertOk()->assertSee('Madeup Partner');
-    $this->get('/work-hours/record/counts-for?work_date=2027-01-05')->assertOk()->assertDontSee('Madeup Partner');
+    $this->get('/work-hours/record/people?work_date=2027-01-15')->assertOk()->assertSee('Madeup Partner');
+    $this->get('/work-hours/record/people?work_date=2027-01-05')->assertOk()->assertDontSee('Madeup Partner');
     $this->post('/work-hours/record', rtInput($task, ['work_date' => '2027-01-05', 'credit_contact_id' => $partner->id]))
         ->assertSessionHasErrors('credit_contact_id');
+});
+
+it('offers as the worker only people who lived at Bend or owned a lot there on the work date, and refuses anyone else (#417)', function () {
+    $treasurer = Contact::factory()->inGroup('finance-team')->create();
+    $leaver = rtLivesHere('Leaver', '2020-01-01', '2026-12-01');
+    $stayer = rtLivesHere('Stayer');
+    Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Outsider']);
+    $task = rtTask([], $leaver);
+    $this->actingAs($treasurer);
+
+    $html = $this->get('/work-hours/record')->assertOk()->getContent();
+    preg_match('/<select name="worker_contact_id".*?<\/select>/s', $html, $workers);
+    expect($html)->toContain('hx-include="[name=\'worker_contact_id\'],[name=\'credit_contact_id\']"')
+        ->and($workers[0])->toContain('Madeup Stayer')->not->toContain('Madeup Leaver')->not->toContain('Madeup Outsider');
+    $this->get('/work-hours/record/people?work_date=2026-11-15&worker_contact_id='.$leaver->id)->assertOk()
+        ->assertSee('<option value="'.$leaver->id.'" selected', false)->assertDontSee('Madeup Outsider');
+
+    $this->post('/work-hours/record', rtInput($task, ['worker_contact_id' => $leaver->id]))
+        ->assertSessionHasErrors(['worker_contact_id' => 'Pick someone who lived at Bend or owned a lot there on that day.']);
+    $this->post('/work-hours/record', rtInput($task, ['worker_contact_id' => $leaver->id, 'work_date' => '2026-11-15']))->assertSessionHasNoErrors();
+    expect(Entry::query()->sole()->worker_contact_id)->toBe($leaver->id)
+        ->and($stayer->id)->toBeInt();
 });

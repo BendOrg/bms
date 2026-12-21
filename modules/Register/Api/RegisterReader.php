@@ -147,15 +147,16 @@ class RegisterReader
     }
 
     /**
-     * Everyone who lived at Bend on the day: a home that ran then (a visit or a house-sit is not one). A home
-     * someone declared themselves counts only as housemateIds() says such a stay counts (#180, #417).
+     * Everyone who lived at Bend on the day, or on some day from $on to $to: a home that ran then (a visit or a
+     * house-sit is not one). A home someone declared themselves counts only as housemateIds() says such a stay
+     * counts, by the policy on the last day (#180, #417).
      *
      * @return list<int>
      */
-    public function residentIds(CarbonInterface $on): array
+    public function residentIds(CarbonInterface $on, ?CarbonInterface $to = null): array
     {
-        $day = $on->toDateString();
-        $rows = Occupancy::current()->homes()->livingBetween($day, $day)->get(['contact_id', 'self_declared']);
+        $day = ($to ?? $on)->toDateString();
+        $rows = Occupancy::current()->homes()->livingBetween($on->toDateString(), $day)->get(['contact_id', 'self_declared']);
         if ($rows->contains('self_declared', true) && ! OwnStays::declaredCountOn($this->settings, $day)) {
             $rows = $rows->where('self_declared', false);
         }

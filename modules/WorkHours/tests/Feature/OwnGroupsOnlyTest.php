@@ -4,6 +4,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Models\Contact;
 use Modules\Groups\Models\Group;
+use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Project;
@@ -33,7 +34,11 @@ function ogTasks(): array
 
 function ogResident(): Contact
 {
-    return Contact::factory()->inGroup('residents')->create(['details_confirmed_at' => now()]);
+    $person = Contact::factory()->inGroup('residents')->create(['details_confirmed_at' => now()]);
+    // A resident lives at Bend, so they can be picked as the worker on a day (#417).
+    Occupancy::factory()->create(['contact_id' => $person->id]);
+
+    return $person;
 }
 
 it('lists only the tasks and projects of a resident\'s own groups on Record time', function () {

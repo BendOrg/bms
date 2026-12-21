@@ -9,7 +9,9 @@ use Illuminate\Validation\Rule;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Support\BendDate;
+use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Entries\PaperSheets;
+use Modules\WorkHours\Entries\RecordingWindow;
 
 /** A paper sheet handed in: whose it is, the day, the total written on it and an optional scan. */
 class LogPaperSheetRequest extends FormRequest
@@ -20,12 +22,19 @@ class LogPaperSheetRequest extends FormRequest
     }
 
     /** @return array<string, mixed> */
-    public function rules(PolicySettings $settings): array
+    public function rules(PolicySettings $settings, RecordingWindow $window, RegisterReader $register): array
     {
         return [
-            'contact_id' => ['required', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')->whereNull('removed_at')->whereNotIn('id', Contact::waitingRemovalIds()), function (string $attribute, mixed $value, Closure $fail) {
+            'contact_id' => ['bail', 'required', Rule::exists('contacts', 'id')->whereNull('withdrawn_at')->whereNull('removed_at')->whereNotIn('id', Contact::waitingRemovalIds()), function (string $attribute, mixed $value, Closure $fail) use ($window, $register) {
                 if (Contact::query()->find((int) $value)?->isOrganisation()) {
                     $fail('A paper sheet belongs to a person, not an organisation.');
+
+                    return;
+                }
+                // Its lines carry days open when it was handed in, so its person lived at Bend or owned a lot then (#417).
+                $received = BendDate::dayOr($this->input('received_date'), BendDate::today());
+                if (! PaperSheets::people($window, $register, $received)->contains('id', (int) $value)) {
+                    $fail('Pick someone who lived at Bend or owned a lot there while the sheet\'s dates were open.');
                 }
             }],
             'received_date' => ['bail', 'required', 'date_format:Y-m-d', 'before_or_equal:today', function (string $attribute, mixed $value, Closure $fail) use ($settings) {

@@ -12,6 +12,7 @@ use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Pages\Format;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Support\BendDate;
 use Modules\Groups\Api\Groups;
 use Modules\Groups\Models\Group;
 use Modules\Register\Api\RegisterReader;
@@ -62,10 +63,6 @@ class RecordController extends Controller
         }
         $projects = ProjectLists::open($groups);
 
-        $everyone = $forOthers
-            ? Contact::offerable()->people()->orderBy('first_name')->orderBy('last_name')->get()
-            : collect();
-
         $entries = Entry::query()
             ->where(function ($query) use ($user) {
                 $query->where('entered_by', $user->id)
@@ -102,12 +99,8 @@ class RecordController extends Controller
             'maxHours' => Format::hours($rules->maxHoursPerDay),
             'groups' => $groups->filter(fn (Group $group) => $projects->has($group->id))->values(),
             'projects' => $projects,
-            'forOthers' => $forOthers,
             'person' => $person,
-            // Whom the hours may count for depends on the work date; the date field reloads the list (#417).
-            'countsFor' => self::countsForOn($register, $person, $forOthers, self::dayOr(old('work_date'), $today)),
-            'chosen' => (string) old('credit_contact_id', ''),
-            'workers' => $everyone,
+        ] + self::peopleOn($register, $user, BendDate::dayOr(old('work_date'), $today), old('worker_contact_id'), old('credit_contact_id')) + [
             'entries' => $entries,
             'carryChoices' => $carryChoices,
             'thisPeriod' => $thisPeriod,
@@ -121,37 +114,33 @@ class RecordController extends Controller
         return redirect()->route('wh.record')->with('status', 'Recorded '.Format::hours($entry->hours).' hours on '.$entry->work_date->format('j F Y').'.');
     }
 
-    /** The list of whom the hours may count for, for the work date the form now shows (#417). */
-    public function countsFor(Request $request, RegisterReader $register): View
+    /** Who did the work and whom it counts for, for the work date the form now shows (#417). */
+    public function people(Request $request, RegisterReader $register): View
     {
         $user = $request->user();
+        abort_unless(Gate::forUser($user)->any(['record-for-others', 'record-own-hours']), 403);
+        $on = BendDate::dayOr($request->query('work_date'), CarbonImmutable::now()->startOfDay());
+
+        return view('workhours::record._people', self::peopleOn($register, $user, $on, $request->query('worker_contact_id'), $request->query('credit_contact_id')));
+    }
+
+    /**
+     * The pickers' lists and choices for the day: the workers (for someone who records for others) and whom the
+     * hours may count for, both only people who lived at Bend or owned a lot there that day (#417).
+     *
+     * @return array{forOthers: bool, workers: Collection<int, Contact>, countsFor: Collection<int, Contact>, chosenWorker: string, chosen: string}
+     */
+    private static function peopleOn(RegisterReader $register, Contact $user, CarbonImmutable $on, mixed $worker, mixed $credit): array
+    {
         $forOthers = Gate::forUser($user)->allows('record-for-others');
-        abort_unless($forOthers || Gate::forUser($user)->allows('record-own-hours'), 403);
-        $on = self::dayOr($request->query('work_date'), CarbonImmutable::now()->startOfDay());
+        $countsFor = RecordEntry::creditChoices($register, $user, $user, $on);
 
-        return view('workhours::record._counts-for', [
+        return [
             'forOthers' => $forOthers,
-            'countsFor' => self::countsForOn($register, $user, $forOthers, $on),
-            'chosen' => (string) $request->query('credit_contact_id', ''),
-        ]);
-    }
-
-    /** @return Collection<int, Contact> */
-    private static function countsForOn(RegisterReader $register, Contact $person, bool $forOthers, CarbonImmutable $on): Collection
-    {
-        return $forOthers
-            ? RecordEntry::owingOn($register, $on)->orderBy('first_name')->orderBy('last_name')->get()
-            : RecordEntry::countsFor($person, $on);
-    }
-
-    /** The day given as Y-m-d, or the fallback for anything else. */
-    private static function dayOr(mixed $given, CarbonImmutable $fallback): CarbonImmutable
-    {
-        if (! is_string($given) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $given) !== 1) {
-            return $fallback;
-        }
-        $day = CarbonImmutable::createFromFormat('!Y-m-d', $given);
-
-        return $day !== null && $day->format('Y-m-d') === $given ? $day : $fallback;
+            'workers' => $forOthers ? $countsFor : collect(),
+            'countsFor' => $countsFor,
+            'chosenWorker' => is_scalar($worker) ? (string) $worker : '',
+            'chosen' => is_scalar($credit) ? (string) $credit : '',
+        ];
     }
 }

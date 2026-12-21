@@ -25,7 +25,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/work-hours', MyHoursController::class)->name('wh.my-hours');
     Route::get('/work-hours/record', [RecordController::class, 'create'])->name('wh.record');
     Route::post('/work-hours/record', [RecordController::class, 'store'])->name('wh.record.store');
-    Route::get('/work-hours/record/counts-for', [RecordController::class, 'countsFor'])->name('wh.record.counts-for');
+    Route::get('/work-hours/record/people', [RecordController::class, 'people'])->name('wh.record.people');
     Route::post('/work-hours/entries/{entry}/withdraw', EntryWithdrawController::class)->name('wh.entries.withdraw');
     Route::get('/work-hours/tasks', [TaskListController::class, 'index'])->name('wh.tasks.index');
     Route::post('/work-hours/projects', [ProjectController::class, 'store'])->name('wh.projects.store');
@@ -57,7 +57,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/work-hours/paper/print', [PaperSheetController::class, 'print'])->name('wh.paper.print');
     Route::get('/work-hours/paper', [PaperSheetController::class, 'index'])->name('wh.paper.index');
     Route::post('/work-hours/paper', [PaperSheetController::class, 'store'])->name('wh.paper.store');
+    Route::get('/work-hours/paper/people', [PaperSheetController::class, 'people'])->name('wh.paper.people');
     Route::get('/work-hours/paper/{sheet}', [PaperSheetController::class, 'show'])->whereNumber('sheet')->name('wh.paper.show');
+    Route::get('/work-hours/paper/{sheet}/counts-for', [PaperSheetController::class, 'countsFor'])->whereNumber('sheet')->name('wh.paper.counts-for');
     Route::post('/work-hours/paper/{sheet}/lines', [PaperSheetController::class, 'storeLine'])->whereNumber('sheet')->name('wh.paper.lines.store');
     Route::post('/work-hours/paper/{sheet}/check', [PaperSheetController::class, 'check'])->whereNumber('sheet')->name('wh.paper.check');
     Route::post('/work-hours/paper/{sheet}/withdraw', [PaperSheetController::class, 'withdraw'])->whereNumber('sheet')->name('wh.paper.withdraw');
