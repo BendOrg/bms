@@ -13,19 +13,21 @@ use Modules\Core\Import\ImportRun;
 use Modules\Core\Import\OldBmsData;
 use Modules\Core\Import\OldBmsImporter;
 use Modules\Core\Import\OldBmsImporters;
+use Modules\Core\Import\StagingReadiness;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
 use Throwable;
 
 class ImportOldBms extends Command
 {
-    private const ENVIRONMENTS = ['local', 'production', 'testing'];
+    private const ENVIRONMENTS = ['local', 'staging', 'production', 'testing'];
 
     protected $signature = 'bms:import
         {folder : The folder holding the CSV files exported from the old BMS}
         {--as= : Email of an active system admin, who is named in the audit trail}
         {--access-group= : Key of the access group the imported log-ins join}
-        {--check : Only check the files; write nothing}';
+        {--check : Only check the files; write nothing}
+        {--ready : Only say whether this server\'s settings allow the import; reads no file and no record}';
 
     protected $description = 'Import the old BMS from its CSV files (check first with --check)';
 
@@ -38,6 +40,12 @@ class ImportOldBms extends Command
         $environment = $container->environment();
         if (! in_array($environment, self::ENVIRONMENTS, true)) {
             $setUp->problem("The import does not run in the {$environment} environment; it runs in ".implode(', ', self::ENVIRONMENTS).'.');
+        }
+        if ($environment === 'staging') {
+            StagingReadiness::safeguards($setUp);
+        }
+        if ($this->option('ready')) {
+            return $this->ready($setUp, $environment);
         }
         $by = $this->admin($setUp);
         $group = $this->accessGroup($setUp);
@@ -73,6 +81,21 @@ class ImportOldBms extends Command
         }
 
         return $this->write($importers, $data, $by, $group);
+    }
+
+    /** The answer to --ready, which the script asks before it wipes staging's database. */
+    private function ready(ImportReport $setUp, string $environment): int
+    {
+        if ($environment !== 'production') {
+            StagingReadiness::preparation($setUp);
+        }
+        $this->print($setUp);
+        if ($setUp->hasProblems()) {
+            return self::FAILURE;
+        }
+        $this->info('The settings are ready for the import.');
+
+        return self::SUCCESS;
     }
 
     /** @param list<OldBmsImporter> $importers */

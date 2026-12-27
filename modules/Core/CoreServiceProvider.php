@@ -11,6 +11,7 @@ use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Http\Request;
+use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +48,7 @@ use Modules\Core\Http\Middleware\RequireTwoStep;
 use Modules\Core\Http\Middleware\SecurityHeaders;
 use Modules\Core\Import\OldBmsImporters;
 use Modules\Core\Import\PeopleImporter;
+use Modules\Core\Mail\StagingMail;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\IpBlock;
 use Modules\Core\Modules\DemoSeeders;
@@ -195,6 +197,9 @@ class CoreServiceProvider extends ModuleServiceProvider
         BendDate::checkAppTimezone(config('app.timezone'));
 
         $this->protectProductionDatabase();
+
+        // Staging mails its listed reviewers only, whatever sends the mail (#430).
+        Event::listen(MessageSending::class, StagingMail::class);
 
         // A version read inside a transaction that then rolled back may never have been saved.
         Event::listen(TransactionRolledBack::class, fn () => PolicySettings::forget());

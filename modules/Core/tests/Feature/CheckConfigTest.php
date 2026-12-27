@@ -98,3 +98,11 @@ it('only warns when nobody is mailed about failed nightly jobs', function () {
         ->expectsOutputToContain('BMS_OPS_EMAIL')
         ->assertExitCode(0);
 });
+
+it('warns that staging mails nobody while no reviewer is listed', function () {
+    config(['app.env' => 'staging', 'app.url' => 'https://phoenix.bend.org.au', 'bms.staging_mail_to' => []]);
+    $this->artisan('bms:check-config')->expectsOutputToContain('BMS_STAGING_MAIL_TO')->assertExitCode(0);
+
+    config(['bms.staging_mail_to' => ['reviewer@example.test']]);
+    $this->artisan('bms:check-config')->doesntExpectOutputToContain('BMS_STAGING_MAIL_TO')->assertExitCode(0);
+});

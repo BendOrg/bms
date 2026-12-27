@@ -123,6 +123,9 @@ class CheckConfig extends Command
         if (config('bms.ops_email') === []) {
             $warnings[] = 'BMS_OPS_EMAIL is empty, so a failed nightly job is only logged and nobody is mailed.';
         }
+        if (config('app.env') === 'staging' && config('bms.staging_mail_to') === []) {
+            $warnings[] = 'BMS_STAGING_MAIL_TO is empty, so staging mails nobody (besides BMS_OPS_EMAIL); "Forgot your password?" sends no link.';
+        }
 
         return $warnings;
     }
