@@ -46,7 +46,7 @@ Run everything through Sail. `sail` below means `./vendor/bin/sail` (or a shell 
 2. **Every change writes an audit entry.** The audit trail is append-only. Each entry carries a SHA-256 fingerprint of itself and the previous entry. Updating or deleting an entry throws.
 3. **Never delete.** Withdraw a record with a reason instead.
 4. **No database triggers**, anywhere. Shared hosting may not allow them. The application keeps the trail unchangeable.
-5. **Staging holds made-up data only.** Seeders generate it. Never put real personal data on a test site or in a commit.
+5. **Staging holds made-up data only**, and seeders generate it. The one exception is a review the owner has ruled on, with the old BMS's data, through `scripts/import-old-bms.sh staging` and its safeguards, wiped when the review ends (#430, `docs/operations.md`). Never put real personal data on any other test site, or in a commit.
 6. **Secrets.** Never commit `.env` or credentials. Deployment (FTP) secrets live only in GitHub environment secrets.
 7. **Residents never see accounting detail** such as Xero account codes.
 8. **Access.** Code checks abilities only and never names an access group. Only a system admin sets the log-in flag (the leavers job may set `leaving_user`, and a confirmed data removal ends the log-in as BMS). Nobody changes their own log-in or group memberships. The auditor reads and never changes: the Auditors group holds no ability that changes anything.

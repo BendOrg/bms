@@ -135,12 +135,52 @@ it('says the database holds part of it when an importer fails', function () {
         ->assertFailed();
 });
 
-it('refuses the staging environment', function () {
+/** Staging as it must be before real data goes on it, with the given settings changed. */
+function importCommandStaging(array $change = []): void
+{
     app()->detectEnvironment(fn () => 'staging');
+    config([
+        'bms.staging_mail_to' => ['reviewer@example.test'],
+        'bms.turnstile_site_key' => '0x4AAAAAAAmadeupsite',
+        'bms.turnstile_secret_key' => '0x4AAAAAAAmadeupsecret',
+        'bms.import_admin_email' => 'admin@example.test',
+        'bms.import_admin_first_name' => 'Made-up',
+        'bms.import_admin_last_name' => 'Admin',
+        'bms.seed_password' => 'made-up-seed-pass',
+        ...$change,
+    ]);
+}
 
-    $this->artisan('bms:import', importCommandOptions())
-        ->expectsOutputToContain('staging')
-        ->assertFailed();
+it('runs on staging once staging is safe for real data', function () {
+    importCommandStaging();
+
+    $this->artisan('bms:import', importCommandOptions())->expectsOutputToContain('The import finished.')->assertSuccessful();
+
+    expect(ImportCommandTestImporter::$written)->toBe([$this->admin->id]);
+});
+
+it('refuses staging until it is safe for real data, on a check and on --ready too', function (array $change, string $names) {
+    importCommandStaging($change);
+
+    foreach ([[], ['--check' => true], ['--ready' => true]] as $more) {
+        $this->artisan('bms:import', importCommandOptions($more))->expectsOutputToContain($names)->assertFailed();
+    }
+
+    expect(ImportCommandTestImporter::$written)->toBe([]);
+})->with([
+    'no reviewers listed' => [['bms.staging_mail_to' => []], 'BMS_STAGING_MAIL_TO'],
+    'a test site key' => [['bms.turnstile_site_key' => '1x00000000000000000000AA'], 'TURNSTILE_SITE_KEY'],
+    'a test secret key' => [['bms.turnstile_secret_key' => '1x0000000000000000000000000000000AA'], 'TURNSTILE_SECRET_KEY'],
+    'no secret key' => [['bms.turnstile_secret_key' => null], 'TURNSTILE_SECRET_KEY'],
+]);
+
+it('answers --ready before the database is prepared, naming what the preparation will need', function () {
+    importCommandStaging();
+    $this->artisan('bms:import', ['folder' => sys_get_temp_dir(), '--ready' => true])->expectsOutputToContain('ready')->assertSuccessful();
+
+    config(['bms.import_admin_email' => null, 'bms.seed_password' => 'short']);
+    $this->artisan('bms:import', ['folder' => sys_get_temp_dir(), '--ready' => true])
+        ->expectsOutputToContain('IMPORT_ADMIN_EMAIL')->expectsOutputToContain('SEED_PASSWORD')->assertFailed();
 
     expect(ImportCommandTestImporter::$written)->toBe([]);
 });

@@ -34,6 +34,8 @@ return [
     'forgot_max_per_ip_hour' => 5,
     // Who is mailed when a nightly job fails, comma-separated in .env. With none set, the failure is only logged.
     'ops_email' => array_values(array_filter(array_map('trim', explode(',', (string) env('BMS_OPS_EMAIL', ''))))),
+    // The only people staging mails, besides ops_email, comma-separated in .env (#430). With none set it mails nobody. Ignored elsewhere.
+    'staging_mail_to' => array_values(array_filter(array_map('trim', explode(',', (string) env('BMS_STAGING_MAIL_TO', ''))))),
     // Failed queue jobs (a forgot mail that could not be sent, with its address) are pruned after this many hours.
     'failed_jobs_keep_hours' => 168,
     // Backups are kept this many days. A deploy's own backups (bms-predeploy-*) are also kept by count: only the
