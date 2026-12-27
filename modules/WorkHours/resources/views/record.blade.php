@@ -63,7 +63,7 @@
                     </x-field>
                     </div>
                     <x-field name="new_task_name" label="New task" needed="for a new task" maxlength="160" />
-                    <x-field name="new_task_scope" label="Scope (optional)" maxlength="400" wrapper="flex-1" full />
+                    <x-field name="new_task_scope" label="Scope (optional)" maxlength="400" wrapper="min-w-0 grow basis-full sm:basis-0" full />
                 </x-form-row>
             </x-fieldset>
 
@@ -71,7 +71,7 @@
                 <x-field type="date" name="work_date" label="Date" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="$today->toDateString()"
                     hx-get="{{ route('wh.record.people', [], false) }}" hx-trigger="change" hx-target="#people-for-date" hx-swap="outerHTML" hx-include="[name='worker_contact_id'],[name='credit_contact_id']" />
                 <x-field type="number" name="hours" label="Hours" required min="0.01" max="{{ $maxHours }}" step="0.01" />
-                <x-field name="note" personal-note label="Note (optional)" maxlength="255" wrapper="min-w-0 flex-1" full />
+                <x-field name="note" personal-note label="Note (optional)" maxlength="255" wrapper="min-w-0 grow basis-full sm:basis-0" full />
             </x-form-row>
 
             @include('workhours::record._people')
