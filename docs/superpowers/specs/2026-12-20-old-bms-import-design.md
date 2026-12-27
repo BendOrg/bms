@@ -43,7 +43,7 @@ Each audited save locks the trail's head row until its transaction commits (rule
 
 The host accepts SSH only from allow-listed addresses, which includes the developer's machine (`docs/operations.md`). The server's command-line PHP for the import is `/usr/local/bin/php`, and the app root is `~/bms-production.bend.org.au`, with the live release under `current/`.
 
-Staging holds made-up data only, so the import never runs there.
+Staging holds made-up data only, so the import never runs there. (Changed on 28 December 2026: for a review the owner has ruled on, it may, with safeguards. See #430 and "Real data on staging for a review" in `docs/operations.md`, which take precedence over what this design says about staging.)
 
 ## Approaches
 

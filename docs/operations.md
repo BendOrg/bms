@@ -245,7 +245,7 @@ The database user needs no special privileges beyond reading its own database (t
 
 A backup on the same server does not help if the server or the hosting account is lost. Today there is no off-site copy: the backups exist only in `storage/backups/` on the server. The copy is designed in `docs/superpowers/specs/2026-12-17-off-site-backups-design.md`: after each backup, the server encrypts both files and uploads them to a Cloudflare R2 bucket that keeps them 30 days and lets nothing delete them before then (`bms:backup-key`, `bms:backup-decrypt` and the `BACKUP_OFFSITE_*` settings). None of that is built yet. It is built with production, before go-live, and this section then describes how to set it up and check it (item 8 of the go-live checklist).
 
-Staging holds made-up data only and needs no off-site copy.
+Staging needs no off-site copy: its data is made up, or a copy that is wiped after a review.
 
 ### Restore drill on staging
 
@@ -354,7 +354,7 @@ Everything is done from your own machine with one script, `scripts/import-old-bm
 
 The old BMS's data leaves as eight CSV files: `people.csv`, `lots.csv`, `lot_owners.csv`, `households.csv`, `occupants.csv`, `work_categories.csv`, `work_periods.csv` and `work_entries.csv`. `scripts/old-bms-export/` holds the SQL for each, and its `README.txt` says how to export them from phpMyAdmin as UTF-8, with `NULL` for an empty value. `lots.csv` comes with an empty `unit_entitlement` column, because the old BMS never stored it. We may fill it in from the strata plan; a lot left blank is imported with 0, the check says how many, and we set each on its lot page afterwards.
 
-The files hold real personal data. Keep them in a folder outside the repository, never commit them, never put them on staging, and delete your copies once production is imported. The script refuses a CSV folder inside the repository unless git ignores all eight files there, so a stray `git add` cannot take them in (`For Carsten/`, for one, is not ignored). A local run also refuses a CSV folder inside `storage/app/private/import/`, because it empties that folder before copying the files into it.
+The files hold real personal data. Keep them in a folder outside the repository, never commit them, put them on staging only as in "Real data on staging for a review", and delete your copies once production is imported. The script refuses a CSV folder inside the repository unless git ignores all eight files there, so a stray `git add` cannot take them in (`For Carsten/`, for one, is not ignored). A local run also refuses a CSV folder inside `storage/app/private/import/`, because it empties that folder before copying the files into it.
 
 ### Trying it locally
 
@@ -395,7 +395,43 @@ scripts/import-old-bms.sh production <csv-folder> --as <system admin's email> --
 
 The script checks that the server's PHP, `/usr/local/bin/php`, reports version 8.5. It then reads `APP_ENV` from the app root's `.env` and stops unless it says `production`, so that real personal data never lands on staging, even for a moment, when `BMS_PRODUCTION_SSH` or `BMS_PRODUCTION_ROOT` points at the wrong place. It makes a folder `storage/app/private/import-<UTC time>` in the shared `storage/` under the app root, readable only by the account, copies the eight files into it over SSH (one `ssh … cat` each, rather than `scp`, whose quoting of a remote path differs between its two modes), and runs the check and then the write there with the live release: `cd ~/bms-production.bend.org.au && /usr/local/bin/php current/artisan bms:import …`. When it ends it removes the folder, whether the import finished, failed or was interrupted with Ctrl-C (but see below on Ctrl-C during the write). If it cannot reach the server to do that, it says so, and you remove the folder by hand. `BMS_PRODUCTION_PHP` and `BMS_PRODUCTION_ROOT` override the PHP and the app root. Every row the import writes has its audit entry like any other change, made by the `--as` admin, and the run adds one entry of its own at the start and one at the end, with the counts.
 
-The script refuses `staging`, because staging holds made-up data only, and any other target it does not know.
+The script refuses any target but `local`, `staging` and `production`.
+
+### Real data on staging for a review
+
+Staging normally holds made-up data. For a review it can hold a copy of the old BMS's data instead, when the owner has decided so and every reviewer may see that data anyway (#430). A copy of the real roll on a test site has two dangers beyond who looks at it: BMS might mail residents who know nothing of the review, and residents might log in to the wrong site and record their hours there. One setting covers both. Staging mails only the addresses in `BMS_STAGING_MAIL_TO` (and `BMS_OPS_EMAIL`), and since an imported person has no password and gets one only through a mailed link, nobody else can log in. A mail to anyone else is not sent, and where the sender writes an audit entry, it says that the mail failed.
+
+First set these in the `.env` on the staging server:
+
+| Setting | Value |
+| --- | --- |
+| `BMS_STAGING_MAIL_TO` | the reviewers' email addresses as they are in the old BMS, comma-separated |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | staging's own keys from Cloudflare, not the test keys |
+| `IMPORT_ADMIN_EMAIL`, `IMPORT_ADMIN_FIRST_NAME`, `IMPORT_ADMIN_LAST_NAME` | the system admin who runs the import |
+| `SEED_PASSWORD` | a new password of 12 characters or more that no tester has been given: it becomes that admin's password |
+
+Try the same export locally first ("Trying it locally"), because the check on staging can run only after its database is emptied. Then, from your own machine, and not while a deploy is running:
+
+```bash
+export BMS_STAGING_SSH=<user>@<host>     # or a Host from ~/.ssh/config; never commit it
+scripts/import-old-bms.sh staging <csv-folder> --access-group residents
+```
+
+The script rebuilds the config cache and asks the server whether the settings above are in place (`bms:import --ready`). If they are not, it stops there, with nothing copied or deleted. Otherwise it asks before it deletes anything. After a `y` it copies the eight files, closes the site, empties the database, prepares it as a local `--fresh` run does (with all seven starter access groups, since the officers among the reviewers need them), runs the check, asks again, and imports. However the run ends, it removes the files and brings the site back up, with one exception: if it is cut off (Ctrl-C, a lost connection) while the server is working on the database, the site stays closed, because that work may still be going on. Wait a few minutes and run the script again. The policy values are the made-up ones of the seeders apart from two of Bend's rules, so amounts of money on staging mean nothing.
+
+Log in as the import admin straight away and set up two-step log-in. Then put the reviewers who need the officers' pages in their access groups on the *Access groups* page. A reviewer who does not live on or own a lot was imported without a log-in and has to be given one. The auditors' group only reads, so somebody in Residents has to leave that group before joining it. To add a reviewer later, add the address to `BMS_STAGING_MAIL_TO` and rebuild the config cache as in "Changing `.env` on a running site".
+
+When the review ends, wipe it:
+
+1. In the staging `.env`, change `SEED_PASSWORD`, set `BMS_STAGING_MAIL_TO` to the people testing with made-up data (or to nothing), and rebuild the config cache as in "Changing `.env` on a running site". This comes first because the reset gives the made-up log-ins, one of them a system admin, the password it finds there.
+2. In GitHub, run "reset staging data" on `develop` (see "Resetting staging data"). This replaces the database with made-up data.
+3. On the server, delete what the reset leaves behind: the backups, which are not encrypted, the uploaded sheets and photos, and the logs. The command says `deleted` or `NOT deleted`.
+
+   ```bash
+   cd ~/bms-staging.bend.org.au && /usr/local/bin/php current/artisan env | grep -q staging && rm -rf storage/backups/bms-* storage/app/private/* storage/logs/*.log && echo deleted || echo "NOT deleted"
+   ```
+
+The order of the last two matters: a backup made between deleting the backups and the reset would hold the real data again.
 
 ### If the write stops part way
 
@@ -493,7 +529,7 @@ Staging is rebuilt from the seeders for this release (see "Resetting staging dat
 
 ## Resetting staging data
 
-Staging holds made-up data only. The staging `.env` needs its own `SEED_PASSWORD` (at least 12 characters, not the production or any real password) before you use the button: the seeder refuses to make log-ins without it. To wipe it and start again from the seeders: in GitHub, open Actions, choose "reset staging data", then "Run workflow" on `develop`. The reset leaves the seven starter access groups, seven made-up log-ins, one in each starter access group (Finance Team, Admin Team, Bookkeepers, Convenors, Residents, House-sitters and Auditors), as `<group key>@example.test` (for example `finance-team@example.test`); the Finance Team's log-in is also a system admin, and an accepted, made-up first version of each settings policy (the BMS Application Policy and the Work Contributions Policy), in effect from 1 July 2016. So the leaving job and the work-hours pages work on staging straight after a reset. Tick "Also add the made-up contacts, register and work hours" when you run it to add `DemoSeeder` on top, which also builds the made-up groups tree; left unticked, the groups, the register and work hours start empty and staging has no Electricity Agreement until an officer enters it (see "The electricity agreement and signatures"). The workflow only runs from `develop`, uses the `staging` environment, and shares the staging deploy's concurrency group, so a reset never overlaps a deploy.
+Staging holds made-up data, except during a review ("Real data on staging for a review"), and a reset then wipes the review's data. The staging `.env` needs its own `SEED_PASSWORD` (at least 12 characters, not the production or any real password) before you use the button: the seeder refuses to make log-ins without it. To wipe it and start again from the seeders: in GitHub, open Actions, choose "reset staging data", then "Run workflow" on `develop`. The reset leaves the seven starter access groups, seven made-up log-ins, one in each starter access group (Finance Team, Admin Team, Bookkeepers, Convenors, Residents, House-sitters and Auditors), as `<group key>@example.test` (for example `finance-team@example.test`); the Finance Team's log-in is also a system admin, and an accepted, made-up first version of each settings policy (the BMS Application Policy and the Work Contributions Policy), in effect from 1 July 2016. So the leaving job and the work-hours pages work on staging straight after a reset. Tick "Also add the made-up contacts, register and work hours" when you run it to add `DemoSeeder` on top, which also builds the made-up groups tree; left unticked, the groups, the register and work hours start empty and staging has no Electricity Agreement until an officer enters it (see "The electricity agreement and signatures"). The workflow only runs from `develop`, uses the `staging` environment, and shares the staging deploy's concurrency group, so a reset never overlaps a deploy.
 
 It uploads `deploy-queue/request-seed` with the run's token and waits for the answer in `deploy-queue/state`, as a deploy does. With the box ticked it first uploads `deploy-queue/request-seed-demo` with the same token. The cron job runs `php artisan down`, `migrate:fresh --seed --force`, `db:seed --class=DemoSeeder --force` if the demo was asked for, and `php artisan up` on the current release and answers `done <token>` or `failed <token> <reason>`. `up` runs even if the seeding failed, so staging is not left in maintenance mode. A queued deploy always goes first; the reset waits for a later minute.
 

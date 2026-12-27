@@ -1,43 +1,45 @@
 # Reviewing work hours in BMS
 
-Every household at Bend owes work hours each half year, and until now recording them, chasing them and reporting them to the General Meeting has taken a lot of somebody's time. BMS is meant to take that over. Before real people depend on it, we would like you to use it for half an hour and tell us where it confuses you or gets something wrong.
+Every household at Bend owes work hours each half year, and until now recording them, chasing them and reporting them to the General Meeting has taken a lot of somebody's time. BMS is meant to take that over. Before everybody depends on it, we would like you to use it for half an hour and tell us where it confuses you or gets something wrong.
 
-The test site is at https://phoenix.bend.org.au. Everybody on it is made up, so you cannot break anything or see anybody's real details. Please keep it that way and do not enter real names, addresses or phone numbers.
+The test site is at https://phoenix.bend.org.au. For this review it holds a copy of the real data from the old BMS: the real people, lots and ten years of work hours, so you can check it against what you know. Two things follow from that.
+
+- Please treat it as you treat the old system. Do not share screenshots or printouts beyond the people doing this review.
+- Nothing you change here reaches the old BMS or the new one. Your hours still have to be recorded where you record them now, and the copy is deleted when the review ends.
+
+BMS mails only the reviewers from this site, so nobody else hears about what you do here. A task you add or a request you answer sends no mail to a resident who is not reviewing.
 
 ## Logging in
 
-You will get a log-in and a password from the person who sent you this page. Each log-in shows BMS as one kind of person sees it:
+You log in as yourself, with the email address you use in the old BMS. The first time, open https://phoenix.bend.org.au/login and choose "Forgot your password?". BMS mails you a link to choose a password. If no mail arrives within ten minutes, tell the person who sent you this page: your address may be missing from the list of reviewers, or you may not have a log-in yet.
 
-| Log-in | Sees BMS as | Two-step log-in |
-| --- | --- | --- |
-| `residents@example.test` | a resident who logs in for the first time, and convenor of the Land group | no |
-| `ada.ashdown@example.test`, `ben.birchley@example.test` | residents who have been using BMS for a while | no |
-| `admin-team@example.test` | the Admin Team, who enter paper sheets and fix entries | yes |
-| `finance-team@example.test` | the Treasurer, and a system admin | yes |
-| `bookkeepers@example.test` | the bookkeeper, who marks periods billed | yes |
-| `auditors@example.test` | the auditor, who can read and change nothing | yes |
-
-Where the table says yes, BMS asks you to set up two-step log-in the first time. You need an authenticator app on your phone, such as Google Authenticator. The log-in is then tied to your phone, so please do not share it with another reviewer.
+If you review as an officer, BMS also asks you to set up two-step log-in. You need an authenticator app on your phone, such as Google Authenticator.
 
 ## Things to try as a resident
 
 1. Log in on your phone if you can, since most residents will.
-2. Record two hours of work on a task of one of your groups. Then record an hour on something that is not on the list.
-3. Find out how many hours you still owe this period, under Work hours.
-4. Look at the job board and take a job.
+2. Look at your past hours. Are they what you remember recording in the old BMS?
+3. Record two hours of work on a task. Then record an hour on something that is not on the list.
+4. Find out how many hours you still owe this period, under Work hours.
 5. Open Groups and ask to join one.
 
 ## Things to try as an officer
 
-1. Open Work hours, then "Hours periods". Can you tell which lots are short, and what they would be invoiced?
+You see these pages if you are in the Finance Team, the Admin Team or the Bookkeepers on this site. Not every one of them sees every page.
+
+1. Open Work hours, then "Hours periods". Can you tell which lots are short? Do the hours match what you know?
 2. Open "Tasks this period", choose a task, and move one of its entries to another task.
 3. Log a paper sheet and enter its lines.
-4. Open "GM summary". Would you be happy to show it at a General Meeting? Try Print as well.
+4. Open "GM summary". Would you be happy to show it at a General Meeting?
 5. As the bookkeeper, mark a period that has ended as billed. Its entries can no longer be moved until the billing mark is withdrawn.
 
 ## Things that look wrong but are not
 
-`residents@example.test` is asked to check their details before anything else opens. This is what every new resident will see.
+The hourly rate and some other settings of the Work Contributions Policy are made up on this site, so the dollar amounts, and in some periods the hours owed, may differ from what was really charged.
+
+The groups, projects and tasks come from the work categories of the old BMS. Groups start without members or convenors, because the old BMS did not record them.
+
+BMS asks you to check your details before anything else opens. This is what every resident will see the first time.
 
 On the GM summary, the hours by group can add up to more than "Hours done". Some hours reduce nobody's shortfall, for example those of someone who does not live on a lot, and the note at the bottom of the page explains this.
 
@@ -45,4 +47,4 @@ Electricity is not built yet, so it is not in the menu.
 
 ## Telling us what you found
 
-Send your notes to the person who sent you this page. What helps us most is which log-in you used, which page you were on, what you expected, and what happened. A screenshot is welcome. "I did not understand this word" is as useful to us as an error message.
+Send your notes to the person who sent you this page. What helps us most is which page you were on, what you expected, and what happened. Name a lot or a date if a figure is wrong. "I did not understand this word" is as useful to us as an error message.

@@ -2,6 +2,12 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## Staging mails only the people on its list (#430)
+
+From this release staging mails nobody but the addresses in `BMS_STAGING_MAIL_TO` and `BMS_OPS_EMAIL`. The list starts empty, so after the deploy "Forgot your password?" on staging sends no link until someone is on it, and `bms:check-config` warns about it. Put the testers' addresses in the staging `.env` and rebuild the config cache. Production ignores the setting.
+
+The import of the old BMS can now run on staging too, for a review with the real data: see "Real data on staging for a review".
+
 ## PHP 8.5, and the last work-hours changes before review (#428, #417)
 
 The host's website moved from PHP 8.3 to 8.5 in late December 2026, and this release is built and tested on 8.5. Two things need a look on the server before it is deployed. The cron job runs the command-line PHP, so `/usr/local/bin/php -v` should report 8.5 as well (the release still runs on 8.3, because no package in it asks for more). And if cPanel set the version by writing a handler block into the live `public/.htaccess`, the deploy replaces that file and the site falls back to the account's default PHP: the block then has to go into the repository's `public/.htaccess` first (see "The PHP version and the document root's `.htaccess`").
