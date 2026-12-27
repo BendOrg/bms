@@ -48,7 +48,7 @@ case "$*" in
       sleep 0.3
     fi
     ;;
-  *PHP_MAJOR_VERSION*) echo "${FAKE_PHP_VERSION:-8.3}" ;;
+  *PHP_MAJOR_VERSION*) echo "${FAKE_PHP_VERSION:-8.5}" ;;
   *APP_ENV*) echo "  export APP_ENV = \"${FAKE_APP_ENV-production}\"  # set by hand" ;;
   *bms:import*--check*) echo "check output"; exit "${FAKE_CHECK_RC:-0}" ;;
   *bms:import*) echo "write output"; exit "${FAKE_WRITE_RC:-0}" ;;
@@ -220,13 +220,13 @@ run "" production "$fixture" --as admin@example.test --frobnicate
 expect "an unknown option exits 1 (rc=$rc)" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
 expect "an unknown option is named" "$(has "$out" 'Unknown option: --frobnicate')"
 
-# The server's PHP is not 8.3: nothing is copied.
+# The server's PHP is not 8.5: nothing is copied.
 FAKE_PHP_VERSION=8.1 run "" production "$fixture" --as admin@example.test --access-group residents
-expect "a PHP that is not 8.3 exits 1 (rc=$rc)" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
-expect "a PHP that is not 8.3 is named" "$(has "$out" "reports PHP '8.1', not 8.3")"
-expect "a PHP that is not 8.3 makes no folder" "$([ "$(has "$(cat "$tmp/ssh.log")" 'mkdir')" -eq 1 ] && echo 0 || echo 1)"
+expect "a PHP that is not 8.5 exits 1 (rc=$rc)" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
+expect "a PHP that is not 8.5 is named" "$(has "$out" "reports PHP '8.1', not 8.5")"
+expect "a PHP that is not 8.5 makes no folder" "$([ "$(has "$(cat "$tmp/ssh.log")" 'mkdir')" -eq 1 ] && echo 0 || echo 1)"
 expect "the default PHP is /usr/local/bin/php" "$(has "$(cat "$tmp/ssh.log")" '/usr/local/bin/php -r')"
-expect "a PHP that is not 8.3 copies nothing" "$([ ! -s "$tmp/stdin" ] && echo 0 || echo 1)"
+expect "a PHP that is not 8.5 copies nothing" "$([ ! -s "$tmp/stdin" ] && echo 0 || echo 1)"
 
 # The server's .env does not say production (a staging host, say): nothing is copied.
 FAKE_APP_ENV=staging run $'y\n' production "$fixture" --as admin@example.test --access-group residents
@@ -279,11 +279,11 @@ expect "a failed write removes the folder" "$(removed "$made")"
 
 # A clean run, with the access group read from the question (no --access-group) and overrides for the
 # PHP and the app root, which has a space in it.
-BMS_PRODUCTION_PHP=/opt/php83/bin/php BMS_PRODUCTION_ROOT='~/bms other' run $'residents\ny\n' production "$fixture" --as admin@example.test
+BMS_PRODUCTION_PHP=/opt/php85/bin/php BMS_PRODUCTION_ROOT='~/bms other' run $'residents\ny\n' production "$fixture" --as admin@example.test
 made=$(folder_of)
 expect "a clean run exits 0 (rc=$rc)" "$([ "$rc" -eq 0 ] && echo 0 || echo 1)"
 expect "a clean run copies into a root with a space, quoted" "$(has "$(cat "$tmp/ssh.log")" "cd bms\\ other && umask 077 && cat > $made/people.csv")"
-expect "a clean run writes with the same options" "$(has "$(cat "$tmp/ssh.log")" "cd bms\\ other && /opt/php83/bin/php current/artisan bms:import $made --as=admin@example.test --access-group=residents")"
+expect "a clean run writes with the same options" "$(has "$(cat "$tmp/ssh.log")" "cd bms\\ other && /opt/php85/bin/php current/artisan bms:import $made --as=admin@example.test --access-group=residents")"
 expect "a clean run gives the answers to the questions, not to ssh" "$(only_copies_read_stdin)"
 expect "a clean run says it finished" "$(has "$out" 'The import on production finished.')"
 expect "a clean run removes the folder last" "$(removed "$made")"

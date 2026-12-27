@@ -216,7 +216,7 @@ new_app 4
 cat >"$app/public/.htaccess" <<'HT'
 # php -- BEGIN cPanel-generated handler, do not edit
 <IfModule mime_module>
-  AddHandler application/x-httpd-ea-php83 .php .php8 .phtml
+  AddHandler application/x-httpd-ea-php85 .php .php8 .phtml
 </IfModule>
 # php -- END cPanel-generated handler, do not edit
 HT

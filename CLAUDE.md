@@ -6,7 +6,7 @@ BMS is the web application the residents of the Bend eco neighbourhood use to ru
 
 ## Stack
 
-- PHP 8.3 (host runs 8.3.37), Laravel 13, MariaDB 11.4 (host runs 11.4.14).
+- PHP 8.5 (host runs 8.5.14), Laravel 13, MariaDB 11.4 (host runs 11.4.14).
 - Pest for tests. Tests run against the MariaDB `testing` database (see `phpunit.xml`).
 - Vite, Tailwind 4, TypeScript (strict) in `resources/ts/` and `modules/<Name>/resources/ts/`, htmx 2.
 - Base layout: `resources/views/layouts/app.blade.php`; pages use `@yield('content')`. `resources/ts/app.ts` adds the CSRF header to htmx requests.

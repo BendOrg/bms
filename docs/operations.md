@@ -6,7 +6,7 @@ Over SSH, the examples use `APP_ROOT` for the app root (`~/bms-staging.bend.org.
 
 ## Hosting facts
 
-- Host PHP: 8.3.37
+- Host PHP: 8.5.14 (the website, since late December 2026; it was 8.3.37 before)
 - Host database: MariaDB 11.4.14
 - Staging (testing) site: `phoenix.bend.org.au`, deployed from `develop`, permanent.
 - Production site: `bms.bend.org.au`, deployed from `main`, live from 1 January 2027.
@@ -79,7 +79,7 @@ The FTP account can write anywhere in the app root, `scripts/` included, and wha
 
 cPanel's MultiPHP Manager sets the PHP version of a domain by writing a block into the document root's `.htaccess`, between `# php -- BEGIN cPanel-generated handler, do not edit` and `# php -- END cPanel-generated handler, do not edit`, and its MultiPHP INI Editor writes PHP settings to a `.user.ini` in the same folder. Once `public` is a link to `current/public`, both files come from the release, so whatever cPanel wrote into the old `public/` folder stops applying. On the first deploy the cron job moves the old folder aside and, if it finds a handler block or a `.user.ini` there, writes a `WARNING` line into its log and into the answer, which the workflow prints.
 
-If the subdomain gets PHP 8.3 without a handler block (because 8.3 is the account's default, or because the PHP-FPM pool is set up outside `.htaccess`), nothing needs doing. If the block is needed, it has to go into the repository's `public/.htaccess`, so that every release carries it; the same goes for any settings from `.user.ini`. Changing the version in MultiPHP Manager later writes into the live release's `.htaccess`, and the next deploy replaces it, so make such changes in the repository too.
+If the subdomain gets PHP 8.5 without a handler block (because 8.5 is the account's default, or because the PHP-FPM pool is set up outside `.htaccess`), nothing needs doing. If the block is needed, it has to go into the repository's `public/.htaccess`, so that every release carries it; the same goes for any settings from `.user.ini`. Changing the version in MultiPHP Manager later writes into the live release's `.htaccess`, and the next deploy replaces it, so make such changes in the repository too.
 
 ### What a deploy does
 
@@ -393,7 +393,7 @@ export BMS_PRODUCTION_SSH=<user>@<host>     # or a Host from ~/.ssh/config; neve
 scripts/import-old-bms.sh production <csv-folder> --as <system admin's email> --access-group residents
 ```
 
-The script checks that the server's PHP, `/usr/local/bin/php`, reports version 8.3. It then reads `APP_ENV` from the app root's `.env` and stops unless it says `production`, so that real personal data never lands on staging, even for a moment, when `BMS_PRODUCTION_SSH` or `BMS_PRODUCTION_ROOT` points at the wrong place. It makes a folder `storage/app/private/import-<UTC time>` in the shared `storage/` under the app root, readable only by the account, copies the eight files into it over SSH (one `ssh … cat` each, rather than `scp`, whose quoting of a remote path differs between its two modes), and runs the check and then the write there with the live release: `cd ~/bms-production.bend.org.au && /usr/local/bin/php current/artisan bms:import …`. When it ends it removes the folder, whether the import finished, failed or was interrupted with Ctrl-C (but see below on Ctrl-C during the write). If it cannot reach the server to do that, it says so, and you remove the folder by hand. `BMS_PRODUCTION_PHP` and `BMS_PRODUCTION_ROOT` override the PHP and the app root. Every row the import writes has its audit entry like any other change, made by the `--as` admin, and the run adds one entry of its own at the start and one at the end, with the counts.
+The script checks that the server's PHP, `/usr/local/bin/php`, reports version 8.5. It then reads `APP_ENV` from the app root's `.env` and stops unless it says `production`, so that real personal data never lands on staging, even for a moment, when `BMS_PRODUCTION_SSH` or `BMS_PRODUCTION_ROOT` points at the wrong place. It makes a folder `storage/app/private/import-<UTC time>` in the shared `storage/` under the app root, readable only by the account, copies the eight files into it over SSH (one `ssh … cat` each, rather than `scp`, whose quoting of a remote path differs between its two modes), and runs the check and then the write there with the live release: `cd ~/bms-production.bend.org.au && /usr/local/bin/php current/artisan bms:import …`. When it ends it removes the folder, whether the import finished, failed or was interrupted with Ctrl-C (but see below on Ctrl-C during the write). If it cannot reach the server to do that, it says so, and you remove the folder by hand. `BMS_PRODUCTION_PHP` and `BMS_PRODUCTION_ROOT` override the PHP and the app root. Every row the import writes has its audit entry like any other change, made by the `--as` admin, and the run adds one entry of its own at the start and one at the end, with the counts.
 
 The script refuses `staging`, because staging holds made-up data only, and any other target it does not know.
 
@@ -533,8 +533,8 @@ Do this once per environment: staging (`phoenix.bend.org.au`, document root `~/b
 
    Then run `$PHP current/artisan bms:check-config` once a release is deployed (before that, the first deploy runs it); see "The configuration check".
 5. Put `scripts/cron-deploy.sh` from the repository into `$APP_ROOT/scripts/` by hand (cPanel file manager or `scp` from your machine). Later deploys keep it up to date.
-6. In cPanel's MultiPHP Manager, check that the subdomain runs PHP 8.3, preferably with PHP-FPM enabled. Then look at `$APP_ROOT/public/.htaccess` and `$APP_ROOT/public/.user.ini`, if they exist: if `.htaccess` has a `# php -- BEGIN cPanel-generated handler` block or `.user.ini` has settings the site needs, they must go into the repository's `public/` before the first deploy, because that deploy replaces the folder (see "The PHP version and the document root's `.htaccess`" above).
-7. Check the CLI PHP version: `php -v` must report 8.3. On cPanel hosts the CLI PHP can differ from the PHP set for the domain. Find the right binary. On Bend's host it is `/usr/local/bin/php`, which we checked on 20 December 2026; on another cPanel host it may be `/opt/cpanel/ea-php83/root/usr/bin/php`.
+6. In cPanel's MultiPHP Manager, check that the subdomain runs PHP 8.5, preferably with PHP-FPM enabled. Then look at `$APP_ROOT/public/.htaccess` and `$APP_ROOT/public/.user.ini`, if they exist: if `.htaccess` has a `# php -- BEGIN cPanel-generated handler` block or `.user.ini` has settings the site needs, they must go into the repository's `public/` before the first deploy, because that deploy replaces the folder (see "The PHP version and the document root's `.htaccess`" above).
+7. Check the CLI PHP version: `php -v` must report 8.5. On cPanel hosts the CLI PHP can differ from the PHP set for the domain. Find the right binary. On Bend's host it is `/usr/local/bin/php`, which we checked on 20 December 2026 (PHP 8.3 then; check it again since the move to 8.5); on another cPanel host it may be `/opt/cpanel/ea-php85/root/usr/bin/php`.
 8. Add the cron job in cPanel, Cron Jobs, every minute (`* * * * *`). Use the PHP path from step 7 as `PHP_BIN` (it defaults to `php`). Staging:
 
    ```
