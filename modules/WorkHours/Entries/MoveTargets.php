@@ -26,11 +26,14 @@ final class MoveTargets
         $targets = [];
         foreach ($shown->reject(fn (Group $group) => $group->isCommittee()) as $group) {
             $tasks = [];
-            foreach ($projects->get($group->id, collect()) as $project) {
+            $open = $projects->get($group->id, collect());
+            $projectNames = PickerSteps::names($open);
+            foreach ($open as $project) {
+                $taskNames = PickerSteps::names($project->tasks);
                 $project->setRelation('group', $group);
-                foreach ($project->tasks->whereIn('id', $allowed) as $open) {
-                    $open->setRelation('project', $project);
-                    $tasks[] = ['id' => $open->id, 'text' => $open->path(), 'steps' => PickerSteps::of($group, $project->name.' › '.$open->name)];
+                foreach ($project->tasks->whereIn('id', $allowed) as $task) {
+                    $task->setRelation('project', $project);
+                    $tasks[] = ['id' => $task->id, 'text' => $task->path(), 'steps' => PickerSteps::of($group, $projectNames[$project->id].' › '.$taskNames[$task->id])];
                 }
             }
             if ($tasks !== []) {

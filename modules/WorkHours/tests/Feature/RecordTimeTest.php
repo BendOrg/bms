@@ -521,3 +521,12 @@ it('offers as the worker only people who lived at Bend or owned a lot there on t
     expect(Entry::query()->sole()->worker_contact_id)->toBe($leaver->id)
         ->and($stayer->id)->toBeInt();
 });
+
+it('offers the Record time link only to someone who may record, on My hours and on Task lists (#417)', function (string $group, bool $offered) {
+    $this->actingAs(Contact::factory()->inGroup($group)->create());
+
+    foreach (['/work-hours', '/work-hours/tasks'] as $page) {
+        $html = $this->get($page)->assertOk()->getContent();
+        expect(str_contains($html, 'href="/work-hours/record"'))->toBe($offered, "{$page} for {$group}");
+    }
+})->with([['residents', true], ['bookkeepers', true], ['auditors', false]]);

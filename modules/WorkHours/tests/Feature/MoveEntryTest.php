@@ -230,3 +230,41 @@ it('shows each entry\'s note on the page and in its Move pop-up, so the right ta
     expect(substr_count($html, 'Made-up: weeded the veggie beds'))->toBe(2)
         ->and($dialog[0] ?? '')->toContain('Made-up: weeded the veggie beds');
 });
+
+it('shows no Move button on a job-board task, whose claims stay on their job', function () {
+    [$entry, $prune] = meScene();
+    $prune->forceFill(['is_board' => true])->save();
+
+    $this->actingAs(meFinance())->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertOk()
+        ->assertDontSee('move-entry-'.$entry->id, false);
+});
+
+it('comes back with the task that was picked after a refused move', function () {
+    [$entry, $prune, $paint] = meScene();
+    $page = '/work-hours/periods/2027-01-01/tasks/'.$prune->id;
+    $this->actingAs(meFinance());
+    $entry->forceFill(['task_id' => $prune->id])->save();
+    $paint->project->forceFill(['completed_at' => '2027-01-15'])->save();
+
+    // Refused; the page that comes back asks for the list with that choice in it.
+    $this->from($page)->post('/work-hours/entries/'.$entry->id.'/move', ['task_id' => $paint->id, 'dialog' => 'move-entry-'.$entry->id])->assertRedirect($page);
+    $this->get($page)->assertSee('hx-get="/work-hours/entries/'.$entry->id.'/move?task_id='.$paint->id.'"', false);
+
+    // Open again by then, it is the one selected.
+    $paint->project->forceFill(['completed_at' => null])->save();
+    expect($this->get('/work-hours/entries/'.$entry->id.'/move?task_id='.$paint->id)->assertOk()->getContent())
+        ->toMatch('/<option value="'.$paint->id.'"[^>]* selected/');
+});
+
+it('tells projects and tasks of the same name apart in the picker, numbered by age', function () {
+    [$entry, , $paint] = meScene();
+    $second = Task::factory()->create(['name' => 'Paint', 'project_id' => $paint->project_id]);
+    $twin = Project::factory()->create(['group_id' => $paint->project->group_id, 'name' => 'Trees']);
+    $other = Task::factory()->create(['name' => 'Paint', 'project_id' => $twin->id]);
+
+    $html = $this->actingAs(meFinance())->get('/work-hours/entries/'.$entry->id.'/move')->assertOk()->getContent();
+    $group = $paint->project->group;
+    foreach ([[$paint, 'Trees › Paint'], [$second, 'Trees › Paint (2)'], [$other, 'Trees (2) › Paint']] as [$task, $step]) {
+        expect($html)->toContain('<option value="'.$task->id.'" data-steps="'.e(PickerSteps::of($group, $step)).'"');
+    }
+});

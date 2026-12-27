@@ -1,12 +1,14 @@
 <?php
 
 use Carbon\CarbonImmutable;
+use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\Contact;
 use Modules\Groups\Models\Group;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\PeriodCalendar;
+use Modules\WorkHours\Reports\HoursByGroup;
 use Modules\WorkHours\Reports\PeriodTasks;
 use Tests\Support\WorkHoursRulesFixture;
 
@@ -89,3 +91,30 @@ it('is linked back to from the entries page', function () {
         ->assertOk()
         ->assertSee('href="/work-hours/periods/2027-01-01/tasks"', false);
 });
+
+it('leaves out a task whose hours do not count, so its totals agree with the GM summary', function (array $state) {
+    [, $paint] = ptScene();
+    $paint->forceFill($state)->save();
+
+    $period = app(PeriodCalendar::class)->fromKey('2027-01-01');
+    $heads = collect(PeriodTasks::for($period))->mapWithKeys(fn (array $head) => [$head['head'] => $head['total']->toFloat()])->all();
+    $summary = collect(HoursByGroup::blocks(HoursByGroup::for($period)))->mapWithKeys(fn (array $block) => [$block['head']['group'] => $block['head']['total']->toFloat()])->all();
+
+    expect($heads)->toBe(['Gardens' => 6.0, 'Hall' => 1.0])->and($heads)->toBe($summary);
+})->with([
+    'declined' => [['status' => 'declined']],
+    'withdrawn' => [['withdrawn_at' => '2027-01-15 10:00:00', 'withdrawal_reason' => 'Made-up reason']],
+]);
+
+it('links a task\'s entries page to the unapproved tasks only for someone who may read the reports', function (array $abilities, bool $linked) {
+    [$prune] = ptScene();
+    $group = AccessGroup::factory()->create(['name' => 'Period viewers']);
+    foreach ($abilities as $ability) {
+        $group->tick($ability, null);
+    }
+    $viewer = Contact::factory()->inNoGroup()->create();
+    $group->addMember($viewer, $viewer);
+
+    $html = $this->actingAs($viewer)->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertOk()->getContent();
+    expect(str_contains($html, 'href="/work-hours/periods/2027-01-01/unapproved"'))->toBe($linked);
+})->with([[['view-wh-periods'], false], [['view-wh-periods', 'view-wh-reports'], true]]);

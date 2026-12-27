@@ -49,8 +49,9 @@ class BoardController extends Controller
         $steps = [];
         foreach ($groups as $group) {
             $steps['group:'.$group->id] = PickerSteps::of($group, 'General jobs');
+            $projectNames = PickerSteps::names($projects->get($group->id, collect()));
             foreach ($projects->get($group->id, collect()) as $project) {
-                $steps['project:'.$project->id] = PickerSteps::of($group, $project->name);
+                $steps['project:'.$project->id] = PickerSteps::of($group, $projectNames[$project->id]);
             }
         }
 

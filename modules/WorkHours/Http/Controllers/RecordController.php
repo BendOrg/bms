@@ -80,11 +80,13 @@ class RecordController extends Controller
         $taskSteps = [];
         $newTasks = [];
         foreach ($groups->reject(fn (Group $shown) => $shown->isCommittee()) as $group) {
+            $projectNames = PickerSteps::names($projects->get($group->id, collect()));
             foreach ($projects->get($group->id, collect()) as $project) {
+                $taskNames = PickerSteps::names($project->tasks, [self::NEW_TASK]);
                 foreach ($project->tasks as $task) {
-                    $taskSteps[$task->id] = PickerSteps::of($group, $project->name, $task->name);
+                    $taskSteps[$task->id] = PickerSteps::of($group, $projectNames[$project->id], $taskNames[$task->id]);
                 }
-                $newTasks[] = ['value' => 'new:'.$project->id, 'steps' => PickerSteps::list($group, $project->name, self::NEW_TASK)];
+                $newTasks[] = ['value' => 'new:'.$project->id, 'steps' => PickerSteps::list($group, $projectNames[$project->id], self::NEW_TASK)];
             }
         }
         // After a refused save the steps come back to what was picked, a new task included.

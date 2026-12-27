@@ -8,7 +8,9 @@
 
     <div class="mb-4 flex flex-wrap items-center gap-2 print:hidden">
         <x-back-link href="{{ route('wh.periods.tasks', $period->key(), false) }}">Tasks this period</x-back-link>
-        <x-back-link href="{{ route('wh.periods.unapproved', $period->key(), false) }}">Hours on unapproved tasks</x-back-link>
+        @can('view-wh-reports')
+            <x-back-link href="{{ route('wh.periods.unapproved', $period->key(), false) }}">Hours on unapproved tasks</x-back-link>
+        @endcan
     </div>
     <x-help class="mb-4 max-w-3xl">The entries on this task that count in this period, and the withdrawn ones struck through. This page is for staff only; the GM reports name nobody.</x-help>
 
@@ -52,7 +54,7 @@
                                                 <p role="alert" class="text-sm font-semibold text-danger">{{ $errors->first('task_id') }}</p>
                                             @endif
                                             {{-- The task list is loaded when the Move button is pressed (or at once when this pop-up reopens): one list per click, not one per row. --}}
-                                            <div hx-get="{{ route('wh.entries.move-form', $entry->id, false) }}" hx-swap="innerHTML"
+                                            <div hx-get="{{ route('wh.entries.move-form', ['entry' => $entry->id] + (old('dialog') === 'move-entry-'.$entry->id && is_numeric(old('task_id')) ? ['task_id' => (int) old('task_id')] : []), false) }}" hx-swap="innerHTML"
                                                 hx-trigger="{{ old('dialog') === 'move-entry-'.$entry->id ? 'load' : "click from:[data-dialog-open='move-entry-".$entry->id."'] once" }}" aria-live="polite">
                                                 <x-help>Loading the tasks&hellip;</x-help>
                                             </div>

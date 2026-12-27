@@ -9,7 +9,7 @@ use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\Period;
 
 /**
- * Every task a period's hours were done on, under the committee or focus group it belongs to (a team's parent).
+ * Every task a period's hours were done on and count for, approved or not, under the committee or focus group it belongs to (a team's parent).
  * Staff read it to find an entry and move it; it names nobody.
  */
 final class PeriodTasks
@@ -40,6 +40,10 @@ final class PeriodTasks
         /** @var array<int, Hours> $totals */
         $totals = [];
         foreach ($taskById as $id => $task) {
+            // Hours on a declined or withdrawn task do not count, as in the GM summary (HoursByGroup).
+            if (! $task->counts()) {
+                continue;
+            }
             $group = $task->project->group;
             $head = $group->kind === 'team' && $group->parent !== null ? $group->parent : $group;
             $heads[$head->id] = $head;
