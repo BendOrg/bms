@@ -3,6 +3,7 @@
 namespace Modules\WorkHours\Seeders;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Seeder;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
@@ -16,8 +17,8 @@ use RuntimeException;
 use Throwable;
 
 /**
- * For a local trial run of the old-BMS import: leaves only what the import needs. The admin (the only
- * contact, a system admin, named in IMPORT_ADMIN_*), the residents access group, and version 1 of every
+ * For a local trial run of the old-BMS import, and for a review on staging with the real data (#430): leaves only what the import needs. The admin (the only
+ * contact, a system admin, named in IMPORT_ADMIN_*), the residents access group (on staging every starter group), and version 1 of every
  * settings policy, in effect from the first day of the earliest old work period, with Bend's own rules where
  * the made-up values differ (BEND_RULES). It lives in Work hours because it names Work hours settings; Core
  * may not.
@@ -32,7 +33,7 @@ class ImportPreparationSeeder extends Seeder
 
     // The registry comes through the constructor, so run() takes no argument, as every seeder's does
     // (SeederGuardTest calls run() on each one; db:seed builds the seeder through the container).
-    public function __construct(private readonly PolicyRegistry $policies) {}
+    public function __construct(private readonly PolicyRegistry $policies, private readonly Application $app) {}
 
     public function run(): void
     {
@@ -45,7 +46,11 @@ class ImportPreparationSeeder extends Seeder
         $from = $this->earliestStart();
 
         CoreSeeder::makeUser($first, $last, $email, LoginKind::SystemAdmin, $password);
-        StarterGroups::ensure(StarterGroups::RESIDENTS);
+        if ($this->app->environment('staging')) {
+            StarterGroups::ensureAll(); // The reviewers need the officers' groups to be put in (#430).
+        } else {
+            StarterGroups::ensure(StarterGroups::RESIDENTS);
+        }
 
         foreach (array_keys($this->policies->all()) as $policyKey) {
             $values = PolicySeeding::values($policyKey);

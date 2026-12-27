@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Tests scripts/import-old-bms.sh without Sail and without a server: the refusals (no arguments,
-# staging, an unknown target, production without BMS_PRODUCTION_SSH, a folder missing a file, a CSV
+# an unknown target, a server without its SSH target, a folder missing a file, a CSV
 # folder inside the local import folder or inside the repository where git does not ignore it, a server
 # that is not production), the local run in a made-up
-# repository with a stand-in for Sail, and the production run against a stand-in for ssh. The stand-ins
+# repository with a stand-in for Sail, and the staging and production runs against a stand-in for ssh. The stand-ins
 # record what they were asked to do, so we can see that the server folder is removed whatever happens,
 # a second Ctrl-C during the clean-up included.
 # Never touches this repository's storage or database.
@@ -49,6 +49,16 @@ case "$*" in
     fi
     ;;
   *PHP_MAJOR_VERSION*) echo "${FAKE_PHP_VERSION:-8.5}" ;;
+  *IMPORT_ADMIN_EMAIL*) echo "IMPORT_ADMIN_EMAIL=staging-admin@example.test" ;;
+  *"[ ! -e "*) exit "${FAKE_LEFTOVER_RC:-0}" ;;
+  *migrate:fresh*)
+    # Ctrl-C while the server works.
+    if [ -n "${FAKE_INT_ON_FRESH:-}" ]; then
+      kill -INT "$PPID"
+      exit 255
+    fi
+    exit "${FAKE_FRESH_RC:-0}" ;;
+  *--ready*) echo "ready output"; exit "${FAKE_READY_RC:-0}" ;;
   *APP_ENV*) echo "  export APP_ENV = \"${FAKE_APP_ENV-production}\"  # set by hand" ;;
   *bms:import*--check*) echo "check output"; exit "${FAKE_CHECK_RC:-0}" ;;
   *bms:import*) echo "write output"; exit "${FAKE_WRITE_RC:-0}" ;;
@@ -106,16 +116,14 @@ run ""
 expect "no arguments exits 1 (rc=$rc)" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
 expect "no arguments prints the usage" "$(has "$out" 'Usage: scripts/import-old-bms.sh local <csv-folder>')"
 
-run "" staging "$fixture"
-expect "staging exits 1 (rc=$rc)" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
-expect "staging prints the usage" "$(has "$out" 'Usage:')"
-expect "staging says why" "$(has "$out" 'Staging holds made-up data only; the import never runs there.')"
-expect "staging never reaches the server" "$([ ! -s "$tmp/ssh.log" ] && echo 0 || echo 1)"
+rc=0
+out=$(env -u BMS_STAGING_SSH PATH="$tmp/bin:$PATH" FAKE_LOG="$tmp" bash "$script" staging "$fixture" --access-group residents 2>&1 </dev/null) || rc=$?
+expect "staging without BMS_STAGING_SSH exits 1 (rc=$rc)" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
+expect "staging without BMS_STAGING_SSH says so" "$(has "$out" 'BMS_STAGING_SSH is not set.')"
 
 run "" elsewhere "$fixture"
 expect "an unknown target exits 1 (rc=$rc)" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
 expect "an unknown target prints the usage" "$(has "$out" 'Usage:')"
-expect "an unknown target is not called staging" "$([ "$(has "$out" 'Staging holds')" -eq 1 ] && echo 0 || echo 1)"
 
 rc=0
 out=$(env -u BMS_PRODUCTION_SSH PATH="$tmp/bin:$PATH" FAKE_LOG="$tmp" bash "$script" production "$fixture" --as admin@example.test --access-group residents 2>&1 </dev/null) || rc=$?
@@ -295,6 +303,62 @@ made=$(folder_of)
 expect "a Ctrl-C during the clean-up does not stop it (rc=$rc)" "$([ "$rc" -eq 0 ] && echo 0 || echo 1)"
 expect "a Ctrl-C during the clean-up still removes the folder" "$(removed "$made")"
 expect "a Ctrl-C during the clean-up still reports it" "$(has "$out" 'Removed the CSV files from the server.')"
+
+# Staging, for a review with the real data (#430).
+export BMS_STAGING_SSH=staging-test-host
+run "" staging "$fixture" --as admin@example.test --access-group residents
+expect "staging refuses --as (rc=$rc)" "$([ "$rc" -eq 1 ] && [ ! -s "$tmp/ssh.log" ] && echo 0 || echo 1)"
+run "" staging "$fixture" --fresh --access-group residents
+expect "staging refuses --fresh (rc=$rc)" "$([ "$rc" -eq 1 ] && [ ! -s "$tmp/ssh.log" ] && echo 0 || echo 1)"
+
+untouched() { # 0 when staging got no file, was not closed and lost nothing
+  [ ! -s "$tmp/stdin" ] && ! grep -qE 'migrate:fresh|artisan down|mkdir|rm -rf' "$tmp/ssh.log" && echo 0 || echo 1
+}
+last_two() { # the clean-up: the CSV folder removed, then the site up
+  tail -n 2 "$tmp/ssh.log" | head -n 1 | grep -qF 'rm -rf -- storage/app/private/import' \
+    && tail -n 1 "$tmp/ssh.log" | grep -qF 'current/artisan up' && echo 0 || echo 1
+}
+
+FAKE_APP_ENV=production run $'y\ny\n' staging "$fixture" --access-group residents
+expect "a staging run never touches production (rc=$rc)" "$([ "$rc" -eq 1 ] && untouched)"
+expect "a staging run on production says why" "$(has "$out" "says APP_ENV is 'production', not staging")"
+
+FAKE_APP_ENV=staging FAKE_READY_RC=1 run $'y\ny\n' staging "$fixture" --access-group residents
+expect "staging without the safeguards is left alone (rc=$rc)" "$([ "$rc" -eq 1 ] && untouched)"
+expect "staging without the safeguards says so" "$(has "$out" 'Staging is not ready for real data')"
+
+FAKE_APP_ENV=staging run $'n\n' staging "$fixture" --access-group residents
+expect "answering n to the wipe leaves staging alone (rc=$rc)" "$([ "$rc" -eq 0 ] && untouched)"
+
+FAKE_APP_ENV=staging FAKE_LEFTOVER_RC=1 run $'y\ny\n' staging "$fixture" --access-group residents
+expect "a folder left by an earlier run stops it, untouched (rc=$rc)" "$([ "$rc" -eq 1 ] && untouched)"
+
+FAKE_APP_ENV=staging run $'y\ny\n' staging "$fixture" --access-group residents
+expect "a staging run exits 0 (rc=$rc)" "$([ "$rc" -eq 0 ] && echo 0 || echo 1)"
+steps=$(grep -oE 'artisan (config:cache|down|up|migrate:fresh|db:seed)|--ready|mkdir -m 700|--check|bms:import .*--access-group=residents$' "$tmp/ssh.log" | sed 's/^bms:import.*/write/' | tr '\n' ',')
+expect "a staging run goes in order ($steps)" "$([ "$steps" = 'artisan config:cache,--ready,mkdir -m 700,artisan down,artisan migrate:fresh,artisan db:seed,--check,write,artisan up,' ] && echo 0 || echo 1)"
+expect "a staging run is on the staging host and root" "$(grep -v 'staging-test-host' "$tmp/ssh.log" | grep -q . && echo 1 || has "$(cat "$tmp/ssh.log")" 'cd bms-staging.bend.org.au && /usr/local/bin/php current/artisan migrate:fresh --force')"
+expect "a staging run keeps the config cache private" "$(has "$(cat "$tmp/ssh.log")" 'umask 077 && /usr/local/bin/php current/artisan config:cache')"
+expect "a staging run quotes the seeder's name" "$(has "$(cat "$tmp/ssh.log")" '--class=Modules\\WorkHours\\Seeders\\ImportPreparationSeeder --force')"
+expect "a staging run imports as the server's admin" "$(has "$(cat "$tmp/ssh.log")" 'bms:import storage/app/private/import --as=staging-admin@example.test --access-group=residents')"
+expect "a staging run copies the eight files as they are" "$(cat "$fixture"/{people,lots,lot_owners,households,occupants,work_categories,work_periods,work_entries}.csv | cmp -s - "$tmp/stdin" && echo 0 || echo 1)"
+expect "a staging run gives the answers to the questions, not to ssh" "$(only_copies_read_stdin)"
+expect "a staging run ends with the files gone and the site up" "$(last_two)"
+
+for broken in FAKE_FRESH_RC FAKE_CHECK_RC FAKE_WRITE_RC; do
+  export FAKE_APP_ENV=staging "$broken=1"
+  run $'y\ny\n' staging "$fixture" --access-group residents
+  unset FAKE_APP_ENV "$broken"
+  expect "staging with $broken exits 1, the files gone and the site up (rc=$rc)" "$([ "$rc" -eq 1 ] && last_two)"
+done
+
+# Cut off while the server is working on the database: the files go, but the site stays closed.
+for cut in FAKE_INT_ON_FRESH=1 FAKE_FRESH_RC=255 FAKE_WRITE_RC=255; do
+  export FAKE_APP_ENV=staging "$cut"
+  run $'y\ny\n' staging "$fixture" --access-group residents
+  unset FAKE_APP_ENV "${cut%=*}"
+  expect "staging cut off ($cut) removes the files and stays closed (rc=$rc)" "$([ "$rc" -ne 0 ] && [ "$(removed storage/app/private/import)" -eq 0 ] && ! grep -q 'artisan up' "$tmp/ssh.log" && has "$out" 'the site stays closed')"
+done
 
 if [ "$failures" -ne 0 ]; then
   echo "$out"

@@ -63,6 +63,17 @@ test('seeds only the admin, residents and the policies from the earliest period'
     }
 });
 
+test('makes every starter group on staging, where reviewers are put in them', function () {
+    ipsPeriods();
+    app()->detectEnvironment(fn () => 'staging');
+
+    app(ImportPreparationSeeder::class)->run();
+
+    expect(AccessGroup::query()->pluck('key')->sort()->values()->all())->toBe(
+        ['admin-team', 'auditors', 'bookkeepers', 'convenors', 'finance-team', 'house-sitters', 'residents']
+    )->and(Contact::query()->count())->toBe(1);
+});
+
 test('sets Bend\'s rules: no carry-over, and hours offset within a household', function () {
     ipsPeriods();
 
