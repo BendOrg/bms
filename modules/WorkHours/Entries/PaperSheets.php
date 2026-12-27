@@ -2,13 +2,16 @@
 
 namespace Modules\WorkHours\Entries;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Modules\Core\Models\Contact;
 use Modules\Core\Settings\MissingPolicySetting;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Models\PaperSheet;
 use Throwable;
 use UnexpectedValueException;
@@ -79,5 +82,16 @@ class PaperSheets
             }
             throw $e;
         }
+    }
+
+    /**
+     * The people a sheet handed in on the day can belong to: everyone who lived at Bend or owned a lot there on
+     * some day its lines may carry, the dates open on the day it was handed in (#417).
+     *
+     * @return Collection<int, Contact>
+     */
+    public static function people(RecordingWindow $window, RegisterReader $register, CarbonImmutable $received): Collection
+    {
+        return RecordEntry::owingOn($register, $window->earliest($received), $received)->orderBy('first_name')->orderBy('last_name')->get();
     }
 }

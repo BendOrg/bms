@@ -4,7 +4,7 @@
     <x-page-heading>Paper sheets</x-page-heading>
 
     <x-help class="mb-4 max-w-3xl">For neighbours who do not use the web. Print a sheet for them, log it when it is handed in, enter its lines, then check that they add up to the total written on it. The lines can be dated as far back as was open on the day the sheet was handed in.</x-help>
-    <p class="mb-4 text-sm"><a href="{{ route('wh.paper.print', [], false) }}">Print a sheet</a></p>
+    <p class="mb-4"><x-button variant="secondary" size="sm" :href="route('wh.paper.print', [], false)">Print a sheet</x-button></p>
 
     <x-section-heading id="sheets-heading">Sheets</x-section-heading>
     <div class="mb-3 flex flex-wrap gap-2">
@@ -12,13 +12,9 @@
             <form method="POST" action="{{ route('wh.paper.store', [], false) }}" enctype="multipart/form-data" class="flex flex-col gap-3">
                 @csrf
                 <input type="hidden" name="dialog" value="log-sheet">
-                <x-field type="select" name="contact_id" label="Whose sheet" required full :returned="old('dialog') === 'log-sheet'">
-                    <option value="">Pick a person</option>
-                    @foreach ($people as $person)
-                        <option value="{{ $person->id }}" @selected(old('dialog') === 'log-sheet' && (string) old('contact_id') === (string) $person->id)>{{ $person->name }}</option>
-                    @endforeach
-                </x-field>
-                <x-field type="date" name="received_date" label="Handed in on" required max="{{ $today->toDateString() }}" full :value="$today->toDateString()" :returned="old('dialog') === 'log-sheet'" />
+                @include('workhours::paper._whose')
+                <x-field type="date" name="received_date" label="Handed in on" required max="{{ $today->toDateString() }}" full :value="$today->toDateString()" :returned="old('dialog') === 'log-sheet'"
+                    hx-get="{{ route('wh.paper.people', [], false) }}" hx-trigger="change" hx-target="#sheet-people" hx-swap="outerHTML" hx-include="[name='contact_id']" />
                 <x-field type="number" name="hours_on_sheet" label="Total hours written on it" required min="0" step="0.01" full :returned="old('dialog') === 'log-sheet'" />
                 <x-field type="file" name="scan" label="Scan or photo (optional, up to 5 MB)" accept="image/jpeg,image/png,image/webp,image/heic" full :returned="old('dialog') === 'log-sheet'" />
                 <x-form-actions>

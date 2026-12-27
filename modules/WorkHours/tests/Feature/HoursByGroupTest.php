@@ -98,7 +98,8 @@ it('shows the summary in tree order with each group\'s own and total hours in it
     expect($rows)->toBe([
         'Coordination Committee 0 4',
         'Coordination Committee › Finance Team 4 4',
-        'Built Environment 2.5 5.5',
+        // Whole hours on the GM report (#415): 2.5 and 5.5 round up.
+        'Built Environment 3 6',
         'Built Environment › Greywater 3 3',
     ]);
 });

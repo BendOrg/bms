@@ -21,7 +21,7 @@ We run two environments from one cPanel account:
 
 Check these with the host before you start; BMS cannot run without them.
 
-- PHP 8.3 for the web and on the command line (cron runs the command-line PHP).
+- PHP 8.5 for the web and on the command line (cron runs the command-line PHP).
 - MariaDB 11.4 or a compatible MySQL.
 - Cron jobs that run every minute.
 - PHP upload limits that allow 20 MB policy PDFs (see step 6a below).
@@ -43,7 +43,7 @@ Do not touch Bend's `MX` records: Bend's own mail stays where it is. The mail re
 
 1. In cPanel, open Domains and create the domain (`phoenix.bend.org.au` or `bms.bend.org.au`). Untick "Share document root" and set the document root to `bms-staging.bend.org.au/public` (or `bms-production.bend.org.au/public`). cPanel creates the folder.
 2. In SSL/TLS Status, run AutoSSL for the new domain and check it gets a valid certificate. The deploy's smoke test calls the site over HTTPS and fails without one.
-3. In MultiPHP Manager, set the domain to PHP 8.3, with PHP-FPM if offered. If cPanel then writes a handler block into `public/.htaccess` or settings into `public/.user.ini`, read "The PHP version and the document root's `.htaccess`" in `docs/operations.md`: the first deploy replaces the `public` folder, so anything the site needs from those files must be in the repository's `public/` first.
+3. In MultiPHP Manager, set the domain to PHP 8.5, with PHP-FPM if offered. If cPanel then writes a handler block into `public/.htaccess` or settings into `public/.user.ini`, read "The PHP version and the document root's `.htaccess`" in `docs/operations.md`: the first deploy replaces the `public` folder, so anything the site needs from those files must be in the repository's `public/` first.
 
 ## 3. Create the folders
 
@@ -122,14 +122,14 @@ The deploy is done by `scripts/cron-deploy.sh`, run by cron on the server. Every
 
 ## 8. Find the command-line PHP
 
-Cron uses the command-line PHP, which on cPanel is often not the version the domain uses. Over SSH, find the 8.3 binary:
+Cron uses the command-line PHP, which on cPanel is often not the version the domain uses. Over SSH, find the 8.5 binary:
 
 ```bash
-ls /usr/local/bin/php /usr/local/bin/ea-php83 /opt/cpanel/ea-php83/root/usr/bin/php 2>/dev/null
+ls /usr/local/bin/php /usr/local/bin/ea-php85 /opt/cpanel/ea-php85/root/usr/bin/php 2>/dev/null
 /usr/local/bin/php -v
 ```
 
-On Bend's host `/usr/local/bin/php` is the one, which we checked on 20 December 2026, and the cron jobs below use it. On another host, run `-v` on each path the `ls` found and use the one that reports 8.3 in both cron jobs.
+On Bend's host `/usr/local/bin/php` is the one (checked on 20 December 2026, when it was PHP 8.3; run `-v` on it again since the move to 8.5), and the cron jobs below use it. On another host, run `-v` on each path the `ls` found and use the one that reports 8.5 in both cron jobs.
 
 ## 9. Add the two cron jobs
 

@@ -133,7 +133,8 @@ it('shows a summary that matches the overview totals, with hours per group', fun
 
     $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')
         ->assertOk()
-        ->assertSeeInOrder(['Hours owed', '20', 'Hours done', '6', 'Hours short', '14', 'Lots short', '1', 'To invoice', '$350.00'])
+        ->assertSeeInOrder(['Hours owed', '20', 'Hours done', '6', 'Hours short', '14'])
+        ->assertDontSee('To invoice')->assertDontSee('Lots short')
         ->assertSeeInOrder(['Hours done by group', 'Gardens', '6'])
         ->assertSee('Settings in force')
         ->assertSee('Dollars per hour not worked')
@@ -166,7 +167,7 @@ it('puts the unapproved link and total on the overview for those who may see rep
     $this->actingAs(rpUser('bookkeepers'))->get('/work-hours/periods/2027-01-01')
         ->assertOk()
         ->assertSee('/work-hours/periods/2027-01-01/unapproved', false)
-        ->assertSeeInOrder(['Hours on unapproved tasks', '53'])
+        ->assertSeeInOrder(['Unapproved tasks', '53 h'])
         ->assertSee('data-print', false);
 
     $this->actingAs(rpUser('auditors'))->get('/work-hours/periods/2027-01-01')->assertOk()->assertSee('/unapproved', false);
@@ -199,8 +200,9 @@ it('lets the Treasurer follow an unapproved task to its entries in the period, f
 
     $report = $this->actingAs($treasurer)->get('/work-hours/periods/2027-01-01/unapproved')->assertOk()->getContent();
     expect($report)->toMatch('#<a href="/work-hours/periods/2027-01-01/tasks/'.$prune->id.'" class="print:hidden[^"]*">Prune the trees</a>#');
+    // The Admin team sees the period pages too (#417), so it gets the link as well.
     $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/unapproved')
-        ->assertDontSee('/work-hours/periods/2027-01-01/tasks/', false);
+        ->assertSee('/work-hours/periods/2027-01-01/tasks/'.$prune->id, false);
 
     $this->actingAs($treasurer)->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)
         ->assertOk()
@@ -211,6 +213,95 @@ it('lets the Treasurer follow an unapproved task to its entries in the period, f
         ->assertDontSee('10 Dec 2026');
 
     $this->actingAs(rpUser('auditors'))->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertOk();
-    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertForbidden();
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertOk();
     $this->actingAs(rpUser('residents'))->get('/work-hours/periods/2027-01-01/tasks/'.$prune->id)->assertForbidden();
+});
+
+it('shows each focus group as a header with its total and folds its teams into a roll-down card (#415)', function () {
+    $land = Group::factory()->create(['name' => 'Land', 'kind' => 'focus_group']);
+    $zone = Group::factory()->create(['name' => 'Conservation Zone', 'kind' => 'team', 'parent_id' => $land->id]);
+    $gardens = Group::factory()->create(['name' => 'Gardens', 'kind' => 'focus_group']);
+    $ann = rpPerson('Annabel', 'Zzquux');
+    rpHours(Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $land->id])->id]), $ann, 2.5);
+    rpHours(Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $zone->id])->id]), $ann, 4);
+    rpHours(Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $gardens->id])->id]), $ann, 6);
+
+    $html = $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')->assertOk()->getContent();
+
+    // On screen: Land's card has its total in the summary, and its own hours and its team inside the fold,
+    // in whole hours: 6.5 is 7, 2.5 is 3.
+    // The breakdown goes most hours first, so the team (4) comes before the group's own hours (3).
+    expect($html)->toMatch('/<details[^>]*>\s*<summary[^>]*>.*?Land.*?7 h.*?<\/summary>.*?Conservation Zone.*?4.*?On the group itself.*?3.*?<\/details>/s')
+        // A group with no teams has nothing to roll down: it is a header line with its total.
+        ->and($html)->toMatch('/<div class="flex items-baseline[^"]*">\s*<span[^>]*>Gardens<\/span>\s*<span[^>]*>6 h<\/span>/');
+    preg_match_all('/<details.*?<\/details>/s', $html, $folds);
+    expect(array_filter($folds[0], fn (string $fold): bool => str_contains($fold, 'Gardens')))->toBe([]);
+    // Printed: the full table, every group and team on its own row.
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')
+        ->assertSeeInOrder(['hidden max-w-2xl print:block', 'Land', '3', '7', 'Land › Conservation Zone', '4'], false);
+});
+
+it('lets each big figure shrink to fit its card (#415)', function () {
+    $html = $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')->assertOk()->getContent();
+
+    expect($html)->toContain('@container')->toContain('cqi');
+});
+
+it('shows a pie of the hours by focus group, each with its name, hours and share (#415)', function () {
+    $land = Group::factory()->create(['name' => 'Land', 'kind' => 'focus_group']);
+    $zone = Group::factory()->create(['name' => 'Conservation Zone', 'kind' => 'team', 'parent_id' => $land->id]);
+    $gardens = Group::factory()->create(['name' => 'Gardens', 'kind' => 'focus_group']);
+    $ann = rpPerson('Annabel', 'Zzquux');
+    rpHours(Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $zone->id])->id]), $ann, 6);
+    rpHours(Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $gardens->id])->id]), $ann, 2);
+
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')->assertOk()
+        ->assertSee('aria-label="Hours done by focus group"', false)
+        // The pie counts a focus group with its teams; the teams have no slice of their own.
+        ->assertSeeInOrder(['<svg', '<title>Land: 6 h (75%)</title>', '<title>Gardens: 2 h (25%)</title>', '</svg>'], false)
+        ->assertSeeInOrder(['Land', '6 h', '75%', 'Gardens', '2 h', '25%']);
+});
+
+it('sorts the focus group cards by their hours, most first, and shows every figure in whole hours (#415)', function () {
+    $land = Group::factory()->create(['name' => 'Land', 'kind' => 'focus_group']);
+    $zone = Group::factory()->create(['name' => 'Conservation Zone', 'kind' => 'team', 'parent_id' => $land->id]);
+    $arts = Group::factory()->create(['name' => 'Arts', 'kind' => 'focus_group']);
+    $ann = rpPerson('Annabel', 'Zzquux');
+    rpHours(Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $zone->id])->id]), $ann, 6.5);
+    rpHours(Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $arts->id])->id]), $ann, 2.25);
+
+    $html = $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')->assertOk()->getContent();
+
+    // Land (6.5 h, shown as 7) comes before Arts (2.25 h, shown as 2), though Arts comes first in the tree.
+    preg_match('/<div class="flex max-w-2xl flex-col gap-2 print:hidden">.*?<\/div>\s*<x-table|<div class="flex max-w-2xl flex-col gap-2 print:hidden">.*$/s', $html, $cards);
+    expect($cards[0])->toMatch('/Land.*?7 h.*?Arts.*?2 h/s')
+        ->and($html)->not->toContain('6.5')->not->toContain('2.25');
+});
+
+it('switches between periods from a picker that opens the chosen period\'s summary (#415)', function () {
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')->assertOk()
+        ->assertSee('name="period"', false)
+        ->assertSee('<option value="2027-01-01" selected>', false)
+        ->assertSee('<option value="2026-07-01"', false);
+
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/go?period=2026-07-01&to=summary')
+        ->assertRedirect('/work-hours/periods/2026-07-01/summary');
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/go?period=2026-07-02&to=summary')->assertNotFound();
+    $this->actingAs(rpUser('admin-team'))->get('/work-hours/reports')
+        ->assertRedirect('/work-hours/periods/2027-01-01/summary');
+});
+
+it('sorts the breakdown inside a focus group card by hours, most first (#415)', function () {
+    $built = Group::factory()->create(['name' => 'Built', 'kind' => 'focus_group']);
+    $ann = rpPerson('Annabel', 'Zzquux');
+    foreach (['Building' => 5, 'Care of Grounds' => 14, 'Fire' => 1.5] as $name => $hours) {
+        $team = Group::factory()->create(['name' => $name, 'kind' => 'team', 'parent_id' => $built->id]);
+        rpHours(Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $team->id])->id]), $ann, $hours);
+    }
+    rpHours(Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $built->id])->id]), $ann, 9);
+
+    $html = $this->actingAs(rpUser('admin-team'))->get('/work-hours/periods/2027-01-01/summary')->assertOk()->getContent();
+
+    preg_match('/<details class="group\/fold.*?<\/details>/s', $html, $card);
+    expect($card[0])->toMatch('/Care of Grounds.*?14.*?On the group itself.*?9.*?Building.*?5.*?Fire.*?2/s');
 });

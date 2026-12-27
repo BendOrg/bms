@@ -75,4 +75,7 @@
             @include('groups::partials.members', ['group' => $group, 'memberships' => $memberships, 'held' => $held, 'canManageMembers' => $canManageMembers, 'canManageRoles' => $canManageRoles, 'people' => $people, 'requests' => $requests, 'convenors' => $group->isCommittee() ? collect() : $others])
         </x-card>
     @endif
+
+    {{-- What the switched-on modules add to a group's page, such as Work hours' projects (#417). --}}
+    @pageSlot('groups.group', ['group' => $group])
 @endsection

@@ -22,6 +22,7 @@ use Modules\Register\Api\MoveInChecks;
 use Modules\WorkHours\Access\WorkHoursAbilities;
 use Modules\WorkHours\Console\MintPeriods;
 use Modules\WorkHours\Entries\RecordingWindow;
+use Modules\WorkHours\Groups\GroupPages;
 use Modules\WorkHours\Import\WorkHoursImporter;
 use Modules\WorkHours\Obligations\NoPeriodBefore;
 use Modules\WorkHours\Obligations\PeriodCalendar;
@@ -74,7 +75,7 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
             'record-for-others' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::ADMIN],
             'manage-any-group-tasks' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
             'manage-wh-member-tasks' => StarterGroups::TAKING_PART,
-            'view-wh-periods' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::AUDITORS],
+            'view-wh-periods' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::ADMIN, StarterGroups::AUDITORS],
             'keep-doubles' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS],
             'bill-wh-periods' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS],
             'manage-wh-org-deals' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS],
@@ -83,6 +84,7 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
             'view-exemptions' => [StarterGroups::FINANCE, StarterGroups::ADMIN, StarterGroups::AUDITORS],
             'manage-paper-sheets' => [StarterGroups::FINANCE, StarterGroups::BOOKKEEPERS, StarterGroups::ADMIN],
             'withdraw-any-entry' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
+            'move-wh-entries' => [StarterGroups::FINANCE, StarterGroups::ADMIN],
             'record-own-hours' => StarterGroups::TAKING_PART,
             'add-task' => StarterGroups::TAKING_PART,
             'use-board' => StarterGroups::TAKING_PART,
@@ -147,6 +149,8 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
     {
         // Work hours' parts of the register's pages, its check before a move-in, and before a group is withdrawn.
         RegisterPages::register($this->app->make(PageSlots::class), $this->app->make(MoveInChecks::class), $this->app->make(GroupWithdrawalChecks::class));
+        // A group's open projects on the group's own page (#417).
+        GroupPages::register($this->app->make(PageSlots::class));
         // Its tiles, the viewer's hours and the jobs waiting for their roles on the home page (#396).
         $this->app->make(HomeLines::class)->register($this->app->make(PageSlots::class));
         // What a task row may offer is worked out here, not in the view (#220).
@@ -156,6 +160,9 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
         $menu->fold(self::KEY, 'Work hours', 50);
         $menu->add(self::KEY,
             new MenuItem(self::KEY, 'My hours', 'wh.my-hours', pattern: 'wh.*', order: 10),
+            // The same two pages as My hours' tiles, for those who take part in work hours (#417).
+            new MenuItem(self::KEY, 'Task lists', 'wh.tasks.index', 'record-own-hours', pattern: 'wh.tasks.*', order: 12),
+            new MenuItem(self::KEY, 'Job board', 'wh.board.index', 'use-board', pattern: 'wh.board.*', order: 14),
             new MenuItem(self::KEY, 'Hours periods', 'wh.periods.current', 'view-wh-periods', pattern: 'wh.periods.*', order: 20),
             new MenuItem(self::KEY, 'GM reports', 'wh.reports.current', 'view-wh-reports', pattern: 'wh.periods.summary', order: 30),
             new MenuItem(self::KEY, 'Exemptions', 'wh.exemptions.index', 'view-exemptions', pattern: 'wh.exemptions.*', order: 40),

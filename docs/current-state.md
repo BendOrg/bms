@@ -2,7 +2,7 @@
 
 The designs and plans in `docs/superpowers/` are dated snapshots: each says what we meant to build on the day it was written, and later work changed some of them. This page says which document to read for each part of BMS today, so you do not have to work out from the dates which one still holds. Each design and plan also carries a line near its top saying whether something later replaced part of it. Where a document and the code disagree, the code is right, and the document needs fixing.
 
-Last checked on 20 December 2026, with Core, Groups, Register and Work hours built, the import of the old BMS built, and Electricity not started.
+Last checked on 28 December 2026, with Core, Groups, Register and Work hours built, the import of the old BMS built, and Electricity not started.
 
 ## The whole system
 
@@ -29,7 +29,7 @@ Bend's groups, who is in them and the roles they hold are in `specs/2026-12-18-g
 
 ## Work hours
 
-`specs/2026-12-04-work-hours-design.md`, except that the settings and the periods now come from versions of the Work Contributions Policy (`specs/2026-12-12-policies-design.md`) and the rights from access groups. Who may add and manage a group's tasks and projects follows membership of the group (`specs/2026-12-18-groups-design.md`).
+`specs/2026-12-04-work-hours-design.md`, except that the settings and the periods now come from versions of the Work Contributions Policy (`specs/2026-12-12-policies-design.md`) and the rights from access groups. Who may add and manage a group's tasks and projects follows membership of the group (`specs/2026-12-18-groups-design.md`). Three later designs add to it: moving an entry to another task and the page of a period's tasks (`specs/2026-12-20-move-entry-design.md`), a group's projects on its own page (`specs/2026-12-21-group-projects-design.md`), and picking a group, team, project and task a step at a time (`specs/2026-12-21-step-picker-design.md`). `docs/reviewing-work-hours.md` is the guide we give to people who review the module on staging.
 
 ## Importing the old BMS
 

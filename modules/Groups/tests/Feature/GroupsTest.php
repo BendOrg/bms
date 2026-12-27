@@ -38,7 +38,7 @@ it('adds a group, and one within it, audited', function () {
     $orchard = Group::query()->where('name', 'Orchard')->sole();
     expect($orchard->parent_id)->toBe($garden->id)->and(grAudits(Group::class, 'create'))->toBe(3);
 
-    $this->get('/groups')->assertOk()->assertSee('Garden › Orchard')->assertSee('no convenor');
+    $this->get('/groups')->assertOk()->assertSeeInOrder(['Garden', 'Orchard'])->assertSee('no convenor');
 });
 
 it('refuses a group without a name or kind, a name taken beside it, or a withdrawn parent', function () {

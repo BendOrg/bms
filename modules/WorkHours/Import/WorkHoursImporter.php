@@ -42,7 +42,7 @@ class WorkHoursImporter implements OldBmsImporter
 
     private const OCCUPANTS = ['id', 'user_id', 'd_start', 'd_end', 'does_workhours'];
 
-    private const NO_CATEGORY_GROUP = 'Old BMS';
+    private const NO_CATEGORY_GROUP = 'Uncategorised';
 
     private const DECISION = 'Old BMS';
 

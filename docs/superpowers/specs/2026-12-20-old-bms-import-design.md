@@ -112,7 +112,7 @@ The old categories form a tree of any depth, and they map onto the new one by de
 
 A top-level category with the committee's own name ("Coordination Committee", compared as the groups tree compares names) is the Coordination Committee itself, not a focus group of that name under it (owner's ruling, 20 December 2026). Its children become teams directly under the committee, which the tree allows. The committee holds no projects, so what was filed on that category itself goes to a team "General" under the committee, with its "General" project and task. The check run says so in a warning.
 
-Hours in the new system always sit on a task. An entry filed on a category above task level goes to a task called "General" under that category's project, and the importer adds a project called "General" where the category is a group. Each imported task is listed and approved, added and approved by the person running the import, so the report of work on tasks nobody approved starts empty. No project is marked completed.
+Hours in the new system always sit on a task. An entry filed on a category above task level goes to a task called "General" under that category's project, and the importer adds a project called "General" where the category is a group. An entry with no category at all (257 of them, 647 hours, in the export of December 2026) goes to a focus group called "Uncategorised", project "General", task "General", so its hours still count (owner's ruling, 20 December 2026). Each imported task is listed and approved, added and approved by the person running the import, so the report of work on tasks nobody approved starts empty. No project is marked completed.
 
 Carsten tidies the result in the new system.
 

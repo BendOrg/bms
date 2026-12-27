@@ -3,7 +3,7 @@
 @section('flash-except', 'doubles')
 @section('content')
     <x-page-heading>Paper sheet {{ $sheet->ref }}</x-page-heading>
-    <p class="mb-4 text-sm"><x-back-link href="{{ route('wh.paper.index', [], false) }}">All paper sheets</x-back-link></p>
+    <div class="mb-4 print:hidden"><x-back-link href="{{ route('wh.paper.index', [], false) }}">All paper sheets</x-back-link></div>
     @if ($errors->has('doubles'))
         <x-flash kind="error">
             <p class="font-semibold">This line may already be recorded:</p>
@@ -74,7 +74,8 @@
                     @csrf
                     <input type="hidden" name="dialog" value="enter-line">
                     <x-form-row>
-                        <x-field type="date" name="work_date" label="Date" required min="{{ $earliest->toDateString() }}" max="{{ $received->toDateString() }}" :returned="old('dialog') === 'enter-line'" />
+                        <x-field type="date" name="work_date" label="Date" required min="{{ $earliest->toDateString() }}" max="{{ $received->toDateString() }}" :returned="old('dialog') === 'enter-line'"
+                            hx-get="{{ route('wh.paper.counts-for', $sheet->id, false) }}" hx-trigger="change" hx-target="#line-counts-for" hx-swap="outerHTML" hx-include="[name='credit_contact_id']" />
                         <x-field type="number" name="hours" label="Hours" required min="0.01" max="{{ $maxHours }}" step="0.01" :returned="old('dialog') === 'enter-line'" />
                         <x-field type="select" name="task_id" label="Task" required wrapper="min-w-0 flex-1" full class="min-w-0 max-w-full" :returned="old('dialog') === 'enter-line'">
                             <option value="">Pick a task</option>
@@ -112,13 +113,7 @@
                     </x-fieldset>
 
                         <x-field name="note" personal-note label="Note (optional)" maxlength="255" wrapper="flex-1" full :returned="old('dialog') === 'enter-line'" />
-                        <x-field type="select" name="credit_contact_id" label="These hours count for someone else" wrapper="min-w-0" class="min-w-0 max-w-full" :returned="old('dialog') === 'enter-line'">
-                            <option value="">No, they count for {{ $sheet->contact?->name }}</option>
-                            @foreach ($people as $other)
-                                @continue($other->id === $sheet->contact_id)
-                                <option value="{{ $other->id }}" @selected(old('dialog') === 'enter-line' && (string) old('credit_contact_id') === (string) $other->id)>{{ $other->name }}</option>
-                            @endforeach
-                        </x-field>
+                        @include('workhours::paper._counts-for')
 
                     @if ($errors->has('doubles') && ! $errors->has('hours'))
                         <x-checkbox name="not_a_double" value="1" class="text-sm font-semibold">These are not doubles</x-checkbox>

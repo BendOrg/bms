@@ -230,7 +230,7 @@ run_production() {
 
   # Every ssh call but the copies gets -n, so it never reads the answers meant for the questions below.
   version=$(ssh -n "$BMS_PRODUCTION_SSH" "$php_q -r 'echo PHP_MAJOR_VERSION.\".\".PHP_MINOR_VERSION;'" | tr -d '\r') || version=""
-  [ "$version" = "8.3" ] || fail "$php on the server reports PHP '${version}', not 8.3. Set BMS_PRODUCTION_PHP to the server's PHP 8.3."
+  [ "$version" = "8.5" ] || fail "$php on the server reports PHP '${version}', not 8.5. Set BMS_PRODUCTION_PHP to the server's PHP 8.5."
 
   # Real personal data never goes to a server that is not production, not even for a moment.
   app_env=$(ssh -n "$BMS_PRODUCTION_SSH" "grep -E '^[[:space:]]*(export[[:space:]]+)?APP_ENV[[:space:]]*=' $remote_root/.env" | env_value APP_ENV) || app_env=""

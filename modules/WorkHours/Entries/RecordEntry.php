@@ -4,6 +4,7 @@ namespace Modules\WorkHours\Entries;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -41,6 +42,7 @@ class RecordEntry
         private readonly BilledPeriods $billed,
         private readonly PeriodCalendar $calendar,
         private readonly Groups $groups,
+        private readonly RegisterReader $register,
     ) {}
 
     /**
@@ -55,11 +57,11 @@ class RecordEntry
     public function handle(Contact $by, array $input, bool $allowBoard = false): Entry
     {
         $sheet = $this->paperSheet($by, $input['paper_sheet_id'] ?? null);
-        $worker = $sheet !== null ? $this->sheetPerson($sheet) : $this->worker($by, $input['worker_contact_id'] ?? null);
-        $credit = $this->credit($by, $worker, $input['credit_contact_id'] ?? null);
         // The form rules (date, hours, note, a new task's name) are stated once, in EntryRules (#207).
         $input = EntryRules::check($input);
         $date = $this->workDate((string) $input['work_date'], $sheet);
+        $worker = $sheet !== null ? $this->sheetPerson($sheet) : $this->worker($by, $input['worker_contact_id'] ?? null, $date);
+        $credit = $this->credit($by, $worker, $input['credit_contact_id'] ?? null, $date);
         $hours = $this->hours((float) $input['hours'], $date, $allowBoard ? $worker : null);
         $note = is_string($input['note'] ?? null) && $input['note'] !== '' ? $input['note'] : null;
         $countIn = $this->countInPeriod($credit, $date, $input['count_in_period'] ?? null, $sheet);
@@ -117,26 +119,52 @@ class RecordEntry
     }
 
     /**
-     * The people a resident may count their own hours for, other than themselves:
-     * the people of their current households and the people they care for.
+     * Whom a person's hours on the day may count for: someone they lived with or care for, who lived at Bend or
+     * owned a lot there on that day (#417). Hours only count towards what someone owes.
      *
      * @return Collection<int, Contact>
      */
-    public static function countsFor(Contact $person): Collection
+    public static function countsFor(Contact $person, CarbonImmutable $on): Collection
     {
-        $housemates = app(RegisterReader::class)->housemateIds($person->id, CarbonImmutable::now());
+        $register = app(RegisterReader::class);
+        $housemates = $register->housemateIds($person->id, $on);
         // Any current carer may record hours that count for the person they look after.
         $caredFor = $person->caredFor()->modelKeys();
 
-        return Contact::offerable()
-            ->people()
+        return self::owingOn($register, $on)
             ->where('id', '!=', $person->id)
             ->where(fn ($q) => $q->whereIn('id', $housemates)->orWhereIn('id', $caredFor))
             ->orderBy('first_name')->orderBy('last_name')
             ->get();
     }
 
-    private function worker(Contact $by, mixed $workerId): Contact
+    /**
+     * The people whom hours on the day may count for: everyone who lived at Bend or owned a lot there on that day
+     * (#417). An owner who lives elsewhere still owes hours for a vacant lot, so they stay on the list.
+     *
+     * @return Builder<Contact>
+     */
+    public static function owingOn(RegisterReader $register, CarbonImmutable $on, ?CarbonImmutable $to = null): Builder
+    {
+        $owners = array_map(fn ($owning) => $owning->contactId, $register->ownershipsBetween($on, $to ?? $on));
+
+        return Contact::offerable()->people()->whereIn('id', array_unique([...$register->residentIds($on, $to), ...$owners]));
+    }
+
+    /**
+     * The people $by may count $worker's hours on the day for, as credit() checks them: anyone owing hours that
+     * day for someone who records for others, otherwise the worker's household and those they care for (#417).
+     *
+     * @return Collection<int, Contact>
+     */
+    public static function creditChoices(RegisterReader $register, Contact $by, Contact $worker, CarbonImmutable $on): Collection
+    {
+        return Gate::forUser($by)->allows('record-for-others')
+            ? self::owingOn($register, $on)->orderBy('first_name')->orderBy('last_name')->get()
+            : self::countsFor($worker, $on);
+    }
+
+    private function worker(Contact $by, mixed $workerId, CarbonImmutable $on): Contact
     {
         if ($workerId !== null && $workerId !== '') {
             if (! Gate::forUser($by)->allows('record-for-others')) {
@@ -148,6 +176,10 @@ class RecordEntry
             }
             if ($worker->isOrganisation()) {
                 throw ValidationException::withMessages(['worker_contact_id' => 'An organisation cannot work hours. Pick the person who did the work.']);
+            }
+            // Picked for work on a day, they lived at Bend or owned a lot there that day (#417).
+            if (! self::owingOn($this->register, $on)->whereKey($worker->id)->exists()) {
+                throw ValidationException::withMessages(['worker_contact_id' => 'Pick someone who lived at Bend or owned a lot there on that day.']);
             }
 
             return $worker;
@@ -163,21 +195,24 @@ class RecordEntry
         return $by;
     }
 
-    private function credit(Contact $by, Contact $worker, mixed $creditId): Contact
+    private function credit(Contact $by, Contact $worker, mixed $creditId, CarbonImmutable $on): Contact
     {
         if ($creditId === null || $creditId === '' || (int) $creditId === $worker->id) {
             return $worker;
         }
 
-        $credit = Gate::forUser($by)->allows('record-for-others')
+        $forOthers = Gate::forUser($by)->allows('record-for-others');
+        $credit = $forOthers
             ? Contact::offerable()->find((int) $creditId)
-            : self::countsFor($worker)->firstWhere('id', (int) $creditId);
+            : self::countsFor($worker, $on)->firstWhere('id', (int) $creditId);
 
-        if ($credit === null) {
-            throw ValidationException::withMessages(['credit_contact_id' => 'These hours can count only for someone in your household or someone you care for.']);
-        }
-        if ($credit->isOrganisation()) {
+        if ($credit?->isOrganisation()) {
             throw ValidationException::withMessages(['credit_contact_id' => 'Hours cannot count for an organisation. Pick a person.']);
+        }
+        if ($credit === null || ($forOthers && ! self::owingOn($this->register, $on)->whereKey($credit->id)->exists())) {
+            throw ValidationException::withMessages(['credit_contact_id' => $forOthers
+                ? 'These hours can count only for someone who lived at Bend or owned a lot there on that day.'
+                : 'These hours can count only for someone in your household or someone you care for, who lived at Bend on that day.']);
         }
 
         return $credit;

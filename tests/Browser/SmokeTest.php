@@ -8,7 +8,9 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
+use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Obligations\PeriodCalendar;
 
 /*
 | The log-in page, the home page and each module's main page opened in a real browser (Playwright), each checked
@@ -86,4 +88,19 @@ it('opens the recording-time page without accessibility problems', function () {
         ->assertSee('Record time')
         ->assertNoJavaScriptErrors()
         ->assertNoAccessibilityIssues(3);
+});
+
+it('fits a task\'s entries and Record time on a phone, the note on a line of its own (#417)', function () {
+    $task = Task::factory()->create(['name' => 'Prune the made-up orchard']);
+    $person = Contact::query()->where('email', 'residents@example.test')->firstOrFail();
+    Entry::factory()->create(['task_id' => $task->id, 'worker_contact_id' => $person->id, 'credit_contact_id' => $person->id, 'work_date' => CarbonImmutable::today()->toDateString()]);
+    $period = app(PeriodCalendar::class)->containing(CarbonImmutable::today());
+    smokeLogIn('finance-team');
+
+    visit(route('wh.periods.task', [$period->key(), $task->id], false))->on()->mobile()
+        ->assertSee('Prune the made-up orchard')
+        ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth && document.documentElement.clientWidth < 500');
+    visit('/work-hours/record')->on()->mobile()
+        ->assertSee('Record time')
+        ->assertScript('document.querySelector("[name=note]").offsetWidth > 250');
 });

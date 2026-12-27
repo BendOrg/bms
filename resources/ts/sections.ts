@@ -13,9 +13,11 @@ function openForHash(): void {
     if (!target) {
         return;
     }
-    const section = target.closest<HTMLDetailsElement>('details[data-section]');
-    if (section) {
-        section.open = true;
+    // Open the section and every fold between it and the target, such as a team's fold in its box (#417).
+    let fold = target.closest<HTMLDetailsElement>('details');
+    while (fold) {
+        fold.open = true;
+        fold = fold.parentElement?.closest<HTMLDetailsElement>('details') ?? null;
     }
     target.scrollIntoView({ block: id === '' ? 'center' : 'start' });
 }

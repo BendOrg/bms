@@ -12,5 +12,5 @@
         @include('core::auth.turnstile')
         <x-button class="w-full">Set password</x-button>
     </form>
-    <p class="mt-4 text-center text-sm"><a href="{{ route('core.password.forgot', [], false) }}">Forgot your password?</a></p>
+    <p class="mt-4 text-center"><x-button variant="secondary" size="sm" :href="route('core.password.forgot', [], false)">Forgot your password?</x-button></p>
 @endsection

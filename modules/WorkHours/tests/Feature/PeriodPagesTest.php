@@ -72,7 +72,7 @@ it('keeps everyone else out', function (string $level) {
     foreach (['/work-hours/periods', '/work-hours/periods/2027-01-01', '/work-hours/periods/2027-01-01/shortfall'] as $url) {
         $this->actingAs(ppUser($level))->get($url)->assertForbidden();
     }
-})->with(['residents', 'convenors', 'admin-team']);
+})->with(['residents', 'convenors']);
 
 it('lists the ticked owner as the payer with the amount on the shortfall list', function () {
     ppRegister();

@@ -24,6 +24,11 @@ class RecordHoursRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge(EntryRules::clean($this->only(['work_date', 'hours', 'note', 'new_task_name', 'new_task_scope'])));
+        // The task steps offer a new task under each project as "new:<project>" (#417): that is "new" on that project.
+        $taskId = $this->input('task_id');
+        if (is_string($taskId) && preg_match('/^new:(\d+)$/', $taskId, $m) === 1) {
+            $this->merge(['task_id' => 'new', 'project_id' => $m[1]]);
+        }
     }
 
     /** @return array<string, list<string>> */

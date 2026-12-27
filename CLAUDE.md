@@ -6,7 +6,7 @@ BMS is the web application the residents of the Bend eco neighbourhood use to ru
 
 ## Stack
 
-- PHP 8.3 (host runs 8.3.37), Laravel 13, MariaDB 11.4 (host runs 11.4.14).
+- PHP 8.5 (host runs 8.5.14), Laravel 13, MariaDB 11.4 (host runs 11.4.14).
 - Pest for tests. Tests run against the MariaDB `testing` database (see `phpunit.xml`).
 - Vite, Tailwind 4, TypeScript (strict) in `resources/ts/` and `modules/<Name>/resources/ts/`, htmx 2.
 - Base layout: `resources/views/layouts/app.blade.php`; pages use `@yield('content')`. `resources/ts/app.ts` adds the CSRF header to htmx requests.
@@ -91,6 +91,7 @@ Ability keys, setting keys and tables sit in production rows and the audit trail
 - TypeScript only. No plain JavaScript files. Shared scripts live in `resources/ts/` and load on every page through `app.ts`. A module's own scripts live in `modules/<Name>/resources/ts/`: each `.ts` file directly in that folder is a Vite entry of its own, which a page loads with `@push('scripts') @vite('modules/<Name>/resources/ts/<entry>.ts') @endpush` (the layout has `@stack('scripts')`); helpers an entry imports go in a subfolder. The typecheck, ESLint, Prettier and Vitest cover both places (#145).
 - Blade components: shared ones in `resources/views/components/` (`<x-name>`), a module's own in `modules/<Name>/resources/views/components/` (`<x-<key>::name>`, registered by `ModuleServiceProvider`). Prefer a component with props to an `@include` partial for UI a module repeats. `/styleguide` (not on production; system admins) shows every shared component in each variant: add a new component or variant there too (`StyleguideTest` checks).
 - A form that a page would repeat (one per row, card or project: a reason to decline, a task to add, a note to withdraw) sits behind a button, in a pop-up (`<x-dialog ... button>`). The page shows the buttons only, never the same fields over and over. The form sends `dialog` so a refused save opens its pop-up again (#384). Every pop-up opens from a button, never a link, and in a row of buttons Withdraw always comes last (#385). A form that adds something to a section (a group, a member, a role, an exemption) is no exception: it is a button at the top of that section, opening its form in a pop-up (#393). Only a filter or search over the page stays inline.
+- A link that works as a menu item or an action is a button: a way back or on (`<x-back-link>`, `<x-next-link>`, which draw buttons), a page's other views, "Open all", "Print a sheet", "Forgot your password?". Use `<x-button variant="secondary" size="sm" href=...>`. A link stays a link only inside a sentence or where it names a record (a person, a lot, a task in a table) (#417). A heading that carries a period puts it on its own line: `<x-page-heading :sub="$period->label()">`.
 - Tailwind only for styling. No custom CSS files beyond the Tailwind entry point.
 - The server never runs Node: GitHub Actions builds the assets.
 

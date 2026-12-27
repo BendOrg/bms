@@ -4,12 +4,14 @@ namespace Modules\Groups\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Support\BendDate;
 use Modules\Groups\Api\Groups;
 use Modules\Groups\Http\Requests\GroupRequest;
+use Modules\Groups\Members\GroupMemberships;
 use Modules\Groups\Members\MembershipState;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
@@ -24,36 +26,44 @@ use Modules\Groups\Tree\GroupTree;
  */
 class GroupController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $user = $request->user();
         $current = Group::current()->get();
         $committee = $current->first(fn (Group $g) => $g->isCommittee());
         $focusGroups = $current->where('kind', 'focus_group')->sortBy('name')->values();
 
-        // The tree in reading order: the committee, its own teams, then each focus group with its teams.
-        $rows = collect();
+        // The tree in reading order, one card each: the committee with its own teams, then each focus group with its teams (#417).
+        $holders = GroupRole::currentOn(BendDate::today())->whereIn('role', [Role::Convenor->value, Role::Representative->value])->with(['contact', 'representsGroup.parent', 'representsContact'])->orderBy('id')->get()->groupBy('group_id');
+        $cards = [];
         if ($committee !== null) {
-            $rows->push($committee);
-            $rows = $rows->concat($current->where('kind', 'team')->where('parent_id', $committee->id)->sortBy('name'));
-            foreach ($focusGroups as $focusGroup) {
-                $rows->push($focusGroup);
-                $rows = $rows->concat($current->where('kind', 'team')->where('parent_id', $focusGroup->id)->sortBy('name'));
+            foreach ([$committee, ...$focusGroups] as $head) {
+                $teams = $current->where('kind', 'team')->where('parent_id', $head->id)->sortBy('name')->values();
+                $cards[] = ['head' => $head, 'teams' => $teams, 'teamsWithoutConvenor' => $teams->filter(fn (Group $team) => ! $holders->has($team->id))->count()];
             }
         }
-        // Anything the tree's rules do not place (older rows) still shows, after the tree.
-        $rows = $rows->concat($current->whereNotIn('id', $rows->pluck('id'))->sortBy(fn (Group $g) => $g->name))->values();
-        $rows->each(fn (Group $g) => $g->setRelation('parent', $current->firstWhere('id', $g->parent_id)));
+        $placed = collect($cards)->flatMap(fn (array $card) => [$card['head']->id, ...$card['teams']->pluck('id')]);
+        // Anything the tree's rules do not place (older rows) still shows, after the cards.
+        $others = $current->whereNotIn('id', $placed)->sortBy(fn (Group $g) => $g->name)->values();
+        $current->each(fn (Group $g) => $g->setRelation('parent', $current->firstWhere('id', $g->parent_id)));
 
         return view('groups::index', [
-            'groups' => $rows,
+            'hasGroups' => $current->isNotEmpty(),
+            'cards' => $cards,
+            'others' => $others,
             'committee' => $committee,
             'teamParents' => collect([$committee])->filter()->concat($focusGroups),
             // Roles held today, the last day included, as the gates read them; a role with a last day still shows.
-            'holders' => GroupRole::currentOn(BendDate::today())->whereIn('role', [Role::Convenor->value, Role::Representative->value])->with(['contact', 'representsGroup.parent', 'representsContact'])->orderBy('id')->get()->groupBy('group_id'),
+            'holders' => $holders,
             'counts' => Gate::allows('view-group-members')
                 ? GroupMembership::currentOn(BendDate::today())->selectRaw('group_id, count(*) as total')->groupBy('group_id')->pluck('total', 'group_id')
                 : null,
             'canManage' => Gate::allows('manage-groups'),
+            // Joining moved here from My details (#417): the same buttons, for the user only. A leaving user and
+            // the read-only auditor ask for nothing.
+            'join' => $user !== null && Gate::allows('edit-my-details') && ! $user->isLeavingUser() && $user->withdrawn_at === null
+                ? ['memberOf' => GroupMemberships::groupIds($user), 'waiting' => GroupMemberships::waiting($user)]
+                : null,
         ]);
     }
 

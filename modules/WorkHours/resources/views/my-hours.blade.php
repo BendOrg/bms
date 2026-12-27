@@ -29,7 +29,9 @@
     {{-- A leaving user reads their own hours and records none. --}}
     @unless ($viewer->isLeavingUser())
         <nav aria-label="Work hours" class="mb-6 grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-4">
-            <x-action-tile :href="route('wh.record', [], false)" tone="orange" icon="plus" note="Add hours you did">Record time</x-action-tile>
+            @canany(['record-own-hours', 'record-for-others'])
+                <x-action-tile :href="route('wh.record', [], false)" tone="orange" icon="plus" note="Add hours you did">Record time</x-action-tile>
+            @endcanany
             <x-action-tile :href="route('wh.tasks.index', [], false)" tone="teal" icon="list" note="Every group’s tasks">Task lists</x-action-tile>
             <x-action-tile :href="route('wh.board.index', [], false)" tone="amber" icon="board" :note="$jobs">Job board</x-action-tile>
             @if ($own)

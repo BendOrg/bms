@@ -38,7 +38,7 @@
             </x-field>
         <x-field label="Words" type="search" name="q" :value="$filters['q']" :error="null" :old="false" />
         <x-button>Filter</x-button>
-        <a href="{{ route('core.audit.index', [], false) }}" class="px-2 py-1">Clear</a>
+        <x-button variant="secondary" :href="route('core.audit.index', [], false)">Clear</x-button>
         <x-button :href="route('core.audit.csv', [], false).'?'.http_build_query(array_filter($filters, fn ($v) => $v !== ''))" variant="secondary" class="ml-auto">Download CSV</x-button>
     </x-form-row></x-card>
 

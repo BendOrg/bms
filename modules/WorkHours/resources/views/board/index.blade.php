@@ -11,12 +11,12 @@
                 <form method="POST" action="{{ route('wh.board.store', [], false) }}" class="flex flex-col gap-3">
                     @csrf
                     <input type="hidden" name="dialog" value="post-job">
-                    <x-field type="select" name="where" label="Group, and project if you know it" required full :returned="old('dialog') === 'post-job'">
+                    <x-field type="select" name="where" label="Group, and project if you know it" required full data-picker="Group|Team|Project" :returned="old('dialog') === 'post-job'">
                         @foreach ($groups as $group)
                             <optgroup label="{{ $group->label() }}">
-                                <option value="group:{{ $group->id }}" @selected(old('dialog') === 'post-job' && old('where') === 'group:'.$group->id)>{{ $group->label() }}: General jobs</option>
+                                <option value="group:{{ $group->id }}" data-steps="{{ $steps['group:'.$group->id] }}" @selected(old('dialog') === 'post-job' && old('where') === 'group:'.$group->id)>{{ $group->label() }}: General jobs</option>
                                 @foreach ($projects->get($group->id, collect())->where('name', '!=', $generalProject) as $project)
-                                    <option value="project:{{ $project->id }}" @selected(old('dialog') === 'post-job' && old('where') === 'project:'.$project->id)>{{ $group->label() }}: {{ $project->name }}</option>
+                                    <option value="project:{{ $project->id }}" data-steps="{{ $steps['project:'.$project->id] }}" @selected(old('dialog') === 'post-job' && old('where') === 'project:'.$project->id)>{{ $group->label() }}: {{ $project->name }}</option>
                                 @endforeach
                             </optgroup>
                         @endforeach

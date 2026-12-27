@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Modules\Groups\Api\Groups;
+use Modules\WorkHours\Groups\GroupPages;
 use Modules\WorkHours\Models\Project;
 
 class ProjectController extends Controller
@@ -32,7 +33,7 @@ class ProjectController extends Controller
         $project->name = trim($data['name']);
         $project->save();
 
-        return redirect()->to(route('wh.tasks.index')."#project-{$project->id}")->with('status', "The project \"{$project->name}\" is on the {$group->label()} list.");
+        return redirect()->to(GroupPages::wayBack($request, $group->id, "project-{$project->id}", "project-{$project->id}"))->with('status', "The project \"{$project->name}\" is on the {$group->label()} list.");
     }
 
     public function complete(Request $request, Project $project): RedirectResponse
@@ -49,6 +50,22 @@ class ProjectController extends Controller
             $project->save();
         }
 
-        return redirect()->to(route('wh.tasks.index')."#group-{$project->group_id}")->with('status', 'The project is completed and leaves the lists. Its hours still count.');
+        return redirect()->to(GroupPages::wayBack($request, $project->group_id, 'projects', "group-{$project->group_id}"))->with('status', 'The project is completed and leaves the lists. Its hours still count.');
+    }
+
+    /** A project's name may change by an audited save, in any period: the owner's ruling of 2026-12-21 (#417). */
+    public function rename(Request $request, Project $project): RedirectResponse
+    {
+        Gate::authorize('manage-group-tasks', $project->group);
+
+        $data = $request->validate(['name' => ['required', 'string', 'max:120']], ['name.required' => 'Give the project a name.']);
+        if ($project->withdrawn_at !== null || $project->completed_at !== null) {
+            throw ValidationException::withMessages(['project' => 'A completed or withdrawn project keeps its name.']);
+        }
+
+        $project->name = trim($data['name']);
+        $project->save();
+
+        return redirect()->to(GroupPages::wayBack($request, $project->group_id, "project-{$project->id}", "project-{$project->id}"))->with('status', "The project is now called \"{$project->name}\".");
     }
 }

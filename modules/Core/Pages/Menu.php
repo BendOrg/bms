@@ -5,6 +5,7 @@ namespace Modules\Core\Pages;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use InvalidArgumentException;
+use Modules\Core\Access\LeavingUserPages;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleRegistry;
 
@@ -25,11 +26,11 @@ use Modules\Core\Modules\ModuleRegistry;
  * Items name their page by route name, and light up on the route names their pattern matches (#223).
  *
  * An item shows only while its module is switched on and to whoever has its ability; a fold-out with no
- * item left does not show. A count is asked for only once the person may see the item.
+ * item left does not show. A leaving user sees only the items whose page LeavingUserPages lets them open (#417). A count is asked for only once the person may see the item.
  */
 class Menu
 {
-    public function __construct(private readonly ModuleRegistry $modules) {}
+    public function __construct(private readonly ModuleRegistry $modules, private readonly LeavingUserPages $leaving) {}
 
     /** @var array<string, array{label: string, order: int}> */
     private array $folds = [];
@@ -143,9 +144,14 @@ class Menu
                 continue;
             }
             $href = $item->href($user);
-            if ($href !== null) {
-                $out[] = [$item, $href];
+            if ($href === null) {
+                continue;
             }
+            // An item with no ability would still show to a leaving user, whose page the guard then refuses.
+            if ($user->isLeavingUser() && ! $this->leaving->allows('GET', ltrim((string) parse_url($href, PHP_URL_PATH), '/'))) {
+                continue;
+            }
+            $out[] = [$item, $href];
         }
 
         return $out;

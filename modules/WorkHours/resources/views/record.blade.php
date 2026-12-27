@@ -21,23 +21,22 @@
 
     <x-help class="mb-4 max-w-3xl">Record the hours you worked, one line per day and task. Dates from @dateLong($earliest) to today can be recorded, and at most {{ $maxHours }} hours for one day. The list shows the tasks of your own groups.</x-help>
     @if (! $forOthers && $groups->isEmpty())
-        <x-help class="mb-4 max-w-3xl">You are not a member of any group yet, so there is no task to record on. Ask to join a group on <x-link href="{{ route('register.me', [], false) }}">My details</x-link>.</x-help>
+        <x-help class="mb-4 max-w-3xl">You are not a member of any group yet, so there is no task to record on. Ask to join a group on the <x-link href="{{ route('groups.index', [], false) }}">groups list</x-link>.</x-help>
     @endif
 
     <x-card tone="leaf">
         <form method="POST" action="{{ route('wh.record.store', [], false) }}" data-submit-once class="flex flex-col gap-4">
             @csrf
+            {{-- What the hours were for comes first, its steps always in view; then the day, the hours and the note (#417). --}}
             <x-form-row>
-                <x-field type="date" name="work_date" label="Date" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="$today->toDateString()" />
-                <x-field type="number" name="hours" label="Hours" required min="0.01" max="{{ $maxHours }}" step="0.01" />
-                <x-field type="select" name="task_id" label="Task" required wrapper="min-w-0 flex-1" full class="min-w-0 max-w-full">
+                <x-field type="select" id="task_id" name="task_id" label="Task" required wrapper="min-w-0 flex-1" full class="min-w-0 max-w-full" data-picker="Group|Team|Project|Task" :data-picker-extra="$newTasks" :data-picker-value="$pickedTask">
                     <option value="">Pick a task</option>
                     @foreach ($groups->reject(fn ($shown) => $shown->isCommittee()) as $group)
                         @if ($projects->get($group->id, collect())->contains(fn ($project) => $project->tasks->isNotEmpty()))
                             <optgroup label="{{ $group->label() }}">
                                 @foreach ($projects->get($group->id, collect()) as $project)
                                     @foreach ($project->tasks as $task)
-                                        <option value="{{ $task->id }}" @selected((string) old('task_id') === (string) $task->id)>{{ $group->label() }} › {{ $project->name }} › {{ $task->name }}</option>
+                                        <option value="{{ $task->id }}" data-steps="{{ $taskSteps[$task->id] }}" @selected((string) old('task_id') === (string) $task->id)>{{ $group->label() }} › {{ $project->name }} › {{ $task->name }}</option>
                                     @endforeach
                                 @endforeach
                             </optgroup>
@@ -47,9 +46,11 @@
                 </x-field>
             </x-form-row>
 
-            <x-fieldset legend="Something not on the list" :stack="false">
-                <x-help class="mb-2">Only when you picked "Something not on the list": choose the group's project and name the task. It is listed at once and the group's convenors are told.</x-help>
+            {{-- With the script, the project is picked in the task steps and this shows only for a new task (#417). --}}
+            <x-fieldset legend="Something not on the list" :stack="false" data-reveal-for="task_id" data-reveal-prefix="new">
+                <x-help class="mb-2">Only for "Something not on the list": name the task. It is listed at once and the group's convenors are told.</x-help>
                 <x-form-row>
+                    <div class="min-w-0" data-hidden-with-picker="task_id">
                     <x-field type="select" name="project_id" label="Project" needed="for a new task" wrapper="min-w-0" class="min-w-0 max-w-full">
                         <option value="">Pick a project</option>
                         @foreach ($groups->reject(fn ($shown) => $shown->isCommittee()) as $group)
@@ -60,31 +61,20 @@
                             </optgroup>
                         @endforeach
                     </x-field>
+                    </div>
                     <x-field name="new_task_name" label="New task" needed="for a new task" maxlength="160" />
-                    <x-field name="new_task_scope" label="Scope (optional)" maxlength="400" wrapper="flex-1" full />
+                    <x-field name="new_task_scope" label="Scope (optional)" maxlength="400" wrapper="min-w-0 grow basis-full sm:basis-0" full />
                 </x-form-row>
             </x-fieldset>
 
-            <x-field name="note" personal-note label="Note (optional)" maxlength="255" full />
-
             <x-form-row>
-                @if ($forOthers)
-                    <x-field type="select" name="worker_contact_id" label="Who did the work" wrapper="min-w-0" class="min-w-0 max-w-full">
-                        <option value="">I did</option>
-                        @foreach ($workers as $worker)
-                            <option value="{{ $worker->id }}" @selected((string) old('worker_contact_id') === (string) $worker->id)>{{ $worker->name }}</option>
-                        @endforeach
-                    </x-field>
-                @endif
-                @if ($countsFor->isNotEmpty())
-                    <x-field type="select" name="credit_contact_id" label="These hours count for someone else" wrapper="min-w-0" class="min-w-0 max-w-full">
-                        <option value="">No, they count for {{ $forOthers ? 'the person who did the work' : 'me' }}</option>
-                        @foreach ($countsFor as $other)
-                            <option value="{{ $other->id }}" @selected((string) old('credit_contact_id') === (string) $other->id)>{{ $other->name }}</option>
-                        @endforeach
-                    </x-field>
-                @endif
+                <x-field type="date" name="work_date" label="Date" required min="{{ $earliest->toDateString() }}" max="{{ $today->toDateString() }}" :value="$today->toDateString()"
+                    hx-get="{{ route('wh.record.people', [], false) }}" hx-trigger="change" hx-target="#people-for-date" hx-swap="outerHTML" hx-include="[name='worker_contact_id'],[name='credit_contact_id']" />
+                <x-field type="number" name="hours" label="Hours" required min="0.01" max="{{ $maxHours }}" step="0.01" />
+                <x-field name="note" personal-note label="Note (optional)" maxlength="255" wrapper="min-w-0 grow basis-full sm:basis-0" full />
             </x-form-row>
+
+            @include('workhours::record._people')
 
             @if ($carryChoices !== [])
                 <div>

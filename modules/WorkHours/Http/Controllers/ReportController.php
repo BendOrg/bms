@@ -3,6 +3,7 @@
 namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\View\PieChart;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -27,7 +28,9 @@ class ReportController extends Controller
     {
         Gate::authorize('view-wh-reports');
 
-        return redirect()->route('wh.periods.summary', $calendar->containing(CarbonImmutable::now()->startOfDay())->key());
+        $period = $calendar->containing(CarbonImmutable::now()->startOfDay());
+
+        return redirect()->route('wh.periods.summary', $period->key());
     }
 
     public function unapproved(string $start, PeriodCalendar $calendar, PolicySettings $settings): View
@@ -44,6 +47,7 @@ class ReportController extends Controller
 
         return view('workhours::reports.unapproved', [
             'period' => $period,
+            'periods' => $calendar->choicesFor($period),
             'settingsInForce' => SettingsInForce::for($rules),
             'total' => $report['total'],
             'taskCount' => count($report['tasks']),
@@ -62,11 +66,16 @@ class ReportController extends Controller
         return view('workhours::reports.summary', [
             'period' => $period,
             'settingsInForce' => SettingsInForce::for($rules),
-            'billingOn' => $rules->billingOn,
             'totals' => $overview->totals(),
             'billed' => $billed->figures($period, fn (): array => $calculator->shortfall($overview)),
-            'lotsShort' => count(array_filter($overview->lots, fn ($line) => $line->short > 0)),
-            'groups' => HoursByGroup::for($period),
+            'periods' => $calendar->choicesFor($period),
+            'groups' => $groups = HoursByGroup::for($period),
+            'groupBlocks' => $blocks = HoursByGroup::blocks($groups),
+            'groupPie' => PieChart::slices(array_map(
+                // Whole hours, as the page shows them, so the shares match the figures beside them.
+                fn (array $block): array => ['label' => $block['head']['group'], 'value' => round($block['head']['total']->toFloat(), 0, PHP_ROUND_HALF_UP)],
+                $blocks,
+            )),
         ]);
     }
 }

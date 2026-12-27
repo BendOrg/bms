@@ -218,6 +218,8 @@ it('lights up one menu item per page, the one whose pattern fits the page most c
         ->and($lit('wh.periods.summary'))->toBe(['GM reports'])
         ->and($lit('wh.exemptions.index'))->toBe(['Exemptions'])
         ->and($lit('wh.my-hours'))->toBe(['My hours'])
+        ->and($lit('wh.tasks.index'))->toBe(['Task lists'])
+        ->and($lit('wh.board.mine'))->toBe(['Job board'])
         // A Work hours page with no item of its own falls to the widest one.
-        ->and($lit('wh.tasks.index'))->toBe(['My hours']);
+        ->and($lit('wh.record'))->toBe(['My hours']);
 });

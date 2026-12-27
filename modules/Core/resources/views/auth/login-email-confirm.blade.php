@@ -4,7 +4,7 @@
     <x-card-title class="mb-4">Confirm your new log-in email</x-card-title>
     @if ($refusal !== null)
         <p class="text-sm">{{ $refusal }}</p>
-        <p class="mt-4 text-center text-sm"><a href="{{ route('core.login', [], false) }}">Go to log in</a></p>
+        <p class="mt-4 text-center"><x-button variant="secondary" size="sm" :href="route('core.login', [], false)">Go to log in</x-button></p>
     @else
         <p class="mb-4 text-sm">A system admin asked to change your log-in email to <strong>{{ $newEmail }}</strong>. To agree, type your BMS password, and the code from your app if you use two-step log-in. Your old address gets a notice, and you are logged out everywhere.</p>
         <form method="POST" action="{{ route('core.login-email.confirm', $token, false) }}" class="space-y-4">

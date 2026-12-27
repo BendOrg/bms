@@ -9,6 +9,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
+use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Mail\TaskAdded;
@@ -183,6 +184,8 @@ it('counts hours for a household member or someone they care for, and nobody els
     $partner = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Partner']);
     Occupancy::factory()->create(['contact_id' => $partner->id, 'household_id' => $household->id, 'role' => 'family']);
     $cared = Contact::factory()->caredForBy($person)->create(['first_name' => 'Madeup', 'last_name' => 'Cared']);
+    // Hours count only for someone who lived at Bend on the day (#417): the person they care for lives in another house.
+    Occupancy::factory()->create(['contact_id' => $cared->id, 'role' => 'family']);
     $stranger = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Stranger']);
     $task = rtTask([], $person);
 
@@ -201,7 +204,7 @@ it('counts hours for a household member or someone they care for, and nobody els
 
 it('lets the Secretary record for another person', function () {
     $secretary = Contact::factory()->inGroup('admin-team')->create();
-    $worker = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Worker']);
+    $worker = rtLivesHere('Worker');
     $task = rtTask([], $worker);
 
     $this->actingAs($secretary)->get('/work-hours/record')->assertOk()->assertSee('Madeup Worker');
@@ -402,3 +405,128 @@ it('asks why an entry is withdrawn in a pop-up behind a Withdraw button, and reo
     $this->followingRedirects()->from('/work-hours/record')->post("/work-hours/entries/{$entry->id}/withdraw", ['reason' => ' ', 'dialog' => $id])
         ->assertOk()->assertSee("<dialog id=\"{$id}\" data-open-on-load", false);
 });
+
+it('takes a new task picked under its project in the task steps, as "new:<project>" (#417)', function () {
+    [$user] = rtResident();
+    $project = Project::factory()->create();
+    GroupsFixture::member($project->group, $user, '2020-01-01');
+
+    $this->actingAs($user)->post('/work-hours/record', [
+        'task_id' => 'new:'.$project->id, 'project_id' => '', 'new_task_name' => 'Made-up new job',
+        'work_date' => '2027-01-15', 'hours' => '3',
+    ])->assertSessionHasNoErrors();
+
+    expect(Task::query()->where('name', 'Made-up new job')->sole()->project_id)->toBe($project->id);
+});
+
+it('offers a new task under every project in the task steps, and comes back to it after a refused save (#417)', function () {
+    [$user] = rtResident();
+    $project = Project::factory()->create(['name' => 'Made-up empty project']);
+    GroupsFixture::member($project->group, $user, '2020-01-01');
+    $this->actingAs($user);
+
+    $html = $this->get('/work-hours/record')->assertOk()->getContent();
+    expect($html)->toContain('data-picker="Group|Team|Project|Task"')
+        ->and($html)->toContain('&quot;value&quot;:&quot;new:'.$project->id.'&quot;')
+        // The project is picked in the task steps, so its own field is only for a page without the script.
+        ->and($html)->toContain('data-hidden-with-picker="task_id"')
+        ->and($html)->toContain('data-reveal-for="task_id"');
+
+    $this->followingRedirects()->from('/work-hours/record')->post('/work-hours/record', [
+        'task_id' => 'new:'.$project->id, 'new_task_name' => '', 'work_date' => '2027-01-15', 'hours' => '3',
+    ])->assertOk()->assertSee('data-picker-value="new:'.$project->id.'"', false);
+});
+
+/** A person with a home at Bend from $in, and up to $out when given (#417). */
+function rtLivesHere(string $name, string $in = '2020-01-01', ?string $out = null, string $role = 'owner'): Contact
+{
+    $person = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => $name]);
+    Occupancy::factory()->create(['contact_id' => $person->id, 'role' => $role, 'moved_in' => $in, 'moved_out' => $out]);
+
+    return $person;
+}
+
+it('offers the hours only to people who lived at Bend on the work date, as the date changes (#417)', function () {
+    $treasurer = Contact::factory()->inGroup('finance-team')->create();
+    rtLivesHere('Stayer');
+    rtLivesHere('Leaver', '2020-01-01', '2026-12-01');
+    rtLivesHere('Newcomer', '2027-01-10');
+    rtLivesHere('Visitor', '2026-01-01', null, 'visitor');
+    Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Outsider']);
+    // An owner who lives elsewhere still owes hours for their lot, so the hours may count for them.
+    $owner = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Owner']);
+    LotOwner::factory()->create(['contact_id' => $owner->id, 'owned_from' => '2020-01-01']);
+    $this->actingAs($treasurer);
+
+    // The form opens on today's date, 20 January 2027; the date field reloads the list.
+    $html = $this->get('/work-hours/record')->assertOk()->getContent();
+    preg_match('/<select name="credit_contact_id".*?<\/select>/s', $html, $list);
+    expect($html)->toContain('hx-get="/work-hours/record/people"')
+        ->and($list[0])->toContain('Madeup Newcomer')->toContain('Madeup Owner')->toContain('Madeup Stayer')
+        ->not->toContain('Madeup Leaver')->not->toContain('Madeup Visitor')->not->toContain('Madeup Outsider');
+
+    // A date back in November: the leaver still lived here, the newcomer not yet.
+    $this->get('/work-hours/record/people?work_date=2026-11-15')->assertOk()
+        ->assertSee('Madeup Leaver')->assertSee('Madeup Stayer')
+        ->assertDontSee('Madeup Newcomer')->assertDontSee('Madeup Outsider')->assertDontSee('Madeup Visitor');
+});
+
+it('refuses hours counted for someone who did not live at Bend on the work date (#417)', function () {
+    $treasurer = Contact::factory()->inGroup('finance-team')->create();
+    $leaver = rtLivesHere('Leaver', '2020-01-01', '2026-12-01');
+    $worker = rtLivesHere('Worker');
+    $task = rtTask([], $worker);
+
+    $this->actingAs($treasurer)->post('/work-hours/record', rtInput($task, ['worker_contact_id' => $worker->id, 'credit_contact_id' => $leaver->id]))
+        ->assertSessionHasErrors(['credit_contact_id' => 'These hours can count only for someone who lived at Bend or owned a lot there on that day.']);
+    $this->actingAs($treasurer)->post('/work-hours/record', rtInput($task, ['worker_contact_id' => $worker->id, 'credit_contact_id' => $leaver->id, 'work_date' => '2026-11-15']))
+        ->assertSessionHasNoErrors();
+
+    expect(Entry::query()->sole()->credit_contact_id)->toBe($leaver->id);
+});
+
+it('offers a neighbour only the household members who lived with them on the work date (#417)', function () {
+    [$user, $person] = rtResident();
+    $household = Household::factory()->create();
+    Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $household->id]);
+    $partner = Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Partner']);
+    Occupancy::factory()->create(['contact_id' => $partner->id, 'household_id' => $household->id, 'role' => 'family', 'moved_in' => '2027-01-10']);
+    $task = rtTask([], $person);
+    $this->actingAs($user);
+
+    $this->get('/work-hours/record/people?work_date=2027-01-15')->assertOk()->assertSee('Madeup Partner');
+    $this->get('/work-hours/record/people?work_date=2027-01-05')->assertOk()->assertDontSee('Madeup Partner');
+    $this->post('/work-hours/record', rtInput($task, ['work_date' => '2027-01-05', 'credit_contact_id' => $partner->id]))
+        ->assertSessionHasErrors('credit_contact_id');
+});
+
+it('offers as the worker only people who lived at Bend or owned a lot there on the work date, and refuses anyone else (#417)', function () {
+    $treasurer = Contact::factory()->inGroup('finance-team')->create();
+    $leaver = rtLivesHere('Leaver', '2020-01-01', '2026-12-01');
+    $stayer = rtLivesHere('Stayer');
+    Contact::factory()->create(['first_name' => 'Madeup', 'last_name' => 'Outsider']);
+    $task = rtTask([], $leaver);
+    $this->actingAs($treasurer);
+
+    $html = $this->get('/work-hours/record')->assertOk()->getContent();
+    preg_match('/<select name="worker_contact_id".*?<\/select>/s', $html, $workers);
+    expect($html)->toContain('hx-include="[name=\'worker_contact_id\'],[name=\'credit_contact_id\']"')
+        ->and($workers[0])->toContain('Madeup Stayer')->not->toContain('Madeup Leaver')->not->toContain('Madeup Outsider');
+    $this->get('/work-hours/record/people?work_date=2026-11-15&worker_contact_id='.$leaver->id)->assertOk()
+        ->assertSee('<option value="'.$leaver->id.'" selected', false)->assertDontSee('Madeup Outsider');
+
+    $this->post('/work-hours/record', rtInput($task, ['worker_contact_id' => $leaver->id]))
+        ->assertSessionHasErrors(['worker_contact_id' => 'Pick someone who lived at Bend or owned a lot there on that day.']);
+    $this->post('/work-hours/record', rtInput($task, ['worker_contact_id' => $leaver->id, 'work_date' => '2026-11-15']))->assertSessionHasNoErrors();
+    expect(Entry::query()->sole()->worker_contact_id)->toBe($leaver->id)
+        ->and($stayer->id)->toBeInt();
+});
+
+it('offers the Record time link only to someone who may record, on My hours and on Task lists (#417)', function (string $group, bool $offered) {
+    $this->actingAs(Contact::factory()->inGroup($group)->create());
+
+    foreach (['/work-hours', '/work-hours/tasks'] as $page) {
+        $html = $this->get($page)->assertOk()->getContent();
+        expect(str_contains($html, 'href="/work-hours/record"'))->toBe($offered, "{$page} for {$group}");
+    }
+})->with([['residents', true], ['bookkeepers', true], ['auditors', false]]);

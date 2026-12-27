@@ -10,6 +10,7 @@
     <section id="component-page-heading">
         <x-section-heading>page-heading, section-heading, heading, help</x-section-heading>
         <x-page-heading>A page heading</x-page-heading>
+        <x-page-heading sub="Jan 2027 – Jun 2027">A page heading with a second line</x-page-heading>
         @foreach (['orange', 'teal', 'amber', 'leaf'] as $tone)
             <x-section-heading :tone="$tone">Section heading, tone {{ $tone }}</x-section-heading>
         @endforeach
@@ -74,6 +75,7 @@
             <x-stat label="Stat, size md" tone="amber" size="md">42.5</x-stat>
             <x-stat label="Stat, tone leaf" tone="leaf" size="md">7</x-stat>
         </div>
+        <x-pie-chart class="mb-4" label="Pie chart, four parts" unit=" h" :slices="\App\View\PieChart::slices([['label' => 'Land', 'value' => 72.75], ['label' => 'Social', 'value' => 37.5], ['label' => 'Built Environment', 'value' => 21.5], ['label' => 'Coordination Committee', 'value' => 89.75]])" />
         <div class="mb-4 flex flex-wrap gap-3">
             <x-tile label="Tile, cycling tone">12</x-tile>
             <x-tile label="Tile, cycling tone">34</x-tile>

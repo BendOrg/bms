@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Modules\Core\Models\PolicyVersion;
@@ -22,6 +23,7 @@ use Modules\WorkHours\Obligations\PeriodFactsReader;
 use Modules\WorkHours\Obligations\PeriodMinter;
 use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\Reports\PeriodEntries;
+use Modules\WorkHours\Reports\PeriodTasks;
 use Modules\WorkHours\Reports\UnapprovedTasks;
 
 /**
@@ -36,6 +38,27 @@ class PeriodController extends Controller
         return redirect()->route('wh.periods.show', $calendar->containing(CarbonImmutable::now()->startOfDay())->key());
     }
 
+    /** The period picker's target: opens the chosen period on the page it names. That page checks its own ability. */
+    public function go(Request $request, PeriodCalendar $calendar): RedirectResponse
+    {
+        $pages = ['overview' => 'wh.periods.show', 'summary' => 'wh.periods.summary', 'tasks' => 'wh.periods.tasks', 'task' => 'wh.periods.task',
+            'unapproved' => 'wh.periods.unapproved', 'shortfall' => 'wh.periods.shortfall', 'doubles' => 'wh.periods.doubles'];
+        $to = $request->query('to');
+        $chosen = $request->query('period');
+        if (! is_string($to) || ! isset($pages[$to]) || ! is_string($chosen)) {
+            abort(404);
+        }
+        $start = $calendar->fromKey($chosen)->key();
+        if ($to !== 'task') {
+            return redirect()->route($pages[$to], $start);
+        }
+        // One task's entries: the task stays, the period changes. The page itself checks the ability and that the task exists.
+        $task = $request->query('task');
+        abort_unless(is_string($task) && ctype_digit($task), 404);
+
+        return redirect()->route($pages[$to], [$start, (int) $task]);
+    }
+
     public function overview(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, DoubleCheck $doubles, BilledPeriods $billed): View
     {
         Gate::authorize('view-wh-periods');
@@ -45,8 +68,7 @@ class PeriodController extends Controller
 
         return view('workhours::periods.overview', [
             'period' => $period,
-            'previous' => $calendar->previous($period),
-            'next' => $calendar->next($period),
+            'periods' => $calendar->choicesFor($period),
             // The version the period runs under; for one not started yet, the one that will be in force on its start.
             'version' => $period->versionId !== null
                 ? PolicyVersion::query()->find($period->versionId)
@@ -70,6 +92,7 @@ class PeriodController extends Controller
 
         return view('workhours::periods.shortfall', [
             'period' => $period,
+            'periods' => $calendar->choicesFor($period),
             'billingOn' => $rules->billingOn,
             'lines' => $lines,
             'hours' => Hours::sum(array_map(fn ($line) => Hours::fromFloat($line->hours), $lines))->toFloat(),
@@ -82,14 +105,33 @@ class PeriodController extends Controller
         ]);
     }
 
-    /** One task's entries that count in the period, withdrawn ones struck through: the staff's way behind the GM reports. */
-    public function task(string $start, Task $task, PeriodCalendar $calendar): View
+    /** Every task the period's hours were done on, each with its total. */
+    public function tasks(string $start, PeriodCalendar $calendar): View
     {
         Gate::authorize('view-wh-periods');
         $period = $calendar->fromKey($start);
 
+        return view('workhours::periods.tasks', [
+            'period' => $period,
+            'periods' => $calendar->choicesFor($period),
+            'heads' => PeriodTasks::for($period),
+        ]);
+    }
+
+    /** One task's entries that count in the period, withdrawn ones struck through: the staff's way behind the GM reports. */
+    public function task(string $start, Task $task, PeriodCalendar $calendar, BilledPeriods $billed): View
+    {
+        Gate::authorize('view-wh-periods');
+        $period = $calendar->fromKey($start);
+        // A job-board claim stays on its job (MoveEntry).
+        $mayMoveEntries = Gate::allows('move-wh-entries') && $task->counts() && ! $task->is_board;
+        $isBilled = $mayMoveEntries && $billed->current($period) !== null;
+
         return view('workhours::periods.task', [
             'period' => $period,
+            'periods' => $calendar->choicesFor($period),
+            'mayMove' => $mayMoveEntries && ! $isBilled,
+            'isBilled' => $isBilled,
             'task' => $task->load('project.group.parent'),
             'entries' => PeriodEntries::countsIn(Entry::query(), $period)
                 ->where('task_id', $task->id)

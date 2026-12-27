@@ -47,6 +47,20 @@ final class BendDate
         return $day;
     }
 
+    /**
+     * The day given as a real Y-m-d date, or the fallback for anything else: a form's date that may be missing or
+     * half typed, read to fill a list before the form is checked (#417).
+     */
+    public static function dayOr(mixed $given, CarbonImmutable $fallback): CarbonImmutable
+    {
+        if (! is_string($given) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $given) !== 1) {
+            return $fallback;
+        }
+        $day = CarbonImmutable::createFromFormat('!Y-m-d', $given, self::TIMEZONE);
+
+        return $day !== null && $day->format('Y-m-d') === $given ? $day : $fallback;
+    }
+
     /** The moment at Bend, to show or to read its day: a stored timestamp, say. */
     public static function local(\DateTimeInterface $moment): CarbonImmutable
     {

@@ -75,6 +75,17 @@ final class Format
         return self::number($value);
     }
 
+    /**
+     * Hours rounded to the whole hour the commercial way, a half going up (away from zero): 284.75 is "285",
+     * 2.5 is "3", 2.49 is "2". For the GM report, read across a room (#415).
+     *
+     * @return ($value is null ? null : string)
+     */
+    public static function wholeHours(Hours|float|null $value): ?string
+    {
+        return $value === null ? null : (string) (int) round(self::float($value), 0, PHP_ROUND_HALF_UP);
+    }
+
     /** A number and its word, the word plural unless the number is 1: "1 hour", "2.5 hours". */
     public static function count(Hours|float $value, string $word): string
     {

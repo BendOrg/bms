@@ -4,11 +4,14 @@
     @include('workhours::reports.print-header', ['heading' => 'hours on unapproved tasks', 'period' => $period, 'settingsInForce' => $settingsInForce])
 
     <div class="print:hidden">
-        <x-page-heading>Hours on unapproved tasks: {{ $period->label() }}</x-page-heading>
-        <p class="mb-4 flex flex-wrap items-center gap-3 text-sm">
-            <a href="{{ route('wh.periods.summary', $period->key(), false) }}">Work-hours summary</a>
+        <div class="flex flex-wrap items-center justify-between gap-x-6">
+            <x-page-heading :sub="$period->label()">Hours on unapproved tasks</x-page-heading>
+            <x-workhours::period-picker :periods="$periods" :period="$period" to="unapproved" />
+        </div>
+        <div class="mb-4 flex flex-wrap items-center gap-2">
+            <x-button variant="secondary" size="sm" :href="route('wh.periods.summary', $period->key(), false)">Work-hours summary</x-button>
             <x-print-button />
-        </p>
+        </div>
     </div>
 
     <div class="mb-8 grid max-w-2xl gap-4 sm:grid-cols-2">

@@ -81,7 +81,8 @@ it('asks, waits and leaves from the groups on My details, and ignores ticks a fo
     $join = Group::factory()->create(['name' => 'Bees']);
     $kept = GroupMembership::factory()->create(['contact_id' => $me->id, 'group_id' => $keep->id]);
 
-    $this->actingAs($user)->get('/me')->assertSee('Gardens')->assertSee('Leave')->assertSee('Bees')->assertSee('Ask to join');
+    // Groups to join are on the groups list now (#417): My details lists only the person's own.
+    $this->actingAs($user)->get('/me')->assertSee('Gardens')->assertSee('Leave')->assertDontSee('Bees')->assertDontSee('Ask to join');
     $this->post(route('groups.join', $join->id, false))->assertRedirect()->assertSessionHasNoErrors();
     $this->get('/me')->assertSee('Waiting for a convenor');
 

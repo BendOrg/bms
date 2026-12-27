@@ -29,6 +29,7 @@ class DoublesController extends Controller
 
         return view('workhours::periods.doubles', [
             'period' => $period,
+            'periods' => $calendar->choicesFor($period),
             'groups' => $doubles->waiting($period),
             'maxHours' => Format::hours(WorkHoursRules::forPeriod($period, $settings)->maxHoursPerDay),
         ]);

@@ -14,9 +14,11 @@ use Illuminate\View\View;
 use Modules\Core\Models\Contact;
 use Modules\Core\Pages\Format;
 use Modules\Core\Settings\PolicySettings;
+use Modules\Core\Support\BendDate;
 use Modules\Core\Values\Hours;
 use Modules\Groups\Api\Groups;
 use Modules\Groups\Models\Group;
+use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Entries\PaperSheets;
 use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Entries\RecordingWindow;
@@ -35,7 +37,7 @@ use Modules\WorkHours\Tasks\ProjectLists;
  */
 class PaperSheetController extends Controller
 {
-    public function index(): View
+    public function index(RecordingWindow $window, RegisterReader $register): View
     {
         Gate::authorize('manage-paper-sheets');
 
@@ -48,9 +50,49 @@ class PaperSheetController extends Controller
 
         return view('workhours::paper.index', [
             'sheets' => $sheets,
-            'people' => $this->people(),
+            'people' => PaperSheets::people($window, $register, BendDate::dayOr(old('received_date'), BendDate::today())),
+            'chosen' => old('dialog') === 'log-sheet' ? (string) old('contact_id', '') : '',
+            'returned' => old('dialog') === 'log-sheet',
             'today' => CarbonImmutable::now()->startOfDay(),
         ]);
+    }
+
+    /** Whose sheet, for the day it was handed in that the form now shows (#417). */
+    public function people(Request $request, RecordingWindow $window, RegisterReader $register): View
+    {
+        Gate::authorize('manage-paper-sheets');
+
+        return view('workhours::paper._whose', [
+            'people' => PaperSheets::people($window, $register, BendDate::dayOr($request->query('received_date'), BendDate::today())),
+            'chosen' => (string) $request->query('contact_id', ''),
+            'returned' => false,
+        ]);
+    }
+
+    /** Whom a line's hours may count for, for the line's date the form now shows (#417). */
+    public function countsFor(Request $request, PaperSheet $sheet, RegisterReader $register): View
+    {
+        Gate::authorize('manage-paper-sheets');
+        $on = BendDate::dayOr($request->query('work_date'), self::receivedOf($sheet));
+
+        return view('workhours::paper._counts-for', [
+            'sheet' => $sheet->load('contact'),
+            'countsFor' => self::lineCountsFor($register, $request->user(), $sheet, $on),
+            'chosen' => (string) $request->query('credit_contact_id', ''),
+            'returned' => false,
+        ]);
+    }
+
+    /** @return Collection<int, Contact> */
+    private static function lineCountsFor(RegisterReader $register, Contact $user, PaperSheet $sheet, CarbonImmutable $on): Collection
+    {
+        return $sheet->contact instanceof Contact ? RecordEntry::creditChoices($register, $user, $sheet->contact, $on) : collect();
+    }
+
+    /** The day the sheet was handed in. */
+    private static function receivedOf(PaperSheet $sheet): CarbonImmutable
+    {
+        return CarbonImmutable::parse($sheet->received_date->toDateString());
     }
 
     public function store(LogPaperSheetRequest $request, PaperSheets $sheets): RedirectResponse
@@ -61,11 +103,11 @@ class PaperSheetController extends Controller
         return redirect()->route('wh.paper.show', $sheet->id)->with('status', 'Sheet '.$sheet->ref.' is logged. Write the number on the paper sheet, then enter its lines.');
     }
 
-    public function show(PaperSheet $sheet, RecordingWindow $window, PolicySettings $settings, PeriodCalendar $calendar): View
+    public function show(Request $request, PaperSheet $sheet, RecordingWindow $window, PolicySettings $settings, PeriodCalendar $calendar, RegisterReader $register): View
     {
         Gate::authorize('manage-paper-sheets');
 
-        $received = CarbonImmutable::parse($sheet->received_date->toDateString());
+        $received = self::receivedOf($sheet);
         $rules = WorkHoursRules::forPeriod($calendar->containing($received), $settings);
 
         // Only the groups the sheet's person was a member of while the sheet's dates were open (#394).
@@ -95,7 +137,10 @@ class PaperSheetController extends Controller
             'maxHours' => Format::hours($rules->maxHoursPerDay),
             'groups' => $groups->filter(fn (Group $group) => $projects->has($group->id))->values(),
             'projects' => $projects,
-            'people' => $this->people(),
+            // After a refused line, the list follows the date it gave; otherwise the day the sheet was handed in (#417).
+            'countsFor' => self::lineCountsFor($register, $request->user(), $sheet, old('dialog') === 'enter-line' ? BendDate::dayOr(old('work_date'), $received) : $received),
+            'chosen' => old('dialog') === 'enter-line' ? (string) old('credit_contact_id', '') : '',
+            'returned' => old('dialog') === 'enter-line',
             'names' => Contact::query()->whereIn('id', array_filter([$sheet->received_by, $sheet->checked_by]))->get()->mapWithKeys(fn (Contact $c) => [$c->id => $c->name]),
         ]);
     }
@@ -201,7 +246,7 @@ class PaperSheetController extends Controller
             'person' => $person,
             'period' => $calendar->containing(CarbonImmutable::now()->startOfDay()),
             'tasks' => $tasks,
-            'people' => Gate::forUser($user)->allows('manage-paper-sheets') ? $this->people() : collect(),
+            'people' => Gate::forUser($user)->allows('manage-paper-sheets') ? $this->everyone() : collect(),
             'mine' => $user,
         ]);
     }
@@ -212,7 +257,7 @@ class PaperSheetController extends Controller
     }
 
     /** @return Collection<int, Contact> */
-    private function people(): Collection
+    private function everyone(): Collection
     {
         return Contact::offerable()->people()->orderBy('first_name')->orderBy('last_name')->get();
     }

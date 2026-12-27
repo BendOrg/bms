@@ -6,7 +6,7 @@
         {{ $household->pays_electricity ? 'Pays electricity' : 'Pays no electricity' }}
         @can('edit-register')
             <x-slot:actions>
-                <a href="{{ route('register.households.edit', $household->id, false) }}" class="text-sm">Edit the household</a>
+                <x-button variant="secondary" size="sm" :href="route('register.households.edit', $household->id, false)">Edit the household</x-button>
             </x-slot:actions>
         @endcan
     </x-fact>

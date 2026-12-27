@@ -6,6 +6,10 @@ const page = `
     <details data-section id="garden">
         <summary>Garden</summary>
         <p id="compost">Compost</p>
+        <details id="orchard">
+            <summary>Orchard</summary>
+            <p id="pruning">Pruning</p>
+        </details>
         <form action="/hours" method="post"><button>Save</button></form>
         <form action="/hours/2" method="post" hx-post="/hours/2"><button>Save</button></form>
     </details>
@@ -63,6 +67,15 @@ describe('a link to an element inside a section', () => {
         window.dispatchEvent(new HashChangeEvent('hashchange'));
         expect(sections()[0]!.open).toBe(true);
         expect(sections()[1]!.open).toBe(false);
+        window.location.hash = '';
+    });
+
+    it('opens every fold between the section and the element', () => {
+        (document.getElementById('orchard') as HTMLDetailsElement).open = false;
+        window.location.hash = '#pruning';
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+        expect(sections()[0]!.open).toBe(true);
+        expect((document.getElementById('orchard') as HTMLDetailsElement).open).toBe(true);
         window.location.hash = '';
     });
 });

@@ -10,6 +10,7 @@ use Modules\Groups\Mail\JoinRequested;
 use Modules\Groups\Members\JoinNotifier;
 use Modules\Groups\Members\Memberships;
 use Modules\Groups\Members\MembershipState;
+use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
 use Modules\Groups\Roles\Role;
 use Modules\Groups\Roles\Roles;
@@ -156,7 +157,7 @@ it('asks and answers over the web, refusing with a note the person reads in thei
     $pat = GroupsFixture::convenor($team);
     $sam = GroupsFixture::resident();
 
-    $this->actingAs($sam)->get('/me')->assertSee('Ask to join');
+    $this->actingAs($sam)->get('/groups')->assertSee('Ask to join');
     $this->actingAs($sam)->post(route('groups.join', $team->id, false))->assertRedirect();
     $request = GroupMembership::where('contact_id', $sam->id)->sole();
 
@@ -199,4 +200,28 @@ it('answers a request when giving the person a role, with the same email', funct
     app(Memberships::class)->ask($sam, $team);
     app(Roles::class)->give($sam, $team, Role::Convenor, GroupsFixture::officer());
     Mail::assertQueued(JoinAnswered::class, fn ($m) => $m->hasTo($sam->email) && $m->accepted);
+});
+
+it('asks to join from the groups list, which shows waiting and member, and leaves the committee out (#417)', function () {
+    $focus = GroupsFixture::focusGroup('Built Environment');
+    $team = GroupsFixture::team('Greywater', $focus);
+    $member = GroupsFixture::team('Orchard', $focus);
+    $sam = GroupsFixture::resident();
+    GroupsFixture::member($member, $sam, '2020-01-01');
+    $this->actingAs($sam);
+
+    $html = $this->get('/groups')->assertOk()->getContent();
+    expect(substr_count($html, 'action="/groups/'.$team->id.'/join"'))->toBe(1)
+        ->and(substr_count($html, 'action="/groups/'.$focus->id.'/join"'))->toBe(1)
+        ->and($html)->not->toContain('action="/groups/'.$member->id.'/join"')->toContain("You're a member");
+    $committee = Group::query()->where('kind', 'committee')->first();
+    if ($committee !== null) {
+        expect($html)->not->toContain('action="/groups/'.$committee->id.'/join"');
+    }
+
+    $this->post(route('groups.join', $team->id, false))->assertRedirect();
+    $this->get('/groups')->assertSee('Waiting for a convenor')->assertSee('Cancel the request');
+
+    // My details keeps only the person's own groups, and sends them to the list for the rest.
+    $this->get('/me')->assertOk()->assertSee('Orchard')->assertSee('Find a group to join')->assertDontSee('Ask to join');
 });

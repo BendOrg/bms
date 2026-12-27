@@ -40,8 +40,8 @@ it('sends entries on a project to its General task', function () {
         ->and(placementTree()->taskFor(5))->toEqual(new TaskPath('Garden', 'Orchard', 'Pruning', 'Winter / Apples'));
 });
 
-it('sends entries without a category to Old BMS / Uncategorised / General', function () {
-    expect(placementTree()->taskFor(null))->toEqual(new TaskPath('Old BMS', null, 'Uncategorised', 'General'));
+it('sends entries without a category to Uncategorised / General / General', function () {
+    expect(placementTree()->taskFor(null))->toEqual(new TaskPath('Uncategorised', null, 'General', 'General'));
 });
 
 it('reports a missing parent, a cycle and an empty title', function () {
