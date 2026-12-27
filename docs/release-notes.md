@@ -2,6 +2,12 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## PHP 8.5, and the last work-hours changes before review (#428, #417)
+
+The host's website moved from PHP 8.3 to 8.5 in late December 2026, and this release is built and tested on 8.5. Two things need a look on the server before it is deployed. The cron job runs the command-line PHP, so `/usr/local/bin/php -v` should report 8.5 as well (the release still runs on 8.3, because no package in it asks for more). And if cPanel set the version by writing a handler block into the live `public/.htaccess`, the deploy replaces that file and the site falls back to the account's default PHP: the block then has to go into the repository's `public/.htaccess` first (see "The PHP version and the document root's `.htaccess`").
+
+Moving an entry to another task needs the new ability `move-wh-entries`. A new site gives it to the Finance Team and the Admin Team, and gives the Admin Team `view-wh-periods`, which it needs. A deploy does not change the groups of a site that already exists. On staging, run "reset staging data" after the deploy, with the made-up contacts, register and work hours ticked. The release itself needs no reset to start.
+
 ## Change abilities need their view abilities (#285)
 
 From this release an ability that changes something needs the abilities that show the pages it is used on. A group cannot tick it without them, nor untick one of them while it is ticked; the *Access groups* page says why. The pairs are:
