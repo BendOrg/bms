@@ -68,7 +68,7 @@ it('adds a current membership from today, accepted by whoever added it, audited'
         ->and(AuditEntry::query()->where('subject_type', GroupMembership::class)->where('action', 'create')->count())->toBe(1);
 });
 
-it('back-dates a start, but not into the future and not before the group was added', function () {
+it('back-dates a start to any day, the ones before BMS knew the group included, but not into the future', function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-10 10:00', 'Australia/Sydney'));
     $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
@@ -76,10 +76,9 @@ it('back-dates a start, but not into the future and not before the group was add
     $officer = GroupsFixture::officer();
 
     expect(mbdRefusal(fn () => $memberships->add(GroupsFixture::resident(), $team, $officer, '2027-01-21')))->toBe(['from' => 'The start cannot be in the future.'])
-        ->and(mbdRefusal(fn () => $memberships->add(GroupsFixture::resident(), $team, $officer, '2027-01-09')))->toBe(['from' => 'The start cannot be before the group was added.'])
         ->and(GroupMembership::count())->toBe(0);
 
-    expect($memberships->add(GroupsFixture::resident(), $team, $officer, '2027-01-10')->from_date->toDateString())->toBe('2027-01-10');
+    expect($memberships->add(GroupsFixture::resident(), $team, $officer, '2019-03-01')->from_date->toDateString())->toBe('2019-03-01');
 });
 
 it('refuses a second membership while the first has not ended, and an organisation', function () {

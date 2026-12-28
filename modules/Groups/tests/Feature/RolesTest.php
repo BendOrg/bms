@@ -141,7 +141,7 @@ it('holds a role only where it belongs, and a representative speaks for one grou
     expect($speaker->represents_contact_id)->toBe($bench->id)->and($speaker->represents_group_id)->toBeNull();
 });
 
-it('dates a role like a membership: not in the future, not before the group was added, not before they joined', function () {
+it('dates a role like a membership: not in the future, not before they joined, but before BMS knew the group if need be', function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-10 10:00', 'Australia/Sydney'));
     $orchard = GroupsFixture::team('Orchard', GroupsFixture::focusGroup('Land'));
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00', 'Australia/Sydney'));
@@ -150,9 +150,10 @@ it('dates a role like a membership: not in the future, not before the group was 
     $sam = GroupsFixture::member($orchard, from: '2027-01-15');
 
     expect(rlRefusal(fn () => $roles->give(GroupsFixture::resident(), $orchard, Role::Convenor, $officer, '2027-01-21')))->toBe(['from' => 'The start cannot be in the future.'])
-        ->and(rlRefusal(fn () => $roles->give(GroupsFixture::resident(), $orchard, Role::Convenor, $officer, '2027-01-09')))->toBe(['from' => 'The start cannot be before the group was added.'])
         ->and(rlRefusal(fn () => $roles->give($sam, $orchard, Role::Convenor, $officer, '2027-01-14')))->toBe(['from' => 'The start cannot be before they joined the group.'])
         ->and(GroupRole::count())->toBe(0);
+
+    expect($roles->give(GroupsFixture::resident(), $orchard, Role::Convenor, $officer, '2019-03-01')->from_date->toDateString())->toBe('2019-03-01');
 });
 
 it('ends a role on its last day, and keeps the membership', function () {

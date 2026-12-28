@@ -5,27 +5,24 @@ namespace Modules\Groups\Members;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Support\BendDate;
-use Modules\Groups\Models\Group;
 use Throwable;
 
 /**
  * The rules for the days a membership or a role runs (#367). The start may be back-dated without limit, but not
- * into the future and not before the group was added; the end (the last day) is today unless given, may be
- * back-dated, but not before the start and not into the future. There is no limit on how far back: a limit would
+ * into the future. It may lie before the day the group was added to BMS, which says nothing about when the group
+ * was formed (#434). The end (the last day) is today unless given, may be back-dated, but not before the start and
+ * not into the future. There is no limit on how far back: a limit would
  * be a policy setting, and nobody has asked for one. Each refusal names its field, `from` or `until`.
  */
 final class Dates
 {
     /** @return string the start as Y-m-d */
-    public static function from(?string $from, Group $group): string
+    public static function from(?string $from): string
     {
         $today = BendDate::todayString();
         $day = self::day($from, 'from') ?? $today;
         if ($day > $today) {
             throw ValidationException::withMessages(['from' => 'The start cannot be in the future.']);
-        }
-        if ($day < BendDate::dayOf($group->getAttribute('created_at'))) {
-            throw ValidationException::withMessages(['from' => 'The start cannot be before the group was added.']);
         }
 
         return $day;
