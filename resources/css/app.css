@@ -7,86 +7,130 @@
 
 /* The Bend palette (Tina, 2 Dec 2026). Burnt orange, teal and butter yellow/leaf green together on off-white. */
 @theme {
+    /* The palette: the colours of the "BMS 2.0" big-picture boards (#438). */
     --color-bend-orange: #B4530A;
     --color-bend-orange-bright: #DE7428;
-    --color-bend-orange-dark: #8F4108;
-    --color-bend-orange-light: #FFF1E6;
-    --color-bend-teal: #1D6F78;
-    --color-bend-teal-dark: #165A62;
-    --color-bend-teal-light: #E8F7F8;
+    --color-bend-orange-dark: #8A3B05;
     --color-bend-amber: #FBB040;
+    --color-bend-amber-ink: #7A4A00;
     --color-bend-butter: #FBE5A1;
-    --color-bend-leaf: #4E8F45;
-    --color-bend-leaf-light: #E5F2DF;
+    --color-bend-aqua: #66C8CF;
+    --color-bend-aqua-edge: #3E9EA6;
+    --color-bend-ice: #C9EEF0;
+    --color-bend-teal: #1D6F78;
+    --color-bend-teal-dark: #0F4A50;
+    --color-bend-teal-light: #E3F6F7;
+    --color-bend-leaf-light: #EEF4E6;
+    --color-bend-leaf-dark: #123C3A;
     --color-bend-ground: #FFFEFB;
-    --color-bend-ink: #1E2230;
-    --color-bend-soft: #444A5A;
-    --color-bend-line: #DDE3EA;
-    /* Field borders: 3.6:1 on white, for WCAG 1.4.11 (#215). bend-line stays for dividers and cards. */
-    --color-bend-field: #7D8796;
+    --color-bend-ink: #2B2622;
+    --color-bend-soft: #6B625A;
+    --color-bend-line: #F1ECE4;
+    --color-bend-edge: #EADFD3;
+    --color-bend-field: #8A8079;
+    --color-bend-placeholder: #757575;
 
-    /* Shades the prototype uses for text on tinted backgrounds and for tile and zebra tints. */
-    --color-bend-leaf-dark: #2F6B28;
-    --color-bend-amber-ink: #8A5A00;
-    --color-bend-butter-ink: #6B4500;
+    /* Pale tints of the palette, which the boards do not have: washes, zebra rows and the warning box. */
+    --color-bend-orange-light: #FFF1E6;
     --color-bend-amber-light: #FFF6D6;
     --color-bend-zebra: #FFFBEC;
     --color-bend-peach: #FCE3D3;
-    --color-bend-placeholder: #6B7280;
-
-    /* Contrast (WCAG 2.1, #221; checked by tests/Unit/ContrastTest.php). Text needs 4.5:1, icons and field borders 3:1.
-       white on orange 5.02, on orange-dark 7.17 (button and menu hover); orange-bright is for dots and edges only (3.17 with white).
-       ink on ground 15.69; soft on ground 8.77; teal link on white 5.84, on peach 4.74, on butter 4.68.
-       placeholder on white 4.83; amber-ink (the two-step lock) on white 5.93; field border on white 3.63. */
 
     --font-sans: "Inter Variable", "Segoe UI", Arial, sans-serif;
 
-    /* Roles (#222): what a colour is for, mapped to the palette above. Components and pages use the roles, so "the danger
-       colour" or "the primary button" is changed here once. The palette names stay for the decorative uses
-       (tones, tints, the header stripe). danger, danger-hover and surface-muted keep Tailwind's red-700, red-800
-       and gray-100; border is its gray-200, error-surface its red-50. */
-    --color-primary: var(--color-bend-orange);
-    --color-primary-hover: var(--color-bend-orange-dark);
+    /* The roles. A fill is a blend; the colour of the same name lies under it and shows on hover. The boards write
+       white on the orange blend, which is too faint to read (3.2:1 down to 1.8:1), so its text is ink here. */
+    --color-primary: var(--color-bend-orange-bright);
+    --color-primary-edge: var(--color-bend-orange);
+    --color-primary-ink: var(--color-bend-ink);
+    --background-image-primary-fill: linear-gradient(135deg, var(--color-bend-orange-bright), var(--color-bend-amber));
+    --color-secondary: var(--color-bend-aqua);
+    --color-secondary-edge: var(--color-bend-aqua-edge);
+    --color-secondary-ink: var(--color-bend-teal-dark);
+    --background-image-secondary-fill: linear-gradient(135deg, var(--color-bend-aqua), var(--color-bend-ice));
     --color-danger: oklch(50.5% 0.213 27.518);
     --color-danger-hover: oklch(44.4% 0.177 26.899);
     --color-error-surface: oklch(97.1% 0.013 17.38);
     --color-error-ink: oklch(44.4% 0.177 26.899);
     --color-surface: #FFFFFF;
-    --color-surface-muted: oklch(96.7% 0.003 264.542);
-    --color-border: oklch(92.8% 0.006 264.531);
+    --color-surface-muted: var(--color-bend-line);
+    --color-border: var(--color-bend-edge);
     --color-divider: var(--color-bend-line);
     --color-field-border: var(--color-bend-field);
     --color-muted: var(--color-bend-soft);
     --color-link: var(--color-bend-teal);
     --color-link-hover: var(--color-bend-teal-dark);
     --color-focus: var(--color-bend-teal);
-    --color-heading: var(--color-bend-teal-dark);
+    --color-heading: var(--color-bend-ink);
     --color-page: var(--color-bend-ground);
     --color-body: var(--color-bend-ink);
-    /* A quiet explanation box (a role's help, the welcome note) and a notice box that asks for attention. */
     --color-info-surface: var(--color-bend-teal-light);
     --color-info-ink: var(--color-bend-teal-dark);
     --color-notice: var(--color-bend-butter);
     --color-notice-edge: var(--color-bend-amber);
-    --color-progress: var(--color-bend-leaf);
-    /* The page's frame: the header, the bar that shows an htmx request is under way, and the footer. */
-    --color-header: var(--color-bend-orange);
-    --color-header-hover: var(--color-bend-orange-dark);
+    --color-progress: var(--color-bend-teal);
+    --background-image-progress-fill: linear-gradient(90deg, var(--color-bend-aqua), var(--color-bend-teal));
+    --color-header: var(--color-bend-orange-bright);
+    --color-header-ink: var(--color-bend-ink);
+    --background-image-header-fill: linear-gradient(90deg, var(--color-bend-orange-bright), var(--color-bend-amber));
     --color-busy: var(--color-bend-teal);
     --color-footer: var(--color-bend-teal);
     --color-footer-edge: var(--color-bend-amber);
     --color-footer-notice: var(--color-bend-butter);
 
-    /* The width of the page's content column (header, main and footer). */
     --container-page: 1180px;
 }
 
 /* The stripe under the header: amber, teal, leaf and butter. */
 @utility bg-bend-stripe {
-    background-image: linear-gradient(90deg, var(--color-bend-amber) 0 25%, var(--color-bend-teal) 25% 55%, var(--color-bend-leaf) 55% 75%, var(--color-bend-butter) 75% 100%);
+    background-image: linear-gradient(90deg, var(--color-bend-orange-bright), var(--color-bend-amber), var(--color-bend-butter), var(--color-bend-aqua));
 }
 
-/* A label column and a value column, for short fact lists. */
+/* The four tones (App\View\Tone): each names its blend and its pale tint; `bg-tone` and `tone-edge` draw them. */
+@utility tone-orange {
+    --tone-from: var(--color-bend-orange-bright);
+    --tone-to: var(--color-bend-amber);
+    --tone-light: var(--color-bend-orange-light);
+}
+
+@utility tone-teal {
+    --tone-from: var(--color-bend-aqua);
+    --tone-to: var(--color-bend-ice);
+    --tone-light: var(--color-bend-teal-light);
+}
+
+@utility tone-amber {
+    --tone-from: var(--color-bend-amber);
+    --tone-to: var(--color-bend-butter);
+    --tone-light: var(--color-bend-amber-light);
+}
+
+@utility tone-leaf {
+    --tone-from: var(--color-bend-butter);
+    --tone-to: var(--color-bend-aqua);
+    --tone-light: var(--color-bend-leaf-light);
+}
+
+@utility bg-tone {
+    background-image: linear-gradient(135deg, var(--tone-from), var(--tone-to));
+    background-origin: border-box;
+}
+
+/* The top edge of a card or tile in its tone's blend. The top border is clear and the blend lies under it, because a
+   border with round corners cannot be a blend itself. Paper prints no backgrounds, so there the border is a line. */
+@utility tone-edge {
+    border-top-color: transparent;
+    background: linear-gradient(var(--tone-wash, var(--color-surface)), var(--color-surface) 60%) padding-box, linear-gradient(90deg, var(--tone-from), var(--tone-to)) border-box;
+
+    @media print {
+        border-top-color: var(--color-border);
+    }
+}
+
+@utility tone-wash {
+    --tone-wash: var(--tone-light);
+}
+
 @utility grid-cols-label {
     grid-template-columns: auto 1fr;
 }
@@ -149,6 +193,11 @@
 
     a:hover {
         color: var(--color-link-hover);
+    }
+
+    input[type='checkbox'],
+    input[type='radio'] {
+        accent-color: var(--color-link);
     }
 
     ::placeholder {

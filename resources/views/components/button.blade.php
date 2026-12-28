@@ -4,8 +4,8 @@
 @props(['variant' => 'primary', 'size' => 'md', 'type' => 'submit', 'href' => null])
 @php
     $styles = [
-        'primary' => 'border-transparent bg-primary font-semibold text-white hover:bg-primary-hover',
-        'secondary' => 'border-link bg-surface font-semibold text-link hover:bg-bend-teal-light hover:text-link-hover',
+        'primary' => 'border-transparent border-b-primary-edge bg-primary bg-primary-fill bg-origin-border font-semibold text-primary-ink hover:bg-none',
+        'secondary' => 'border-transparent border-b-secondary-edge bg-secondary bg-secondary-fill bg-origin-border font-semibold text-secondary-ink hover:bg-none',
         'danger' => 'border-transparent bg-danger font-semibold text-white hover:bg-danger-hover',
         'outline' => 'border-link text-link-hover hover:bg-surface',
     ][$variant] ?? throw new InvalidArgumentException("Unknown button variant '{$variant}'");

@@ -5,7 +5,7 @@
 @php
     $legendClasses = trim(($box ? 'px-1 text-sm font-semibold text-heading' : '').' '.($legendClass ?? ''));
 @endphp
-<fieldset {{ $attributes->class(['rounded-lg border border-divider p-3' => $box, 'flex flex-col' => $stack, 'gap-1' => $stack && (int) $gap === 1, 'gap-2' => $stack && (int) $gap !== 1]) }}>
+<fieldset {{ $attributes->class(['rounded-lg border border-border p-3' => $box, 'flex flex-col' => $stack, 'gap-1' => $stack && (int) $gap === 1, 'gap-2' => $stack && (int) $gap !== 1]) }}>
     <legend{!! $legendClasses !== '' ? ' class="'.e($legendClasses).'"' : '' !!}>{{ $legend }}</legend>
     {{ $slot }}
 </fieldset>

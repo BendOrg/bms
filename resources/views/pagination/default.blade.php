@@ -2,7 +2,7 @@
 @if ($paginator->hasPages())
     @php
         $box = 'inline-flex min-w-9 items-center justify-center rounded-lg border px-2.5 py-1 no-underline pointer-coarse:min-h-11';
-        $link = $box.' border-divider bg-white text-link hover:bg-info-surface hover:text-link-hover';
+        $link = $box.' border-border bg-white text-link hover:bg-info-surface hover:text-link-hover';
         $off = $box.' border-transparent text-muted';
     @endphp
     <nav aria-label="Pages of results" class="flex flex-wrap items-center justify-between gap-3 text-sm print:hidden">

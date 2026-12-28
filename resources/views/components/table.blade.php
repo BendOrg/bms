@@ -24,6 +24,6 @@
         (string) $slot,
     );
 @endphp
-<div {{ $attributes->class(['relative overflow-x-auto rounded-xl border border-border/70 bg-surface focus-visible:outline-2 focus-visible:outline-focus'])->merge(['role' => 'region', 'tabindex' => '0', 'data-table-scroll' => true] + $name) }}>
+<div {{ $attributes->class(['relative overflow-x-auto rounded-xl border border-border bg-surface focus-visible:outline-2 focus-visible:outline-focus'])->merge(['role' => 'region', 'tabindex' => '0', 'data-table-scroll' => true] + $name) }}>
     <table @class(['data-table', 'data-table-lg' => $size === 'lg'])>@if ($caption !== null)<caption class="px-3 pt-2 text-left font-semibold text-heading">{{ $caption }}</caption>@endif{!! $html !!}</table>
 </div>

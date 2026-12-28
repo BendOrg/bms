@@ -10,7 +10,7 @@
 @else
     <x-link data-dialog-open="{{ $id }}" class="text-sm print:hidden">{{ $trigger ?? $title }}</x-link>
 @endif
-<dialog id="{{ $id }}"{{ $reopen ? ' data-open-on-load' : '' }} aria-labelledby="{{ $id }}-title" class="m-auto w-full max-w-lg rounded-lg border border-divider bg-surface p-5 text-left backdrop:bg-black/40">
+<dialog id="{{ $id }}"{{ $reopen ? ' data-open-on-load' : '' }} aria-labelledby="{{ $id }}-title" class="m-auto w-full max-w-lg rounded-lg border border-border bg-surface p-5 text-left backdrop:bg-black/40">
     <x-card-title id="{{ $id }}-title" class="mb-3">{{ $title }}</x-card-title>
     {{ $slot }}
 </dialog>

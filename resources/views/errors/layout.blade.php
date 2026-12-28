@@ -7,9 +7,9 @@
 </head>
 <body class="flex min-h-screen flex-col bg-page font-sans text-base leading-normal text-body antialiased">
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:font-semibold focus:text-link-hover focus:shadow-lg">Skip to the page</a>
-    <header class="relative bg-header pb-4.25 text-white">
+    <header class="relative bg-header bg-header-fill pb-4.25 text-header-ink">
         <div class="flex items-center px-4 pt-3 sm:px-6">
-            <a href="/" class="flex items-center gap-2.5 text-lg font-bold text-white no-underline">
+            <a href="/" class="flex items-center gap-2.5 text-lg font-bold text-header-ink no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-header-ink">
                 <img src="/images/bend-logo-small.jpg" alt="" width="40" height="40" class="size-10 rounded-md bg-white p-0.5">
                 Bend BMS
             </a>
