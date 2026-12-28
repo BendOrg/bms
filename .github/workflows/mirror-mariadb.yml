@@ -1,0 +1,51 @@
+name: mirror mariadb
+
+# Copies Docker's official MariaDB image into our own GitHub container registry, where the test,
+# deploy and coverage workflows pull it with the job's own token. Docker Hub and Amazon's mirror
+# limit pulls without a log-in per address, and GitHub's runners share their addresses with
+# everybody else's jobs (#232, #436). If a refresh fails, the last copy stays in use.
+# See docs/operations.md, "The MariaDB image in CI".
+on:
+  schedule:
+    - cron: '43 17 * * 6' # Saturday 17:43 UTC, early Sunday in Bend
+  push:
+    # So that a new version named below is copied before the pull request's tests need it.
+    paths: [.github/workflows/mirror-mariadb.yml]
+  workflow_dispatch:
+
+permissions:
+  packages: write
+
+concurrency:
+  group: mirror-mariadb
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # The host's version (docs/operations.md, "Hosting facts").
+      VERSION: '11.4'
+
+    steps:
+      - name: Log in to our registry
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      # From registry to registry, for every processor type. The second source is for the days the
+      # first one refuses the runner's address.
+      - name: Copy the image
+        run: |
+          copy="ghcr.io/bendorg/mariadb:$VERSION"
+          for source in "docker.io/library/mariadb:$VERSION" "public.ecr.aws/docker/library/mariadb:$VERSION"; do
+            if docker buildx imagetools create --tag "$copy" "$source"; then
+              echo "Copied $source to $copy." >>"$GITHUB_STEP_SUMMARY"
+              docker buildx imagetools inspect "$copy"
+              exit 0
+            fi
+            echo "::warning::Could not copy $source."
+          done
+          echo "::error::No source could be copied. The last copy of $copy stays in use; run this workflow again later."
+          exit 1
