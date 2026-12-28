@@ -10,6 +10,8 @@
             <img src="/images/bend-logo-small.jpg" alt="Bend" width="96" height="96" class="mx-auto mb-4 size-24">
             <x-page-heading>Bend BMS</x-page-heading>
         </div>
+        {{-- The forms here show their errors beside the fields. --}}
+        <x-flash-messages inline />
         <x-card tone="teal">
             @yield('content')
         </x-card>

@@ -152,8 +152,9 @@ it('leaves the session messages to the layout, not to each view', function () {
     $byHand = [];
     foreach ($files as $file) {
         $name = str_replace($root.'/', '', $file);
-        // The style guide shows the component itself.
-        if (str_contains($name, 'components/flash-messages') || str_contains($name, 'layouts/app') || str_contains($name, 'styleguide')) {
+        // The two layouts show them: the main one, and the one of the log-in and password pages (#432). The
+        // style guide shows the component itself.
+        if (str_contains($name, 'components/flash-messages') || str_contains($name, 'layouts/app') || str_contains($name, 'layouts/guest') || str_contains($name, 'styleguide')) {
             continue;
         }
         if (preg_match("/session\\(['\"](?:status|warning)|<x-flash-messages\\b/", file_get_contents($file))) {

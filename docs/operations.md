@@ -405,7 +405,7 @@ First set these in the `.env` on the staging server:
 
 | Setting | Value |
 | --- | --- |
-| `BMS_STAGING_MAIL_TO` | the reviewers' email addresses as they are in the old BMS, comma-separated |
+| `BMS_STAGING_MAIL_TO` | the reviewers' email addresses as they are in the old BMS, comma-separated, and the import admin's own: being a system admin does not put anyone on the list |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | staging's own keys from Cloudflare, not the test keys |
 | `IMPORT_ADMIN_EMAIL`, `IMPORT_ADMIN_FIRST_NAME`, `IMPORT_ADMIN_LAST_NAME` | the system admin who runs the import |
 | `SEED_PASSWORD` | a new password of 12 characters or more that no tester has been given: it becomes that admin's password |
