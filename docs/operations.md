@@ -102,6 +102,15 @@ For up to about two minutes after `up`, PHP may still run some requests from the
 
 Two deploys to the same environment never run at once. The cron script uses `flock` on `storage/framework/deploy.lock`, outside the `deploy-queue/` folder that uploads go to, so cron runs never overlap. It logs to `storage/logs/deploy.log` (chmod 600) and writes `deploy-queue/state` chmod 600 too. It also deletes uploads in `deploy-queue/` that are more than an hour old and belong to no waiting request (runs that were cancelled after uploading), and any `request-down` or `request-finish` left from the old protocol.
 
+### The MariaDB image in CI
+
+The test, deploy and coverage workflows run against MariaDB in a container. They pull it from our own copy of Docker's official image, `ghcr.io/bendorg/mariadb:11.4`, in the organisation's GitHub container registry, and log in with the job's own `GITHUB_TOKEN`, so there is no secret to keep. We keep a copy because Docker Hub and Amazon's mirror limit pulls without a log-in per address, and GitHub's runners share their addresses with everybody else's jobs; on 28 December 2026 that stopped four deploys (#436).
+
+The `mirror mariadb` workflow (`.github/workflows/mirror-mariadb.yml`) refreshes the copy every week from Docker Hub, or from Amazon's mirror if Docker Hub refuses. If a refresh fails, the last copy stays in use and nothing else breaks. To refresh it now: Actions, `mirror mariadb`, Run workflow. GitHub switches off scheduled workflows after 60 days without activity in the repository; the copy stays, and the workflow's page has a button to switch it on again.
+
+- **When the host moves to another MariaDB version**, change `VERSION` in `mirror-mariadb.yml` and the image in `test.yml`, `deploy.yml` and `coverage.yml` in one pull request (and `compose.yaml` for the local database). Pushing the branch copies the new version; if the tests start before the copy is there, re-run them.
+- **If a job stops at "Initialize containers" with `denied` or `unauthorized`**, the workflow may not read the package. Check that the job has `packages: read` (a called workflow also needs it from its caller), and that the package's settings (the organisation's Packages, `mariadb`, Package settings) still give the `bms` repository access.
+
 ### Rolling back
 
 The previous releases stay in `releases/`, so going back is a link switch over SSH. Before you do it, check whether the release you are leaving ran migrations: the older code does not know about the new tables or columns. Adding a table or a column is usually harmless to older code. If a migration changed or removed something the older code uses, roll it back while the newer release is still `current`, because only its `artisan` has the migration files. `N` is the number of migrations the newer release added; check it with `$PHP current/artisan migrate:status` (the last batch) before you run the rollback, because a wrong `N` undoes migrations the older release needs, and a rollback that drops a table drops its data.

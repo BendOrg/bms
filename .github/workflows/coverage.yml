@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  packages: read # our copy of the MariaDB image
 
 concurrency:
   group: coverage-${{ github.ref }}
@@ -23,8 +24,11 @@ jobs:
 
     services:
       mariadb:
-        # Docker's official image, from Amazon's mirror: Docker Hub refuses anonymous pulls at busy times.
-        image: public.ecr.aws/docker/library/mariadb:11.4
+        # Our own copy of Docker's official image (mirror-mariadb.yml): the public registries limit anonymous pulls (#436).
+        image: ghcr.io/bendorg/mariadb:11.4
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
         env:
           MARIADB_ROOT_PASSWORD: password
           MARIADB_DATABASE: testing
