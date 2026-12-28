@@ -40,7 +40,7 @@ class Memberships
             if ($person->isOrganisation()) {
                 throw ValidationException::withMessages(['contact_id' => 'An organisation joins no group.']);
             }
-            $from = Dates::from($from, $locked);
+            $from = Dates::from($from);
             $open = GroupMembership::open()->where('contact_id', $person->id)->where('group_id', $locked->id)->lockForUpdate()->first();
             if ($open !== null) {
                 throw ValidationException::withMessages(['contact_id' => $open->state === MembershipState::Requested
@@ -77,7 +77,7 @@ class Memberships
             if ($fresh->contact_id === $by->id) {
                 throw ValidationException::withMessages(['membership' => 'Nobody accepts their own request.']);
             }
-            $from = Dates::from($from, $locked);
+            $from = Dates::from($from);
             self::refuseOverlap($fresh->contact_id, $locked->id, $from);
             $fresh->state = MembershipState::Current;
             $fresh->from_date = $from;

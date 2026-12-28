@@ -36,7 +36,7 @@ class Roles
             if ($person->isOrganisation()) {
                 throw ValidationException::withMessages(['contact_id' => 'An organisation joins no group.']);
             }
-            $from = Dates::from($from, $locked);
+            $from = Dates::from($from);
 
             $membership = GroupMembership::open()->where('contact_id', $person->id)->where('group_id', $locked->id)->lockForUpdate()->first();
             $held = GroupRole::open()->where('contact_id', $person->id)->where('group_id', $locked->id)->where('role', $role->value)
