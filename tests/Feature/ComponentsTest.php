@@ -17,7 +17,7 @@ function componentsRender(string $blade): string
 it('renders a button with an address as a link that looks like one, never a button inside a link', function () {
     $html = Blade::render('<x-button :href="\'/me\'" variant="secondary">My details</x-button>');
 
-    expect($html)->toStartWith('<a href="/me"')->toContain('no-underline')->toContain('border-link')
+    expect($html)->toStartWith('<a href="/me"')->toContain('no-underline')->toContain('bg-secondary-fill')
         ->not->toContain('<button')->not->toContain('type=');
     expect(Blade::render('<x-button>Save</x-button>'))->toStartWith('<button type="submit"')->not->toContain('no-underline');
 });
@@ -79,8 +79,8 @@ it('shows a figure on a card in two sizes', function () {
     $lg = Blade::render('<x-stat tone="amber" label="Hours short">12</x-stat>');
     $md = Blade::render('<x-stat label="Hours owed" size="md">600</x-stat>');
 
-    expect($lg)->toContain('border-t-bend-amber')->toContain('min-w-0')->toContain('<p class="text-lg text-muted">Hours short</p>')->toContain('@container')->toContain('15cqi')
-        ->and($md)->toContain('border-t-bend-teal')->toContain('<p class="text-sm text-muted">Hours owed</p>')->toContain('<p class="text-3xl font-bold tabular-nums">600</p>');
+    expect($lg)->toContain('tone-amber tone-edge')->toContain('min-w-0')->toContain('<p class="text-lg text-muted">Hours short</p>')->toContain('@container')->toContain('15cqi')
+        ->and($md)->toContain('tone-teal tone-edge')->toContain('<p class="text-sm text-muted">Hours owed</p>')->toContain('<p class="text-3xl font-bold tabular-nums">600</p>');
 });
 
 it('gives a card title its level', function () {
@@ -94,11 +94,11 @@ it('draws the icons and refuses an unknown one', function () {
 })->throws(ViewException::class, "Unknown icon 'unicorn'");
 
 it('keeps the tone map in one place, for cards, headings and tiles', function () {
-    expect(Tone::top('leaf'))->toBe('border-t-bend-leaf')
-        ->and(Tone::dot('orange'))->toBe('bg-bend-orange-bright')
-        ->and(Blade::render('<x-card tone="orange">A</x-card>'))->toContain('border-t-bend-orange-bright')
-        ->and(Blade::render('<x-section-heading tone="teal">A</x-section-heading>'))->toContain('bg-bend-teal')
-        ->and(Blade::render('<x-tile tone="amber">3</x-tile>'))->toContain('from-bend-amber-light');
+    expect(Tone::top('leaf'))->toBe('tone-leaf tone-edge')
+        ->and(Tone::dot('orange'))->toBe('tone-orange bg-tone')
+        ->and(Blade::render('<x-card tone="orange">A</x-card>'))->toContain('tone-orange tone-edge')
+        ->and(Blade::render('<x-section-heading tone="teal">A</x-section-heading>'))->toContain('tone-teal bg-tone')
+        ->and(Blade::render('<x-tile tone="amber">3</x-tile>'))->toContain('tone-amber tone-edge tone-wash');
 
     Tone::dot('purple');
 })->throws(InvalidArgumentException::class, "Unknown tone 'purple'");
@@ -239,7 +239,7 @@ it('draws a way back and a way on as buttons with their arrows (#417)', function
     $back = componentsRender('<x-back-link href="/up">Overview</x-back-link>');
     $on = componentsRender('<x-next-link href="/on">July</x-next-link>');
 
-    expect($back)->toStartWith('<a href="/up"')->toContain('inline-flex')->toContain('border-link')->toEndWith('>&larr; Overview</a>')
+    expect($back)->toStartWith('<a href="/up"')->toContain('inline-flex')->toContain('bg-secondary-fill')->toEndWith('>&larr; Overview</a>')
         ->and($on)->toStartWith('<a href="/on"')->toContain('inline-flex')->toEndWith('>July &rarr;</a>');
 });
 

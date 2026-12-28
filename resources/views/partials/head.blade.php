@@ -5,7 +5,7 @@
 @if ($csrf ?? true)
 <meta name="csrf-token" content="{{ csrf_token() }}">
 @endif
-<meta name="theme-color" content="#B4530A">
+<meta name="theme-color" content="#DE7428">
 {{-- The page's title (already escaped by @section) and the site name. --}}
 <title>{!! $__env->hasSection('title') ? $__env->yieldContent('title').' · Bend BMS' : 'Bend BMS' !!}</title>
 <link rel="icon" href="/images/bend-logo-small.jpg" type="image/jpeg">

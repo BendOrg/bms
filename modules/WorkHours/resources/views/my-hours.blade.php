@@ -45,7 +45,7 @@
         <x-card tone="leaf" class="max-w-3xl">
             <p class="text-2xl font-bold tabular-nums">@hours($done) of @hours($owed->hours) <span class="text-base font-normal text-muted">hours done</span></p>
             {{-- A native progress bar, drawn with Tailwind only: no style attribute, for the coming CSP (#213). --}}
-            <progress value="{{ $percent }}" max="100" aria-label="Hours done" class="my-3 block h-3 w-full appearance-none overflow-hidden rounded-full bg-surface-muted text-progress [&::-moz-progress-bar]:bg-progress [&::-webkit-progress-bar]:bg-surface-muted [&::-webkit-progress-value]:bg-progress">{{ $percent }}%</progress>
+            <progress value="{{ $percent }}" max="100" aria-label="Hours done" class="my-3 block h-3 w-full appearance-none overflow-hidden rounded-full bg-surface-muted text-progress [&::-moz-progress-bar]:bg-progress-fill [&::-webkit-progress-bar]:bg-surface-muted [&::-webkit-progress-value]:bg-progress-fill">{{ $percent }}%</progress>
             @if ($left > 0)
                 <p class="font-semibold">@count($left, 'hour') to go</p>
             @elseif ($owed->hours > 0)

@@ -1,8 +1,8 @@
 @props(['kind' => 'muted'])
 @php
     $styles = [
-        'signed' => 'bg-bend-leaf-light text-bend-leaf-dark',
-        'warn' => 'bg-bend-butter text-bend-butter-ink',
+        'signed' => 'bg-info-surface text-info-ink',
+        'warn' => 'bg-bend-butter text-bend-amber-ink',
         'muted' => 'bg-surface-muted text-muted',
     ][$kind] ?? throw new InvalidArgumentException("Unknown badge kind '{$kind}'");
 @endphp

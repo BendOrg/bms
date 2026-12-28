@@ -8,16 +8,16 @@
     {{-- Shared by every htmx request (resources/ts/app.ts, #213): a bar while one is on its way, and a message when one fails. --}}
     <div id="htmx-busy" hidden class="fixed inset-x-0 top-0 z-50 h-1 animate-pulse bg-busy print:hidden" aria-hidden="true"></div>
     <div id="htmx-problem" role="alert" class="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-xl print:hidden"></div>
-    <header class="relative bg-header pb-4.25 text-white print:hidden">
+    <header class="relative bg-header bg-header-fill pb-4.25 text-header-ink print:hidden">
         <div class="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 pt-3 sm:px-6">
-            <a href="{{ route('home', [], false) }}" class="flex items-center gap-2.5 text-lg font-bold text-white no-underline">
+            <a href="{{ route('home', [], false) }}" class="flex items-center gap-2.5 text-lg font-bold text-header-ink no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-header-ink">
                 <img src="/images/bend-logo-small.jpg" alt="" width="40" height="40" class="size-10 rounded-md bg-white p-0.5">
                 Bend BMS
             </a>
             @auth
                 {{-- Below md the menu folds away behind this toggle (#216). Without JavaScript it is a link to
                      the menu, which then shows by :target; resources/ts/menu.ts makes it a real toggle button. --}}
-                <a href="#site-nav" data-nav-toggle aria-controls="site-nav" class="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-white/70 px-3 py-1.5 text-sm font-semibold text-white no-underline hover:bg-header-hover hover:text-white pointer-coarse:min-h-11 md:hidden">
+                <a href="#site-nav" data-nav-toggle aria-controls="site-nav" class="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-header-ink/70 px-3 py-1.5 text-sm font-semibold text-header-ink no-underline hover:bg-white/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-header-ink pointer-coarse:min-h-11 md:hidden">
                     <x-icon name="menu" class="size-5" />
                     Menu
                 </a>
@@ -36,7 +36,7 @@
                     <span>{{ $userName }}@if ($loginKindLabel !== null) <span>({{ $loginKindLabel }})</span>@endif</span>
                     <form method="POST" action="{{ route('core.logout', [], false) }}">
                         @csrf
-                        <button type="submit" class="cursor-pointer rounded-lg border border-white/70 px-2.5 py-1 text-white hover:bg-header-hover pointer-coarse:min-h-11">Log out</button>
+                        <button type="submit" class="cursor-pointer rounded-lg border border-header-ink/70 px-2.5 py-1 text-header-ink hover:bg-white/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-header-ink pointer-coarse:min-h-11">Log out</button>
                     </form>
                 </div>
                 </div>

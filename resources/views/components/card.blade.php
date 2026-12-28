@@ -6,4 +6,4 @@
         'sm' => 'p-3',
     ][$padding] ?? throw new InvalidArgumentException("Unknown card padding '{$padding}'");
 @endphp
-<div {{ $attributes->class(['rounded-xl border border-t-5 border-border/70 bg-surface shadow-sm', $pad, $top]) }}>{{ $slot }}</div>
+<div {{ $attributes->class(['rounded-xl border border-t-5 border-border shadow-sm', $pad, $top]) }}>{{ $slot }}</div>

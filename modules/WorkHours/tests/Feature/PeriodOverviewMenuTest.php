@@ -19,11 +19,11 @@ function pomBadge(string $html, string $kind, string $text): bool
     return preg_match('~<span class="[^"]*'.$class.'[^"]*">\s*'.preg_quote($text, '~').'\s*</span>~', $html) === 1;
 }
 
-/** The button (a link inside an inline-flex, border-link element) for an address. */
+/** The button (a link inside an inline-flex, bg-secondary-fill element) for an address. */
 function pomButton(string $html, string $href): bool
 {
-    return preg_match('~<a href="'.preg_quote($href, '~').'"[^>]*class="[^"]*inline-flex[^"]*border-link[^"]*"~', $html) === 1
-        || preg_match('~<a href="'.preg_quote($href, '~').'"[^>]*class="[^"]*border-link[^"]*inline-flex[^"]*"~', $html) === 1;
+    return preg_match('~<a href="'.preg_quote($href, '~').'"[^>]*class="[^"]*inline-flex[^"]*bg-secondary-fill[^"]*"~', $html) === 1
+        || preg_match('~<a href="'.preg_quote($href, '~').'"[^>]*class="[^"]*bg-secondary-fill[^"]*inline-flex[^"]*"~', $html) === 1;
 }
 
 it('shows the period\'s pages as buttons with their counts', function () {

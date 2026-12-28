@@ -1,7 +1,8 @@
 /* Base */
 
 /* The Bend palette for mail (#231), from the app theme in resources/css/app.css: ink text on off-white,
-   teal links, burnt-orange name and buttons (white on orange 5.02:1), and the soft grey for the footer. */
+   teal links, a burnt-orange name, buttons in orange with ink text (4.73:1), and the soft brown for the footer.
+   Mail programs draw no blends, so each button has the one colour its blend starts with. */
 
 body,
 body *:not(html):not(style):not(br):not(tr):not(code) {
@@ -14,7 +15,7 @@ body *:not(html):not(style):not(br):not(tr):not(code) {
 body {
     -webkit-text-size-adjust: none;
     background-color: #FFFEFB;
-    color: #1E2230;
+    color: #2B2622;
     height: 100%;
     line-height: 1.4;
     margin: 0;
@@ -41,7 +42,7 @@ a img {
 /* Typography */
 
 h1 {
-    color: #1E2230;
+    color: #2B2622;
     font-size: 18px;
     font-weight: bold;
     margin-top: 0;
@@ -142,10 +143,10 @@ img {
     -premailer-cellspacing: 0;
     -premailer-width: 570px;
     background-color: #ffffff;
-    border-color: #DDE3EA;
+    border-color: #EADFD3;
     border-radius: 4px;
     border-width: 1px;
-    border-top: 6px solid #B4530A;
+    border-top: 6px solid #DE7428;
     box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
     margin: 0 auto;
     padding: 0;
@@ -160,7 +161,7 @@ img {
 /* Subcopy */
 
 .subcopy {
-    border-top: 1px solid #e4e4e7;
+    border-top: 1px solid #F1ECE4;
     margin-top: 25px;
     padding-top: 25px;
 }
@@ -182,7 +183,7 @@ img {
 }
 
 .footer p {
-    color: #444A5A;
+    color: #6B625A;
     font-size: 12px;
     text-align: center;
 }
@@ -203,13 +204,13 @@ img {
 }
 
 .table th {
-    border-bottom: 1px solid #e4e4e7;
+    border-bottom: 1px solid #F1ECE4;
     margin: 0;
     padding-bottom: 8px;
 }
 
 .table td {
-    color: #1E2230;
+    color: #2B2622;
     font-size: 15px;
     line-height: 18px;
     margin: 0;
@@ -245,20 +246,22 @@ img {
 
 .button-blue,
 .button-primary {
-    background-color: #B4530A;
-    border-bottom: 8px solid #B4530A;
-    border-left: 18px solid #B4530A;
-    border-right: 18px solid #B4530A;
-    border-top: 8px solid #B4530A;
+    background-color: #DE7428;
+    color: #2B2622;
+    border-bottom: 8px solid #DE7428;
+    border-left: 18px solid #DE7428;
+    border-right: 18px solid #DE7428;
+    border-top: 8px solid #DE7428;
 }
 
 .button-green,
 .button-success {
-    background-color: #2F6B28;
-    border-bottom: 8px solid #2F6B28;
-    border-left: 18px solid #2F6B28;
-    border-right: 18px solid #2F6B28;
-    border-top: 8px solid #2F6B28;
+    background-color: #66C8CF;
+    color: #0F4A50;
+    border-bottom: 8px solid #66C8CF;
+    border-left: 18px solid #66C8CF;
+    border-right: 18px solid #66C8CF;
+    border-top: 8px solid #66C8CF;
 }
 
 .button-red,
@@ -278,13 +281,13 @@ img {
 }
 
 .panel-content {
-    background-color: #E8F7F8;
-    color: #1E2230;
+    background-color: #E3F6F7;
+    color: #2B2622;
     padding: 16px;
 }
 
 .panel-content p {
-    color: #1E2230;
+    color: #2B2622;
 }
 
 .panel-item {
