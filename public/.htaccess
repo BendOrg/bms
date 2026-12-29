@@ -11,6 +11,13 @@
     RewriteCond %{HTTP:X-Forwarded-Proto} !=https
     RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
+    # index.php is the only PHP file that may run here, so a script somebody managed to plant in this folder
+    # answers 403 instead of running (#440). Hidden files are never served either, but for .well-known,
+    # which the certificate renewal needs.
+    RewriteCond %{REQUEST_URI} !^/index\.php$
+    RewriteRule \.(php[0-9]*|phtml|phps|pht|phar|cgi|pl|py|sh|shtml)(/|$) - [F,NC]
+    RewriteRule (^|/)\.(?!well-known(/|$)) - [F]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

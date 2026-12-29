@@ -239,3 +239,17 @@ function dscMigrationFile(): string
 
     return basename($files[0] ?? 'missing_add_declared_stays_count_setting.php');
 }
+
+it('makes a stay past its expected end a housemate of nobody (#440)', function () {
+    dscPolicy('at_once');
+    $home = dscResident();
+    Occupancy::factory()->create(['contact_id' => $home->id, 'household_id' => $this->household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    $visitor = dscResident();
+    dscStay($visitor, $this->household, until: '2027-01-19');
+    $reader = app(RegisterReader::class);
+
+    // The last day still counts; the day after, nobody has ended the stay, and it grants nothing.
+    expect($reader->housemateIds($visitor->id, CarbonImmutable::parse('2027-01-19')))->toContain($home->id)
+        ->and($reader->housemateIds($visitor->id, CarbonImmutable::parse('2027-01-20')))->not->toContain($home->id)
+        ->and($reader->housemateIds($home->id, CarbonImmutable::parse('2027-01-20')))->toBe([$home->id]);
+});

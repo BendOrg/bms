@@ -35,8 +35,8 @@ class LoginController extends Controller
     public function login(Request $request): RedirectResponse
     {
         $credentials = $request->validate([
-            'email' => ['required', 'string', 'email'],
-            'password' => ['required', 'string'],
+            'email' => ['required', 'string', 'max:255', 'email'],
+            'password' => ['required', 'string', 'max:1000'],
         ]);
         $email = Str::lower($credentials['email']);
         $throttle = LoginThrottle::logIn($email, (string) $request->ip());
@@ -105,8 +105,9 @@ class LoginController extends Controller
 
         $throttle->clear();
         $account->clear();
-        // An earlier password step that is still waiting for its code must not outlive this log-in.
-        $request->session()->forget('two_step.pending');
+        // Nothing of an earlier visitor's session may outlive this log-in: not a password step still waiting for
+        // its code, nor an authenticator secret somebody else prepared and copied (#440).
+        $request->session()->flush();
         Auth::login($user);
         $request->session()->regenerate();
         KnownBrowser::remember($request, $user);

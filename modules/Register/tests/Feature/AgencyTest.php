@@ -11,6 +11,7 @@ use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\OwnerChange;
 use Modules\Register\Occupancy\Agencies;
 use Modules\Register\Occupancy\Moves;
+use Modules\Register\Occupancy\OwnerLookup;
 use Tests\Support\PolicyFixture;
 
 const AG_REFUSED = 'Other lots or owners use this agency. Ask whoever keeps the register to change its details.';
@@ -262,4 +263,27 @@ it('blocks removing an agency that is a current agent', function () {
 
     $keys = collect(app(PersonalDataRegistry::class)->blockers($agency))->map(fn (Blocker $b) => $b->key)->all();
     expect($keys)->toContain('current-agent');
+});
+
+it('counts every agency email an owner types as a look-up, since a refusal says the person is in BMS (#440)', function () {
+    config(['register.owner_lookups_per_day' => 3]);
+    Contact::factory()->create(['email' => 'pat@example.test']);
+    $ownership = LotOwner::query()->where('contact_id', $this->owner->id)->where('lot_id', $this->lot->id)->firstOrFail();
+    $agency = agLinked('Bellingen Realty');
+    $agency->email = 'office@example.test';
+    $agency->save();
+    $this->actingAs($this->owner);
+    $new = ['agency' => 'new', 'agency_email' => 'pat@example.test'];
+
+    // One through each of the owner's three forms; the agency's own email asks nothing and is not counted.
+    $this->post("/my-lots/{$this->lot->id}/agencies/{$agency->id}", ['agency_name' => 'Bellingen Realty', 'agency_service_address' => '9 New St', 'agency_email' => 'Office@example.test'])->assertSessionHasNoErrors();
+    $this->post("/my-lots/{$this->lot->id}/agencies/{$agency->id}", ['agency_email' => 'pat@example.test'])->assertSessionHasErrors(['agency_email' => Agencies::PERSON_EMAIL]);
+    $this->post("/my-lots/{$this->lot->id}/households/{$this->household->id}/managing-agent", $new)->assertSessionHasErrors(['agency_email' => Agencies::PERSON_EMAIL]);
+    $this->post(route('register.my-lots.lot-owners.agent', [$this->lot->id, $ownership->id], false), $new)->assertSessionHasErrors(['agency_email' => Agencies::PERSON_EMAIL]);
+
+    // Past the limit, a known and an unknown email get the same answer.
+    foreach (['pat@example.test', 'nobody@example.test'] as $email) {
+        $this->post("/my-lots/{$this->lot->id}/households/{$this->household->id}/managing-agent", ['agency' => 'new', 'agency_email' => $email])
+            ->assertSessionHasErrors(['agency_email' => OwnerLookup::TOO_MANY]);
+    }
 });

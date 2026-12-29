@@ -240,6 +240,9 @@ class ContactController extends Controller
         }
 
         DB::transaction(function () use ($contact, $data, $ticked, $newLoginEmail, $adminReason, $request, $changeEmail, $emailChange, $groupMemberships) {
+            if (! $contact->hasLogin() && array_key_exists('email', $data)) {
+                $contact->lockWhileWithoutLogin();
+            }
             // An instance save, so the audit entry keeps the before and after.
             $contact->forceFill($data);
             $contact->save();

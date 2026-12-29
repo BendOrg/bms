@@ -56,3 +56,12 @@ it('refuses a lift reason longer than the column on the command line', function 
     $this->artisan('bms:lift-ip-block', ['ip' => '203.0.113.9', 'reason' => str_repeat('x', 201)])
         ->expectsOutputToContain('200 characters')->assertExitCode(1);
 });
+
+it('refuses an overlong email or password on the pages open to everybody, before anything looks at it', function () {
+    $long = str_repeat('a', 300).'@example.test';
+
+    $this->post('/login', ['email' => $long, 'password' => 'x'])->assertSessionHasErrors('email');
+    $this->post('/login', ['email' => 'someone@example.test', 'password' => str_repeat('x', 1001)])->assertSessionHasErrors('password');
+    $this->post('/password/forgot', ['email' => $long])->assertSessionHasErrors('email');
+    $this->post('/password/set', ['email' => $long, 'token' => str_repeat('t', 256), 'password' => 'x'])->assertSessionHasErrors(['email', 'token']);
+});

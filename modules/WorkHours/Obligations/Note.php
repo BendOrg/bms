@@ -41,6 +41,16 @@ final readonly class Note
         return ObligationWords::note($this);
     }
 
+    /** The words for someone who may not see why a person is exempt (`view-exemptions`): without the decision (#440). */
+    public function wordsWithoutDecision(): string
+    {
+        return match ($this->kind) {
+            NoteKind::Exempt => 'exempt',
+            NoteKind::PartlyExempt => 'partly exempt',
+            default => $this->words(),
+        };
+    }
+
     public static function notOwingRole(): self
     {
         return new self(NoteKind::NotOwingRole);

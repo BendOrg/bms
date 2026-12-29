@@ -2,6 +2,9 @@
 
 use Illuminate\Support\Str;
 
+$secure = (bool) env('SESSION_SECURE_COOKIE', str_starts_with((string) env('APP_URL', ''), 'https://'));
+$hostOnly = $secure && env('SESSION_PATH', '/') === '/' && in_array(env('SESSION_DOMAIN'), [null, ''], true);
+
 return [
 
     /*
@@ -128,10 +131,10 @@ return [
     |
     */
 
-    'cookie' => env(
-        'SESSION_COOKIE',
-        Str::slug((string) env('APP_NAME', 'laravel')).'-session'
-    ),
+    // The __Host- prefix makes browsers refuse a cookie of this name set by any other site under bend.org.au, so
+    // nobody who breaks into one of those can plant a session here (#440). Browsers accept the prefix only on a
+    // secure cookie for the whole host (path /, no domain).
+    'cookie' => env('SESSION_COOKIE', ($hostOnly ? '__Host-' : '').Str::slug((string) env('APP_NAME', 'laravel')).'-session'),
 
     /*
     |--------------------------------------------------------------------------
@@ -171,7 +174,7 @@ return [
     */
 
     // Secure unless .env says otherwise when the site is served over HTTPS (#241).
-    'secure' => (bool) env('SESSION_SECURE_COOKIE', str_starts_with((string) env('APP_URL', ''), 'https://')),
+    'secure' => $secure,
 
     /*
     |--------------------------------------------------------------------------

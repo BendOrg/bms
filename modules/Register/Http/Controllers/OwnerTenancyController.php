@@ -39,7 +39,10 @@ class OwnerTenancyController extends Controller
 {
     public const REFUSED = "We can't add this person here. Ask whoever keeps the register.";
 
-    public const TOO_MANY = 'Too many look-ups today. Try again tomorrow, or ask whoever keeps the register.';
+    public const TOO_MANY = OwnerLookup::TOO_MANY;
+
+    /** The email the owner's last counted look-up was for, kept in the session until the move-in is saved. */
+    private const LOOKED_UP = 'register.owner_looked_up';
 
     /** How each role reads after "as" in the move-in message. */
     private const ROLE_PHRASES = [
@@ -71,6 +74,7 @@ class OwnerTenancyController extends Controller
         $owner = $this->owner();
 
         $this->countLookUp($lot, $owner);
+        $request->session()->put(self::LOOKED_UP, $email);
 
         $person = $this->lookup->findByEmail($email);
         if ($person === false || ($person !== null && $this->lookup->refused($person, $lot, $households->count() === 1 ? $households->first() : null))) {
@@ -131,6 +135,12 @@ class OwnerTenancyController extends Controller
             return $this->again($lot, $households, $email, $known, $request, []);
         }
 
+        // A move-in that goes ahead shows a known person's name too: without a look-up counted for this email it
+        // counts as one, or step 2 posted directly would try emails without limit (#440).
+        if ($request->session()->get(self::LOOKED_UP) !== $email) {
+            $this->countLookUp($lot, $owner);
+        }
+
         $moveIn = [
             'role' => $data['role'],
             'moved_in' => $data['moved_in'],
@@ -183,6 +193,8 @@ class OwnerTenancyController extends Controller
         if ($occupancy === null) {
             $this->refuse($lot, $owner, true);
         }
+
+        $request->session()->forget(self::LOOKED_UP);
 
         return redirect()->route('register.lots.show', $lot->id)->with('status', "{$occupancy->contact->name} now lives in {$household->label}, as ".(self::ROLE_PHRASES[$occupancy->role] ?? 'other').'.');
     }
@@ -323,7 +335,7 @@ class OwnerTenancyController extends Controller
     /**
      * Step 2 again, after a post that could not be saved. It answers whether the email is known, so it
      * counts as a look-up like any other, and showing a known person's name again is logged; posting
-     * step 2 directly is no way round the limit. Only a move-in that goes ahead is not counted again.
+     * step 2 directly is no way round the limit. Only a move-in that goes ahead after a counted look-up is not counted again.
      *
      * @param  Collection<int, Household>  $households
      * @param  list<string>  $errors
@@ -332,6 +344,7 @@ class OwnerTenancyController extends Controller
     {
         $owner = $this->owner();
         $this->countLookUp($lot, $owner);
+        $request->session()->put(self::LOOKED_UP, $email);
         if ($known !== null) {
             OwnerChange::record($lot, $owner, 'looked_up', null, $known);
         }

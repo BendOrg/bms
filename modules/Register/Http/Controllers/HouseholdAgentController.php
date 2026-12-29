@@ -15,6 +15,7 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\OwnerChange;
 use Modules\Register\Occupancy\Agencies;
 use Modules\Register\Occupancy\Moves;
+use Modules\Register\Occupancy\OwnerLookup;
 use Modules\Register\Occupancy\OwnerTenancies;
 
 /**
@@ -23,7 +24,7 @@ use Modules\Register\Occupancy\OwnerTenancies;
  */
 class HouseholdAgentController extends Controller
 {
-    public function __construct(private readonly Moves $moves, private readonly Agencies $agencies, private readonly OwnerTenancies $tenancies) {}
+    public function __construct(private readonly Moves $moves, private readonly Agencies $agencies, private readonly OwnerTenancies $tenancies, private readonly OwnerLookup $lookup) {}
 
     public function store(Request $request, int $household): RedirectResponse
     {
@@ -84,6 +85,9 @@ class HouseholdAgentController extends Controller
         $latest = $this->moves->latestMoveIn();
         // An owner records an agent from the day they became owner on: earlier ones are the officers' (#183).
         $since = $owner === null ? null : ($this->tenancies->ownerSince($owner, $ownersLot) ?? abort(403));
+        if ($owner !== null && $this->agencies->isNew($request->only('agency'))) {
+            $this->lookup->countAgencyEmail($owner, $request->input('agency_email'));
+        }
         $data = $request->validate([
             ...$this->agencies->rules(),
             'applies_from' => ['required', 'date_format:Y-m-d', ...($since === null ? [] : ["after_or_equal:{$since->toDateString()}"]), "before_or_equal:{$latest}"],

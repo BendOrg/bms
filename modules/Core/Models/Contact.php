@@ -15,6 +15,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Modules\Core\Access\Access;
 use Modules\Core\Access\LoginKind;
@@ -232,6 +233,19 @@ class Contact extends Authenticatable
     public function hasLogin(): bool
     {
         return $this->login !== LoginKind::None;
+    }
+
+    /**
+     * Locks this contact's row for the caller's transaction and refuses if a log-in was given since it was read.
+     * Whoever may set the email of a contact without a log-in calls it before saving one: otherwise an address
+     * saved in the moment a system admin gives the log-in would become that log-in's, and take it over (#440).
+     */
+    public function lockWhileWithoutLogin(): void
+    {
+        $fresh = self::query()->lockForUpdate()->findOrFail($this->getKey());
+        if ($fresh->hasLogin()) {
+            throw ValidationException::withMessages(['email' => 'This contact was given a log-in just now, so the email was not changed. Open the page again.']);
+        }
     }
 
     /** A system admin passes every ability check, but never an object rule or a switched-off module. */

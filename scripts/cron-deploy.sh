@@ -60,6 +60,12 @@ main() {
   exec 9>"$app/storage/framework/deploy.lock"
   flock -n 9 || return 0
 
+  # Shared hosting: other accounts live on the same machine. storage/ holds the residents' uploads, the logs
+  # and the backups, deploy-queue/ the releases, .env the passwords, and only this account's PHP and FTP need
+  # them (Apache serves public/ alone). Every run closes them, so a change made by hand does not last (#440).
+  chmod 700 "$app/storage" "$queue"
+  if [ -f "$app/.env" ]; then chmod 600 "$app/.env"; fi
+
   # The log and the state carry log lines that may show paths and errors.
   touch "$log"
   chmod 600 "$log"

@@ -1,5 +1,7 @@
 <?php
 
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Mail\ConfirmLoginEmail;
@@ -282,3 +284,25 @@ it('lets a carer ask to join a group for the person they look after, and nobody 
 
     $this->actingAs(editSelf(attributes: ['email' => 'stranger@example.test']))->post(route('groups.join', $group->id, false), ['person' => $child->id])->assertForbidden();
 });
+
+it('does not put an email on a log-in given while the save was under way (#440)', function (string $who) {
+    $actor = $who === 'carer' ? editSelf() : Contact::factory()->inGroup('admin-team')->create();
+    $person = Contact::factory()->withoutLogin()->caredForBy($actor)->create(['email' => 'teen@example.test']);
+
+    // A system admin gives the log-in after the page's code has read the contact, just before it saves.
+    $given = false;
+    Event::listen('eloquent.retrieved: '.Contact::class, function (Contact $read) use ($person, &$given) {
+        if (! $given && $read->is($person) && $read->login === LoginKind::None) {
+            $given = true;
+            DB::table('contacts')->where('id', $person->id)->update(['login' => LoginKind::User->value]);
+        }
+    });
+
+    $this->actingAs($actor);
+    $data = ['first_name' => 'Teen', 'last_name' => 'Ager', 'email' => 'attacker@example.test'];
+    $this->patch($who === 'carer' ? "/me?person={$person->id}" : "/contacts/{$person->id}/edit", $data)
+        ->assertSessionHasErrors(['email' => 'This contact was given a log-in just now, so the email was not changed. Open the page again.']);
+
+    expect($given)->toBeTrue()
+        ->and(DB::table('contacts')->where('id', $person->id)->value('login_email'))->toBe('teen@example.test');
+})->with(['carer', 'officer']);

@@ -48,7 +48,7 @@ class ForgotPasswordController extends Controller
             $request->merge(['email' => trim($request->input('email'))]);
         }
         $data = $request->validate([
-            'email' => ['required', 'string', 'email'],
+            'email' => ['required', 'string', 'max:255', 'email'],
             Turnstile::FIELD => [new Turnstile($request->ip())],
         ]);
         $email = Str::lower($data['email']);

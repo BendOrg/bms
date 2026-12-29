@@ -3,6 +3,8 @@
 namespace Modules\Register\Occupancy;
 
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
 use Modules\Core\Security\SecurityConfig;
 use Modules\Register\Models\Household;
@@ -17,6 +19,8 @@ use Modules\Register\Models\Occupancy;
 class OwnerLookup
 {
     private const DAY = 86400;
+
+    public const TOO_MANY = 'Too many look-ups today. Try again tomorrow, or ask whoever keeps the register.';
 
     public function __construct(private readonly OwnerTenancies $owners) {}
 
@@ -68,5 +72,20 @@ class OwnerLookup
         RateLimiter::hit($key, self::DAY);
 
         return true;
+    }
+
+    /**
+     * An agency's email an owner typed: refusing a person's email tells the owner that the person is in BMS, so
+     * each one counts as a look-up, before it is checked (#440). None typed, or the one the agency has, asks nothing.
+     */
+    public function countAgencyEmail(Contact $owner, mixed $email, string $field = 'agency_email', ?string $has = null): void
+    {
+        $email = is_string($email) ? Str::lower(trim($email)) : '';
+        if ($email === '' || $email === Str::lower((string) $has)) {
+            return;
+        }
+        if (! $this->count($owner)) {
+            throw ValidationException::withMessages([$field => self::TOO_MANY]);
+        }
     }
 }

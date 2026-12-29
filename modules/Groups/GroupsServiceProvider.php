@@ -2,7 +2,10 @@
 
 namespace Modules\Groups;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Modules\Core\Access\AbilityRegistry;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Events\ContactWithdrawn;
@@ -13,6 +16,7 @@ use Modules\Core\Pages\Menu;
 use Modules\Core\Pages\MenuItem;
 use Modules\Core\Pages\PageSlots;
 use Modules\Core\Privacy\PersonalData;
+use Modules\Core\Security\SecurityConfig;
 use Modules\Groups\Access\GroupsAbilities;
 use Modules\Groups\Api\GroupWithdrawalChecks;
 use Modules\Groups\Members\GroupMemberships;
@@ -84,6 +88,9 @@ class GroupsServiceProvider extends ModuleServiceProvider
         Contact::resolveRelationUsing('memberships', GroupMemberships::relation(...));
         // A contact withdrawn in Core leaves Bend's groups (domain events: docs/current-state.md).
         Event::listen(ContactWithdrawn::class, LeaveGroupsOnWithdrawal::class);
+
+        // Each request mails the convenors, on the queue that also carries the password links (#440).
+        RateLimiter::for('group-joins', fn (Request $request) => Limit::perHour(SecurityConfig::intAt('groups.join_requests_per_hour'))->by((string) $request->user()?->getAuthIdentifier()));
 
         $this->app->make(HomeLines::class)->register($this->app->make(PageSlots::class));
 

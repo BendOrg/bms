@@ -744,3 +744,17 @@ it('refuses an owner a managing agent record from before they became owner (#183
     $this->post($url, ['agency' => (string) otAgency('Bellingen Realty')->id, 'applies_from' => '2026-06-01'])->assertSessionHasNoErrors();
     expect($this->household->agents()->count())->toBe(1);
 });
+
+it('counts a move-in posted without its look-up, so step 2 cannot try emails past the limit (#440)', function () {
+    config(['register.owner_lookups_per_day' => 1]);
+    Contact::factory()->create(['email' => 'away@example.test', 'first_name' => 'Real', 'last_name' => 'Name']);
+    $this->actingAs($this->owner);
+
+    // The look-up counts; the move-in that follows it does not count again.
+    $this->post("/my-lots/{$this->lot->id}/tenants/lookup", ['email' => 'sam@example.test'])->assertOk();
+    otStore(['email' => 'sam@example.test', 'first_name' => 'Sam', 'last_name' => 'Tenant'])->assertSessionHas('status');
+
+    // Another email, posted directly, is refused before it can show whose it is.
+    otStore(['email' => 'away@example.test', 'first_name' => 'X', 'last_name' => 'Y'])->assertSessionHasErrors(['email' => OT_TOO_MANY]);
+    expect(Occupancy::query()->count())->toBe(1);
+});
