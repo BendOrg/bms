@@ -9,8 +9,8 @@ use Modules\Core\Security\SecurityConfig;
 
 /**
  * Where browsers post what the content security policy would have blocked (#234), by `report-uri`
- * (application/csp-report) or `report-to` (application/reports+json). Each report becomes one warning in the
- * log, so the step to enforce the policy rests on the log. The route sits outside the `web` group: no
+ * (application/csp-report) or `report-to` (application/reports+json). Each report becomes one error in the
+ * log (a server logs at LOG_LEVEL=error, so a warning would be dropped, #440), so the step to enforce the policy rests on the log. The route sits outside the `web` group: no
  * session, no cookie, no CSRF token, and a per-address limit (bms.csp_reports_per_minute).
  *
  * Only the page's path (with any long token in it replaced), the directive, the blocked source's origin or
@@ -26,7 +26,7 @@ class CspReportController
         $body = (string) $request->getContent();
         if ($body !== '' && strlen($body) <= SecurityConfig::int('csp_report_max_bytes')) {
             foreach (array_slice($this->reports(json_decode($body, true)), 0, self::MAX_REPORTS) as $report) {
-                Log::warning('Content security policy report', $report);
+                Log::error('Content security policy report', $report);
             }
         }
 

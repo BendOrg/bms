@@ -123,7 +123,8 @@ class RegisterReader
     }
 
     /**
-     * Everyone who lives in a household with the person on the day (stays included), the person too.
+     * Everyone who lives in a household with the person on the day (stays included, until their expected end),
+     * the person too.
      * A stay someone declared themselves and no officer has confirmed counts, on either side, only while
      * the BMS Application Policy in force on the day says declared stays count at once (#180); the policy
      * is read only when such a stay is among the rows.
@@ -133,8 +134,8 @@ class RegisterReader
     public function housemateIds(int $contactId, CarbonInterface $on): array
     {
         $day = $on->toDateString();
-        $households = Occupancy::current()->where('contact_id', $contactId)->livingBetween($day, $day)->select('household_id');
-        $rows = Occupancy::current()->whereIn('household_id', $households)->livingBetween($day, $day)
+        $households = Occupancy::current()->where('contact_id', $contactId)->countingOn($day)->select('household_id');
+        $rows = Occupancy::current()->whereIn('household_id', $households)->countingOn($day)
             ->get(['contact_id', 'household_id', 'self_declared']);
 
         if ($rows->contains('self_declared', true) && ! OwnStays::declaredCountOn($this->settings, $day)) {

@@ -66,7 +66,7 @@
                                 {{ $person->name }}
                                 <span class="text-muted tabular-nums">(@hours($person->done) of @hours($person->owed))</span>
                                 @foreach ($person->notes as $note)
-                                    <span class="block text-xs text-muted">{{ ucfirst($note->words()) }}</span>
+                                    <span class="block text-xs text-muted">{{ ucfirst($seesDecisions ? $note->words() : $note->wordsWithoutDecision()) }}</span>
                                 @endforeach
                             </p>
                         @endforeach

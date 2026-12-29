@@ -37,6 +37,12 @@ class SecurityHeaders
         $headers->set('Referrer-Policy', 'same-origin');
         $headers->set('Reporting-Endpoints', 'csp="'.route('core.csp-report').'"');
 
+        // A page made for somebody logged in is theirs alone: no copy stays behind on a shared computer, where
+        // the Back button would show it after they log out (#440).
+        if ($request->user() !== null && ! $headers->hasCacheControlDirective('no-store')) {
+            $headers->set('Cache-Control', 'no-store, private');
+        }
+
         if (app()->environment((array) config('bms.hsts_environments'))) {
             $headers->set('Strict-Transport-Security', 'max-age='.SecurityConfig::int('hsts_max_age'));
         }

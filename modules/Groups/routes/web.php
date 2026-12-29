@@ -10,7 +10,7 @@ use Modules\Groups\Http\Controllers\RoleController;
 Route::middleware('auth')->group(function () {
     // From My details, which needs no view ability: edit-my-details alone (the read-only auditor has not got it).
     Route::middleware('can:edit-my-details')->group(function () {
-        Route::post('/groups/{communityGroup}/join', [JoinController::class, 'join'])->whereNumber('communityGroup')->name('groups.join');
+        Route::post('/groups/{communityGroup}/join', [JoinController::class, 'join'])->whereNumber('communityGroup')->middleware('throttle:group-joins')->name('groups.join');
         Route::post('/groups/{communityGroup}/leave', [JoinController::class, 'leave'])->whereNumber('communityGroup')->name('groups.leave');
         Route::post('/groups/requests/{membership}/cancel', [JoinController::class, 'cancel'])->whereNumber('membership')->name('groups.requests.cancel');
     });

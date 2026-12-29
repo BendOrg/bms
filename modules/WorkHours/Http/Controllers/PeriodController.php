@@ -78,6 +78,8 @@ class PeriodController extends Controller
             'totals' => $overview->totals(),
             'billed' => $billed->figures($period, fn (): array => $calculator->shortfall($overview)),
             'doublesWaiting' => count($doubles->waiting($period, $entries)),
+            // Why somebody is exempt is for those who may see exemptions; the others read that they are (#440).
+            'seesDecisions' => Gate::allows('view-exemptions'),
             'unapprovedTotal' => Gate::allows('view-wh-reports') ? UnapprovedTasks::for($period, $entries)['total'] : 0.0,
         ]);
     }

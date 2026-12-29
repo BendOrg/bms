@@ -94,7 +94,8 @@ class TwoStepChallengeController extends Controller
         $throttle->clear();
         $person->clear();
         LoginThrottle::account($user)->clear();
-        $request->session()->forget('two_step.pending');
+        // As in LoginController: nothing of an earlier visitor's session outlives the log-in (#440).
+        $request->session()->flush();
         Auth::login($user);
         $request->session()->regenerate();
         $request->session()->put(RequireTwoStep::VERIFIED, $login->getKey());

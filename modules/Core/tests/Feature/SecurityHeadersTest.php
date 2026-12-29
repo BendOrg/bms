@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Log;
+use Modules\Core\Models\Contact;
 
 beforeEach(function () {
     config(['bms.turnstile_site_key' => '1x00000000000000000000AA', 'bms.turnstile_secret_key' => '1x0000000000000000000000000000000AA']);
@@ -85,7 +86,7 @@ it('logs a report-uri report, without the query or a token in the page address',
         'line-number' => 12,
     ]]))->assertNoContent();
 
-    Log::shouldHaveReceived('warning')->withArgs(function (string $message, array $context) {
+    Log::shouldHaveReceived('error')->withArgs(function (string $message, array $context) {
         return $message === 'Content security policy report'
             && $context['page'] === '/password/set/{token}'
             && $context['directive'] === 'script-src-elem'
@@ -103,7 +104,7 @@ it('logs a report-to report', function () {
         'body' => ['documentURL' => 'https://phoenix.example.test/me', 'effectiveDirective' => 'style-src-attr', 'blockedURL' => 'inline'],
     ]]))->assertNoContent();
 
-    Log::shouldHaveReceived('warning')->withArgs(
+    Log::shouldHaveReceived('error')->withArgs(
         fn (string $message, array $context) => $context['page'] === '/me' && $context['directive'] === 'style-src-attr' && $context['blocked'] === 'inline',
     )->once();
 });
@@ -115,7 +116,7 @@ it('needs no session or CSRF token, sets no cookie, and ignores what is not a re
 
     $response->assertNoContent();
     expect($response->headers->getCookies())->toBe([]);
-    Log::shouldNotHaveReceived('warning');
+    Log::shouldNotHaveReceived('error');
 });
 
 it('limits the reports one address may send a minute', function () {
@@ -156,4 +157,11 @@ it('unsets PHP\'s copy of each header .htaccess sets, so none goes out twice', f
     foreach (array_keys(htaccessHeaders()) as $name) {
         expect($text)->toMatch('/^\s*Header unset '.preg_quote($name, '/').'\s*$/m');
     }
+});
+
+it('leaves no copy of a logged-in person\'s page in the browser, and lets the log-in page be kept (#440)', function () {
+    expect((string) $this->get('/login')->headers->get('Cache-Control'))->not->toContain('no-store');
+
+    $page = $this->actingAs(Contact::factory()->inGroup('residents')->create(['details_confirmed_at' => now()]))->get('/')->assertOk();
+    expect((string) $page->headers->get('Cache-Control'))->toContain('no-store')->toContain('private');
 });

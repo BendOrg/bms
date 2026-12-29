@@ -204,6 +204,9 @@ class MyDetailsController extends Controller
         }
 
         DB::transaction(function () use ($person, $data, $setEmail, $email) {
+            if ($setEmail) {
+                $person->lockWhileWithoutLogin();
+            }
             $person->fill($data);
             if ($setEmail) {
                 $person->email = $email;

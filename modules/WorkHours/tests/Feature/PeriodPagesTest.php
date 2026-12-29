@@ -8,6 +8,7 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\CurrencyChoice;
+use Modules\WorkHours\Models\Exemption;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
@@ -147,4 +148,15 @@ it('reads the period\'s entries once for the overview (#208)', function () {
     $this->get('/work-hours/periods/2027-01-01')->assertOk();
 
     expect($reads)->toBe(1);
+});
+
+it('shows why somebody is exempt only to those who may see exemptions (#440)', function () {
+    ppRegister();
+    Exemption::factory()->create(['contact_id' => Contact::query()->where('first_name', 'Tess')->sole()->id,
+        'from_date' => '2026-01-01', 'to_date' => null, 'share' => 1, 'decision_ref' => 'Made-up private reason']);
+
+    $this->actingAs(ppUser('bookkeepers'))->get('/work-hours/periods/2027-01-01')->assertOk()
+        ->assertSee('Exempt')->assertDontSee('Made-up private reason');
+    $this->actingAs(ppUser('finance-team'))->get('/work-hours/periods/2027-01-01')->assertOk()
+        ->assertSee('Exempt (Made-up private reason)');
 });

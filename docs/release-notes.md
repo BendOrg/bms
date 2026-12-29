@@ -2,6 +2,13 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## Security review before go-live (#440)
+
+The session cookie gets a new name, so this release logs everyone out once; they log in again as usual. Nothing needs doing by hand, but two things are worth a look:
+
+- The web server now refuses every script under `public/` but `index.php`. After the deploy, open `https://<site>/x.php` once on each site: anything but a BMS page or a blank answer from a script is right (403, or the host's own error page).
+- The log now holds the content security policy's reports, which it silently dropped before. The four weeks without a report that "HTTPS and security headers" asks for before the policy is enforced start with this release.
+
 ## Staging mails only the people on its list (#430)
 
 From this release staging mails nobody but the addresses in `BMS_STAGING_MAIL_TO` and `BMS_OPS_EMAIL`. The list starts empty, so after the deploy "Forgot your password?" on staging sends no link until someone is on it, and `bms:check-config` warns about it. Put the testers' addresses in the staging `.env` and rebuild the config cache. Production ignores the setting.

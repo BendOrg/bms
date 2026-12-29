@@ -11,6 +11,7 @@ use Modules\Register\Http\Middleware\LotOwnerControls;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\OwnerChange;
 use Modules\Register\Occupancy\Agencies;
+use Modules\Register\Occupancy\OwnerLookup;
 
 /**
  * An agency's own details: name, contact person, service address, phone and email. Officers change any
@@ -19,7 +20,7 @@ use Modules\Register\Occupancy\Agencies;
  */
 class AgencyController extends Controller
 {
-    public function __construct(private readonly Agencies $agencies) {}
+    public function __construct(private readonly Agencies $agencies, private readonly OwnerLookup $lookup) {}
 
     /** Back to the lot named in the form ("lot"), else to the agency's contact page. */
     public function update(Request $request, int $contact): RedirectResponse
@@ -46,6 +47,7 @@ class AgencyController extends Controller
         abort_if($agency === null || ! $this->agencies->actsFor($agency, $lot), 404);
         abort_unless($this->agencies->ownerMayEdit($agency, $owner), 403, Agencies::OTHER_LOTS);
 
+        $this->lookup->countAgencyEmail($owner, $request->input('agency_email'), has: $agency->email);
         $data = $request->validate($this->agencies->fieldRules(), $this->agencies->messages());
         DB::transaction(function () use ($agency, $data, $lot, $owner) {
             $this->agencies->update($agency, $data);

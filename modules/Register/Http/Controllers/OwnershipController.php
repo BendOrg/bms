@@ -19,6 +19,7 @@ use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\OwnerChange;
 use Modules\Register\Occupancy\Agencies;
 use Modules\Register\Occupancy\Moves;
+use Modules\Register\Occupancy\OwnerLookup;
 use Modules\Register\Occupancy\Ownerships;
 
 /** A lot's owners: adding and ending an ownership, the owner who receives the invoices, and the owner's agency. */
@@ -100,13 +101,16 @@ class OwnershipController extends Controller
     }
 
     /** An owner sets the agent of an ownership on their own lot; the Admin Team sees what they changed. */
-    public function agentForOwner(Request $request, Lot $lot, int $owner): RedirectResponse
+    public function agentForOwner(Request $request, OwnerLookup $lookup, Lot $lot, int $owner): RedirectResponse
     {
         $actor = LotOwnerControls::owner();
         // Only the owner's own ownership: a co-owner's agent, or a buyer's entered ahead, is theirs or an officer's (#184).
         $ownership = LotOwner::current()->where('lot_id', $lot->id)->where('contact_id', $actor->id)->findOrFail($owner);
         abort_if($this->hasEnded($ownership), 404);
 
+        if ($this->agencies->isNew($request->only('agency'))) {
+            $lookup->countAgencyEmail($actor, $request->input('agency_email'));
+        }
         $data = $request->validate($this->agencies->rules(), $this->agencies->messages());
 
         DB::transaction(function () use ($ownership, $data, $lot, $actor) {

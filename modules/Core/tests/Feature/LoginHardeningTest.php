@@ -7,7 +7,9 @@ use Illuminate\Support\Str;
 use Modules\Core\Models\AuditEntry;
 use Modules\Core\Models\Contact;
 use Modules\Core\Models\IpBlock;
+use Modules\Core\Models\TwoStepLogin;
 use Modules\Core\Security\IpGuard;
+use PragmaRX\Google2FA\Google2FA;
 
 const HARDENING_IP = '203.0.113.7';
 
@@ -266,3 +268,63 @@ it('asks why a block is lifted in a pop-up that a button opens, and opens it aga
     $this->followingRedirects()->from('/ip-blocks')->post("/ip-blocks/{$block->id}/lift", ['reason' => '', 'dialog' => $id])
         ->assertOk()->assertSee("<dialog id=\"{$id}\" data-open-on-load", false);
 });
+
+it('carries nothing of an earlier visitor\'s session into a log-in, so nobody prepares another\'s two-step secret (#440)', function () {
+    $first = Contact::factory()->inGroup('residents')->create();
+    $second = Contact::factory()->inGroup('residents')->create(['password' => 'a-long-enough-pass']);
+
+    $this->actingAs($first)->get('/me/two-step')->assertOk();
+    $known = session('two_step.new_secret');
+    expect($known)->toBeString();
+
+    // The second person logs in on the same browser, the first never having logged out.
+    $this->post('/login', ['email' => $second->email, 'password' => 'a-long-enough-pass'])->assertRedirect();
+    $this->assertAuthenticatedAs($second);
+    expect(session()->has('two_step.new_secret'))->toBeFalse();
+    $this->get('/me/two-step')->assertOk()->assertDontSee(trim(chunk_split($known, 4, ' ')));
+});
+
+it('carries nothing of an earlier session past the second step either (#440)', function () {
+    $person = Contact::factory()->inGroup('residents')->create(['password' => 'a-long-enough-pass']);
+    $secret = (new Google2FA)->generateSecretKey(32);
+    TwoStepLogin::forceCreate(['contact_id' => $person->id, 'secret' => $secret, 'confirmed_at' => now()]);
+
+    $this->withSession(['left.behind' => 'x'])->post('/login', ['email' => $person->email, 'password' => 'a-long-enough-pass'])->assertRedirect('/login/two-step');
+    $this->post('/login/two-step', ['code' => (new Google2FA)->getCurrentOtp($secret)])->assertRedirect();
+
+    $this->assertAuthenticatedAs($person);
+    expect(session()->has('left.behind'))->toBeFalse()->and(session()->has('two_step.pending'))->toBeFalse();
+    $this->get('/me')->assertOk();
+});
+
+it('names the session cookie __Host- on a secure site, so no other site under the domain can plant one (#440)', function (array $env, string $name) {
+    $before = [];
+    foreach ($env + ['SESSION_COOKIE' => null, 'APP_NAME' => 'Bend BMS'] as $key => $value) {
+        $before[$key] = $_SERVER[$key] ?? null;
+        $before["env.{$key}"] = $_ENV[$key] ?? null;
+        if ($value === null) {
+            unset($_SERVER[$key], $_ENV[$key]);
+        } else {
+            $_SERVER[$key] = $_ENV[$key] = $value;
+        }
+    }
+    try {
+        $config = require base_path('config/session.php');
+    } finally {
+        foreach (array_keys($env + ['SESSION_COOKIE' => null, 'APP_NAME' => 'x']) as $key) {
+            unset($_SERVER[$key], $_ENV[$key]);
+            if ($before[$key] !== null) {
+                $_SERVER[$key] = $before[$key];
+            }
+            if ($before["env.{$key}"] !== null) {
+                $_ENV[$key] = $before["env.{$key}"];
+            }
+        }
+    }
+
+    expect($config['cookie'])->toBe($name);
+})->with([
+    'a server' => [['SESSION_SECURE_COOKIE' => 'true', 'SESSION_PATH' => '/', 'SESSION_DOMAIN' => 'null'], '__Host-bend-bms-session'],
+    'a local machine without HTTPS' => [['SESSION_SECURE_COOKIE' => 'false', 'SESSION_PATH' => '/', 'SESSION_DOMAIN' => 'null'], 'bend-bms-session'],
+    'a cookie for the whole domain' => [['SESSION_SECURE_COOKIE' => 'true', 'SESSION_PATH' => '/', 'SESSION_DOMAIN' => 'bend.org.au'], 'bend-bms-session'],
+]);

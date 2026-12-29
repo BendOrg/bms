@@ -225,3 +225,23 @@ it('asks to join from the groups list, which shows waiting and member, and leave
     // My details keeps only the person's own groups, and sends them to the list for the rest.
     $this->get('/me')->assertOk()->assertSee('Orchard')->assertSee('Find a group to join')->assertDontSee('Ask to join');
 });
+
+it('limits the join requests one person may send in an hour, since each one mails the convenors (#440)', function () {
+    Mail::fake();
+    config(['groups.join_requests_per_hour' => 2]);
+    $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
+    GroupsFixture::convenor($team);
+    $sam = GroupsFixture::resident();
+    $ask = fn () => $this->post("/groups/{$team->id}/join");
+
+    $this->actingAs($sam);
+    foreach ([1, 2] as $_) {
+        $ask()->assertRedirect();
+        $this->post('/groups/requests/'.GroupMembership::open()->where('contact_id', $sam->id)->sole()->id.'/cancel')->assertRedirect();
+    }
+    $ask()->assertStatus(429);
+    Mail::assertQueued(JoinRequested::class, 2);
+
+    // Somebody else's requests are counted apart.
+    $this->actingAs(GroupsFixture::resident())->post("/groups/{$team->id}/join")->assertRedirect();
+});
