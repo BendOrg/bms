@@ -35,8 +35,8 @@ class LoginController extends Controller
     public function login(Request $request): RedirectResponse
     {
         $credentials = $request->validate([
-            'email' => ['required', 'string', 'email'],
-            'password' => ['required', 'string'],
+            'email' => ['required', 'string', 'max:255', 'email'],
+            'password' => ['required', 'string', 'max:1000'],
         ]);
         $email = Str::lower($credentials['email']);
         $throttle = LoginThrottle::logIn($email, (string) $request->ip());

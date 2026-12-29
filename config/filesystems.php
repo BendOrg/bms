@@ -29,7 +29,9 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // No /storage/... routes: private files go out through the controllers that check who asks, and
+            // the upload route would let anyone holding APP_KEY write files here (#440).
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

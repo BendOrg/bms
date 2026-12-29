@@ -42,8 +42,8 @@ class SetPasswordController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'token' => ['required', 'string'],
-            'email' => ['required', 'string', 'email'],
+            'token' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'max:255', 'email'],
             // Long enough and not known from data breaches; no rules about digits or symbols (#78).
             'password' => ['required', 'string', 'max:72', 'confirmed',
                 PasswordRule::min(SecurityConfig::int('password_min_length'))->uncompromised()],
