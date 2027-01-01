@@ -2,10 +2,13 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
 use Modules\Groups\Models\GroupMembership;
 use Modules\Register\Models\Occupancy;
+use Modules\WorkHours\Entries\CorrectEntry;
 use Modules\WorkHours\Models\Entry;
+use Modules\WorkHours\Models\EntryQuestion;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Task;
 use Tests\Support\GroupsFixture;
@@ -88,4 +91,35 @@ it('offers no correction once the date is closed, on another\'s entry, a paper l
     $this->travelTo(CarbonImmutable::parse('2027-09-20 10:00'));
     slipSave($this->me, $entry)->assertForbidden();
     $this->actingAs($this->me)->get('/work-hours/record')->assertOk()->assertDontSee('data-dialog-open="correct-entry-'.$entry->id.'"', false);
+});
+
+it('leaves an entry an officer asked about to the person, not to whoever typed it in', function () {
+    $this->me->forceFill(['password' => 'made-up-password'])->save();
+    $officer = Contact::factory()->inGroup('finance-team')->create(['details_confirmed_at' => now()]);
+    $entry = slipEntry(['entered_by' => $officer->id]);
+    $withdraw = fn () => $this->actingAs($officer)->post(route('wh.entries.withdraw', $entry->id, false), ['reason' => 'Made-up']);
+
+    // Their own typing slip, as long as nobody asked.
+    $this->actingAs($officer)->get('/work-hours/record')->assertOk()->assertSee('data-dialog-open="correct-entry-'.$entry->id.'"', false);
+
+    $question = EntryQuestion::factory()->create(['entry_id' => $entry->id]);
+    slipSave($officer, $entry)->assertForbidden();
+    slipSave($officer, $entry, ['reason' => 'Made-up'])->assertForbidden();
+    $withdraw()->assertForbidden();
+    $this->actingAs($officer)->get('/work-hours/record')->assertOk()->assertDontSee('data-dialog-open="correct-entry-'.$entry->id.'"', false);
+    expect($question->fresh()->answered_at)->toBeNull()->and($entry->fresh()->withdrawn_at)->toBeNull();
+
+    // The person answers by correcting it, and says what was wrong.
+    slipSave($this->me, $entry)->assertSessionHasErrors('reason');
+    slipSave($this->me, $entry, ['reason' => 'Made-up: two hours'])->assertSessionHasNoErrors();
+    expect($question->fresh()->answered_by)->toBe($this->me->id)->and($question->fresh()->answer)->toBe('Made-up: two hours');
+});
+
+it('refuses a correction without a reason when the question came in meanwhile', function () {
+    $entry = slipEntry();
+    $question = EntryQuestion::factory()->create(['entry_id' => $entry->id]);
+
+    expect(fn () => app(CorrectEntry::class)->correct($this->me, $entry, ['work_date' => '2027-01-15', 'hours' => '2', 'note' => null], null, true))
+        ->toThrow(ValidationException::class, 'An officer has just asked about this entry');
+    expect($question->fresh()->answered_at)->toBeNull()->and($entry->fresh()->withdrawn_at)->toBeNull();
 });

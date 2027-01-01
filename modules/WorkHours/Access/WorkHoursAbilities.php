@@ -131,8 +131,9 @@ class WorkHoursAbilities
         if ($entry->paper_sheet_id !== null || Gate::forUser($user)->denies('record-own-hours')) {
             return false;
         }
-        $own = (int) $entry->entered_by === $user->id
-            || ($user->withdrawn_at === null && (int) $entry->worker_contact_id === $user->id);
+        // Whoever typed it in puts a slip right too, but once an officer asked about it only the person may answer (#462).
+        $own = ($user->withdrawn_at === null && (int) $entry->worker_contact_id === $user->id)
+            || ((int) $entry->entered_by === $user->id && ! $entry->questions()->open()->exists());
 
         return $own && app(RecordingWindow::class)->allows(CarbonImmutable::parse($entry->work_date), CarbonImmutable::now());
     }

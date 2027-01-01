@@ -47,6 +47,11 @@ final class CorrectEntry
             if ($old->getAttribute('withdrawn_at') !== null || ($old->getAttribute('double_kept_by') !== null && ! $ownSlip)) {
                 throw self::refused('reason', 'This entry was withdrawn or accepted already.');
             }
+            $question = EntryQuestion::query()->open()->where('entry_id', $old->id)->first();
+            // Asked between the page and the save: the question needs an answer, which a slip put right does not give (#462).
+            if ($question !== null && $ownSlip) {
+                throw self::refused('hours', 'An officer has just asked about this entry. Open the page again and say what was wrong.');
+            }
             $bill = $this->billed->billedForEntry($old);
             if ($bill !== null) {
                 $this->billed->refuse($bill, 'reason', 'Correcting this entry');
@@ -61,7 +66,6 @@ final class CorrectEntry
             }
             $this->checkDay($by, $old, $was, $date, $ownSlip && $old->getRawOriginal('count_in_period') === null);
 
-            $question = EntryQuestion::query()->open()->where('entry_id', $old->id)->first();
             $old->withdraw($reason === null || $reason === '' ? 'Corrected' : 'Corrected: '.$reason);
 
             // With the old line gone, the day may not go over its maximum; fewer hours on the same day always may.
