@@ -56,12 +56,21 @@ final readonly class HouseholdTasks
             ->groupBy('householdId')->map(fn (Collection $stays): array => $stays->pluck('contactId')->unique()->all());
         $contacts = Contact::query()->findMany($livedIn->flatten()->unique()->all())->keyBy('id');
 
+        // Someone with two homes in the period has their hours under one of them: the other says which (#446).
+        $listedUnder = [];
+        foreach ($byHousehold as $householdId => $own) {
+            foreach ($householdId === 0 ? [] : $own->pluck('credit_contact_id')->unique()->all() as $contactId) {
+                $listedUnder[$contactId][] = 'Lot '.$lots[$households[$householdId]->lotId]->lotNo;
+            }
+        }
+        $listedUnder = array_map(fn (array $names): string => implode(' and ', array_unique($names)), $listedUnder);
+
         $lotOrder = array_flip($lots->keys()->all());
         $lines = collect($households)
             ->sort(fn (HouseholdRecord $a, HouseholdRecord $b): int => $lotOrder[$a->lotId] <=> $lotOrder[$b->lotId]
                 ?: strnatcmp($a->label, $b->label) ?: $a->id <=> $b->id)
             ->map(fn (HouseholdRecord $household): HouseholdLine => self::line($household->id, $lots[$household->lotId]->lotNo, $household->label,
-                $byHousehold->get($household->id) ?? collect(), $contacts->only($livedIn->get($household->id) ?? [])->values()->toBase()))
+                $byHousehold->get($household->id) ?? collect(), $contacts->only($livedIn->get($household->id) ?? [])->values()->toBase(), $listedUnder))
             ->values()->all();
 
         $rest = $byHousehold->get(0);
@@ -139,14 +148,15 @@ final readonly class HouseholdTasks
     /**
      * @param  Collection<int, Entry>  $entries
      * @param  Collection<int, Contact>  $residents
+     * @param  array<int, string>  $listedUnder  by contact id, the lots their hours are listed under
      */
-    private static function line(?int $id, ?string $lotNo, string $label, Collection $entries, Collection $residents): HouseholdLine
+    private static function line(?int $id, ?string $lotNo, string $label, Collection $entries, Collection $residents, array $listedUnder = []): HouseholdLine
     {
         $people = self::people($entries);
         $worked = array_map(fn (PersonHours $person): int => $person->person->id, $people);
         foreach ($residents as $resident) {
             if (! in_array($resident->id, $worked, true)) {
-                $people[] = new PersonHours($resident, Hours::zero(), 0);
+                $people[] = new PersonHours($resident, Hours::zero(), 0, $listedUnder[$resident->id] ?? null);
             }
         }
         usort($people, fn (PersonHours $a, PersonHours $b): int => [$a->name, $a->person->id] <=> [$b->name, $b->person->id]);

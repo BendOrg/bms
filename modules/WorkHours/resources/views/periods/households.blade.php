@@ -28,7 +28,7 @@
                     </td>
                     <td>
                         @forelse ($line->people as $person)
-                            <p><a href="{{ route('wh.periods.person', [$period->key(), $person->person->id], false) }}">{{ $person->name }}</a> <span class="text-muted tabular-nums">@hours($person->hours) h</span></p>
+                            <p><a href="{{ route('wh.periods.person', [$period->key(), $person->person->id], false) }}">{{ $person->name }}</a> <span class="text-muted tabular-nums">@hours($person->hours) h</span>@if ($person->listedUnder !== null)<span class="block text-xs text-muted">Hours are listed under {{ $person->listedUnder }}</span>@endif</p>
                         @empty
                             <span class="text-muted">Nobody</span>
                         @endforelse

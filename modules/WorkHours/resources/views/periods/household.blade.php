@@ -21,7 +21,7 @@
             <tbody>
                 @foreach ($line->people as $person)
                     <tr>
-                        <td><a href="{{ route('wh.periods.person', [$period->key(), $person->person->id], false) }}">{{ $person->name }}</a></td>
+                        <td><a href="{{ route('wh.periods.person', [$period->key(), $person->person->id], false) }}">{{ $person->name }}</a>@if ($person->listedUnder !== null)<span class="block text-xs text-muted">Hours are listed under {{ $person->listedUnder }}</span>@endif</td>
                         <td class="text-right tabular-nums">@hours($person->hours)</td>
                         <td class="text-right tabular-nums">{{ $person->entries }}</td>
                     </tr>

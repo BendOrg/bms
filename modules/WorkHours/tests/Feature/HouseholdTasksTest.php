@@ -177,3 +177,17 @@ it('changes the period on each page, and knows no household or person that is no
     $this->get('/work-hours/periods/2027-01-01/households/999999')->assertNotFound();
     $this->get('/work-hours/periods/2027-01-01/people/999999')->assertNotFound();
 });
+
+it('says under which lot the hours are of someone who has two homes at once (#446)', function () {
+    $own = htHousehold('5', 'Own house');
+    $rented = htHousehold('4', 'Rented house');
+    $ann = htPerson('Ann');
+    htLives($ann, $rented, '2015-05-01');
+    htLives($ann, $own, '2021-08-20', ['role' => 'owner']);
+    htHours($ann, Task::factory()->create(), 30);
+
+    $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
+    $this->get('/work-hours/periods/2027-01-01/households')->assertOk()->assertSeeInOrder(['Lot 4', 'Ann Madeup', 'Hours are listed under Lot 5', 'Lot 5', 'Ann Madeup', '30']);
+    $this->get("/work-hours/periods/2027-01-01/households/{$rented->id}")->assertOk()->assertSee('Hours are listed under Lot 5');
+    $this->get("/work-hours/periods/2027-01-01/households/{$own->id}")->assertOk()->assertDontSee('Hours are listed under');
+});

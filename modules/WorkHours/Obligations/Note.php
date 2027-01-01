@@ -71,6 +71,11 @@ final readonly class Note
         return new self(NoteKind::OwedOnAnotherLot);
     }
 
+    public static function livesOnSeveralLots(): self
+    {
+        return new self(NoteKind::LivesOnSeveralLots);
+    }
+
     /** The vacant-lot owner's line; $vacantDays equal to the period's days means without residents all period. */
     public static function vacantLotOwner(int $vacantDays, int $periodDays): self
     {

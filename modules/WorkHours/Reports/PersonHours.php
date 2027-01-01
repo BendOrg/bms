@@ -10,7 +10,8 @@ final readonly class PersonHours
 {
     public string $name;
 
-    public function __construct(public Contact $person, public Hours $hours, public int $entries)
+    /** @param  ?string  $listedUnder  the lots this person's hours are listed under, when none are in this household */
+    public function __construct(public Contact $person, public Hours $hours, public int $entries, public ?string $listedUnder = null)
     {
         $this->name = (string) $person->getAttribute('name');
     }

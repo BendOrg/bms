@@ -19,6 +19,7 @@ final class ObligationWords
             NoteKind::PartlyExempt => "partly exempt ({$note->ref})",
             NoteKind::PartOfPeriod => "part of the period ({$note->days} days)",
             NoteKind::OwedOnAnotherLot => 'also owed hours in another lot this period',
+            NoteKind::LivesOnSeveralLots => 'lives on more than one lot at once, and owes hours on each',
             NoteKind::OwnerOfVacantLot => 'owner of a vacant lot',
             NoteKind::OwnerWhileWithoutResidents => "owner – lot without residents for {$note->days} days",
             NoteKind::OwnsLotWithNoResidents => "owner of lot {$note->ref}, which has no residents",

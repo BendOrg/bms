@@ -63,6 +63,14 @@ final class ObligationCalculator
     private function owe(PeriodFacts $f, int $personId, ?int $lotId = null): array
     {
         [$units, $days, $notes] = $this->owing($f, $personId, $lotId);
+        if ($lotId === null && $days > 0) {
+            // Someone living on two lots at once owes on each, so the lots add up to more than the days (#446).
+            $onLots = $this->unitsOnLots($f, $personId);
+            if ($onLots > $units) {
+                $units = $onLots;
+                $notes[] = Note::livesOnSeveralLots();
+            }
+        }
         $hours = $this->unitsToHours($f, $units);
 
         if ($lotId !== null && $days > 0) {
@@ -80,6 +88,12 @@ final class ObligationCalculator
         }
 
         return [$hours, $days, $notes];
+    }
+
+    /** What a person owes on each of their lots, added up, in hundredths of a day. */
+    private function unitsOnLots(PeriodFacts $f, int $personId): int
+    {
+        return array_sum(array_map(fn (int $lot): int => $this->owing($f, $personId, $lot)[0], array_keys($this->owingLots($f, $personId))));
     }
 
     /**
@@ -689,6 +703,8 @@ final class ObligationCalculator
      * A mover's done hours on one lot, in proportion to the hours they owe there. Each lot's share is
      * rounded on its own, and one lot takes the leftover hundredth as for the hours owed (settle()),
      * so the lots add up to the done total exactly (#288, #329).
+     *
+     * Someone living on two lots at once fills one lot after the other instead (fillLots(), #446).
      */
     private function doneOnLot(PeriodFacts $f, int $personId, int $lotId, Hours $onLot, Hours $overall): Hours
     {
@@ -700,20 +716,58 @@ final class ObligationCalculator
         if (! array_key_exists($lotId, $lots)) {
             return $done->share($onLot->hundredths, $overall->hundredths);
         }
-        $parts = [];
-        $owedOnLots = Hours::zero();
+        $owed = [];
         foreach (array_keys($lots) as $lot) {
-            $owedThere = $lot === $lotId ? $onLot : $this->owe($f, $personId, $lot)[0];
-            $owedOnLots = $owedOnLots->plus($owedThere);
-            $parts[$lot] = $done->share($owedThere->hundredths, $overall->hundredths);
+            $owed[$lot] = $lot === $lotId ? $onLot : $this->owe($f, $personId, $lot)[0];
         }
-        // Only when the lots' owed hours make up the total; stays overlapping on two lots, which the
-        // register should not hold, keep the plain share.
-        if ($owedOnLots->hundredths !== $overall->hundredths) {
-            return $parts[$lotId];
+        if ($this->unitsOnLots($f, $personId) > $this->owing($f, $personId)[0]) {
+            return $this->fillLots($f, $personId, $owed, $done)[$lotId];
         }
 
-        return $this->settle($parts, $done)[$lotId];
+        return $this->settle(array_map(fn (Hours $there): Hours => $done->share($there->hundredths, $overall->hundredths), $owed), $done)[$lotId];
+    }
+
+    /**
+     * The done hours of someone living on two lots at once, each hour counted on one lot (#446, ruled
+     * 1 Jan 2027): first the lots they own themselves, each up to what they owe there, then the others.
+     * What is over stays on the last of the others, where it can cover a housemate or go into an
+     * organisation's pool; on the last of their own when they own them all. Within each of the two the
+     * lots go by the start of the latest stay, as owingLots() gives them. The register refuses a second
+     * home at the same time; the old BMS's data has some.
+     *
+     * @param  array<int, Hours>  $owed  lot id => hours owed there, in the order of owingLots()
+     * @return array<int, Hours> lot id => hours done there, which add up to $done
+     */
+    private function fillLots(PeriodFacts $f, int $personId, array $owed, Hours $done): array
+    {
+        $own = array_filter($owed, fn (int $lot): bool => $this->ownsInPeriod($f, $personId, $lot), ARRAY_FILTER_USE_KEY);
+        $parts = [];
+        $left = $done;
+        $last = null;
+        foreach ($own + $owed as $lot => $hours) {
+            $parts[$lot] = $hours->min($left);
+            $left = $left->minus($parts[$lot]);
+            if ($hours->isPositive()) {
+                $last = $lot;
+            }
+        }
+        if ($last !== null) {
+            $parts[$last] = $parts[$last]->plus($left);
+        }
+
+        return $parts;
+    }
+
+    private function ownsInPeriod(PeriodFacts $f, int $personId, int $lotId): bool
+    {
+        foreach ($f->ownerships as $o) {
+            if ($o->lotId === $lotId && $o->contactId === $personId
+                && Days::clip([[$o->from, $o->to ?? $f->period->end]], $f->period->start, $f->period->end) !== []) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
