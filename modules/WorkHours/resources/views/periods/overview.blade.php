@@ -28,9 +28,6 @@
             <x-button variant="secondary" size="sm" href="{{ route('wh.periods.households', $period->key(), false) }}">Tasks by household</x-button>
         @endcan
         <x-button variant="secondary" size="sm" href="{{ route('wh.periods.doubles', $period->key(), false) }}">Possible doubles <x-badge :kind="$doublesWaiting > 0 ? 'warn' : 'muted'">{{ $doublesWaiting }}</x-badge></x-button>
-        @can('view-wh-reports')
-            <x-button variant="secondary" size="sm" href="{{ route('wh.periods.summary', $period->key(), false) }}">GM summary</x-button>
-        @endcan
         <x-print-button class="ml-auto" />
     </div>
 

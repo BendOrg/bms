@@ -117,7 +117,9 @@ it('hides the invoice figures on the summary when billing is off', function () {
         ->assertOk()->assertDontSee('To invoice')->assertDontSee('Lots short');
 });
 
-it('gives the Secretary a GM reports link that opens the current period\'s summary', function () {
+it('gives every resident a menu entry that opens the current period\'s overview', function () {
+    $this->actingAs(rpUser('residents'))->get('/')->assertSeeInOrder(['href="/work-hours/reports"', 'Period overview'], false);
+    $this->get('/work-hours/periods/2027-01-01/summary')->assertOk()->assertSee('Period overview')->assertDontSee('Work-hours summary');
     $secretary = rpUser('admin-team');
 
     $this->actingAs($secretary)->get('/')->assertSee('href="/work-hours/reports"', false);

@@ -215,7 +215,7 @@ it('lights up one menu item per page, the one whose pattern fits the page most c
         ->where('current', true)->pluck('label')->all();
 
     expect($lit('wh.periods.show'))->toBe(['Hours periods'])
-        ->and($lit('wh.periods.summary'))->toBe(['GM reports'])
+        ->and($lit('wh.periods.summary'))->toBe(['Period overview'])
         ->and($lit('wh.exemptions.index'))->toBe(['Exemptions'])
         ->and($lit('wh.my-hours'))->toBe(['My hours'])
         ->and($lit('wh.tasks.index'))->toBe(['Task lists'])

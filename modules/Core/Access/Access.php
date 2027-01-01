@@ -17,6 +17,12 @@ class Access
     /** @var array<int, list<string>> */
     private array $cache = [];
 
+    /** @var array<int, ?AccessGroup> */
+    private array $groups = [];
+
+    /** @var array<int, list<string>> by group */
+    private array $ofGroup = [];
+
     /** @return list<string> Current ticks of current groups the contact is a current member of. */
     public function abilitiesOf(Contact $contact): array
     {
@@ -27,6 +33,18 @@ class Access
             ->orderBy('ability')
             ->pluck('ability')
             ->all();
+    }
+
+    /** A group that is not withdrawn. */
+    public function currentGroup(int $id): ?AccessGroup
+    {
+        return array_key_exists($id, $this->groups) ? $this->groups[$id] : $this->groups[$id] = AccessGroup::query()->current()->find($id);
+    }
+
+    /** @return list<string> the group's current ticks */
+    public function abilitiesOfGroup(AccessGroup $group): array
+    {
+        return $this->ofGroup[$group->id] ??= $group->abilities()->orderBy('ability')->pluck('ability')->all();
     }
 
     /**
@@ -49,7 +67,7 @@ class Access
     public function forget(?Contact $contact = null): void
     {
         if ($contact === null) {
-            $this->cache = [];
+            $this->cache = $this->groups = $this->ofGroup = [];
 
             return;
         }

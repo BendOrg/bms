@@ -6,9 +6,9 @@
         <div class="print:hidden"><x-workhours::period-picker :periods="$periods" :period="$period" to="tasks" /></div>
     </div>
     <div class="mb-4 flex flex-wrap items-center gap-2 print:hidden">
-        <x-back-link href="{{ route('wh.periods.show', $period->key(), false) }}">Period overview</x-back-link>
+        <x-back-link href="{{ route('wh.periods.show', $period->key(), false) }}">Hours periods</x-back-link>
     </div>
-    <x-help class="mb-4 max-w-3xl">Every task this period's hours were done on, under its focus group. Open a task to see its entries. This page is for staff only; the GM reports name nobody.</x-help>
+    <x-help class="mb-4 max-w-3xl">Every task this period's hours were done on, under its focus group. Open a task to see its entries. This page is for staff only; the period overview names nobody.</x-help>
 
     {{-- Each group folds, as on Task lists (#458). --}}
     @if ($heads !== [])

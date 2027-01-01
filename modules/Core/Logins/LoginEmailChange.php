@@ -109,7 +109,7 @@ class LoginEmailChange
     {
         $this->linkFailed = false;
         $reason = trim($reason);
-        if (! $admin->isSystemAdmin() || $admin->is($person) || $reason === '') {
+        if (! $admin->actsAsSystemAdmin() || $admin->is($person) || $reason === '') {
             throw new InvalidArgumentException('Only a system admin asks to move someone else\'s log-in email this way, with a reason.');
         }
         $new = Str::lower(trim($newEmail));

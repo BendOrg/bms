@@ -41,7 +41,7 @@ final class ContactRules
 
         return match (true) {
             $contact->is($actor) => 'You are logged in as this contact, so you cannot make it an organisation: add the organisation as a contact of its own.',
-            ! $actor?->isSystemAdmin() => 'This contact has a log-in, which an organisation cannot have: ask a system admin to make it an organisation, or add the organisation as a contact of its own.',
+            ! $actor?->actsAsSystemAdmin() => 'This contact has a log-in, which an organisation cannot have: ask a system admin to make it an organisation, or add the organisation as a contact of its own.',
             default => null,
         };
     }

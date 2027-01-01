@@ -10,7 +10,7 @@
     <x-print-header>Period {{ $period->label() }} (@date($period->start) to @date($period->end)).</x-print-header>
 
     <div class="mb-4 flex flex-wrap items-center gap-2 print:hidden">
-        <x-back-link href="{{ route('wh.periods.show', $period->key(), false) }}">Period overview</x-back-link>
+        <x-back-link href="{{ route('wh.periods.show', $period->key(), false) }}">Hours periods</x-back-link>
         <x-print-button />
     </div>
 

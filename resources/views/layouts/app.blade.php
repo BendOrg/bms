@@ -34,6 +34,7 @@
                 </nav>
                 <div class="flex items-center gap-3 text-sm">
                     <span>{{ $userName }}@if ($loginKindLabel !== null) <span>({{ $loginKindLabel }})</span>@endif</span>
+                    @includeWhen($viewAsGroups !== [], 'partials.view-as')
                     <form method="POST" action="{{ route('core.logout', [], false) }}">
                         @csrf
                         <button type="submit" class="cursor-pointer rounded-lg border border-header-ink/70 px-2.5 py-1 text-header-ink hover:bg-white/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-header-ink pointer-coarse:min-h-11">Log out</button>
@@ -46,6 +47,13 @@
     </header>
 
     <main id="main" tabindex="-1" class="focus:outline-none mx-auto w-full max-w-page flex-1 px-4 py-6 sm:px-6">
+        {{-- While a system admin views BMS as an access group, every page says so and has the way back (#469). --}}
+        @if ($viewingAs !== null)
+            <x-flash warn role="status" class="flex flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
+                <p class="flex-1 basis-72">You're viewing BMS as <strong>{{ $viewingAs }}</strong>. Your own hours, lot and groups stay yours, and anything you save is real.</p>
+                @include('partials.view-as-stop')
+            </x-flash>
+        @endif
         {{-- Every Admin page warns the system admins while they are only one, so that nobody is locked out (LayoutComposer). --}}
         @if ($onlyOneSystemAdmin)
             <x-flash warn role="alert">BMS has only one system admin. Make a second one so that nobody is locked out.</x-flash>

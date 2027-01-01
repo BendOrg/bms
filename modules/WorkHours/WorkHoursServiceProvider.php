@@ -48,7 +48,7 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
             owns: [
                 'Recording hours and withdrawing entries',
                 'Hours owed, periods, exemptions and carry-over',
-                'GM reports, the shortfall list and possible doubles',
+                'The period overview, the shortfall list and possible doubles',
                 'Paper sheets',
                 'Projects, tasks and the job board',
                 'The wh. policy settings',
@@ -167,7 +167,8 @@ class WorkHoursServiceProvider extends ModuleServiceProvider
             new MenuItem(self::KEY, 'Job board', 'wh.board.index', 'use-board', pattern: 'wh.board.*', order: 14),
             new MenuItem(self::KEY, 'Hours periods', 'wh.periods.current', 'view-wh-periods', pattern: 'wh.periods.*', order: 20),
             new MenuItem(self::KEY, 'Billing', 'wh.billing.current', 'view-wh-billing', pattern: 'wh.periods.billing', order: 25),
-            new MenuItem(self::KEY, 'GM reports', 'wh.reports.current', 'view-wh-reports', pattern: 'wh.periods.summary', order: 30),
+            // Every resident may hold this one: it names nobody (#468).
+            new MenuItem(self::KEY, 'Period overview', 'wh.reports.current', 'view-wh-reports', pattern: 'wh.periods.summary', order: 16),
             new MenuItem(self::KEY, 'Exemptions', 'wh.exemptions.index', 'view-exemptions', pattern: 'wh.exemptions.*', order: 40),
             new MenuItem(self::KEY, 'Paper sheets', 'wh.paper.index', 'manage-paper-sheets', pattern: 'wh.paper.*', order: 50),
         );

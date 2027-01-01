@@ -8,6 +8,8 @@ Bend's own rules (hours owed, rates, keeping periods) are not recorded here. The
 
 | Date | Decision | Where |
 | --- | --- | --- |
+| 2027-01-02 | The GM summary is called *Period overview* and has its own entry in the Work hours menu, for every resident. The staff's page of a period is *Hours periods*, and no longer links to it. | #468 |
+| 2027-01-02 | A system admin can view BMS as a member of one access group and switch back. It only takes rights away, changes no log-in or membership, shows on every page, ends at log-out, and both steps are in the audit trail. What is saved meanwhile is real, under their own name. | #469 |
 | 2027-01-02 | Invoices for work hours are written from *Work hours billing*: each payer once, with all their lots and one total, and below them what an organisation may invoice Bend for hours worked. It has its own permission, for the Finance Team and the Admin Team. An amount in the alternative currency shows `*` instead of `$` wherever a bill is shown, and is never added to dollars. | #467 |
 | 2027-01-02 | Every resident can open the work-hours report for the general meeting: it shows totals by group and names nobody. Seeing every household's hours on the lot pages is a permission of its own, for the officers. | #466 |
 | 2027-01-02 | Record time takes several lines for one task, saved together or not at all. Who did the work and whom the hours count for sit behind "Change assignment" on each line. Tasks have no scope field any more. | #466 |

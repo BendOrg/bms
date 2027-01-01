@@ -42,7 +42,7 @@ class ContactLoginController extends Controller
     {
         $contact = Contact::query()->findOrFail($contact);
         $actor = $request->user();
-        abort_unless($actor->isSystemAdmin(), 403, 'Only a system admin can change a log-in.');
+        abort_unless($actor->actsAsSystemAdmin(), 403, 'Only a system admin can change a log-in.');
         abort_if($contact->is($actor), 403, 'You cannot change your own log-in.');
         // A withdrawn contact never holds a log-in.
         abort_if($contact->withdrawn_at !== null, 422, 'A withdrawn contact cannot be given a log-in.');
@@ -140,7 +140,7 @@ class ContactLoginController extends Controller
     {
         $contact = Contact::query()->findOrFail($contact);
         $actor = $request->user();
-        abort_unless($actor->isSystemAdmin(), 403, 'Only a system admin can reset a two-step log-in.');
+        abort_unless($actor->actsAsSystemAdmin(), 403, 'Only a system admin can reset a two-step log-in.');
         abort_if($contact->is($actor), 403, 'You cannot reset your own two-step log-in.');
 
         $validator = WithdrawRequest::reasonValidator($request->all(), 'Give a reason for resetting this two-step log-in.');
@@ -160,7 +160,7 @@ class ContactLoginController extends Controller
     public function switchOff(Request $request, int $contact): View|RedirectResponse
     {
         $contact = Contact::query()->findOrFail($contact);
-        abort_unless($request->user()->isSystemAdmin(), 403, 'Only a system admin can switch a log-in off.');
+        abort_unless($request->user()->actsAsSystemAdmin(), 403, 'Only a system admin can switch a log-in off.');
         abort_if($contact->is($request->user()), 403, 'You cannot switch off your own log-in.');
         abort_unless($contact->hasLogin(), 422, 'This contact has no log-in to switch off.');
 
@@ -198,7 +198,7 @@ class ContactLoginController extends Controller
     public function switchOn(Request $request, int $contact): View|RedirectResponse
     {
         $contact = Contact::query()->findOrFail($contact);
-        abort_unless($request->user()->isSystemAdmin(), 403, 'Only a system admin can switch a log-in on.');
+        abort_unless($request->user()->actsAsSystemAdmin(), 403, 'Only a system admin can switch a log-in on.');
         abort_if($contact->withdrawn_at !== null, 422, 'A withdrawn log-in cannot be switched on.');
         abort_unless($contact->hasLogin(), 422, 'This contact has no log-in to switch on.');
 

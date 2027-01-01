@@ -23,7 +23,7 @@ class LoginPanelComposer
     {
         $contact = $view->getData()['contact'];
         $viewer = $this->request->user();
-        $isAdmin = $viewer instanceof Contact && $viewer->isSystemAdmin();
+        $isAdmin = $viewer instanceof Contact && $viewer->actsAsSystemAdmin();
         $isSelf = $viewer instanceof Contact && $contact->is($viewer);
         // The groups to choose for a new log-in: only on the form a system admin sees for someone without one.
         $offersLogin = $isAdmin && ! $isSelf && ! $contact->isOrganisation() && ! $contact->hasLogin();

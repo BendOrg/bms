@@ -29,7 +29,7 @@ function pomButton(string $html, string $href): bool
 it('shows the period\'s pages as buttons with their counts', function () {
     $html = $this->actingAs(Contact::factory()->inGroup('finance-team')->create())->get('/work-hours/periods/2027-01-01')->assertOk()->getContent();
 
-    foreach (['shortfall', 'tasks', 'doubles', 'summary'] as $page) {
+    foreach (['shortfall', 'tasks', 'doubles'] as $page) {
         expect(pomButton($html, '/work-hours/periods/2027-01-01/'.$page))->toBeTrue($page);
     }
     expect(pomBadge($html, 'muted', '0'))->toBeTrue()->and(pomBadge($html, 'warn', '0'))->toBeFalse();
@@ -47,15 +47,17 @@ it('shows the possible doubles badge as a warning when one waits', function () {
     expect(pomBadge($html, 'warn', '1'))->toBeTrue();
 });
 
-it('hides the report buttons from those without view-wh-reports', function () {
+it('shows the period overview in the menu, not as a button, to those who hold view-wh-reports', function () {
     $bookkeeper = Contact::factory()->inGroup('bookkeepers')->create();
+    $this->actingAs($bookkeeper)->get('/work-hours/periods/2027-01-01')->assertSee('href="/work-hours/reports"', false)->assertDontSee('GM summary');
     $this->actingAs(Contact::factory()->systemAdmin()->create())
         ->post('/access-groups/bookkeepers/untick', ['ability' => 'view-wh-reports', 'reason' => 'Made-up: test'])->assertSessionHasNoErrors();
     $html = $this->actingAs($bookkeeper)->get('/work-hours/periods/2027-01-01')->assertOk()->getContent();
 
     expect(pomButton($html, '/work-hours/periods/2027-01-01/tasks'))->toBeTrue()
         ->and(pomButton($html, '/work-hours/periods/2027-01-01/doubles'))->toBeTrue()
-        ->and(pomButton($html, '/work-hours/periods/2027-01-01/summary'))->toBeFalse();
+        ->and(pomButton($html, '/work-hours/periods/2027-01-01/summary'))->toBeFalse()
+        ->and($html)->not->toContain('href="/work-hours/reports"');
 });
 
 it('chooses the period with the picker and has no previous or next links', function () {

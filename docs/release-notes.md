@@ -2,6 +2,10 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## Period overview for every resident, and viewing BMS as an access group (#468, #469)
+
+The *GM summary* is now *Period overview*, in the Work hours menu. Residents see it once "See the period overview" is ticked for them, as the section on #466 says. System admins have a new button *View as* beside their name. Nothing else needs doing by hand.
+
 ## Work hours billing, one total per payer (#467)
 
 1. On a site that already exists, a system admin ticks "See work hours billing" for the Finance Team and the Admin Team on the *Access groups* page. A new site has it from the start.
@@ -11,8 +15,8 @@ One-off steps that belonged to a particular release, newest first, and the histo
 
 On a site that already exists, a system admin ticks two permissions on the *Access groups* page. A new site has them from the start.
 
-1. "See GM reports" for the Residents and the Convenors. It names nobody, and needs no two-step log-in.
-2. "See every household's hours" for the Finance Team, the Bookkeepers, the Admin Team and the Auditors. Until then a lot's page shows them only their own household's hours. This used to come with "See GM reports".
+1. "See the period overview" for the Residents and the Convenors. It names nobody, and needs no two-step log-in.
+2. "See every household's hours" for the Finance Team, the Bookkeepers, the Admin Team and the Auditors. Until then a lot's page shows them only their own household's hours. This used to come with "See GM reports", the old name of the permission above.
 
 Tasks can no longer be given a scope. Scopes written before the release stay, and *Task lists* still shows them.
 

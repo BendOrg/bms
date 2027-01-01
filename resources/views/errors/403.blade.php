@@ -7,5 +7,10 @@
     @if ($exception->getMessage() !== '' && $exception->getMessage() !== 'This action is unauthorized.')
         <p>{{ $exception->getMessage() }}</p>
     @endif
-    <p>Your log-in does not give you this page. If you think it should, ask whoever looks after the access groups.</p>
+    @if (($viewingAs ?? null) !== null)
+        <p>You're viewing BMS as <strong>{{ $viewingAs }}</strong>, and that group cannot open this page.</p>
+        @include('partials.view-as-stop')
+    @else
+        <p>Your log-in does not give you this page. If you think it should, ask whoever looks after the access groups.</p>
+    @endif
 @endsection

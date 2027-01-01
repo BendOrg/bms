@@ -6,7 +6,7 @@
         <div class="print:hidden"><x-workhours::period-picker :periods="$periods" :period="$period" to="households" /></div>
     </div>
     <div class="mb-4 flex flex-wrap items-center gap-2 print:hidden">
-        <x-back-link href="{{ route('wh.periods.show', $period->key(), false) }}">Period overview</x-back-link>
+        <x-back-link href="{{ route('wh.periods.show', $period->key(), false) }}">Hours periods</x-back-link>
         <x-print-button class="ml-auto" />
     </div>
     <x-help class="mb-4 max-w-3xl">Open a household to see its tasks, or a person to see their entries. Hours are listed under the household the person lived in on the day they worked. This page names people, so only a few may open it.</x-help>
