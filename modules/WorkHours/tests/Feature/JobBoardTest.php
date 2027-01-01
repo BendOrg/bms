@@ -130,8 +130,8 @@ it('takes a job off the open list and shows it under My jobs; giving it back ope
     $job = jbTaken($taker, $this->group);
 
     expect($job->state)->toBe(JobState::Taken)->and($job->taken_by_contact_id)->toBe($person->id)->and($job->taken_at)->not->toBeNull();
-    $this->actingAs($taker)->get('/work-hours/board')->assertOk()->assertDontSee('Made-up gutter clearing');
-    $this->actingAs($taker)->get('/work-hours/board/mine')->assertOk()->assertSee('Made-up gutter clearing');
+    $this->actingAs($taker)->get('/work-hours/board')->assertOk()->assertDontSee("/work-hours/board/{$job->id}/take", false);
+    $this->actingAs($taker)->get('/work-hours/board')->assertOk()->assertSeeInOrder(['My jobs', 'Made-up gutter clearing', 'Open jobs']);
 
     [$other] = jbResident();
     $this->actingAs($other)->post("/work-hours/board/{$job->id}/take")->assertSessionHasErrors('job');
@@ -170,7 +170,7 @@ it('marks a claim over its estimate on the taker\'s jobs', function () {
     $job = jbClaimed($taker, $this->group, '2.25');
 
     expect($job->overEstimate())->toBeTrue();
-    $this->actingAs($taker)->get('/work-hours/board/mine')->assertSee('Over estimate')->assertSee('(more hours claimed than estimated)');
+    $this->actingAs($taker)->get('/work-hours/board')->assertSee('Over estimate')->assertSee('(more hours claimed than estimated)');
 });
 
 it('does not mark a claim at or under its estimate, or a job with no estimate', function () {
@@ -179,7 +179,7 @@ it('does not mark a claim at or under its estimate, or a job with no estimate', 
     $job = jbClaimed($taker, $this->group, '2');
 
     expect($job->overEstimate())->toBeFalse();
-    $this->actingAs($taker)->get('/work-hours/board/mine')->assertDontSee('Over estimate');
+    $this->actingAs($taker)->get('/work-hours/board')->assertDontSee('Over estimate');
 
     $job->est_hours = null;
     expect($job->overEstimate())->toBeFalse();
@@ -240,12 +240,12 @@ it('lets the claimer take a claim back: the hours and the photo go, and the job 
     $entry = Entry::query()->sole();
     $url = '/work-hours/entries/'.$entry->id.'/withdraw';
 
-    $this->actingAs($taker)->get('/work-hours/board/mine')->assertOk()->assertSee('data-dialog-open="take-back-'.$entry->id.'"', false);
+    $this->actingAs($taker)->get('/work-hours/board')->assertOk()->assertSee('data-dialog-open="take-back-'.$entry->id.'"', false);
     $this->actingAs($other)->post($url, ['reason' => 'Not mine'])->assertForbidden();
     $this->actingAs(jbConvenor($this->group))->post($url, ['reason' => 'Not mine'])->assertForbidden();
     $this->actingAs($taker)->post($url, ['reason' => ''])->assertSessionHasErrors('reason');
-    $this->post($url, ['reason' => 'The back gutter is still full', 'back' => '/work-hours/board/mine'])
-        ->assertRedirect('/work-hours/board/mine')->assertSessionHas('status', 'The hours are withdrawn, and the job is back with the person who took it.');
+    $this->post($url, ['reason' => 'The back gutter is still full', 'back' => '/work-hours/board'])
+        ->assertRedirect('/work-hours/board')->assertSessionHas('status', 'The hours are withdrawn, and the job is back with the person who took it.');
 
     $job->refresh();
     expect($entry->refresh()->withdrawal_reason)->toBe('The back gutter is still full')
@@ -255,7 +255,7 @@ it('lets the claimer take a claim back: the hours and the photo go, and the job 
         ->and($job->claim_photo_path)->toBeNull()
         ->and(Storage::disk('local')->exists($path))->toBeFalse();
     $this->get('/work-hours')->assertSee('0 of 20');
-    $this->get('/work-hours/board/mine')->assertSee('The claim was taken back: The back gutter is still full')->assertSee('data-dialog-open="claim-job-'.$job->id.'"', false);
+    $this->get('/work-hours/board')->assertSee('The claim was taken back: The back gutter is still full')->assertSee('data-dialog-open="claim-job-'.$job->id.'"', false);
 
     // Claimed again with the right hours, or given back.
     $this->post("/work-hours/board/{$job->id}/claim", ['work_date' => '2027-01-19', 'hours' => '1'])->assertSessionHasNoErrors();
@@ -270,7 +270,7 @@ it('lets only an officer take a claim back once its date can no longer be record
     $url = '/work-hours/entries/'.$entry->id.'/withdraw';
     $this->travelTo(CarbonImmutable::parse('2027-09-20 10:00'));
 
-    $this->actingAs($taker)->get('/work-hours/board/mine')->assertOk()->assertDontSee('data-dialog-open="take-back-', false);
+    $this->actingAs($taker)->get('/work-hours/board')->assertOk()->assertDontSee('data-dialog-open="take-back-', false);
     $this->post($url, ['reason' => 'Too late'])->assertForbidden();
     $treasurer = Contact::factory()->inGroup('finance-team')->create();
     $this->actingAs($treasurer)->post($url, ['reason' => 'Made-up correction'])->assertSessionHasNoErrors();
@@ -282,7 +282,7 @@ it('treats a job claimed while the group still checked them as done (#462)', fun
     $job = jbClaimed($taker, $this->group);
     $job->forceFill(['state' => JobState::Claimed])->save();
 
-    $this->actingAs($taker)->get('/work-hours/board/mine')->assertOk()->assertSee('Done')->assertDontSee('waiting to be checked');
+    $this->actingAs($taker)->get('/work-hours/board')->assertOk()->assertSee('Done')->assertDontSee('waiting to be checked');
     expect($job->isDone())->toBeTrue();
     $this->post('/work-hours/entries/'.Entry::query()->sole()->id.'/withdraw', ['reason' => 'Wrong day'])->assertSessionHasNoErrors();
     expect($job->refresh()->state)->toBe(JobState::Taken);
@@ -346,7 +346,7 @@ it('clears the note on a claim taken back when the job is given back and taken a
     $this->actingAs($next)->post("/work-hours/board/{$job->id}/take")->assertSessionHasNoErrors();
 
     expect($job->refresh()->check_note)->toBeNull()->and($job->checked_by)->toBeNull();
-    $this->actingAs($next)->get('/work-hours/board/mine')->assertDontSee('Made-up note for the first taker');
+    $this->actingAs($next)->get('/work-hours/board')->assertDontSee('Made-up note for the first taker');
 });
 
 it('refuses new jobs under a withdrawn group', function () {
@@ -395,7 +395,7 @@ it('lets a convenor withdraw a taken job, which leaves My jobs and takes no clai
     $this->actingAs($convenor)->post("/work-hours/board/{$job->id}/withdraw", ['reason' => 'Made-up: no longer needed'])->assertSessionHasNoErrors();
 
     expect($job->refresh()->state)->toBe(JobState::Withdrawn)->and($job->task->withdrawn_at)->not->toBeNull();
-    $this->actingAs($taker)->get('/work-hours/board/mine')->assertDontSee('Made-up gutter clearing');
+    $this->actingAs($taker)->get('/work-hours/board')->assertDontSee('Made-up gutter clearing');
     $this->actingAs($taker)->post("/work-hours/board/{$job->id}/claim", ['work_date' => '2027-01-18', 'hours' => '2'])->assertSessionHasErrors('job');
     expect(Entry::query()->count())->toBe(0);
 });
@@ -418,7 +418,7 @@ it('leaves a job under a completed project off the board and the nudge, and refu
     $dead = jbPost($poster, $this->group, ['where' => 'project:'.$project->id, 'what' => 'Made-up dead job', 'est_hours' => '5']);
     $project->completed_at = now();
     $project->save();
-    $this->get('/work-hours/board/mine'); // uses up the posting's flash message
+    $this->get('/work-hours/board'); // uses up the posting's flash message
 
     $this->actingAs($neighbour)->get('/work-hours/board')->assertSee('Made-up live job')->assertDontSee('Made-up dead job');
     $this->actingAs($neighbour)->get('/work-hours')->assertSee('1 job open, about 2 hours');
@@ -433,7 +433,7 @@ it('shows on the claim form how many hours are left for today', function () {
     $job = jbTaken($taker, $this->group);
     Entry::factory()->create(['worker_contact_id' => $person->id, 'credit_contact_id' => $person->id, 'work_date' => '2027-01-20', 'hours' => 5]);
 
-    $this->actingAs($taker)->get('/work-hours/board/mine')
+    $this->actingAs($taker)->get('/work-hours/board')
         ->assertSee('value="2027-01-20"', false)
         ->assertSee('At most 16 hours can be claimed for one day, and 11 are left for 20 January 2027. For a longer job, ask the group to split it into smaller jobs.');
 });
@@ -463,7 +463,7 @@ it('asks the board\'s reasons and the claim in pop-ups behind buttons, and reope
     expect($html)->toContain("data-dialog-open=\"withdraw-job-{$open->id}\"")
         ->and(Str::before($html, "<dialog id=\"withdraw-job-{$open->id}\""))->not->toContain('name="reason"')
         ->and(Str::between($html, "<dialog id=\"withdraw-job-{$open->id}\"", '</dialog>'))->toContain('name="reason"');
-    $html = $this->actingAs($taker)->get('/work-hours/board/mine')->assertOk()->getContent();
+    $html = $this->actingAs($taker)->get('/work-hours/board')->assertOk()->getContent();
     expect($html)->toContain("data-dialog-open=\"claim-job-{$taken->id}\"")
         ->and(Str::before($html, "<dialog id=\"claim-job-{$taken->id}\""))->not->toContain('name="work_date"')
         ->and(Str::between($html, "<dialog id=\"claim-job-{$taken->id}\"", '</dialog>'))->toContain('name="work_date"');
@@ -471,9 +471,9 @@ it('asks the board\'s reasons and the claim in pop-ups behind buttons, and reope
     $this->followingRedirects()->from('/work-hours/board')->actingAs($poster)->post("/work-hours/board/{$open->id}/withdraw", ['reason' => ' ', 'dialog' => "withdraw-job-{$open->id}"])
         ->assertOk()->assertSee("<dialog id=\"withdraw-job-{$open->id}\" data-open-on-load", false);
     $claim = $claimed->claim_entry_id;
-    $this->followingRedirects()->from('/work-hours/board/mine')->actingAs($taker)->post("/work-hours/entries/{$claim}/withdraw", ['reason' => '', 'dialog' => "take-back-{$claim}"])
+    $this->followingRedirects()->from('/work-hours/board')->actingAs($taker)->post("/work-hours/entries/{$claim}/withdraw", ['reason' => '', 'dialog' => "take-back-{$claim}"])
         ->assertOk()->assertSee("<dialog id=\"take-back-{$claim}\" data-open-on-load", false);
-    $this->followingRedirects()->from('/work-hours/board/mine')->actingAs($taker)->post("/work-hours/board/{$taken->id}/claim", ['work_date' => '2027-01-18', 'hours' => '', 'dialog' => "claim-job-{$taken->id}"])
+    $this->followingRedirects()->from('/work-hours/board')->actingAs($taker)->post("/work-hours/board/{$taken->id}/claim", ['work_date' => '2027-01-18', 'hours' => '', 'dialog' => "claim-job-{$taken->id}"])
         ->assertOk()->assertSee("<dialog id=\"claim-job-{$taken->id}\" data-open-on-load", false);
 });
 
@@ -496,10 +496,30 @@ it('shows a claim photo as a thumbnail that opens in a pop-up, and a file no bro
     $job->forceFill(['claim_photo_path' => 'board/made-up.jpg'])->save();
     $src = '/work-hours/files/board-photo/'.$job->id;
 
-    $html = $this->actingAs($taker)->get('/work-hours/board/mine')->assertOk()->getContent();
+    $html = $this->actingAs($taker)->get('/work-hours/board')->assertOk()->getContent();
     expect($html)->toContain('data-dialog-open="job-photo-'.$job->id.'"')
         ->and(substr_count($html, '<img src="'.$src.'"'))->toBe(2);
 
     $job->forceFill(['claim_photo_path' => 'board/made-up.HEIC'])->save();
-    $this->actingAs($taker)->get('/work-hours/board/mine')->assertDontSee('<img src="'.$src.'"', false)->assertSee('Open the photo');
+    $this->actingAs($taker)->get('/work-hours/board')->assertDontSee('<img src="'.$src.'"', false)->assertSee('Open the photo');
+});
+
+it('lists the jobs one took at the top of the board, the done ones in a fold, above the open ones (#473)', function () {
+    $me = GroupsFixture::resident();
+    $make = function (string $name, array $more = []): BoardJob {
+        return BoardJob::factory()->create($more + ['task_id' => Task::factory()->create(['is_board' => true, 'name' => $name])->id]);
+    };
+    $taken = $make('Made-up fence repair', ['state' => JobState::Taken, 'taken_by_contact_id' => $me->id]);
+    $make('Made-up gate painting', ['state' => JobState::Done, 'taken_by_contact_id' => $me->id]);
+    $make('Made-up job of another', ['state' => JobState::Taken, 'taken_by_contact_id' => GroupsFixture::resident()->id]);
+    $make('Made-up open job');
+
+    $this->actingAs($me)->get('/work-hours/board')->assertOk()
+        ->assertSeeInOrder(['My jobs', 'Made-up fence repair', "claim-job-{$taken->id}", 'Give it back', "Jobs you've done", '1 job', 'Made-up gate painting', 'Open jobs', 'Post a job', 'Made-up open job'])
+        ->assertDontSee('Made-up job of another');
+    $this->get('/work-hours/board/mine')->assertRedirect('/work-hours/board');
+
+    // Someone without a job is told where to find one; who cannot take any sees no such section.
+    $this->actingAs(GroupsFixture::resident())->get('/work-hours/board')->assertSee('Take one from the open jobs below')->assertDontSee("Jobs you've done");
+    $this->actingAs(Contact::factory()->inGroup('auditors')->create())->get('/work-hours/board')->assertOk()->assertDontSee('My jobs');
 });

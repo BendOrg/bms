@@ -4,7 +4,7 @@
 <x-dialog id="take-back-{{ $entry->id }}" title="Take the claim back" trigger="Take the claim back" button>
     <form method="POST" action="{{ route('wh.entries.withdraw', $entry->id, false) }}" class="flex flex-col gap-3">
         @csrf
-        <input type="hidden" name="back" value="{{ route('wh.board.mine', [], false) }}">
+        <input type="hidden" name="back" value="{{ route('wh.board.index', [], false) }}">
         <input type="hidden" name="dialog" value="take-back-{{ $entry->id }}">
         <x-field name="reason" personal-note required maxlength="255" label="Why" full :returned="old('dialog') === 'take-back-'.$entry->id" />
         <x-help>Wrong hours or date, or not finished after all? The hours come off, and the job is yours again to claim.</x-help>

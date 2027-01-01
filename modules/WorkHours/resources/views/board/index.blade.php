@@ -3,8 +3,11 @@
 @section('content')
     <x-page-heading>Job board</x-page-heading>
 
-    <x-help class="mb-4 max-w-3xl">Jobs the groups would like done. Take one, do it, then claim it with the date you finished and the total hours: the hours count at once. <a href="{{ route('wh.board.mine', [], false) }}" class="font-semibold">My jobs</a></x-help>
+    <x-help class="mb-4 max-w-3xl">Jobs the groups would like done. Take one, do it, then claim it with the date you finished and the total hours: the hours count at once.</x-help>
 
+    @includeWhen($canPost || $taken->isNotEmpty() || $done->total() > 0, 'workhours::board._mine')
+
+    <x-section-heading id="open-jobs-heading">Open jobs</x-section-heading>
     @if ($canPost && $groups->isNotEmpty())
         <div class="mb-4 flex flex-wrap gap-2">
             <x-dialog id="post-job" title="Post a job" trigger="Post a job" button>
@@ -35,8 +38,6 @@
             </x-dialog>
         </div>
     @endif
-
-    <x-section-heading id="open-jobs-heading">Open jobs</x-section-heading>
     @if ($open->isEmpty())
         <x-empty>No open jobs right now.</x-empty>
     @else

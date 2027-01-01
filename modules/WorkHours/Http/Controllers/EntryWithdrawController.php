@@ -35,7 +35,7 @@ class EntryWithdrawController extends Controller
 
         // The possible-doubles page, a paper sheet's page and My hours send their own address to come back to; nothing else is followed.
         $back = $request->input('back');
-        $to = is_string($back) && preg_match('#^/work-hours(/periods/\d{4}-\d{2}-\d{2}/doubles|/paper/\d+|/board/mine|\?person=\d+)?\z#', $back) ? $back : route('wh.record', [], false);
+        $to = is_string($back) && preg_match('#^/work-hours(/periods/\d{4}-\d{2}-\d{2}/doubles|/paper/\d+|/board(?:/mine)?|\?person=\d+)?\z#', $back) ? $back : route('wh.record', [], false);
 
         return redirect($to)->with('status', $isClaim
             ? 'The hours are withdrawn, and the job is back with the person who took it.'

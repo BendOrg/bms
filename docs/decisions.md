@@ -8,6 +8,7 @@ Bend's own rules (hours owed, rates, keeping periods) are not recorded here. The
 
 | Date | Decision | Where |
 | --- | --- | --- |
+| 2027-01-02 | The jobs one took are at the top of the *Job board*, the done ones in a fold. *My jobs* is no longer a page; its address leads to the board. | #473 |
 | 2027-01-02 | *Task lists* stars the open tasks one has worked on, and lists them in a panel at the top, the latest first. It goes by the hours one worked oneself. | #472, `modules/WorkHours/Tasks/OwnTasks.php` |
 | 2027-01-02 | Closing and reopening a task or a project is for the group's convenor, for a team also the convenor of its focus group, and for holders of `manage-any-group-tasks` (Finance Team and Admin Team). Members still add tasks, start and rename projects, and run board jobs. This replaces "a group's members still close tasks" of #462, and who may close and reopen in the lines of #452 and #363. | #471, `close-wh-tasks` |
 | 2027-01-02 | Each open task has a button *Record hours*, which opens *Record time* with the task picked. | #470 |
