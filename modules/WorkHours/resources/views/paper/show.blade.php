@@ -27,7 +27,7 @@
             <dt class="font-semibold">Total on the sheet</dt><dd class="tabular-nums">@hours((float) $sheet->hours_on_sheet) hours</dd>
             <dt class="font-semibold">Entered so far</dt><dd class="tabular-nums">@hours($enteredTotal) hours</dd>
             @if ($sheet->scan_path !== null)
-                <dt class="font-semibold">Scan</dt><dd><a href="{{ route('wh.files.show', ['kind' => 'paper-sheet', 'id' => $sheet->id], false) }}" target="_blank" rel="noopener">Open the scan</a></dd>
+                <dt class="font-semibold">Scan</dt><dd><x-photo id="sheet-scan" :src="route('wh.files.show', ['kind' => 'paper-sheet', 'id' => $sheet->id], false)" alt="Scan of sheet {{ $sheet->ref }}" :viewable="! str_ends_with(strtolower($sheet->scan_path), '.heic')" /></dd>
             @endif
             <dt class="font-semibold">Status</dt>
             <dd>

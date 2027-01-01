@@ -230,6 +230,8 @@
             <x-dialog id="styleguide-dialog-button" title="A pop-up opened by a button" button>
                 <form method="dialog"><x-button>Close</x-button></form>
             </x-dialog>
+            <x-photo id="styleguide-photo" alt="A made-up photo" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400'%3E%3Crect width='600' height='400' fill='%23cfe8e6'/%3E%3Ccircle cx='300' cy='200' r='90' fill='%23e8833a'/%3E%3C/svg%3E" />
+            <x-photo id="styleguide-photo-file" alt="A photo no browser can draw" src="#component-dialog" :viewable="false" />
         </div>
     </section>
 
