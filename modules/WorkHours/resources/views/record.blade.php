@@ -9,9 +9,13 @@
     @endif
 
     <x-help class="mb-4 max-w-3xl">Pick the task, then add a line for each day you worked on it. Dates from @dateLong($earliest) to today can be recorded, and at most {{ $maxHours }} hours for one day. You can record on any group's task. If you're not in the group yet, that makes you a member from that day.@if ($projectGroups->isNotEmpty()) Is the project missing? Add it first.@else Is the project missing? <x-link href="{{ route('groups.index', [], false) }}">Join the group</x-link> to add it here.@endif</x-help>
-    @if ($projectGroups->isNotEmpty())
-        <div class="mb-4">@include('workhours::tasks._add-project', ['back' => 'record'])</div>
-    @endif
+    <div class="mb-4 flex flex-wrap items-start gap-2">
+        @if ($projectGroups->isNotEmpty())
+            @include('workhours::tasks._add-project', ['back' => 'record'])
+        @endif
+        {{-- Your own sheet, to fill in by hand (#478). --}}
+        <x-button variant="secondary" size="sm" :href="route('wh.paper.print', [], false).'?person='.$person->id">Print a paper sheet</x-button>
+    </div>
 
     <x-card tone="leaf">
         <form method="POST" action="{{ route('wh.record.store', [], false) }}" data-submit-once enctype="multipart/form-data" class="flex flex-col gap-4">

@@ -24,6 +24,9 @@
             </form>
             <x-print-button />
         </div>
+        @if ($notInPeriod !== null)
+            <x-flash kind="error">{{ $notInPeriod->name }} neither lived at Bend nor owned a lot there in {{ $period->label() }}, so this sheet has no name on it.</x-flash>
+        @endif
     </div>
 
     <div class="rounded-xl border border-gray-200 bg-white p-6 print:border-0 print:p-0">

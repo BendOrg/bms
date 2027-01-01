@@ -344,6 +344,46 @@ it('offers a resident their own sheet or a blank one, and nobody else\'s (#452)'
         ->assertDontSee('<option value="'.$other->id.'"', false);
 });
 
+it('offers whoever enters sheets only the people who can do hours in the chosen period (#478)', function () {
+    WorkHoursRulesFixture::save(['wh.cutoff_days' => '30']);
+    [, $here] = psNeighbour();
+    $lived = function (string $in, ?string $out, string $role = 'tenant'): Contact {
+        $person = Contact::factory()->create();
+        Occupancy::factory()->create(['contact_id' => $person->id, 'role' => $role, 'moved_in' => $in, 'moved_out' => $out]);
+
+        return $person;
+    };
+    $leftLastPeriod = $lived('2020-01-01', '2026-09-01');
+    $leftLongAgo = $lived('2015-01-01', '2018-01-01');
+    $visitor = $lived('2026-01-01', null, 'visitor');
+    $neverHere = Contact::factory()->create();
+    $this->actingAs(psStaff('admin-team'));
+    $offered = function (string $query): array {
+        $html = $this->get('/work-hours/paper/print?'.$query)->assertOk()->getContent();
+        preg_match('/<select name="person".*?<\/select>/s', $html, $select);
+        preg_match_all('/<option value="(\d+)"/', $select[0], $ids);
+
+        return array_map(intval(...), $ids[1]);
+    };
+
+    expect($offered('period=2027-01-01'))->toBe([$here->id])
+        ->and($offered('period=2026-07-01'))->toEqualCanonicalizing([$here->id, $leftLastPeriod->id])
+        ->and($offered('period=2027-07-01'))->toBe([$here->id]);
+
+    // The period moves on without them: the sheet is blank, and says why.
+    $this->get("/work-hours/paper/print?person={$leftLastPeriod->id}&period=2026-07-01")->assertOk()->assertSee('<b>'.e($leftLastPeriod->name).'</b>', false);
+    $this->get("/work-hours/paper/print?person={$leftLastPeriod->id}&period=2027-01-01")->assertOk()
+        ->assertDontSee('<b>'.e($leftLastPeriod->name).'</b>', false)
+        ->assertSee($leftLastPeriod->name.' neither lived at Bend nor owned a lot there in Jan 2027 – Jun 2027');
+});
+
+it('gives a resident a button to their own sheet on Record time (#478)', function () {
+    [$neighbour, $person] = psNeighbour();
+
+    $this->actingAs($neighbour)->get('/work-hours/record')->assertOk()->assertSee('Print a paper sheet')
+        ->assertSee('href="/work-hours/paper/print?person='.$person->id.'"', false);
+});
+
 it('withdraws a wrongly logged sheet with a reason, keeps it listed struck through, and takes no lines on it', function () {
     [, $person] = psNeighbour();
     $bookkeeper = psStaff('bookkeepers');
