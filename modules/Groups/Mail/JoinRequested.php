@@ -26,8 +26,9 @@ class JoinRequested extends Mailable
     {
         return new Content(markdown: 'groups::mail.join-requested', with: [
             'name' => $this->recipientName(),
-            'group' => $this->group->label(),
-            'person' => $this->person->getAttribute('name'),
+            // Not `group` and `person`: the public properties of those names would win (#452).
+            'groupName' => $this->group->label(),
+            'personName' => $this->person->getAttribute('name'),
             'url' => url(route('groups.show', $this->group->id, false)),
         ]);
     }
