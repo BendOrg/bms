@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
+use Modules\Core\Support\BendDate;
 use Modules\Groups\Api\Groups;
 use Modules\Groups\Members\Dates;
 use Modules\Groups\Members\Memberships;
@@ -65,9 +66,39 @@ class Roles
             $given->represents_contact_id = $representsOrganisation?->id;
             $given->from_date = $from;
             $given->save();
+            if ($representsGroup !== null) {
+                $this->joinRepresented($person, $representsGroup, $by, $from);
+            }
 
             return $given;
         }, 3);
+    }
+
+    /**
+     * A representative belongs to the group they speak for (#456): from the day the role starts, or the day after
+     * they last left the group when that is later. One who is in it already stays as they are, and a waiting
+     * request to join is accepted. Ending the role leaves this membership.
+     */
+    private function joinRepresented(Contact $person, Group $group, Contact $by, string $from): void
+    {
+        $locked = Memberships::lockedGroup($group);
+        $open = GroupMembership::open()->where('contact_id', $person->id)->where('group_id', $locked->id)->lockForUpdate()->first();
+        if ($open !== null && $open->state !== MembershipState::Requested) {
+            return;
+        }
+        $left = GroupMembership::current()->where('contact_id', $person->id)->where('group_id', $locked->id)
+            ->where('state', MembershipState::Current->value)->where('until_date', '>=', $from)->orderByDesc('until_date')->lockForUpdate()->first();
+        if ($left?->until_date !== null) {
+            $from = CarbonImmutable::parse($left->until_date)->addDay()->toDateString();
+            if ($from > BendDate::todayString()) {
+                throw ValidationException::withMessages(['represents' => "They left {$locked->label()} today, so they can join it again from tomorrow. Give the role then."]);
+            }
+        }
+        if ($open !== null) {
+            $this->memberships->accept($open, $by, $from);
+        } else {
+            $this->memberships->add($person, $locked, $by, $from);
+        }
     }
 
     /**

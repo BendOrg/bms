@@ -61,7 +61,7 @@ A role says what a person is called in a group, again from a date and until a da
 
 A representative's role sits on the CC because a representative is a seat on the CC; the role names whom it speaks for. That is how a Built Environment team that reports to the CC directly is recorded: the team gets its own representative, and the tree stays as it is, so the team's hours still add up into the Built Environment Focus Group.
 
-Holding a role in a group needs a current membership of it, so a convenor is always a member of the group they convene, and a representative is a member of the CC. When someone with `manage-group-roles` gives a role to a person who is not a member, BMS adds the membership at the same time, accepted by them. When a membership ends, the person's roles in that group end the same day.
+Holding a role in a group needs a current membership of it, so a convenor is always a member of the group they convene, and a representative is a member of the CC. When someone with `manage-group-roles` gives a role to a person who is not a member, BMS adds the membership at the same time, accepted by them. A representative of a focus group or team also becomes a member of that group, unless they are one already, and stays one when the role ends (#456). When a membership ends, the person's roles in that group end the same day.
 
 A role may have any number of holders, a person may hold any number of roles, and nothing is counted. The CC's page shows an officer seat with nobody in it as empty, because the Act requires all three. The three officer seats are a fixed list in the code, since they come from the Act and not from a policy (builder's call; rule 1 is about values such as hours and rates, and these are names).
 
