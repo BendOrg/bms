@@ -30,7 +30,7 @@ function seOfficer(): Contact
 }
 
 it("lets an officer move a stay's expected end, audited, so it keeps counting", function () {
-    $this->actingAs(seOfficer())->get("/register/lots/{$this->lot->id}")->assertOk()->assertSee('Change the expected end');
+    $this->actingAs(seOfficer())->followingRedirects()->get("/register/lots/{$this->lot->id}")->assertOk()->assertSee('Change the expected end');
 
     $this->post("/register/occupancies/{$this->stay->id}/expected-until", ['expected_until' => '2027-03-15'])
         ->assertRedirect("/register/lots/{$this->lot->id}")->assertSessionHasNoErrors();
@@ -72,7 +72,7 @@ it('changes only the expected end of a stay that has not ended', function () {
 it("lets the lot's owner move the expected end from today on, logged for the Admin Team", function () {
     $owner = Contact::factory()->inGroup('residents')->create(['details_confirmed_at' => now()]);
     LotOwner::factory()->create(['lot_id' => $this->lot->id, 'contact_id' => $owner->id, 'owned_from' => '2020-01-01']);
-    $this->actingAs($owner)->get("/register/lots/{$this->lot->id}")->assertOk()->assertSee('Change the expected end');
+    $this->actingAs($owner)->followingRedirects()->get("/register/lots/{$this->lot->id}")->assertOk()->assertSee('Change the expected end');
     $url = "/my-lots/{$this->lot->id}/stays/{$this->stay->id}/expected-until";
 
     $this->post($url, ['expected_until' => '2027-01-19'])

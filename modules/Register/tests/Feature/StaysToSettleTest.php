@@ -57,7 +57,7 @@ it('asks the owner by email and on the home page, and the owner confirms the sta
     Mail::assertQueued(StayRecorded::class, fn (StayRecorded $mail) => $mail->hasTo($this->owner->email));
 
     $this->actingAs($this->owner)->get('/')->assertOk()->assertSee('Vera Visitor recorded a stay at your Lot 7. Is it right?');
-    $this->get("/register/lots/{$this->lot->id}")->assertOk()->assertSee('Confirm the stay')->assertSee('to confirm');
+    $this->followingRedirects()->get("/register/lots/{$this->lot->id}")->assertOk()->assertSee('Confirm the stay')->assertSee('to confirm');
     $this->post("/my-lots/{$this->lot->id}/stays/{$stay->id}/confirm")
         ->assertRedirect("/register/lots/{$this->lot->id}")->assertSessionHas('status', 'The stay of Vera Visitor is confirmed.');
 
@@ -65,7 +65,7 @@ it('asks the owner by email and on the home page, and the owner confirms the sta
         ->and(OwnerChange::query()->unchecked()->count())->toBe(0)
         ->and(OwnerChange::query()->where('kind', 'declared_stay')->sole()->checked_by)->toBe($this->owner->id);
     $this->get('/')->assertDontSee('Is it right?');
-    $this->get("/register/lots/{$this->lot->id}")->assertDontSee('Confirm the stay');
+    $this->followingRedirects()->get("/register/lots/{$this->lot->id}")->assertDontSee('Confirm the stay');
     $this->post("/my-lots/{$this->lot->id}/stays/{$stay->id}/confirm")->assertNotFound();
 });
 
@@ -127,7 +127,7 @@ it('reminds the owner once after the expected end, and again only when a longer 
     Mail::assertQueued(StayPastEnd::class, 1);
     Mail::assertQueued(StayPastEnd::class, fn (StayPastEnd $mail) => $mail->hasTo($this->owner->email));
     $this->actingAs($this->owner)->get('/')->assertOk()->assertSee('Has Vera Visitor left your Lot 7?');
-    $this->get("/register/lots/{$this->lot->id}")->assertOk()->assertSee('was to end');
+    $this->followingRedirects()->get("/register/lots/{$this->lot->id}")->assertOk()->assertSee('was to end');
 
     $this->post("/my-lots/{$this->lot->id}/stays/{$stay->id}/expected-until", ['expected_until' => '2027-02-10'])->assertSessionHasNoErrors();
     $this->get('/')->assertDontSee('Has Vera Visitor left');

@@ -208,14 +208,14 @@ it('does not count a link whose carer is withdrawn as looking after someone', fu
     $secretary = editSelf('admin-team');
 
     expect(WelcomeFirst::mustWelcome($child->id))->toBeFalse();
-    $this->actingAs($secretary)->get("/register/lots/{$lot->id}")->assertOk()->assertViewHas('lookedAfter', fn ($ids) => in_array($child->id, $ids, true));
+    $this->actingAs($secretary)->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()->assertViewHas('lookedAfter', fn ($ids) => in_array($child->id, $ids, true));
     $before = $this->get('/register')->viewData('tiles')['unconfirmed'];
 
     $carer->withdraw('Added twice');
 
     expect(WelcomeFirst::mustWelcome($child->id))->toBeTrue()
         ->and($child->carers())->toBeEmpty();
-    $this->get("/register/lots/{$lot->id}")->assertViewHas('lookedAfter', fn ($ids) => ! in_array($child->id, $ids, true));
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertViewHas('lookedAfter', fn ($ids) => ! in_array($child->id, $ids, true));
     expect($this->get('/register')->viewData('tiles')['unconfirmed'])->toBe($before + 1);
 });
 

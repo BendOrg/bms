@@ -33,7 +33,7 @@ it('offers the agency list and New agency in the household pop-up', function () 
     adListed('Bellingen Realty', ['first_name' => 'Jo', 'last_name' => 'Smith']);
     adListed('Apple Agents');
 
-    $this->get("/register/lots/{$this->lot->id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$this->lot->id}")->assertOk()
         ->assertSee('<dialog', false)
         ->assertSee('Add a managing agent')->assertSee('Add an agent')
         ->assertSee('>Bellingen Realty (Jo Smith)</option>', false)
@@ -74,7 +74,7 @@ it('shows Edit details to an owner only for an agency only their lot uses', func
 
     $this->actingAs($this->owner);
     $lots = "/my-lots/{$this->lot->id}";
-    $this->get("/register/lots/{$this->lot->id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$this->lot->id}")->assertOk()
         ->assertSee("{$lots}/households/{$this->household->id}/managing-agent", false)
         ->assertSee("{$lots}/lot-owners/{$this->ownership->id}/agent", false)
         ->assertSee('Change the managing agent')->assertSee('Change the agent')
@@ -89,7 +89,7 @@ it('gives an officer Edit details for every current agency, back to the lot', fu
     $this->ownership->save();
     $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
 
-    $this->get("/register/lots/{$this->lot->id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$this->lot->id}")->assertOk()
         ->assertSee("/register/agencies/{$agency->id}", false)
         ->assertSee('name="lot" value="'.$this->lot->id.'"', false)
         ->assertDontSee('Other lots or owners use this agency.');
@@ -105,7 +105,7 @@ it('offers no Edit details for an agency off the list, and names it above the po
 
     foreach ([Contact::factory()->inGroup('admin-team')->create(), $this->owner] as $user) {
         $this->actingAs($user);
-        $page = $this->get("/register/lots/{$this->lot->id}")->assertOk()
+        $page = $this->followingRedirects()->get("/register/lots/{$this->lot->id}")->assertOk()
             ->assertSeeTextInOrder(['Agent', 'Gone Realty', 'Managing agent', 'Gone Realty'])
             ->assertDontSee("/agencies/{$gone->id}", false)
             ->assertDontSee('Other lots or owners use this agency.')
@@ -118,7 +118,7 @@ it('offers no Edit details for an agency off the list, and names it above the po
     $this->ownership->save();
     app(Moves::class)->recordHouseholdAgent($this->household, null, '2027-02-01');
     $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
-    $this->get("/register/lots/{$this->lot->id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$this->lot->id}")->assertOk()
         ->assertDontSee('Now: Gone Realty')->assertDontSee('value="unlisted"', false);
 });
 
@@ -183,12 +183,12 @@ it('links the agent lines to the agency for those who may see it', function () {
     $link = '<a href="/contacts/'.$agency->id.'"';
 
     $this->actingAs(Contact::factory()->inGroup('admin-team')->create());
-    $page = $this->get("/register/lots/{$this->lot->id}")->assertOk()->getContent();
+    $page = $this->followingRedirects()->get("/register/lots/{$this->lot->id}")->assertOk()->getContent();
     expect(substr_count($page, $link))->toBe(2);
 
     // An owner who may not open the agency's contact page sees the same line as plain text.
     $this->actingAs($this->owner);
-    $this->get("/register/lots/{$this->lot->id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$this->lot->id}")->assertOk()
         ->assertSeeTextInOrder(['Agent', 'Linked Realty, 2 Hyde St'])
         ->assertDontSee($link, false);
 });

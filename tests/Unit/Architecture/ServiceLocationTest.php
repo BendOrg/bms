@@ -18,7 +18,7 @@ use Tests\Support\SourceScan;
  * for each migration that brings a setting into the existing versions with AddSettingToVersions: a migration
  * has no constructor to take it in (#180, #202).
  */
-const APP_CALLS = 68;
+const APP_CALLS = 67;
 
 it('does not add app() calls to the production code', function () {
     $files = array_values(array_filter(

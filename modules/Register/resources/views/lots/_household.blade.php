@@ -131,7 +131,7 @@
     @endcan
 </dl>
 
-<x-heading level="3" size="caps" colour="muted" class="mt-4 mb-2">People</x-heading>
+<x-heading :level="$level + 1" size="caps" colour="muted" class="mt-4 mb-2">People</x-heading>
 <div class="flex flex-col gap-2">
     @forelse ($card->occupancies as $occupancy)
         @include('register::lots._resident', ['occupancy' => $occupancy])

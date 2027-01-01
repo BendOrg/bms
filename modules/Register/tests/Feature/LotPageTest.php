@@ -29,8 +29,8 @@ it('turns a neighbour away from a lot that is not theirs (403) and shows them th
     $person = $user;
     Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $household->id]);
 
-    $this->get("/register/lots/{$mine->id}")->assertOk();
-    $this->get("/register/lots/{$theirs->id}")->assertForbidden();
+    $this->followingRedirects()->get("/register/lots/{$mine->id}")->assertOk();
+    $this->followingRedirects()->get("/register/lots/{$theirs->id}")->assertForbidden();
     $this->get("/register/lots/{$theirs->id}/edit")->assertForbidden();
     $this->get('/register/lots/create')->assertForbidden();
 });
@@ -42,7 +42,7 @@ it('shows a neighbour the lot but no edit buttons', function () {
     $person = $user;
     Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $household->id]);
 
-    $this->get("/register/lots/{$lot->id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()
         ->assertDontSee('Someone is moving in')->assertDontSee('Moving out')->assertDontSee('Change the owner');
 });
 
@@ -54,7 +54,7 @@ it('shows owners over time, with an organisation and the person we write to', fu
     $org = Contact::factory()->organisation('Made-up Housing Co')->create(['first_name' => 'Contact', 'last_name' => 'Person']);
     LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $org->id, 'owned_from' => '2021-07-01']);
 
-    $this->get("/register/lots/{$lot->id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()
         ->assertSee('Lot L11')->assertSee('154.00')
         ->assertSee('Made-up Housing Co (Contact Person)')
         ->assertSee('Old Owner')->assertSee('1 Mar 2009')->assertSee('1 Jul 2021');
@@ -69,7 +69,7 @@ it('greys past residents and offers moving out only for current ones', function 
     $current = Occupancy::factory()->create(['contact_id' => $now->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2021-06-10']);
     $gone = Occupancy::factory()->create(['contact_id' => $past->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2015-01-01', 'moved_out' => '2020-02-02']);
 
-    $this->get("/register/lots/{$lot->id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()
         ->assertSee('Current Resident')->assertSee('10 Jun 2021')->assertSee('living here')
         ->assertSee('Former Resident')->assertSee('2 Feb 2020')
         ->assertSee('Someone is moving in')
@@ -84,7 +84,7 @@ it('shows a withdrawn household, owner or resident nowhere', function () {
     $household = Household::factory()->create(['lot_id' => $lot->id, 'label' => 'Wrongly entered']);
     $household->withdraw('Entered by mistake');
 
-    $this->get("/register/lots/{$lot->id}")->assertOk()->assertDontSee('Wrongly entered');
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()->assertDontSee('Wrongly entered');
 });
 
 it('warns about a household with no Electricity Agreement and shows one that has it', function () {
@@ -95,10 +95,10 @@ it('warns about a household with no Electricity Agreement and shows one that has
     Occupancy::factory()->create(['contact_id' => $payer->id, 'household_id' => $household->id, 'role' => 'tenant']);
     $version = PolicySignatures::firstElectricityVersion('2020-01-01');
 
-    $this->get("/register/lots/{$lot->id}")->assertSeeTextInOrder(['Electricity Agreement', 'not signed', 'Made-up Payer receives the bills and has not signed']);
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertSeeTextInOrder(['Electricity Agreement', 'not signed', 'Made-up Payer receives the bills and has not signed']);
 
     PolicySignature::factory()->create(['household_id' => $household->id, 'contact_id' => $payer->id, 'policy_version_id' => $version->id, 'signed_on' => '2024-03-03']);
-    $this->get("/register/lots/{$lot->id}")->assertDontSee('no Electricity Agreement signed by')
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertDontSee('no Electricity Agreement signed by')
         ->assertSee('Electricity Agreement v1, signed by Made-up Payer 3 Mar 2024');
 });
 
@@ -120,13 +120,13 @@ it('shows a hint instead of an empty select when there is no version to sign', f
     lotUser('admin-team');
     $household = Household::factory()->create();
 
-    $this->get("/register/lots/{$household->lot_id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$household->lot_id}")->assertOk()
         ->assertSee('There is no accepted version of the Electricity Agreement to sign yet.')
         ->assertSee('href="/policies"', false)
         ->assertDontSee('name="policy_version_id"', false);
 
     lotUser('convenors');
-    $this->get("/register/lots/{$household->lot_id}")->assertDontSee('Record a signature');
+    $this->followingRedirects()->get("/register/lots/{$household->lot_id}")->assertDontSee('Record a signature');
 });
 
 it('refuses a signature with no version or a bad date', function () {
@@ -148,13 +148,13 @@ it('records when the info pack was given, on the household\'s agreement row', fu
     expect(ElectricityAgreement::count())->toBe(2)
         ->and(ElectricityAgreement::pluck('version')->filter()->all())->toBe([])
         ->and(ElectricityAgreement::pluck('signed_on')->filter()->all())->toBe([]);
-    $this->get("/register/lots/{$household->lot_id}")->assertSeeTextInOrder(['Info pack', 'Given 4 Apr 2024']);
+    $this->followingRedirects()->get("/register/lots/{$household->lot_id}")->assertSeeTextInOrder(['Info pack', 'Given 4 Apr 2024']);
 
     $newer = ElectricityAgreement::orderByDesc('id')->first();
     $this->post("/register/info-packs/{$newer->id}/withdraw", [])->assertSessionHasErrors('reason');
     $this->post("/register/info-packs/{$newer->id}/withdraw", ['reason' => 'Wrong date'])->assertSessionHasNoErrors();
     expect($newer->fresh()->withdrawal_reason)->toBe('Wrong date');
-    $this->get("/register/lots/{$household->lot_id}")->assertSeeTextInOrder(['Info pack', 'Given 3 Mar 2024']);
+    $this->followingRedirects()->get("/register/lots/{$household->lot_id}")->assertSeeTextInOrder(['Info pack', 'Given 3 Mar 2024']);
     $this->post("/register/households/{$household->id}/info-pack", ['info_pack_given_on' => 'soon'])->assertSessionHasErrors('info_pack_given_on');
 });
 
@@ -202,7 +202,7 @@ it('changes the owner: the old ownership ends on the new start date and both sho
     $created = LotOwner::where('contact_id', $new->id)->sole();
     expect($created->owned_from->toDateString())->toBe('2026-05-01')->and($created->owned_to)->toBeNull();
 
-    $this->get("/register/lots/{$lot->id}")->assertSee('Seller Person')->assertSee('Buyer Person')->assertSee('1 May 2026');
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertSee('Seller Person')->assertSee('Buyer Person')->assertSee('1 May 2026');
     expect(AuditEntry::where('action', 'update')->where('subject_type', LotOwner::class)->count())->toBe(1);
 });
 
@@ -291,7 +291,7 @@ it('adds a lot, and refuses a lot number that is already used', function () {
     $this->post('/register/lots/create', ['lot_no' => 'L02', 'unit_entitlement' => '100', 'households_count' => 1, 'household_label' => 'House 2'])
         ->assertSessionHasNoErrors();
     $lot = Lot::where('lot_no', 'L02')->sole();
-    $this->get("/register/lots/{$lot->id}")->assertOk();
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk();
 });
 
 it('adds and edits a household', function () {
@@ -319,7 +319,7 @@ it('offers no does-work-hours tick on a household and ignores one sent anyway', 
     $lot = Lot::factory()->create();
     $household = Household::factory()->create(['lot_id' => $lot->id, 'label' => '4a', 'does_work_hours' => true]);
 
-    $this->get("/register/lots/{$lot->id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()
         ->assertDontSee('does_work_hours', false)
         ->assertDontSee('Does work hours')
         ->assertDontSee('does work hours')
@@ -377,7 +377,7 @@ it('adds a co-owner, keeping the current owners, and shows both', function () {
 
     expect($one->fresh()->owned_to)->toBeNull()
         ->and(LotOwner::where('contact_id', $second->id)->sole()->owned_to)->toBeNull();
-    $this->get("/register/lots/{$lot->id}")->assertSee('First Owner')->assertSee('Second Owner');
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertSee('First Owner')->assertSee('Second Owner');
 });
 
 it('ends one ownership and leaves the other current', function () {
@@ -465,13 +465,13 @@ it('shows a resident only current and upcoming owners and stays, and no lot note
     $resident = Contact::factory()->inGroup('residents')->create(['first_name' => 'Nowtenant', 'last_name' => 'Madeup']);
     Occupancy::factory()->create(['household_id' => $household->id, 'contact_id' => $resident->id, 'role' => 'tenant', 'moved_in' => '2024-01-01']);
 
-    $this->actingAs($resident)->get("/register/lots/{$lot->id}")->assertOk()
+    $this->actingAs($resident)->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()
         ->assertSee('Nowowner')->assertSee('Nowtenant')->assertSee('Comingtenant')
         ->assertDontSee('Formerowner')->assertDontSee('Formertenant')
         ->assertDontSee('Made-up officer note about the lot');
 
     lotUser('admin-team');
-    $this->get("/register/lots/{$lot->id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()
         ->assertSee('Formerowner')->assertSee('Formertenant')->assertSee('Made-up officer note about the lot');
 });
 
@@ -485,7 +485,7 @@ it('counts in a household\'s summary only those living there today (#220)', func
     Occupancy::factory()->create(['household_id' => $household->id, 'moved_in' => '2027-03-02']);
     $empty = Household::factory()->create(['lot_id' => $lot->id, 'label' => '12']);
 
-    $this->get("/register/lots/{$lot->id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()
         ->assertSee('1 living here')->assertSee('nobody living here');
 });
 

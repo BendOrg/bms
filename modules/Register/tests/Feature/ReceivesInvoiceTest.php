@@ -135,7 +135,7 @@ it('keeps the tick on a sole owner whose ownership ends, and no reader takes it 
     expect($only->fresh()->receives_invoice)->toBeTrue()
         ->and(riTickedOn($lot))->toBe([]);
     // Nobody receives invoices on the lot page, no blocker stops their removal, and they choose no currency.
-    $html = $this->get("/register/lots/{$lot->id}")->assertOk()->getContent();
+    $html = $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()->getContent();
     expect(substr_count($html, 'receives invoices'))->toBe(0)
         ->and(collect(app(PersonalDataRegistry::class)->blockers($only->contact))->pluck('key')->all())->not->toContain('invoice-recipient');
     $this->post("/register/lot-owners/{$only->id}/currency", ['currency' => 'dollars', 'effective_from' => '2023-01-01'])
@@ -163,7 +163,7 @@ it('shows "receives invoices" next to the ticked owner on the lot page', functio
     riOwnerOf($lot, '2020-01-01', 'Ticked');
     riOwnerOf($lot, '2021-01-01', 'Other');
 
-    $html = $this->get("/register/lots/{$lot->id}")->assertOk()->getContent();
+    $html = $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()->getContent();
 
     expect(substr_count($html, 'receives invoices'))->toBe(1);
     expect($html)->toContain("/register/lots/{$lot->id}/owners/");
@@ -193,7 +193,7 @@ it('keeps the seller as the owner with the tick until a settlement entered ahead
         ->and($new->receives_invoice)->toBeTrue()
         ->and(LotOwner::current()->where('lot_id', $lot->id)->owningOn($settles)->pluck('id')->all())->toBe([$new->id]);
 
-    $html = $this->get("/register/lots/{$lot->id}")->assertOk()->getContent();
+    $html = $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()->getContent();
     expect(substr_count($html, 'receives invoices'))->toBe(1)
         ->and($html)->toContain('1 owner now')
         ->and($html)->toContain("/register/lot-owners/{$seller->id}/end");

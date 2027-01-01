@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Modules\Core\Support\BendDate;
 use Modules\Register\Occupancy\LotOverview;
-use Modules\Register\Occupancy\WhoLivesWhere;
 
 /**
  * The register's front page: every lot, with an htmx search, for whoever may view the register. Anyone
@@ -17,19 +16,14 @@ use Modules\Register\Occupancy\WhoLivesWhere;
  */
 class OverviewController extends Controller
 {
-    public function __construct(private readonly LotOverview $overview, private readonly WhoLivesWhere $where) {}
+    public function __construct(private readonly LotOverview $overview) {}
 
     public function index(Request $request): View|RedirectResponse
     {
         if (! Gate::allows('view-register')) {
-            // A neighbour sees only their own lot, or sets up My details first.
-            $own = $this->where->visibleLotIds($request->user());
+            // A neighbour's own lots are on My details (#474).
+            $request->session()->reflash();
 
-            if ($own !== []) {
-                return redirect()->route('register.lots.show', $own[0]);
-            }
-
-            // No house yet: My details.
             return redirect()->route('register.me');
         }
 

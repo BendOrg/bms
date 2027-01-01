@@ -66,6 +66,7 @@
             @endif
         </x-card>
 
+        <div class="flex flex-col gap-4">
         @if ($showGroups)
             {{-- Its buttons are forms of their own, so it cannot sit inside the details form. --}}
             <x-card tone="teal">
@@ -116,7 +117,7 @@
             <ul class="my-3 flex flex-col gap-2">
                 @forelse ($homes as $home)
                     <li>
-                        <b>Lot {{ $home['occupancy']->household->lot->lot_no }}, {{ $home['occupancy']->household->label }}</b>:
+                        @if ($seesRegister)<a href="{{ route('register.lots.show', $home['occupancy']->household->lot_id, false) }}">Lot {{ $home['occupancy']->household->lot->lot_no }}, {{ $home['occupancy']->household->label }}</a>@else<b>Lot {{ $home['occupancy']->household->lot->lot_no }}, {{ $home['occupancy']->household->label }}</b>@endif:
                         {{ $home['occupancy']->roleLabel() }}
                         @pageSlot('register.me.home', ['occupancy' => $home['record']])
                         @if ($home['occupancy']->expected_until)<x-help as="span" class="block">Staying until about @date($home['occupancy']->expected_until)</x-help>@endif
@@ -138,7 +139,17 @@
             @endif
 
         </x-card>
+        </div>
     </div>
+
+    {{-- Every lot the person lives on or owns, once a page of its own called "Where I live" (#474). --}}
+    @foreach ($lots as $own)
+        <section id="lot-{{ $own['lot']->id }}" class="mt-8">
+            <x-section-heading tone="teal">Lot {{ $own['lot']->lot_no }}</x-section-heading>
+            <x-help class="mb-3">@if ($own['livesOn'] && $own['owns']) You live here and own this lot. @elseif ($own['livesOn']) You live here. @elseif ($own['owns']) You own this lot. @elseif ($own['staysAt']) You are staying here. @endif</x-help>
+            @include('register::lots._body', [...$own, 'level' => 3])
+        </section>
+    @endforeach
 
     {{-- Two-step log-in is for the person themself; a carer never sets it up for someone else. --}}
     @if ($isSelf)
@@ -146,7 +157,7 @@
     @endif
 
     {{-- Anyone may ask for their own data to go, the read-only auditor included. --}}
-        <x-collapsible-section tone="amber" id="removal" :open="$errors->has('removal') || $errors->has('reason')">
+        <x-collapsible-section tone="amber" id="removal" class="mt-4" :open="$errors->has('removal') || ($errors->has('reason') && old('dialog') === 'withdraw-removal-request')">
         <x-slot:heading>{{ $isSelf ? 'Remove my data' : 'Remove '.$person->name."'s data" }}</x-slot:heading>
         <x-card tone="amber">
             <div class="flex flex-col gap-3 text-sm">

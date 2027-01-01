@@ -81,7 +81,7 @@ it('withdraws a lot added by mistake with its households, and frees its number',
         ->and($second->fresh()->withdrawn_at)->not->toBeNull()
         ->and(gwAudits(Lot::class, 'withdraw'))->toBe(1)
         ->and(gwAudits(Household::class, 'withdraw'))->toBe(2);
-    $this->get("/register/lots/{$lot->id}")->assertNotFound();
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertNotFound();
 
     $this->post('/register/lots/create', ['lot_no' => 'L5', 'unit_entitlement' => '100', 'households_count' => 1, 'household_label' => '5a'])->assertSessionHasNoErrors();
     expect(Lot::current()->where('lot_no', 'L5')->count())->toBe(1);

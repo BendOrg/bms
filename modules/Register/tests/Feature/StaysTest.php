@@ -83,7 +83,7 @@ it('records a stay of your own as self-declared, for the Admin Team to check, an
         ->and(app(WhoLivesWhere::class)->visibleLotIds($me))->toBe([])
         ->and(Gate::forUser($me)->allows('see-lot', $this->lot))->toBeFalse()
         ->and(Occupancy::bendHomesOf([$me->id])->all())->toBe([]);
-    $this->get("/register/lots/{$this->lot->id}")->assertForbidden();
+    $this->followingRedirects()->get("/register/lots/{$this->lot->id}")->assertForbidden();
 
     $change = OwnerChange::sole();
     expect($change->kind)->toBe('declared_stay')

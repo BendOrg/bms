@@ -85,7 +85,7 @@ it('shows who receives the bills on the lot page, with a button for the others',
     rblLivesIn($household, 'First');
     $second = rblLivesIn($household, 'Second', 'family');
 
-    $this->get("/register/lots/{$household->lot_id}")->assertOk()
+    $this->followingRedirects()->get("/register/lots/{$household->lot_id}")->assertOk()
         ->assertSee('receives household bills')
         ->assertSee("/register/occupancies/{$second->id}/receives-bills", false);
 });

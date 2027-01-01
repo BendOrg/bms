@@ -143,14 +143,15 @@ it('lets the auditor and the convenor look, with no edit buttons', function (str
     $this->get('/register')->assertOk()->assertSee('Visible')->assertDontSee('Add a lot');
 })->with(['auditors', 'convenors']);
 
-it('sends a neighbour to their own lot, or to My details when they have no house', function () {
+it('sends a neighbour to My details, where their own lot is if they have one', function () {
     $user = overviewUser('residents');
     $this->get('/register')->assertRedirect('/me');
 
     [$lot, $household] = overviewLot('8');
     Occupancy::factory()->create(['contact_id' => $user->id, 'household_id' => $household->id, 'role' => 'tenant']);
 
-    $this->get('/register')->assertRedirect("/register/lots/{$lot->id}");
+    $this->get('/register')->assertRedirect('/me');
+    $this->get('/me')->assertOk()->assertSee('id="lot-'.$lot->id.'"', false);
 });
 
 it('keeps the search for those who see the roll', function () {
@@ -177,10 +178,10 @@ it('counts a household as signed only when every policy for invoice recipients i
     ]);
     $waterVersion = PolicySignatures::takenOverVersion($water, 1, '2020-01-01', 'Version 1');
 
-    $this->get("/register/lots/{$lot->id}")->assertOk()->assertSeeTextInOrder(['Made-up Water Agreement', 'not signed', 'receives the bills and has not signed']);
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()->assertSeeTextInOrder(['Made-up Water Agreement', 'not signed', 'receives the bills and has not signed']);
     $this->get('/register')->assertOk()->assertSee('no agreement');
 
     PolicySignature::factory()->create(['household_id' => $household->id, 'contact_id' => $payer, 'policy_version_id' => $waterVersion->id]);
-    $this->get("/register/lots/{$lot->id}")->assertOk()->assertDontSee('no Made-up Water Agreement');
+    $this->followingRedirects()->get("/register/lots/{$lot->id}")->assertOk()->assertDontSee('no Made-up Water Agreement');
     $this->get('/register')->assertOk()->assertDontSee('no agreement');
 });
