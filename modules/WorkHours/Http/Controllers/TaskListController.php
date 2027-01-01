@@ -67,10 +67,9 @@ class TaskListController extends Controller
         Gate::authorize('add-task');
         $data = $request->validate([
             'name' => ['required', 'string', 'max:160'],
-            'scope' => ['nullable', 'string', 'max:400'],
         ], ['name.required' => 'Give the task a name.']);
 
-        $task = $addTask->handle($request->user(), $project, $data['name'], $data['scope'] ?? null);
+        $task = $addTask->handle($request->user(), $project, $data['name']);
 
         return redirect()->to(GroupPages::wayBack($request, $project->group_id, "project-{$project->id}", "project-{$project->id}"))->with('status', "The task \"{$task->name}\" is on the list.");
     }

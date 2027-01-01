@@ -45,7 +45,7 @@ class RecordEntry
     ) {}
 
     /**
-     * @param  array<string, mixed>  $input  task_id, or project_id with new_task_name and new_task_scope;
+     * @param  array<string, mixed>  $input  task_id, or project_id with new_task_name;
      *                                       work_date, hours, note, credit_contact_id, worker_contact_id,
      *                                       not_a_double (ticked when the person says the warnings are not doubles),
      *                                       count_in_period (start date of the previous or next period, when carry-over allows),
@@ -94,8 +94,8 @@ class RecordEntry
             $groupId = (int) ($task !== null ? $task->project : $newTask[0])->getAttribute('group_id');
             $joined = ! $allowBoard && $this->groups->includeDay($worker, $groupId, $by, $date, self::takesPart($this->register, $worker));
             if ($task === null) {
-                [$project, $name, $scope] = $newTask;
-                $task = $this->addTask->handle($by, $project, $name, $scope);
+                [$project, $name] = $newTask;
+                $task = $this->addTask->handle($by, $project, $name);
             }
 
             $entry = new Entry;
@@ -386,10 +386,10 @@ class RecordEntry
     }
 
     /**
-     * The project a new task goes under, with the task's name and scope (already checked by EntryRules).
+     * The project a new task goes under, with the task's name (already checked by EntryRules).
      *
      * @param  array<string, mixed>  $input
-     * @return array{0: Project, 1: string, 2: ?string}
+     * @return array{0: Project, 1: string}
      */
     private function newTask(array $input): array
     {
@@ -398,8 +398,7 @@ class RecordEntry
         if ($project === null || $project->completed_at !== null || $project->withdrawn_at !== null || $project->group->withdrawn_at !== null) {
             throw ValidationException::withMessages(['task_id' => 'Pick a task from the list, or a group\'s project for something not on the list.']);
         }
-        $scope = is_string($input['new_task_scope'] ?? null) ? $input['new_task_scope'] : '';
 
-        return [$project, (string) $input['new_task_name'], $scope === '' ? null : $scope];
+        return [$project, (string) $input['new_task_name']];
     }
 }

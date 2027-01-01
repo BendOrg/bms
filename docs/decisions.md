@@ -8,6 +8,8 @@ Bend's own rules (hours owed, rates, keeping periods) are not recorded here. The
 
 | Date | Decision | Where |
 | --- | --- | --- |
+| 2027-01-02 | Every resident can open the work-hours report for the general meeting: it shows totals by group and names nobody. Seeing every household's hours on the lot pages is a permission of its own, for the officers. | #466 |
+| 2027-01-02 | Record time takes several lines for one task, saved together or not at all. Who did the work and whom the hours count for sit behind "Change assignment" on each line. Tasks have no scope field any more. | #466 |
 | 2027-01-01 | Anyone who takes part joins any focus group or team at once, and nobody approves it. Bend trusts its people: approval belongs to money and to what the Act asks for. The Coordination Committee is still joined by holding a seat. This replaces the 18 December line that convenors accept join requests, and the 1 January line about a system admin's own request. | #460, `modules/Groups/Members/Memberships.php` |
 | 2027-01-01 | A member (or their carer, or whoever manages the group's members) sets the day their membership started to any day in the past, because memberships of many years are entered again at go-live. The old membership is withdrawn and a new one takes its place, so both stay on record. | #460 |
 | 2027-01-01 | Hours go on any group's task. Whoever records hours for a group becomes a member of it from the day of the work, unless they are one already; someone who no longer takes part becomes a member for that day only. A job claimed from the board makes nobody a member. This replaces the 19 December line of #394. | #462, `modules/WorkHours/Entries/RecordEntry.php` |

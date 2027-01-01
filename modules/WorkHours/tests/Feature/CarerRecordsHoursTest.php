@@ -11,6 +11,7 @@ use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
 use Tests\Support\GroupsFixture;
+use Tests\Support\RecordForm;
 use Tests\Support\WorkHoursRulesFixture;
 
 // A carer records work hours for the person they look after (#142: moved from Register's CarerLinkTest).
@@ -34,10 +35,10 @@ function crhTask(): Task
 /** Records hours as $carer, counting for $person. */
 function crhRecordFor(Contact $carer, Contact $person, Task $task, string $date = '2027-01-15')
 {
-    return test()->actingAs($carer)->post('/work-hours/record', [
+    return test()->actingAs($carer)->post('/work-hours/record', RecordForm::line([
         'task_id' => $task->id, 'work_date' => $date, 'hours' => '2', 'note' => 'Made-up weeding',
         'credit_contact_id' => $person->id,
-    ]);
+    ]));
 }
 
 it('lets each of two carers see and record for a child', function () {
@@ -110,7 +111,7 @@ it('refuses a carer whose link has ended or was withdrawn', function (string $ho
     $this->actingAs($carer)->get("/me?person={$child->id}")->assertForbidden();
     $this->actingAs($carer)->patch("/me?person={$child->id}", ['first_name' => 'X', 'last_name' => 'Y', 'phone' => '1'])->assertForbidden();
     $this->actingAs($carer)->get('/me')->assertOk()->assertDontSee('Little One');
-    crhRecordFor($carer, $child, $task)->assertSessionHasErrors('credit_contact_id');
+    crhRecordFor($carer, $child, $task)->assertSessionHasErrors('lines.0.credit_contact_id');
 
     expect($child->fresh()->phone)->toBe('0400 999 999')->and(Entry::query()->count())->toBe(0);
 })->with(['ended today', 'ended earlier', 'withdrawn', 'not yet begun']);

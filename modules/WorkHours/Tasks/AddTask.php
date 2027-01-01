@@ -15,14 +15,13 @@ use Modules\WorkHours\Models\Task;
  */
 class AddTask
 {
-    public function handle(Contact $by, Project $project, string $name, ?string $scope): Task
+    public function handle(Contact $by, Project $project, string $name): Task
     {
         if ($by->withdrawn_at !== null || Gate::forUser($by)->denies('add-task')) {
             throw new AuthorizationException('Only people on the register can add a task.');
         }
 
         $name = trim($name);
-        $scope = $scope === null || trim($scope) === '' ? null : trim($scope);
         if ($name === '') {
             throw ValidationException::withMessages(['name' => 'Give the task a name.']);
         }
@@ -32,11 +31,10 @@ class AddTask
             throw ValidationException::withMessages(['name' => 'This project is finished, so it takes no new tasks.']);
         }
 
-        return DB::transaction(function () use ($by, $project, $name, $scope) {
+        return DB::transaction(function () use ($by, $project, $name) {
             $task = new Task;
             $task->project_id = $project->id;
             $task->name = $name;
-            $task->scope = $scope;
             $task->status = TaskStatus::Listed;
             $task->is_board = false;
             $task->added_by = $by->id;

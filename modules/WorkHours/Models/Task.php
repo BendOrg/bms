@@ -116,10 +116,16 @@ class Task extends Model
         $query->whereHas('project.group', Groups::onlyCurrent(...));
     }
 
+    /** Where the task belongs, "Group › project": the first of the two lines a task is shown on (#466). */
+    public function place(): string
+    {
+        return $this->project->group->label().' › '.$this->project->name;
+    }
+
     /** "Group › project › task": how pages name a task. Needs the project and its group loaded to stay cheap. */
     public function path(): string
     {
-        return $this->project->group->label().' › '.$this->project->name.' › '.$this->name;
+        return $this->place().' › '.$this->name;
     }
 
     public function isDeclined(): bool

@@ -34,12 +34,12 @@
             </x-heading>
             <x-table labelledby="double-{{ $loop->index }}-heading">
                 <thead>
-                    <tr><th>Task</th><th class="text-right">Hours</th><th>Who</th><th>From</th><th>Note</th><th>Status</th><th class="print:hidden">Settle</th></tr>
+                    <tr><th>Task</th><th class="text-right">Hours</th><th>Who</th><th>From</th><th>Status</th><th class="print:hidden">Settle</th></tr>
                 </thead>
                 <tbody>
                     @foreach ($group['entries'] as $entry)
                         <tr>
-                            <td>{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</td>
+                            <td><x-workhours::task-lines :task="$entry->task" :note="$entry->noteBesideTask()" /></td>
                             <td class="text-right tabular-nums">@hours($entry->hours)</td>
                             <td>
                                 {{ $entry->worker->name }}
@@ -48,7 +48,6 @@
                                 @endif
                             </td>
                             <td>{{ $entry->source() }}</td>
-                            <td>{{ $entry->noteBesideTask() }}</td>
                             <td>
                                 @if ($entry->double_kept_by !== null)
                                     Accepted @date($entry->double_kept_at)

@@ -8,8 +8,8 @@
         <ul class="flex flex-col gap-4">
             @foreach ($questions as $question)
                 <li>
-                    <p class="font-semibold">@hours($question->entry->hours) h on @dateLong($question->entry->work_date): {{ $question->entry->task->path() }}</p>
-                    @if ($question->entry->noteBesideTask() !== null)<p class="text-sm text-muted">Note: {{ $question->entry->noteBesideTask() }}</p>@endif
+                    <p class="font-semibold">@hours($question->entry->hours) h on @dateLong($question->entry->work_date)</p>
+                    <div><x-workhours::task-lines :task="$question->entry->task" :note="$question->entry->noteBesideTask()" /></div>
                     <p class="my-2">{{ $question->askedBy->name }} asks: {{ $question->question }}</p>
                     <div class="flex flex-wrap items-center gap-2">
                         <x-dialog id="confirm-entry-{{ $question->entry_id }}" title="This entry is right" trigger="It’s right" button>

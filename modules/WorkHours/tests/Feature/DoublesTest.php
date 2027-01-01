@@ -10,6 +10,7 @@ use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Task;
 use Tests\Support\GroupsFixture;
+use Tests\Support\RecordForm;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
@@ -97,15 +98,15 @@ it('refuses a line with a reason until "these are not doubles" is ticked, then s
     GroupsFixture::member($task->project->group, $person, '2020-01-01');
     $input = ['task_id' => $task->id, 'work_date' => '2027-01-15', 'hours' => '2', 'note' => 'Made-up second go'];
 
-    $this->actingAs($user)->post('/work-hours/record', $input)->assertSessionHasErrors('doubles');
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line($input))->assertSessionHasErrors('lines.0.doubles');
     expect(Entry::query()->count())->toBe(1);
 
-    $this->actingAs($user)->from('/work-hours/record')->followingRedirects()->post('/work-hours/record', $input)
+    $this->actingAs($user)->from('/work-hours/record')->followingRedirects()->post('/work-hours/record', RecordForm::line($input))
         ->assertSee('This exact line, 2 h on the same task and day, is already recorded (online).')
-        ->assertSee('These are not doubles')
+        ->assertSee('This is not a double')
         ->assertSee('Made-up second go');
 
-    $this->actingAs($user)->post('/work-hours/record', $input + ['not_a_double' => '1'])->assertSessionHasNoErrors();
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line($input + ['not_a_double' => '1']))->assertSessionHasNoErrors();
 
     $entry = Entry::query()->latest('id')->first();
     expect(Entry::query()->count())->toBe(2)
@@ -120,10 +121,10 @@ it('refuses a day total above the maximum even with the tick', function () {
     GroupsFixture::member($task->project->group, $person, '2020-01-01');
     $input = ['task_id' => $task->id, 'work_date' => '2027-01-15', 'hours' => '7', 'not_a_double' => '1'];
 
-    $this->actingAs($user)->post('/work-hours/record', $input)->assertSessionHasErrors(['hours', 'doubles']);
-    $this->actingAs($user)->from('/work-hours/record')->followingRedirects()->post('/work-hours/record', $input)
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line($input))->assertSessionHasErrors(['lines.0.hours', 'lines.0.doubles']);
+    $this->actingAs($user)->from('/work-hours/record')->followingRedirects()->post('/work-hours/record', RecordForm::line($input))
         ->assertSee('With this line, 17 h would be recorded for this day, more than the 16 h allowed for one day.')
-        ->assertDontSee('These are not doubles');
+        ->assertDontSee('This is not a double');
 
     expect(Entry::query()->count())->toBe(1);
 });

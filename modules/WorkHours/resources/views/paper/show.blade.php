@@ -104,8 +104,7 @@
                                     </optgroup>
                                 @endforeach
                             </x-field>
-                            <x-field name="new_task_name" label="New task" needed="for a new task" maxlength="160" :returned="old('dialog') === 'enter-line'" />
-                            <x-field name="new_task_scope" label="Scope (optional)" maxlength="400" wrapper="flex-1" full :returned="old('dialog') === 'enter-line'" />
+                            <x-field name="new_task_name" label="New task" needed="for a new task" maxlength="160" wrapper="min-w-0 grow" full :returned="old('dialog') === 'enter-line'" />
                         </x-form-row>
                     </x-fieldset>
 
@@ -129,20 +128,19 @@
     @else
         <x-table labelledby="lines-heading">
             <thead>
-                <tr><th>Date</th><th>Task</th><th>Hours</th><th>Note</th><th>Withdraw</th></tr>
+                <tr><th>Date</th><th>Task</th><th>Hours</th><th>Withdraw</th></tr>
             </thead>
             <tbody>
                 @foreach ($entries as $entry)
                     <tr @class(['text-muted' => $entry->withdrawn_at !== null])>
                         <td class="whitespace-nowrap">@date($entry->work_date)</td>
                         <x-struck :when="$entry->withdrawn_at !== null">
-                            {{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}
+                            <x-workhours::task-lines :task="$entry->task" :note="$entry->noteBesideTask()" />
                             @if ($entry->credit_contact_id !== $entry->worker_contact_id)
                                 <span class="text-muted">(counts for {{ $entry->creditTo->name }})</span>
                             @endif
                         </x-struck>
                         <x-struck :when="$entry->withdrawn_at !== null" class="tabular-nums">@hours($entry->hours)</x-struck>
-                        <x-struck :when="$entry->withdrawn_at !== null">{{ $entry->note }}</x-struck>
                         <td>
                             @if ($entry->withdrawn_at !== null)
                                 <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}

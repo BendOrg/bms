@@ -21,8 +21,9 @@ use Modules\WorkHours\Obligations\WorkHoursRules;
 /**
  * The work hours of each household a viewer may see for a period. The figures come from the period overview the
  * GM reports use, so they agree with the bill. An owner of a lot sees every household's totals on it, and the
- * vacant lot share; someone whose home is in a household also sees its people; a reader of the GM reports sees
- * both everywhere. "Left" is the hours not yet worked, owed less done and never below zero; it is not what is billed.
+ * vacant lot share; someone whose home is in a household also sees its people; someone with view-wh-lot-hours
+ * sees both everywhere. That is apart from view-wh-reports, which every resident may hold: the GM reports name
+ * nobody (#466). "Left" is the hours not yet worked, owed less done and never below zero; it is not what is billed.
  */
 class HouseholdHours
 {
@@ -38,8 +39,8 @@ class HouseholdHours
     /** @return list<HouseholdFigures> in lot order, each lot's households by label, its vacant share last */
     public function for(Period $period, Contact $viewer, ?int $lotId = null, bool $ownOnly = false): array
     {
-        // A leaving user sees only their own hours; on one lot, a viewer with no tie to it and no reports sees nothing.
-        // Either way there is nothing to read.
+        // A leaving user sees only their own hours; on one lot, a viewer with no tie to it who may not
+        // see every household's hours sees nothing. Either way there is nothing to read.
         if ($viewer->isLeavingUser() || ($lotId !== null && ! $this->mayShowLot($period, $viewer, $lotId, $ownOnly))) {
             return [];
         }
@@ -63,8 +64,8 @@ class HouseholdHours
 
         $overview = (new ObligationCalculator($rules))->overview($facts);
 
-        // With $ownOnly (My hours) a reader of the reports gets nothing extra: only their own lots and homes.
-        $readsAll = ! $ownOnly && Gate::forUser($viewer)->allows('view-wh-reports');
+        // With $ownOnly (My hours) someone who sees every household's hours gets nothing extra: only their own lots and homes.
+        $readsAll = ! $ownOnly && Gate::forUser($viewer)->allows('view-wh-lot-hours');
         $owns = $this->lotsOwned($facts, $viewer->id);
         $homes = $this->homes($facts, $viewer->id);
 
@@ -130,13 +131,13 @@ class HouseholdHours
     }
 
     /**
-     * Whether the viewer could see any figure on the lot in the period: a reader of the reports (unless own only),
-     * an owner of the lot in the period, or someone whose home was in one of its households. Read the way the
+     * Whether the viewer could see any figure on the lot in the period: someone who sees every household's hours
+     * (unless own only), an owner of the lot in the period, or someone whose home was in one of its households. Read the way the
      * period's facts are read, so a viewer this turns away would have got nothing anyway.
      */
     private function mayShowLot(Period $period, Contact $viewer, int $lotId, bool $ownOnly): bool
     {
-        if (! $ownOnly && Gate::forUser($viewer)->allows('view-wh-reports')) {
+        if (! $ownOnly && Gate::forUser($viewer)->allows('view-wh-lot-hours')) {
             return true;
         }
         if ($this->register->ownershipsBetween($period->start, $period->end, [$lotId], $viewer->id) !== []) {

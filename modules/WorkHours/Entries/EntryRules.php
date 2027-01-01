@@ -6,14 +6,14 @@ use Illuminate\Support\Facades\Validator;
 
 /**
  * The form rules of one line of hours, stated once (#207): the date, the hours, the note and a
- * new task's name and scope. The record form and the paper-sheet form check them up front
- * (RecordHoursRequest), and RecordEntry checks them again for every other caller. What depends
+ * new task's name. The record form (RecordLinesRequest) and the paper-sheet form (PaperLineRequest)
+ * check them up front, and RecordEntry checks them again for every other caller. What depends
  * on the records (the dates open, the day's maximum, the task, carry-over) stays in RecordEntry.
  */
 final class EntryRules
 {
     /** The fields these rules cover; text in them is trimmed before it is checked. */
-    private const FIELDS = ['work_date', 'hours', 'note', 'new_task_name', 'new_task_scope'];
+    private const FIELDS = ['work_date', 'hours', 'note', 'new_task_name'];
 
     /**
      * Whether the input asks for a new task: no task picked (or the form's "new" choice).
@@ -57,7 +57,6 @@ final class EntryRules
         ];
         if ($newTask) {
             $rules['new_task_name'] = ['bail', 'required', 'string', 'max:160'];
-            $rules['new_task_scope'] = ['nullable', 'string', 'max:400'];
         }
 
         return $rules;
@@ -74,7 +73,6 @@ final class EntryRules
             'hours.regex' => 'Give the hours with at most two decimals.',
             'note.*' => 'Keep the note to 255 characters.',
             'new_task_name.*' => 'Give the new task a name of up to 160 characters.',
-            'new_task_scope.*' => 'Keep the scope to 400 characters.',
         ];
     }
 

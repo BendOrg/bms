@@ -2,7 +2,7 @@
 @section('title', $task->path().' '.$period->label())
 @section('content')
     <div class="flex flex-wrap items-center justify-between gap-x-6">
-        <x-page-heading :sub="$period->label()">{{ $task->path() }}</x-page-heading>
+        <x-page-heading :sub="$period->label()"><span class="block text-base font-semibold text-muted">{{ $task->place() }}</span><span class="sr-only">:</span> {{ $task->name }}</x-page-heading>
         <div class="print:hidden"><x-workhours::period-picker :periods="$periods" :period="$period" to="task" :task="$task->id" /></div>
     </div>
 

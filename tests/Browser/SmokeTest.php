@@ -102,5 +102,5 @@ it('fits a task\'s entries and Record time on a phone, the note on a line of its
         ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth && document.documentElement.clientWidth < 500');
     visit('/work-hours/record')->on()->mobile()
         ->assertSee('Record time')
-        ->assertScript('document.querySelector("[name=note]").offsetWidth > 250');
+        ->assertScript('document.querySelector("#line-0-note").offsetWidth > 250');
 });

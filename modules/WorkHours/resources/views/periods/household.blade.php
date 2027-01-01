@@ -41,7 +41,7 @@
             <tbody>
                 @foreach ($line->tasks as $task)
                     <tr class="break-inside-avoid">
-                        <td><a href="{{ route('wh.periods.task', [$period->key(), $task->task->id], false) }}">{{ $task->task->path() }}</a></td>
+                        <td><x-workhours::task-lines :task="$task->task" :href="route('wh.periods.task', [$period->key(), $task->task->id], false)" /></td>
                         <td>
                             @foreach ($task->people as $person)
                                 <p><a href="{{ route('wh.periods.person', [$period->key(), $person->person->id], false) }}">{{ $person->name }}</a> <span class="text-muted tabular-nums">@hours($person->hours) h</span></p>

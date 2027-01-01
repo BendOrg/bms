@@ -68,13 +68,13 @@ it('names no person on the summary', function () {
     }
 });
 
-it('lets the Secretary and Auditor read the summary and keeps others out', function () {
-    foreach (['admin-team', 'auditors', 'finance-team', 'bookkeepers'] as $level) {
+it('lets every resident and officer read the summary, which names nobody, and keeps others out (#466)', function () {
+    foreach (['admin-team', 'auditors', 'finance-team', 'bookkeepers', 'convenors', 'residents'] as $level) {
         $this->actingAs(rpUser($level))->get('/work-hours/periods/2027-01-01/summary')->assertOk();
     }
-    foreach (['residents', 'convenors'] as $level) {
-        $this->actingAs(rpUser($level))->get('/work-hours/periods/2027-01-01/summary')->assertForbidden();
-    }
+    $this->actingAs(rpUser('house-sitters'))->get('/work-hours/periods/2027-01-01/summary')->assertForbidden();
+    // The rest of the periods stays with the officers.
+    $this->actingAs(rpUser('residents'))->get('/work-hours/periods/2027-01-01')->assertForbidden();
 });
 
 it('gives 404 for a start that is not a period', function () {
@@ -122,8 +122,8 @@ it('gives the Secretary a GM reports link that opens the current period\'s summa
 
     $this->actingAs($secretary)->get('/')->assertSee('href="/work-hours/reports"', false);
     $this->actingAs($secretary)->get('/work-hours/reports')->assertRedirect('/work-hours/periods/2027-01-01/summary');
-    $this->actingAs(rpUser('residents'))->get('/work-hours/reports')->assertForbidden();
-    $this->actingAs(rpUser('residents'))->get('/')->assertDontSee('href="/work-hours/reports"', false);
+    $this->actingAs(rpUser('house-sitters'))->get('/work-hours/reports')->assertForbidden();
+    $this->actingAs(rpUser('house-sitters'))->get('/')->assertDontSee('href="/work-hours/reports"', false);
 });
 
 it('shows staff a task\'s entries in the period, the withdrawn ones struck through', function () {

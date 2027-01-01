@@ -79,7 +79,7 @@ it('shows the tasks of one household and who did each', function () {
 
     $this->actingAs(Contact::factory()->inGroup('finance-team')->create())->get("/work-hours/periods/2027-01-01/households/{$home->id}")->assertOk()
         ->assertSee('Creek house')
-        ->assertSeeInOrder([$prune->path(), 'Ann Madeup', 'Ben Madeup', $paint->path(), 'Ben Madeup'])
+        ->assertSeeInOrder([$prune->place(), $prune->name, 'Ann Madeup', 'Ben Madeup', $paint->place(), $paint->name, 'Ben Madeup'])
         ->assertDontSee('Otto')->assertDontSee('Elsewhere');
 
     $line = htReport()->household($home->id);
@@ -98,7 +98,7 @@ it('shows one person\'s entries by task, and the work they did for somebody else
     htHours($ann, $prune, 7, '2026-12-01', ['note' => 'Another period']);
 
     $this->actingAs(Contact::factory()->inGroup('admin-team')->create())->get("/work-hours/periods/2027-01-01/people/{$ann->id}")->assertOk()
-        ->assertSeeInOrder(['Ann Madeup', 'Lot 2', 'Creek house', $prune->path(), 'The old plum tree', 'Worked for somebody else', 'Ben Madeup', 'Given to Ben'])
+        ->assertSeeInOrder(['Ann Madeup', 'Lot 2', 'Creek house', $prune->place(), 'Prune', 'The old plum tree', 'Worked for somebody else', 'Given to Ben', 'Ben Madeup'])
         ->assertDontSee('Another period');
 
     $tasks = HouseholdTasks::tasksOf(app(PeriodCalendar::class)->fromKey('2027-01-01'), $ann);

@@ -13,17 +13,20 @@ use Modules\Core\Models\Contact;
 use Modules\Core\Pages\Format;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Support\BendDate;
+use Modules\Core\Values\Hours;
 use Modules\Groups\Api\Groups;
 use Modules\Groups\Models\Group;
 use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Entries\CarryOver;
 use Modules\WorkHours\Entries\RecordEntry;
 use Modules\WorkHours\Entries\RecordingWindow;
-use Modules\WorkHours\Http\Requests\RecordHoursRequest;
+use Modules\WorkHours\Entries\RecordLines;
+use Modules\WorkHours\Http\Requests\RecordLinesRequest;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Obligations\CarryOverRule;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\WorkHoursRules;
+use Modules\WorkHours\Pages\RecordTotals;
 use Modules\WorkHours\Tasks\PickerSteps;
 use Modules\WorkHours\Tasks\ProjectLists;
 
@@ -32,7 +35,7 @@ class RecordController extends Controller
     /** The last step's choice for a task not on the list yet. */
     private const NEW_TASK = 'Something not on the list';
 
-    public function create(Request $request, RecordingWindow $window, PolicySettings $settings, CarryOver $carryOver, PeriodCalendar $calendar, Groups $groups, RegisterReader $register): View
+    public function create(Request $request, RecordingWindow $window, PolicySettings $settings, CarryOver $carryOver, PeriodCalendar $calendar, Groups $groups, RegisterReader $register, RecordTotals $totals): View
     {
         $user = $request->user();
         $forOthers = Gate::forUser($user)->allows('record-for-others');
@@ -99,21 +102,30 @@ class RecordController extends Controller
             'groups' => $groups->filter(fn (Group $group) => $projects->has($group->id))->values(),
             'projects' => $projects,
             'person' => $person,
-        ] + self::peopleOn($register, $user, BendDate::dayOr(old('work_date'), $today), old('worker_contact_id'), old('credit_contact_id')) + [
+            'lines' => self::lines($register, $user, $today),
+            'blankLine' => self::peopleOn($register, $user, $today, null, null),
+            'maxLines' => config()->integer('workhours.lines_per_save'),
+            'totals' => $totals->for($user, $today),
             'entries' => $entries,
             'carryChoices' => $carryChoices,
             'thisPeriod' => $thisPeriod,
         ]);
     }
 
-    public function store(RecordHoursRequest $request, RecordEntry $record): RedirectResponse
+    public function store(RecordLinesRequest $request, RecordLines $record): RedirectResponse
     {
-        $entry = $record->handle($request->user(), $request->entryInput());
+        $user = $request->user();
+        $entries = collect($record->handle($user, $request->taskInput(), $request->lines()));
 
-        $who = $entry->worker_contact_id === $request->user()->id ? "You're" : $entry->worker->getAttribute('name').' is';
-        $joined = $entry->joinedGroup === null ? '' : " {$who} now a member of {$entry->joinedGroup->label()} too.";
+        $hours = Format::hours(Hours::sum($entries->map(fn (Entry $entry): Hours => $entry->hoursValue()))->toFloat());
+        $recorded = $entries->count() === 1
+            ? "Recorded {$hours} hours on {$entries->first()?->work_date->format('j F Y')}."
+            : "Recorded {$hours} hours in {$entries->count()} lines.";
+        // An earlier day further down moves the start of the same membership, so each person is told once.
+        $joined = $entries->filter(fn (Entry $entry): bool => $entry->joinedGroup !== null)->unique('worker_contact_id')
+            ->map(fn (Entry $entry): string => ($entry->worker_contact_id === $user->id ? "You're" : $entry->worker->getAttribute('name').' is')." now a member of {$entry->joinedGroup?->label()} too.");
 
-        return redirect()->route('wh.record')->with('status', 'Recorded '.Format::hours($entry->hours).' hours on '.$entry->work_date->format('j F Y').'.'.$joined);
+        return redirect()->route('wh.record')->with('status', $joined->prepend($recorded)->implode(' '));
     }
 
     /** Who did the work and whom it counts for, for the work date the form now shows (#417). */
@@ -121,9 +133,26 @@ class RecordController extends Controller
     {
         $user = $request->user();
         abort_unless(Gate::forUser($user)->any(['record-for-others', 'record-own-hours']), 403);
-        $on = BendDate::dayOr($request->query('work_date'), CarbonImmutable::now()->startOfDay());
+        // The form sends the one line whose date changed, under its own number.
+        $lines = $request->query('lines');
+        $number = is_array($lines) ? array_key_first($lines) : null;
+        $line = is_int($number) && is_array($lines[$number]) ? $lines[$number] : [];
+        $on = BendDate::dayOr($line['work_date'] ?? null, CarbonImmutable::now()->startOfDay());
 
-        return view('workhours::record._people', self::peopleOn($register, $user, $on, $request->query('worker_contact_id'), $request->query('credit_contact_id')));
+        return view('workhours::record._people', ['n' => $number ?? 0] + self::peopleOn($register, $user, $on, $line['worker_contact_id'] ?? null, $line['credit_contact_id'] ?? null));
+    }
+
+    /**
+     * The form's lines: one, or after a refused save those that were sent, each with the people for its own date.
+     *
+     * @return array<int|string, array{forOthers: bool, workers: Collection<int, Contact>, countsFor: Collection<int, Contact>, chosenWorker: string, chosen: string}>
+     */
+    private static function lines(RegisterReader $register, Contact $user, CarbonImmutable $today): array
+    {
+        $sent = array_filter((array) old('lines', []), fn (mixed $line, int|string $number): bool => is_int($number) && is_array($line), ARRAY_FILTER_USE_BOTH);
+        $lines = array_map(fn (array $line): array => self::peopleOn($register, $user, BendDate::dayOr($line['work_date'] ?? null, $today), $line['worker_contact_id'] ?? null, $line['credit_contact_id'] ?? null), $sent);
+
+        return $lines !== [] ? $lines : [self::peopleOn($register, $user, $today, null, null)];
     }
 
     /**

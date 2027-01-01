@@ -33,7 +33,6 @@
                                 <input type="hidden" name="dialog" value="add-task-{{ $project->id }}">
                                 <input type="hidden" name="back" value="group">
                                 <x-field name="name" label="Task" required maxlength="160" full :returned="old('dialog') === 'add-task-'.$project->id" />
-                                <x-field name="scope" label="Scope (optional)" maxlength="400" full :returned="old('dialog') === 'add-task-'.$project->id" />
                                 <x-form-actions>
                                     <x-button size="sm">Add the task</x-button>
                                     <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>

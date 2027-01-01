@@ -25,7 +25,7 @@
             <tbody>
                 @foreach ($head['tasks'] as $line)
                     <tr>
-                        <td><a href="{{ route('wh.periods.task', [$period->key(), $line['task']->id], false) }}">{{ $line['path'] }}</a></td>
+                        <td><x-workhours::task-lines :task="$line['task']" :place="$line['place']" :href="route('wh.periods.task', [$period->key(), $line['task']->id], false)" /></td>
                         <td class="text-right tabular-nums">@hours($line['hours'])</td>
                         <td class="text-right tabular-nums">{{ $line['entries'] }}</td>
                     </tr>

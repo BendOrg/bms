@@ -2,6 +2,7 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
@@ -13,6 +14,7 @@ use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodFactsReader;
 use Tests\Support\GroupsFixture;
+use Tests\Support\RecordForm;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
@@ -84,7 +86,7 @@ it('lets the owner of a vacant lot who lives elsewhere count hours in the next p
     $this->actingAs($user)->get('/work-hours/record')->assertOk()
         ->assertSee('Count these hours in')->assertSee('Jul 2027 – Dec 2027')->assertSee('Jul 2026 – Dec 2026');
 
-    $this->actingAs($user)->post('/work-hours/record', coInput($task, ['count_in_period' => '2027-07-01']))->assertSessionHasNoErrors();
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(coInput($task, ['count_in_period' => '2027-07-01'])))->assertSessionHasNoErrors();
 
     $entry = Entry::query()->sole();
     expect($entry->count_in_period->toDateString())->toBe('2027-07-01')
@@ -92,7 +94,7 @@ it('lets the owner of a vacant lot who lives elsewhere count hours in the next p
         ->and(coDone('2027-01-20', $person->id))->toBe(0.0)
         ->and(coDone('2027-08-01', $person->id))->toBe(2.5);
 
-    $this->actingAs($user)->post('/work-hours/record', coInput($task, ['hours' => '1', 'work_date' => '2027-01-14']))->assertSessionHasNoErrors();
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(coInput($task, ['hours' => '1', 'work_date' => '2027-01-14'])))->assertSessionHasNoErrors();
     expect(coDone('2027-01-20', $person->id))->toBe(1.0);
 });
 
@@ -101,8 +103,8 @@ it('refuses a period that is not the previous, this or the next', function () {
     [$user] = coVacantOwner();
     $task = Task::factory()->approved()->create();
 
-    $this->actingAs($user)->post('/work-hours/record', coInput($task, ['count_in_period' => '2028-01-01']))->assertSessionHasErrors('count_in_period');
-    $this->actingAs($user)->post('/work-hours/record', coInput($task, ['count_in_period' => 'nonsense']))->assertSessionHasErrors('count_in_period');
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(coInput($task, ['count_in_period' => '2028-01-01'])))->assertSessionHasErrors('lines.0.count_in_period');
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(coInput($task, ['count_in_period' => 'nonsense'])))->assertSessionHasErrors('lines.0.count_in_period');
 
     expect(Entry::query()->count())->toBe(0);
 });
@@ -113,7 +115,7 @@ it('does not offer a tenant the choice and refuses a forged value', function () 
     $task = Task::factory()->approved()->create();
 
     $this->actingAs($user)->get('/work-hours/record')->assertOk()->assertDontSee('Count these hours in');
-    $this->actingAs($user)->post('/work-hours/record', coInput($task, ['count_in_period' => '2027-07-01']))->assertSessionHasErrors('count_in_period');
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(coInput($task, ['count_in_period' => '2027-07-01'])))->assertSessionHasErrors('lines.0.count_in_period');
 
     expect(Entry::query()->count())->toBe(0);
 });
@@ -199,7 +201,7 @@ it('lets everyone choose when the setting says everyone', function () {
     expect(app(CarryOver::class)->allowed($tenant->id, coPeriod()))->toBeTrue();
 
     $this->actingAs($tenantUser)->get('/work-hours/record')->assertSee('Count these hours in');
-    $this->actingAs($tenantUser)->post('/work-hours/record', coInput($task, ['count_in_period' => '2026-07-01']))->assertSessionHasNoErrors();
+    $this->actingAs($tenantUser)->post('/work-hours/record', RecordForm::line(coInput($task, ['count_in_period' => '2026-07-01'])))->assertSessionHasNoErrors();
 
     expect(Entry::query()->sole()->count_in_period->toDateString())->toBe('2026-07-01')
         ->and(coDone('2026-08-01', $tenant->id))->toBe(2.5);
@@ -210,7 +212,7 @@ it('refuses the choice for everyone when the setting says none', function () {
     [$user] = coTenant();
     $task = Task::factory()->approved()->create();
 
-    $this->actingAs($user)->post('/work-hours/record', coInput($task, ['count_in_period' => '2027-07-01']))->assertSessionHasErrors('count_in_period');
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(coInput($task, ['count_in_period' => '2027-07-01'])))->assertSessionHasErrors('lines.0.count_in_period');
     expect(app(CarryOver::class)->allowed($owner->id, coPeriod()))->toBeFalse();
 });
 
@@ -220,8 +222,8 @@ it('stores nothing special when the worked period is chosen or the choice is lef
     $task = Task::factory()->approved()->create();
     GroupsFixture::member($task->project->group, $user, '2020-01-01');
 
-    $this->actingAs($user)->post('/work-hours/record', coInput($task, ['count_in_period' => '']))->assertSessionHasNoErrors();
-    $this->actingAs($user)->post('/work-hours/record', coInput($task, ['count_in_period' => '2027-01-01', 'hours' => '1', 'work_date' => '2027-01-14']))->assertSessionHasNoErrors();
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(coInput($task, ['count_in_period' => ''])))->assertSessionHasNoErrors();
+    $this->actingAs($user)->post('/work-hours/record', RecordForm::line(coInput($task, ['count_in_period' => '2027-01-01', 'hours' => '1', 'work_date' => '2027-01-14'])))->assertSessionHasNoErrors();
 
     expect(Entry::query()->whereNull('count_in_period')->count())->toBe(2);
 });
@@ -235,12 +237,12 @@ it('judges the person the hours count for, not the worker', function () {
     GroupsFixture::member($task->project->group, $worker, '2020-01-01');
     GroupsFixture::member($task->project->group, $owner, '2020-01-01');
 
-    $this->actingAs($treasurer)->post('/work-hours/record', coInput($task, [
+    $this->actingAs($treasurer)->post('/work-hours/record', RecordForm::line(coInput($task, [
         'worker_contact_id' => $worker->id, 'credit_contact_id' => $owner->id, 'count_in_period' => '2027-07-01',
-    ]))->assertSessionHasNoErrors();
-    $this->actingAs($treasurer)->post('/work-hours/record', coInput($task, [
+    ])))->assertSessionHasNoErrors();
+    $this->actingAs($treasurer)->post('/work-hours/record', RecordForm::line(coInput($task, [
         'worker_contact_id' => $owner->id, 'credit_contact_id' => $worker->id, 'count_in_period' => '2027-07-01', 'hours' => '1',
-    ]))->assertSessionHasErrors('count_in_period');
+    ])))->assertSessionHasErrors('lines.0.count_in_period');
 
     expect(Entry::query()->count())->toBe(1);
 });
@@ -252,9 +254,10 @@ it('refuses to carry hours into the previous period once its cut-off has passed,
     WorkHoursRulesFixture::save(['wh.carry_over' => 'everyone', 'wh.cutoff_days' => '30'], '2026-06-01');
     $this->travelTo(CarbonImmutable::parse('2027-02-05 10:00'));
 
-    $this->actingAs($tenantUser)->get('/work-hours/record')->assertSee('Count these hours in')->assertDontSee('Jul 2026 – Dec 2026')->assertSee('Jul 2027 – Dec 2027');
-    $this->actingAs($tenantUser)->post('/work-hours/record', coInput($task, ['work_date' => '2027-02-01', 'count_in_period' => '2026-07-01']))->assertSessionHasErrors('count_in_period');
-    $this->actingAs($tenantUser)->post('/work-hours/record', coInput($task, ['work_date' => '2027-02-01', 'count_in_period' => '2027-07-01']))->assertSessionHasNoErrors();
+    $choices = Str::between((string) $this->actingAs($tenantUser)->get('/work-hours/record')->assertSee('Count these hours in')->getContent(), 'name="lines[0][count_in_period]"', '</select>');
+    expect($choices)->toContain('Jul 2027 – Dec 2027')->not->toContain('Jul 2026 – Dec 2026');
+    $this->actingAs($tenantUser)->post('/work-hours/record', RecordForm::line(coInput($task, ['work_date' => '2027-02-01', 'count_in_period' => '2026-07-01'])))->assertSessionHasErrors('lines.0.count_in_period');
+    $this->actingAs($tenantUser)->post('/work-hours/record', RecordForm::line(coInput($task, ['work_date' => '2027-02-01', 'count_in_period' => '2027-07-01'])))->assertSessionHasNoErrors();
 
     expect(Entry::query()->sole()->count_in_period->toDateString())->toBe('2027-07-01');
 });

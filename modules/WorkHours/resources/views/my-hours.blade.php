@@ -116,15 +116,14 @@
         @else
             <x-table labelledby="entries-heading">
                 <thead>
-                    <tr><th>Date</th><th>Task</th><th>Hours</th><th>Note</th><th>Status</th></tr>
+                    <tr><th>Date</th><th>Task</th><th>Hours</th><th>Status</th></tr>
                 </thead>
                 <tbody>
                     @foreach ($entries as $entry)
                         <tr @class(['text-muted' => $entry->withdrawn_at !== null || $entry->task->isDeclined()])>
                             <td class="whitespace-nowrap">@date($entry->work_date)</td>
-                            <x-struck :when="$entry->withdrawn_at !== null">{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</x-struck>
+                            <x-struck :when="$entry->withdrawn_at !== null"><x-workhours::task-lines :task="$entry->task" :note="$entry->noteBesideTask()" /></x-struck>
                             <x-struck :when="$entry->withdrawn_at !== null" class="whitespace-nowrap">@hours($entry->hours)</x-struck>
-                            <x-struck :when="$entry->withdrawn_at !== null">{{ $entry->noteBesideTask() }}</x-struck>
                             <td>
                                 @if ($entry->withdrawn_at !== null)
                                     <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}

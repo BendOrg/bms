@@ -42,7 +42,7 @@
 
     <section id="component-button">
         <x-section-heading>button, link, print-button</x-section-heading>
-        @foreach (['md', 'sm'] as $size)
+        @foreach (['lg', 'md', 'sm'] as $size)
             <div class="mb-3 flex flex-wrap items-center gap-2">
                 @foreach (['primary', 'secondary', 'danger', 'outline'] as $variant)
                     <x-button type="button" :variant="$variant" :size="$size">{{ ucfirst($variant) }} {{ $size }}</x-button>
