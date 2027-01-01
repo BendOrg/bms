@@ -122,6 +122,7 @@ class GroupController extends Controller
             'holders' => $teams->isEmpty() ? collect() : $this->holders(),
             'counts' => $teams->isEmpty() ? null : $this->counts(),
             'join' => GroupMemberships::joining($request->user()),
+            'viewerId' => $request->user()?->id,
             'newParents' => $group->kind === 'team'
                 ? Group::current()->where(fn ($q) => $q->where('kind', 'committee')->orWhere('kind', 'focus_group'))->whereKeyNot($group->parent_id)->orderBy('kind')->orderBy('name')->get()
                 : collect(),

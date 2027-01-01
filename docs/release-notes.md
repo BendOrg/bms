@@ -2,6 +2,10 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## Fewer steps for residents (#460, #461, #462)
+
+Nothing needs doing by hand. Jobs that were claimed and waiting for a check show as done. Tasks nobody had approved stay open, as they were. The policy versions already accepted keep their old `wh.member_tasks_approved` value on record, and nothing reads it. Access groups that held "receive task review emails" or the job check lose those ticks' effect.
+
 ## Tasks this period folds its groups (#458)
 
 Nothing needs doing by hand.

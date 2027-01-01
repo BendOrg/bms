@@ -3,7 +3,7 @@
 @section('content')
     <x-page-heading>Task lists</x-page-heading>
 
-    <x-help class="mb-4 max-w-3xl">Each group keeps its projects and tasks here. Join any group you like: its members record hours on its tasks and start projects, and nobody has to approve that. Anyone can add a task: it is listed at once, hours can be recorded on it, and the group's convenors (or, with none, its members) are told so they can look at it. @canany(['record-own-hours', 'record-for-others']) <a href="{{ route('wh.record', [], false) }}" class="font-semibold">Record time</a>@endcanany</x-help>
+    <x-help class="mb-4 max-w-3xl">Each group keeps its projects and tasks here. Join any group you like: its members start projects and close tasks that are done. Anyone can add a task and record hours on it at once. Nobody has to approve anything. @canany(['record-own-hours', 'record-for-others']) <a href="{{ route('wh.record', [], false) }}" class="font-semibold">Record time</a>@endcanany</x-help>
 
     @if ($managed->isNotEmpty())
         <div class="mb-4 flex flex-wrap gap-2">
@@ -12,21 +12,6 @@
             @endif
             <x-button variant="secondary" size="sm" :href="route('wh.tasks.closed', [], false)">Closed tasks and projects</x-button>
         </div>
-    @endif
-
-    @if ($unapproved->isNotEmpty())
-        <x-section-heading tone="amber" id="unapproved-heading">Not yet approved</x-section-heading>
-        <x-help class="mb-2">Hours on these tasks count already. Approve a task to record that a convenor looked at it, decline it with a note if it is not the group's work, or close it when the work is done.</x-help>
-        <x-table labelledby="unapproved-heading">
-            <thead>
-                <tr><th>Group and project</th><th>Task</th><th>Status</th><th>Review</th></tr>
-            </thead>
-            <tbody>
-                @foreach ($unapproved as $task)
-                    @include('workhours::tasks._row', ['task' => $task, 'row' => 'review', 'error' => null, 'canManage' => true])
-                @endforeach
-            </tbody>
-        </x-table>
     @endif
 
     @if (count($heads) > 1)
@@ -74,14 +59,14 @@
                         @else
                             <x-table labelledby="project-{{ $project->id }}-heading">
                                 <thead>
-                                    <tr><th>Task</th><th>Status</th>@if ($part['manages'])<th>Review</th>@endif</tr>
+                                    <tr><th>Task</th><th>Status</th>@if ($part['manages'] || $canDecline)<th></th>@endif</tr>
                                 </thead>
                                 <tbody>
                                     @foreach ($project->tasks as $task)
-                                        @include('workhours::tasks._row', ['task' => $task->setRelation('project', $project->setRelation('group', $part['group'])), 'row' => 'task', 'error' => null, 'canManage' => $part['manages']])
+                                        @include('workhours::tasks._row', ['task' => $task->setRelation('project', $project->setRelation('group', $part['group'])), 'error' => null, 'canManage' => $part['manages']])
                                     @endforeach
                                     @foreach ($project->boardTasks as $task)
-                                        @include('workhours::tasks._job', ['task' => $task, 'manages' => $part['manages']])
+                                        @include('workhours::tasks._job', ['task' => $task, 'manages' => $part['manages'] || $canDecline])
                                     @endforeach
                                 </tbody>
                             </x-table>

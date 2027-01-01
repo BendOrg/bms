@@ -2,20 +2,16 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Mail;
 use Modules\Core\Access\Access;
 use Modules\Core\Models\AccessGroupMember;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Groups\Models\Group;
 use Modules\Register\Models\Occupancy;
-use Modules\WorkHours\Mail\TaskAdded;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Project;
-use Modules\WorkHours\Models\Task;
 use Tests\Support\PolicyFixture;
-use Tests\Support\WorkHoursRulesFixture;
 
 // Core's access rules applied to Work hours' abilities and records (#142: moved from Core's AbilityGateTest and LoginKindTest).
 
@@ -29,7 +25,6 @@ it('lets a system admin in no group pass tickable checks, but not object rules o
     expect(Gate::forUser($admin)->allows('withdraw-entry', $withdrawn->fresh()))->toBeFalse();
 
     $job = BoardJob::factory()->create(['state' => 'claimed', 'taken_by_contact_id' => $admin->id]);
-    expect(Gate::forUser($admin)->allows('check-board-job', $job))->toBeFalse();
 });
 
 it('refuses even a system admin the abilities of a switched-off module', function () {
@@ -57,25 +52,6 @@ it('takes every ability away from someone the leavers job makes a leaving user',
         ->and(app(Access::class)->abilitiesOf($person))->toBe([])
         ->and(Gate::forUser($person->fresh())->allows('record-own-hours'))->toBeFalse()
         ->and(AccessGroupMember::query()->current()->where('contact_id', $person->id)->count())->toBe(0);
-});
-
-it('emails task reviews to holders of receive-task-review-emails only', function () {
-    Mail::fake();
-    WorkHoursRulesFixture::save();
-    $admin = Contact::factory()->inGroup('admin-team')->create();
-    $finance = Contact::factory()->inGroup('finance-team')->create();
-    $systemAdmin = Contact::factory()->systemAdmin()->create();
-    $adder = Contact::factory()->inGroup('residents')->create();
-    $project = Project::factory()->create();
-
-    expect(app(Access::class)->holders('receive-task-review-emails')->pluck('id')->all())->toBe([$admin->id]);
-
-    $this->actingAs($adder)->post("/work-hours/projects/{$project->id}/tasks", ['name' => 'Made-up orphan task']);
-
-    expect(Task::query()->where('name', 'Made-up orphan task')->exists())->toBeTrue();
-    Mail::assertSent(TaskAdded::class, 1);
-    Mail::assertSent(TaskAdded::class, fn (TaskAdded $m) => $m->hasTo($admin->email));
-    Mail::assertNotSent(TaskAdded::class, fn (TaskAdded $m) => $m->hasTo($finance->email) || $m->hasTo($systemAdmin->email));
 });
 
 it('refuses an auditor the work-hours pages that change things', function (string $method, string $uri) {

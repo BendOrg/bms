@@ -12,7 +12,6 @@ use Modules\Register\Models\Household;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Entries\RecordEntry;
-use Modules\WorkHours\Mail\TaskAdded;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Project;
@@ -142,13 +141,11 @@ it('takes a board task only when the caller asks for board tasks', function () {
     expect($entry->task_id)->toBe($board->id);
 });
 
-it('adds a new task while recording, not yet approved, and tells the convenors', function () {
-    // Their own group's members are trusted with approval while the policy says "yes"; here only a convenor approves.
-    WorkHoursRulesFixture::save(['wh.member_tasks_approved' => 'no'], '2027-01-01');
+it('adds a new task while recording, and emails nobody (#462)', function () {
     [$user] = rtResident();
     $project = Project::factory()->create();
     GroupsFixture::member($project->group, $user, '2020-01-01');
-    [$convenor, $convenorPerson] = rtResident();
+    [, $convenorPerson] = rtResident();
     GroupsFixture::convenor($project->group, $convenorPerson);
 
     $this->actingAs($user)->post('/work-hours/record', [
@@ -157,11 +154,10 @@ it('adds a new task while recording, not yet approved, and tells the convenors',
     ])->assertSessionHasNoErrors();
 
     $task = Task::query()->where('name', 'Made-up new job')->sole();
-    expect($task->approved_at)->toBeNull()
-        ->and($task->scope)->toBe('Made-up scope')
+    expect($task->scope)->toBe('Made-up scope')
         ->and($task->project_id)->toBe($project->id)
         ->and(Entry::query()->sole()->task_id)->toBe($task->id);
-    Mail::assertSent(TaskAdded::class, fn (TaskAdded $m) => $m->hasTo($convenor->email));
+    Mail::assertNothingOutgoing();
 });
 
 it('adds no task when the entry is refused', function () {

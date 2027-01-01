@@ -18,13 +18,12 @@ use Modules\WorkHours\Tasks\AddTask;
 use Modules\WorkHours\Tasks\ProjectLists;
 use Modules\WorkHours\Tasks\ReviewTask;
 use Modules\WorkHours\Tasks\TaskStatus;
-use Modules\WorkHours\Tasks\TasksToApprove;
 
 class TaskListController extends Controller
 {
     public function __construct(private readonly Groups $groups) {}
 
-    public function index(Request $request, TasksToApprove $toApprove): View
+    public function index(Request $request): View
     {
         $user = $request->user();
 
@@ -53,9 +52,8 @@ class TaskListController extends Controller
             'join' => GroupMemberships::joining($user),
             // A project hangs off a focus group or a team, never the committee itself (#371): ProjectController refuses it.
             'projectGroups' => $managed->reject(fn (Group $group) => $group->isCommittee())->values(),
+            'canDecline' => Gate::forUser($user)->allows('review-tasks'),
             'managedIds' => $managed->pluck('id'),
-            // The same list as the home page's tasks to approve (#396).
-            'unapproved' => $toApprove->for($user, $managed),
             'canAdd' => $user->withdrawn_at === null && Gate::forUser($user)->allows('add-task'),
             // Declined tasks, for whoever may put one back (#199).
             'declined' => Gate::forUser($user)->allows('review-tasks')
@@ -74,14 +72,7 @@ class TaskListController extends Controller
 
         $task = $addTask->handle($request->user(), $project, $data['name'], $data['scope'] ?? null);
 
-        return redirect()->to(GroupPages::wayBack($request, $project->group_id, "project-{$project->id}", "project-{$project->id}"))->with('status', $task->approved_at !== null
-            ? "The task \"{$task->name}\" is on the list."
-            : "The task \"{$task->name}\" is on the list. The group's convenors have been told about it.");
-    }
-
-    public function approve(Request $request, Task $task, ReviewTask $review): View|RedirectResponse
-    {
-        return $this->step($request, $task, fn () => $review->approve($request->user(), $task), 'The task is approved.');
+        return redirect()->to(GroupPages::wayBack($request, $project->group_id, "project-{$project->id}", "project-{$project->id}"))->with('status', "The task \"{$task->name}\" is on the list.");
     }
 
     public function decline(Request $request, Task $task, ReviewTask $review): View|RedirectResponse
@@ -134,8 +125,7 @@ class TaskListController extends Controller
 
         if ($htmx) {
             return view('workhours::tasks._row', [
-                'task' => $task->refresh()->load(['project.group.parent', 'addedBy']),
-                'row' => $request->input('row') === 'review' ? 'review' : 'task',
+                'task' => $task->refresh()->load(['project.group.parent']),
                 'error' => $error,
             ]);
         }

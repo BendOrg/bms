@@ -8,6 +8,7 @@ use Modules\Groups\Api\Groups;
 use Modules\Groups\Members\Memberships;
 use Modules\Groups\Members\MembershipState;
 use Modules\Groups\Models\GroupMembership;
+use Modules\Groups\Models\GroupRole;
 use Modules\Groups\Roles\Role;
 use Modules\Groups\Roles\Roles;
 use Modules\Groups\Tree\GroupTree;
@@ -155,12 +156,13 @@ it('turns a request left from before into the membership when the person joins',
         ->and($asked->fresh()->from_date->toDateString())->toBe('2027-01-20');
 });
 
-it('keeps a role holder in the group until the role ends', function () {
-    $pat = GroupsFixture::convenor($this->team);
+it('keeps a seat holder on the committee until an officer ends the seat', function () {
+    $pat = GroupsFixture::resident();
+    $committee = GroupsFixture::committee();
+    app(Roles::class)->give($pat, $committee, Role::Secretary, GroupsFixture::officer());
 
-    $this->actingAs($pat)->get('/me')->assertOk()->assertDontSee(route('groups.leave', $this->team->id, false), false)->assertSee('an officer ends that role before you can leave');
-    $this->post(route('groups.leave', $this->team->id, false))->assertSessionHasErrors('group_id');
-    expect(jtMembership($pat, $this->team->id)->until_date)->toBeNull();
+    $this->actingAs($pat)->post(route('groups.leave', $committee->id, false))->assertSessionHasErrors(['group_id' => 'You are on the Coordination Committee through your seat. Ask an officer to end it.']);
+    expect(jtMembership($pat, $committee->id)->until_date)->toBeNull();
 });
 
 it('refuses a withdrawn group, an organisation, the auditor and a leaving user', function () {
@@ -186,4 +188,63 @@ it('puts each step in the audit trail', function () {
 
     // The old membership withdrawn, and the new one added.
     expect(AuditEntry::query()->count())->toBe($before + 2);
+});
+
+it('lets a convenor step down by themselves and stay a member (#460)', function () {
+    $sam = GroupsFixture::convenor($this->team);
+
+    $this->actingAs($sam)->get(route('groups.show', $this->team->id, false))->assertOk()
+        ->assertSee('Step down as convenor')->assertSee(route('groups.step-down', $this->team->id, false), false);
+    $this->post(route('groups.step-down', $this->team->id, false))->assertSessionHasNoErrors()
+        ->assertSessionHas('status', "You no longer convene {$this->team->label()}. The membership stays.");
+
+    $role = GroupRole::query()->where('contact_id', $sam->id)->sole();
+    expect($role->until_date->toDateString())->toBe('2027-01-20')
+        ->and($role->ended_by)->toBe($sam->id)
+        ->and(jtMembership($sam, $this->team->id)->until_date)->toBeNull();
+
+    $this->get(route('groups.show', $this->team->id, false))->assertOk()->assertDontSee('Step down as convenor');
+    $this->post(route('groups.step-down', $this->team->id, false))->assertSessionHasErrors('role');
+    // Nobody steps down for someone else this way.
+    $other = GroupsFixture::convenor($this->focus);
+    $this->actingAs($sam)->post(route('groups.step-down', $this->focus->id, false), ['person' => $other->id])->assertForbidden();
+});
+
+it('lets a convenor leave, which ends the role too (#460)', function () {
+    $sam = GroupsFixture::convenor($this->team);
+
+    $this->actingAs($sam)->get(route('groups.index', [], false))->assertOk()->assertSee('You are its convenor. Leaving ends that today too.');
+    $this->post(route('groups.leave', $this->team->id, false))->assertSessionHasNoErrors();
+
+    expect(jtMembership($sam, $this->team->id)->until_date->toDateString())->toBe('2027-01-20')
+        ->and(GroupRole::query()->where('contact_id', $sam->id)->sole()->until_date->toDateString())->toBe('2027-01-20');
+});
+
+it('makes someone a member on the day they worked for a group (#460)', function () {
+    $groups = app(Groups::class);
+    $officer = GroupsFixture::officer();
+    $day = fn (string $d) => CarbonImmutable::parse($d);
+    $spans = fn (Contact $c) => GroupMembership::query()->whereNull('withdrawn_at')->where('contact_id', $c->id)->orderBy('from_date')->get()
+        ->map(fn ($m) => $m->from_date->toDateString().'/'.($m->until_date?->toDateString() ?? ''))->all();
+
+    $new = GroupsFixture::resident();
+    expect($groups->includeDay($new, $this->team->id, $officer, $day('2027-01-10'), true))->toBeTrue()
+        ->and($groups->includeDay($new, $this->team->id, $officer, $day('2027-01-12'), true))->toBeFalse()
+        ->and($spans($new))->toBe(['2027-01-10/']);
+    // An earlier day moves the start, and never makes a second membership.
+    $groups->includeDay($new, $this->team->id, $officer, $day('2027-01-05'), true);
+    expect($spans($new))->toBe(['2027-01-05/']);
+
+    // Between two memberships the later one starts earlier; after the last one a new one starts.
+    $back = GroupsFixture::member($this->team, from: '2020-01-01', until: '2020-12-31');
+    GroupsFixture::member($this->team, $back, '2022-01-01', '2022-12-31');
+    $groups->includeDay($back, $this->team->id, $officer, $day('2021-06-01'), true);
+    expect($spans($back))->toBe(['2020-01-01/2020-12-31', '2021-06-01/2022-12-31']);
+    $groups->includeDay($back, $this->team->id, $officer, $day('2026-12-01'), true);
+    expect($spans($back))->toBe(['2020-01-01/2020-12-31', '2021-06-01/2022-12-31', '2026-12-01/']);
+
+    // Someone who no longer takes part is a member for that day alone.
+    $gone = GroupsFixture::resident();
+    $groups->includeDay($gone, $this->team->id, $officer, $day('2027-01-10'), false);
+    expect($spans($gone))->toBe(['2027-01-10/2027-01-10']);
 });

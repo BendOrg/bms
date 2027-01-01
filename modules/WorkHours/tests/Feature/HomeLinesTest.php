@@ -4,7 +4,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Models\Contact;
 use Modules\Core\Modules\ModuleRegistry;
-use Modules\Groups\Models\Group;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
 use Modules\Register\Models\Occupancy;
@@ -51,21 +50,6 @@ function wdhHours(Contact $person, float $hours): void
     Entry::factory()->create([
         'worker_contact_id' => $person->id, 'credit_contact_id' => $person->id,
         'task_id' => Task::factory()->approved()->create()->id, 'work_date' => '2027-01-12', 'hours' => $hours,
-    ]);
-}
-
-function wdhUnapproved(Project $project, string $name): Task
-{
-    return Task::factory()->create(['project_id' => $project->id, 'name' => $name, 'approved_by' => null, 'approved_at' => null]);
-}
-
-function wdhClaimed(Group $group, Contact $taker): BoardJob
-{
-    $project = Project::factory()->create(['group_id' => $group->id]);
-
-    return BoardJob::factory()->create([
-        'task_id' => Task::factory()->board()->create(['project_id' => $project->id])->id,
-        'state' => JobState::Claimed, 'taken_by_contact_id' => $taker->id,
     ]);
 }
 
@@ -149,88 +133,30 @@ it('gives a leaving user the hours block and no work-hours tiles', function () {
         ->assertDontSee('Paper sheets');
 });
 
-it('lists tasks to approve per group, as the Task lists page does', function () {
-    wdhRules();
-    $land = GroupsFixture::focusGroup('Land');
-    $social = GroupsFixture::focusGroup('Social');
-    $landProject = Project::factory()->create(['group_id' => $land->id]);
-    wdhUnapproved($landProject, 'Made-up fence task');
-    wdhUnapproved($landProject, 'Made-up mulch task');
-    Task::factory()->approved()->create(['project_id' => $landProject->id]);
-    wdhUnapproved(Project::factory()->create(['group_id' => $social->id]), 'Made-up picnic task');
-    $woundUp = Group::factory()->create(['name' => 'Made-up wound-up group']);
-    wdhUnapproved(Project::factory()->create(['group_id' => $woundUp->id]), 'Made-up leftover task');
-    $woundUp->withdraw('Made-up: group wound up');
-    $convenor = GroupsFixture::convenor($land);
-    $treasurer = Contact::factory()->inGroup('finance-team')->create(['details_confirmed_at' => now()]);
-
-    // The page lists every group's open projects; only its Not yet approved section is the convenor's.
-    $this->actingAs($convenor)->get('/work-hours/tasks')->assertOk()
-        ->assertSee('Not yet approved')->assertDontSee('Made-up leftover task');
-    $this->actingAs($convenor)->get('/')->assertOk()
-        ->assertSeeHtmlInOrder(['href="/work-hours/tasks"', 'Land · tasks to approve', '>2<'])
-        ->assertDontSee('Social · tasks to approve')
-        ->assertDontSee('Made-up wound-up group · tasks to approve');
-
-    $this->actingAs($treasurer)->get('/work-hours/tasks')->assertOk()
-        ->assertSee('Made-up fence task')->assertSee('Made-up picnic task')->assertSee('Made-up leftover task');
-    $this->actingAs($treasurer)->get('/')->assertOk()
-        ->assertSeeHtmlInOrder(['Land · tasks to approve', '>2<'])
-        ->assertSeeHtmlInOrder(['Made-up wound-up group · tasks to approve', '>1<'])
-        ->assertSeeHtmlInOrder(['Social · tasks to approve', '>1<']);
-
-    $this->actingAs(GroupsFixture::resident())->get('/')->assertOk()
-        ->assertDontSee('tasks to approve')
-        ->assertDontSee('For your groups and roles');
-});
-
-it('lists tasks to approve in tree order, as the join requests are', function () {
-    wdhRules();
-    $built = GroupsFixture::focusGroup('Built Environment');
-    $land = GroupsFixture::focusGroup('Land');
-    // Added out of order, and a committee team, which the tree puts first though its label sorts after Built Environment.
-    foreach ([$land, GroupsFixture::team('Technical', $built), $built, GroupsFixture::team('Finance Team', GroupsFixture::committee())] as $group) {
-        wdhUnapproved(Project::factory()->create(['group_id' => $group->id]), 'Made-up task');
-    }
-    $treasurer = Contact::factory()->inGroup('finance-team')->create(['details_confirmed_at' => now()]);
-
-    $this->actingAs($treasurer)->get('/')->assertOk()
-        ->assertSeeInOrder(['Finance Team · tasks to approve', 'Built Environment · tasks to approve', 'Technical · tasks to approve', 'Land · tasks to approve']);
-});
-
-it('lists paper sheets to enter and claimed board jobs to check, to those who may', function () {
+it('lists paper sheets to enter, to those who may', function () {
     wdhRules();
     PaperSheet::factory()->create();
     PaperSheet::factory()->create(['status' => 'entered']);
     PaperSheet::factory()->create()->withdraw('Made-up: logged twice');
-    $land = GroupsFixture::focusGroup('Land');
-    $convenor = GroupsFixture::convenor($land);
-    $taker = GroupsFixture::member($land);
-    wdhClaimed($land, $taker);
-    wdhClaimed($land, GroupsFixture::member($land));
-    wdhClaimed(GroupsFixture::focusGroup('Social'), GroupsFixture::resident());
-    BoardJob::factory()->create(['state' => JobState::Taken, 'taken_by_contact_id' => $taker->id]);
-    $bookkeeper = Contact::factory()->inGroup('bookkeepers')->create(['details_confirmed_at' => now()]);
 
-    $this->actingAs($bookkeeper)->get('/')->assertOk()
+    $this->actingAs(Contact::factory()->inGroup('bookkeepers')->create(['details_confirmed_at' => now()]))->get('/')->assertOk()
         ->assertSeeHtmlInOrder(['href="/work-hours/paper"', 'Paper sheets to enter', '>1<']);
+    $this->actingAs(GroupsFixture::resident())->get('/')->assertOk()->assertDontSee('Paper sheets to enter');
+});
 
-    $this->actingAs($convenor)->get('/')->assertOk()
-        ->assertSeeHtmlInOrder(['href="/work-hours/board"', 'Board jobs to check', '>2<'])
-        ->assertDontSee('Paper sheets to enter');
+it('asks nobody to approve a task or check a job (#462)', function () {
+    wdhRules();
+    $land = GroupsFixture::focusGroup('Land');
+    Task::factory()->create(['project_id' => Project::factory()->create(['group_id' => $land->id])->id]);
+    BoardJob::factory()->create(['state' => JobState::Done, 'taken_by_contact_id' => GroupsFixture::member($land)->id]);
 
-    // A member may check another member's job, never their own.
-    $this->actingAs($taker)->get('/')->assertOk()->assertSeeHtmlInOrder(['Board jobs to check', '>1<']);
-    $this->actingAs(GroupsFixture::resident())->get('/')->assertOk()
-        ->assertDontSee('Board jobs to check')
-        ->assertDontSee('Paper sheets to enter');
+    foreach ([GroupsFixture::convenor($land), Contact::factory()->inGroup('finance-team')->create(['details_confirmed_at' => now()])] as $viewer) {
+        $this->actingAs($viewer)->get('/')->assertOk()->assertDontSee('to approve')->assertDontSee('to check');
+    }
 });
 
 it('shows nothing from work hours when the module is switched off', function () {
     wdhRules();
-    $land = GroupsFixture::focusGroup('Land');
-    wdhUnapproved(Project::factory()->create(['group_id' => $land->id]), 'Made-up fence task');
-    wdhClaimed($land, GroupsFixture::member($land));
     PaperSheet::factory()->create();
     $treasurer = wdhTenant(person: Contact::factory()->inGroup('finance-team')->create(['details_confirmed_at' => now()]));
     app(ModuleRegistry::class)->switchTo('workhours', false, 'Test');
@@ -239,7 +165,5 @@ it('shows nothing from work hours when the module is switched off', function () 
         ->assertSee('My details')
         ->assertDontSee('Record time')
         ->assertDontSee('Hours left this period')
-        ->assertDontSee('tasks to approve')
-        ->assertDontSee('Paper sheets to enter')
-        ->assertDontSee('Board jobs to check');
+        ->assertDontSee('Paper sheets to enter');
 });

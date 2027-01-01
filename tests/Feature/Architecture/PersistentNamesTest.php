@@ -25,9 +25,9 @@ const BASE_MODULES = ['Core', 'Groups', 'Register'];
 const ABILITY_NAME_EXCEPTIONS = [
     'workhours: record-own-hours', 'workhours: record-for-others', 'workhours: add-task', 'workhours: use-board',
     'workhours: manage-any-group-tasks', 'workhours: review-tasks',
-    'workhours: receive-task-review-emails', 'workhours: view-any-board-photo',
+    'workhours: view-any-board-photo',
     'workhours: keep-doubles', 'workhours: view-exemptions', 'workhours: manage-exemptions', 'workhours: manage-paper-sheets',
-    'workhours: withdraw-any-entry', 'workhours: manage-group-tasks', 'workhours: withdraw-entry', 'workhours: check-board-job',
+    'workhours: withdraw-any-entry', 'workhours: manage-group-tasks', 'workhours: withdraw-entry',
     'workhours: withdraw-board-job', 'workhours: view-board-photo',
 ];
 

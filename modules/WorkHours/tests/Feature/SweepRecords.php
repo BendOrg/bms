@@ -25,7 +25,7 @@ final class SweepRecords implements SweepFixtures
         WorkHoursRulesFixture::save();
 
         $project = Project::factory()->create();
-        $task = Task::factory()->create(['project_id' => $project->id, 'approved_by' => null, 'approved_at' => null]);
+        $task = Task::factory()->create(['project_id' => $project->id]);
 
         return [
             'choice' => CurrencyChoice::factory()->create(['lot_owner_id' => $earlier['owner']])->id,

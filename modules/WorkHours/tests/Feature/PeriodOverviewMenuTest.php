@@ -29,7 +29,7 @@ function pomButton(string $html, string $href): bool
 it('shows the period\'s pages as buttons with their counts', function () {
     $html = $this->actingAs(Contact::factory()->inGroup('finance-team')->create())->get('/work-hours/periods/2027-01-01')->assertOk()->getContent();
 
-    foreach (['shortfall', 'tasks', 'unapproved', 'doubles', 'summary'] as $page) {
+    foreach (['shortfall', 'tasks', 'doubles', 'summary'] as $page) {
         expect(pomButton($html, '/work-hours/periods/2027-01-01/'.$page))->toBeTrue($page);
     }
     expect(pomBadge($html, 'muted', '0'))->toBeTrue()->and(pomBadge($html, 'warn', '0'))->toBeFalse();
@@ -55,8 +55,7 @@ it('hides the report buttons from those without view-wh-reports', function () {
 
     expect(pomButton($html, '/work-hours/periods/2027-01-01/tasks'))->toBeTrue()
         ->and(pomButton($html, '/work-hours/periods/2027-01-01/doubles'))->toBeTrue()
-        ->and(pomButton($html, '/work-hours/periods/2027-01-01/summary'))->toBeFalse()
-        ->and(pomButton($html, '/work-hours/periods/2027-01-01/unapproved'))->toBeFalse();
+        ->and(pomButton($html, '/work-hours/periods/2027-01-01/summary'))->toBeFalse();
 });
 
 it('chooses the period with the picker and has no previous or next links', function () {
@@ -67,15 +66,6 @@ it('chooses the period with the picker and has no previous or next links', funct
 
     expect($html)->not->toContain('<a href="/work-hours/periods/2026-07-01"')
         ->and($html)->not->toContain('href="/work-hours/periods/2027-07-01"');
-});
-
-it('shows the unapproved tasks badge in hours', function () {
-    $task = Task::factory()->state(['approved_by' => null, 'approved_at' => null])->create();
-    Entry::factory()->create(['task_id' => $task->id, 'hours' => 5, 'work_date' => '2027-01-10']);
-
-    $this->actingAs(Contact::factory()->inGroup('finance-team')->create())->get('/work-hours/periods/2027-01-01')
-        ->assertOk()
-        ->assertSeeInOrder(['Unapproved tasks', '5 h']);
 });
 
 it('marks the current period as selected in the picker on the overview and the tasks page', function () {

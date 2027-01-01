@@ -2,47 +2,31 @@
 
 namespace Modules\WorkHours\Tasks;
 
-use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
-use Modules\Core\Support\BendDate;
-use Modules\WorkHours\Entries\RecordingWindow;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\BilledPeriods;
 
 /**
- * A convenor's steps on a task: approve, decline with a note, close or reopen; and putting a declined task back. Each is an
+ * The steps on a task: a group's members close and reopen it, and an officer declines it with a note, which drops its
+ * hours, or puts it back (#462). Nobody approves a task: it is listed as it is added. Each is an
  * audited change of state on the task (the rule 10 ruling).
  */
 class ReviewTask
 {
     public function __construct(
         private readonly TaskNotifier $notifier,
-        private readonly RecordingWindow $window,
         private readonly BilledPeriods $billed,
     ) {}
 
-    public function approve(Contact $by, Task $task): void
-    {
-        $this->mayManage($by, $task);
-        $this->notOwn($by, $task, 'approve');
-        $this->listed($task);
-
-        if ($task->approved_at !== null) {
-            return;
-        }
-
-        $task->approved_by = $by->id;
-        $task->approved_at = now();
-        $task->save();
-    }
-
     public function decline(Contact $by, Task $task, string $note): void
     {
-        $this->mayManage($by, $task);
-        $this->notOwn($by, $task, 'decline');
+        if (Gate::forUser($by)->denies('review-tasks')) {
+            throw new AuthorizationException('Only an officer can decline a task.');
+        }
+        $this->notBoard($task);
 
         $note = trim($note);
         if ($note === '') {
@@ -52,14 +36,6 @@ class ReviewTask
             throw ValidationException::withMessages(['note' => 'Keep the note to 255 characters.']);
         }
         $this->listed($task);
-
-        if (Gate::forUser($by)->denies('review-tasks')) {
-            // Declining drops every entry on the task, so a convenor may do it only while every one can still be recorded again (#199).
-            $earliest = $task->entries()->whereNull('withdrawn_at')->min('work_date');
-            if ($earliest !== null && CarbonImmutable::parse($earliest)->startOfDay() < $this->window->earliest(BendDate::today())) {
-                throw ValidationException::withMessages(['task' => 'Hours on this task can no longer be recorded, so only someone who reviews tasks can decline it now.']);
-            }
-        }
 
         // Declining drops every entry on the task, so not while any counts in a billed period (#202).
         $bill = $this->billed->billedForTask($task);
@@ -140,16 +116,13 @@ class ReviewTask
         if (Gate::forUser($by)->denies('manage-group-tasks', $task->project->group)) {
             throw new AuthorizationException('You may not manage this group\'s tasks.');
         }
-        // A board job is checked on the job board (done or not finished), never approved, declined or closed here.
-        if ($task->is_board) {
-            throw ValidationException::withMessages(['task' => 'This is a job-board job; check it on the job board.']);
-        }
+        $this->notBoard($task);
     }
 
-    private function notOwn(Contact $by, Task $task, string $step): void
+    private function notBoard(Task $task): void
     {
-        if ($task->added_by === $by->id) {
-            throw new AuthorizationException("You added this task, so someone else has to {$step} it.");
+        if ($task->is_board) {
+            throw ValidationException::withMessages(['task' => 'This is a job-board job; see to it on the job board.']);
         }
     }
 

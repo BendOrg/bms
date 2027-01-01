@@ -11,6 +11,7 @@ use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
 use Modules\Core\Pages\Format;
 use Modules\Core\Values\Hours;
+use Modules\Groups\Models\Group;
 use Modules\WorkHours\Database\Factories\EntryFactory;
 use Modules\WorkHours\Tasks\TaskWords;
 use Modules\WorkHours\WorkHoursServiceProvider;
@@ -22,6 +23,9 @@ class Entry extends Model
     protected $table = 'wh_entries';
 
     protected string $auditModule = WorkHoursServiceProvider::KEY;
+
+    /** The group its worker joined by recording it (#460): set on the entry just saved, for the page to say so. */
+    public ?Group $joinedGroup = null;
 
     /** Typed text about the person auditPersonOwner() names: kept in their slots, wiped with them (#166). */
     protected array $auditPersonal = ['note', 'withdrawal_reason'];

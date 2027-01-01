@@ -85,7 +85,7 @@
                                     </form>
                                 </x-dialog>
                             @else
-                                <span class="text-muted">Has a role: an officer ends it first.</span>
+                                <span class="text-muted">{{ $membership->contact_id === $viewerId && ! $group->isCommittee() ? 'That\'s you: step down or leave at the top of this page.' : 'Has a role: an officer ends it first.' }}</span>
                             @endif
                         @endif
                         {{-- Withdraw is always the last button (#385): the role's for a convenor, else the membership's. --}}

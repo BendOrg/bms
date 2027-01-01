@@ -3,9 +3,6 @@
 namespace Modules\WorkHours\Board;
 
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Gate;
-use Modules\Core\Models\Contact;
 use Modules\WorkHours\Models\BoardJob;
 use Modules\WorkHours\Tasks\TaskStatus;
 
@@ -16,8 +13,7 @@ use Modules\WorkHours\Tasks\TaskStatus;
 final class BoardLists
 {
     /**
-     * Jobs in one state, with their group, soonest needed first. Open jobs are narrowed to live ones by the caller;
-     * a claimed job stays to be checked even under a completed project or a withdrawn group.
+     * Jobs in one state, with their group, soonest needed first. Open jobs are narrowed to live ones by the caller.
      *
      * @return Builder<BoardJob>
      */
@@ -31,20 +27,5 @@ final class BoardLists
             ->orderByRaw('needed_by IS NULL')
             ->orderBy('needed_by')
             ->orderBy('id');
-    }
-
-    /**
-     * The claimed jobs the viewer may check, done or not finished: one gate check per claimed job.
-     *
-     * @param  list<string>  $with  what else the caller's page reads of each job
-     * @return Collection<int, BoardJob>
-     */
-    public static function toCheck(Contact $viewer, array $with = []): Collection
-    {
-        return self::inState(JobState::Claimed)
-            ->with($with)
-            ->get()
-            ->filter(fn (BoardJob $job) => Gate::forUser($viewer)->allows('check-board-job', $job))
-            ->values();
     }
 }

@@ -9,7 +9,6 @@
             <x-workhours::period-picker :periods="$periods" :period="$period" to="summary" />
         </div>
         <div class="mb-4 flex flex-wrap items-center gap-2">
-            <x-button variant="secondary" size="sm" :href="route('wh.periods.unapproved', $period->key(), false)">Hours on unapproved tasks</x-button>
             <x-print-button />
         </div>
     </div>

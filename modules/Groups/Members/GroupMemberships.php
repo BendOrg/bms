@@ -54,8 +54,8 @@ class GroupMemberships
     }
 
     /**
-     * What a page with Join buttons needs about the user: the groups they are in, and those where a role keeps them
-     * from leaving. Null for who joins nothing: a leaving user, and the read-only auditor (#417, #460).
+     * What a page with Join buttons needs about the user: the groups they are in, and those they convene, which
+     * leaving ends too. Null for who joins nothing: a leaving user, and the read-only auditor (#417, #460).
      *
      * @return array{memberships: array<int, GroupMembership>, roleGroups: list<int>}|null
      */
@@ -67,15 +67,14 @@ class GroupMemberships
     }
 
     /**
-     * The groups where the contact holds a role, today or open: they leave those only when the role is ended first.
+     * The groups where the contact holds a role with no last day: leaving one of them ends the role too (#460).
      *
      * @return list<int>
      */
     public static function roleGroupIds(Contact $contact): array
     {
         return GroupRole::query()->where('contact_id', $contact->id)
-            ->where(fn ($q) => $q->currentOn(BendDate::today())->orWhere(fn ($open) => $open->open()))
-            ->distinct()->orderBy('group_id')->pluck('group_id')->map(fn ($id) => (int) $id)->all();
+            ->open()->distinct()->orderBy('group_id')->pluck('group_id')->map(fn ($id) => (int) $id)->all();
     }
 
     /**

@@ -10,6 +10,7 @@ use Modules\Core\Models\Contact;
 use Modules\Groups\Members\Memberships;
 use Modules\Groups\Models\Group;
 use Modules\Groups\Models\GroupMembership;
+use Modules\Groups\Roles\Roles;
 
 /**
  * Joining a group, leaving it, and saying since when one has been in it (#460). A person does so for themselves, or
@@ -31,9 +32,20 @@ class JoinController extends Controller
     {
         $person = $this->person($request);
         $group = Group::query()->findOrFail($communityGroup);
-        $memberships->leave($person, $group);
+        $memberships->leave($person, $group, $request->user());
 
         return back()->with('status', "Left {$group->label()}.");
+    }
+
+    /** A convenor steps down by themselves and stays a member (#460). */
+    public function stepDown(Request $request, Roles $roles, int $communityGroup): RedirectResponse
+    {
+        $person = $this->person($request);
+        $group = Group::current()->findOrFail($communityGroup);
+        $roles->stepDown($person, $group, $request->user());
+        $who = $person->is($request->user()) ? 'You no longer convene' : $person->getAttribute('name').' no longer convenes';
+
+        return back()->with('status', "{$who} {$group->label()}. The membership stays.");
     }
 
     /** The day a membership started: the member's own to say, or their carer's, or of whoever manages the group's members. */

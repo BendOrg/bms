@@ -102,6 +102,43 @@ class Memberships
         }, 3);
     }
 
+    /**
+     * Makes the person a member on the day, because they worked for the group that day (#460): their next membership
+     * starts on it instead, or a new one does. It stays open, unless they no longer take part at Bend ($stays false):
+     * then it is that day's alone. A day they were a member already changes nothing. Returns whether anything changed.
+     */
+    public function includeDay(Contact $person, Group $group, Contact $by, string $day, bool $stays = true): bool
+    {
+        return DB::transaction(function () use ($person, $group, $by, $day, $stays) {
+            $locked = self::lockedGroup($group);
+            self::refuseCommittee($locked);
+            $day = Dates::from($day);
+            $memberships = GroupMembership::query()->whereNull('withdrawn_at')->where('contact_id', $person->id)->where('group_id', $locked->id)
+                ->where('state', MembershipState::Current->value)->orderBy('from_date')->lockForUpdate()->get();
+            $on = fn (GroupMembership $m): bool => $m->from_date->toDateString() <= $day && ($m->until_date === null || $m->until_date->toDateString() >= $day);
+            if ($memberships->contains($on)) {
+                return false;
+            }
+            $next = $memberships->first(fn (GroupMembership $m): bool => $m->from_date->toDateString() > $day);
+            if ($next === null) {
+                $added = $this->add($person, $locked, $by, $day);
+                if (! $stays) {
+                    $added->endOn($day);
+                }
+
+                return true;
+            }
+            $until = $next->until_date?->toDateString();
+            $next->withdraw("The start day was changed to {$day}, when they worked for the group");
+            $earlier = self::start(new GroupMembership, $person->id, $locked->id, $day, $by);
+            if ($until !== null) {
+                $earlier->endOn($until);
+            }
+
+            return true;
+        }, 3);
+    }
+
     private static function start(GroupMembership $membership, int $contactId, int $groupId, string $from, Contact $by): GroupMembership
     {
         $membership->contact_id = $contactId;
@@ -123,21 +160,21 @@ class Memberships
     }
 
     /**
-     * Leaves a group: the membership ends today. Someone who holds a role in it (current today or open, the
-     * test the members page uses) cannot, so nobody steps out of a seat by pressing a button.
+     * Leaves a group: the membership ends today, and so does being its convenor (#460). A seat on the committee is
+     * given up through an officer, so nobody steps out of one by pressing a button.
      */
-    public function leave(Contact $person, Group $group): void
+    public function leave(Contact $person, Group $group, ?Contact $by = null): void
     {
-        DB::transaction(function () use ($person, $group) {
-            Group::query()->whereKey($group->id)->lockForUpdate()->first(['id']);
+        DB::transaction(function () use ($person, $group, $by) {
+            $locked = Group::query()->whereKey($group->id)->lockForUpdate()->firstOrFail();
+            if ($locked->isCommittee()) {
+                throw ValidationException::withMessages(['group_id' => 'You are on the Coordination Committee through your seat. Ask an officer to end it.']);
+            }
             $membership = GroupMembership::open()->where('contact_id', $person->id)->where('group_id', $group->id)
                 ->where('state', MembershipState::Current->value)->lockForUpdate()->first()
                 ?? throw ValidationException::withMessages(['group_id' => 'You are not in this group.']);
-            if (self::holdsRole($person->id, $group->id)) {
-                throw ValidationException::withMessages(['group_id' => 'You have a role in this group, so you can’t leave it yet. Ask an officer to end the role first.']);
-            }
 
-            $this->end($membership, $person);
+            $this->finish($membership, $by ?? $person, null, true);
         }, 3);
     }
 
@@ -149,7 +186,13 @@ class Memberships
      */
     public function end(GroupMembership $membership, Contact $by, ?string $until = null): void
     {
-        DB::transaction(function () use ($membership, $by, $until) {
+        $this->finish($membership, $by, $until, false);
+    }
+
+    /** @param  bool  $leaving  the person leaves by themselves, and may give up their own role with it */
+    private function finish(GroupMembership $membership, Contact $by, ?string $until, bool $leaving): void
+    {
+        DB::transaction(function () use ($membership, $by, $until, $leaving) {
             Group::query()->whereKey($membership->group_id)->lockForUpdate()->first(['id']);
             $fresh = GroupMembership::query()->lockForUpdate()->findOrFail($membership->id);
             if ($fresh->withdrawn_at !== null) {
@@ -161,7 +204,7 @@ class Memberships
             if ($fresh->until_date !== null) {
                 throw ValidationException::withMessages(['membership' => 'This membership has already ended.']);
             }
-            if (self::holdsRole($fresh->contact_id, $fresh->group_id) && Gate::forUser($by)->denies('manage-group-roles')) {
+            if (! $leaving && self::holdsRole($fresh->contact_id, $fresh->group_id) && Gate::forUser($by)->denies('manage-group-roles')) {
                 throw ValidationException::withMessages(['membership' => 'They have a role in this group. An officer has to end that role first.']);
             }
             $until = Dates::until($until, $fresh->from_date->toDateString());

@@ -16,7 +16,7 @@ use Modules\Core\Mail\RecoveryCodeUsed;
 use Modules\Core\Mail\TwoStepSetUp;
 use Modules\Core\Mail\TwoStepWasReset;
 use Modules\Core\Models\Contact;
-use Modules\WorkHours\Mail\TaskAdded;
+use Modules\WorkHours\Mail\TaskDeclined;
 use Modules\WorkHours\Models\Task;
 
 // Every mail shares one Bend layout, greeting and sign-off (#231).
@@ -68,9 +68,9 @@ it('greets a work hours mail by the name of the person it is sent to', function 
     $task = Task::factory()->create(['name' => 'Made-up weeding']);
     $convenor = Contact::factory()->create(['first_name' => 'Cora', 'last_name' => 'Convenor']);
 
-    expect((new TaskAdded($task))->to($convenor)->render())->toContain('Hello Cora Convenor,')
+    expect((new TaskDeclined($task))->to($convenor)->render())->toContain('Hello Cora Convenor,')
         ->toContain('From the Bend Management System (BMS)')
-        ->and((new TaskAdded($task))->render())->toContain('Hello,');
+        ->and((new TaskDeclined($task))->render())->toContain('Hello,');
 });
 
 it('keeps a plain-text part with the same greeting, sign-off and footer', function () {

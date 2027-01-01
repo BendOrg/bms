@@ -111,10 +111,8 @@ class PaperSheetController extends Controller
         $received = self::receivedOf($sheet);
         $rules = WorkHoursRules::forPeriod($calendar->containing($received), $settings);
 
-        // Only the groups the sheet's person was a member of while the sheet's dates were open (#394).
-        $groupsApi = app(Groups::class);
-        $theirs = $groupsApi->memberGroupIds((int) $sheet->contact_id, $window->earliest($received), $received);
-        $groups = $groupsApi->currentInTreeOrder()->filter(fn (Group $group) => in_array($group->id, $theirs, true))->values();
+        // Every group's tasks: a line on one makes the sheet's person a member of its group (#460).
+        $groups = app(Groups::class)->currentInTreeOrder();
         $projects = ProjectLists::open($groups);
 
         $entries = Entry::query()

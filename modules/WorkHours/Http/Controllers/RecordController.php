@@ -54,13 +54,8 @@ class RecordController extends Controller
             ? array_values(array_filter($carryOver->choices($thisPeriod), fn ($choice) => $choice->start >= $window->earliest($today)))
             : [];
 
-        // A resident sees only the groups they were a member of while the dates are open (#394). Someone recording
-        // for others picks the worker in the form, so they see every group and the save checks the worker's.
-        $theirs = $groups->memberGroupIds($user->id, $window->earliest($today), $today);
+        // Every group's tasks, for everyone: recording on one makes the worker a member of its group (#460).
         $groups = $groups->currentInTreeOrder();
-        if (! $forOthers) {
-            $groups = $groups->filter(fn (Group $group) => in_array($group->id, $theirs, true))->values();
-        }
         $projects = ProjectLists::open($groups);
 
         $entries = Entry::query()
@@ -71,6 +66,7 @@ class RecordController extends Controller
             })
             ->where('work_date', '>=', $window->earliest($today)->toDateString())
             ->with(['task.project.group.parent', 'worker', 'creditTo'])
+            ->withExists(['questions as is_asked' => fn ($question) => $question->open()])
             ->orderByDesc('work_date')
             ->orderByDesc('id')
             ->get();
@@ -99,8 +95,6 @@ class RecordController extends Controller
             'today' => $today,
             'earliest' => $window->earliest($today),
             'maxHours' => Format::hours($rules->maxHoursPerDay),
-            // In no group at all, or in groups with no project yet: the page says which, and what to do (#460).
-            'inAGroup' => $theirs !== [],
             'projectGroups' => $groups->filter(fn (Group $group) => ! $group->isCommittee() && Gate::forUser($user)->allows('manage-group-tasks', $group))->values(),
             'groups' => $groups->filter(fn (Group $group) => $projects->has($group->id))->values(),
             'projects' => $projects,
@@ -116,7 +110,10 @@ class RecordController extends Controller
     {
         $entry = $record->handle($request->user(), $request->entryInput());
 
-        return redirect()->route('wh.record')->with('status', 'Recorded '.Format::hours($entry->hours).' hours on '.$entry->work_date->format('j F Y').'.');
+        $who = $entry->worker_contact_id === $request->user()->id ? "You're" : $entry->worker->getAttribute('name').' is';
+        $joined = $entry->joinedGroup === null ? '' : " {$who} now a member of {$entry->joinedGroup->label()} too.";
+
+        return redirect()->route('wh.record')->with('status', 'Recorded '.Format::hours($entry->hours).' hours on '.$entry->work_date->format('j F Y').'.'.$joined);
     }
 
     /** Who did the work and whom it counts for, for the work date the form now shows (#417). */

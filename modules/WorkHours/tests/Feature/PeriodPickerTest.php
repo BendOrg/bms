@@ -73,7 +73,6 @@ it('gives every period page the picker, and opens each of them (#417)', function
     $this->actingAs($user)->get('/work-hours/periods/go?period=2026-07-01&to='.$to)
         ->assertRedirect('/work-hours/periods/2026-07-01'.$path);
 })->with([
-    'unapproved' => ['unapproved', '/unapproved'],
     'shortfall' => ['shortfall', '/shortfall'],
     'doubles' => ['doubles', '/doubles'],
 ]);

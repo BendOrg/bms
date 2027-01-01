@@ -116,6 +116,18 @@ class Roles
         }, 3);
     }
 
+    /** Steps down as the group's convenor, today, and stays a member (#460). The committee's seats end through an officer. */
+    public function stepDown(Contact $person, Group $group, Contact $by): void
+    {
+        DB::transaction(function () use ($person, $group, $by) {
+            Group::query()->whereKey($group->id)->lockForUpdate()->first(['id']);
+            $role = GroupRole::open()->where('contact_id', $person->id)->where('group_id', $group->id)
+                ->where('role', Role::Convenor->value)->lockForUpdate()->first()
+                ?? throw ValidationException::withMessages(['role' => 'This person does not convene the group now.']);
+            $this->end($role, $by);
+        }, 3);
+    }
+
     /**
      * Withdraws a role given by mistake, with a reason: it then never counted, on any day. The membership stays,
      * except on the committee, where the last of a person's roles going ends their membership today.

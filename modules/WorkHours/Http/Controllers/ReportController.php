@@ -16,7 +16,6 @@ use Modules\WorkHours\Obligations\PeriodFactsReader;
 use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\Reports\HoursByGroup;
 use Modules\WorkHours\Reports\SettingsInForce;
-use Modules\WorkHours\Reports\UnapprovedTasks;
 
 /**
  * The General Meeting dashboards for one period. They show on a projector and print, and name nobody.
@@ -31,28 +30,6 @@ class ReportController extends Controller
         $period = $calendar->containing(CarbonImmutable::now()->startOfDay());
 
         return redirect()->route('wh.periods.summary', $period->key());
-    }
-
-    public function unapproved(string $start, PeriodCalendar $calendar, PolicySettings $settings): View
-    {
-        Gate::authorize('view-wh-reports');
-        $period = $calendar->fromKey($start);
-        $rules = WorkHoursRules::forPeriod($period, $settings);
-        $report = UnapprovedTasks::for($period);
-
-        $groups = [];
-        foreach ($report['tasks'] as $line) {
-            $groups[$line['group']][] = $line;
-        }
-
-        return view('workhours::reports.unapproved', [
-            'period' => $period,
-            'periods' => $calendar->choicesFor($period),
-            'settingsInForce' => SettingsInForce::for($rules),
-            'total' => $report['total'],
-            'taskCount' => count($report['tasks']),
-            'groups' => $groups,
-        ]);
     }
 
     public function summary(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, BilledPeriods $billed): View

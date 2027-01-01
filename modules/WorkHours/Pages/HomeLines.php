@@ -7,31 +7,25 @@ use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\Contact;
 use Modules\Core\Pages\PageSlots;
 use Modules\Core\Settings\MissingPolicySetting;
-use Modules\Groups\Api\Groups;
-use Modules\Groups\Models\Group;
-use Modules\WorkHours\Board\BoardLists;
 use Modules\WorkHours\Models\PaperSheet;
-use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\MyHoursFigures;
 use Modules\WorkHours\Obligations\NoPeriodBefore;
 use Modules\WorkHours\Obligations\Owed;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Reports\HouseholdFigures;
-use Modules\WorkHours\Tasks\TasksToApprove;
 use Modules\WorkHours\WorkHoursServiceProvider;
 use UnexpectedValueException;
 
 /**
- * What work hours adds to the home page (#396): its tiles, the viewer's hours left this period, and the tasks,
- * paper sheets and board jobs waiting for the viewer's roles. Each line asks the same gates as the page it links to.
+ * What work hours adds to the home page (#396): its tiles, the viewer's hours left this period, and the
+ * paper sheets waiting for whoever enters them. Each line asks the same gates as the page it links to.
  */
 final class HomeLines
 {
     public function __construct(
         private readonly PeriodCalendar $calendar,
         private readonly MyHoursFigures $figures,
-        private readonly TasksToApprove $tasksToApprove,
     ) {}
 
     public function register(PageSlots $slots): void
@@ -76,15 +70,11 @@ final class HomeLines
             if (! $viewer instanceof Contact) {
                 return null;
             }
-            $lines = [
-                'tasks' => $this->tasksByGroup($viewer),
-                'sheets' => Gate::forUser($viewer)->allows('manage-paper-sheets')
-                    ? PaperSheet::query()->where('status', 'to_enter')->whereNull('withdrawn_at')->count()
-                    : 0,
-                'jobs' => BoardLists::toCheck($viewer)->count(),
-            ];
+            $sheets = Gate::forUser($viewer)->allows('manage-paper-sheets')
+                ? PaperSheet::query()->where('status', 'to_enter')->whereNull('withdrawn_at')->count()
+                : 0;
 
-            return $lines['tasks'] === [] && $lines['sheets'] === 0 && $lines['jobs'] === 0 ? null : $lines;
+            return $sheets === 0 ? null : ['sheets' => $sheets];
         });
     }
 
@@ -122,19 +112,5 @@ final class HomeLines
 
             return null;
         }
-    }
-
-    /** @return list<array{group: Group, count: int}> in tree order */
-    private function tasksByGroup(Contact $viewer): array
-    {
-        $tasks = $this->tasksToApprove->for($viewer)->groupBy(fn (Task $task) => $task->project->group_id);
-        $groups = $tasks->map(fn ($groupTasks) => $groupTasks->first()->project->group);
-
-        $lines = [];
-        foreach (Groups::inTreeOrder($groups) as $group) {
-            $lines[] = ['group' => $group, 'count' => $tasks[$group->id]->count()];
-        }
-
-        return $lines;
     }
 }

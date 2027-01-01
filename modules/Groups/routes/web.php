@@ -12,6 +12,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/groups/{communityGroup}/join', [JoinController::class, 'join'])->whereNumber('communityGroup')->name('groups.join');
         // One's own start day, or a member's of a group one manages: JoinController asks which.
         Route::post('/groups/memberships/{membership}/start', [JoinController::class, 'start'])->whereNumber('membership')->name('groups.memberships.start');
+        Route::post('/groups/{communityGroup}/step-down', [JoinController::class, 'stepDown'])->whereNumber('communityGroup')->name('groups.step-down');
         Route::post('/groups/{communityGroup}/leave', [JoinController::class, 'leave'])->whereNumber('communityGroup')->name('groups.leave');
     });
     // Everyone who takes part sees the tree. Who changes a group's members is the gate manage-members-of,

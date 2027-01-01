@@ -25,7 +25,6 @@ use Modules\WorkHours\Obligations\PeriodMinter;
 use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\Reports\PeriodEntries;
 use Modules\WorkHours\Reports\PeriodTasks;
-use Modules\WorkHours\Reports\UnapprovedTasks;
 
 /**
  * The Treasurer's and Bookkeeper's pages for one period: the overview per lot, the shortfall list and a task's entries.
@@ -43,7 +42,7 @@ class PeriodController extends Controller
     public function go(Request $request, PeriodCalendar $calendar): RedirectResponse
     {
         $pages = ['overview' => 'wh.periods.show', 'summary' => 'wh.periods.summary', 'tasks' => 'wh.periods.tasks', 'task' => 'wh.periods.task',
-            'unapproved' => 'wh.periods.unapproved', 'shortfall' => 'wh.periods.shortfall', 'doubles' => 'wh.periods.doubles',
+            'shortfall' => 'wh.periods.shortfall', 'doubles' => 'wh.periods.doubles',
             'households' => 'wh.periods.households', 'household' => 'wh.periods.household', 'person' => 'wh.periods.person'];
         $to = $request->query('to');
         $chosen = $request->query('period');
@@ -65,7 +64,7 @@ class PeriodController extends Controller
     public function overview(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, DoubleCheck $doubles, BilledPeriods $billed, RegisterReader $register): View
     {
         Gate::authorize('view-wh-periods');
-        // The period's entries, read once for the facts, the doubles and the unapproved hours (#208).
+        // The period's entries, read once for the facts, and the doubles (#208).
         $entries = PeriodEntries::countingOrWorkedIn($calendar->fromKey($start));
         [$period, $rules, $overview, $calculator] = $this->load($start, $calendar, $reader, $settings, $entries);
 
@@ -84,7 +83,6 @@ class PeriodController extends Controller
             'doublesWaiting' => count($doubles->waiting($period, $entries)),
             // Why somebody is exempt is for those who may see exemptions; the others read that they are (#440).
             'seesDecisions' => Gate::allows('view-exemptions'),
-            'unapprovedTotal' => Gate::allows('view-wh-reports') ? UnapprovedTasks::for($period, $entries)['total'] : 0.0,
         ]);
     }
 

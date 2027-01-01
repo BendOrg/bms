@@ -19,14 +19,7 @@
         </x-flash>
     @endif
 
-    <x-help class="mb-4 max-w-3xl">Record the hours you worked, one line per day and task. Dates from @dateLong($earliest) to today can be recorded, and at most {{ $maxHours }} hours for one day. The list shows the tasks of your own groups. Work for a project that isn't there? Add the project first.</x-help>
-    @if (! $forOthers && $groups->isEmpty())
-        @if ($inAGroup)
-            <x-help class="mb-4 max-w-3xl">Your groups have no project yet, so there is nothing to record on. Add one here, and then record your hours on it.</x-help>
-        @else
-            <x-help class="mb-4 max-w-3xl">You are not a member of any group yet, so there is no task to record on. Join one on the <x-link href="{{ route('groups.index', [], false) }}">groups list</x-link>: you're in at once.</x-help>
-        @endif
-    @endif
+    <x-help class="mb-4 max-w-3xl">Record the hours you worked, one line per day and task. Dates from @dateLong($earliest) to today can be recorded, and at most {{ $maxHours }} hours for one day. You can record on any group's task. If you're not in the group yet, that makes you a member from that day.@if ($projectGroups->isNotEmpty()) Is the project missing? Add it first.@else Is the project missing? <x-link href="{{ route('groups.index', [], false) }}">Join the group</x-link>, and you can add it here.@endif</x-help>
     @if ($projectGroups->isNotEmpty())
         <div class="mb-4">@include('workhours::tasks._add-project', ['back' => 'record'])</div>
     @endif
@@ -55,7 +48,7 @@
 
             {{-- With the script, the project is picked in the task steps and this shows only for a new task (#417). --}}
             <x-fieldset legend="Something not on the list" :stack="false" data-reveal-for="task_id" data-reveal-prefix="new">
-                <x-help class="mb-2">Only for "Something not on the list": name the task. It is listed at once and the group's convenors are told.</x-help>
+                <x-help class="mb-2">Only for "Something not on the list": name the task. It is listed at once.</x-help>
                 <x-form-row>
                     <div class="min-w-0" data-hidden-with-picker="task_id">
                     <x-field type="select" name="project_id" label="Project" needed="for a new task" wrapper="min-w-0" class="min-w-0 max-w-full">
@@ -106,13 +99,13 @@
     </x-card>
 
     <x-section-heading id="recent-heading">Recent entries</x-section-heading>
-    <x-help class="mb-2">Entries from @dateLong($earliest) that you did, entered, or that count for you. A wrong entry is withdrawn with a reason and recorded again; it stays here, marked withdrawn.</x-help>
+    <x-help class="mb-2">Entries from @dateLong($earliest) that you did, entered, or that count for you. Correct a wrong one, or withdraw it if the work wasn't done. The old entry stays here, marked withdrawn.</x-help>
     @if ($entries->isEmpty())
         <x-empty>No entries yet.</x-empty>
     @else
         <x-table labelledby="recent-heading">
             <thead>
-                <tr><th>Date</th><th>Task</th><th>Hours</th><th>Who</th><th>Note</th><th>Withdraw</th></tr>
+                <tr><th>Date</th><th>Task</th><th>Hours</th><th>Who</th><th>Note</th><th></th></tr>
             </thead>
             <tbody>
                 @foreach ($entries as $entry)
@@ -130,7 +123,10 @@
                         <td>
                             @if ($entry->withdrawn_at !== null)
                                 <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}
-                            @elsecan('withdraw-entry', $entry)
+                            @else
+                                <div class="flex flex-wrap gap-2">
+                                @can('correct-wh-entry', $entry)<x-workhours::correct-entry :entry="$entry" :reason="$entry->is_asked" back="record" />@endcan
+                                @can('withdraw-entry', $entry)
                                 <x-dialog id="withdraw-entry-{{ $entry->id }}" title="Withdraw the entry of {{ $entry->worker->name }}" trigger="Withdraw" button>
                                     <form method="POST" action="{{ route('wh.entries.withdraw', $entry->id, false) }}" class="flex flex-col gap-3">
                                         @csrf
@@ -142,6 +138,8 @@
                                         </x-form-actions>
                                     </form>
                                 </x-dialog>
+                                @endcan
+                                </div>
                             @endif
                         </td>
                     </tr>

@@ -193,7 +193,9 @@ it('refuses a convenor ending the membership of a fellow convenor, and lets a ho
     $fellow = GroupsFixture::convenor($team);
     $membership = GroupMembership::open()->where('contact_id', $fellow->id)->sole();
 
-    $this->actingAs($convenor)->get(route('groups.show', $team, false))->assertSee('Has a role: an officer ends it first.');
+    $this->actingAs($convenor)->get(route('groups.show', $team, false))->assertSee('Has a role: an officer ends it first.')
+        // Their own row says how to stop by themselves (#462).
+        ->assertSee('step down or leave at the top of this page')->assertSee('data-dialog-open="step-down"', false);
     $this->post(route('groups.members.end', $membership, false))
         ->assertSessionHasErrors(['membership' => 'They have a role in this group. An officer has to end that role first.']);
     expect($membership->fresh()->until_date)->toBeNull()->and(GroupRole::open()->where('contact_id', $fellow->id)->exists())->toBeTrue();

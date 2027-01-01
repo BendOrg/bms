@@ -25,7 +25,6 @@ use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\WorkHoursRules;
 use Modules\WorkHours\Tasks\AddTask;
 use Modules\WorkHours\Tasks\TaskStatus;
-use RuntimeException;
 
 /**
  * Saves one line of hours worked. Everything is checked before anything is saved,
@@ -74,12 +73,6 @@ class RecordEntry
             $newTask = null;
         }
 
-        // Hours go on the tasks of the worker's own groups only, on the day of the work (#394). The job board
-        // is open to anyone, so a claim from it is not held to this.
-        if (! $allowBoard) {
-            $this->refuseOutsideTheirGroups($worker, (int) ($task !== null ? $task->project : $newTask[0])->getAttribute('group_id'), $date);
-        }
-
         $tick = $input['not_a_double'] ?? null;
 
         return DB::transaction(function () use ($by, $worker, $credit, $date, $hours, $note, $task, $newTask, $countIn, $sheet, $tick, $allowBoard) {
@@ -96,6 +89,10 @@ class RecordEntry
             $confirmed = $this->checkDoubles($worker, $credit, $date, $task, $hours, $tick, $allowBoard);
             // A billed period's figures stay as invoiced (#202).
             $this->billed->refuseOn($countIn ?? $date, $countIn !== null ? 'count_in_period' : 'work_date', 'Hours counted there');
+            // Whoever works for a group is in it: they become a member from the day of the work (#460). A job from
+            // the board is a favour to a group, so claiming one joins nothing.
+            $groupId = (int) ($task !== null ? $task->project : $newTask[0])->getAttribute('group_id');
+            $joined = ! $allowBoard && $this->groups->includeDay($worker, $groupId, $by, $date, self::takesPart($this->register, $worker));
             if ($task === null) {
                 [$project, $name, $scope] = $newTask;
                 $task = $this->addTask->handle($by, $project, $name, $scope);
@@ -113,6 +110,7 @@ class RecordEntry
             $entry->paper_sheet_id = $sheet?->id;
             $entry->double_confirmed_by = $confirmed ? $by->id : null;
             $entry->save();
+            $entry->joinedGroup = $joined ? $this->groups->find($groupId) : null;
 
             return $entry;
         });
@@ -162,6 +160,12 @@ class RecordEntry
         return Gate::forUser($by)->allows('record-for-others')
             ? self::owingOn($register, $on)->orderBy('first_name')->orderBy('last_name')->get()
             : self::countsFor($worker, $on);
+    }
+
+    /** Whether the person lives at Bend or owns a lot there today, so a membership they start goes on. */
+    public static function takesPart(RegisterReader $register, Contact $person): bool
+    {
+        return self::owingOn($register, CarbonImmutable::now()->startOfDay())->whereKey($person->id)->exists();
     }
 
     private function worker(Contact $by, mixed $workerId, CarbonImmutable $on): Contact
@@ -379,15 +383,6 @@ class RecordEntry
         }
 
         return $task;
-    }
-
-    /** Refuses a task whose group the worker was not a member of on the day of the work (#394). */
-    private function refuseOutsideTheirGroups(Contact $worker, int $groupId, CarbonImmutable $date): void
-    {
-        if (! $this->groups->isMemberOn($worker->id, $groupId, $date)) {
-            $group = $this->groups->find($groupId) ?? throw new RuntimeException("Group {$groupId} is missing.");
-            throw ValidationException::withMessages(['task_id' => "{$worker->getAttribute('name')} was not a member of {$group->label()} on that day. If they were, change the start day of the membership on the group's page first."]);
-        }
     }
 
     /**

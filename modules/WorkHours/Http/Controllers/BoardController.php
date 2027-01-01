@@ -40,8 +40,6 @@ class BoardController extends Controller
         $groups = $this->groups->currentInTreeOrder()->reject(fn (Group $group) => $group->isCommittee())->values();
         $projects = ProjectLists::open($groups, withTasks: false);
 
-        $toCheck = BoardLists::toCheck($user, ['taker', 'claimEntry']);
-
         $open = BoardLists::inState(JobState::Open)->live()->get();
         $withdrawable = $open->filter(fn (BoardJob $job) => Gate::forUser($user)->allows('withdraw-board-job', $job))->pluck('id');
 
@@ -59,7 +57,6 @@ class BoardController extends Controller
             'steps' => $steps,
             'open' => $open,
             'withdrawable' => $withdrawable,
-            'toCheck' => $toCheck,
             'groups' => $groups,
             'projects' => $projects,
             // The group's own "General jobs" project is offered as the group itself.
@@ -78,9 +75,9 @@ class BoardController extends Controller
             ->whereIn('state', [JobState::Taken, JobState::Claimed, JobState::Done])
             ->whereNull('withdrawn_at')
             ->with(['task.project.group.parent', 'claimEntry'])
-            ->orderByRaw("FIELD(state, 'taken', 'claimed', 'done')")
+            ->orderByRaw("state <> 'taken'")
             ->orderByDesc('updated_at')
-            // Taken and claimed jobs come first, so the pages only push back done ones (#208).
+            // Taken jobs come first, so the pages only push back done ones (#208).
             ->paginate(50);
 
         $today = BendDate::today();
@@ -105,9 +102,7 @@ class BoardController extends Controller
             isset($data['est_hours']) ? (float) $data['est_hours'] : null, $data['needed_by'] ?? null,
         );
 
-        return redirect()->route('wh.board.index')->with('status', $job->task->approved_at !== null
-            ? "The job \"{$job->task->name}\" is on the board."
-            : "The job \"{$job->task->name}\" is on the board. The group's convenors have been told about it.");
+        return redirect()->route('wh.board.index')->with('status', "The job \"{$job->task->name}\" is on the board.");
     }
 
     public function take(Request $request, BoardJob $job, BoardJobs $board): RedirectResponse
@@ -130,22 +125,7 @@ class BoardController extends Controller
 
         $entry = $board->claim($request->user(), $job, $data['work_date'], (float) $data['hours'], $request->file('photo'), $data['note'] ?? null);
 
-        return redirect()->route('wh.board.mine')->with('status', 'Claimed '.Format::hours($entry->hours).' hours. They count already; the group will check the job.');
-    }
-
-    public function done(Request $request, BoardJob $job, BoardJobs $board): RedirectResponse
-    {
-        $board->markDone($request->user(), $job);
-
-        return redirect()->route('wh.board.index')->with('status', 'The job is marked done.');
-    }
-
-    public function notFinished(Request $request, BoardJob $job, BoardJobs $board): RedirectResponse
-    {
-        $note = $request->input('note');
-        $board->notFinished($request->user(), $job, is_string($note) ? $note : '');
-
-        return redirect()->route('wh.board.index')->with('status', 'The job is back with the person who took it, and the claimed hours are withdrawn.');
+        return redirect()->route('wh.board.mine')->with('status', 'Claimed '.Format::hours($entry->hours).' hours. They count, and the job is done.');
     }
 
     public function withdraw(Request $request, BoardJob $job, BoardJobs $board): RedirectResponse

@@ -6,7 +6,21 @@
     <x-help class="mb-4">{{ $group->kindLabel() }}</x-help>
 
     @if ($join !== null && ! $group->isCommittee())
-        <div class="mb-4 text-sm">@include('groups::partials.join', ['group' => $group])</div>
+        <div class="mb-4 flex flex-wrap items-center gap-2 text-sm">
+            @include('groups::partials.join', ['group' => $group])
+            @if (in_array($group->id, $join['roleGroups'], true))
+                <x-dialog id="step-down" title="Stop convening {{ $group->label() }}?" trigger="Step down as convenor" button>
+                    <form method="POST" action="{{ route('groups.step-down', $group->id, false) }}" class="flex flex-col gap-3">
+                        @csrf
+                        <p>From today you no longer convene this group. You stay a member. An officer can give the role to you or someone else again.</p>
+                        <x-form-actions>
+                            <x-button size="sm">Step down</x-button>
+                            <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                        </x-form-actions>
+                    </form>
+                </x-dialog>
+            @endif
+        </div>
     @endif
 
     {{-- Rename, move and withdraw are buttons, each form in a pop-up (#393). --}}
