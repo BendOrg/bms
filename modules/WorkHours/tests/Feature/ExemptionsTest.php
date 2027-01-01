@@ -5,8 +5,10 @@ use Illuminate\Support\Str;
 use Modules\Core\Models\Contact;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Lot;
+use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\Exemption;
+use Modules\WorkHours\Models\PeriodBill;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
@@ -169,4 +171,60 @@ it('keeps the add an exemption form behind a button and opens it again when a sa
         ->and(Str::before($html, '<dialog id="add-exemption"'))->not->toContain('name="decision_ref"');
     $this->followingRedirects()->from('/work-hours/exemptions')->post('/work-hours/exemptions', ['contact_id' => '', 'share' => '', 'dialog' => 'add-exemption'])
         ->assertOk()->assertSee('<dialog id="add-exemption" data-open-on-load', false);
+});
+
+/** A tenant who moved out on that day. */
+function exLeft(string $movedOut): Contact
+{
+    [, $person] = exTenant();
+    $stay = Occupancy::query()->where('contact_id', $person->id)->sole();
+    $stay->moved_out = $movedOut;
+    $stay->save();
+
+    return $person;
+}
+
+it('refuses an exemption for someone who did not live here or own a lot on any of its days (#452)', function () {
+    $secretary = Contact::factory()->inGroup('admin-team')->create();
+    $left = exLeft('2026-11-30');
+    $outsider = Contact::factory()->create();
+
+    $this->actingAs($secretary);
+    foreach ([[$left, ['from' => '2026-12-22', 'to' => '2026-12-31']], [$left, []], [$outsider, []]] as [$person, $over]) {
+        $this->post('/work-hours/exemptions', exPost($person, $over))->assertSessionHasErrors(['contact_id' => 'This person did not live here or own a lot on any of these days, so they owe no hours to be exempt from.']);
+    }
+    expect(Exemption::count())->toBe(0);
+});
+
+it('takes an exemption for the days before someone left, for a lot owner who lives elsewhere, and for someone moving in later (#452)', function () {
+    $secretary = Contact::factory()->inGroup('admin-team')->create();
+    $left = exLeft('2026-11-30');
+    $owner = Contact::factory()->create();
+    LotOwner::factory()->create(['lot_id' => Lot::factory()->create()->id, 'contact_id' => $owner->id, 'owned_from' => '2015-01-01']);
+    $coming = Contact::factory()->create();
+    Occupancy::factory()->create(['contact_id' => $coming->id, 'household_id' => Household::factory()->create()->id, 'role' => 'tenant', 'moved_in' => '2027-03-01']);
+
+    $this->actingAs($secretary);
+    $this->post('/work-hours/exemptions', exPost($left, ['from' => '2026-11-01', 'to' => '2026-12-31']))->assertSessionHasNoErrors();
+    $this->post('/work-hours/exemptions', exPost($owner))->assertSessionHasNoErrors();
+    $this->post('/work-hours/exemptions', exPost($coming))->assertSessionHasNoErrors();
+    expect(Exemption::count())->toBe(3);
+});
+
+it('offers only people who live here or own a lot, and those who left in a period not billed yet (#452)', function () {
+    $secretary = Contact::factory()->inGroup('admin-team')->create();
+    [, $tenant] = exTenant();
+    $recent = exLeft('2026-11-30');
+    $long = exLeft('2026-05-31');
+    $outsider = Contact::factory()->create();
+    $bill = new PeriodBill;
+    $bill->period_start = '2026-01-01';
+    $bill->period_end = '2026-06-30';
+    $bill->hours = 0;
+    $bill->amount = 0;
+    $bill->billed_by = $secretary->id;
+    $bill->save();
+    $offers = fn (Contact $person): bool => str_contains($this->actingAs($secretary)->get('/work-hours/exemptions')->assertOk()->getContent(), '<option value="'.$person->id.'"');
+
+    expect(array_map($offers, [$tenant, $recent, $long, $outsider]))->toBe([true, true, false, false]);
 });

@@ -15,6 +15,8 @@
             <x-help as="span">moved out @date($occupancy->moved_out)</x-help>
         @elseif ($upcoming)
             <x-badge kind="warn">moves in @date($occupancy->moved_in)</x-badge>
+        @elseif ($occupancy->isStay() && $occupancy->expected_until !== null && $occupancy->expected_until->toDateString() < $today)
+            <x-badge kind="warn">was to end @date($occupancy->expected_until)</x-badge>
         @elseif ($occupancy->expected_until)
             <x-badge kind="warn">until about @date($occupancy->expected_until)</x-badge>
         @else
@@ -24,7 +26,18 @@
             <x-badge kind="signed">receives household bills</x-badge>
         @endif
         @if (in_array($occupancy->contact_id, $lookedAfter, true))<x-badge>looked after</x-badge>@endif
+        @if (in_array($occupancy->id, $ownerConfirms, true))<x-badge kind="warn">to confirm</x-badge>@endif
     </x-slot:summary>
+
+    @if (in_array($occupancy->id, $ownerConfirms, true))
+        <div class="mb-3 flex flex-wrap items-center gap-3 print:hidden">
+            <p>{{ $occupancy->contact->name }} recorded this stay. Confirm it if it is right, or withdraw it below.</p>
+            <form method="POST" action="{{ route('register.my-lots.stays.confirm', ['lot' => $lot->id, 'occupancy' => $occupancy->id], false) }}">
+                @csrf
+                <x-button size="sm">Confirm the stay</x-button>
+            </form>
+        </div>
+    @endif
 
     <dl class="divide-y divide-divider">
         <x-fact label="Person">

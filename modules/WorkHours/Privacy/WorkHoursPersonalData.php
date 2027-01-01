@@ -20,7 +20,7 @@ use RuntimeException;
 class WorkHoursPersonalData extends BasePersonalData
 {
     /** Tables that record who withdrew a row; currency_choices keeps the name it had in the register (#130). */
-    private const WITHDRAWABLE = ['wh_projects', 'wh_tasks', 'wh_paper_sheets', 'wh_entries', 'wh_exemptions', 'wh_board_jobs', 'wh_period_bills', 'wh_org_deals', 'currency_choices'];
+    private const WITHDRAWABLE = ['wh_projects', 'wh_tasks', 'wh_paper_sheets', 'wh_entries', 'wh_exemptions', 'wh_board_jobs', 'wh_period_bills', 'wh_org_deals', 'currency_choices', 'wh_entry_questions'];
 
     public function module(): string
     {
@@ -40,6 +40,7 @@ class WorkHoursPersonalData extends BasePersonalData
             ['wh_entries', 'double_confirmed_by'], ['wh_entries', 'double_kept_by'], ['wh_board_jobs', 'posted_by'],
             ['wh_board_jobs', 'checked_by'], ['wh_tasks', 'added_by'], ['wh_tasks', 'approved_by'],
             ['wh_tasks', 'declined_by'], ['wh_tasks', 'closed_by'], ['wh_projects', 'completed_by'], ['wh_period_bills', 'billed_by'], ['wh_org_deals', 'created_by'],
+            ['wh_entry_questions', 'asked_by'], ['wh_entry_questions', 'answered_by'],
         ];
         foreach (self::WITHDRAWABLE as $table) {
             $actor[] = [$table, 'withdrawn_by'];

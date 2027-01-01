@@ -28,6 +28,8 @@ class TaskRowComposer
         $view->with([
             'group' => $group,
             'manage' => $managesGroup && $task->status === TaskStatus::Listed && $task->getAttribute('withdrawn_at') === null,
+            // Closed by mistake a moment ago: the row itself takes it back (#452).
+            'reopen' => $managesGroup && $task->status === TaskStatus::Closed && $task->getAttribute('withdrawn_at') === null,
             'own' => $user !== null && $task->added_by === $user->getAuthIdentifier(),
             'state' => self::state($task),
         ]);

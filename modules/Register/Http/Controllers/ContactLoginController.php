@@ -14,6 +14,7 @@ use Illuminate\View\View;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Audit\AuditTrail;
 use Modules\Core\Contacts\LoginEmailRule;
+use Modules\Core\Logins\EndLogin;
 use Modules\Core\Logins\InviteUser;
 use Modules\Core\Logins\LastSystemAdmin;
 use Modules\Core\Models\AccessGroup;
@@ -37,7 +38,7 @@ class ContactLoginController extends Controller
      * leavers job. Giving a log-in may put the person into access groups in the same step. The last system
      * admin is never made a user or left without a log-in.
      */
-    public function flag(Request $request, int $contact, InviteUser $invite): View|RedirectResponse
+    public function flag(Request $request, int $contact, InviteUser $invite, EndLogin $endLogin): View|RedirectResponse
     {
         $contact = Contact::query()->findOrFail($contact);
         $actor = $request->user();
@@ -91,7 +92,12 @@ class ContactLoginController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($contact, $new, $actor) {
+            DB::transaction(function () use ($contact, $new, $actor, $endLogin) {
+                if ($new === LoginKind::None) {
+                    $endLogin($contact, $actor);
+
+                    return;
+                }
                 // The system admins' rows first, then the contact's: the order every guarded path uses, so
                 // two system admins changing each other wait for one another instead of deadlocking.
                 $admins = LastSystemAdmin::lockAdmins();
@@ -107,7 +113,7 @@ class ContactLoginController extends Controller
                 $after = ['login' => $new->value];
                 // Someone who comes back gets a log-in as a new contact would: that clears the day they
                 // left and switches the log-in back on.
-                if ($old === LoginKind::LeavingUser && $new !== LoginKind::None) {
+                if ($old === LoginKind::LeavingUser) {
                     $before += ['left_on' => $fresh->left_on?->toDateString(), 'active' => $fresh->active];
                     $after += ['left_on' => null, 'active' => true];
                     $fresh->left_on = null;
@@ -115,14 +121,9 @@ class ContactLoginController extends Controller
                 }
                 $fresh->login = $new;
                 $fresh->save();
-                AuditTrail::record('core', 'login_change', $new === LoginKind::None
-                    ? "{$actor->auditRef()} ended {$fresh->auditRef()}'s log-in ({$old->label()})."
-                    : "{$actor->auditRef()} changed {$fresh->auditRef()}'s log-in from {$old->label()} to {$new->label()}.", $fresh,
+                AuditTrail::record('core', 'login_change',
+                    "{$actor->auditRef()} changed {$fresh->auditRef()}'s log-in from {$old->label()} to {$new->label()}.", $fresh,
                     $before, $after);
-                // An ended log-in is in no access group.
-                if ($new === LoginKind::None) {
-                    $fresh->leaveAccessGroups('The log-in was ended', $actor);
-                }
             }, 3);
         } catch (LastSystemAdmin|\DomainException $e) {
             // DomainException: a member of a read-only group is not made a system admin (#158).

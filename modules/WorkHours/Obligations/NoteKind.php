@@ -18,6 +18,8 @@ enum NoteKind: string
     case PartOfPeriod = 'part_of_period';
     /** Owes hours on another lot too, so the done hours are shared between them. */
     case OwedOnAnotherLot = 'owed_on_another_lot';
+    /** My hours: lives on two lots or more at the same time, and owes on each. */
+    case LivesOnSeveralLots = 'lives_on_several_lots';
     /** The vacant-lot owner's line, the lot without residents all period. */
     case OwnerOfVacantLot = 'owner_of_vacant_lot';
     /** The vacant-lot owner's line, the lot without residents for $days days. */
@@ -35,6 +37,8 @@ enum NoteKind: string
      * $totalHours short in all, of which this lot carries $hours.
      */
     case OrganisationPooled = 'organisation_pooled';
+    /** An organisation that pays for all hours: the worked hours its households share under its deal (#448). */
+    case OrganisationSharedWork = 'organisation_shared_work';
     /** $money passed on to $ref for the work done. */
     case PassOn = 'pass_on';
 }

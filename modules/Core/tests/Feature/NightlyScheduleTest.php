@@ -40,6 +40,7 @@ it('runs the nightly jobs at their times', function () {
     expect(nsNightlyEvents()->map(fn (Event $e) => $e->expression)->all())->toMatchArray([
         'wh:mint-periods' => '15 0 * * *',
         'register:leavers' => '10 1 * * *',
+        'register:remind-stays' => '20 1 * * *',
         'core:finish-removals' => '30 1 * * *',
         'queue:prune-failed --hours='.config('bms.failed_jobs_keep_hours') => '45 0 * * *',
         'bms:backup' => '30 4 * * *',

@@ -4,10 +4,13 @@ namespace Modules\WorkHours\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Modules\Core\Models\Contact;
+use Modules\WorkHours\Entries\EntryAnswerers;
 use Modules\WorkHours\Models\Entry;
+use Modules\WorkHours\Models\EntryQuestion;
 use Modules\WorkHours\Obligations\BilledPeriods;
 use Modules\WorkHours\Obligations\MyHoursFigures;
 use Modules\WorkHours\Obligations\ObligationCalculator;
@@ -60,6 +63,9 @@ class MyHoursController extends Controller
             'percent' => $owed->hours > 0 ? min(100, (int) round($done / $owed->hours * 100)) : 100,
             'entries' => $entries,
             'enteredBy' => $enteredBy,
+            'questions' => $this->questions($person, $viewer, $billed),
+            'inQuestion' => EntryQuestion::query()->open()->whereIn('entry_id', $entries->modelKeys())->pluck('entry_id')->all(),
+            'thisPage' => route('wh.my-hours', $own ? [] : ['person' => $person->id], false),
             // The Job board tile counts the open jobs while hours are left, as on the home page.
             'jobs' => $figures->jobsNote($viewer, $left),
             // A billed period whose figures on the person's lots have changed since (#202).
@@ -69,6 +75,25 @@ class MyHoursController extends Controller
             'households' => $own ? $households : [],
             'sharesHours' => $rules->householdOffset,
         ]);
+    }
+
+    /**
+     * The officers' questions about the person's entries that the viewer can answer, in any period but a billed one,
+     * whose figures no longer change (#452).
+     *
+     * @return Collection<int, EntryQuestion>
+     */
+    private function questions(Contact $person, Contact $viewer, BilledPeriods $billed): Collection
+    {
+        $questions = EntryQuestion::query()->open()
+            ->whereHas('entry', fn ($entry) => $entry->where('worker_contact_id', $person->id))
+            ->with(['entry.worker', 'entry.task.project.group.parent', 'askedBy'])
+            ->orderBy('id')->get();
+        if ($questions->isEmpty() || ! EntryAnswerers::includes($person, $viewer)) {
+            return new Collection;
+        }
+
+        return $questions->filter(fn (EntryQuestion $question): bool => $billed->billedForEntry($question->entry) === null)->values();
     }
 
     /**

@@ -199,6 +199,7 @@ class Occupancy extends Model
             'moved_in' => 'date',
             'moved_out' => 'date',
             'expected_until' => 'date',
+            'end_reminded_for' => 'date',
             'receives_bills' => 'boolean',
             'self_declared' => 'boolean',
             'withdrawn_at' => 'datetime',

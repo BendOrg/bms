@@ -223,6 +223,7 @@ it('counts hours on counting tasks in the period, leaving out declined, withdraw
 
 it('gives the overview the mover split', function () {
     $r = pfrRegister();
+    OrgDeal::factory()->create(['contact_id' => Contact::query()->where('organisation_name', 'Made-up Housing Co-op')->sole()->id, 'from_date' => '2026-07-01']);
     $f = pfrRead();
 
     $o = (new ObligationCalculator(FactsBuilder::rules([
@@ -336,6 +337,16 @@ it('says which organisations pool, with the date their deal took effect (#408)',
 
     expect(array_keys($facts->pooling))->toBe([$org->id])
         ->and($facts->pooling[$org->id]->toDateString())->toBe('2026-07-01');
+});
+
+it('says which organisations are exempt, apart from those with the deal (#451)', function () {
+    $org = pfrOrgWithLot();
+    OrgDeal::factory()->create(['contact_id' => $org->id, 'from_date' => '2026-07-01', 'pools' => false, 'exempt' => true]);
+
+    $calendar = app(PeriodCalendar::class);
+    $facts = app(PeriodFactsReader::class)->read($calendar->containing('2026-08-15'), $calendar);
+
+    expect(array_keys($facts->exempt))->toBe([$org->id])->and($facts->pooling)->toBe([]);
 });
 
 it('leaves out an organisation whose deal starts after the period began (#408)', function () {

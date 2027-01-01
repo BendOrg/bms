@@ -108,14 +108,30 @@ it('refuses a request to a withdrawn group and withdraws waiting requests with t
         ->and(GroupMembership::open()->where('group_id', $team->id)->exists())->toBeFalse();
 });
 
-it('lets nobody accept their own request', function () {
+it('lets nobody but a system admin accept their own request', function () {
     $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
     $admin = GroupsFixture::officer();
     $request = app(Memberships::class)->ask($admin, $team);
 
     $this->actingAs($admin)->post(route('groups.requests.accept', $request->id, false))->assertSessionHasErrors('membership');
-    expect(jrRefusal(fn () => app(Memberships::class)->accept($request, $admin)))->toBe(['membership' => 'Nobody accepts their own request.'])
+    expect(jrRefusal(fn () => app(Memberships::class)->accept($request, $admin)))->toBe(['membership' => 'You cannot accept your own request. Someone else who manages the group\'s members can, or a system admin.'])
         ->and($request->fresh()->state)->toBe(MembershipState::Requested);
+    $this->actingAs($admin)->get(route('groups.show', $team->id, false))->assertOk()
+        ->assertSee('Someone else answers your own request')->assertDontSee(route('groups.requests.accept', $request->id, false), false);
+});
+
+it('lets a system admin accept their own request, and cancel rather than refuse it (#452)', function () {
+    $team = GroupsFixture::team('Greywater', GroupsFixture::focusGroup('Built Environment'));
+    $admin = Contact::factory()->systemAdmin()->create();
+    $request = app(Memberships::class)->ask($admin, $team);
+
+    $this->actingAs($admin)->get(route('groups.show', $team->id, false))->assertOk()
+        ->assertSee(route('groups.requests.accept', $request->id, false), false)->assertDontSee(route('groups.requests.refuse', $request->id, false), false);
+    $this->post(route('groups.requests.accept', $request->id, false))->assertSessionHasNoErrors();
+
+    expect($request->fresh()->state)->toBe(MembershipState::Current)
+        ->and($request->fresh()->accepted_by)->toBe($admin->id)
+        ->and(app(Groups::class)->isMember($admin->id, $team))->toBeTrue();
 });
 
 it('keeps a role holder from leaving on My details', function () {
@@ -123,9 +139,9 @@ it('keeps a role holder from leaving on My details', function () {
     $pat = GroupsFixture::convenor($team);
     $membership = GroupMembership::where('contact_id', $pat->id)->sole();
 
-    $this->actingAs($pat)->get('/me')->assertOk()->assertDontSee(route('groups.leave', $team->id, false), false)->assertSee('Holds a role here');
+    $this->actingAs($pat)->get('/me')->assertOk()->assertDontSee(route('groups.leave', $team->id, false), false)->assertSee('You have a role in this group, so you can’t leave it yet.');
     $this->actingAs($pat)->post(route('groups.leave', $team->id, false))
-        ->assertSessionHasErrors(['group_id' => 'You hold a role in this group. Ask someone who manages roles to end it first.']);
+        ->assertSessionHasErrors(['group_id' => 'You have a role in this group, so you can’t leave it yet. Ask an officer to end the role first.']);
     expect($membership->fresh()->until_date)->toBeNull();
 });
 
@@ -173,6 +189,9 @@ it('asks and answers over the web, refusing with a note the person reads in thei
     Mail::assertQueued(JoinAnswered::class, fn ($m) => $m->hasTo($sam->email) && ! $m->accepted && $m->note === 'The team is full this year.');
     $mail = new JoinAnswered($team, false, 'The team is full this year.');
     $mail->assertSeeInHtml('The team is full this year.');
+    $mail->assertSeeInHtml('The request to join '.$team->label().' was not accepted.', false);
+    (new JoinAnswered($team, true))->assertSeeInHtml('You are now in '.$team->label().'.', false);
+    (new JoinRequested($team, $sam))->assertSeeInHtml($sam->name.' has asked to join '.$team->label().'.', false);
 
     // The note is personal data: the audit trail keeps it apart from the open values.
     $open = AuditEntry::query()->where('subject_type', 'like', '%GroupMembership')->get()

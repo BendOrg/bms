@@ -586,3 +586,18 @@ it('keeps the post a job form behind a button and opens it again when a save is 
     $this->followingRedirects()->from('/work-hours/board')->post('/work-hours/board', ['where' => 'group:'.$this->group->id, 'what' => '', 'dialog' => 'post-job'])
         ->assertOk()->assertSee('<dialog id="post-job" data-open-on-load', false);
 });
+
+it('shows a claim photo as a thumbnail that opens in a pop-up, and a file no browser draws as a button (#452)', function () {
+    $convenor = jbConvenor($this->group);
+    [$taker] = jbResident();
+    $job = jbClaimed($taker, $this->group);
+    $job->forceFill(['claim_photo_path' => 'board/made-up.jpg'])->save();
+    $src = '/work-hours/files/board-photo/'.$job->id;
+
+    $html = $this->actingAs($convenor)->get('/work-hours/board')->assertOk()->getContent();
+    expect($html)->toContain('data-dialog-open="job-photo-'.$job->id.'"')
+        ->and(substr_count($html, '<img src="'.$src.'"'))->toBe(2);
+
+    $job->forceFill(['claim_photo_path' => 'board/made-up.HEIC'])->save();
+    $this->actingAs($convenor)->get('/work-hours/board')->assertDontSee('<img src="'.$src.'"', false)->assertSee('Open the photo');
+});

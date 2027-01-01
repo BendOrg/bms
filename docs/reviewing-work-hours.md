@@ -19,7 +19,7 @@ If you review as an officer, BMS also asks you to set up two-step log-in. You ne
 
 1. Log in on your phone if you can, since most residents will.
 2. Look at your past hours. Are they what you remember recording in the old BMS?
-3. Record two hours of work on a task. Then record an hour on something that is not on the list.
+3. Record two hours of work. No task is open yet, so choose the group and the project, then "Something not on the list", and name the task. Then record another hour on the task you just added.
 4. Find out how many hours you still owe this period, under Work hours.
 5. Open Groups and ask to join one.
 
@@ -37,7 +37,7 @@ You see these pages if you are in the Finance Team, the Admin Team or the Bookke
 
 The hourly rate and some other settings of the Work Contributions Policy are made up on this site, so the dollar amounts, and in some periods the hours owed, may differ from what was really charged.
 
-The groups, projects and tasks come from the work categories of the old BMS. Groups start without members or convenors, because the old BMS did not record them.
+The groups and projects come from the work categories of the old BMS, and the tasks from what people typed as the description of their hours. Those tasks are finished, so you find them in your past hours but cannot record new time on them. Hours without a description are on a task called "No description". Groups start without members or convenors, because the old BMS did not record them.
 
 BMS asks you to check your details before anything else opens. This is what every resident will see the first time.
 

@@ -72,14 +72,14 @@ final class WorkHoursSettings
             new SettingDefinition('wh.org_billing', $m, 'How work for organisations is billed', 'choice',
                 choices: array_column(OrgBilling::cases(), 'value'),
                 policy: 'work-contributions',
-                help: 'For a lot owned by an organisation. all_hours: all mandatory hours will be billed worked and un-worked. shortfall: the organisation pays only for the hours its residents did not work. residents: each resident is billed for their own hours not worked. none: nothing is billed. For example, with 24 hours per period, 2 households of one adult each and 30 hours worked: all_hours bills 48 hours, shortfall bills 18.'),
+                help: 'For a lot owned by an organisation. all_hours: all mandatory hours will be billed worked and un-worked, to an organisation with the work hours deal on its contact page; one without pays only for hours not worked. shortfall: the organisation pays only for the hours its residents did not work. residents: each resident is billed for their own hours not worked. none: nothing is billed. For example, with 24 hours per period, 2 households of one adult each and 30 hours worked: all_hours bills 48 hours, shortfall bills 18.'),
             new SettingDefinition('wh.org_rate', $m, 'Dollars per hour billed to an organisation', 'money',
                 policy: 'work-contributions',
                 help: 'The rate used when an organisation pays for hours on its lot. Leave empty to use the normal rate per hour.'),
             new SettingDefinition('wh.org_passon', $m, 'What is passed on to the worker for organisation work', 'choice',
                 choices: array_column(OrgPassOn::cases(), 'value'),
                 policy: 'work-contributions',
-                help: 'The amount shown as to be passed on for an organisation lot, to whoever the next setting names. worked: the value of the hours its residents worked. received: everything the organisation was billed. none: nothing.'),
+                help: 'The amount shown as to be passed on for an organisation lot, to whoever the next setting names. worked: the value of the hours its residents worked, for an organisation that pays for all hours; if it has a work hours deal, a household\'s extra hours count for its other households that fell short. received: everything the organisation was billed. none: nothing.'),
             new SettingDefinition('wh.org_passon_to', $m, 'Who organisation pass-on goes to', 'text',
                 policy: 'work-contributions',
                 help: 'The name the pass-on amount for organisation work is shown as going to, for example BENCH.'),
@@ -111,6 +111,11 @@ final class WorkHoursSettings
             }
             if ($starts === null || self::spacing($starts) !== (int) $months) {
                 return 'The period starts must be distinct months, evenly spaced by the period length: 6 months with 1,7; 3 months with 1,4,7,10; 12 months with 1.';
+            }
+
+            // Bend would hand out the value of hours it was never paid for (#449).
+            if (trim((string) ($values['wh.org_billing'] ?? '')) === OrgBilling::Shortfall->value && trim((string) ($values['wh.org_passon'] ?? '')) === OrgPassOn::Worked->value) {
+                return 'An organisation that pays only for hours not worked brings in nothing for the hours worked, so those cannot be passed on. Bill organisations for all hours, or pass on "received" or "none".';
             }
 
             // A stored period keeps the version it was minted with, so a version may only start after the latest one.

@@ -15,6 +15,7 @@ use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Models\OrgDeal;
+use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\PeriodBill;
 use Modules\WorkHours\Models\PeriodBillLine;
 use Modules\WorkHours\Models\Task;
@@ -109,6 +110,8 @@ it('refuses new hours, a withdrawal and a carry into a billed period', function 
     $treasurer = pbTreasurer();
 
     $this->actingAs($tenant)->post('/work-hours/record', ['task_id' => $task->id, 'work_date' => '2026-12-15', 'hours' => '2'])->assertSessionHasErrors('work_date');
+    // An officer may withdraw a paper line, whoever did the work (#452).
+    $entry->forceFill(['paper_sheet_id' => PaperSheet::factory()->create()->id])->save();
     $this->actingAs($treasurer)->post("/work-hours/entries/{$entry->id}/withdraw", ['reason' => 'Made-up'])->assertSessionHasErrors('entry');
     expect($entry->fresh()->withdrawn_at)->toBeNull();
 
@@ -310,6 +313,7 @@ function pbOrganisationLot(): void
     $tenant = Contact::factory()->create(['first_name' => 'Tom', 'last_name' => 'Tenant']);
     Occupancy::factory()->create(['contact_id' => $tenant->id, 'household_id' => $lived->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
     $org = Contact::factory()->organisation('Made-up Housing Co-op')->create();
+    OrgDeal::factory()->create(['contact_id' => $org->id, 'from_date' => '2010-01-01']);
     LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $org->id, 'owned_from' => '2010-01-01', 'receives_invoice' => true]);
 }
 

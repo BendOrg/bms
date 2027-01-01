@@ -52,7 +52,7 @@ it('lists a leaver, the groups they left and the log-in switched off, newest fir
     $html = $this->actingAs($this->auditor)->get('/register/leavers?from=2027-03-01&to=2027-05-31')->assertOk()
         ->assertSeeInOrder([
             '14 May 2027', 'Lena Leaver', 'Log-in switched off', '3 months after leaving Bend on 14 Feb 2027',
-            '10 Mar 2027', 'Lena Leaver', 'Became a leaving user', 'Last connected 14 Feb 2027', '7 grace days',
+            '10 Mar 2027', 'Lena Leaver', 'Counted as having left', 'Last day at Bend 14 Feb 2027', 'BMS waited 7 days',
             'Made-up Garden', 'Convenors',
         ])
         ->getContent();
@@ -70,7 +70,7 @@ it('keeps to the dates asked for', function () {
     $this->artisan('register:leavers')->assertExitCode(0);
 
     $this->actingAs($this->auditor)->get('/register/leavers?from=2027-03-11&to=2027-03-31')->assertOk()
-        ->assertDontSee('Lena Leaver')->assertSee('The leavers job changed nothing in this period.');
+        ->assertDontSee('Lena Leaver')->assertSee('Nobody was counted as having left');
     $this->actingAs($this->auditor)->get('/register/leavers')->assertOk()->assertSee('Lena Leaver');
 });
 

@@ -19,6 +19,7 @@ use Modules\WorkHours\Models\Exemption;
 use Modules\WorkHours\Models\PaperSheet;
 use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
+use Modules\WorkHours\Obligations\OrgArrangement;
 use Modules\WorkHours\Obligations\OrgDeals;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Tasks\TaskStatus;
@@ -110,7 +111,7 @@ class WorkHoursSeeder extends Seeder
         if ($org === null) {
             return;
         }
-        $this->container->make(OrgDeals::class)->add($this->treasurer, $org, CarbonImmutable::parse(PolicySeeding::FROM), true, 'CC 1 Jul 2016', 'Made-up seed data.');
+        $this->container->make(OrgDeals::class)->add($this->treasurer, $org, CarbonImmutable::parse(PolicySeeding::FROM), OrgArrangement::Deal, 'CC 1 Jul 2016', 'Made-up seed data.');
     }
 
     /** Current residents without a full exemption running today. */

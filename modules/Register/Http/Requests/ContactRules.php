@@ -28,6 +28,24 @@ final class ContactRules
             ->notEndedBy($today)->exists();
     }
 
+    /** Whether saving this form makes a contact with a log-in an organisation, which ends the log-in (#447). */
+    public static function endsLogin(Request $request, Contact $contact): bool
+    {
+        return $contact->hasLogin() && trim((string) $request->input('organisation_name')) !== '';
+    }
+
+    /** Why this user cannot make a contact with a log-in an organisation: only a system admin ends a log-in, and never their own. */
+    private static function endLoginProblem(Request $request, Contact $contact): ?string
+    {
+        $actor = $request->user();
+
+        return match (true) {
+            $contact->is($actor) => 'You are logged in as this contact, so you cannot make it an organisation: add the organisation as a contact of its own.',
+            ! $actor?->isSystemAdmin() => 'This contact has a log-in, which an organisation cannot have: ask a system admin to make it an organisation, or add the organisation as a contact of its own.',
+            default => null,
+        };
+    }
+
     /** Why the person cannot become an organisation: a carer link that has not ended, or a stay that has not. */
     private static function organisationProblem(Contact $contact): ?string
     {
@@ -60,11 +78,13 @@ final class ContactRules
             : (bool) $contact?->isOrganisation();
         $namesOptional = $organisation && ! ($contact !== null && self::ownsALot($contact));
         $nameRule = $namesOptional ? 'nullable' : 'required';
+        $endsLogin = $contact !== null && self::endsLogin($request, $contact);
         $data = $request->validate([
-            'organisation_name' => ['nullable', 'string', 'max:120', function (string $attribute, mixed $value, Closure $fail) use ($contact) {
-                // The person behind an organisation logs in as themselves, so a contact with a log-in is never one.
-                if (trim((string) $value) !== '' && $contact?->hasLogin()) {
-                    $fail('A contact with a log-in cannot be an organisation: add the organisation as a contact of its own.');
+            'organisation_name' => ['nullable', 'string', 'max:120', function (string $attribute, mixed $value, Closure $fail) use ($request, $contact, $endsLogin) {
+                // The person behind an organisation logs in as themselves, so the contact's log-in ends with the save.
+                $problem = $endsLogin ? self::endLoginProblem($request, $contact) : null;
+                if ($problem !== null) {
+                    $fail($problem);
 
                     return;
                 }
@@ -79,7 +99,7 @@ final class ContactRules
             'first_name' => [$nameRule, 'string', 'max:100'],
             'last_name' => [$nameRule, 'string', 'max:100'],
             // Contacts without a log-in may share an email; a log-in's email changes through ChangeLoginEmail.
-            'email' => ['nullable', 'email', 'max:255', new LoginEmailRule($contact)],
+            'email' => ['nullable', 'email', 'max:255', new LoginEmailRule($endsLogin ? null : $contact)],
             'phone' => ['nullable', 'string', 'max:50'],
             'mobile' => ['nullable', 'string', 'max:50'],
             'address' => ['nullable', 'string', 'max:500'],

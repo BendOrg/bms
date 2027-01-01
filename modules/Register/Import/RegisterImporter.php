@@ -48,7 +48,7 @@ class RegisterImporter implements OldBmsImporter
         }
 
         // people.csv is PeopleImporter's to report on; its ids are checked here only when it can be read.
-        $peopleSound = $data->require('people', ['id', 'is_group'], new ImportReport);
+        $peopleSound = $data->require('people', ['id', 'is_group', 'first_name', 'last_name', 'email'], new ImportReport);
         $people = $peopleSound ? $this->ids($data->rows('people')) : null;
         $groupUsers = $peopleSound ? $this->ids(array_filter($data->rows('people'), PeopleImporter::isGroupUser(...))) : [];
         $lots = $this->ids($data->rows('lots'));
@@ -94,10 +94,10 @@ class RegisterImporter implements OldBmsImporter
             } elseif (mb_strlen($label) > 60) {
                 $report->problem("{$what} has a street number longer than 60 characters.");
             }
-            if ($row['is_chl'] === '1') {
-                $lot = $lotNumbers[$row['lot_id']] ?? $row['lot_id'];
-                $report->warning("{$what} on lot {$lot} is marked is_chl: set it up as an organisation lot by hand.");
-            }
+        }
+
+        if ($peopleSound) {
+            $this->checkOrganisations($data, $lotNumbers, $today, $report);
         }
 
         foreach ($data->rows('occupants') as $row) {
@@ -121,6 +121,81 @@ class RegisterImporter implements OldBmsImporter
         }
 
         $this->checkReadOnly($data, $onToday, $report);
+    }
+
+    /**
+     * Says what becomes of each lot with a household marked is_chl: its owner comes in as an organisation, or why not.
+     *
+     * @param  array<string, ?string>  $lotNumbers  lot number by old lot id
+     */
+    private function checkOrganisations(OldBmsData $data, array $lotNumbers, string $today, ImportReport $report): void
+    {
+        $organisations = $this->organisations($data, $today);
+        foreach ($organisations as $userId => $lots) {
+            if ($lots === []) {
+                $report->warning("people.csv user {$userId} owns a lot, never lived on one and has no last name: imported as an organisation, with no log-in. Name the person Bend writes to on its contact page.");
+
+                continue;
+            }
+            $names = implode(', ', array_map(fn (int|string $id): string => (string) ($lotNumbers[$id] ?? $id), $lots));
+            $report->warning("people.csv user {$userId} owns what is marked is_chl (lot {$names}): imported as an organisation, with no log-in. Name the person Bend writes to on its contact page.");
+        }
+        $settled = array_merge([], ...array_values($organisations));
+        foreach ($data->rows('households') as $row) {
+            if ($row['is_chl'] === '1' && ! in_array((string) $row['lot_id'], $settled, true)) {
+                $lot = $lotNumbers[$row['lot_id']] ?? $row['lot_id'];
+                $report->warning("households.csv household {$row['streetnumber']} (id {$row['id']}) on lot {$lot} is marked is_chl, but nobody owns the lot today who could be an organisation: set it up as an organisation lot by hand.");
+            }
+        }
+    }
+
+    /**
+     * The organisations of the old BMS, which kept them as people: whoever owns a lot with a household marked is_chl
+     * on the day, with a name, and never lived on a lot (#449); and whoever owns any lot then, never lived on one and
+     * has no last name (#451). Someone who is a contact with a log-in already, such as
+     * the admin, stays a person.
+     *
+     * @return array<int|string, list<string>> old user id => the old ids of their lots with a household marked is_chl
+     */
+    private function organisations(OldBmsData $data, string $today): array
+    {
+        $marked = [];
+        foreach ($data->rows('households') as $row) {
+            if ($row['is_chl'] === '1') {
+                $marked[(string) $row['lot_id']] = true;
+            }
+        }
+        $possible = [];
+        $noLastName = [];
+        foreach ($data->rows('people') as $row) {
+            $possible[(string) $row['id']] = ! PeopleImporter::isGroupUser($row) && self::organisationName($row) !== ''
+                && ! PeopleImporter::existingPerson($row['email'] ?? null)?->hasLogin();
+            $noLastName[(string) $row['id']] = trim((string) ($row['last_name'] ?? '')) === '';
+        }
+        foreach ($data->rows('occupants') as $row) {
+            $possible[trim((string) $row['user_id'])] = false;
+        }
+
+        $organisations = [];
+        foreach ($data->rows('lot_owners') as $row) {
+            $userId = trim((string) $row['user_id']);
+            if (! ($possible[$userId] ?? false) || ! is_string($this->day($row['d_start'])) || ! $this->wasOn($row, $today)) {
+                continue;
+            }
+            if (isset($marked[(string) $row['lot_id']])) {
+                $organisations[$userId][] = (string) $row['lot_id'];
+            } elseif ($noLastName[$userId]) {
+                $organisations[$userId] ??= [];
+            }
+        }
+
+        return array_map(fn (array $lots): array => array_values(array_unique($lots)), $organisations);
+    }
+
+    /** @param array<string, ?string> $row */
+    private static function organisationName(array $row): string
+    {
+        return mb_substr(trim(trim((string) ($row['first_name'] ?? '')).' '.trim((string) ($row['last_name'] ?? ''))), 0, 120);
     }
 
     /**
@@ -158,6 +233,13 @@ class RegisterImporter implements OldBmsImporter
             ])->save();
             $run->remember('bend_lot', (int) $row['id'], $lot);
             $report->made('lots', 1);
+        });
+
+        // Before the ownerships and the log-ins: an organisation has none.
+        $organisations = $this->organisations($data, BendDate::todayString());
+        $run->inBatches(array_values(array_filter($data->rows('people'), fn (array $row): bool => isset($organisations[(string) $row['id']]))), function (array $row) use ($report, $run) {
+            $this->contact($run, $row['id'])->forceFill(['organisation_name' => self::organisationName($row), 'first_name' => null, 'last_name' => null])->save();
+            $report->made('organisations', 1);
         });
 
         // The longest-standing first: the model's own saving hook gives the invoices to the first current owner.

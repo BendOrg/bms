@@ -2,6 +2,42 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## Lot owners confirm stays, and are asked about stays past their end (#452)
+
+The release adds a column to `occupancies` and the nightly job `register:remind-stays` (01:20), which the existing scheduler runs. It emails a lot's owner once about a stay whose expected end passed in the last 14 days (`stay_reminder_days_back` in `modules/Register/config/register.php`). On staging these emails reach only the addresses in `BMS_STAGING_MAIL_TO`; the home page asks either way.
+
+## Closed tasks and completed projects can be reopened (#452)
+
+Nothing needs doing by hand. Whoever manages a group's tasks finds *Closed tasks and projects* on *Task lists* and on the group's page.
+
+## Possible doubles: accept a line or ask about it (#452)
+
+Officers accept single lines, or ask the person who did the work, instead of withdrawing another person's entry. The release adds a table and changes no entry. A new site lets the Finance Team, the Bookkeepers and the Admin Team do this. On a site that already exists a system admin ticks "Settle possible doubles" for the Admin Team on the *Access groups* page. On staging the question's email reaches only the addresses in `BMS_STAGING_MAIL_TO`; the question shows on *My hours* either way.
+
+## Exemptions only for people who live here or own a lot (#452)
+
+An exemption now needs at least one day on which the person lived on a lot or owned one. Exemptions already recorded for somebody who had left stay on the list and change nobody's hours; withdraw them with a reason.
+
+## What an organisation pays for work hours (#451)
+
+Under `wh.org_billing = all_hours` only an organisation with the work hours deal pays for all hours. One with nothing recorded now pays for missing hours only. If an organisation should keep paying for all hours, record the deal on its contact page, under *Work hours deal*, before the next period is billed; the same pop-up can make it exempt.
+
+## The import sets up the organisation, its deal and the policy versions (#449)
+
+Run again, the import makes the owner of the lots marked `is_chl` an organisation, records its work hours deal from the earliest period, bills it for all hours in every period, and prepares a version of the Work Contributions Policy for each rate per hour of the old BMS. The release changes nothing that is imported already. What a new import wipes is listed under "Old descriptions become finished tasks".
+
+The policy form now refuses a draft in which an organisation pays only for hours not worked while the hours worked are passed on. A version already in force with that pair keeps working.
+
+## Who did what, by household and by person (#444)
+
+*Hours periods* has a new button, *Tasks by household*: each household's tasks in the period, who did them, and one person's entries. It needs the new ability `view-wh-households` (See who did what). A new site gives it to the Finance Team and the Admin Team. A deploy does not change the groups of a site that already exists, so there a system admin ticks it on the *Access groups* page for each group that should have it; the group needs `view-wh-periods` too.
+
+## Old descriptions become finished tasks (#442)
+
+The import of the old BMS no longer puts hours on a task called "General": each entry's description becomes a finished task. The release does not change what is imported already. To see it on a site with imported data, run the import again, which starts from an emptied database, so everything typed in since the last import goes too: groups' members and roles, access groups, log-ins' passwords and two-step set-up, and new hours. Take note of what you want back first.
+
+After the import every task is finished and none is open. The first person to record hours in a project adds the task, under "Something not on the list".
+
 ## Security review before go-live (#440)
 
 The session cookie gets a new name, so this release logs everyone out once; they log in again as usual. Nothing needs doing by hand, but two things are worth a look:

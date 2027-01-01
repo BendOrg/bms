@@ -54,7 +54,7 @@ function ovOrgLot(float $doneA, float $doneB): FactsBuilder
         ->person(1)->person(2)
         ->stay(1, 10, 'tenant', '2020-01-01', null, 1)
         ->stay(2, 10, 'tenant', '2020-01-01', null, 2)
-        ->owner(10, 7, '2010-01-01', null, true)
+        ->owner(10, 7, '2010-01-01', null, true)->pools(7, '2010-01-01')
         ->done(1, $doneA)->done(2, $doneB);
 }
 
@@ -262,7 +262,7 @@ it('counts each person\'s hours once in the totals', function () {
 
     expect([$home->owed, $home->done, $home->short, $home->amount])->toBe([24.0, 30.0, 0.0, 0.0])
         ->and([$vacant->owed, $vacant->done, $vacant->short, $vacant->amount])->toBe([24.0, 6.0, 18.0, 450.0])
-        ->and($o->totals())->toBe(['owed' => 48.0, 'done' => 30.0, 'short' => 18.0, 'amount' => 450.0]);
+        ->and($o->totals())->toBe(['owed' => 48.0, 'done' => 30.0, 'short' => 18.0, 'amount' => 450.0, 'passOn' => 0.0]);
 });
 
 it('bills each person their share of the household\'s shortfall when hours are shared', function () {

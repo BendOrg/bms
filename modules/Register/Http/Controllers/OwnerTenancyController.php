@@ -28,6 +28,7 @@ use Modules\Register\Occupancy\Agencies;
 use Modules\Register\Occupancy\Moves;
 use Modules\Register\Occupancy\OwnerLookup;
 use Modules\Register\Occupancy\OwnerTenancies;
+use Modules\Register\Occupancy\StaysToSettle;
 
 /**
  * The routes check the owner's right to the lot (LotOwnerControls). An owner keeps the tenancy records of their own lot: moves a person in (email first) in any role,
@@ -239,6 +240,23 @@ class OwnerTenancyController extends Controller
 
         return redirect()->route('register.lots.show', $lot->id)
             ->with('status', 'The stay is now expected to end on '.date('j M Y', strtotime($data['expected_until'])).'.');
+    }
+
+    /**
+     * The owner confirms a stay someone recorded for themselves on the lot (#452). It settles the same record the
+     * officers check, so nobody is asked twice. Nobody confirms their own stay.
+     */
+    public function confirmStay(Lot $lot, int $occupancy, StaysToSettle $stays): RedirectResponse
+    {
+        $stay = $this->lotStay($lot, $occupancy);
+        $owner = $this->owner();
+        abort_if($stay->contact_id === $owner->id, 403, 'Someone else confirms your own stay.');
+        $recorded = $stays->awaiting($stay);
+        abort_if($recorded === null || $stay->hasMovedOutBy($this->moves->today()), 404);
+
+        $recorded->markChecked($owner);
+
+        return redirect()->route('register.lots.show', $lot->id)->with('status', 'The stay of '.$stay->contact->getAttribute('name').' is confirmed.');
     }
 
     /**

@@ -19,16 +19,21 @@ final class ObligationWords
             NoteKind::PartlyExempt => "partly exempt ({$note->ref})",
             NoteKind::PartOfPeriod => "part of the period ({$note->days} days)",
             NoteKind::OwedOnAnotherLot => 'also owed hours in another lot this period',
+            NoteKind::LivesOnSeveralLots => 'lives on more than one lot at once, and owes hours on each',
             NoteKind::OwnerOfVacantLot => 'owner of a vacant lot',
             NoteKind::OwnerWhileWithoutResidents => "owner – lot without residents for {$note->days} days",
             NoteKind::OwnsLotWithNoResidents => "owner of lot {$note->ref}, which has no residents",
             NoteKind::OwnsLotWithoutResidents => "owner of lot {$note->ref}, without residents for {$note->days} days",
-            NoteKind::OrganisationBilling => match ($note->orgBilling) {
-                OrgBilling::AllHours => 'the organisation pays for all hours owed',
-                OrgBilling::Shortfall => 'the organisation pays for hours not worked',
-                OrgBilling::Residents => 'each resident is billed for their own shortfall',
-                OrgBilling::None, null => 'not billed',
-            }.' (policy setting)',
+            NoteKind::OrganisationBilling => match ($note->arrangement) {
+                OrgArrangement::Exempt => 'the organisation is exempt from paying for work hours',
+                OrgArrangement::MissingHours => 'the organisation has no work hours deal, so it pays for hours not worked',
+                default => match ($note->orgBilling) {
+                    OrgBilling::AllHours => 'the organisation pays for all hours owed',
+                    OrgBilling::Shortfall => 'the organisation pays for hours not worked',
+                    OrgBilling::Residents => 'each resident is billed for their own shortfall',
+                    OrgBilling::None, null => 'not billed',
+                }.' (policy setting)',
+            },
             NoteKind::OrganisationAllHours => $note->householdDays === []
                 ? 'no household lived in during the period, so 0 h'
                 : self::householdsLivedIn($note->householdDays, (int) $note->days).': '.Format::hours($note->hours).' h a household for the whole period, so '
@@ -36,6 +41,10 @@ final class ObligationWords
             NoteKind::OrganisationPooled => "Pooled under the organisation's deal (from ".Format::dateLong($note->since).'): '
                 .self::lots($note->lotNos).' owed '.Format::hours($note->owed).' h and did '.Format::hours($note->done).' h, '
                 .Format::hours($note->totalHours).' h short in all; this lot carries '.Format::hours($note->hours).' h.',
+            NoteKind::OrganisationSharedWork => "Hours shared under the organisation's deal (from ".Format::dateLong($note->since).'): '
+                .Format::hours($note->hours)." h of the households' own count here, "
+                .($note->totalHours?->isPositive() ? 'and '.Format::hours($note->totalHours).' h over from other households, ' : '')
+                .'so '.Format::hours($note->done).' of '.Format::hours($note->owed).' h count as worked.',
             NoteKind::PassOn => 'pass on '.Format::money($note->money).' to '.$note->ref,
         };
     }

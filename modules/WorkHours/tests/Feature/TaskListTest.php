@@ -51,12 +51,14 @@ it('gives each work-hours ability to exactly the starter groups the map names, a
     $matrix = [
         'record-for-others' => ['finance-team', 'bookkeepers', 'admin-team'],
         'view-wh-periods' => ['finance-team', 'bookkeepers', 'admin-team', 'auditors'],
+        'view-wh-households' => ['finance-team', 'admin-team'],
         'move-wh-entries' => ['finance-team', 'admin-team'],
         'view-wh-reports' => ['finance-team', 'bookkeepers', 'admin-team', 'auditors'],
         'manage-exemptions' => ['finance-team', 'admin-team'],
         'view-exemptions' => ['finance-team', 'admin-team', 'auditors'],
         'manage-paper-sheets' => ['finance-team', 'bookkeepers', 'admin-team'],
         'withdraw-any-entry' => ['finance-team', 'admin-team'],
+        'keep-doubles' => ['finance-team', 'bookkeepers', 'admin-team'],
         'review-tasks' => ['finance-team', 'admin-team'],
     ];
 
@@ -251,11 +253,23 @@ it('gives the Auditor 403 on every POST, even as a convenor', function () {
         ["/work-hours/tasks/{$task->id}/approve", []],
         ["/work-hours/tasks/{$task->id}/decline", ['note' => 'Made-up']],
         ["/work-hours/tasks/{$task->id}/close", []],
+        ["/work-hours/tasks/{$task->id}/reopen", []],
+        ["/work-hours/projects/{$project->id}/reopen", []],
     ] as [$url, $data]) {
         $this->actingAs($auditor)->post($url, $data)->assertForbidden();
     }
 
     expect(Task::query()->count())->toBe(1)->and(Project::query()->count())->toBe(1);
+});
+
+it('offers a convenor no button to complete a project here, only on the group\'s own page (#443)', function () {
+    $group = Group::factory()->create();
+    $convenor = GroupsFixture::convenor($group);
+    Project::factory()->create(['group_id' => $group->id, 'name' => 'Reed beds']);
+
+    $this->actingAs($convenor)->get('/work-hours/tasks')->assertOk()
+        ->assertSee('Reed beds')->assertSee('Add a task')
+        ->assertDontSee('Complete the project');
 });
 
 it('lets a convenor add and complete a project; a completed project\'s tasks leave the page', function () {

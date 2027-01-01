@@ -26,7 +26,7 @@ function odCalculator(): ObligationCalculator
 /** The organisation's lot 10, owned all along by organisation 7. */
 function odLot(): FactsBuilder
 {
-    return FactsBuilder::halfYear()->lot(10)->owner(10, 7, '2010-01-01', null, true);
+    return FactsBuilder::halfYear()->lot(10)->owner(10, 7, '2010-01-01', null, true)->pools(7, '2010-01-01');
 }
 
 function odLine(FactsBuilder $b): LotLine

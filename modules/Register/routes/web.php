@@ -151,6 +151,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/my-lots/{lot}/agencies/{contact}', [AgencyController::class, 'updateForOwner'])->whereNumber(['lot', 'contact'])->name('register.my-lots.agencies.update');
         Route::post('/my-lots/{lot}/household-agents/{agent}/withdraw', [HouseholdAgentController::class, 'withdrawForOwner'])->whereNumber(['lot', 'agent'])->name('register.my-lots.household-agents.withdraw');
         Route::post('/my-lots/{lot}/stays/{occupancy}/expected-until', [OwnerTenancyController::class, 'expectedUntil'])->whereNumber(['lot', 'occupancy'])->name('register.my-lots.stays.expected-until');
+        Route::post('/my-lots/{lot}/stays/{occupancy}/confirm', [OwnerTenancyController::class, 'confirmStay'])->whereNumber(['lot', 'occupancy'])->name('register.my-lots.stays.confirm');
         Route::post('/my-lots/{lot}/stays/{occupancy}/withdraw', [OwnerTenancyController::class, 'withdraw'])->whereNumber(['lot', 'occupancy'])->name('register.my-lots.stays.withdraw');
     });
 });

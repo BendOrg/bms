@@ -327,3 +327,14 @@ it('reads the period facts once', function () {
 
     expect($reads)->toBe(1);
 });
+
+it('leaves out a note that only repeats the task\'s name', function () {
+    [$user, $person] = mhTenant();
+    $task = Task::factory()->closed()->create(['name' => 'Weeding the front beds']);
+    mhEntry($person, 2, ['note' => 'weeding the front beds.'], $task);
+    mhEntry($person, 1, ['note' => 'Weeding the front beds with Ada'], $task);
+
+    $html = $this->actingAs($user)->get('/work-hours')->assertOk()->assertSee('Weeding the front beds with Ada')->getContent();
+
+    expect($html)->toContain('Weeding the front beds')->not->toContain('weeding the front beds.');
+});

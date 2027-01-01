@@ -5,8 +5,15 @@ use Illuminate\Support\Str;
 use Modules\Core\Models\AccessGroup;
 use Modules\Core\Models\AccessGroupAbility;
 use Modules\Core\Models\Contact;
+use Modules\Register\Models\Household;
+use Modules\Register\Models\Lot;
+use Modules\Register\Models\LotOwner;
+use Modules\Register\Models\Occupancy;
+use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\OrgDeal;
 use Modules\WorkHours\Models\PeriodBill;
+use Modules\WorkHours\Obligations\OrgDeals;
+use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-20 10:00'));
@@ -37,15 +44,15 @@ it('shows an organisation\'s deal section to a holder of view-wh-periods, newest
     OrgDeal::factory()->create(['contact_id' => $org->id, 'from_date' => '2026-07-01', 'pools' => false, 'decision_ref' => 'Made-up older']);
 
     $html = odpPage($org);
-    expect($html)->toContain('Work hours deal')->and($html)->toContain("Pools its lots' hours since")
+    expect($html)->toContain('Work hours deal')->and($html)->toContain('Has the deal: pays as the policy says for organisations')->toContain(', since')
         ->and(strpos($html, 'Made-up first'))->toBeLessThan(strpos($html, 'Made-up older'));
 });
 
-it('says not pooling when no row says yes', function () {
+it('says it pays for missing hours only when nothing is recorded', function () {
     odpAs('auditors');
     $org = odpOrg();
 
-    expect(odpPage($org))->toContain('Work hours deal')->toContain('Not pooling');
+    expect(odpPage($org))->toContain('Work hours deal')->toContain('Pays for missing hours only, like any lot owner');
 });
 
 it('never shows the section on a person\'s page, or to a viewer without view-wh-periods', function () {
@@ -77,7 +84,7 @@ it('shows the buttons only with manage-wh-org-deals, Withdraw last in its row', 
 
 it('refuses the store route without the ability and records a row with it', function () {
     $org = odpOrg();
-    $payload = ['contact_id' => $org->id, 'from_date' => '2027-07-01', 'pools' => '1', 'decision_ref' => 'CC 3 Mar 2027', 'notes' => 'Made-up note'];
+    $payload = ['contact_id' => $org->id, 'from_date' => '2027-07-01', 'arrangement' => 'deal', 'decision_ref' => 'CC 3 Mar 2027', 'notes' => 'Made-up note'];
 
     odpAs('auditors');
     $this->post(route('wh.org-deals.store', [], false), $payload)->assertForbidden();
@@ -96,7 +103,7 @@ it('returns a refused save with errors and the dialog name', function () {
     odpAs('finance-team');
 
     $this->from(route('register.contacts.show', $org->id, false))
-        ->post(route('wh.org-deals.store', [], false), ['contact_id' => $org->id, 'from_date' => '2027-07-01', 'pools' => '1', 'decision_ref' => '', 'dialog' => 'add-org-deal'])
+        ->post(route('wh.org-deals.store', [], false), ['contact_id' => $org->id, 'from_date' => '2027-07-01', 'arrangement' => 'deal', 'decision_ref' => '', 'dialog' => 'add-org-deal'])
         ->assertRedirect(route('register.contacts.show', $org->id, false))
         ->assertSessionHasErrors('decision_ref')->assertSessionHasInput('dialog', 'add-org-deal');
 
@@ -109,7 +116,7 @@ it('returns a refused save with errors and the dialog name', function () {
     $bill->save();
 
     $this->from(route('register.contacts.show', $org->id, false))
-        ->post(route('wh.org-deals.store', [], false), ['contact_id' => $org->id, 'from_date' => '2026-12-01', 'pools' => '1', 'decision_ref' => 'CC 1', 'dialog' => 'add-org-deal'])
+        ->post(route('wh.org-deals.store', [], false), ['contact_id' => $org->id, 'from_date' => '2026-12-01', 'arrangement' => 'deal', 'decision_ref' => 'CC 1', 'dialog' => 'add-org-deal'])
         ->assertSessionHasErrors('from_date');
     expect(OrgDeal::query()->count())->toBe(0);
 });
@@ -117,7 +124,7 @@ it('returns a refused save with errors and the dialog name', function () {
 it('checks the lengths of the decision, the note and the reason', function () {
     $org = odpOrg();
     odpAs('finance-team');
-    $this->post(route('wh.org-deals.store', [], false), ['contact_id' => $org->id, 'from_date' => '2027-07-01', 'pools' => '1', 'decision_ref' => str_repeat('a', 81), 'notes' => str_repeat('b', 501)])
+    $this->post(route('wh.org-deals.store', [], false), ['contact_id' => $org->id, 'from_date' => '2027-07-01', 'arrangement' => 'deal', 'decision_ref' => str_repeat('a', 81), 'notes' => str_repeat('b', 501)])
         ->assertSessionHasErrors(['decision_ref', 'notes']);
     $deal = OrgDeal::factory()->create(['contact_id' => $org->id]);
     $this->post(route('wh.org-deals.withdraw', $deal->id, false), ['reason' => str_repeat('c', 256)])->assertSessionHasErrors('reason');
@@ -164,4 +171,59 @@ it('gives manage-wh-org-deals to the starter groups that bill periods, never the
         expect(Contact::factory()->inGroup($group)->create()->can('manage-wh-org-deals'))->toBeTrue();
     }
     expect(Contact::factory()->inGroup('auditors')->create()->can('manage-wh-org-deals'))->toBeFalse();
+});
+
+it('lets a system admin make an owner with a log-in an organisation and record its deal, from the form to the pool (#447)', function () {
+    $owner = Contact::factory()->create(['first_name' => 'Made-up Housing', 'last_name' => 'Madeup']);
+    $this->actingAs(Contact::factory()->systemAdmin()->create());
+
+    $this->patch("/contacts/{$owner->id}/edit", ['organisation_name' => 'Made-up Housing', 'first_name' => 'Jo', 'last_name' => 'Madeup', 'email' => $owner->email])->assertSessionHasNoErrors();
+    expect(odpPage($owner->fresh()))->toContain('Work hours deal')->toContain('Pays for missing hours only, like any lot owner');
+
+    $this->post(route('wh.org-deals.store', [], false), ['contact_id' => $owner->id, 'from_date' => '2027-01-01', 'arrangement' => 'deal', 'decision_ref' => 'Made-up decision'])->assertSessionHasNoErrors();
+    expect(OrgDeals::poolingOn(CarbonImmutable::parse('2027-01-01'), [$owner->id]))->toHaveKey($owner->id);
+});
+
+it('shows on the overview what an organisation pays and what is passed on, its households\' spare hours shared (#448)', function () {
+    WorkHoursRulesFixture::save(['wh.billing_on' => 'yes', 'wh.org_billing' => 'all_hours', 'wh.org_passon' => 'worked', 'wh.org_passon_to' => 'Made-up Group', 'wh.hours_per_period' => '24', 'wh.rate_per_hour' => '25', 'wh.org_rate' => '']);
+    $org = odpOrg();
+    OrgDeal::factory()->create(['contact_id' => $org->id, 'from_date' => '2026-07-01', 'pools' => true]);
+    foreach (['3' => 4, '4' => 30] as $lotNo => $hours) {
+        $lot = Lot::factory()->create(['lot_no' => (string) $lotNo]);
+        LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $org->id, 'owned_from' => '2010-01-01', 'receives_invoice' => true]);
+        $tenant = Contact::factory()->create();
+        Occupancy::factory()->create(['contact_id' => $tenant->id, 'household_id' => Household::factory()->create(['lot_id' => $lot->id])->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+        foreach (array_fill(0, intdiv($hours, 2), 2) as $n => $part) {
+            Entry::factory()->create(['worker_contact_id' => $tenant->id, 'credit_contact_id' => $tenant->id, 'work_date' => CarbonImmutable::parse('2026-07-02')->addDays($n)->toDateString(), 'hours' => $part]);
+        }
+    }
+    odpAs('finance-team');
+
+    // 4 h and 24 h of their own, and 6 h over from lot 4 to lot 3: 34 h at $25. The organisation pays 48 h.
+    $this->get('/work-hours/periods/2026-07-01')->assertOk()->assertSeeInOrder(['To invoice', '$1,200.00', 'Pass on to Made-up Group', '$850.00', 'Lot 3', 'and 6 h over from other households, so 10 of 24 h count as worked', 'Pass on $250.00 to Made-up Group', 'Lot 4', 'Pass on $600.00 to Made-up Group']);
+});
+
+it('bills an organisation by the arrangement recorded on its page (#451)', function (?string $arrangement, string $toInvoice, string $note) {
+    WorkHoursRulesFixture::save(['wh.billing_on' => 'yes', 'wh.org_billing' => 'all_hours', 'wh.hours_per_period' => '24', 'wh.rate_per_hour' => '25', 'wh.org_rate' => '']);
+    $org = odpOrg();
+    $lot = Lot::factory()->create(['lot_no' => '20']);
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $org->id, 'owned_from' => '2010-01-01', 'receives_invoice' => true]);
+    $tenant = Contact::factory()->create();
+    Occupancy::factory()->create(['contact_id' => $tenant->id, 'household_id' => Household::factory()->create(['lot_id' => $lot->id])->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+    Entry::factory()->create(['worker_contact_id' => $tenant->id, 'credit_contact_id' => $tenant->id, 'work_date' => '2026-07-02', 'hours' => 14]);
+    odpAs('finance-team');
+    if ($arrangement !== null) {
+        $this->post(route('wh.org-deals.store', [], false), ['contact_id' => $org->id, 'from_date' => '2026-07-01', 'arrangement' => $arrangement, 'decision_ref' => 'Made-up decision'])->assertSessionHasNoErrors();
+    }
+
+    $this->get('/work-hours/periods/2026-07-01')->assertOk()->assertSeeTextInOrder(['To invoice', $toInvoice, 'Lot 20', $note]);
+})->with([
+    'nothing recorded' => [null, '$250.00', 'The organisation has no work hours deal, so it pays for hours not worked'],
+    'the deal' => ['deal', '$600.00', 'The organisation pays for all hours owed'],
+    'exempt' => ['exempt', '$0.00', 'The organisation is exempt from paying for work hours'],
+]);
+
+it('refuses an arrangement it does not know (#451)', function () {
+    odpAs('finance-team');
+    $this->post(route('wh.org-deals.store', [], false), ['contact_id' => odpOrg()->id, 'from_date' => '2027-07-01', 'arrangement' => 'half', 'decision_ref' => 'CC 1'])->assertSessionHasErrors('arrangement');
 });

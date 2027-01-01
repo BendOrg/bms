@@ -3,9 +3,17 @@
 @section('content')
     <x-breadcrumb :trail="[['Residents', route('register.overview', [], false)]]" class="print:hidden">Leavers</x-breadcrumb>
     <x-page-heading>Leavers</x-page-heading>
-    <x-print-header>What the leavers job did from @date($from) to @date($to).</x-print-header>
+    <x-print-header>The people BMS counted as having left Bend, from @date($from) to @date($to).</x-print-header>
 
-    <x-help class="mb-3 print:hidden">What the nightly leavers job did, newest first. Someone no longer living on, owning or caring for someone on a lot becomes a leaving user once the grace days after their last connected day have passed, and leaves their community groups and access groups. Their log-in is switched off the set number of months after that day. Nothing here needs doing; it is a record of what happened.</x-help>
+    <x-help as="div" class="mb-3 max-w-3xl print:hidden">
+        <p>The people BMS counted as having left Bend, newest first. This is only a record: there is nothing for you to do here.</p>
+        <p class="mt-2">Every night BMS looks for people who no longer live here, own a lot or care for someone here. It waits some days, in case they are only moving house. Then two things happen:</p>
+        <ol class="mt-1 list-decimal pl-5">
+            <li>They are taken out of all their groups. They can still log in, but see only their own details and work hours.</li>
+            <li>Some months later, their log-in is switched off.</li>
+        </ol>
+        <p class="mt-2">The BMS Application Policy says how many days and months.</p>
+    </x-help>
 
     @foreach ($notes as $note)
         <x-flash warn>{{ $note }}</x-flash>
@@ -44,15 +52,15 @@
                         <td></td>
                         <td></td>
                     @else
-                        <td>Became a leaving user</td>
+                        <td>Counted as having left</td>
                         <td>
                             @if ($event->neverConnected)
-                                Never connected to Bend; counts as leaving on @date($event->leftOn)
+                                Never lived here, owned a lot or cared for someone here; counted as having left on @date($event->leftOn)
                             @elseif ($event->leftOn !== null)
-                                Last connected @date($event->leftOn)
+                                Last day at Bend @date($event->leftOn)
                             @endif
                             @if ($event->graceDays !== null && ! $event->neverConnected)
-                                <br>{{ $event->graceDays }} grace {{ Str::plural('day', $event->graceDays) }}
+                                <br>BMS waited {{ $event->graceDays }} {{ Str::plural('day', $event->graceDays) }}
                             @endif
                         </td>
                         <td>
@@ -72,7 +80,7 @@
                     @endif
                 </tr>
             @empty
-                <x-empty colspan="6">The leavers job changed nothing in this period.</x-empty>
+                <x-empty colspan="6">Nobody was counted as having left, and no log-in was switched off, in this period.</x-empty>
             @endforelse
         </tbody>
     </x-table>

@@ -497,7 +497,7 @@ it('keeps a role holder in the group on the contact page unless the editor may e
     $form = ['first_name' => $person->first_name, 'last_name' => $person->last_name, 'groups' => []];
 
     $this->actingAs(GroupsFixture::officerWithout('manage-group-roles'))->patch("/contacts/{$person->id}/edit", $form)
-        ->assertSessionHasErrors(['membership' => 'They hold a role in this group. Someone who manages roles must end it first.']);
+        ->assertSessionHasErrors(['membership' => 'They have a role in this group. An officer has to end that role first.']);
     expect(GroupMemberships::groupIds($person))->toBe([$team->id]);
 
     $this->actingAs(GroupsFixture::officer('finance-team'))->patch("/contacts/{$person->id}/edit", $form)->assertSessionHasNoErrors();

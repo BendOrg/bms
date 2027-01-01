@@ -87,3 +87,16 @@ it('gives a role through a pop-up behind a button, and opens it again with the c
         ->assertSee('<dialog id="give-role" data-open-on-load', false)
         ->assertSee('<option value="'.$pat->id.'" selected', false);
 });
+
+it('says inside the pop-up why a role is refused, when no field there shows it (#452)', function () {
+    $pat = GroupsFixture::resident();
+    $page = "/groups/{$this->cc->id}";
+
+    $html = $this->actingAs($this->officer)->from($page)->followingRedirects()
+        ->post("{$page}/roles", ['contact_id' => $pat->id, 'role' => 'treasurer', 'represents_group_id' => $this->land->id, 'dialog' => 'give-role'])
+        ->assertOk()->getContent();
+
+    expect(Str::between($html, '<dialog id="give-role"', '</dialog>'))
+        ->toContain('role="alert"')->toContain('Only a representative speaks for a group or an organisation.')
+        ->toContain('data-shown-when="role" data-shown-value="representative"');
+});

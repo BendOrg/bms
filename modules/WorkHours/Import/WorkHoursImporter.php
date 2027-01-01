@@ -4,6 +4,7 @@ namespace Modules\WorkHours\Import;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Modules\Core\Import\ImportReport;
 use Modules\Core\Import\ImportRun;
 use Modules\Core\Import\OldBmsData;
@@ -16,9 +17,12 @@ use Modules\Groups\Api\Groups;
 use Modules\Groups\Models\Group;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Exemption;
+use Modules\WorkHours\Models\Project;
 use Modules\WorkHours\Models\Task;
 use Modules\WorkHours\Obligations\BilledPeriods;
 use Modules\WorkHours\Obligations\NoPeriodBefore;
+use Modules\WorkHours\Obligations\OrgArrangement;
+use Modules\WorkHours\Obligations\OrgDeals;
 use Modules\WorkHours\Obligations\Period;
 use Modules\WorkHours\Obligations\PeriodCalendar;
 use Modules\WorkHours\Obligations\PeriodTooFarAhead;
@@ -27,7 +31,8 @@ use RuntimeException;
 
 /**
  * The old BMS's work categories, children's exemptions, work entries and billed half-years into work hours.
- * The categories become focus groups, teams, projects and tasks (CategoryPlacement, TaskPaths); an occupant
+ * The categories become focus groups, teams, projects and tasks (CategoryPlacement, TaskPaths), and the
+ * descriptions of entries filed above task level become finished tasks (FinishedTasks); an occupant
  * who did no work hours gets an exemption for the stay; each entry is saved as it was, counting in the period
  * that holds its date; and each new period the closed old periods cover is marked billed with its figures as
  * the engine works them out, as the "Mark billed" button does. Runs after the register's importer.
@@ -46,6 +51,9 @@ class WorkHoursImporter implements OldBmsImporter
 
     private const DECISION = 'Old BMS';
 
+    /** The decision behind an imported organisation's work hours deal (#449). */
+    private const DEAL_DECISION = 'Owner\'s ruling, 1 January 2027 (#449)';
+
     private const NOTE_LENGTH = 255;
 
     /** What wh_entries.hours (DECIMAL(5,2)) holds. */
@@ -56,6 +64,7 @@ class WorkHoursImporter implements OldBmsImporter
         private readonly PeriodCalendar $calendar,
         private readonly PolicySettings $settings,
         private readonly BilledPeriods $billed,
+        private readonly OrgDeals $deals,
     ) {}
 
     public function check(OldBmsData $data, ImportReport $report): void
@@ -91,18 +100,26 @@ class WorkHoursImporter implements OldBmsImporter
     {
         $placement = $this->placement($data);
         $paths = new TaskPaths($this->groups, $run->by);
-        // Every category gets its place, whether or not an entry is filed under it; then each task an entry needs.
+        // Every category gets its place, whether or not an entry is filed under it; then each project an entry needs.
         // Each group, project and task is saved in its own short transaction, before the entries' batches.
         foreach ($data->rows('work_categories') as $row) {
             $paths->ensure($placement->nodeFor((int) $row['id']));
         }
         $entries = array_values(array_filter($data->rows('work_entries'), fn (array $row): bool => $this->counts($row)));
         foreach ($entries as $row) {
-            $paths->ensure($placement->taskFor($this->category($row)));
+            $paths->ensure($placement->placeFor($this->category($row)));
         }
+        $finished = new FinishedTasks($run->by);
+        $run->inBatches($entries, function (array $row) use ($run, $paths, $placement, $finished) {
+            $place = $paths->ensure($placement->placeFor($this->category($row)));
+            if ($place instanceof Project) {
+                $finished->make($place, $row['description'], $this->contact($run, $row['user_id']));
+            }
+        });
         foreach ($paths->counts() as $what => $count) {
             $report->made($what, $count);
         }
+        $report->made('tasks', $finished->count());
 
         $exempt = array_values(array_filter($data->rows('occupants'), fn (array $row): bool => trim((string) $row['does_workhours']) === '0'));
         $run->inBatches($exempt, function (array $row) use ($report, $run) {
@@ -118,11 +135,12 @@ class WorkHoursImporter implements OldBmsImporter
             $report->made('exemptions', 1);
         });
 
-        $run->inBatches($entries, function (array $row) use ($report, $run, $paths, $placement) {
+        $run->inBatches($entries, function (array $row) use ($report, $run, $paths, $placement, $finished) {
             $worker = $this->contact($run, $row['user_id']);
             $credit = trim((string) $row['attributed_user_id']) === '' ? $worker : $this->contact($run, $row['attributed_user_id']);
             $creator = trim((string) $row['creator_id']) === '' ? null : $run->find('user', (int) $row['creator_id']);
-            $task = $paths->ensure($placement->taskFor($this->category($row)));
+            $place = $paths->ensure($placement->placeFor($this->category($row)));
+            $task = $place instanceof Project ? $finished->find($place, $row['description']) : $place;
             if (! $task instanceof Task) {
                 throw new RuntimeException("Entry {$row['id']} found no task.");
             }
@@ -141,10 +159,43 @@ class WorkHoursImporter implements OldBmsImporter
             $report->made('work entries', 1);
         });
 
+        // Before the marks: the deal changes the figures they store, and may not start in a billed period.
+        $old = $this->oldPeriods($data, new ImportReport);
+        $this->recordDeals($data, $report, $run, $old);
+
         // After every entry is in: each mark stores the figures as they are now, in its own transaction.
-        foreach ($this->toMark($this->oldPeriods($data, new ImportReport), new ImportReport) as $period) {
+        foreach ($this->toMark($old, new ImportReport) as $period) {
             $this->billed->markWithLiveFigures($run->by, $period);
             $report->made('periods marked billed', 1);
+        }
+    }
+
+    /**
+     * The organisation that owns the lots with households marked is_chl shares its households' hours, and has since the
+     * old BMS began; another organisation has no such deal (#451). Its deal starts with the new period that holds the earliest old one (#449).
+     *
+     * @param  array<string, array{start:string,end:string,closed:bool,monthly:?string}>  $old
+     */
+    private function recordDeals(OldBmsData $data, ImportReport $report, ImportRun $run, array $old): void
+    {
+        if ($old === []) {
+            return;
+        }
+        $marked = [];
+        foreach ($data->rows('households') as $row) {
+            $marked[(string) $row['lot_id']] = $row['is_chl'] === '1' || ($marked[(string) $row['lot_id']] ?? false);
+        }
+        $organisations = [];
+        foreach ($data->rows('lot_owners') as $row) {
+            $contact = $run->find('user', (int) $row['user_id']);
+            if (($marked[(string) $row['lot_id']] ?? false) && $contact instanceof Contact && $contact->isOrganisation()) {
+                $organisations[$contact->id] = $contact;
+            }
+        }
+        $from = $this->calendar->containing(min(array_column($old, 'start')))->start;
+        foreach ($organisations as $organisation) {
+            $this->deals->add($run->by, $organisation, $from, OrgArrangement::Deal, self::DEAL_DECISION, null);
+            $report->made('work hours deals', 1);
         }
     }
 
@@ -259,6 +310,8 @@ class WorkHoursImporter implements OldBmsImporter
         $earliest = null;
         $misfiled = 0;
         $cut = 0;
+        $cutNames = 0;
+        $placement = $this->placement($data);
         $leftOut = 0;
         $noDate = 0;
         /** @var array<string, string|null> $periodOf the error of each day looked up, null when it has a period */
@@ -334,6 +387,9 @@ class WorkHoursImporter implements OldBmsImporter
             if (mb_strlen(trim((string) $row['description'])) > self::NOTE_LENGTH) {
                 $cut++;
             }
+            if (FinishedTasks::isCut($row['description']) && ! $this->onTask($placement, $row)) {
+                $cutNames++;
+            }
         }
 
         if ($before > 0) {
@@ -348,6 +404,10 @@ class WorkHoursImporter implements OldBmsImporter
         if ($cut > 0) {
             $report->warning($cut.' '.($cut === 1 ? 'note' : 'notes').' in work_entries.csv '.($cut === 1 ? 'is' : 'are')
                 .' longer than '.self::NOTE_LENGTH.' characters and '.($cut === 1 ? 'is' : 'are').' cut.');
+        }
+        if ($cutNames > 0) {
+            $report->warning($cutNames.' '.($cutNames === 1 ? 'description' : 'descriptions').' in work_entries.csv '.($cutNames === 1 ? 'is' : 'are')
+                .' longer than the '.FinishedTasks::NAME_LENGTH.' characters of a task name: the name is cut, and the note keeps the rest.');
         }
         if ($noDate > 0) {
             $report->warning($this->entries($noDate).' in work_entries.csv '.($noDate === 1 ? 'has' : 'have')
@@ -464,6 +524,20 @@ class WorkHoursImporter implements OldBmsImporter
             'parent_id' => trim((string) $row['parent_id']) === '' ? null : (int) $row['parent_id'],
             'title' => (string) $row['title'],
         ], $data->rows('work_categories')));
+    }
+
+    /**
+     * Whether the entry is filed on a category that is a task; false for one that cannot be placed, a problem of its own.
+     *
+     * @param  array<string, ?string>  $row
+     */
+    private function onTask(CategoryPlacement $placement, array $row): bool
+    {
+        try {
+            return $placement->placeFor($this->category($row))->task !== null;
+        } catch (InvalidArgumentException) {
+            return false;
+        }
     }
 
     /** @param  array<string, ?string>  $row */

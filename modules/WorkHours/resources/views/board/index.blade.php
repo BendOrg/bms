@@ -56,7 +56,7 @@
                             @hours($job->claimEntry?->hours) hours @if ($job->est_hours !== null)(estimated @hours($job->est_hours))@endif @if ($job->overEstimate()) <x-badge kind="warn">Over estimate</x-badge> <span class="text-muted">(more hours claimed than estimated)</span>@endif,
                             finished @date($job->claimEntry?->work_date)
                             @if ($job->claimEntry?->note !== null)<span class="block">{{ $job->claimEntry->note }}</span>@endif
-                            @if ($job->claim_photo_path !== null)<a class="block" href="{{ route('wh.files.show', ['kind' => 'board-photo', 'id' => $job->id], false) }}">Photo</a>@endif
+                            @if ($job->claim_photo_path !== null)<x-photo class="mt-1" id="job-photo-{{ $job->id }}" :src="route('wh.files.show', ['kind' => 'board-photo', 'id' => $job->id], false)" alt="Photo of {{ $job->task->name }}" :viewable="! str_ends_with(strtolower($job->claim_photo_path), '.heic')" />@endif
                         </td>
                         <td>
                             <div class="flex flex-col gap-2">

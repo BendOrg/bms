@@ -1,5 +1,5 @@
 {{-- One task. $row is 'task' (in its project's list) or 'review' (in "Not yet approved"); htmx swaps the row in place.
-     The list passes $canManage, worked out once per group; TaskRowComposer works out $manage, $own and $state. --}}
+     The list passes $canManage, worked out once per group; TaskRowComposer works out $manage, $reopen, $own and $state. --}}
 <tr id="{{ $row }}-{{ $task->id }}">
     @if ($row === 'review')
         <td>{{ $group->label() }} › {{ $task->project->name }}</td>
@@ -25,7 +25,7 @@
             <span class="block text-muted">Added by {{ $task->addedBy?->name ?? 'someone' }}, @date($task->created_at)</span>
         @endif
     </td>
-    @if ($manage || $row === 'review')
+    @if ($manage || $reopen || $row === 'review')
         <td>
             @if ($manage)
                 <div class="flex flex-wrap items-start gap-2">
@@ -53,15 +53,30 @@
                             </form>
                         </x-dialog>
                     @endif
-                    <form method="POST" action="{{ route('wh.tasks.close', $task->id, false) }}" hx-post="{{ route('wh.tasks.close', $task->id, false) }}" hx-target="closest tr" hx-swap="outerHTML" hx-disabled-elt="find button">
-                        @csrf
-                        <input type="hidden" name="row" value="{{ $row }}">
-                        <x-button variant="secondary" size="sm">Close</x-button>
-                    </form>
+                    {{-- Closing takes the task off every list, so a pop-up says so first (#452). --}}
+                    <x-dialog id="close-{{ $row }}-{{ $task->id }}" title="Close “{{ $task->name }}”?" trigger="Close" button>
+                        <form method="POST" action="{{ route('wh.tasks.close', $task->id, false) }}" class="flex flex-col gap-3" hx-post="{{ route('wh.tasks.close', $task->id, false) }}" hx-target="closest tr" hx-swap="outerHTML" hx-disabled-elt="find button">
+                            @csrf
+                            <input type="hidden" name="row" value="{{ $row }}">
+                            <input type="hidden" name="dialog" value="close-{{ $row }}-{{ $task->id }}">
+                            <p>Close a task when the work is done. Nobody can record hours on it after that. The hours on it still count, and you can reopen it under “Closed tasks and projects”.</p>
+                            <x-form-actions>
+                                <x-button size="sm">Close the task</x-button>
+                                <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                            </x-form-actions>
+                        </form>
+                    </x-dialog>
                 </div>
                 @if ($own && $task->approved_at === null)
                     <x-help class="mt-1">You added this task, so another member of the group approves it.</x-help>
                 @endif
+            @endif
+            @if ($reopen)
+                <form method="POST" action="{{ route('wh.tasks.reopen', $task->id, false) }}" hx-post="{{ route('wh.tasks.reopen', $task->id, false) }}" hx-target="closest tr" hx-swap="outerHTML" hx-disabled-elt="find button">
+                    @csrf
+                    <input type="hidden" name="row" value="{{ $row }}">
+                    <x-button variant="secondary" size="sm">Reopen</x-button>
+                </form>
             @endif
             @if (! empty($error))<p role="alert" tabindex="-1" class="mt-1 text-sm text-danger">{{ $error }}</p>@endif
         </td>

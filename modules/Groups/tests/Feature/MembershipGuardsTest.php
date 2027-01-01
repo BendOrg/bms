@@ -14,7 +14,7 @@ use Tests\Support\GroupsFixture;
 // Ending a role holder's membership ends their roles with it, so only someone who may end roles does it,
 // whichever page asks (#367). The contact page's ticks leave the committee alone and answer a waiting request.
 
-const MG_HOLDS_A_ROLE = 'They hold a role in this group. Someone who manages roles must end it first.';
+const MG_HOLDS_A_ROLE = 'They have a role in this group. An officer has to end that role first.';
 
 /** The validation message the call stops with, by field. */
 function mgRefusal(Closure $call): array

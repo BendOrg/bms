@@ -30,7 +30,7 @@ class TaskListController extends Controller
         $groups = $this->groups->currentInTreeOrder();
         $managed = $groups->filter(fn (Group $group) => Gate::forUser($user)->allows('manage-group-tasks', $group))->values();
 
-        $projects = ProjectLists::open($groups);
+        $projects = ProjectLists::open($groups, withJobs: true);
 
         // One box per head (the committee or a focus group), in tree order, with a fold inside for each of its
         // groups that has an open project: its own projects first, then its teams (#417). Only groups with an open
@@ -39,7 +39,7 @@ class TaskListController extends Controller
         foreach ($groups->filter(fn (Group $group) => $projects->has($group->id)) as $group) {
             $head = $group->kind === 'team' && $group->parent !== null ? $group->parent : $group;
             $groupProjects = $projects->get($group->id);
-            $taskCount = $groupProjects->sum(fn ($project) => $project->tasks->count());
+            $taskCount = $groupProjects->sum(fn (Project $project): int => $project->openCount());
             $heads[$head->id] ??= ['head' => $head, 'projectCount' => 0, 'taskCount' => 0, 'groups' => []];
             $heads[$head->id]['projectCount'] += $groupProjects->count();
             $heads[$head->id]['taskCount'] += $taskCount;
@@ -98,7 +98,18 @@ class TaskListController extends Controller
 
     public function close(Request $request, Task $task, ReviewTask $review): View|RedirectResponse
     {
-        return $this->step($request, $task, fn () => $review->close($request->user(), $task), 'The task is closed.');
+        return $this->step($request, $task, fn () => $review->close($request->user(), $task), 'The task is closed. Its hours still count, and "Closed tasks and projects" can reopen it.');
+    }
+
+    public function reopen(Request $request, Task $task, ReviewTask $review): View|RedirectResponse
+    {
+        if ($request->input('back') === 'closed') {
+            $review->reopen($request->user(), $task);
+
+            return redirect()->to(GroupPages::closedWork($request))->with('status', "The task \"{$task->name}\" is open again, in {$task->project->group->label()} › {$task->project->name}.");
+        }
+
+        return $this->step($request, $task, fn () => $review->reopen($request->user(), $task), 'The task is open again.');
     }
 
     /**

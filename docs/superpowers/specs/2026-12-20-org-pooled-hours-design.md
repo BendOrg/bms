@@ -16,7 +16,7 @@ Goals:
 
 Non-goals:
 
-- The deal changes nothing under the other three values of `wh.org_billing`. Under `all_hours` the organisation pays for every hour owed whatever was worked; under `none` nothing is billed; under `residents` each resident pays for their own hours, and pooling there would let a stranger's spare hours in another house cover a resident's own bill. We ruled that out (owner's ruling, 20 December 2026: shortfall only).
+- The deal changes nothing under the other three values of `wh.org_billing`. Under `all_hours` the organisation pays for every hour owed whatever was worked (since 1 January 2027 the deal does change what is passed on then, see "When the organisation pays for all hours", #448); under `none` nothing is billed; under `residents` each resident pays for their own hours, and pooling there would let a stranger's spare hours in another house cover a resident's own bill. We ruled that out (owner's ruling, 20 December 2026: shortfall only).
 - A person's own figures ("My hours", "My household hours") do not change. The deal is between Bend and the organisation, about what the organisation pays.
 - Lots that are not owned by an organisation are not touched.
 
@@ -68,11 +68,29 @@ Each pooled lot gets a note, written by `ObligationWords` like the others, sayin
 
 Nothing else in the bill changes: one line per lot, the payer stamped as today. Bill lines keep the lot number in a 20-character column (`wh_period_bill_lines.lot_no`), which a list of pooled lots would soon outgrow, and the MYOB export goes lot by lot.
 
+### When the organisation pays for all hours
+
+Ruled by the owner on 1 January 2027 (#448). Under `wh.org_billing = all_hours` the organisation pays `wh.hours_per_period` for every household, worked or not, and Bend passes on the value of the hours worked. With the deal, the hours a household did over its own count for the organisation's other households that fell short. We fill them up in the order of the lot numbers, and within a lot by household, until the spare hours are used up. So the pass-on of all the lots is the value of the hours worked, up to what the organisation pays for.
+
+For example, with 24 hours a household at $25, lot 3's households did 1 and 24 hours and lot 4's did 99 and 1. The organisation pays $1,200 for each lot. The 75 hours over fill up lot 3 (23 hours), then lot 4's other household (23 hours), so $1,200 is passed on for each lot.
+
+What the organisation pays does not change, and nobody on its lots is short. Under another value of `wh.org_passon` nothing changes. Each lot's note says how many hours are its households' own and how many came from other households.
+
+### The three arrangements
+
+Ruled by the owner on 1 January 2027 (#451). Not every organisation has the deal: BENCH owns one lot, and is billed like any landlord. So a row on the contact page now records one of three arrangements, from its date on:
+
+1. Missing hours only, which is also what holds when nothing is recorded. The organisation pays for the hours its residents did not work, and nothing is passed on. Days on which nobody lives on its lot still fall on nobody, as for every organisation.
+2. The deal. The organisation pays as `wh.org_billing` says, and its households' spare hours help each other, as described above.
+3. Exempt. The organisation gets no bill for work hours, and nothing is passed on.
+
+Under `all_hours` an organisation without the deal is therefore billed for missing hours. Under `shortfall`, `residents` and `none` it is billed as the policy says, as before. An exemption holds under every value. The row keeps `pools` for the deal and has `exempt` beside it; `OrgArrangement` gives the one meaning of the two.
+
 ## Where you set it
 
 The register's contact page offers a new page slot, `register.contact`, after its Details section, handing over the `Contact` (a Core model, which every module may use); Work hours fills it for an organisation. Adding the `@pageSlot` line is the only change in Register; Work hours owns everything in it (rule 17) (builder's call).
 
-The section, "Work hours deal", shows the organisation's rows, newest first, and says in one line whether it pools today. "Add a change" is a button at the top of the section that opens a pop-up with the date, yes or no, the decision and a note (`<x-dialog ... button>`, as `CLAUDE.md` requires for a form that adds to a section). Each row has a Withdraw button, last in its row, opening its own pop-up for the reason.
+The section, "Work hours deal", shows the organisation's rows, newest first, and says in one line what it pays today. "Add a change" is a button at the top of the section that opens a pop-up with the date, what the organisation pays from then (#451), the decision and a note (`<x-dialog ... button>`, as `CLAUDE.md` requires for a form that adds to a section). Each row has a Withdraw button, last in its row, opening its own pop-up for the reason.
 
 A new ability, `manage-wh-org-deals`, adds and withdraws rows; nobody else sees the buttons. Seeing the section takes `view-wh-periods`, the ability that already shows the overview where the deal's effect appears. Both live in `WorkHoursAbilities`; the code names no access group (rule 8). The starter groups that may mark periods billed (`bill-wh-periods`: Finance Team and Bookkeepers) get `manage-wh-org-deals` too, in `WorkHoursServiceProvider`'s starter list, since the deal decides what is billed; it requires `view-wh-periods`. The Auditors read and never change, so they get `view-wh-periods` only. Production is not set up yet, so the starter list is enough and no data migration grants it (builder's call).
 

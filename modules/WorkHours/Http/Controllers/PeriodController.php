@@ -13,6 +13,7 @@ use Modules\Core\Models\PolicyVersion;
 use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Values\Hours;
 use Modules\Core\Values\Money;
+use Modules\Register\Api\RegisterReader;
 use Modules\WorkHours\Entries\DoubleCheck;
 use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Task;
@@ -42,24 +43,26 @@ class PeriodController extends Controller
     public function go(Request $request, PeriodCalendar $calendar): RedirectResponse
     {
         $pages = ['overview' => 'wh.periods.show', 'summary' => 'wh.periods.summary', 'tasks' => 'wh.periods.tasks', 'task' => 'wh.periods.task',
-            'unapproved' => 'wh.periods.unapproved', 'shortfall' => 'wh.periods.shortfall', 'doubles' => 'wh.periods.doubles'];
+            'unapproved' => 'wh.periods.unapproved', 'shortfall' => 'wh.periods.shortfall', 'doubles' => 'wh.periods.doubles',
+            'households' => 'wh.periods.households', 'household' => 'wh.periods.household', 'person' => 'wh.periods.person'];
         $to = $request->query('to');
         $chosen = $request->query('period');
         if (! is_string($to) || ! isset($pages[$to]) || ! is_string($chosen)) {
             abort(404);
         }
         $start = $calendar->fromKey($chosen)->key();
-        if ($to !== 'task') {
+        if (! in_array($to, ['task', 'household', 'person'], true)) {
             return redirect()->route($pages[$to], $start);
         }
-        // One task's entries: the task stays, the period changes. The page itself checks the ability and that the task exists.
-        $task = $request->query('task');
-        abort_unless(is_string($task) && ctype_digit($task), 404);
+        // A page about one task, household or person: that stays, the period changes. The page itself checks the
+        // ability and that what it is about exists.
+        $about = $request->query($to);
+        abort_unless(is_string($about) && ctype_digit($about), 404);
 
-        return redirect()->route($pages[$to], [$start, (int) $task]);
+        return redirect()->route($pages[$to], [$start, (int) $about]);
     }
 
-    public function overview(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, DoubleCheck $doubles, BilledPeriods $billed): View
+    public function overview(string $start, PeriodCalendar $calendar, PeriodFactsReader $reader, PolicySettings $settings, DoubleCheck $doubles, BilledPeriods $billed, RegisterReader $register): View
     {
         Gate::authorize('view-wh-periods');
         // The period's entries, read once for the facts, the doubles and the unapproved hours (#208).
@@ -75,6 +78,7 @@ class PeriodController extends Controller
                 : $settings->versionInForce(PeriodMinter::POLICY, $period->start),
             'billingOn' => $rules->billingOn,
             'overview' => $overview,
+            'householdLabels' => $register->householdLabels($overview->householdsToName()),
             'totals' => $overview->totals(),
             'billed' => $billed->figures($period, fn (): array => $calculator->shortfall($overview)),
             'doublesWaiting' => count($doubles->waiting($period, $entries)),
@@ -140,7 +144,8 @@ class PeriodController extends Controller
                 ->with(['worker', 'creditTo', 'paperSheet'])
                 ->orderBy('work_date')
                 ->orderBy('id')
-                ->get(),
+                ->get()
+                ->each(fn (Entry $entry) => $entry->setRelation('task', $task)),
         ]);
     }
 

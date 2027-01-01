@@ -23,6 +23,7 @@ final readonly class PeriodFacts
      * @param  array<int, float>  $hoursDone  counted hours credited per person id in the period
      * @param  array<int, CarbonImmutable>  $pooling  organisation contact id => the day its deal took effect, for the
      *                                                organisations whose lots pool their hours in the period (#408)
+     * @param  array<int, CarbonImmutable>  $exempt  organisation contact id => the day from which it pays nothing for work hours (#451)
      */
     public function __construct(
         public Period $period,
@@ -33,5 +34,6 @@ final readonly class PeriodFacts
         public array $exemptions,
         public array $hoursDone,
         public array $pooling = [],
+        public array $exempt = [],
     ) {}
 }

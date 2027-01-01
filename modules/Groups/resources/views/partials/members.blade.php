@@ -1,5 +1,5 @@
 {{-- A group's current members, for those who may see them, with ending or withdrawing a membership and adding a person for those who manage them (#368). --}}
-@props(['group', 'memberships', 'held', 'canManageMembers' => false, 'canManageRoles' => false, 'people', 'requests' => collect()])
+@props(['group', 'memberships', 'held', 'canManageMembers' => false, 'canManageRoles' => false, 'people', 'requests' => collect(), 'viewerId' => null, 'acceptsOwn' => false])
 @if ($canManageMembers && $requests->isNotEmpty())
     <x-section-heading id="requests-heading">Asking to join</x-section-heading>
     <x-table class="mb-3" labelledby="requests-heading">
@@ -10,6 +10,9 @@
                     <td>{{ $request->contact->name }}</td>
                     <td>{{ $request->created_at->format('j M Y') }}</td>
                     <td>
+                        @if ($request->contact_id === $viewerId && ! $acceptsOwn)
+                            <span class="text-muted">Someone else answers your own request. You can cancel it on My details.</span>
+                        @else
                         <x-form-row tight>
                             <x-dialog id="accept-request-{{ $request->id }}" title="Accept {{ $request->contact->name }}'s request" trigger="Accept" button>
                                 <form method="POST" action="{{ route('groups.requests.accept', $request->id, false) }}" class="flex flex-col gap-3">
@@ -22,6 +25,7 @@
                                     </x-form-actions>
                                 </form>
                             </x-dialog>
+                            @unless ($request->contact_id === $viewerId)
                             <x-dialog id="refuse-request-{{ $request->id }}" title="Refuse {{ $request->contact->name }}'s request" trigger="Refuse" button>
                                 <form method="POST" action="{{ route('groups.requests.refuse', $request->id, false) }}" class="flex flex-col gap-3">
                                     @csrf
@@ -33,7 +37,9 @@
                                     </x-form-actions>
                                 </form>
                             </x-dialog>
+                            @endunless
                         </x-form-row>
+                        @endif
                     </td>
                 </tr>
             @endforeach
@@ -124,7 +130,7 @@
                                     </form>
                                 </x-dialog>
                             @else
-                                <span class="text-muted">Holds a role: end it first.</span>
+                                <span class="text-muted">Has a role: an officer ends it first.</span>
                             @endif
                         @endif
                         {{-- Withdraw is always the last button (#385): the role's for a convenor, else the membership's. --}}

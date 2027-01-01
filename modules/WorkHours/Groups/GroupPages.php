@@ -10,7 +10,7 @@ use Modules\Groups\Models\Group;
 use Modules\WorkHours\Tasks\ProjectLists;
 use Modules\WorkHours\WorkHoursServiceProvider;
 
-/** Work hours' part of a group's page: its open projects and their tasks (#417). */
+/** Work hours' part of a group's page: its open projects with their tasks (#417) and jobs (#445). */
 final class GroupPages
 {
     public static function register(PageSlots $slots): void
@@ -26,7 +26,7 @@ final class GroupPages
 
             return [
                 'group' => $group,
-                'projects' => ProjectLists::open(collect([$group]))->get($group->id, collect()),
+                'projects' => ProjectLists::open(collect([$group]), withJobs: true)->get($group->id, collect()),
                 'managesGroup' => Gate::allows('manage-group-tasks', $group),
                 'canAdd' => $user !== null && $user->withdrawn_at === null && Gate::allows('add-task'),
             ];
@@ -42,5 +42,14 @@ final class GroupPages
         return $request->input('back') === 'group'
             ? route('groups.show', $groupId, false).'#'.$groupAnchor
             : route('wh.tasks.index', [], false).'#'.$listAnchor;
+    }
+
+    /** Back to "Closed tasks and projects" after reopening something there, with the group and words it was filtered by (#452). */
+    public static function closedWork(Request $request): string
+    {
+        return route('wh.tasks.closed', array_filter([
+            'group' => $request->integer('group'),
+            'q' => $request->string('q')->toString(),
+        ]), false);
     }
 }

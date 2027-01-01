@@ -22,6 +22,8 @@ final readonly class Note
         /** The decision behind an exemption, a lot number, or where money is passed on to. */
         public ?string $ref = null,
         public ?OrgBilling $orgBilling = null,
+        /** Why an organisation's lot is not billed as the policy says; null when it is (#451). */
+        public ?OrgArrangement $arrangement = null,
         /** Days lived in, one per household someone lived in, most first (#202). */
         public array $householdDays = [],
         public ?Hours $hours = null,
@@ -71,6 +73,11 @@ final readonly class Note
         return new self(NoteKind::OwedOnAnotherLot);
     }
 
+    public static function livesOnSeveralLots(): self
+    {
+        return new self(NoteKind::LivesOnSeveralLots);
+    }
+
     /** The vacant-lot owner's line; $vacantDays equal to the period's days means without residents all period. */
     public static function vacantLotOwner(int $vacantDays, int $periodDays): self
     {
@@ -87,9 +94,10 @@ final readonly class Note
             : new self(NoteKind::OwnsLotWithNoResidents, ref: $lotNo);
     }
 
-    public static function organisationBilling(OrgBilling $orgBilling): self
+    /** @param  ?OrgArrangement  $arrangement  the organisation's own arrangement, when it decides instead of the policy (#451) */
+    public static function organisationBilling(OrgBilling $orgBilling, ?OrgArrangement $arrangement = null): self
     {
-        return new self(NoteKind::OrganisationBilling, orgBilling: $orgBilling);
+        return new self(NoteKind::OrganisationBilling, orgBilling: $orgBilling, arrangement: $arrangement);
     }
 
     /**
@@ -112,6 +120,15 @@ final readonly class Note
     public static function organisationPooled(CarbonImmutable $since, array $lotNos, Hours $owed, Hours $done, Hours $short, Hours $carried): self
     {
         return new self(NoteKind::OrganisationPooled, hours: $carried, totalHours: $short, since: $since, lotNos: $lotNos, owed: $owed, done: $done);
+    }
+
+    /**
+     * An organisation's lot that shares worked hours under its deal from $since (#448): $own of its households'
+     * hours count there and $filled came from other households, of the $paid the organisation pays for.
+     */
+    public static function organisationSharedWork(CarbonImmutable $since, Hours $own, Hours $filled, Hours $paid): self
+    {
+        return new self(NoteKind::OrganisationSharedWork, hours: $own, totalHours: $filled, since: $since, owed: $paid, done: $own->plus($filled));
     }
 
     public static function passOn(Money $amount, string $to): self

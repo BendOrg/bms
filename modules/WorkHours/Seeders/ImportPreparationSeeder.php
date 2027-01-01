@@ -9,10 +9,13 @@ use Modules\Core\Access\LoginKind;
 use Modules\Core\Access\StarterGroups;
 use Modules\Core\Import\ImportReport;
 use Modules\Core\Import\OldBmsData;
+use Modules\Core\Pages\Format;
 use Modules\Core\Policies\PolicyRegistry;
 use Modules\Core\Seeders\CoreSeeder;
 use Modules\Core\Seeders\PolicySeeding;
 use Modules\Core\Seeders\SeedGuard;
+use Modules\Core\Values\Money;
+use Modules\WorkHours\Obligations\Period;
 use RuntimeException;
 use Throwable;
 
@@ -20,16 +23,18 @@ use Throwable;
  * For a local trial run of the old-BMS import, and for a review on staging with the real data (#430): leaves only what the import needs. The admin (the only
  * contact, a system admin, named in IMPORT_ADMIN_*), the residents access group (on staging every starter group), and version 1 of every
  * settings policy, in effect from the first day of the earliest old work period, with Bend's own rules where
- * the made-up values differ (BEND_RULES). It lives in Work hours because it names Work hours settings; Core
+ * the made-up values differ (BEND_RULES). The Work Contributions Policy gets a later version where the old BMS's
+ * rate per hour changed. It lives in Work hours because it names Work hours settings; Core
  * may not.
  */
 class ImportPreparationSeeder extends Seeder
 {
     /**
      * Bend's rules, where the made-up values of PolicySeeding differ: extra hours never carry over to another
-     * period, and one adult's extra hours cover another's shortfall in the same household.
+     * period, one adult's extra hours cover another's shortfall in the same household, and an organisation pays
+     * for every household's hours, the worked ones being passed on, as it has since the old BMS began (#448, #449).
      */
-    private const BEND_RULES = ['wh.carry_over' => 'none', 'wh.household_offset' => 'yes'];
+    private const BEND_RULES = ['wh.carry_over' => 'none', 'wh.household_offset' => 'yes', 'wh.org_billing' => 'all_hours', 'wh.org_passon' => 'worked'];
 
     // The registry comes through the constructor, so run() takes no argument, as every seeder's does
     // (SeederGuardTest calls run() on each one; db:seed builds the seeder through the container).
@@ -59,8 +64,61 @@ class ImportPreparationSeeder extends Seeder
                     $values[$key] = $value;
                 }
             }
-            PolicySeeding::acceptOnce($policyKey, $values, $from);
+            if (! array_key_exists('wh.rate_per_hour', $values)) {
+                PolicySeeding::acceptOnce($policyKey, $values, $from);
+
+                continue;
+            }
+            foreach ($this->workContributions($values, $from) as $day => $version) {
+                $day === $from ? PolicySeeding::acceptOnce($policyKey, $version, $day) : PolicySeeding::acceptNext($policyKey, $version, $day);
+            }
         }
+    }
+
+    /**
+     * The versions of the Work Contributions Policy: a new one from each period in which the old BMS's rate per hour
+     * changed (#449). Worked out from the files and the period settings, not through PeriodCalendar: asking that
+     * stores the period, with the version then in force.
+     *
+     * @param  array<string, string>  $values
+     * @return array<string, array<string, string>> the values by the day they take effect, the first on $from
+     */
+    private function workContributions(array $values, string $from): array
+    {
+        $old = [];
+        foreach ((new OldBmsData(storage_path('app/private/import')))->rows('work_periods') as $row) {
+            $start = substr(trim((string) ($row['d_start'] ?? '')), 0, 10);
+            $end = substr(trim((string) ($row['d_end'] ?? '')), 0, 10);
+            $rate = self::rate($row['sapphs_per_hour'] ?? null);
+            if ($start !== '' && $end !== '' && $rate !== null) {
+                $old[] = ['start' => $start, 'end' => $end, 'rate' => $rate];
+            }
+        }
+
+        $starts = array_map(intval(...), explode(',', $values['wh.period_starts']));
+        $versions = [];
+        $day = $from;
+        do {
+            foreach ($old as $o) {
+                if ($o['start'] <= $day && $o['end'] >= $day) {
+                    $values['wh.rate_per_hour'] = $o['rate'];
+                }
+            }
+            if ($versions === [] || $versions[array_key_last($versions)] !== $values) {
+                $versions[$day] = $values;
+            }
+            $day = Period::containing(CarbonImmutable::parse($day), (int) $values['wh.period_months'], $starts)->end->addDay()->toDateString();
+        } while ($old !== [] && $day <= max(array_column($old, 'end')));
+
+        return $versions;
+    }
+
+    /** The old BMS's rate per hour, in Sapphs, which it also billed in dollars: "20.00" as "20". Null when it has none. */
+    private static function rate(?string $value): ?string
+    {
+        $value = trim((string) $value);
+
+        return is_numeric($value) && (float) $value > 0 ? Format::number(Money::fromFloat((float) $value)) : null;
     }
 
     private static function config(string $key, string $env): string

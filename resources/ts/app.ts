@@ -5,6 +5,7 @@ import './menu';
 import './picker';
 import './print';
 import './sections';
+import './shown-when';
 import './tables';
 import { tw } from './tw';
 

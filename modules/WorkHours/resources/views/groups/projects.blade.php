@@ -3,7 +3,7 @@
 <x-card class="mb-6 max-w-3xl" id="projects">
     <x-section-heading id="projects-heading">Projects</x-section-heading>
     @if ($managesGroup)
-        <div class="mb-3">
+        <div class="mb-3 flex flex-wrap gap-2">
             <x-dialog id="add-project" title="Add a project to {{ $group->name }}" trigger="Add a project" button>
                 <form method="POST" action="{{ route('wh.projects.store', [], false) }}" class="flex flex-col gap-3">
                     @csrf
@@ -17,6 +17,7 @@
                     </x-form-actions>
                 </form>
             </x-dialog>
+            <x-button variant="secondary" size="sm" :href="route('wh.tasks.closed', ['group' => $group->id], false)">Closed tasks and projects</x-button>
         </div>
     @endif
 
@@ -32,7 +33,7 @@
                                 <input type="hidden" name="dialog" value="add-task-{{ $project->id }}">
                                 <input type="hidden" name="back" value="group">
                                 <x-field name="name" label="Task" required maxlength="160" full :returned="old('dialog') === 'add-task-'.$project->id" />
-                                <x-field name="scope" label="Scope (optional)" maxlength="400" placeholder="For example: not the planted windbreak strip" full :returned="old('dialog') === 'add-task-'.$project->id" />
+                                <x-field name="scope" label="Scope (optional)" maxlength="400" full :returned="old('dialog') === 'add-task-'.$project->id" />
                                 <x-form-actions>
                                     <x-button size="sm">Add the task</x-button>
                                     <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
@@ -54,15 +55,23 @@
                                 </x-form-actions>
                             </form>
                         </x-dialog>
-                        <form method="POST" action="{{ route('wh.projects.complete', $project->id, false) }}">
-                            @csrf
-                            <input type="hidden" name="back" value="group">
-                            <x-button variant="secondary" size="sm">Complete the project</x-button>
-                        </form>
+                        {{-- Completing hides the project and its tasks everywhere, so a pop-up says so first (#452). --}}
+                        <x-dialog id="complete-project-{{ $project->id }}" title="Complete “{{ $project->name }}”?" trigger="Complete the project" button>
+                            <form method="POST" action="{{ route('wh.projects.complete', $project->id, false) }}" class="flex flex-col gap-3">
+                                @csrf
+                                <input type="hidden" name="dialog" value="complete-project-{{ $project->id }}">
+                                <input type="hidden" name="back" value="group">
+                                <p>Complete a project when all its work is done. It leaves the lists{{ $project->openCount() > 0 ? ', together with its '.trans_choice(':count open task|:count open tasks', $project->openCount()) : '' }}, and nobody can record hours on it after that. The hours on it still count, and you can reopen it under “Closed tasks and projects”.</p>
+                                <x-form-actions>
+                                    <x-button size="sm">Complete the project</x-button>
+                                    <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
+                                </x-form-actions>
+                            </form>
+                        </x-dialog>
                     @endif
                 </div>
             </div>
-            @if ($project->tasks->isEmpty())
+            @if ($project->openCount() === 0)
                 <x-empty>No open tasks.</x-empty>
             @else
                 <x-table labelledby="project-{{ $project->id }}-heading">
@@ -72,6 +81,9 @@
                     <tbody>
                         @foreach ($project->tasks as $task)
                             @include('workhours::tasks._row', ['task' => $task->setRelation('project', $project->setRelation('group', $group)), 'row' => 'task', 'error' => null, 'canManage' => $managesGroup])
+                        @endforeach
+                        @foreach ($project->boardTasks as $task)
+                            @include('workhours::tasks._job', ['task' => $task, 'manages' => $managesGroup])
                         @endforeach
                     </tbody>
                 </x-table>

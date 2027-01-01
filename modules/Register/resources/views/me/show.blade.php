@@ -151,7 +151,7 @@
         <x-card tone="amber">
             <div class="flex flex-col gap-3 text-sm">
                 @if ($removalRequest)
-                    <p>{{ $isSelf ? 'Your' : 'The' }} request is number {{ $removalRequest->id }}. @if ($removalRequest->status === 'waiting') It is confirmed; the rest is wiped when the bills are settled and the roll keeping period has passed. @else An officer will deal with it. @endif</p>
+                    <p>{{ $isSelf ? 'Your' : 'The' }} request is number {{ $removalRequest->id }}. @if ($removalRequest->status === 'waiting') It is confirmed. {{ $isSelf ? 'Your' : 'Their' }} name, email and addresses go once all bills are paid and Bend no longer has to keep them. @else An officer will deal with it. @endif</p>
                     @if ($mayWithdrawRemoval && in_array($removalRequest->status, ['asked', 'prepared'], true))
                         <div>
                             <x-dialog id="withdraw-removal-request" title="Withdraw the request" trigger="Withdraw the request" button>
@@ -168,7 +168,25 @@
                         </div>
                     @endif
                 @else
-                    <p>If you ask, two officers of Bend check that nothing stops it and carry it out. Your log-in, phones and notes go at once. Your name, email, address and address for service go when every bill is settled, and once Bend has no duty to keep your roll data. Bend must keep the roll data (who lived and owned here, and when) for some years after you leave the NA Roll. Bills come first: anything you owe is settled before your data goes. It cannot be undone.</p>
+                    @if ($isSelf)
+                        <p>You can ask Bend to remove the personal data it holds about you. Two officers check your request first. They can go ahead once you no longer live here and have handed over any role you hold, such as convenor of a group or the person who gets the bills.</p>
+                        <p>Your data then goes in two steps:</p>
+                        <ol class="list-decimal pl-5">
+                            <li><b>Straight away:</b> your log-in, your phone numbers, and any notes, photos or scans Bend holds about you.</li>
+                            <li><b>Later:</b> your name, email and addresses. Bend keeps these until all your bills are paid. If you owned or rented a home here, it also has to keep them for some years after you leave.</li>
+                        </ol>
+                        <p>The hours you worked still count, without your name. Bills already made out to you keep it.</p>
+                        <p>You can change your mind until the officers confirm the request. After that it cannot be undone.</p>
+                    @else
+                        <p>You can ask Bend to remove the personal data it holds about {{ $person->first_name }}. Two officers check the request first. They can go ahead once {{ $person->first_name }} no longer lives here and has handed over any role they hold, such as convenor of a group or the person who gets the bills.</p>
+                        <p>The data then goes in two steps:</p>
+                        <ol class="list-decimal pl-5">
+                            <li><b>Straight away:</b> their log-in, their phone numbers, and any notes, photos or scans Bend holds about them.</li>
+                            <li><b>Later:</b> their name, email and addresses. Bend keeps these until all their bills are paid. If they owned or rented a home here, it also has to keep them for some years after they leave.</li>
+                        </ol>
+                        <p>The hours they worked still count, without their name. Bills already made out to them keep it.</p>
+                        <p>The request can be withdrawn until the officers confirm it. After that it cannot be undone.</p>
+                    @endif
                     <div>
                         <x-dialog id="ask-removal" title="Ask Bend to remove {{ $isSelf ? 'my' : 'their' }} data" trigger="Ask for removal" button>
                             <form method="POST" action="{{ $isSelf ? route('core.removals.ask-self', [], false) : route('core.removals.ask-for', $person->id, false) }}" class="flex flex-col gap-3">

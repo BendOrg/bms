@@ -28,9 +28,8 @@ class JoinAnswered extends Mailable
     {
         return new Content(markdown: 'groups::mail.join-answered', with: [
             'name' => $this->recipientName(),
-            'group' => $this->group->label(),
-            'accepted' => $this->accepted,
-            'note' => $this->note,
+            // `accepted` and `note` reach the view as public properties, which win over a name given here (#452).
+            'groupName' => $this->group->label(),
             'who' => $this->onBehalfOf ?? 'You',
             'url' => url(route('groups.show', $this->group->id, false)),
         ]);

@@ -16,6 +16,7 @@ use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\PolicySignature;
 use Modules\Register\Occupancy\Agencies;
 use Modules\Register\Occupancy\OwnerTenancies;
+use Modules\Register\Occupancy\StaysToSettle;
 use Modules\Register\Signatures\PolicySignatures;
 
 /**
@@ -24,7 +25,7 @@ use Modules\Register\Signatures\PolicySignatures;
  */
 class LotPage
 {
-    public function __construct(private readonly OwnerTenancies $tenancies, private readonly Agencies $agencies) {}
+    public function __construct(private readonly OwnerTenancies $tenancies, private readonly Agencies $agencies, private readonly StaysToSettle $stays) {}
 
     /** @return array<string, mixed> the view's variables */
     public function data(Lot $lot, Contact $user): array
@@ -116,6 +117,8 @@ class LotPage
             'ownerControls' => $ownerControls,
             'ownerActsOn' => $ownerActsOn,
             'ownerWithdrawable' => $ownerWithdrawable,
+            // Stays people recorded for themselves that this owner may confirm, an owner who is an officer too (#452).
+            'ownerConfirms' => $mayManage ? $this->stays->toConfirmBy($user)->pluck('id')->all() : [],
             'seesAgents' => $mayManage || $history,
             'owners' => $owners,
             'households' => $households,

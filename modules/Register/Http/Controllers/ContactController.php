@@ -15,6 +15,7 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Modules\Core\Access\LoginKind;
 use Modules\Core\Logins\ChangeLoginEmail;
+use Modules\Core\Logins\EndLogin;
 use Modules\Core\Logins\LastSystemAdmin;
 use Modules\Core\Logins\LoginEmailChange;
 use Modules\Core\Models\AccessGroup;
@@ -175,6 +176,8 @@ class ContactController extends Controller
         return view('register::contacts.edit', [
             'contact' => $contact,
             'emailMove' => $emailMove,
+            // Only a system admin makes a contact with a log-in an organisation, which ends the log-in (#447).
+            'organisationEndsLogin' => $contact->hasLogin() && $request->user()->isSystemAdmin() && ! $contact->is($request->user()),
             'waitingEmail' => $emailMove === 'admin' ? $emailChange->waitingAdminRequest($contact) : null,
             'emailRefusal' => match ($emailMove) {
                 'own' => self::OWN_EMAIL,
@@ -188,7 +191,7 @@ class ContactController extends Controller
         ]);
     }
 
-    public function update(Request $request, int $contact, ChangeLoginEmail $changeEmail, LoginEmailChange $emailChange, Groups $groupsApi, GroupMemberships $groupMemberships): RedirectResponse
+    public function update(Request $request, int $contact, ChangeLoginEmail $changeEmail, LoginEmailChange $emailChange, EndLogin $endLogin, Groups $groupsApi, GroupMemberships $groupMemberships): RedirectResponse
     {
         $contact = Contact::current()->findOrFail($contact);
         // Phones, notes and group memberships of someone being removed are not typed back in (#76).
@@ -205,15 +208,18 @@ class ContactController extends Controller
         // only a system admin may then ask to move it, never their own, with a reason (#313). Nothing moves
         // until the person confirms it at the new address with their password (#316); both addresses hear of
         // the request. Everyone else changes their own on My details.
+        // A contact that becomes an organisation loses its log-in with this save, so its email is an ordinary one (#447).
+        $endsLogin = ContactRules::endsLogin($request, $contact);
+        $keepsLogin = $contact->hasLogin() && ! $endsLogin;
         $newLoginEmail = null;
         $adminReason = null;
         $asked = array_key_exists('email', $data)
             && ($data['email'] === null ? $contact->email !== null : $data['email'] !== Str::lower((string) $contact->email));
-        if ($contact->hasLogin() && array_key_exists('email', $data) && ! $asked) {
+        if ($keepsLogin && array_key_exists('email', $data) && ! $asked) {
             // The same address in other letters: a log-in's email changes only through ChangeLoginEmail.
             unset($data['email']);
         }
-        if ($contact->hasLogin() && $asked) {
+        if ($keepsLogin && $asked) {
             if ($contact->password_set_at !== null) {
                 if ($contact->is($request->user())) {
                     throw ValidationException::withMessages(['email' => self::OWN_EMAIL]);
@@ -239,7 +245,10 @@ class ContactController extends Controller
             throw ValidationException::withMessages(['groups' => 'An organisation cannot join a group.']);
         }
 
-        DB::transaction(function () use ($contact, $data, $ticked, $newLoginEmail, $adminReason, $request, $changeEmail, $emailChange, $groupMemberships) {
+        DB::transaction(function () use ($contact, $data, $ticked, $newLoginEmail, $adminReason, $request, $changeEmail, $emailChange, $groupMemberships, $endsLogin, $endLogin) {
+            if ($endsLogin) {
+                $endLogin($contact, $request->user(), ' to make the contact an organisation');
+            }
             if (! $contact->hasLogin() && array_key_exists('email', $data)) {
                 $contact->lockWhileWithoutLogin();
             }
@@ -268,7 +277,8 @@ class ContactController extends Controller
             return redirect()->route('register.contacts.show', $contact->id)->with('warning', "{$contact->name} is saved, but the invitation could not be sent to {$contact->email}. Tell them to use Forgot your password? on the log-in page.");
         }
 
-        return redirect()->route('register.contacts.show', $contact->id)->with('status', "{$contact->name} is saved.");
+        return redirect()->route('register.contacts.show', $contact->id)->with('status',
+            "{$contact->name} is saved".($endsLogin ? ' as an organisation, and its log-in has ended.' : '.'));
     }
 
     public function withdraw(Request $request, int $contact): RedirectResponse

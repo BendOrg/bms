@@ -125,12 +125,12 @@ it('puts the leftover hundredth on the short lot with the lowest lot id', functi
     expect([plLot($o, 3)->short, plLot($o, 4)->short, plLot($o, 6)->short, plLot($o, 7)->short])->toBe([0.34, 0.33, 0.33, 0.0]);
 });
 
-it('changes nothing under all_hours, residents and none', function (string $orgBilling) {
+it('changes nothing under residents and none', function (string $orgBilling) {
     $calc = plCalculator(['orgBilling' => $orgBilling]);
 
     expect($calc->overview(plOrgLots(58, 38, 44)->build()))->toEqual($calc->overview(plOrgLots(58, 38, 44, pools: false)->build()))
         ->and($calc->shortfall($calc->overview(plOrgLots(58, 38, 44)->build())))->toEqual($calc->shortfall($calc->overview(plOrgLots(58, 38, 44, pools: false)->build())));
-})->with(['all_hours', 'residents', 'none']);
+})->with(['residents', 'none']);
 
 it('changes nothing for a person\'s own hours', function () {
     $calc = plCalculator();

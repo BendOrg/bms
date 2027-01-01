@@ -40,6 +40,8 @@
         </nav>
     @endunless
 
+        <x-workhours::questions :questions="$questions" :back="$thisPage" />
+
         <x-workhours::billed-changed :billed="$billed" :lots="$billedLots" :totals="false" />
 
         <x-card tone="leaf" class="max-w-3xl">
@@ -122,12 +124,14 @@
                             <td class="whitespace-nowrap">@date($entry->work_date)</td>
                             <x-struck :when="$entry->withdrawn_at !== null">{{ $entry->task->project->group->label() }}: {{ $entry->task->project->name }}: {{ $entry->task->name }}</x-struck>
                             <x-struck :when="$entry->withdrawn_at !== null" class="whitespace-nowrap">@hours($entry->hours)</x-struck>
-                            <x-struck :when="$entry->withdrawn_at !== null">{{ $entry->note }}</x-struck>
+                            <x-struck :when="$entry->withdrawn_at !== null">{{ $entry->noteBesideTask() }}</x-struck>
                             <td>
                                 @if ($entry->withdrawn_at !== null)
                                     <x-badge>Withdrawn</x-badge> {{ $entry->withdrawal_reason }}
                                 @elseif ($entry->task->isDeclined())
                                     <x-badge kind="warn">Task declined</x-badge> {{ $entry->task->note }}
+                                @elseif (in_array($entry->id, $inQuestion, true))
+                                    <x-badge kind="warn">In question</x-badge>
                                 @endif
                                 @if ($entry->credit_contact_id !== $person->id)
                                     <span class="block">for {{ $entry->creditTo->name }}</span>

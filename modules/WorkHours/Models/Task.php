@@ -12,6 +12,7 @@ use Modules\Core\Models\Concerns\NeverDeleted;
 use Modules\Core\Models\Concerns\RecordsAudit;
 use Modules\Core\Models\Contact;
 use Modules\Groups\Api\Groups;
+use Modules\WorkHours\Board\JobState;
 use Modules\WorkHours\Database\Factories\TaskFactory;
 use Modules\WorkHours\Tasks\TaskStatus;
 use Modules\WorkHours\WorkHoursServiceProvider;
@@ -61,6 +62,12 @@ class Task extends Model
         return $this->belongsTo(Contact::class, 'added_by');
     }
 
+    /** @return BelongsTo<Contact, $this> */
+    public function closedBy(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class, 'closed_by');
+    }
+
     public function entries(): HasMany
     {
         return $this->hasMany(Entry::class);
@@ -85,6 +92,21 @@ class Task extends Model
             ->whereHas('project', fn (Builder $project) => $project
                 ->whereNull('completed_at')
                 ->whereNull('withdrawn_at'));
+    }
+
+    /**
+     * Board tasks whose job is still to be done: open or taken, as the job board has them. Hours go on one by
+     * claiming the job, never straight, so scopeOpen() leaves them out and only pages that show work list them (#445).
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeJobToDo(Builder $query): void
+    {
+        $query->where('is_board', true)
+            ->whereHas('boardJob', function (Builder $job): void {
+                /** @var Builder<BoardJob> $job */
+                $job->live()->whereIn('state', [JobState::Open, JobState::Taken]);
+            });
     }
 
     /** Where an entry may be moved to (#417): open, approved by a reviewer, in a group that is not withdrawn. One rule for the service and the picker. */

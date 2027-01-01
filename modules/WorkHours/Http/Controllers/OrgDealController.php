@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Gate;
 use Modules\Core\Models\Contact;
 use Modules\WorkHours\Http\Requests\StoreOrgDealRequest;
 use Modules\WorkHours\Models\OrgDeal;
+use Modules\WorkHours\Obligations\OrgArrangement;
 use Modules\WorkHours\Obligations\OrgDeals;
 
 /** An organisation's work hours deal, recorded and withdrawn on its contact page (#412). The rules are OrgDeals'. */
@@ -23,7 +24,7 @@ class OrgDealController extends Controller
 
         $deals->add(
             $this->viewer(), $organisation, CarbonImmutable::parse($data['from_date'])->startOfDay(),
-            $data['pools'] === '1', $data['decision_ref'], $data['notes'] ?? null,
+            OrgArrangement::from($data['arrangement']), $data['decision_ref'], $data['notes'] ?? null,
         );
 
         return redirect()->route('register.contacts.show', $organisation->id)->with('status', 'The change to the work hours deal is recorded.');

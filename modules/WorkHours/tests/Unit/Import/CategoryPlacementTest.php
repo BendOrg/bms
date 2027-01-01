@@ -28,20 +28,20 @@ it('joins deeper titles into one task name', function () {
     expect(placementTree()->nodeFor(5))->toEqual(new TaskPath('Garden', 'Orchard', 'Pruning', 'Winter / Apples'));
 });
 
-it('sends entries on a focus group or team to General / General', function () {
+it('puts entries on a focus group or team in its project General', function () {
     $p = placementTree();
 
-    expect($p->taskFor(1))->toEqual(new TaskPath('Garden', null, 'General', 'General'))
-        ->and($p->taskFor(2))->toEqual(new TaskPath('Garden', 'Orchard', 'General', 'General'));
+    expect($p->placeFor(1))->toEqual(new TaskPath('Garden', null, 'General'))
+        ->and($p->placeFor(2))->toEqual(new TaskPath('Garden', 'Orchard', 'General'));
 });
 
-it('sends entries on a project to its General task', function () {
-    expect(placementTree()->taskFor(3))->toEqual(new TaskPath('Garden', 'Orchard', 'Pruning', 'General'))
-        ->and(placementTree()->taskFor(5))->toEqual(new TaskPath('Garden', 'Orchard', 'Pruning', 'Winter / Apples'));
+it('puts entries on a project in that project, and entries on a task on that task', function () {
+    expect(placementTree()->placeFor(3))->toEqual(new TaskPath('Garden', 'Orchard', 'Pruning'))
+        ->and(placementTree()->placeFor(5))->toEqual(new TaskPath('Garden', 'Orchard', 'Pruning', 'Winter / Apples'));
 });
 
-it('sends entries without a category to Uncategorised / General / General', function () {
-    expect(placementTree()->taskFor(null))->toEqual(new TaskPath('Uncategorised', null, 'General', 'General'));
+it('puts entries without a category in Uncategorised / General', function () {
+    expect(placementTree()->placeFor(null))->toEqual(new TaskPath('Uncategorised', null, 'General'));
 });
 
 it('reports a missing parent, a cycle and an empty title', function () {

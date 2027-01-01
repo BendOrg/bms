@@ -21,6 +21,9 @@
     <div class="mb-4 flex flex-wrap items-center gap-2 print:hidden">
         @if ($billingOn)<x-button variant="secondary" size="sm" href="{{ route('wh.periods.shortfall', $period->key(), false) }}">Shortfall list</x-button>@endif
         <x-button variant="secondary" size="sm" href="{{ route('wh.periods.tasks', $period->key(), false) }}">Tasks this period</x-button>
+        @can('view-wh-households')
+            <x-button variant="secondary" size="sm" href="{{ route('wh.periods.households', $period->key(), false) }}">Tasks by household</x-button>
+        @endcan
         @can('view-wh-reports')
             <x-button variant="secondary" size="sm" href="{{ route('wh.periods.unapproved', $period->key(), false) }}">Unapproved tasks <x-badge :kind="$unapprovedTotal > 0 ? 'warn' : 'muted'">@hours($unapprovedTotal) h</x-badge></x-button>
         @endcan
@@ -37,12 +40,15 @@
         <x-help class="mb-4 max-w-3xl">Billing is switched off, so no amounts are shown and there is no shortfall list.</x-help>
     @endunless
 
-    <div class="mb-6 grid max-w-4xl gap-3 sm:grid-cols-2 {{ $billingOn ? 'lg:grid-cols-4' : 'lg:grid-cols-3' }} print:grid-cols-4">
+    <div class="mb-6 grid max-w-4xl gap-3 sm:grid-cols-2 {{ match (true) { ! $billingOn => 'lg:grid-cols-3', $totals['passOn'] > 0 => 'lg:grid-cols-5', default => 'lg:grid-cols-4' } }} {{ $totals['passOn'] > 0 ? 'print:grid-cols-5' : 'print:grid-cols-4' }}">
         <x-stat tone="teal" label="Hours owed" size="md">@hours($totals['owed'])</x-stat>
         <x-stat tone="leaf" label="Hours done" size="md">@hours($totals['done'])</x-stat>
         <x-stat tone="amber" label="Hours short" size="md">@hours($totals['short'])</x-stat>
         @if ($billingOn)
             <x-stat tone="orange" label="To invoice" size="md">@money($totals['amount'])</x-stat>
+            @if ($totals['passOn'] > 0)
+                <x-stat tone="teal" label="Pass on to {{ $overview->passOnTo() }}" size="md">@money($totals['passOn'])</x-stat>
+            @endif
         @endif
     </div>
 
@@ -61,15 +67,34 @@
                         @if ($line->people === [])
                             <span class="text-muted">{{ $line->nobodyLabel() }}</span>
                         @endif
-                        @foreach ($line->people as $person)
-                            <p>
-                                {{ $person->name }}
-                                <span class="text-muted tabular-nums">(@hours($person->done) of @hours($person->owed))</span>
-                                @foreach ($person->notes as $note)
-                                    <span class="block text-xs text-muted">{{ ucfirst($seesDecisions ? $note->words() : $note->wordsWithoutDecision()) }}</span>
-                                @endforeach
-                            </p>
-                        @endforeach
+                        @if (count($line->households()) > 1)
+                            @foreach ($line->households($householdLabels) as $household)
+                                <div class="mb-3">
+                                    <p class="font-semibold">
+                                        Household {{ $household->label }}
+                                        <span class="font-normal text-muted tabular-nums">@hours($household->done) of @hours($household->owed) h{{ $household->missing > 0 || $household->over > 0 ? ',' : '' }}</span>
+                                        @if ($household->missing > 0)
+                                            <span class="tabular-nums">@hours($household->missing) h missing</span>
+                                        @elseif ($household->over > 0)
+                                            <span class="font-normal text-muted tabular-nums">@hours($household->over) h over</span>
+                                        @endif
+                                    </p>
+                                    @foreach ($household->people as $person)
+                                        <x-workhours::person-hours :$person :$seesDecisions />
+                                    @endforeach
+                                </div>
+                            @endforeach
+                            @foreach ($line->outsideHouseholds() as $person)
+                                <x-workhours::person-hours :$person :$seesDecisions />
+                            @endforeach
+                            @if ($line->householdsCountApart())
+                                <p class="text-xs text-muted">Each household counts on its own: hours over in one do not help another.</p>
+                            @endif
+                        @else
+                            @foreach ($line->people as $person)
+                                <x-workhours::person-hours :$person :$seesDecisions />
+                            @endforeach
+                        @endif
                         @foreach ($line->notes as $note)
                             <p class="text-xs text-muted">{{ ucfirst($note->words()) }}</p>
                         @endforeach

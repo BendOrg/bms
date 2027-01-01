@@ -157,14 +157,15 @@ final class PeriodFactsReader
         }
         $hoursDone = array_map(fn (Hours $hours): float => $hours->toFloat(), $hoursDone);
 
-        // The organisations among the owners whose deal says pooled hours, in force on the period's first day (#408).
+        // What the organisations among the owners have arranged, as in force on the period's first day (#408, #451).
         $organisationIds = array_values(array_unique(array_map(
             fn (OwnershipFact $o): int => $o->contactId,
             array_filter($ownerships, fn (OwnershipFact $o): bool => $o->isOrganisation),
         )));
-        $pooling = OrgDeals::poolingOn($p->start, $organisationIds);
+        $deals = OrgDeals::inForceOn($p->start, $organisationIds);
 
-        return new PeriodFacts($p, $lotFacts, $personFacts, $stays, $ownerships, $exemptionFacts, $hoursDone, $pooling);
+        return new PeriodFacts($p, $lotFacts, $personFacts, $stays, $ownerships, $exemptionFacts, $hoursDone,
+            OrgDeals::since($deals, OrgArrangement::Deal), OrgDeals::since($deals, OrgArrangement::Exempt));
     }
 
     /** @return ($date is null ? null : CarbonImmutable) */

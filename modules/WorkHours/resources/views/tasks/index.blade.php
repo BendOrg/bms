@@ -5,8 +5,9 @@
 
     <x-help class="mb-4 max-w-3xl">Each group keeps its projects and tasks here. Anyone can add a task: it is listed at once, hours can be recorded on it, and the group's convenors (or, with none, its members) are told so they can look at it. @canany(['record-own-hours', 'record-for-others']) <a href="{{ route('wh.record', [], false) }}" class="font-semibold">Record time</a>@endcanany</x-help>
 
-    @if ($projectGroups->isNotEmpty())
+    @if ($managed->isNotEmpty())
         <div class="mb-4 flex flex-wrap gap-2">
+            @if ($projectGroups->isNotEmpty())
             <x-dialog id="add-project" title="Add a project" trigger="Add a project" button>
                 <form method="POST" action="{{ route('wh.projects.store', [], false) }}" class="flex flex-col gap-3">
                     @csrf
@@ -23,6 +24,8 @@
                     </x-form-actions>
                 </form>
             </x-dialog>
+            @endif
+            <x-button variant="secondary" size="sm" :href="route('wh.tasks.closed', [], false)">Closed tasks and projects</x-button>
         </div>
     @endif
 
@@ -68,7 +71,7 @@
                                             @csrf
                                             <input type="hidden" name="dialog" value="add-task-{{ $project->id }}">
                                             <x-field name="name" label="Task" required maxlength="160" full :returned="old('dialog') === 'add-task-'.$project->id" />
-                                            <x-field name="scope" label="Scope (optional)" maxlength="400" placeholder="For example: not the planted windbreak strip" full :returned="old('dialog') === 'add-task-'.$project->id" />
+                                            <x-field name="scope" label="Scope (optional)" maxlength="400" full :returned="old('dialog') === 'add-task-'.$project->id" />
                                             <x-form-actions>
                                                 <x-button size="sm">Add the task</x-button>
                                                 <x-button type="button" variant="secondary" size="sm" data-dialog-close>Cancel</x-button>
@@ -76,15 +79,9 @@
                                         </form>
                                     </x-dialog>
                                 @endif
-                                @if ($part['manages'])
-                                    <form method="POST" action="{{ route('wh.projects.complete', $project->id, false) }}">
-                                        @csrf
-                                        <x-button variant="secondary" size="sm">Complete the project</x-button>
-                                    </form>
-                                @endif
                             </div>
                         </div>
-                        @if ($project->tasks->isEmpty())
+                        @if ($project->openCount() === 0)
                             <x-empty>No open tasks.</x-empty>
                         @else
                             <x-table labelledby="project-{{ $project->id }}-heading">
@@ -94,6 +91,9 @@
                                 <tbody>
                                     @foreach ($project->tasks as $task)
                                         @include('workhours::tasks._row', ['task' => $task->setRelation('project', $project->setRelation('group', $part['group'])), 'row' => 'task', 'error' => null, 'canManage' => $part['manages']])
+                                    @endforeach
+                                    @foreach ($project->boardTasks as $task)
+                                        @include('workhours::tasks._job', ['task' => $task, 'manages' => $part['manages']])
                                     @endforeach
                                 </tbody>
                             </x-table>

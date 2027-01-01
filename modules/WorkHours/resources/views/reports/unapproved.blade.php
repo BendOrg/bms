@@ -9,6 +9,7 @@
             <x-workhours::period-picker :periods="$periods" :period="$period" to="unapproved" />
         </div>
         <div class="mb-4 flex flex-wrap items-center gap-2">
+            <x-back-link href="{{ route('wh.periods.show', $period->key(), false) }}">Period overview</x-back-link>
             <x-button variant="secondary" size="sm" :href="route('wh.periods.summary', $period->key(), false)">Work-hours summary</x-button>
             <x-print-button />
         </div>

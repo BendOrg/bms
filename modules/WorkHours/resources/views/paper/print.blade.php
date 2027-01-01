@@ -5,21 +5,23 @@
         <x-page-heading>Print a work hours sheet</x-page-heading>
         <p class="mb-4 max-w-3xl text-sm text-bend-soft">A sheet for writing hours down by hand: 14 lines, and the codes of the tasks open now. Hand the filled-in sheet to someone who enters paper sheets.</p>
         <div class="mb-6 flex flex-wrap items-end gap-3 text-sm">
-            @if ($people->isNotEmpty())
-                <form method="GET" action="{{ route('wh.paper.print', [], false) }}" class="flex flex-wrap items-end gap-2">
-                    {{-- :error="null": A filter: nothing in it is refused, and another form's errors are not its own (#215). --}}
-                    <x-field type="select" name="person" label="Whose sheet" :error="null">
-                        <option value="">Blank, name filled in by hand</option>
-                        @foreach ($people as $someone)
-                            <option value="{{ $someone->id }}" @selected($person?->id === $someone->id)>{{ $someone->name }}</option>
-                        @endforeach
-                    </x-field>
-                    <x-button variant="secondary">Show</x-button>
-                </form>
-            @else
-                @if ($mine !== null)<x-button variant="secondary" size="sm" :href="route('wh.paper.print', [], false).'?person='.$mine->id">My sheet</x-button>@endif
-                <x-button variant="secondary" size="sm" :href="route('wh.paper.print', [], false)">Blank sheet</x-button>
-            @endif
+            {{-- The sheet follows a change at once, so Print never prints the one chosen before; without scripting Show sends it. --}}
+            <form method="GET" action="{{ route('wh.paper.print', [], false) }}" class="flex flex-wrap items-end gap-2"
+                hx-get="{{ route('wh.paper.print', [], false) }}" hx-trigger="change" hx-target="#main" hx-select="#main" hx-swap="outerHTML" hx-push-url="true">
+                {{-- :error="null": A filter: nothing in it is refused, and another form's errors are not its own (#215). --}}
+                <x-field type="select" name="person" label="Whose sheet" :error="null">
+                    <option value="">Blank, name filled in by hand</option>
+                    @foreach ($people as $someone)
+                        <option value="{{ $someone->id }}" @selected($person?->id === $someone->id)>{{ $someone->name }}</option>
+                    @endforeach
+                </x-field>
+                <x-field type="select" name="period" label="Period" :error="null">
+                    @foreach ($periods as $choice)
+                        <option value="{{ $choice->key() }}" @selected($choice->key() === $period->key())>{{ $choice->label() }}</option>
+                    @endforeach
+                </x-field>
+                <noscript><x-button variant="secondary">Show</x-button></noscript>
+            </form>
             <x-print-button />
         </div>
     </div>

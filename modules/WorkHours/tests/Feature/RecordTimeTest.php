@@ -317,7 +317,7 @@ it('checks who may withdraw each of 20 entries without reading the settings for 
 
 it('goes back only to a known page: a trailing newline or another host falls back to the record page', function (string $back) {
     $treasurer = Contact::factory()->inGroup('finance-team')->create();
-    $entry = Entry::factory()->create(['work_date' => '2027-01-15']);
+    $entry = Entry::factory()->create(['worker_contact_id' => Contact::factory()->withoutLogin()->create()->id, 'work_date' => '2027-01-15']);
     // Input is normally trimmed before it gets here; the check must hold without that.
     $this->withoutMiddleware(TrimStrings::class);
 

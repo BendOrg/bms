@@ -10,6 +10,8 @@ use Modules\Core\Models\RemovalRequest;
 use Modules\Core\Modules\ModuleRegistry;
 use Modules\Core\Privacy\PersonalDataRegistry;
 use Modules\Core\Privacy\Removals;
+use Modules\Register\Models\Lot;
+use Modules\Register\Models\LotOwner;
 use Modules\WorkHours\Models\PaperSheet;
 use Tests\Support\PolicyFixture;
 use Tests\Support\RemovalFixture;
@@ -143,11 +145,14 @@ it('does not offer a person whose removal is waiting, and refuses them in a form
     $waiting = Contact::factory()->create(['first_name' => 'Wanda', 'last_name' => 'Waite']);
     RemovalFixture::request($waiting, 'waiting');
     $fine = Contact::factory()->create(['first_name' => 'Fiona', 'last_name' => 'Fine']);
+    foreach ([$waiting, $fine] as $owner) {
+        LotOwner::factory()->create(['lot_id' => Lot::factory()->create()->id, 'contact_id' => $owner->id, 'owned_from' => '2015-01-01']);
+    }
     $admin = Contact::factory()->inGroup('admin-team', 'finance-team')->create();
 
     $this->actingAs($admin)->get('/work-hours/exemptions')->assertOk()->assertSee('Fiona')->assertDontSee('Wanda');
     $this->post('/work-hours/exemptions', ['contact_id' => $waiting->id, 'from' => '2027-01-01', 'to' => '', 'share' => '0.5', 'decision_ref' => 'CC 3 Mar 2027'])
-        ->assertSessionHasErrors('contact_id');
+        ->assertSessionHasErrors(['contact_id' => 'Pick a person from the list.']);
     $cared = Contact::factory()->create();
     $this->post("/contacts/{$cared->id}/carers", ['carer_contact_id' => $waiting->id, 'from' => '2027-01-01'])->assertSessionHasErrors('carer_contact_id');
     expect($fine->id)->toBeInt();

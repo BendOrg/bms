@@ -7,6 +7,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Models\Contact;
@@ -15,10 +16,12 @@ use Modules\Core\Settings\PolicySettings;
 use Modules\Core\Support\BendDate;
 use Modules\Register\Api\Events\PersonMovedIn;
 use Modules\Register\Api\RegisterReader;
+use Modules\Register\Mail\StayRecorded;
 use Modules\Register\Models\Household;
 use Modules\Register\Models\Occupancy;
 use Modules\Register\Models\OwnerChange;
 use Modules\Register\Occupancy\OwnStays;
+use Modules\Register\Occupancy\StaysToSettle;
 use UnexpectedValueException;
 
 /**
@@ -35,7 +38,7 @@ class StayController extends Controller
 {
     public function __construct(private readonly PolicySettings $settings) {}
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, StaysToSettle $stays): RedirectResponse
     {
         $person = $this->own($request);
         $today = $this->today();
@@ -64,7 +67,7 @@ class StayController extends Controller
             throw ValidationException::withMessages(['expected_until' => "A stay you record yourself can run at most {$months} months ahead, to {$latest}. For a longer stay, ask whoever keeps the register."]);
         }
 
-        $waits = DB::transaction(function () use ($person, $data, $today) {
+        [$stay, $waits] = DB::transaction(function () use ($person, $data, $today) {
             // The person is locked first, so two declarations at different houses cannot both pass the check
             // below; then the household, as a move-in locks it (Moves), so a double click cannot record the
             // stay twice (#193).
@@ -97,12 +100,21 @@ class StayController extends Controller
             OwnerChange::record($household->lot, $person, 'declared_stay', $stay, $person, $household);
             PersonMovedIn::dispatch(RegisterReader::stayOf($stay));
 
-            return $atOnce === false;
+            return [$stay, $atOnce === false];
         }, 3);
 
-        return redirect()->route('register.me')->with('status', $waits
-            ? 'Your stay is recorded. It counts once whoever keeps the register confirms it.'
-            : 'Your stay is recorded.');
+        // The lot's owner confirms it (#452); an officer does where no owner can log in.
+        $owners = $stays->ownersFor($stay);
+        foreach ($owners as $owner) {
+            Mail::to($owner)->queue(new StayRecorded($stay));
+        }
+
+        return redirect()->route('register.me')->with('status', match (true) {
+            $waits && $owners->isNotEmpty() => 'Your stay is recorded. It counts once the lot\'s owner or whoever keeps the register confirms it. The owner has been asked.',
+            $waits => 'Your stay is recorded. It counts once whoever keeps the register confirms it.',
+            $owners->isNotEmpty() => 'Your stay is recorded. The lot\'s owner has been asked to confirm it.',
+            default => 'Your stay is recorded.',
+        });
     }
 
     /**

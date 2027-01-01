@@ -8,7 +8,9 @@ use Modules\Register\Models\Lot;
 use Modules\Register\Models\LotOwner;
 use Modules\Register\Models\Occupancy;
 use Modules\WorkHours\Models\CurrencyChoice;
+use Modules\WorkHours\Models\Entry;
 use Modules\WorkHours\Models\Exemption;
+use Modules\WorkHours\Models\OrgDeal;
 use Tests\Support\WorkHoursRulesFixture;
 
 beforeEach(function () {
@@ -159,4 +161,50 @@ it('shows why somebody is exempt only to those who may see exemptions (#440)', f
         ->assertSee('Exempt')->assertDontSee('Made-up private reason');
     $this->actingAs(ppUser('finance-team'))->get('/work-hours/periods/2027-01-01')->assertOk()
         ->assertSee('Exempt (Made-up private reason)');
+});
+
+/** A private lot with two households: 7 h over in one, 19.5 h short in the other (the rules ask 24 h of each adult). */
+function ppTwoHouseholds(bool $organisation = false): Lot
+{
+    WorkHoursRulesFixture::save(['wh.billing_on' => 'yes', 'wh.hours_per_period' => '24'] + ($organisation ? ['wh.org_billing' => 'all_hours'] : []), '2026-07-01');
+    $lot = Lot::factory()->create(['lot_no' => '11']);
+    $owner = $organisation ? Contact::factory()->organisation()->create() : Contact::factory()->create();
+    LotOwner::factory()->create(['lot_id' => $lot->id, 'contact_id' => $owner->id, 'owned_from' => '2010-01-01']);
+    if ($organisation) {
+        OrgDeal::factory()->create(['contact_id' => $owner->id, 'from_date' => '2026-07-01']);
+    }
+    foreach (['11B' => ['Una' => 2.5, 'Vic' => 26], '11A' => ['Wim' => 0, 'Xan' => 55]] as $label => $people) {
+        $household = Household::factory()->create(['lot_id' => $lot->id, 'label' => $label]);
+        foreach ($people as $name => $hours) {
+            $person = Contact::factory()->create(['first_name' => $name, 'last_name' => 'Madeup']);
+            Occupancy::factory()->create(['contact_id' => $person->id, 'household_id' => $household->id, 'role' => 'tenant', 'moved_in' => '2020-01-01']);
+            foreach ($hours > 0 ? array_filter([min($hours, 15), min(max($hours - 15, 0), 15), min(max($hours - 30, 0), 15), max($hours - 45, 0)]) : [] as $day => $part) {
+                Entry::factory()->create(['worker_contact_id' => $person->id, 'credit_contact_id' => $person->id, 'work_date' => '2027-01-0'.($day + 1), 'hours' => $part]);
+            }
+        }
+    }
+
+    return $lot;
+}
+
+it('groups a lot with several households by household, with what each is missing or over (#450)', function () {
+    ppTwoHouseholds();
+
+    $this->actingAs(ppUser('finance-team'))->get('/work-hours/periods/2027-01-01')->assertOk()
+        ->assertSeeTextInOrder(['Lot 11', 'Household 11A', '55 of 48 h', '7 h over', 'Wim Madeup', 'Xan Madeup', 'Household 11B', '28.5 of 48 h', '19.5 h missing', 'Una Madeup', 'Vic Madeup',
+            'Each household counts on its own: hours over in one do not help another.', '96', '83.5', '19.5', '$487.50']);
+});
+
+it('gives an organisation\'s households their hours only, since the organisation pays for them all (#450)', function () {
+    ppTwoHouseholds(organisation: true);
+
+    $this->actingAs(ppUser('finance-team'))->get('/work-hours/periods/2027-01-01')->assertOk()
+        ->assertSeeTextInOrder(['Household 11A', '55 of 48 h', 'Household 11B', '28.5 of 48 h'])
+        ->assertDontSeeText('h missing')->assertDontSeeText('7 h over')->assertDontSeeText('Each household counts on its own');
+});
+
+it('names no household on a lot with one (#450)', function () {
+    ppRegister();
+
+    $this->actingAs(ppUser('finance-team'))->get('/work-hours/periods/2027-01-01')->assertOk()->assertDontSeeText('Household ');
 });

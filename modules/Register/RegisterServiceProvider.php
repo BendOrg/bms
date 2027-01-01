@@ -25,6 +25,7 @@ use Modules\Core\Settings\SettingDefinition;
 use Modules\Register\Access\RegisterAbilities;
 use Modules\Register\Api\MoveInChecks;
 use Modules\Register\Console\Leavers;
+use Modules\Register\Console\RemindStays;
 use Modules\Register\Contacts\RegisterCarerLinks;
 use Modules\Register\Database\Factories\CarerStates;
 use Modules\Register\Http\Middleware\WelcomeFirst;
@@ -165,12 +166,13 @@ class RegisterServiceProvider extends ModuleServiceProvider
 
     protected function consoleCommands(): array
     {
-        return [Leavers::class];
+        return [Leavers::class, RemindStays::class];
     }
 
     protected function schedule(Schedule $schedule): void
     {
         NightlyJobs::add($schedule, self::KEY, 'register:leavers', '01:10');
+        NightlyJobs::add($schedule, self::KEY, 'register:remind-stays', '01:20');
     }
 
     protected function bootModule(): void
@@ -189,7 +191,7 @@ class RegisterServiceProvider extends ModuleServiceProvider
         // The log-in panel's facts come from a view composer, not from the view (#220).
         View::composer('register::contacts._login', LoginPanelComposer::class);
 
-        HomeLines::register($this->app->make(PageSlots::class));
+        $this->app->make(HomeLines::class)->register($this->app->make(PageSlots::class));
 
         // Someone who has not yet checked their details sees the welcome first; after Core's own web middleware.
         $this->app->make(HttpKernel::class)->appendMiddlewareToGroup('web', WelcomeFirst::class);
