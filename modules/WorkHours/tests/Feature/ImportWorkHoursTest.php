@@ -503,7 +503,7 @@ it('an entry of a group user, which the import leaves out, is a problem', functi
         ->toContain('work_entries.csv entry 2 names attributed group user 6, which the import leaves out (in the old BMS it was an access group).');
 });
 
-it('records the work hours deal of an imported organisation from the first day after the last billed period (#449)', function () {
+it('records the work hours deal of an imported organisation from the first period on, before the periods are billed (#449)', function () {
     iwhRules();
     [$run, $report] = iwhWrite([
         'occupants' => fn (array $rows) => array_values(array_filter($rows, fn (array $r) => $r['user_id'] !== '4')),
@@ -511,10 +511,10 @@ it('records the work hours deal of an imported organisation from the first day a
 
     $deal = OrgDeal::query()->sole();
     expect($deal->contact_id)->toBe($run->find('user', 4)->id)
-        ->and($deal->from_date->toDateString())->toBe('2017-07-01')
+        ->and($deal->from_date->toDateString())->toBe('2016-07-01')
         ->and($deal->pools)->toBeTrue()
         ->and($deal->created_by)->toBe($run->by->id)
-        ->and($report->counts())->toMatchArray(['work hours deals' => 1]);
+        ->and($report->counts())->toMatchArray(['work hours deals' => 1, 'periods marked billed' => 2]);
 });
 
 it('records no deal when no owner came in as an organisation (#449)', function () {

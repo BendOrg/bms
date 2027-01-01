@@ -4,7 +4,7 @@ One-off steps that belonged to a particular release, newest first, and the histo
 
 ## The import sets up the organisation, its deal and the policy versions (#449)
 
-Run again, the import makes the owner of the lots marked `is_chl` an organisation, records its work hours deal from the oldest open period, and prepares a version of the Work Contributions Policy for each rate per hour of the old BMS and one from the oldest open period. The release changes nothing that is imported already. What a new import wipes is listed under "Old descriptions become finished tasks".
+Run again, the import makes the owner of the lots marked `is_chl` an organisation, records its work hours deal from the earliest period, bills it for all hours in every period, and prepares a version of the Work Contributions Policy for each rate per hour of the old BMS. The release changes nothing that is imported already. What a new import wipes is listed under "Old descriptions become finished tasks".
 
 The policy form now refuses a draft in which an organisation pays only for hours not worked while the hours worked are passed on. A version already in force with that pair keeps working.
 

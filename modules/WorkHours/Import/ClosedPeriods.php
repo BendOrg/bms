@@ -2,7 +2,6 @@
 
 namespace Modules\WorkHours\Import;
 
-use Carbon\CarbonImmutable;
 use Modules\WorkHours\Obligations\Period;
 
 /**
@@ -30,17 +29,6 @@ final class ClosedPeriods
         }
 
         return $marked;
-    }
-
-    /**
-     * The first day of the oldest period still open after the import: the day after the last one marked billed, as
-     * nothing may change in a period before it (#449). Null when none is marked.
-     *
-     * @param  list<Period>  $marked  toMark(), in order
-     */
-    public static function oldestOpenDay(array $marked): ?CarbonImmutable
-    {
-        return $marked === [] ? null : $marked[count($marked) - 1]->end->addDay()->startOfDay();
     }
 
     /**
