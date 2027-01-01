@@ -325,7 +325,7 @@ it('pre-renders the role help for the role that was submitted, after an error', 
 
     $this->followingRedirects()->from("/register/households/{$household->id}/move-in")
         ->post("/register/households/{$household->id}/move-in", moNewPersonForm(['role' => 'family', 'first_name' => '']))
-        ->assertSee('Family member or partner of someone living here; this role is not responsible for work hours.')
+        ->assertSee('Family member or partner of someone living here; this person is not responsible for work hours.')
         ->assertDontSee('Rents a home here');
 });
 
@@ -423,7 +423,7 @@ it('shows the role help on the lot page by click, tap or keyboard, not only on h
 
     $html = $this->get("/register/lots/{$occupancy->household->lot_id}")->assertOk()
         ->assertSee('(no work hours)')
-        ->assertSeeInOrder(['<details data-print-closed', '<summary', 'aria-label="What this role means"', 'Family member or partner of someone living here; this role is not responsible for work hours.', '</details>'], false)
+        ->assertSeeInOrder(['<details data-print-closed', '<summary', 'aria-label="What this role means"', 'Family member or partner of someone living here; this person is not responsible for work hours.', '</details>'], false)
         ->getContent();
 
     expect($html)->not->toContain('title="Family member');

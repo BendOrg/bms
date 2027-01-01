@@ -123,8 +123,8 @@ it('shows the role help on the wizard while Work hours is on', function () {
     $this->actingAs($this->owner);
 
     $this->post("/my-lots/{$this->lot->id}/tenants/lookup", ['email' => 'new@example.test'])->assertOk()
-        ->assertSee('(i) Tenant: Rents a home here and lives here long term; this role is responsible for work hours.')
-        ->assertSee('(i) Visitor: Stays here for a short time; this role is not responsible for work hours.')
+        ->assertSee('(i) Tenant: Rents a home here and lives here long term; this person is responsible for work hours.')
+        ->assertSee('(i) Visitor: Stays here for a short time; this person is not responsible for work hours.')
         ->assertDontSee('(i) Owner:');
 });
 
