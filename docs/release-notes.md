@@ -2,6 +2,10 @@
 
 One-off steps that belonged to a particular release, newest first, and the history behind some of the choices in `docs/operations.md`. Once a step has been done on staging and production it is history; the procedures an operator follows stay in `docs/operations.md`. When a release needs a step by hand, add a section here, with its issue number, in the pull request that brings it. Section names in quotes are in `docs/operations.md` unless they say otherwise.
 
+## Carers print the sheet of the person they look after (#482)
+
+Nothing needs doing by hand.
+
 ## The job board on a phone (#479)
 
 Nothing needs doing by hand.

@@ -34,7 +34,7 @@
             @endcanany
             <x-action-tile :href="route('wh.tasks.index', [], false)" tone="teal" icon="list" note="Every group’s tasks">Task lists</x-action-tile>
             <x-action-tile :href="route('wh.board.index', [], false)" tone="amber" icon="board" :note="$jobs">Job board</x-action-tile>
-            @if ($own)
+            @if ($own || $caredFor->contains($person))
                 <x-action-tile :href="route('wh.paper.print', [], false).'?person='.$person->id" tone="leaf" icon="printer" note="Print to fill in by hand">Paper sheet</x-action-tile>
             @endif
         </nav>
