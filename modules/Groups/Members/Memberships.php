@@ -170,7 +170,7 @@ class Memberships
                 ->where('state', MembershipState::Current->value)->lockForUpdate()->first()
                 ?? throw ValidationException::withMessages(['group_id' => 'You are not in this group.']);
             if (self::holdsRole($person->id, $group->id)) {
-                throw ValidationException::withMessages(['group_id' => 'You hold a role in this group. Ask someone who manages roles to end it first.']);
+                throw ValidationException::withMessages(['group_id' => 'You have a role in this group, so you can’t leave it yet. Ask an officer to end the role first.']);
             }
 
             $this->end($membership, $person);
@@ -198,7 +198,7 @@ class Memberships
                 throw ValidationException::withMessages(['membership' => 'This membership has already ended.']);
             }
             if (self::holdsRole($fresh->contact_id, $fresh->group_id) && Gate::forUser($by)->denies('manage-group-roles')) {
-                throw ValidationException::withMessages(['membership' => 'They hold a role in this group. Someone who manages roles must end it first.']);
+                throw ValidationException::withMessages(['membership' => 'They have a role in this group. An officer has to end that role first.']);
             }
             $until = Dates::until($until, $fresh->from_date->toDateString());
             // The roles still open, and those that ended after a back-dated last day: none outlives the membership.

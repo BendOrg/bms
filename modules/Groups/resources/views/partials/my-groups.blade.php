@@ -16,7 +16,7 @@
                 </x-form-row>
             @elseif (in_array($group->id, $memberOf, true))
                 @if (in_array($group->id, $roleGroups, true))
-                    <span class="text-muted">Holds a role here: someone who manages roles ends it first.</span>
+                    <span class="text-muted">{{ $isSelf ? 'You have' : $person->name.' has' }} a role in this group, so {{ $isSelf ? 'you' : 'they' }} can’t leave it yet. Ask an officer to end the role first.</span>
                 @else
                     <form method="POST" action="{{ route('groups.leave', $group->id, false) }}">
                         @csrf

@@ -124,7 +124,7 @@
                                     </form>
                                 </x-dialog>
                             @else
-                                <span class="text-muted">Holds a role: end it first.</span>
+                                <span class="text-muted">Has a role: an officer ends it first.</span>
                             @endif
                         @endif
                         {{-- Withdraw is always the last button (#385): the role's for a convenor, else the membership's. --}}

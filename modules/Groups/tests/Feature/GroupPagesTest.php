@@ -194,9 +194,9 @@ it('refuses a convenor ending the membership of a fellow convenor, and lets a ho
     $fellow = GroupsFixture::convenor($team);
     $membership = GroupMembership::open()->where('contact_id', $fellow->id)->sole();
 
-    $this->actingAs($convenor)->get(route('groups.show', $team, false))->assertSee('Holds a role: end it first.');
+    $this->actingAs($convenor)->get(route('groups.show', $team, false))->assertSee('Has a role: an officer ends it first.');
     $this->post(route('groups.members.end', $membership, false))
-        ->assertSessionHasErrors(['membership' => 'They hold a role in this group. Someone who manages roles must end it first.']);
+        ->assertSessionHasErrors(['membership' => 'They have a role in this group. An officer has to end that role first.']);
     expect($membership->fresh()->until_date)->toBeNull()->and(GroupRole::open()->where('contact_id', $fellow->id)->exists())->toBeTrue();
 
     $this->actingAs(GroupsFixture::officer())->post(route('groups.members.end', $membership, false))->assertSessionHasNoErrors();
